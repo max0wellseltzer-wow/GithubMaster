@@ -110,6 +110,7 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
 PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
+SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -911,7 +912,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
-              ("bench --rent, --startload", rent_selftest), ("bench --hindsight", hindsight_selftest),
+              ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
@@ -2726,6 +2727,9 @@ def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) ->
 
 def case_verdict_selftest() -> bool:
     return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(0, 0, 0).startswith("TOO FEW")      # 0 cases: never TIE, WIN or LOSS
+            and not case_verdict(3, 3).startswith("TOO FEW")     # exactly MIN_CASES (6): a verdict
+            and case_verdict(5, 1).startswith("TIE") and case_verdict(0, 0, 5).startswith("TOO FEW")
             and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
             and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
 
@@ -2885,6 +2889,40 @@ def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(lambda job: eval_run(*job, model), jobs))
     return rows, eval_verdicts(rows)
+
+
+def skill_report(rows: list[dict]) -> list[str]:
+    """What every skill-eval run so far says, per skill (its newest run of each case and arm): the lift (mean pass rate
+    with the skill minus without), how often the Skill tool was called, and two lists to act on. NEVER CALLED: the
+    skill was installed and no with-run called it, so its description does not match the asks it is for (fix the
+    description, not the body). WORSE THAN NONE: with the skill the runs passed less. Lifts are one run an arm on a
+    few cases each: they rank where to look, not verdicts (case_verdict gives those)."""
+    newest: dict = {}
+    for row in rows:
+        newest[(row["skill"], row["case"], row["arm"])] = row
+    by: dict = {}
+    for (skill, _, arm), row in newest.items():
+        if row.get("rate") is not None:
+            got = by.setdefault(skill, {"with": [], "without": [], "called": 0})
+            got[arm].append(row["rate"])
+            got["called"] += arm == "with" and bool(row.get("skill_called"))
+    ranked = sorted(((sum(v["with"]) / len(v["with"]) - sum(v["without"]) / len(v["without"]), k, len(v["with"]), v["called"])
+                     for k, v in by.items() if v["with"] and v["without"]), key=lambda x: (-x[0], x[1]))
+    lines = [f"{len(ranked)} skills, {len(newest)} newest runs. Lift = pass rate with the skill minus without (one run an arm).",
+             "| lift | skill | cases | Skill called |", "|---|---|---|---|"]
+    lines += [f"| {lift:+.2f} | {skill} | {n} | {called} of {n} |" for lift, skill, n, called in ranked]
+    never = [skill for _, skill, _, called in ranked if called == 0]
+    worse = [f"{skill} ({lift:+.2f})" for lift, skill, _, _ in ranked if lift < 0]
+    return lines + ["", "NEVER CALLED (fix the description): " + (", ".join(never) or "none"),
+                    "WORSE THAN NONE (read its with-runs): " + (", ".join(worse) or "none")]
+
+
+def skill_report_selftest() -> bool:
+    row = lambda skill, case, arm, rate, called=True: {"skill": skill, "case": case, "arm": arm, "rate": rate, "skill_called": called}
+    lines = skill_report([row("a", "c", "with", 0.0), row("a", "c", "with", 1.0), row("a", "c", "without", 0.5),
+                          row("b", "c", "with", 0.2, False), row("b", "c", "without", 0.5)])
+    return (lines[3] == "| +0.50 | a | 1 | 1 of 1 |" and lines[4] == "| -0.30 | b | 1 | 0 of 1 |"
+            and lines[-2].endswith(": b") and lines[-1].endswith(": b (-0.30)"))
 
 
 def skill_evals_selftest() -> bool:
@@ -3328,6 +3366,62 @@ def odds_selftest() -> bool:
             and len(one) == 16 and sum("| RECEIPT |" in line for line in one) == 8 and sum("| COSTS |" in line for line in one) == 8
             and dealt_chance([([1.0, 1.1, 1.2], [1.3, 1.4, 1.5])])[::2] == (0.05, 20)
             and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
+
+
+def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
+    """Max's favourites=33 (2026-12-16): every arm ranked against `bare` on the same sheet and model, phase-1 rows.
+    Quality: the arm's RIGHT share minus bare's in each cell both sides ran twice or more, weighted by the smaller
+    side's runs and shrunk toward 0 by w/(w+10), so 7 lucky runs cannot top 200 steady ones. Cost: the arm's list
+    cost a run over bare's in the same cells. Score = quality + 0.1 x (1 - cost). An arm whose quality is below 0 is
+    listed after the ranked ones as "trades quality" (Max: never trade quality); one at -0.01 or above is a tie.
+    The table loadout/presets/experiments/drafts/FAVOURITES.md was read from this. Reads only."""
+    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
+                                          if line.strip()] if USAGE.is_file() else []
+    cell: dict = {}
+    for r in rows:
+        arm, verdict = r.get("arm"), r.get("verdict")
+        if not arm or verdict not in ("RIGHT", "WRONG", "NO ANSWER") or r.get("phase", 1) != 1:
+            continue
+        c = cell.setdefault((arm, (r.get("sheet") or "?").split()[0], r.get("model", "")), [0, 0, 0.0])
+        c[0], c[1], c[2] = c[0] + (verdict == "RIGHT"), c[1] + 1, c[2] + all_cost(r)
+    arms: dict = {}
+    for (arm, sheet, model), (right, n, cost) in cell.items():
+        bare = cell.get(("bare", sheet, model))
+        if arm == "bare" or not bare or bare[1] < 2 or n < 2:
+            continue
+        w = min(n, bare[1])
+        ratio = (cost / n) / (bare[2] / bare[1]) if bare[2] else 1.0
+        a = arms.setdefault(arm, [0.0, 0, 0.0, 0, set()])
+        a[0], a[1], a[2], a[3] = a[0] + (right / n - bare[0] / bare[1]) * w, a[1] + w, a[2] + ratio * w, a[3] + n
+        a[4].add(sheet)
+    table = []
+    for arm, (lift, w, ratio, n, sheets) in arms.items():
+        if w < 6:
+            continue
+        quality, cost = lift / w * w / (w + 10), ratio / w
+        table.append((arm, quality + 0.1 * (1 - cost), quality, cost, n, len(sheets)))
+    kept = sorted((t for t in table if t[2] >= -0.01), key=lambda t: (-(t[1] if t[2] >= 0 else t[1] - 1), t[0]))[:top]
+    out = [f"FAVOURITES: {len(kept)} of {len(table)} arms with 6+ runs against bare on shared sheets "
+           "(score = quality shrunk + 0.1 x (1 - cost); a tie is quality -0.01 to 0)",
+           "| # | arm | score | quality | cost | runs | sheets |", "|---|---|---|---|---|---|---|"]
+    out += [f"| {i} | {a} | {'tie' if q < 0 else f'{sc:+.3f}'} | {q:+.3f} | x{c:.2f} | {n} | {k} |"
+            for i, (a, sc, q, c, n, k) in enumerate(kept, 1)]
+    worse = sorted((t for t in table if t[2] < -0.01), key=lambda t: t[2])
+    out.append("trades quality: " + (", ".join(f"{a} ({q:+.3f})" for a, _, q, *_ in worse) or "none"))
+    return out
+
+
+def favourites_selftest() -> bool:
+    """A steady arm outranks a worse one, cost breaks a quality tie, an arm that loses quality is listed apart."""
+    row = lambda arm, ok, cost, sheet="s": {"arm": arm, "verdict": "RIGHT" if ok else "WRONG",  # noqa: E731
+                                            "cost_list_usd": cost, "sheet": sheet + " abc", "model": "haiku"}
+    rows = [row("bare", i % 2, 1.0) for i in range(10)]
+    rows += [row("good", True, 0.5) for _ in range(10)] + [row("dear", True, 1.0) for _ in range(10)]
+    rows += [row("bad", False, 0.2) for _ in range(10)] + [row("thin", True, 0.1) for _ in range(2)]
+    rows += [row("lost", True, 0.1, "other") for _ in range(10)]
+    got = favourites(rows)
+    names = [line.split(" | ")[1] for line in got[3:-1]]
+    return names == ["good", "dear"] and got[-1].startswith("trades quality: bad (") and "thin" not in "".join(got)
 
 
 def rent(rows: list[dict] | None = None) -> list[str]:
@@ -4383,6 +4477,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "a side each saving size needs before a test can see it (--model narrows it). No session, no tokens")
     ap.add_argument("--odds", action="store_true", help="how likely each saving in usage.txt is to be chance: every question a "
                     "piece was tried on together, by exact relabelling, with the calls held to one wrong in ten. No session, no tokens")
+    ap.add_argument("--favourites", action="store_true", help="every arm ranked against bare on shared sheets: quality "
+                    "(shrunk), cost, runs, sheets; Max's favourites=33. Reads only")
     ap.add_argument("--rent", action="store_true", help="what each piece of a preset bought: its leave-one-out arms "
                     "in usage.txt against the whole preset, per question. Reads only")
     ap.add_argument("--ttl", type=int, metavar="N", help="on the newest N transcripts: would a 5-minute prompt cache "
@@ -4400,6 +4496,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
                     "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
     ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
+    ap.add_argument("--skill-evals-report", action="store_true", help="every skill ranked by its lift over no skill, from "
+                    "skillevals.txt (each case's newest runs), and the skills NEVER CALLED or WORSE THAN NONE. Reads only")
     return ap
 
 
@@ -4550,10 +4648,17 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = build_parser()
     a = ap.parse_args()
+    if a.skill_evals_report:
+        rows = [json.loads(line) for line in SKILLEVALS.read_text(encoding="utf-8").splitlines() if line.strip()] \
+            if SKILLEVALS.is_file() else []
+        print("\n".join(skill_report(rows)))
+        return 0
     if a.skill_evals:
         rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
-        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
-        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        kept = SKILLEVALS
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S")
+        with kept.open("a", encoding="utf-8") as record:
+            record.write("".join(json.dumps({"t": stamp, **row}) + "\n" for row in rows))
         cost = sum(row["cost"] + row["judge_cost"] for row in rows)
         print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
               f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "
@@ -4583,6 +4688,9 @@ def main() -> int:
         return 1 if any("ARMED" not in line for line in lines[:-1]) else 0
     if a.rent:
         print("\n".join(rent()))
+        return 0
+    if a.favourites:
+        print("\n".join(favourites()))
         return 0
     if a.ttl:
         paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]

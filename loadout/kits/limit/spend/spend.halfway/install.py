@@ -16,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.place(HERE.parents[1] / "budget" / "budget.bill", repo, "bill.py")
+    settings_merge.place(HERE.parents[1] / "budget" / "budget.bill", repo, "bill.py", "prices.json")
     settings_merge.kit(HERE, repo, "spend_halfway.py", {"PostToolUse": "*"}, "--hook")
 
 

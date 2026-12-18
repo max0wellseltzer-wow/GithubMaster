@@ -2,6 +2,7 @@
 
     PostToolUse hook for Bash and PowerShell:  python -S -B .claude/hooks/trim_quiet.py
     python trim_quiet.py --selftest
+    python trim_quiet.py --noisefloor <transcript A> <transcript B> [--repo DIR]
 
 A passing run has one thing to say, that it passed, and says it in pages: a selftest list, a test runner's dots, a
 linter's file list. Claude Code calls PostToolUse only for a call that succeeded: a command that exits non-zero
@@ -12,6 +13,9 @@ workspace's config/checks.txt (the gate's own list) or a test, lint or selftest 
 that names a failure (FAILS) passes whole. What the model gets instead: the command passed, how many lines and bytes
 were not shown, and the output's last line (a runner's tally). The command is never changed; the same command with
 ` # all` on the end passes whole.
+Carries the noise-floor verdict from trim.noisefloor (folded 2026-12-18): `python trim_quiet.py --noisefloor A.jsonl
+B.jsonl [--repo DIR]` replays this trim over untrimmed run A and says "real" when the saving beats the gap between
+A's and B's total tool-result bytes, "noise" otherwise. A command-line mode only; the hook costs the same.
 """
 from __future__ import annotations
 
@@ -57,6 +61,42 @@ def reply(told: dict) -> dict | None:
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": line, "stderr": ""}}}
 
 
+def results(path: Path) -> list:
+    """(command, stdout) for each tool result in a transcript; command is "" for a tool that is not Bash."""
+    calls, out = {}, []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        content = (row.get("message") or {}).get("content") if isinstance(row, dict) else None
+        for part in content if isinstance(content, list) else []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "tool_use":
+                calls[part.get("id")] = (part.get("name"), (part.get("input") or {}).get("command", ""))
+            if part.get("type") == "tool_result":
+                text = part.get("content")
+                if isinstance(text, list):
+                    text = "".join(str(block.get("text", "")) for block in text if isinstance(block, dict))
+                name, command = calls.get(part.get("tool_use_id"), ("", ""))
+                out.append((command if name == "Bash" else "", str(text or "")))
+    return out
+
+
+def noisefloor(a: Path, b: Path, repo: str = ".") -> tuple:
+    """(bytes this trim would cut from run A, gap in total tool-result bytes between runs A and B, "real" or "noise")."""
+    rows_a, rows_b = results(a), results(b)
+    cut = 0
+    for command, text in rows_a:
+        answer = reply({"tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": text, "stderr": ""},
+                        "cwd": repo}) if command else None
+        if answer:
+            cut += len(text.encode()) - len(answer["hookSpecificOutput"]["updatedToolOutput"]["stdout"].encode())
+    gap = abs(sum(len(t.encode()) for _, t in rows_a) - sum(len(t.encode()) for _, t in rows_b))
+    return cut, gap, ("real" if cut > gap else "noise")
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
@@ -81,6 +121,17 @@ def selftest() -> int:
     bad += ["another tool was changed"] * (reply({"tool_name": "Read", "tool_response": {"stdout": passing}}) is not None)
     bad += ["'0 errors' or 'no error:' counted as a failure"] * (ask("ruff check .", stdout="checked a.py\n" * 30 + "0 errors, no error: found\n") is None)
     bad += ["an output shorter than the line was changed"] * (ask("pytest", stdout="ok\nok\nok\n") is not None)
+    def log(*bytes_):                                        # a transcript: one Bash call and its result per entry
+        rows = []
+        for i, text in enumerate(bytes_):
+            rows.append(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"t{i}", "name": "Bash", "input": {"command": "pytest"}}]}}))
+            rows.append(json.dumps({"message": {"content": [{"type": "tool_result", "tool_use_id": f"t{i}", "content": text}]}}))
+        f = tmp / f"t{len(list(tmp.glob('t*.jsonl')))}.jsonl"
+        f.write_text("\n".join(rows), encoding="utf-8")
+        return f
+    ta, tb, tc = log(passing, passing), log(passing, passing), log(passing, "x" * 20000)
+    bad += ["noisefloor: a saving past the gap was not 'real'"] * (noisefloor(ta, tb, str(tmp))[2] != "real")
+    bad += ["noisefloor: a saving under the gap was not 'noise'"] * (noisefloor(ta, tc, str(tmp))[2] != "noise")
     for item in bad:
         print("  " + item)
     print("TRIM QUIET FAILED" if bad else f"TRIM QUIET OK ({len(passing.encode())} bytes -> "
@@ -91,6 +142,11 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--noisefloor"] and len(sys.argv) >= 4:      # two untrimmed runs of one task: is the saving past their own gap?
+        repo = sys.argv[sys.argv.index("--repo") + 1] if "--repo" in sys.argv else "."
+        cut, gap, said = noisefloor(Path(sys.argv[2]), Path(sys.argv[3]), repo)
+        print(f"trim.quiet: saved {cut} bytes, run-to-run gap {gap} bytes: {said}")
+        sys.exit(0)
     try:
         answer = reply(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))
         if answer:

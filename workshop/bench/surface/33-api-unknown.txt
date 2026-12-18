@@ -1,0 +1,3 @@
+# command: ghm api nosuch
+{"error": "REFUSED: there is no api 'nosuch'. They are: status, stacks, presets, pieces, programs, plan, usage, chains", "usage": "ghm api <status|stacks|presets|pieces|programs|plan|usage|chains> [args]"}
+[exit 1]
