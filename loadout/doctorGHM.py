@@ -200,14 +200,15 @@ def through_board(repo: Path, parsed: dict) -> dict:
     return {**parsed, "hooks": hooks}
 
 
-def runners(repo: Path) -> str:
+def runners(repo: Path, servers: bool = True) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out that last
+    one: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo)
 
 
 def as_run(repo: Path, settings: dict | None = None) -> dict:
@@ -647,7 +648,9 @@ def unserved(repo: Path) -> list[str]:
     hooks, gone = repo / ".claude" / "hooks", []
     if not hooks.is_dir():
         return gone
-    runs, kept = runners(repo), kept_local(hooks)
+    # A graph server in ~/.claude.json does graph_serve.py's job without running it: the copy is idle, so it goes
+    # (seen 2026-12-15: no process ran it; spark-long's graphify.nomcp takes it out anyway). The fault stays untold.
+    runs, kept = runners(repo, servers=False), kept_local(hooks)
     for path in sorted(hooks.glob("*.py")):
         source = SHIPPED.get(path.name)
         if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
@@ -856,6 +859,17 @@ def selftest() -> int:
         tracked_stays = unserved(repo) == [] and serve.is_file()
         subprocess.run(["git", "rm", "-q", "--cached", ".claude/hooks/graph_serve.py"], cwd=repo, capture_output=True)
         taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())          # a graph server ~/.claude.json starts for
+        home, os.environ["HOME"] = os.environ.get("HOME"), str(Path(tmp) / "home")   # the folder runs graphify.serve,
+        (Path(tmp) / "home").mkdir(exist_ok=True)                           # not this file
+        (Path(tmp) / "home" / ".claude.json").write_text(json.dumps(served), encoding="utf-8")
+        try:
+            told_run = not any("graph_serve" in f for f in faults(repo))
+            idle_taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        finally:
+            os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
+        cases += [("a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun", told_run),
+                  ("and the idle copy is taken out: the server never runs the file", idle_taken)]
         inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports
         inbox.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
         kit.write_bytes(SHIPPED["memory_links.py"].read_bytes())
