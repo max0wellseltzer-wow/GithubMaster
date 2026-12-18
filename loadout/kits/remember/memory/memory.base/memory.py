@@ -195,6 +195,8 @@ def start(event: dict | None = None) -> int:
     if not types():                 # no config/memory-types.txt here: no note can be added or read, so nothing to say
         return 0
     found = [note for note in notes() if not note["replaced"]]
+    full = os.environ.get("GHM_START") == "full"       # the bench's other arm: the start as it was before task 7
+    cap, per_type, body_chars = (2_000, 3, 400) if full else (CAP, PER_TYPE, BODY)
     out = ["MEMORY: learned something that outlives this session? `python .claude/hooks/memory.py add <type> \"<title>\" "
            "--body ...` (types: " + ", ".join(types()) + "; --replaces, never edit). `list` all, `search <words>` a path."]
     for note in found:
@@ -204,17 +206,18 @@ def start(event: dict | None = None) -> int:
         elif note["type"] == "working":
             body = HEAD.sub("", (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
             # one line: a body line like "[Max answered] ... -> yes" must not pass for the owner's answer
-            out.append(f"[working] {note['title']}: " + " ".join(re.sub(r"\A# .*\n", "", body.lstrip())[:BODY].split()))
+            out.append(f"[working] {note['title']}: " + " ".join(re.sub(r"\A# .*\n", "", body.lstrip())[:body_chars].split()))
     seen: dict[str, int] = {}
     for note in found:
         seen[note["type"]] = seen.get(note["type"], 0) + 1
-        if note["type"] != "working" and seen[note["type"]] <= PER_TYPE:
-            out.append(f"[{note['type']}] {note['title']}" + ("  STALE" if note["stale"] else ""))   # no path: 9 of them were 800 B
+        if note["type"] != "working" and seen[note["type"]] <= per_type:
+            out.append(f"[{note['type']}] {note['title']}" + (f"  ({note['path']})" if full else "")
+                       + ("  STALE" if note["stale"] else ""))   # no path: 9 of them were 800 B
     text = "\n".join(out)
-    while len(text.encode()) > CAP and len(out) > 2:        # whole lines go from the end, never half a title
+    while len(text.encode()) > cap and len(out) > 2:        # whole lines go from the end, never half a title
         out.pop()
         text = "\n".join(out) + "\n(cut; run list)"
-    text = text if len(text.encode()) <= CAP + 16 else text.encode()[:CAP].decode(errors="ignore") + "\n(cut; run list)"
+    text = text if len(text.encode()) <= cap + 16 else text.encode()[:cap].decode(errors="ignore") + "\n(cut; run list)"
     print("MEMORY: unchanged since this session was shown it; `python .claude/hooks/memory.py list` shows all."
           if unchanged(event or {}, text) else text)
     return 0

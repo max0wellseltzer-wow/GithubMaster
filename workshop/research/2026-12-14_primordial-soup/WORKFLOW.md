@@ -38,3 +38,12 @@ The three inspirations in PROMPT.md, as jobs:
 4. prophet x claims.ahead: replay transcripts the way deck's `lace/prophet.py` does, to put the number claims.ahead
    says it lacks ("Measured: not measured") on it: how often it fires, how often the next person turn corrects.
 5. Bench `births/mizueth.py` (one warning a turn at most) against bare on a task that re-edits files.
+
+Status, 2026-12-15 (the scheduled expansion run):
+- 1 DONE 2026-12-14 (tasks55/soup.md task 1): the soup's own words are too rare in history to become atoms.
+- 2 DONE 2026-12-14 as hybrid ORGANS, not operators (Max: "cross breeding in 22 unique ways", so the operators stay 22):
+  oscillator and cut-off feedback are in `matter.py --hybrid`; the cut-off organ inbreeds (tasks55/soup.md task 9).
+- 3 DONE: `matter.py --predators`; they almost never catch (judging/predators.md).
+- 4 DONE: `claims_ahead.py --replay`; 0 fires in 31 turns of one transcript (judging/prophet.md). Max's PC transcripts next.
+- 5 NOT RUN: a bench run spends Max's plan; the plan window was at 93% (plan.guard). Needs Max's yes.
+- Child 13 (a session may not grade its own work): BUILT as `guards/guard/guard.grades`, in the `lab` stack.

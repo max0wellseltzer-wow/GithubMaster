@@ -12,7 +12,7 @@ one) that fixes the pieces, the limits (environment variables for Claude Code) a
 follows, chosen together and measured together. `apply` first finds every piece the preset names; if
 one is missing or two folders carry the name, it stops and nothing is changed. Then it runs each piece's
 installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
-at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
+at most 1,200 bytes: fractal.py prints that much), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
 Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
 is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
@@ -579,7 +579,7 @@ def selftest() -> int:
         [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
     for name, preset in real.items():
         size = len("\n".join(preset["workflow"]).encode())
-        bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
+        bad += [f"{name}: its steps are {size} bytes, over the 1,200 shown at start"] * (size > 1200)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
         bad += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in preset.get("outside", [])

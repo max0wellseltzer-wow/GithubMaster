@@ -6,10 +6,12 @@ above it says what the native port did that its Python script does not. Found wi
 
 from __future__ import annotations
 
+import json
 import os
 
 from cases_find import NO_PROJECT, aged, coupled, tool
-from cases_guide import logged
+from cases_guide import logged, start
+from cases_lean import SILENCE, post, said
 from parity import bash, edit, say, dirty, dry_on, fail, files, graves, plain, timed, write
 
 WIP = "kits/limit/wip/wip.cap/wip_cap.py"
@@ -30,7 +32,8 @@ CASES = {
         {"session_id": "\ud800", "tool_input": {"file_path": "<"}}], {}),
     # The port read a lone surrogate in the prompt as three U+FFFD and kept those; Python keeps the surrogate.
     "prompts_log (fuzz: lone surrogate)": ("kits/remember/prompts/prompts.log/prompts_log.py", ["--hook"], logged,
-                                           lambda t: [{"hook_event_name": "UserPromptSubmit", "prompt": "\ud800"}], {}),
+                                           lambda t: [{"hook_event_name": "UserPromptSubmit", "prompt": "\ud800"},
+                                                     start("compact")], {}),
     "watch_mood (fuzz: lone surrogate)": ("kits/watch/watch/watch.mood/watch_mood.py", [], plain, lambda t: [
         {"prompt": "\udfff"}, {"prompt": "ok \ud800 x"}], {}),
     # No file_path: Python reads it as Path(""), the working folder, and still caches the deleted files; the port
@@ -46,12 +49,12 @@ CASES = {
                                                 lambda t: [{"hook_event_name": "UserPromptSubmit", "prompt": p} for p in (
         {"a": 100000000000000000000}, [1.5, -0.0, 1e-5, 0.0001, 123456789012345678, 1e16, 1e15, 0.1, 2.5e-7, 1e22],
         ["it's", '"q"', "both ' \"", "\u00a0\x7f\x01\u00e9\U0001f600\ud800\u2028\ufeff\U000e0001\x85\u00ad", "\\"],
-        True, 5, 0, 0.0, 1e400, -1e400, float("nan"), [float("inf")], {"": None, "k": [False, {}]}, [], {})], {}),
+        True, 5, 0, 0.0, 1e400, -1e400, float("nan"), [float("inf")], {"": None, "k": [False, {}]}, [], {})] + [start("compact")], {}),
     # A session_id that is not a string: Python writes str() of it ([None], 1.0, {'a': 'b'}); the port wrote its JSON.
     "prompts_log (fuzz: session_id not a string)": ("kits/remember/prompts/prompts.log/prompts_log.py", ["--hook"],
                                                     logged, lambda t: [
         {"hook_event_name": "UserPromptSubmit", "prompt": "p", "session_id": s}
-        for s in ([None], 5, 1.0, 1e300, {"a": "b"}, True, ["it's", "\x00"])], {}),
+        for s in ([None], 5, 1.0, 1e300, {"a": "b"}, True, ["it's", "\x00"])] + [start("compact")], {}),
     # A path with a lone surrogate: on POSIX, Python's read_text() raises (only \udc80..\udcff are bytes to it), so
     # the hook fails and keeps nothing; the port kept the file. Windows hands it on as UTF-16: not run there.
     **({} if os.name == "nt" else {"loop_cycle (fuzz: lone surrogate in the path)": (
@@ -118,4 +121,13 @@ CASES = {
                                                     {"GHM_BREAKER_AFTER": "\u0662"}),
     "breaker_trip (fuzz: GHM_BREAKER_AFTER a superscript two)": (BREAKER, [], plain, lambda t: [fail(), fail(), bash("pytest -q")],
                                                     {"GHM_BREAKER_AFTER": "\u00b2"}),
+    # A transcript_path ending in "/": Path() drops it and reads the file (and nudges); the port found no file there.
+    "watch_silence (fuzz: transcript_path with a trailing slash)": (SILENCE, [], plain, lambda t: [
+        lambda: (t / "a.jsonl").write_text(json.dumps(said(120.0)), encoding="utf-8"),
+        dict(post(t / "a.jsonl"), transcript_path=str(t / "a.jsonl") + "/")], {"GHM_SILENCE_MINUTES": "1"}),
+    # A session_id that is no str: Python keys the nudge by str() of it ({}, [1], 1e400 is inf, None); the port raised.
+    "watch_silence (fuzz: session_id not a string)": (SILENCE, [], plain, lambda t: [
+        lambda: (t / "a.jsonl").write_text(json.dumps(said(120.0)), encoding="utf-8")] + [
+        dict(post(t / "a.jsonl"), session_id=s) for s in ({}, [1, "a"], 1e400, None, 2.50, {"k": [True]})],
+        {"GHM_SILENCE_MINUTES": "1"}),
 }

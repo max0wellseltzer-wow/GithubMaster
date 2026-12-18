@@ -35,3 +35,5 @@ loadout/skills/cost/usage-window/usage-window.hook/evals/hook-not-decided/grader
 .claude/error-atlas.jsonl -> (deleted)
 # 2026-12-14, Max (PR 350 follow-up): "what are you waiting for" to deleting the now-identical Windows twin
 workshop/bench/surface/16-new-seed.windows.txt -> (deleted)
+# 2026-12-16, Max ("ok"): budget.plot retired; budget.bill now names the tool result before the largest growth
+loadout/kits/limit/budget/budget.plot -> (deleted)
