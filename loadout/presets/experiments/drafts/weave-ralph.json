@@ -1,0 +1,33 @@
+{
+  "name": "weave-ralph",
+  "for": "Keep going until a check passes. A session cannot stop until its `done:` command prints OK, and its progress lives in one plan file, so a /clear or a compaction loses nothing. Mixes: the Ralph loop (fresh start, state in a file), Anthropic's ralph-loop plugin (a Stop hook keeps the session going until a promise is met), Letta (memory the agent itself edits). Skills: kaizen, check-script-honesty, declared-count. Family weave (2026-12-18), see WEAVE.md.",
+  "pieces": [
+    "deny.base",
+    "goal.line",
+    "budget.fresh",
+    "packet.state",
+    "packet.handbrief",
+    "shutdown.stub",
+    "compact.window",
+    "compact.seal"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "GHM_SEAL_AT": "250000"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "skillListingBudgetFraction": 0.001
+  },
+  "workflow": [
+    "PRESET weave-ralph (done means a check printed OK)",
+    "1. First message: `goal: <one line> | done: <command>`. No done command means no work: ask Max for one.",
+    "2. Turn 1: write PLAN.md in $TMPDIR: the numbered items and the done command. Each item is one small change, checked before the next one (kaizen).",
+    "3. After a compaction or a /clear: read PLAN.md first, and never trust what you remember of it.",
+    "4. Before you say done: run the done command and paste its last line. Say which checks it skipped (check-script-honesty).",
+    "5. End: RESULT / FILES / OPEN / Next."
+  ],
+  "leaves_out": "the code graph and the commit gate (add a stack for those); no Stop hook that keeps the session going is built yet, so step 4 is a rule the session follows, not a hook that holds it",
+  "measured": "not measured"
+}
