@@ -36,6 +36,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+HERE_KIT = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE_KIT)] + [str(p / "kits") for p in HERE_KIT.parents if p.name == "loadout"][:1]   # hookkit beside it, or loadout/kits
+import hookkit as kit  # noqa: E402
+
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 CAP = 4_000
@@ -195,6 +199,7 @@ def told(event: dict) -> str:
         settings = json.loads(settings_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
+    settings = dict(settings, hooks=kit.wired(ROOT, settings))   # a switchboard line becomes its slots
     wanted = FOR_TYPE.get(str(event.get("agent_type") or ""))
     seen, kept = set(), []
     for kind, text, command in sorted(cached(settings_file, settings, event), key=lambda part: ORDER.index(part[0])):
@@ -225,6 +230,18 @@ def selftest() -> int:
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
             {"hooks": [{"type": "command", "command": "   "}]},
         ]}}), encoding="utf-8")
+        board = ROOT / ".claude/switchboard.json"          # a switchboard workspace: each slot is run and told, alone
+        settings_text = (ROOT / ".claude/settings.json").read_text(encoding="utf-8")
+        (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": "python -S -B .claude/hooks/switchboard.py run SessionStart"}]}]}}), encoding="utf-8")
+        board.write_text(json.dumps({"slots": [{"event": "SessionStart", "command": say("SLOT SAID")["hooks"][0]["command"]},
+                                               {"event": "SessionStart", "command": say("PARKED")["hooks"][0]["command"],
+                                                "mode": "off"}]}), encoding="utf-8")
+        text = told({"agent_type": "lean-worker"})
+        if "SLOT SAID" not in text or "PARKED" in text:
+            problems.append(f"a switchboard's slots were not run as the workspace's SessionStart hooks: {text!r}")
+        board.unlink()
+        (ROOT / ".claude/settings.json").write_text(settings_text, encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
         if not 0 <= text.find("RULE ONE") < text.find("RULE TWO"):
             problems.append("the parts are not in the settings' order")

@@ -23,6 +23,10 @@ import sys
 import time
 from pathlib import Path
 
+HERE_KIT = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE_KIT)] + [str(p / "kits") for p in HERE_KIT.parents if p.name == "loadout"][:1]   # hookkit beside it, or loadout/kits
+import hookkit as kit  # noqa: E402
+
 RUNS = 5
 CAP_SECONDS = 20
 
@@ -59,7 +63,7 @@ def report(repo: Path) -> list:
     except (OSError, ValueError):
         return []
     lines = []
-    for event, command in settings_hooks(settings):
+    for event, command in settings_hooks(dict(settings, hooks=kit.wired(repo, settings))):
         runs = [time_one(command, repo, event) for _ in range(RUNS)]
         if runs[0][0] < 0:
             lines.append(f"{event}: TIMEOUT after {CAP_SECONDS} s  {command}")
@@ -82,6 +86,13 @@ def selftest() -> int:
     bad += [f"bytes out not counted: {lines}"] * (len(lines) == 1 and " 3 bytes out" not in lines[0])
     after = sorted((p.name, p.stat().st_mtime_ns) for p in repo.rglob("*"))
     bad += ["a file changed or appeared during the timing"] * (before != after)
+    (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+        {"type": "command", "command": "python -B .claude/hooks/switchboard.py run SessionStart"}]}]}}), encoding="utf-8")
+    (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "SessionStart", "command": command}]}), encoding="utf-8")   # the slot is timed, not the dispatcher
+    lines = report(repo)
+    bad += [f"switchboard slot not timed: {lines}"] * (len(lines) != 1 or "print" not in lines[0])
+    (repo / ".claude" / "switchboard.json").unlink()
     (repo / ".claude" / "settings.json").write_text(json.dumps({"permissions": {}}), encoding="utf-8")
     bad += ["a settings file with no hook printed a line"] * (report(repo) != [])
     for item in bad:
