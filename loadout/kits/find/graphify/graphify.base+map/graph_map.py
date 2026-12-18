@@ -66,7 +66,12 @@ AGAIN = ("The map is printed at start and after a clear or a compaction, not on 
 def about() -> list:
     """What this repo is, in the first words of its own README, so a session is told what it is in before
     it is shown the names in it. The README is the one beside the graph that is mapped: in a git worktree,
-    the worktree's own. Nothing if there is no README."""
+    the worktree's own. Nothing if there is no README, or if the repo's CLAUDE.md already sends the session to
+    README.md: Claude Code loads that file at every start, so the line would say it twice (GithubMaster's own
+    start, 2026-12-16: 273 B a session)."""
+    claude_md = GRAPH.parents[1] / "CLAUDE.md"
+    if claude_md.is_file() and "README.md" in claude_md.read_text(encoding="utf-8", errors="replace"):
+        return []
     readme = GRAPH.parents[1] / "README.md"
     blocks = readme.read_text(encoding="utf-8", errors="replace").split("\n\n") if readme.is_file() else []
     for block in blocks:
@@ -202,6 +207,16 @@ def selftest() -> int:
         (Path(tmp) / "tool.py").write_text("x = 1\n", encoding="utf-8")     # code of its own: it does need a graph
         if "graphify update ." not in said({"source": "startup"}):
             problems.append("a folder with code of its own and no graph was not told to build one")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        GRAPH = HOME = Path(tmp) / "graphify-out" / "graph.json"
+        GRAPH.parent.mkdir()
+        GRAPH.write_text('{"nodes": [], "links": []}', encoding="utf-8")
+        (Path(tmp) / "README.md").write_text("A tool that sorts prices.\n", encoding="utf-8")
+        if "THIS REPO: A tool that sorts prices." not in "\n".join(about()):
+            problems.append("a repo with a README and no CLAUDE.md was not told what it is")
+        (Path(tmp) / "CLAUDE.md").write_text("Read README.md first.\n", encoding="utf-8")
+        if about():
+            problems.append("a repo whose CLAUDE.md already names README.md was told what it is a second time")
     warn = for_hook("No code graph yet: run `graphify update .`")
     if not warn.startswith('{"systemMessage"') or for_hook("map: x") != "map: x":
         problems.append("the no-graph warning was not sent to the owner only, or the map was wrapped")
