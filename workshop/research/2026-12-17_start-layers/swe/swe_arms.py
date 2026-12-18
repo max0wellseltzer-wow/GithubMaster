@@ -20,7 +20,7 @@ EXCLUDE = [":(exclude).claude", ":(exclude)CLAUDE.md", ":(exclude).mcp.json", ":
 
 def dataset():
     from datasets import load_dataset
-    return load_dataset("princeton-nlp/SWE-bench_Verified", split="test")
+    return load_dataset("SWE-bench/SWE-bench_Verified", split="test")
 
 
 def image(iid):
@@ -118,14 +118,14 @@ def run(arms):
 
 def grade():
     rows = [json.loads(l) for l in ROWS.open()]
-    for arm in sorted({r["arm"] for r in rows}):
+    for arm in [a for a in sorted({r["arm"] for r in rows}) if not sys.argv[2:] or a in sys.argv[2:]]:
         preds = HERE / f"preds-{arm}.jsonl"
         with preds.open("w") as f:
             for r in rows:
                 if r["arm"] == arm:
                     f.write(json.dumps({"instance_id": r["instance_id"], "model_name_or_path": arm, "model_patch": r["patch"]}) + "\n")
-        subprocess.run([sys.executable, "-m", "swebench.harness.run_evaluation", "--dataset_name", "princeton-nlp/SWE-bench_Verified",
-                        "--predictions_path", str(preds), "--run_id", f"ghm-{arm}", "--max_workers", "2", "--cache_level", "instance"],
+        subprocess.run([sys.executable, "-m", "swebench.harness.run_evaluation", "--dataset_name", "SWE-bench/SWE-bench_Verified",
+                        "--predictions_path", str(preds), "--run_id", "ghm-" + arm.replace(":", "."), "--max_workers", "2"],
                        cwd=HERE, check=False)
 
 

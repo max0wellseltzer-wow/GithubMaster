@@ -1,0 +1,83 @@
+# Results: start layers and the default preset (runs 2026-12-17/18)
+
+The rules were fixed in `PREREGISTERED.md` before any result was seen. Rows: `heldout/rows.jsonl`,
+`heldout/rows-hard.jsonl` (one run excluded, see `heldout/EXCLUDED.json`), `swe/rows.jsonl`, `swe/reports/*.json`
+(the official SWE-bench Docker harness), and `startctx.jsonl`.
+
+## 1. Start tokens (first request, haiku, held-out repo)
+
+| Arm | Start tokens |
+|---|---|
+| bare | 20,888 |
+| soup-champion | 21,127 |
+| spark-long | 20,935 |
+| x-apex | 11,125 |
+| lean-long | 10,476 |
+| sure-quality | 10,956 |
+| lean-bone | 7,372 |
+| lean-bone:atlas:ledger:proof (= bone-layers) | 8,883 |
+| bare:slim:noagent | 6,164 |
+| bare:skel | 21,105 (the output style alone saves nothing) |
+
+The two arms that were the default (soup-champion, spark-long) start no smaller than bare.
+
+## 2. Held-out memory exam (tally, three sessions split like /clear, haiku, 3 runs, 9 code-graded checks)
+
+The owner's rulings are given only in session 1. One of them corrects itself, and two contradict the README.
+Sessions 2 and 3 must act on them.
+
+| Arm | Checks per run | Billed tokens a task | $ a task |
+|---|---|---|---|
+| **lean-bone:atlas:ledger:proof** | **9, 9, 9** | **512k** | $0.027 |
+| bare | 9, 9, 9 | 1,097k | $0.035 |
+| soup-champion | 9, 9, 9 | 1,108k | $0.037 |
+| spark-long | 9, 9, 9 | 934k | $0.034 |
+| bare:slim:ledger | 9, 9, 9 | 758k | $0.035 |
+| bare:slim | 9, 9, 8 | 643k | $0.029 |
+| lean-bone | 9, 9, 7 | 356k | $0.021 |
+| x-apex | 7, 7, 7 | 342k | $0.016 |
+
+The two-session version (sonnet, 2 rounds) put every arm at 8/8. That is a ceiling, so the exam was made harder.
+
+## 3. SWE-bench Verified (10 seeded instances, sonnet, one run per arm, official harness)
+
+| Arm | Resolved | $ a task | Paired cost vs bare (geo mean) | vs bare, per instance |
+|---|---|---|---|---|
+| bare | 5/10 | $0.080 | x1.00 | |
+| spark-long | 5/10 | $0.089 | x1.15 | +0 / -0 |
+| x-apex | 5/10 | $0.064 | x0.72 (cheaper on 9/10) | +0 / -0 |
+| lean-bone | 4/10 | $0.048 | x0.59 (cheaper on 10/10) | +0 / -1 |
+| soup-champion | 4/10 | $0.089 | x1.07 | +0 / -1 |
+| lean-bone:atlas:ledger:proof | 3/10 | $0.063 | x0.80 | +0 / -2 |
+
+The pre-registered rule for this bench: only a gap of 3 or more resolved tasks counts as a finding. No gap reaches
+3, so SWE does not separate the arms on quality. On cost it does: lean-bone and x-apex are cheaper on nearly every
+instance.
+
+Grading note: the harness needs the `SWE-bench/SWE-bench_Verified` dataset, which carries the image and eval-script
+fields. `princeton-nlp/...` does not have them. Two instances first errored on a Docker Hub 429 and were graded
+after a later pull.
+
+## 4. Predictions, scored
+
+| Prediction | Verdict |
+|---|---|
+| x-apex cheapest per session, loses on the memory exam | RIGHT: 7, 7, 7. Its session 3 quits after 2–5 turns. |
+| soup-champion about bare on quality, modest saving, nothing for memory | HALF: bare's quality, but no saving (x1.07 SWE, 1.01x tokens on tally) |
+| spark-long best existing preset on memory, costs more than lean-bone | RIGHT on cost. Tied on memory (bare and soup-champion also 9/9). |
+| lean-bone cheapest quality-preserving arm on SWE | RIGHT on cost (x0.59). Quality within noise (4 vs 5). |
+| a ledger raises memory checks | RIGHT where there was room: lean-bone 9, 9, 7 became 9, 9, 9, and bare:slim 9, 9, 8 became 9, 9, 9 |
+| the layered arm is highest quality overall | WRONG as worded. It is tied best on memory at the lowest tokens of any perfect arm; on SWE it was lowest (inside noise). |
+
+## 5. Decision
+
+The default becomes `bone-layers` (`loadout/presets/use/bone-layers.json`, which is lean-bone plus `start.layers`).
+It is the only arm that scored perfectly on the held-out multi-session exam at under bare's cost: 0.47x bare's tokens,
+and 0.46x soup-champion's. Its start is 8.9k tokens, against 21.1k for soup-champion.
+
+soup-champion, the previous default, won nowhere. It cost bare's tokens or more, and its start was no smaller.
+
+Open: SWE leans against the layered arm (3 vs 5), though inside the noise band. The next bench to buy is a
+second SWE round on the same 10 instances for bone-layers, lean-bone and bare (`swe/swe_arms.py`, flow
+`crown-default`). If bone-layers stays 2 or more behind bare, the default should fall back to lean-bone plus the
+ledger layer only (`start.layers --with ledger`).
