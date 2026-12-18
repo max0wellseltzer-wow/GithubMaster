@@ -33,10 +33,16 @@ def base():
     return module
 
 
+# hooks this piece takes out on purpose, because one of its own does their work: the bench reads this line and does
+# not count their going as a drop (workshop/bench/benchGHM.py replaced()).
+REPLACES = ["graph_fresh.py"]
+
+
 def install(repo: Path, build: bool = True) -> None:
     repo = settings_merge.repo_folder(repo).resolve()
     base().install(repo, build)
-    settings_merge.unhook(repo, "graph_fresh.py", None)    # graph_map.py runs graph_fresh's start check itself (task 9)
+    for name in REPLACES:
+        settings_merge.unhook(repo, name, None)    # graph_map.py runs graph_fresh's start check itself (task 9)
     dest = repo / ".claude" / "hooks" / "graph_map.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "graph_map.py", dest)

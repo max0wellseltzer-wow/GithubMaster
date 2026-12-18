@@ -449,6 +449,13 @@ def carried(repo: Path, lost: set) -> set:
         json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
 
 
+def replaced(piece: str) -> set:
+    """The hook scripts a piece's install.py takes out on purpose (its `REPLACES = [...]` line): their going is no drop."""
+    path = G / piece / "install.py"
+    found = re.search(r"^REPLACES = \[(.*?)\]", path.read_text(encoding="utf-8"), re.M) if path.is_file() else None
+    return set(re.findall(r"[\"']([^\"']+)[\"']", found.group(1))) if found else set()
+
+
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -463,7 +470,8 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if carried(repo, before_entries - entries(repo)):
+            gone = replaced(piece)
+            if {e for e in carried(repo, before_entries - entries(repo)) if not any(n in e for n in gone)}:
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -916,7 +924,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
-              ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
+              ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest), ("stacks: a declared replacement, a missing program", replaced_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
               ("bench --exam: every arm installs before any session", arms_install_selftest),
@@ -2672,6 +2680,15 @@ def child_selftest() -> bool:
     return outlives(", **benchGHM.CHILD") is False and outlives("") is True
 
 
+def replaced_selftest() -> bool:
+    """graph_map's install declares graph_fresh.py replaced (not a drop); a stack stopped by an outside program that is
+    not on PATH renders as skipped, one stopped by a missing GHM piece (a dotted name) still as a failure."""
+    rows = "\n".join(render_stacks({"x": (["kits/limit/budget/budget.deck"], "needs-no-such-program-xyz", "kits/limit/budget/budget.deck", None),
+                                     "y": (["checks/dupes/dupes.clones"], "needs-dupes.graph", "checks/dupes/dupes.clones", None)}))
+    return (replaced("kits/find/graphify/graphify.base+map") == {"graph_fresh.py"} and replaced("starts/seed/seed.base") == set()
+            and "skipped: no-such-program-xyz" in rows and "✗ needs-dupes.graph" in rows)
+
+
 def startgate_selftest() -> bool:
     """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
@@ -4198,6 +4215,11 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        program = verdict[6:] if verdict.startswith("needs-") and "." not in verdict[6:] else ""
+        if program and not shutil.which(program):          # a program from outside GHM, not on this machine: not proven here,
+            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | – skipped: {program} is not installed "
+                         f"on this machine ({short(at)} needs it) | | | | | | | | | |")      # and not a failure either
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
