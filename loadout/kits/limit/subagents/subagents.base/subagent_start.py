@@ -60,8 +60,8 @@ ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cu
 # repo work those agents do not do.
 FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}, "apex-reader": {"cards"}, "apex-worker": {"cards"},
             "claude-code-guide": set(), "statusline-setup": set()}
-MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
-             "This worktree's code graph is being built")   # lines for the session that started, not a subagent
+MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
+             "This worktree's code graph is being built")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 

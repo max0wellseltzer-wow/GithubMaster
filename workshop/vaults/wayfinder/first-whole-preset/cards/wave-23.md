@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the first 40 Reads of any task are unchanged; task pass rate not lower by more than 2 points on 10 tasks.
 - dies if: a fixed outline-always rule passes the same tasks with equal or fewer bytes.
 
-### 223 `reads.since`
+### 223 reads.since
 - bred: `reads.once` x `trim.diff`, grafting (reads.once only says 'seen'; trim.diff only works on shell output; the child answers a re-read of a changed file with just the changed lines)
 - asks: what changed in this file since I last read it?
 - runs: PreToolUse, matcher `Read`. Keeps the last-read text per path in `scratch/reads/`. Same path, changed: returns a unified diff with 3 lines of context. Unchanged: one-line note.
@@ -32,22 +32,22 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 224 `deny.priced`
 - bred: `tools.unused` x `hook-cost-ledger`, heterosis (tools.unused counts calls only; the ledger prices only hooks; the child ranks each tool by schema bytes per call actually made and denies the worst)
 - asks: which tools cost the most start bytes for the fewest calls?
-- runs: `priced.py <transcripts>`: reads tool schema sizes and call counts from past transcripts, prints a table, writes a deny list that `deny.tools` installs.
+- runs: priced.py <transcripts>: reads tool schema sizes and call counts from past transcripts, prints a table, writes a deny list that `deny.tools` installs.
 - costs: 0 at start; the deny list shrinks the start
 - rests on: tools.unused, deny.tools; brain `hook-cost-ledger`
 - floor: no tool called 3 or more times in the last 20 sessions is on the deny list.
 - dies if: the deny list saves fewer bytes than tools.unused alone on the same 20 sessions.
 
-### 225 `trim.noisefloor`
+### 225 trim.noisefloor
 - bred: `trim.quiet` x `noise-floor-run`, pollination (trim.quiet claims savings from one run; the child runs the same task twice untrimmed, and says a saving is real only if it is bigger than the gap between those two runs)
 - asks: is this trim's saving larger than chance?
-- runs: `noisefloor.py <trim name> <transcript A> <transcript B>`: prints bytes saved, bytes of run-to-run gap, and 'real' or 'noise'.
+- runs: noisefloor.py <trim name> <transcript A> <transcript B>: prints bytes saved, bytes of run-to-run gap, and 'real' or 'noise'.
 - costs: 0 at start
 - rests on: trim.quiet; brain `noise-floor-run`
 - floor: the verdict on a trim known to save nothing is 'noise' in 20 of 20 pairs.
 - dies if: its verdicts flip on the same input twice.
 
-### 226 `tools.subset`
+### 226 tools.subset
 - bred: `tools.lean` x `subagent-loadout-trim`, grafting (tools.lean trims the main session; the child trims what each spawned worker is offered, by the words in its task)
 - asks: which tools does this worker need?
 - runs: SubagentStart hook. Matches words of the worker prompt to tool names and keeps a short list; emits the list as context, never a block.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the failing test name is in the kept text in 50 of 50 failing runs.
 - dies if: kept text is longer than trim.shell's on the same 50 runs.
 
-### 228 `reads.logtail`
+### 228 reads.logtail
 - bred: `reads.fence` x `reads.search`, grafting (reads.fence only stops big reads; the child turns a big log read into its last N lines plus the lines matching the task words)
 - asks: can a big log be read as its tail and its hits?
 - runs: PreToolUse, matcher `Read`, file over 200 KB with a log extension. Rewrites to offset and limit for the tail and prints hit line numbers for words of the last prompt.

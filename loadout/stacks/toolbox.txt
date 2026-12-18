@@ -16,3 +16,7 @@ kits/shrink/trim/trim.same
 kits/shrink/trim/trim.checkline
 kits/limit/skills/skills.cap
 kits/find/route/route.allowance
+kits/find/index/index.fuzzy
+kits/find/index/index.finder
+kits/find/index/index.words
+checks/doctor/doctor.cloud

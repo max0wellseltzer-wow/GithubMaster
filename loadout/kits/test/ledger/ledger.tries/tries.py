@@ -5,10 +5,29 @@
 
 Counts every `run` row of ledger.record's L2 log, none left out: an arm is a (model, arm) pair. The winner is the
 cheapest arm with a RIGHT verdict (usd must be a number); no RIGHT row means "no winner". Standard library only.
+    python tries.py --kind KIND [--file config/tries.jsonl]   held/total for the kind and the 2 nearest (rows {"kind","held"})
+Carries the per-kind held rate from ledger.actuary (folded 2026-12-18).
 """
 
+import difflib
+import json
 import sys
 from pathlib import Path
+
+
+def rates(lines: list, kind: str) -> list:
+    """[(kind, held, total)] for `kind`, then the two nearest kinds, from {"kind", "held"} JSON lines."""
+    tally: dict = {}
+    for text in lines:
+        try:
+            row = json.loads(text)
+            slot = tally.setdefault(str(row["kind"]), [0, 0])
+            slot[0] += bool(row["held"])
+            slot[1] += 1
+        except (ValueError, KeyError, TypeError):
+            continue
+    near = difflib.get_close_matches(kind, [k for k in tally if k != kind], n=2, cutoff=0.0)
+    return [(k, *tally[k]) for k in [kind, *near] if k in tally]
 
 
 def tries(text: str) -> list:
@@ -43,6 +62,10 @@ def selftest() -> int:
     bad += ["t2 should have no winner"] * ("no winner" not in out[1])
     bad += ["a decision row was counted as a run"] * (len(out) != 2)
     bad += ["silent case: empty ledger gave lines"] * bool(tries(""))
+    rows = [json.dumps({"kind": "perf", "held": i % 4 != 0}) for i in range(20)] + [json.dumps({"kind": "perf-ci", "held": False})] * 3
+    got = rates(rows + ["garbage", '{"kind": "perf"}'], "perf")
+    bad += [f"kind rate {got}"] * (got[0] != ("perf", 15, 20) or len(got) != 2 or got[1] != ("perf-ci", 0, 3))
+    bad += ["unknown kind has a rate"] * (rates(rows, "nope")[0][0] == "nope")
     for item in bad:
         print("  " + item)
     print("ledger.tries FAILED" if bad else "ledger.tries OK")
@@ -52,6 +75,17 @@ def selftest() -> int:
 def main(argv: list) -> int:
     if argv[:1] == ["--selftest"]:
         return selftest()
+    if argv[:1] == ["--kind"] and len(argv) > 1:
+        try:
+            lines = Path(argv[argv.index("--file") + 1] if "--file" in argv else "config/tries.jsonl").read_text(encoding="utf-8").splitlines()
+        except OSError as err:
+            print(f"no tries: {err}")
+            return 2
+        got = rates(lines, argv[1])
+        print(f"{argv[1]}: no rows" if not got or got[0][0] != argv[1] else "", end="\n" if not got or got[0][0] != argv[1] else "")
+        for k, held, total in got:
+            print(f"{k}: {held}/{total} held ({100 * held // total}%)" + ("  thin: under 20 rows" if total < 20 else ""))
+        return 0
     path = Path(argv[argv.index("--file") + 1] if "--file" in argv else "config/ledger.md")
     if not path.is_file():
         print(f"no file {path}")

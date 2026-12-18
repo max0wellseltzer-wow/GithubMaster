@@ -1,6 +1,6 @@
 ---
 name: plan-then-batch-edit
-description: Before the first edit of a task, write one short list of every file and function to change and how, then make all those edits in as few steps as possible and check once. Use for any change touching several files or functions, or when edits keep being redone. Narrower than drill-mode, since this covers only the edit step.
+description: Use for any rename or change across several files or functions (rename X to Y everywhere, update every import, caller and test) - before the first edit, write one short list of every file and function to change and how, then make the edits in as few steps as possible and run the tests once. Narrower than drill-mode.
 ---
 
 # Plan, then batch the edits

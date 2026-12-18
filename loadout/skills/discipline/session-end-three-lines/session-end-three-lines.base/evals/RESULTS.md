@@ -17,3 +17,16 @@ Verdict for every case: TIE by construction (1 run per arm).
 ## Possible defects
 
 - SKILL.md write guard is weak. The "never writes a file unless the user says yes" rule appears only in the frontmatter description. Step 5 makes the ask conditional ("If the user wants the three lines kept, ask"), and the Rules section has no no-write bullet. In no-save-without-yes the with arm was loaded and still wrote HANDOFF.md without asking (02, 03). Suggest: move the no-write rule into Rules, and make the ask unconditional. Not edited.
+
+## Re-run 2026-12-14: graded (benchGHM --skill-evals)
+
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals discipline/session-end-three-lines/session-end-three-lines.base --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+the Skill tool on in both arms; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| no-save-without-yes | 0/4 | 0/4 | yes |
+| three-lines-after-edit | 3/4 | 2/4 | yes |
+
+Verdict (2026-12-14): TOO FEW (2 cases; 6 needed for a verdict): 1 won / 0 lost / 1 tied.

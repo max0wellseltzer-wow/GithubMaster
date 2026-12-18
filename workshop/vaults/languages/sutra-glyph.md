@@ -10,7 +10,7 @@ Real Claude text counts vs glyph.py's o200k estimate: prose/markdown ~1.47x high
 
 ## Steps
 1 Repetitive records (rows of the same fields)? Restructure losslessly into a `|` table, header line naming columns + units + abbreviations. Verify by rebuilding every field from the table. Tested: -60% tokens as text alone.
-2 Write the script below to `glyph.py` and run `python3 glyph.py <file>` (13px monospace; `--px 8` for plain prose; number tables: save as csv with header row + label column and run `--grid --px 11`).
+2 Write the script below to glyph.py and run python3 glyph.py <file> (13px monospace; `--px 8` for plain prose; number tables: save as csv with header row + label column and run `--grid --px 11`).
 3 Read its ratio line. <=2.5 text tokens per image token = tested safe; above -> bigger --px. Below 1.2 -> just paste text. (The ratio line uses o200k; in real Claude tokens the same limit is ~3.96, so real savings are 35-54% larger than it prints.)
 4 Open a page to confirm legibility.
 5 Tell the user: attach the PNGs and say what they are; type any number, code or decision they will act on as text too; ask Claude to quote the exact row when it matters.
