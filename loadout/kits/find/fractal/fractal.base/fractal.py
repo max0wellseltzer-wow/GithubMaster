@@ -488,6 +488,13 @@ def build(repo: Path) -> dict:
                 hint = f" (a folder's card id ends with /: did you mean {key + '/'!r}?)"
             warnings.append(f"kept words for {key!r} match no card, so no card shows them{hint}")
 
+    gist = ("cross repo map: GithubMaster (this repo: pieces, bench, ghm) and its sibling repos: brain "
+            "(skill-library, fractal-memory), githubmaster-pocket (phone)")
+    cards[CROSS] = ["repo", ".", cut([f"@ {CROSS}  repo  the repos side by side", f"= {gist}",
+                                      "~ brain: /home/user/brain on cloud, C:\\brain on the PC",
+                                      "~ GithubMaster: this checkout; start at CLAUDE.md"])]
+    terms.extend((w, CROSS) for w in set(words(CROSS) + words(gist)))
+
     out = repo / OUT
     out.parent.mkdir(parents=True, exist_ok=True)
     fresh = out.with_name(f"{out.name}.{os.getpid()}-{time.time_ns()}.new")   # one file per build: two builds never unlink each other's
@@ -540,6 +547,7 @@ def sealed(data: bytes) -> bool:
     return tail == seal(body)
 
 
+CROSS = "cross-repo-sibling"      # one card naming GithubMaster and the repos beside it
 LAYOUT_SKIP = ("archived/", "archive/", "90-archive/", "graphify-out/")
 REF_RELATIONS = {"calls", "references", "imports", "imports_from", "indirect_call", "inherits", "uses"}   # a def-ref edge
 
@@ -906,7 +914,8 @@ def find(db, query: str, budget: int = 1500) -> str:
         if row is None:
             raise Damaged(f"a term names card {cid}, which is not in the index")
         cid, kind, text = row
-        full = value + rank.get(kind, 0) + (0.6 if re.split(r"[.(]", symbol_tail(cid, kind))[0] in asked else 0)
+        low = LAYOUT_LOW * (kind == "file" and "  file  0 syms" in text.split("\n", 2)[0])   # a layout card (no graph node)
+        full = value + rank.get(kind, 0) - low + (0.6 if re.split(r"[.(]", symbol_tail(cid, kind))[0] in asked else 0)
         rows.append((-full, len(cid), cid, kind, text.split("\n", 2)[1][2:]))
     exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", symbol_tail(r[2], r[3]))[0] in asked]
     if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
@@ -939,6 +948,7 @@ def find(db, query: str, budget: int = 1500) -> str:
                       *(f"(fractal: {line})" for line in said)])
 
 
+LAYOUT_LOW = 0.15      # a layout card (a file graphify has no node for) ranks below a graph card of the same score
 TOP = 8      # a where-is answer counts when its file is in the first TOP lines find prints (a session reads that far)
 
 
@@ -1277,8 +1287,10 @@ def named_selftest(tmp: Path) -> list:
     kit = [line for line in find(db, "kit").splitlines() if line.startswith("fil")]
     (tmp / "q.txt").write_text("kit\tloadout/kits/kit.py\nkit\t.claude/hooks/kit.py\ndoctor examines\ttools/doctorGHM.py\n", encoding="utf-8")
     right = exam(db, tmp / "q.txt")[0]
+    cross_ok = find(db, "cross repo").splitlines()[1]
     db.close()
     return (["a file named for the word asked was not in the first lines"] * ("tools/doctorGHM.py" not in top)
+            + ["a cross-repo question did not return the sibling-repos card first"] * (CROSS not in cross_ok)
             + [f"two byte copies did not share one line: {kit}"] * (len(kit) != 1 or "\t= " not in kit[0])
             + [f"exam did not count a twin's path or the named file: {right}/3"] * (right != 3))
 
