@@ -84,8 +84,6 @@ def recent_events(t: Path) -> list:
 # ---- reads.once --------------------------------------------------------------------------------------------
 BIG = "a line of text that repeats\n" * 20
 BIG2 = "another line, other bytes\n" * 20
-ROWS = "".join(f"row {n}\n" for n in range(200))
-SAME = "same\n" * 150 + "".join(f"own {n}\n" for n in range(150))   # 300 lines: `same` is too common to start a match
 
 
 def read(path, content=BIG, sid="s1", lines: object = 20, ask: object = None, keep_path=True, **more) -> dict:
@@ -121,17 +119,24 @@ def read_once_events(t: Path) -> list:
             # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
             read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
             read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
-            # a small change of a long file comes back as a diff; the key is the real path (folded 2026-12-18)
+            # a change of at most 3 lines is given as a unified diff (reads.since, folded 2026-12-18); more passes whole
             read(a, ROWS, sid="s8"), read(a, ROWS.replace("row 7\n", "seven\n"), sid="s8"),
-            read(a, ROWS.replace("row 7\n", "seven\n").replace("row 150\n", ""), sid="s8"),
-            read(a, ROWS + "one more\r\nand a last, no line end", sid="s8"), read(a, ROWS.replace("row 1", "r"), sid="s8"),
-            read(a, ROWS, sid="s8"), read(a, "--- dashes\n+++ plusses\n" + ROWS, sid="s8"), read(a, ROWS[:-1], sid="s8"),
-            read(a, BIG, sid="s8"), read(a, BIG + "x\n", sid="s8"), read(a, SAME, sid="s8"),
-            read(a, SAME.replace("same\n", "other\n", 1), sid="s8"), read(a, SAME + "tail\x0cform\u2028sep\n", sid="s8"),
-            read(a, "é" * 39_999, sid="s8"), read(a, "é" * 39_998 + "\nü", sid="s8"),
-            read(a, "é" * 40_000, sid="s8"), read(a, "é" * 39_999 + "\nü", sid="s8"),
-            read(str(t / "sub" / ".." / "a.txt"), ROWS, sid="s9"), read(a, ROWS, sid="s9"),
-            read(str(t / "." / "a.txt"), ROWS.replace("row 9\n", ""), sid="s9")]
+            read(a, ROWS.replace("row 7\n", "seven\n").replace("row 0\n", "zero\n"), sid="s8"),
+            read(a, ROWS.replace("row 199\n", "last\n"), sid="s8"),
+            read(a, ROWS.replace("row 9", "nine").replace("row 5", "five"), sid="s8"),
+            read(a, ROWS + "tail", sid="s8"), read(a, ROWS, sid="s8"),
+            read(str(t / "x" / ".." / "a.txt"), ROWS, sid="s8"),
+            # repetitive lines: where a prefix-and-suffix shortcut and difflib pair lines differently
+            read(a, REPEAT, sid="s9"), read(a, REPEAT.replace("y\nx\n", "y\nz\nx\n", 1), sid="s9"),
+            read(a, REPEAT.replace("x\nx\n", "x\n", 2), sid="s9"), read(a, "\n" * 250 + "a\n", sid="s10"),
+            read(a, "\n" * 120 + "b\n" + "\n" * 130 + "a\n", sid="s10"), read(a, "---\n" * 150, sid="s11"),
+            read(a, "---\n" * 149 + "--x\n", sid="s11")]
+
+
+REPEAT = "".join(("x\n", "y\n", "x\n", "x\n", "\n")[n % 5] for n in range(300))
+
+
+ROWS = "".join(f"row {n}\n" for n in range(200))
 
 
 # ---- reads.search ------------------------------------------------------------------------------------------
