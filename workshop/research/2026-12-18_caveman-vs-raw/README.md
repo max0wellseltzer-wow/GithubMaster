@@ -36,9 +36,44 @@ Where the extra goes:
   tokens against 410-490): the plugin turns "how do I" into nested guides under YOUR TURN. raw's Concise
   style already keeps replies short, so caveman has little left to cut.
 
+## What of caveman is worth keeping (Max: "find something useful from caveman to add to ghm")
+
+Three more tests, same day, same method (sonnet, 5 sessions an arm unless said, judge blind to the arm).
+
+| test | arm | $ a session, median | vs raw | reply words | facts | verdict |
+|---|---|---|---|---|---|---|
+| helpers (`helpers.py`: 3 helpers survey 3 modules, 5 follow-ups) | raw | 0.226 | - | - | 65/65 | - |
+| | raw + caveman.sub | 0.236 | +4% | - | 64/65 | TIE: reports no shorter (10,881 characters against 10,164) |
+| talk (`talk.py`: ten questions, nothing to build) | raw (10 runs) | 0.107 | - | 1,188 | 236/240 | - |
+| | raw + caveman.core --style terse | 0.107 | 0% | 1,061 | 118/120 | TIE |
+| | raw + third-party plugin, ultracave | 0.110 | +3% | 649 | 120/120 | TIE on cost; half the words |
+| | raw + caveman.core --style tight | 0.094 | -12% | 678 | 119/120 | WINS: 0.091-0.098, each under each raw run (0.102-0.120) |
+| build (`run.py --only raw,tight --commit-ghm`) | raw | 0.111 | - | 732 | 70/70 | - |
+| | raw + caveman.core --style tight | 0.108 | -3% | 547 | 70/70 | TIE; code checks 25/25 in both |
+
+Reading:
+- The plugin's ultracave rules do halve what a person must read with no fact lost. Its saving is eaten by its
+  own weight: 2,741 characters at the start and 509 more on every prompt.
+- `tight` is those rules cut to what did the work (two bad/good pairs, "then cut again", the never-cut list, and
+  full numbered steps when the person must act), 858 characters, once at session start, nothing per prompt.
+  It keeps the cut in words and turns it into money on talk; on build work it changes nothing that was measured.
+- The steps guides caveman@githubmaster writes are not more complete for a beginner: six finer facts (the PATH
+  box, getting the files, opening a terminal there, what success looks like, `python` not found, checking the
+  install) marked on the 20 steps replies of sets 1 and 2 gave 56/60 against raw's 53/60, for twice the tokens.
+
+## What went into GithubMaster
+
+- `loadout/kits/shrink/caveman/cave_line.py`: the style `tight`. `spark-long` now holds `caveman.core --style tight`.
+- `loadout/presets/presetGHM.py`: `apply` ends with the commit command when the repo has uncommitted files. A
+  preset's own files, left uncommitted, made every session of set 1 start with "this folder already holds
+  uncommitted work" and a save-point line on every prompt.
+- The measured lines of caveman.core, caveman.sub and `apps/caveman-plugin/README.md`.
+
 ## Limits
 
-- One small Python task, one model (sonnet), six turns. A long talk-heavy session is not covered.
+- One small Python library, one model (sonnet), sessions of six to ten turns. tight's win is 5 runs against 10
+  on one question sheet; a session of 50 turns or more is not covered.
+- Helpers were kept in the foreground (`CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1`) so a turn ends with their reports.
 - Both arms scored full marks on every fact and check: the test cannot show a quality gain from caveman,
   only that none was needed here. Whether the longer step guides read better to Max is his to judge.
 - Set 1's workspaces held GHM's files uncommitted, and GHM's hooks reported them as unsaved work in both arms;

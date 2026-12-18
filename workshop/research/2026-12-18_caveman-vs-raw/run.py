@@ -6,6 +6,7 @@
 Each run: copy fixture/ to a new git repo, `ghm preset apply spark-long` on it (GHM raw), then one open headless
 session (`claude -p --input-format stream-json`), tools on, fed TURNS one by one as a person would type them.
 Arm `cave` is the same with GithubMaster's caveman plugin loaded and `/caveman:caveman` typed first.
+Arm `tight` is the same with caveman.core --style tight installed (reply rules at session start, no plugin).
 After the session: the fixture's tests and hidden/ tests are run on what the session left, and a judge (blind to
 the arm) marks each reply's must-say facts. One JSON row per run to <dir>/rows.jsonl, transcripts beside it.
 """
@@ -67,7 +68,7 @@ def sh(args: list, cwd: Path, **kw) -> subprocess.CompletedProcess:
     return subprocess.run(args, cwd=cwd, capture_output=True, text=True, **kw)
 
 
-def workspace(root: Path, commit: bool = False) -> Path:
+def workspace(root: Path, commit: bool = False, arm: str = "") -> Path:
     """A fresh repo holding the fixture with GHM's preset applied."""
     shutil.copytree(HERE / "fixture", root, ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"))
     git = ["git", "-c", "user.email=bench@example.invalid", "-c", "user.name=bench"]
@@ -77,6 +78,11 @@ def workspace(root: Path, commit: bool = False) -> Path:
     done = sh(["ghm", "preset", "apply", PRESET, str(root)], root)
     if done.returncode != 0 or not (root / ".claude" / "settings.json").is_file():
         raise RuntimeError(f"ghm preset apply failed: {done.stdout[-400:]} {done.stderr[-400:]}")
+    if arm == "tight":   # caveman.core --style tight: about 140 words of reply rules at session start, no plugin
+        core = GHM / "loadout" / "kits" / "shrink" / "caveman" / "caveman.core" / "install.py"
+        done = sh([sys.executable, "-B", str(core), str(root), "--style", "tight"], root)
+        if done.returncode != 0:
+            raise RuntimeError(f"caveman.core install failed: {done.stdout[-400:]} {done.stderr[-400:]}")
     sh(["ghm", "untrack", str(root)], root)
     if commit:   # GHM's files committed, as in a repo that uses it: else its hooks report them as unsaved work
         sh([*git, "add", "-A"], root)
@@ -170,7 +176,7 @@ def checks(repo: Path, start: str) -> dict:
 
 def one(arm: str, run_no: int, model: str, out: Path, commit: bool = False) -> dict:
     tag = f"{arm}-{run_no}"
-    repo = workspace(out / "ws" / tag, commit)
+    repo = workspace(out / "ws" / tag, commit, arm)
     start = sh(["git", "rev-parse", "HEAD"], repo).stdout.strip()
     empty = out / "empty"
     empty.mkdir(exist_ok=True)
@@ -206,7 +212,7 @@ def one(arm: str, run_no: int, model: str, out: Path, commit: bool = False) -> d
 
 def report(out: Path) -> None:
     rows = [json.loads(line) for line in (out / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    arms = sorted({r["arm"] for r in rows}, key=["raw", "cave"].index)
+    arms = sorted({r["arm"] for r in rows}, key=["raw", "cave", "tight"].index)
     med = statistics.median
     print("| arm | runs | $ a session (each run) | median $ | out tokens (median) | reply words (median, 6 replies) "
           "| facts said | steps numbered | visible | hidden pricing | hidden stock | edge | test added |")
@@ -237,10 +243,11 @@ def report(out: Path) -> None:
     on = [r["switch_on"]["cost"] for r in rows if "switch_on" in r]
     if on:
         print(f"\ncave: typing /caveman:caveman cost a median ${med(on):.3f} (inside cave's session cost).")
-    if len(arms) == 2:
-        a, b = ([r["cost"] for r in rows if r["arm"] == arm] for arm in arms)
-        print(f"cave against raw, median: {100 * (med(b) / med(a) - 1):+.0f}%. Every cave run under every raw run: "
-              f"{max(b) < min(a)}. Every raw run under every cave run: {max(a) < min(b)}.")
+    a = [r["cost"] for r in rows if r["arm"] == "raw"]
+    for arm in arms[1:] if a else []:
+        b = [r["cost"] for r in rows if r["arm"] == arm]
+        print(f"{arm} against raw, median: {100 * (med(b) / med(a) - 1):+.0f}%. Every {arm} run under every raw run: "
+              f"{max(b) < min(a)}. Every raw run under every {arm} run: {max(a) < min(b)}.")
 
 
 def main() -> int:

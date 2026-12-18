@@ -1,6 +1,6 @@
-"""Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. Ticket 22: TIE everywhere, no preset uses it (lean-talk uses the plugin).
+"""Caveman made constant by a hook: about 70 tokens of reply rules at every start, /clear, resume and compaction. Ticket 22: gloss and terse TIE everywhere. --style tight (2026-12-18, workshop/research/2026-12-18_caveman-vs-raw, on spark-long, sonnet): a ten-question session $0.094 against $0.107 (-12%, every run under every run without it), reply words 678 against 1,188, facts 119/120 against 236/240; a build session a TIE ($0.108 against $0.111) with every check passed. spark-long uses it.
 
-    python <GithubMaster>/loadout/kits/shrink/caveman/caveman.core/install.py <repo> [--style gloss|terse]
+    python <GithubMaster>/loadout/kits/shrink/caveman/caveman.core/install.py <repo> [--style gloss|terse|tight]
     python install.py --selftest
 
 No plugin needed. SessionStart gives the rules once per session start, so the cache pays for them once.
