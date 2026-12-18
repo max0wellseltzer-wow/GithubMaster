@@ -27,7 +27,7 @@
     "2. Read by symbol: use the card's `src path:line` with offset and limit; for a heading in a note, `graphify section`. A whole file only when you will edit most of it.",
     "3. One task, one session: when the task changes, say so and ask Max to /clear. No model or effort switch mid-session (it empties the prompt cache).",
     "4. Shell through rtk. A long output is cut to head and tail with a path: grep that file, do not print it.",
-    "5. End: three lines (RESULT / FILES / OPEN)."
+    "5. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "helpers, memory notes, the vault, the commit gate"
 }

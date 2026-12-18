@@ -43,7 +43,7 @@
     "2. Fewer turns: batch independent reads and commands into one message.",
     "3. A cut output names a file: grep it, do not rerun.",
     "4. Notes for Claude: /sutra.",
-    "5. End: three lines (RESULT / FILES / OPEN)."
+    "5. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "the 1-hour cache"
 }

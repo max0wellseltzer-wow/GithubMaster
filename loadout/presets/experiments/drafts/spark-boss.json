@@ -34,7 +34,7 @@
     "3. End of level: one batched check (grep/test) of those rules. Red: fix, recheck once.",
     "4. A rule change is a boss: replay every earlier level against the new rule, then go on.",
     "5. Batch independent calls in one reply. Read line ranges, not whole files. No recap.",
-    "6. End: RESULT / FILES / OPEN."
+    "6. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "obsidian.inbox, checkers that send a session back (the boss check is the session's own, in the same reply)",
   "measured": "not measured"

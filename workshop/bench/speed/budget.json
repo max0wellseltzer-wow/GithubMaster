@@ -377,8 +377,6 @@
   "loadout/kits/limit/budget/budget.meter/install.py": 6.8,
   "loadout/kits/limit/budget/budget.plan/install.py": 1.3,
   "loadout/kits/limit/budget/budget.plan/plan_guard.py": 1.0,
-  "loadout/kits/limit/budget/budget.plot/install.py": 0.4,
-  "loadout/kits/limit/budget/budget.plot/plot.py": 0.2,
   "loadout/kits/limit/budget/budget.price/install.py": 0.2,
   "loadout/kits/limit/budget/budget.price/price_tag.py": 0.3,
   "loadout/kits/limit/budget/budget.spend/budget_spend.py": 0.5,

@@ -13,7 +13,7 @@
   "workflow": [
     "PRESET race-sutra (a contest entry: follow these steps exactly)",
     "1. Notes, status and briefs for Claude: /sutra. What Max reads stays plain English.",
-    "2. End: three lines (RESULT / FILES / OPEN)."
+    "2. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "cards, packet, the other languages"
 }

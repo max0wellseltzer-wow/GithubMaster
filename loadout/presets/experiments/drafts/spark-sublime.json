@@ -31,7 +31,7 @@
     "2. Per item: append its proving command to $TMPDIR/CHECKS.sh (outside the repo), edit, run CHECKS.sh whole (one call). Red: fix, rerun once.",
     "3. A message that changes a rule: edit RULES.md, then sweep EVERY earlier change for the old form and fix it (grep, one batch) before the new item.",
     "4. Batch independent calls in one reply. Read line ranges, not whole files. No recap.",
-    "5. Never add a file to the repo for these notes. End: RESULT / FILES / OPEN."
+    "5. Never add a file to the repo for these notes. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "graphify, memory, obsidian, budget lines, shutdown stub, hook-run checkers",
   "measured": "not measured"
