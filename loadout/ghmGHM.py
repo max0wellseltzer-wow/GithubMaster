@@ -1425,10 +1425,12 @@ def selftest() -> int:
                 os.chdir(cwd_before)
                 os.environ["PATH"] = path_before
             os.chdir(repo)
+            os.environ["PATH"] = stand_ins(Path(tmp) / "bin")      # a runner without rtk: the stack's programs stand in
             try:
                 state = api("here", [str(repo)])
             finally:
                 os.chdir(cwd_before)
+                os.environ["PATH"] = path_before
             if not state["workspace"] or not state["alive"] or state["next"] or state["stacks"] != ["lean"]:
                 problems.append(f"api here on a mended workspace did not say alive with no next command: {state}")
             if api("here", [tmp])["next"] != f'ghm go "{Path(tmp).resolve().as_posix()}"':
