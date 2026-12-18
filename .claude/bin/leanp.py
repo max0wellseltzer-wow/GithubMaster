@@ -204,16 +204,25 @@ def tracked(repo: Path, cap: int = WIDE) -> list:
     return out
 
 
+# After a failing check's output. `pytest -x` (and any check that stops early) shows one failure of several: without
+# this line the two-bug fixture took a repair call 6 runs of 6 ($0.0024); with it, 1 run of 6 ($0.0018), 2026-12-18.
+# On the other three fixtures it costs about $0.0001 a run (bench/rows-auto-final.jsonl in 2026-12-18_burst-control).
+HINT = "That output may stop at the first failure: fix every cause you can find in the files, not only that one."
+
+
 def small(repo: Path, cap: int = WIDE) -> bool:
-    """A git repo whose tracked files, all of them, are under cap bytes together: nothing would be left out."""
+    """A git repo the one call is shown whole: every tracked file is text and all fit in cap bytes together. One
+    file it cannot read (a .gz, an image, a database) and the cause may be in there: bench/missfix.py, 2026-12-18,
+    a rate inside fees.json.gz: the blind try cost $0.0049 against the session's $0.0021 and twice 'passed' by
+    writing the schedule into the code."""
     if not repo.is_dir():
         return False
     done = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    names = list(filter(None, done.stdout.split("\0")))
-    return done.returncode == 0 and bool(names) and sum((repo / f).stat().st_size for f in names if (repo / f).is_file()) <= cap
+    names = [f for f in done.stdout.split("\0") if f and (repo / f).is_file()]
+    return done.returncode == 0 and bool(names) and tracked(repo, cap) == sorted(names, key=lambda f: (f.count("/"), f))
 
 
-def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None) -> int:
+def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None, tries: int = 3) -> int:
     usd, wrote, calls = 0.0, [], 0
     if not files:
         files, task = tracked(repo), task + " Reply with only the files you change, each whole and otherwise as it is."
@@ -221,8 +230,8 @@ def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str
     if check:                                  # a check that fails before the first call is what the task is about
         r = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode:
-            prompt = f"{task}\n\nNow `{check}` fails:\n{(r.stdout + r.stderr)[-2000:]}\n\n{packed(repo, files)}"
-    for attempt in range(3):
+            prompt = f"{task}\n\nNow `{check}` fails:\n{(r.stdout + r.stderr)[-2000:]}\n{HINT}\n{packed(repo, files)}"
+    for attempt in range(tries):
         c, env = oneshot_command(prompt, model)
         p = subprocess.run(c, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL, env=env)
@@ -239,7 +248,7 @@ def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str
         if not check:
             break
         r = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode == 0 or attempt == 2:
+        if r.returncode == 0 or attempt == tries - 1:
             break
         prompt = (f"The check `{check}` failed:\n{(r.stdout + r.stderr)[-2000:]}\n\nFix it. The task was: {task}\n\n"
                   f"{packed(repo, sorted(set(files) | set(wrote)))}")
@@ -363,7 +372,8 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
     call first (oneshot); the session below starts only if the check still fails, and finds that try's files.
     LEANP_ONESHOT=0 switches it off. Measured 2026-12-18 on the 4 lace-4 fixtures (haiku, 3 runs each, arm `auto`
     of drive.py): 12 of 12 right, $0.0013 and 6.3 s against $0.0018 and 9.9 s with it off (-28%); the session was
-    never needed there. A try that misses costs its calls (at most 3, about $0.001 each on those repos)."""
+    never needed there; with HINT and small()'s seen-whole rule, $0.0012 (rows-auto-final.jsonl). A try that
+    misses is dear: see small()."""
     if tools == "edit" and check and not more and os.environ.get("LEANP_ONESHOT") != "0" and small(repo):
         if subprocess.run(check, shell=True, cwd=repo, capture_output=True).returncode and oneshot(task, repo, [], model, check) == 0:
             return 0
@@ -436,6 +446,8 @@ def selftest() -> int:
         subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
         subprocess.run(["git", "add", "s.md", "sub", "bin.dat"], cwd=repo, check=True)
         assert tracked(repo) == ["s.md", "sub/big.txt"] and tracked(repo, 10) == ["s.md"]   # text, tracked, inside the cap
+        assert not small(repo)                     # bin.dat is tracked and the call cannot be shown it
+        subprocess.run(["git", "rm", "-q", "--cached", "bin.dat"], cwd=repo, check=True)
         assert small(repo) and not small(repo, 20) and not small(repo / "sub" / "none")
         seen, real = [], (globals()["oneshot"], globals()["once"])
         try:                                       # FIRST: oneshot before a session, and only when the check fails now
