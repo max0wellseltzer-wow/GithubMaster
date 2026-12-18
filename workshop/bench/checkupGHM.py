@@ -636,6 +636,8 @@ UNORDERED = {
     "workshop/vaults/sessions/collect.py": "session cards are sorted by name (key=f.name), never by Path",
     "workshop/research/2026-11-25_stack-experiments/run.py": "a dated research record, never written again",
     "workshop/research/2026-12-04_lace-2-map-ab/mapcard.py": "a dated research record, never written again",
+    "workshop/research/2026-12-18_deck-graft/graft_map.py": "lists no folder: MAP.md rows follow LEDGER.jsonl, sorted "
+                                                            "by priority, load and Deck path as strings",
 }
 MADE = re.compile(r"(?:^|\()[Gg]enerated (?:by|from) `?(?:python3? (?:-[BS] )*)?([\w./-]+\.py)\b", re.M)
 

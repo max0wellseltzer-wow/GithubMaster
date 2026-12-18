@@ -6,7 +6,6 @@
 
 | deck file | load | unprimed | gap | roles | skills | best graft |
 |---|---|---|---|---|---|---|
-| `deck/lace/laws.py` | 4 | 3 | 0.62 | HUB | 31, 67, 94, 97 | lint CLAUDE.md for dated or count-bearing lines |
 | `deck/commands/sham.py` | 6 | 2 | 0.50 | HUB VERDICT | 3, 9, 37, 38, 70, 85 | boundary map of guard thresholds: grid then bisection to the flip point |
 | `deck/remember/facts.py` | 4 | 3 | 0.50 | HUB VERDICT | 11, 51, 56, 60 | memory claims carry a proof command, re-run when old |
 | `deck/handoff/spine.py` | 4 | 2 | 0.50 | HUB VERDICT | 7, 25, 57, 72 | hash-chained session journal; state packet as its projection |
@@ -14,6 +13,7 @@
 | `deck/run/bank.py` | 3 | 2 | 0.50 | HUB VERDICT | 10, 54, 69 | content-addressed bank for bench outputs; a repeat shows its diff |
 | `deck/brace/fuse.py` | 3 | 1 | 0.67 | HUB | 2, 44, 52 | sweep loop and breaker thresholds; report where behavior flips |
 | `deck/tri.py` | 7 | 4 | 0.00 | HUB BUILT | 13, 27, 42, 59, 64, 81, 84 | A/A floor check on the bench: gauge R&R |
+| `deck/lace/laws.py` | 4 | 3 | 0.00 | HUB BUILT | 31, 67, 94, 97 | lint CLAUDE.md for dated or count-bearing lines |
 | `deck/handoff/fence.py` | 3 | 1 | 0.00 | HUB BUILT | 18, 24, 74 | pre-delete note naming the commit that added the lines |
 
 ## VERDICT nodes (every skill found GHM already holds the idea: extend, do not build)
@@ -59,20 +59,21 @@
 
 | # | deck file | priority | graft |
 |---|---|---|---|
-| 1 | `deck/lace/laws.py` | 10.0 | lint CLAUDE.md for dated or count-bearing lines |
-| 2 | `deck/commands/sham.py` | 9.0 | boundary map of guard thresholds: grid then bisection to the flip point |
-| 3 | `deck/remember/facts.py` | 8.0 | memory claims carry a proof command, re-run when old |
-| 4 | `deck/handoff/spine.py` | 6.0 | hash-chained session journal; state packet as its projection |
-| 5 | `deck/commands/book.py` | 4.5 | preregistered head-to-head, status a fold of results |
-| 6 | `deck/run/bank.py` | 4.5 | content-addressed bank for bench outputs; a repeat shows its diff |
-| 7 | `deck/brace/fuse.py` | 4.0 | sweep loop and breaker thresholds; report where behavior flips |
-| 8 | `deck/commands/contract.py` | 3.0 | every command named in CLAUDE.md and README is run |
-| 9 | `deck/commands/premortem.py` | 3.0 | save-gate asks one failure sentence per changed file |
-| 10 | `deck/fix/ratchet.py` | 3.0 | high-water marks on bench scores; regressions refused and counted |
-| 11 | `deck/handoff/closure.py` | 3.0 | required-field check on subagent reports |
-| 12 | `deck/remember/review.py` | 3.0 | each new piece has a bench run after its birth |
+| 1 | `deck/commands/sham.py` | 9.0 | boundary map of guard thresholds: grid then bisection to the flip point |
+| 2 | `deck/remember/facts.py` | 8.0 | memory claims carry a proof command, re-run when old |
+| 3 | `deck/handoff/spine.py` | 6.0 | hash-chained session journal; state packet as its projection |
+| 4 | `deck/commands/book.py` | 4.5 | preregistered head-to-head, status a fold of results |
+| 5 | `deck/run/bank.py` | 4.5 | content-addressed bank for bench outputs; a repeat shows its diff |
+| 6 | `deck/brace/fuse.py` | 4.0 | sweep loop and breaker thresholds; report where behavior flips |
+| 7 | `deck/commands/contract.py` | 3.0 | every command named in CLAUDE.md and README is run |
+| 8 | `deck/commands/premortem.py` | 3.0 | save-gate asks one failure sentence per changed file |
+| 9 | `deck/fix/ratchet.py` | 3.0 | high-water marks on bench scores; regressions refused and counted |
+| 10 | `deck/handoff/closure.py` | 3.0 | required-field check on subagent reports |
+| 11 | `deck/remember/review.py` | 3.0 | each new piece has a bench run after its birth |
+| 12 | `deck/run/packet.py` | 3.0 | immutable run packets pinned to a revision |
 
 ## BUILT this session
 
 - `deck/tri.py` -> `workshop/bench/triGHM.py`
 - `deck/handoff/fence.py` -> `loadout/guards/guard/guard.fence`
+- `deck/lace/laws.py` -> `loadout/checks/claims/claims.laws`

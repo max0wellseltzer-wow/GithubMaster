@@ -23,7 +23,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BUILT = {"tri.py": "workshop/bench/triGHM.py", "handoff/fence.py": "loadout/guards/guard/guard.fence"}
+BUILT = {"tri.py": "workshop/bench/triGHM.py", "handoff/fence.py": "loadout/guards/guard/guard.fence",
+         "lace/laws.py": "loadout/checks/claims/claims.laws"}
 GAP = {"NEW": 1.0, "NEAR": 0.5}
 
 
