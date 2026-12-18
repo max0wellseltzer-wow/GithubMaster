@@ -89,7 +89,7 @@ def said(name: str, text: str) -> str:
 
 
 def reply(ev: dict) -> dict | None:
-    score, name, text = best(kit.root(ev), kit.prompt(ev))
+    score, name, text = best(kit.root(ev), kit.asked(ev))
     words = said(name, text) if score >= NEED else ""
     return kit.context("UserPromptSubmit", words) if words else None
 
