@@ -52,6 +52,9 @@ bypass-selection = true
 [tool.hatch.build.targets.sdist]
 include = ["loadout", "workshop/bench", "workshop/maps", "apps/ui", "README.md", "CONTRACT.md", "pyproject.toml", "install"]
 exclude = ["**/__pycache__"]
+# The piece map is generated and git-ignored (benchGHM.py --map writes it before a build): without this line the
+# build leaves every git-ignored file out, and the installed `ghm` has no map.
+artifacts = ["workshop/maps/PIECES.md"]
 
 # `pytest -q` from the repository root (conftest.py runs the script-style tests). Skeleton folders are templates
 # copied into new projects and fixtures are task folders the bench hands to sessions: their tests run there, not here;

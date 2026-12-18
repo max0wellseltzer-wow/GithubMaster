@@ -129,6 +129,8 @@ def stacks() -> dict[str, set[str]]:
 def needs() -> dict[str, set[str]]:
     """{piece: pieces it refuses to go without}, from PIECES.md's column."""
     out = {}
+    if not PIECES_MD.is_file():         # generated, not committed: a fresh clone writes it first (under a second)
+        subprocess.run([sys.executable, "-B", str(HERE / "benchGHM.py"), "--map"], cwd=REPO, capture_output=True, timeout=300)
     for line in PIECES_MD.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.split("|")]
         if len(cells) > 4 and cells[1].startswith("`") and "/" in cells[1]:

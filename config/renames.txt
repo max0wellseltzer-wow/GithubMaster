@@ -187,3 +187,6 @@ loadout/kits/guide/guide/guide.brace/braces/rules-ledger.brace -> (deleted)
 workshop/bench/usage.txt -> workshop/bench/usage.d/00000000_legacy.txt
 workshop/bench/exams.txt -> workshop/bench/exams.d/00000000_legacy.txt
 workshop/bench/soup.txt -> workshop/bench/soup.d/00000000_legacy.txt
+# 2026-12-13, Max: "Generated maps: stop committing them" (PR 325, ported 2026-12-18)
+workshop/maps/PIECES.md -> (deleted)
+workshop/vaults/pieces/pieces.canvas -> (deleted)
