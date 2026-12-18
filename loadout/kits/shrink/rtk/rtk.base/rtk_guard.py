@@ -179,7 +179,11 @@ def selftest_start() -> list:
             unwired = alive()
             slot = {"command": "rtk hook claude && rtk_guard.py", "mode": "on"}    # wired by a switchboard slot only
             (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [slot]}), encoding="utf-8")
-            by_slot = alive()
+            globals()["pytest_raw"], real = (lambda: ""), pytest_raw   # wired is the question: the stand-in rtk is not run
+            try:
+                by_slot = alive()
+            finally:
+                globals()["pytest_raw"] = real
             (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [{**slot, "mode": "off"}]}), encoding="utf-8")
             slot_off = alive()
         finally:
