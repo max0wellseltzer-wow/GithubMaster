@@ -107,3 +107,22 @@ pay their rent here.
 
 Next: a `finish` layer for the session-3 quit. A resumed session finishes every open item it finds before it stops.
 Arm `bone-finish`, paired with bone-ledger.
+
+## 7. The finish layer (`bone-finish`): null result, 2026-12-18
+
+`bone-finish` adds a `finish` layer to `bone-ledger`: a session that resumes work finishes every open item it finds
+before it stops. The aim was the session-3 early stop behind R5/R6. Paired runs (three-session exam, haiku), with
+the 6.x runs included:
+
+| Arm | Runs (checks of 9) | Perfect | $ a task | Tokens a task |
+|---|---|---|---|---|
+| bone-finish | 9, 9, 7, 9, 7 | 3 of 5 (60%) | $0.026 | 421k |
+| bone-ledger | 7, 9, 7, 9, 7, 9, 9 | 4 of 7 (57%) | $0.024 | 427k |
+
+No answer-key reads (KEY-7Q4 canary). The difference is inside noise, and the layer costs about 10% more, so it is
+not promoted. The planned sixth run could not have made the margin clear, so it was dropped. A container restart
+had killed the bench mid-round more than once.
+
+What remains true: on this exam, about 4 runs in 10 drop R5 and R6 whatever the start context, because haiku's session
+3 stops after a few turns. The next lever to test is not more start text. Try a Stop-hook check that refuses to end
+a resumed session while the ledger has open items. That is a hook acting, not a line asking.

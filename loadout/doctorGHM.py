@@ -181,12 +181,23 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
 
 def runners(repo: Path) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
-    start hooks briefs.base holds, the switchboard.json slots (its dispatcher runs them), a graph server ~/.claude.json starts. settings.local.json too: a --local apply
+    start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
     wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json", repo / ".claude" / "switchboard.json") if place.is_file()) + user_servers(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
+
+
+def switchboard_commands(repo: Path) -> str:
+    """The commands of .claude/switchboard.json's slots that are not off. settings.json then holds one line,
+    `switchboard.py run <event>`, and the switchboard runs each slot, so a hook only a slot names is wired
+    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
+    try:
+        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
 
 
 def not_run(path: Path, runs: str) -> bool:
