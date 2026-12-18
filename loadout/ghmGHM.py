@@ -979,7 +979,7 @@ def main(argv: list | None = None) -> int:
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
-               "spell": "spellGHM.py", "pulse": "pulseGHM.py",
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py", "play": "playGHM.py",
                "context": "kits/limit/switchboard/switchboard.base/switchboard.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH

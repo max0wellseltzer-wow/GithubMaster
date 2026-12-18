@@ -36,3 +36,5 @@
 31-brief          | brief
 32-api-plan-bare | api plan
 33-context-none  | context show {ws}
+34-play-owner | play owner Zed
+35-play-bare | play --keep {new}
