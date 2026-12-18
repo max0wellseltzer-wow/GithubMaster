@@ -13,7 +13,11 @@ on every prompt (hooklab L3, 2026-11-17).
                     sets the session's goal. It is stored in <git dir>/ghm-goal/<session>.json (shutdown.stub
                     carries it into the next session) and said back once. A second, different goal in the same
                     session is said back with one line: one task per session works best, and /clear is free.
-                    Any other message: nothing.
+                    Any other message: nothing is said. But the first message of a session with no goal yet has its
+                    first sentence kept, silently, as an inferred goal (idea #45, 2026-12-18: infer, don't nag), so a
+                    compaction still carries what the session was asked; a later `goal:` line replaces it and counts
+                    as the first goal. Slash commands, messages under 15 characters and harness text (`<...`) are not
+                    taken.
   SessionStart      after a compaction: the goal again, once. At a fresh start or after /clear: one line on
                     how to set one. A resumed session: nothing.
   PreCompact        the goal, word for word, for the summary to keep.
@@ -69,8 +73,17 @@ def stored(event: dict) -> dict:
     return found if isinstance(found, dict) else {}
 
 
+def inferred(text: str) -> str:
+    """The first sentence of a message, as a goal ('' for a slash command, harness text or a message too short)."""
+    body = " ".join(text.split())
+    if len(body) < 15 or body.startswith(("/", "<", "[")):
+        return ""
+    first = re.split(r"(?<=[.!?])\s", body, maxsplit=1)[0]
+    return first[:120].rstrip() + ("..." if len(first) > 120 else "")
+
+
 def said(goal: dict) -> str:
-    return f"GOAL of this session: {goal['goal']}" + (f"  DONE WHEN: `{goal['done']}` passes." if goal.get("done") else "")
+    return f"GOAL of this session{' (inferred from its first message)' if goal.get('inferred') else ''}: {goal['goal']}" + (f"  DONE WHEN: `{goal['done']}` passes." if goal.get("done") else "")
 
 
 def prompt(event: dict) -> int:
@@ -78,10 +91,16 @@ def prompt(event: dict) -> int:
     first = text.strip().splitlines()[0] if text.strip() else ""
     hit = SET.match(first)
     path = goal_file(event)
-    if not hit or not path:
+    if not path:
+        return 0
+    old = stored(event)
+    if not hit:
+        guess = "" if old.get("goal") else inferred(text)
+        if guess:
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(json.dumps({"goal": guess, "done": "", "goals": 0, "inferred": True}), encoding="utf-8")
         return 0
     new = {"goal": hit.group(1)[:LONGEST], "done": (hit.group(2) or "")[:LONGEST]}
-    old = stored(event)
     if old.get("goal") == new["goal"] and old.get("done") == new["done"]:
         return 0
     new["goals"] = int(old.get("goals", 0)) + 1
@@ -132,8 +151,16 @@ def selftest() -> int:
         subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
         if HOW not in run(start, {"session_id": "s1", "source": "startup"}):
             problems.append("a fresh start with no goal was not told how to set one")
-        if run(prompt, {"session_id": "s1", "prompt": "please fix the parser"}):
+        if run(prompt, {"session_id": "s1", "prompt": "please fix the parser. It drops commas."}):
             problems.append("a message that sets no goal printed something")
+        if "(inferred from its first message): please fix the parser." not in run(compact, {"session_id": "s1"}):
+            problems.append("no goal was inferred from the first message, or the summary was not told it")
+        run(prompt, {"session_id": "s1", "prompt": "and now something else entirely"})
+        if "please fix the parser" not in run(compact, {"session_id": "s1"}):
+            problems.append("a later message replaced the inferred goal")
+        run(prompt, {"session_id": "s9", "prompt": "/model opus"})
+        if run(compact, {"session_id": "s9"}):
+            problems.append("a slash command was taken as a goal")
         first = run(prompt, {"session_id": "s1", "prompt": "goal: ship goal.line | done: python t.py\nmore words"})
         if "ship goal.line" not in first or "`python t.py`" not in first:
             problems.append("a goal and its done-test were not said back")
