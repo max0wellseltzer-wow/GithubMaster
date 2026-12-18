@@ -43,6 +43,9 @@ SLOW = re.compile(r"\b(slow(er|ly)?|hangs?|hanging|hung|takes? (forever|ages|too
 CI = re.compile(r"\b(ci|checks|check runs?|builds?|actions|workflows?|jobs?|pr|pull request)\b", re.I)   # "check" alone is a verb
 RED = re.compile(r"\b(red|fail\w*|broken|cancel+ed|stuck|flak\w*)\b", re.I)
 CONFLICT = re.compile(r"\bmerge conflicts?\b|\bconflicted\b", re.I)
+# A timeout that happened, not one named: Claude Code's own line, a traceback's last line, curl's. Output that
+# prints source code (sed, grep, cat of a .py) names TimeoutExpired and "timed out" without anything timing out.
+TIMED_OUT = re.compile(r"^(Command timed out after|[\w.]*TimeoutExpired: |curl: \(28\) |.*\bOperation timed out after \d)", re.M)
 FLAKY = re.compile(r"\bflak(y|iness)\b|\bpass(es|ed)? on (a )?(retry|re-?run)\b|\bintermittent(ly)? fail", re.I)
 COMMITTED = re.compile(r"^\[[^\]\n]+ [0-9a-f]{7,}\]", re.M)       # git's "[branch abc1234] subject" line
 SKILLS = Path(".claude/skills")
@@ -318,7 +321,7 @@ def from_prompt(text: str) -> list:
 
 def from_bash(command: str, output: str) -> list:
     out = []
-    if re.search(r"\btimed out\b|Command timed out|TimeoutExpired", output):
+    if TIMED_OUT.search(output):
         out.append("profile-first")
     if re.search(r"\bgit (merge|pull|rebase|cherry-pick)\b", command) and "CONFLICT" in output:
         out.append("steward")
@@ -347,7 +350,7 @@ def reply(ev: dict, mode: str):
     top = hookkit.root(ev)
     session = str(ev.get("session_id") or "none")
     if mode == "prompt":
-        keys = from_prompt(hookkit.from_person(hookkit.prompt(ev)))
+        keys = from_prompt(hookkit.asked(ev))
         name = "UserPromptSubmit"
     elif mode == "bash":
         resp = ev.get("tool_response")
@@ -379,9 +382,9 @@ def reply(ev: dict, mode: str):
     keys = [k for k in keys if (Path(top) / SKILLS / k / "SKILL.md").is_file() and not said(top, session, k)]
     lines = [LINES[k] for k in keys]
     if mode == "prompt":
-        if LIBRARY.search(hookkit.prompt(ev)) and not said(top, session, "skill-library"):
+        if LIBRARY.search(hookkit.asked(ev)) and not said(top, session, "skill-library"):
             lines.append(LIBRARY_LINE)
-        for key in cued(hookkit.prompt(ev)):
+        for key in cued(hookkit.asked(ev)):
             if not said(top, session, "plugin:" + key):
                 lines.append(plugin_line(key))
     return hookkit.context(name, "\n".join(lines)) if lines else None
@@ -481,6 +484,10 @@ def selftest() -> int:
         bad.append("bash timeout missed")
     if from_bash("git merge origin/master", "CONFLICT (content): Merge conflict in a.py") != ["steward"]:
         bad.append("bash conflict missed")
+    if from_bash("python t.py", "Traceback (most recent call last):\nsubprocess.TimeoutExpired: Command 'x' timed out after 5 seconds") != ["profile-first"]:
+        bad.append("a traceback's timeout missed")
+    if from_bash("sed -n 1,40p leanp.py", "    except subprocess.TimeoutExpired:\n        p.kill()  # timed out") != []:
+        bad.append("source code that names a timeout fired")       # 3 false cues in one session, 2026-12-18
     if from_bash("grep CONFLICT notes.md", "CONFLICT") != []:
         bad.append("a grep for the word fired")
     if from_bash("git commit -m x", "[master 1a2b3c4] x\n 1 file changed") != ["staged-secret-scan"]:

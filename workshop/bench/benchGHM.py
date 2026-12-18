@@ -525,10 +525,12 @@ def hook_argv(line: str) -> list[str]:
     return [shell, "-c", line] if shell else shlex.split(line)
 
 
-def run_hooks(repo: Path, event: str, tool: str = "", texts: list | None = None) -> tuple[int, int, float, int]:
+def run_hooks(repo: Path, event: str, tool: str = "", texts: list | None = None, prompt: str | None = None,
+              runs: int = 3) -> tuple[int, int, float, int]:
     """Run the workspace's hooks for one event the way Claude Code would.
     Returns (hooks run, bytes printed, milliseconds, how many refused). `texts`, when given, is filled with
-    (command, what it printed) for each hook of the last run: start_bytes compares two starts byte for byte."""
+    (command, what it printed) for each hook of the last run: start_bytes compares two starts byte for byte.
+    `prompt`: a UserPromptSubmit's typed text, under a new session id each call (once-per-session hooks speak raw)."""
     wired = repo / ".claude/settings.json"          # a stack that wires no hook (skills.lang alone) writes none
     settings = json.loads(wired.read_text(encoding="utf-8")) if wired.is_file() else {}
     payload = {"hook_event_name": event, "session_id": "bench", "cwd": repo.as_posix(), "source": "startup",
@@ -536,9 +538,11 @@ def run_hooks(repo: Path, event: str, tool: str = "", texts: list | None = None)
                "tool_response": {"stdout": LONG_OUTPUT, "stderr": "", "interrupted": False, "isImage": False},
                "tool_input": {"command": "git status"} if tool == "Bash" else
                {"file_path": str(repo / "README.md"), "old_string": "a", "new_string": "b"}}
+    if prompt is not None:
+        payload.update(prompt=prompt, session_id="bench-" + os.urandom(6).hex())
     env = dict(os.environ, CLAUDE_PROJECT_DIR=repo.as_posix())
     best = None
-    for _ in range(3):                       # the fastest of three: one run mostly measures what else the PC is doing
+    for _ in range(runs):                       # the fastest of three: one run mostly measures what else the PC is doing
         count = size = refused = 0
         if texts is not None:
             texts.clear()
