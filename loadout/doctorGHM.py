@@ -189,15 +189,23 @@ def runners(repo: Path) -> str:
         repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
 
 
-def switchboard_commands(repo: Path) -> str:
-    """The commands of .claude/switchboard.json's slots that are not off. settings.json then holds one line,
-    `switchboard.py run <event>`, and the switchboard runs each slot, so a hook only a slot names is wired
-    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
+def as_run(repo: Path, settings: dict | None = None) -> dict:
+    """A repo's settings.json with its hooks table as it runs: where a switchboard runs the hooks, its slots in place
+    of its one entry per event (switchboard.effective, the one reader of wiring). The settings as given where that
+    cannot be read."""
+    settings = settings if isinstance(settings, dict) else {}
     try:
-        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
+        return {**settings, "hooks": apply.settings_merge.switchboard().effective(Path(repo))}
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        return settings
+
+
+def switchboard_commands(repo: Path) -> str:
+    """The commands a switchboard's slots run. settings.json then holds one line, `switchboard.py run <event>`, and
+    the switchboard runs each slot that is not off, so a hook only a slot names is wired
+    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
+    return "\n".join(str(hook.get("command", "")) for groups in as_run(repo).get("hooks", {}).values()
+                     for group in groups for hook in group.get("hooks", []))
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -324,6 +332,7 @@ def exact(settings: dict) -> set:
 def twice(repo: Path, parsed: dict, home: Path | None = None) -> list[tuple]:
     """The hooks of the repo's settings.json that settings.local.json or the user's settings run again: the same
     script by another path. An identical command is run once (tested 2026-11-25, 22-mine.md), so it is not told."""
+    parsed = as_run(repo, parsed)          # a twin of a switchboard slot runs twice as well
     mine, out = hook_keys(parsed), []
     for where, path in ((".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
                         ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
@@ -379,7 +388,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    pruned, dropped = prune(mine, hook_keys(as_run(repo, theirs)))
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -710,6 +719,17 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        deck = Path(tmp) / "deck"                      # the hooks behind a switchboard: a twin of a slot runs twice too
+        (deck / ".claude").mkdir(parents=True)
+        (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}), encoding="utf-8")
+        (deck / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"id": "Stop:slotted", "event": "Stop", "matcher": "", "mode": "on", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/slotted.py"'}]}), encoding="utf-8")
+        (deck / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -B "/elsewhere/hooks/slotted.py"'}]}]}}), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is told", [key[:3] for key in twice(deck, json.loads((deck / ".claude" / "settings.json").read_text()), home=Path(tmp) / "nobody")]
+                   == [("Stop", "*", "slotted.py")]),
+                  ("and a session start takes it out of settings.local.json", untwin(deck) == ["Stop slotted.py"])]
         cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
         (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
         cases += [("a hook that starts a program that is not there is broken, also behind an environment word",

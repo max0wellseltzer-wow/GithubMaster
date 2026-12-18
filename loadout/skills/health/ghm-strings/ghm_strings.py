@@ -81,6 +81,12 @@ def selftest() -> int:
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
             "Stop": [{"hooks": [{"command": "a"}]}], "SessionStart": [{"hooks": [{"command": "b"}, {"command": "c"}]}]}}))
         assert events(repo / ".claude" / "settings.json") == ["2 SessionStart", "1 Stop"]
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+            "Stop": [{"hooks": [{"command": "python switchboard.py run Stop"}]}], "SessionStart": [{"hooks": [{"command": "b"}]}]}}))
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "Stop", "command": c, "matcher": "", "mode": m} for c, m in (("x", "on"), ("y", "quiet"), ("z", "off"))]}))
+        assert events(repo / ".claude" / "settings.json") == ["2 Stop", "1 SessionStart"], "a switchboard's live slots are counted"
+        (repo / ".claude" / "switchboard.json").unlink()
         (repo / "P.md").write_text("| a | not benched yet |\n| b | |\n| c | not benched yet |\n")
         assert unbenched(repo / "P.md") == 2
     assert ghm()[-1].endswith(("ghm", "ghmGHM.py"))

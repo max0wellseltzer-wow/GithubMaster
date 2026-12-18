@@ -533,8 +533,13 @@ def rent(path: Path) -> dict:
         elif kind == "attachment":
             a = d.get("attachment") or {}
             name = a.get("hookName") or a.get("hookEvent") or ""
+            # `content` is what reaches the context. A hook record's `stdout` is the hook's raw output, kept for the
+            # person: a rewritten command (updatedInput) or a replaced tool output is already counted as the call or
+            # the result. Counting stdout put 2,212 tokens on PostToolUse:Bash in a session whose context grew by
+            # none of them (usage deltas, 2026-12-18). A refusal's text (blockingError) does reach it.
+            blocked = a.get("blockingError") if isinstance(a.get("blockingError"), dict) else {}
             rows.append((a.get("type", "attachment") + (f":{name}" if name else ""),
-                         chars(a.get("content") or a.get("stdout") or a.get("text") or ""), turn))
+                         chars(a.get("content") or a.get("text") or blocked.get("blockingError") or ""), turn))
     total: dict = {}
     for source, size, at in rows:
         t = total.setdefault(source, {"tokens": 0, "rent": 0, "count": 0})
@@ -674,11 +679,15 @@ def selftest() -> int:
         t.write_text("\n".join(json.dumps(x) for x in [
             {"type": "attachment", "attachment": {"type": "hook_success", "hookName": "SessionStart:startup", "content": "x" * 400}},
             {"type": "user", "message": {"content": "do it"}},
+            {"type": "attachment", "attachment": {"type": "hook_success", "hookName": "PreToolUse:Read", "content": "", "stdout": "z" * 4000}},
+            {"type": "attachment", "attachment": {"type": "hook_blocking_error", "hookName": "Stop", "blockingError": {"blockingError": "b" * 400}}},
             {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Read", "input": {}}]}},
             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "y" * 800}]}},
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}]), encoding="utf-8")
         got = rent(t)["sources"]
         assert got["result:Read"]["rent"] == 200 and got["hook_success:SessionStart:startup"]["rent"] == 200, got
+        assert got["hook_success:PreToolUse:Read"]["tokens"] == 0, "a hook's raw stdout is not in the context"
+        assert got["hook_blocking_error:Stop"]["tokens"] == 100, "a refusal's text is"
     print("switchboard selftest: ok")
     return 0
 
