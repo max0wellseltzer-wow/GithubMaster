@@ -1,0 +1,423 @@
+{
+ "reviewed": [
+  {
+   "key": "forge-teeth",
+   "review": {
+    "findings": [
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/forge/forge/teeth.py:94-112 (run_check: start_new_session at :96, the only kill is inside `except subprocess.TimeoutExpired` at :102-106); /home/user/forge/tests/test_teeth.py test_a_mutant_that_never_ends_is_a_kill",
+      "what": "If `forge teeth` (or the test runner driving it) is stopped from outside while a check is running, the check is left behind. Each check runs in its own session, so Ctrl-C, SIGTERM or a parent's timeout never reaches it, and the group kill only happens on teeth's own timeout. With an infinite-loop mutant the orphan spins a CPU forever. SIGTERM and SIGKILL also leave the temp folder. This is the case the brief names for Ember: autopilot's hook kills its subprocess at 900 s. A live instance exists on this machine right now, not started by me: pid 19215 (`/usr/local/bin/python3 -S test_loop.py`, parent 19214, ppid 1, cwd `/tmp/ember-quarry-iu0mrr6e/forge-teeth-j_iqi6uu/copy (deleted)`), 5 min 26 s of CPU and still state R when I last looked. It is Forge's own loop test, orphaned when the ember-quarry job stopped its runner. I left it alone. Second, smaller part: a green check that leaves a background child is never cleaned up either.",
+      "repro": "In the scratch copy: `TMPDIR=<scratch>/tmpA python3 -B -m forge teeth cases/loop --check \"python3 -S test_loop.py && : markerTERM\" --timeout 120 &`, sleep 4, `kill -TERM $!`. Teeth exits 143; `pgrep` shows `/bin/sh -c python3 -S test_loop.py && : markerTERM` with ppid 1 and its python child in state R; `tmpA/forge-teeth-xwxc98ed` is still on disk. Same with -INT (exit 130, temp folder removed, orphan stays, cwd shown as deleted) and -KILL (exit 137, orphan and temp folder stay). I killed my six orphans by pid. Background-child part: `--check \"(sleep 985 &) ; python3 -S test_weak.py\" --cap 3` left 5 `sleep 985` processes (baseline, sanity plant, 3 mutants).",
+      "fix": "In run_check wrap the wait in try/finally and kill the process group on every exit path (BaseException, not only TimeoutExpired), and kill the group after a normal exit too so background children go. Turn SIGTERM into SystemExit in run() so the finally and the TemporaryDirectory cleanup both run. For a SIGKILLed parent on Linux, set PR_SET_PDEATHSIG in the child. Make the LOOP fixture in tests/test_teeth.py end on its own (a bounded loop) so a killed test run cannot leave a spinner. Someone who owns the ember-quarry job should kill pid 19214/19215."
+     },
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/forge/forge/teeth.py:158-160 (`(copy / rel).write_text(ast.unparse(mutant), ...)`)",
+      "what": "A mutant is the whole file re-printed by ast.unparse: comments gone, blank lines and line breaks changed, no final newline. Any check with a step that reads the file's text (flake8, a formatter check, a licence-header grep, mypy with `# type: ignore`) goes red for every mutant whatever the planted bug is. The result is a perfect score for a check whose test catches almost nothing, with no warning. That is the dangerous direction: it reads as at or above the floor. Nothing in the docs mentions it. The nine-exam table is not affected: I ran a plain unparse of every reference file under each exam's visible and hidden command and all stayed green.",
+      "repro": "cases/lint/price.py (two functions, flake8-clean) with test_weak.py (one assert). `forge teeth cases/lint --check \"flake8 price.py && python3 -S test_weak.py\"` printed `teeth 21/21 killed = 1.00 (floor 0.75, at or above)`. The same folder with `--check \"python3 -S test_weak.py\"` printed `teeth 2/21 killed = 0.10 (floor 0.75, below)`. Cause shown directly: flake8 on ast.unparse of the unmutated file prints `E302 expected 2 blank lines, found 1` and `W292 no newline at end of file`, exit 1. Also reproduced without a linter: `--check \"head -1 price.py | grep -q Copyright && python3 -S test_weak.py\"` gave 15/15 = 1.00 against 2/15 for the test alone.",
+      "fix": "Add a control beside the sanity plant: write ast.unparse of the unmutated tree to each target and run the check. If it is red, answer `not measured: the check reads the file's layout, every bug would look caught`. Better, plant the bug by splicing only the changed node's text into the original bytes (the node's end_lineno/end_col_offset give the span) so comments and layout survive. Add a test with a layout-sensitive check, and one line in docs/05-proofs.md."
+     },
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/forge/forge/teeth.py:128-166 (one copy reused for every run; the module docstring lines 17-18 admit it, docs/05-proofs.md does not)",
+      "what": "A check that leaves something behind when it fails turns every later run red, and each is counted as a kill. The sanity plant is the first deliberate failure, so the very first leftover poisons the whole run. Result: a perfect score for a weak check, silently. The docstring says such a check 'can colour the runs after it' but nothing detects it and the doc page omits it.",
+      "repro": "`forge teeth cases/p --check \"mkdir out && python3 -S test_weak.py && rmdir out\"` printed `teeth 15/15 killed = 1.00 (floor 0.75, at or above). 15 sites in 1 file(s), 15 planted.` The same folder with `--check \"python3 -S test_weak.py\"` printed `teeth 2/15 killed = 0.13 (floor 0.75, below)`. A check that only adds harmless files (`... && date > report.txt`) did not change the score (2/15) and the live folder's sha256 was identical before and after.",
+      "fix": "After restoring a file following a red run (at least after the sanity plants and once at the end), run the check on the restored copy. If it is not green again, answer `not measured: the check does not come back green after a failure` or take a fresh copy for the next mutant. Add the limit to docs/05-proofs.md and a test using the mkdir/rmdir check."
+     },
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/forge/forge/teeth.py:129 (shutil.copytree with no error handling)",
+      "what": "Anything copytree cannot copy ends the run with a raw Python traceback and exit code 1, the code the command uses for 'refused / not measured', and with no JSON under --json. Three inputs do it: a named pipe in the folder, a folder symlink that points back into the folder, and a temp directory that sits inside the folder. All three are uncommon in a plain project. No temp folder was left behind in any of them.",
+      "repro": "`mkfifo cases/fifo/pipe` then `forge teeth cases/fifo --check \"python3 -S test_weak.py\"`: traceback ending `shutil.Error: [(... '.../cases/fifo/pipe` is a named pipe')]`, exit 1. `ln -s . cases/loopdir/self`: traceback `shutil.Error: [('.../loopdir/self/self/self/...` (many KB), exit 1. `TMPDIR=cases/tin/tmp forge teeth cases/tin ...`: traceback `shutil.Error: [('.../tin/tmp/forge-teeth-8li1uz54/copy/tmp/forge-teeth-8li1uz54/copy/...`, exit 1 after 1 s. A dangling symlink alone is handled (scored normally).",
+      "fix": "Catch shutil.Error and OSError around the copy and raise the same ValueError the other bad inputs use (`forge: teeth: cannot copy <folder>: <first reason>`, exit 2). Refuse up front when the temp directory resolves inside the folder. Consider skipping special files and not following folder symlinks."
+     },
+     {
+      "severity": "wrong-claim",
+      "file_line": "/home/user/forge/docs/05-proofs.md:56-57 (\"It prints killed/planted, the sites found, the floor from `prove.py` and every survivor (file, line, col, kind, text)\")",
+      "what": "True only for --json. The plain output prints the first 10 survivors, never the column, and in the 'too few sites' form prints no floor. Two survivors on one line with the same kind print as identical lines, so they cannot be told apart.",
+      "repro": "`forge teeth cases/p --check \"python3 -S test_weak.py\" --cap 99999999999999999999` printed 10 `survived` lines, among them `survived price.py:9 flip:0      if tax > 0 and s > 100:` twice, then `... 3 more survivor(s); --json lists all`. `forge teeth <ws>/intervals ... --files test_visible.py` printed `teeth 4/6 killed: too few sites to judge (6 sites, minimum 10) in 1 file(s).` (no floor) and two identical `survived test_visible.py:8 int+1` lines.",
+      "fix": "Either print `file:line:col` in the plain lines and reword the sentence to 'the first 10 survivors; --json lists all with col', or change the doc sentence to say the full list is in --json only."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/forge/docs/05-proofs.md:64 (\"`too few sites to judge`: under 10 sites; counts only\") vs /home/user/forge/forge/teeth.py:168-171",
+      "what": "Under the minimum the JSON still carries a kill rate (`teeth`) and exit code 0, so a consumer that reads only `teeth` gets the verdict the brief's correction 8 said to withhold. Shop is the case the brief called a false alarm.",
+      "repro": "My re-run of shop (fixture + reference, visible check, --json): `killed 2, planted 4, sites 4, teeth 0.5, status \"too few sites to judge\"`, exit 0. Sample: teeth 1.0, same status.",
+      "fix": "Set `teeth` to null when status is 'too few sites to judge' (killed and planted stay), or say in the doc that consumers must read `status` before `teeth`."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/forge/forge/teeth.py:52 (SKIP) and :79-80 (default targets: every .py that is not a test)",
+      "what": "With no --files, vendored code counts as the project: .venv, node_modules and build folders are copied and bugs are planted in them. A check that kills every bug in the real file scores near zero. The output does name each such file as never loaded, but their survivors stay in the kill rate.",
+      "repro": "cases/proj = price.py + a strong test + 12 copies of price.py under .venv/lib/python3.13/site-packages/dep, node_modules/x and build/lib. `forge teeth cases/proj --check \"python3 -S test_strong.py\"` printed `teeth 3/40 killed = 0.07 (floor 0.75, below). 195 sites in 13 file(s), 40 planted.` followed by 12 `never loaded by the check` lines. With `--files price.py`: 15/15, teeth 1.0.",
+      "fix": "Leave files the sanity plant shows are never loaded out of the kill rate (report them separately), or add the usual vendored folders (dot-folders, venv, node_modules, site-packages, build, dist) to the default skip list."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/forge/forge/proof.py:28 (inherited by teeth.py sites_in); /home/user/forge/forge/teeth.py:15 docstring; /home/user/forge/docs/05-proofs.md:51-53 (\"any folder\")",
+      "what": "Any function whose name starts with `example_` is skipped silently in a user's folder. The docstring lists the def-only, async and whole-number limits but not this one; the doc page lists none of them.",
+      "repro": "cases/ex/m.py with `def example_price(x)` (an if, an and, two compares, two returns, numbers), `def other(x): return x == 1`, an async def and a module-level lambda: `forge teeth cases/ex --check \"python3 -S test_m.py\" --json` gave `sites 3`, all from `other`.",
+      "fix": "Pass a flag so Sites skips `example_` only for Forge pieces, or add the limit to the docstring and add one 'what is not planted' line to docs/05-proofs.md."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/forge/forge/teeth.py:163 (`raws[rel].decode(...).splitlines()[site[0] - 1]`)",
+      "what": "The survivor's `text` is the wrong source line when the file contains a form feed (or another character str.splitlines breaks on that Python's line count does not).",
+      "repro": "cases/ff/m.py = `import os`, a form-feed line, then `def a(x):` / `    if x > 1:` on lines 3-4. Output: `survived m.py:4 negate-if   def a(x):` while `grep -n` shows line 4 is `    if x > 1:`.",
+      "fix": "Split on real newlines only: `raws[rel].splitlines()` on the bytes (bytes.splitlines breaks only on \\n, \\r, \\r\\n), then decode the one line."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/forge/forge/teeth.py:67-76 (targets, --files branch); /home/user/forge/forge/cli.py:76 (--timeout)",
+      "what": "Three small input inconsistencies. (1) A .py that is a symlink to a file outside the folder is planted in by default but rejected when named with --files. (2) --files accepts a test file and plants bugs in the test itself with no note. (3) --timeout 0 or -1 is answered 'refused ... no answer in -1 s', where --cap 0 gets a clear argument error.",
+      "repro": "(1) cases/sym/price.py -> cases/outside/price.py: default run scored it normally and the outside file's sha256 was unchanged; `--files price.py` printed `forge: teeth: no file 'price.py' inside .../cases/sym`, exit 2. (2) `--files test_visible.py` on the intervals workspace: `teeth 4/6 killed: too few sites to judge`. (3) `--timeout -1`: `teeth: refused: the check fails on the unmutated copy (no answer in -1 s), so a red mutant would prove nothing.`, exit 1.",
+      "fix": "(1) Check containment on the unresolved path, then is_file(). (2) Print one line when a named file matches is_test. (3) Reject timeout < 1 with the same ValueError as --cap."
+     }
+    ],
+    "tests_rerun": "All four finishing checks are green, and every number in the docs table re-measured the same; the breakages are in the findings. Everything ran on a copy of the branch at c8112e4 in /tmp/claude-0/s/384849942045/scratchpad/review-forge-teeth/forge, and /home/user/forge is untouched (git status empty, same HEAD).\n\nFinishing checks:\n- `python3 -B -m unittest discover -s tests -q`: Ran 57 tests in 23.0 s, OK.\n- `python3 -B -m forge selftest`: every piece ok; prove reports 30 pieces, 264 examples.\n- `python3 -B -m forge prove`: 7/7 proofs hold (mutate 438/535 = 82%, surface 22 commands, laws 11).\n- `python3 -B -m forge catalog --check`: \"docs/03-pieces.md is current\", exit 0.\n\ndocs/05-proofs.md, re-measured on a scratch copy of /home/user/ember/exams (fixture + reference, bugs in the reference's files):\n- All nine table rows match exactly: sites, planted, killed, teeth at cap 40, all-sites visible and all-sites hidden. For example semver is 194 / 40 / 10 / 0.25, 48/194 visible, 164/194 hidden.\n- The sums match: 348 sites, 141 killed by visible checks, 207 left, 308 killed by hidden tests.\n- The 167 / 40 split holds: comparing survivor sets, 40 survive both, 167 survive only the visible check, and none survive only the hidden tests. Shop's two survivors are in the 40.\n- semver at `--cap 60` is 18/60 = 0.30, as the doc says. The brief's probe figure of 13/60 came from a different sampler and is not claimed.\n- Floor counts hold: four of five judged exams are below 0.75, two are below 0.5.\n- Ladder rows (arm == \"ladder\" in each results.jsonl) hold: 10 right and 2 wrong on the four exams, 4 right and 2 wrong on the two. The ttlcache wrong row's note reads \"haiku > sonnet > opus\".\n\nOther things that held:\n- Determinism: two `--json` runs each on semver and multi were byte-identical.\n- Live bytes: sha256 over every file of the semver, multi and rename workspaces was identical before and after about eight runs each, and equal to a fresh rebuild. The exams copy is identical to /home/user/ember/exams (`diff -rq` empty).\n- Timeouts: a hanging baseline and a hanging mutant both returned in 2 s at `--timeout 2`, with no leftover process and no leftover temp folder.\n- Edge inputs: empty folder, folder with no .py, path with spaces, syntax-error file, latin-1 and BOM files, missing `--files`, cap 0 and negative, a 20-digit cap, a missing folder all gave clean answers.\n\nRules and corrections:\n- Brief corrections that apply to the Forge half are honoured: 1 (the \"Not new everywhere\" bullet), 2 (both sides reported, numbers verified), 3 (check-and-code, not the answer), 6 (count cap only, no clock budget), 7 (sanity plant; the partly-unseen case still dilutes the score, see the vendored-folders finding), 8 (site count and \"too few sites\"; the JSON still carries a rate, see findings).\n- Corrections 4, 5, 9, 10 and 11 concern Ember and are not part of this diff.\n- No test was weakened: the diff only adds tests/test_teeth.py. No holder in LAWS.md was touched. README teaches `forge teeth`, so the surface proof holds.\n\nNot run: Windows, and a loaded-machine run of the 3-second loop test."
+   },
+   "fix": {
+    "commits": [
+     "6350604 teeth: stop what it starts, plant in the file's own text, refuse scores it cannot stand behind (branch claude/admiring-thompson-fcq9kv in /home/user/forge, not pushed, no PR)"
+    ],
+    "files": [
+     "/home/user/forge/forge/teeth.py",
+     "/home/user/forge/forge/proof.py",
+     "/home/user/forge/tests/test_teeth.py",
+     "/home/user/forge/docs/05-proofs.md",
+     "/home/user/forge/README.md"
+    ],
+    "per_finding": [
+     "F1 orphaned checks (breaks): REAL, fixed. Reproduced: SIGTERM to `forge teeth` gave exit 143, left `/bin/sh -c python3 -S slow.py && : markerTERM` with ppid 1 plus its child, and the forge-teeth-* folder; `(sleep 985 &) ; ...` --cap 3 left 5 sleeps. Fix in forge/teeth.py: run_check stops the check's process group in a finally on every way out, also after a green end; a watcher process (reaper()) is told which check is live and, when teeth's pipe closes without 'bye', kills that group and removes the temp folder. I used the watcher instead of the suggested SIGTERM handler plus PR_SET_PDEATHSIG, because PDEATHSIG only reaches the direct `sh` child and Ember's caller kills with SIGKILL (subprocess timeout). After the fix TERM, INT and KILL leave no process and no temp folder; the sleep case leaves 0. LOOP_TEST now ends by itself after 20 s. Tests: test_a_stopped_run_leaves_no_check_running_and_no_temp_folder (SIGTERM, SIGINT, SIGKILL), test_a_child_the_check_leaves_running_is_stopped, test_an_error_while_waiting_still_stops_the_check; all fail on the old code.",
+     "F2 unparse loses layout (breaks): REAL, fixed. Reproduced: `head -1 price.py | grep -q Copyright && python3 -S test_weak.py` printed 15/15 = 1.00 against 2/15 for the test alone. Fix: plant() splices only the changed operator, number, condition or return into the file's own bytes (BOM, CRLF and a latin-1 cookie kept) and accepts the result only if it parses to the tree Apply gives; otherwise the site is listed as `unplanted`, not planted. Same command now prints 2/15. Checked on 13,607 sampled sites of Forge and Deck sources: 0 unplanted. Tests: test_a_check_that_reads_the_layout_scores_what_the_test_alone_scores, test_every_bug_is_spliced_in_and_is_the_bug_apply_plants, test_a_site_that_cannot_be_spliced_is_listed_not_planted. The control run the reviewer offered as the lesser option is not needed since unparse is no longer used.",
+     "F3 leftover after a failure (breaks): REAL, fixed. Reproduced: `mkdir out && python3 -S test_weak.py && rmdir out` printed 15/15 = 1.00. Fix: the check is run again on the restored copy after the sanity plants and after the last bug (when anything was killed); red either time gives `not measured` with exit 1 and counts set to 0. Same command now prints `teeth: not measured: the check does not come back green after a failure ...`. Tests: test_a_check_that_stays_red_after_a_failure_is_not_measured, test_a_leftover_from_a_later_bug_is_not_a_score_either. Limit added to docs/05-proofs.md.",
+     "F4 copytree traceback (breaks): REAL, fixed. Reproduced all three (named pipe, `self -> .`, TMPDIR inside the folder): raw shutil.Error traceback, exit 1. Fix: left_out() leaves pipes, sockets, links to nothing and folder links that lead back (also two-step loops) out of the copy; a temp folder inside the folder is refused up front; any other copy failure is `forge: teeth: cannot copy <folder>: <first reason>`, exit 2. Now the pipe and loop folders score normally (2/15) and the TMPDIR case exits 2 with one line. Tests: test_a_pipe_or_a_folder_link_that_loops_is_left_out_of_the_copy, test_a_copy_that_fails_is_a_plain_error_not_a_traceback, test_a_temp_folder_inside_the_folder_is_refused_up_front.",
+     "Extra bug found while fixing F4, fixed: copytree's ignore_dangling_symlinks tests a relative link against the current folder, not the link's folder, so a good relative file link (price.py -> ../outside/price.py) was silently dropped from the copy whenever teeth ran from another folder (my repro of the reviewer's symlink case was 'refused' for this reason). The option is no longer used; left_out drops only links that really lead nowhere. Covered by the linked.py and dangling.py lines in the F4 pipe/loop test.",
+     "F5 doc claim 'every survivor (file, line, col, kind, text)' (wrong-claim): REAL, fixed both ways. Reproduced: two identical `survived price.py:10 flip:0` lines, no column. Plain lines now print file:line:col (`price.py:10:7 flip:0` and `price.py:10:19 flip:0`), and the doc sentence now says the floor is printed when there are enough sites to judge, the first 10 survivors are printed, and --json has every one. Test: test_plain_survivor_lines_carry_the_column_so_no_two_are_the_same.",
+     "Minor 1, rate under the minimum: REAL, fixed. `teeth` is null in the JSON when status is 'too few sites to judge' (killed and planted stay); checked that Ember's reader uses got.get('teeth') and reads status first. Test: added asserts in test_few_sites_get_a_count_but_no_verdict. Doc says to read `status` first.",
+     "Minor 2, vendored code planted in: REAL, fixed. Reproduced 15/30 = 0.50 with a node_modules copy. With no --files, dot-folders, venv, node_modules, site-packages, build and dist are still copied but not planted in; --files can still name them. Now 15/15. Test: test_vendored_and_dot_folders_are_copied_but_not_planted_in_unless_named.",
+     "Minor 3, `example_` functions skipped: REAL, fixed. Reproduced `sites 3`. proof.Sites takes skip='example_' (default unchanged for Forge pieces); teeth passes skip=None. Now `sites 13`. Test: test_a_function_named_example_is_planted_in_like_any_other. The def-only, async and whole-number limits are now one line in docs/05-proofs.md.",
+     "Minor 4, form feed shifts the survivor text: REAL, fixed (line split on the bytes). Now `m.py:4:4 negate-if   if x > 1:`. Test: test_a_form_feed_does_not_shift_the_survivors_line.",
+     "Minor 5, input inconsistencies: REAL, all three fixed. (1) --files checks the path as written, so a file link is accepted like the default run (outside file's sha256 unchanged). (2) a named test file prints `named with --files and looks like a test, so bugs are planted in the test itself` and is in `named_tests`. (3) --timeout under 1 is `forge: teeth: --timeout must be 1 or more`, exit 2. Tests: test_a_named_test_file_is_said_out_loud, test_a_timeout_under_one_second_is_an_error_like_a_cap_under_one, linked.py in the F4 pipe/loop test.",
+     "Doc numbers: the nine-exam table in docs/05-proofs.md was measured again today with the new planting and --timeout 30 (27 teeth runs over scratch copies of Ember's exams, read only). Every teeth number came out the same: the table, 348 planted / 141 killed / 207 left / 308 by hidden tests / 167 / 40, and semver 18/60 at --cap 60; no site unplanted. The doc now says so. The Ember ladder figures in that section (10 right, 2 wrong) are Ember's record and were not re-checked."
+    ],
+    "checks_run": [
+     {
+      "cmd": "cd /home/user/forge && python3 -m unittest discover -s tests -q",
+      "last_lines": "Ran 74 tests in 35.784s\n\nOK",
+      "ok": true
+     },
+     {
+      "cmd": "cd /home/user/forge && python3 -m forge selftest",
+      "last_lines": "ok   testcut    8 example(s)\nok   toll       7 example(s)\nok   wipe       35 example(s)\n(exit 0)",
+      "ok": true
+     },
+     {
+      "cmd": "cd /home/user/forge && python3 -m forge prove",
+      "last_lines": "6 HOLD surface   22 commands, all answer --help\n7 HOLD catalog   docs/03-pieces.md current\n7/7 proofs hold",
+      "ok": true
+     },
+     {
+      "cmd": "cd /home/user/forge && python3 -m forge catalog --check",
+      "last_lines": "docs/03-pieces.md is current",
+      "ok": true
+     },
+     {
+      "cmd": "new tests/test_teeth.py run against the old code (git archive HEAD~ state in a scratch copy)",
+      "last_lines": "Ran 31 tests in 68.886s\nFAILED (failures=15, errors=7): the 17 new tests and the changed few-sites test fail there, the 13 untouched ones pass",
+      "ok": true
+     },
+     {
+      "cmd": "splice check: teeth.plant on up to 60 sampled sites per file of forge/, tests/ and /home/user/deck/deck",
+      "last_lines": "sites 13607 unplanted 0 {}",
+      "ok": true
+     },
+     {
+      "cmd": "re-measure of the nine Ember exams (cap 40, all sites visible, all sites hidden, --timeout 30) plus semver --cap 60",
+      "last_lines": "all planted 348 visible killed 141 left 207 hidden killed 308 better-test catches 167 neither 40\nteeth 18/60 killed = 0.30 (floor 0.75, below). 194 sites in 1 file(s), 60 planted.",
+      "ok": true
+     }
+    ],
+    "owed": [
+     "The orphan the reviewer found is still running and was left alone because I did not start it: pid 19215 (`/usr/local/bin/python3 -S test_loop.py`, parent 19214, ppid 1), state R, 25 min 53 s of CPU when last checked. It comes from the old loop fixture in an ember-quarry copy. Whoever owns that job should stop 19214 and 19215; it takes one of the 4 CPUs until then.",
+     "Ember copies of Forge made before this commit (for example under /tmp/ember-quarry-*) still carry the old teeth.py and the old endless loop fixture, so a quarry run over them that is cut off can still leave a spinner. A fresh copy of this branch does not.",
+     "Windows is untested: the watcher, the timeout kill and the process-group stop ran on Linux only. On Windows a child left behind by a check that ended normally is not stopped (the doc says so).",
+     "A check that moves itself to another session (setsid) is out of reach of the group stop and the watcher; stated in docs/05-proofs.md, not fixed.",
+     "Leftovers that do not turn the check red (a cache, a report) are not looked for; only the case that fakes kills is detected. Stated in the doc.",
+     "Not done from the reviewer's list: leaving never-loaded files out of the kill rate. I took the other offered option (vendored folders skipped by default) because the existing test test_a_file_the_check_never_loads_is_named pins those survivors as counted.",
+     "After the group is stopped at a green end, the kill is sent to the group id of a process already collected. A reuse of that id in that instant is not ruled out in code; Linux keeps the id reserved while any group member lives, so it can only matter when nothing was left to kill.",
+     "Nothing was pushed and no pull request was opened or commented on, as told. Deck log and handoff were not written: `deck brief` failed here (No module named deck) and this was a single workflow step."
+    ]
+   }
+  },
+  {
+   "key": "answerback",
+   "review": {
+    "findings": [
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/asks.py:92 (sort), :164 (99 cap), :155 and :176 (the printed default)",
+      "what": "An item answered `later` is not asked again. A written `later` row sends the bullet to the back of the queue, and the menu never shows more than 99 items. With 152 waiting, the bullet is out of reach of every menu until about 53 others leave. The menu says `Default: N later (nothing changes; it is asked again)`, and its own `Reply now` line is all `later`. Typing that printed line as-is removes the 7 most answerable items (the ones with reply words) from every menu.",
+      "repro": "On a scratch copy (tools/a9.py): typed the default line exactly as `menu` printed it (`ask-1e37d0: 1 later; ... 7 later`) into a transcript and ran `asks.py answer`. It printed rc 0 and 7 rows. Then `asks.py menu -n 99` printed `# Waits on Max: 99 of 152 shown` and held 0 of the 7 first-menu titles; `asks.waiting()` put them at positions [146..152]. `menu -n 500` also shows 99 items. Second run (tools/a5.py): `2 later; 5 later` put those two bullets at positions [151, 152].",
+      "fix": "Keep `later` bullets in place, or behind the never-answered ones but inside the shown window (for example, show `later` rows again once their `at` is more than 7 days old). Make the printed `Reply now` example not write rows that hide items, or say on the Default line that `N later` sends the item to the back. Add a selftest: after `N later`, the bullet is still reachable by some menu when more than 99 wait."
+     },
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/asks.py:223 (400-letter limit) against :176 (printed reply line) and :172 (`menu -n 20` hint)",
+      "what": "The menu prints a reply line that `answer` refuses. `read_reply` refuses any line over 400 letters, but the `Reply now` line grows about 10 letters per item, so every menu of 40 or more items prints a line that cannot be filed. A 20-item reply with ordinary answers is refused too. README line 42 presents the 99-item menu as a supported size.",
+      "repro": "tools/a8.py on a scratch copy fed each menu's own `Reply now` line back as a whole typed message. n=39: length 391, rc 0, 39 rows. n=40: length 401, rc 2, `REFUSED: the line must be at most 400 letters and start with the menu's name ...`, 0 rows. n=99: length 991, rc 2, same refusal. A 20-item line with 23-letter answers (length 561) was also refused.",
+      "fix": "Drop the whole-line limit (each answer is already capped at 120 letters), or scale it with the menu size (for example 130 times n). Add a selftest that the printed `Reply now` line of the largest menu is accepted."
+     },
+     {
+      "severity": "breaks",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/asks.py:55 (squash), :227 (split at `;` only), :276 (row written)",
+      "what": "A reply typed one answer per line, or with commas, is filed with exit 0 as one long answer to the first item. The other items stay unanswered with no warning. The first item leaves Waits on Max with the garbled answer, sometimes with a false re-confirm flag. There is no asks.py command to take an answer back: the bullet is out of the menu, so the only fix is hand-editing ANSWERS.tsv. Related: a `;` inside a free-text answer followed by a number files the tail on another bullet.",
+      "repro": "tools/a2.py on a scratch copy. Typed message `ask-1e37d0: 1 twin allowed\\n3 remove archived\\n5 01 yes` gave rc 0, `1: `twin allowed 3 remove archived 5 01 yes` -> Max answered: a session can do it now (it must re-confirm with Max before the act)`, 1 row. `ask-1e37d0: 1 twin allowed, 3 later, 5 01 no` gave rc 0 and one row with answer `twin allowed, 3 later, 5 01 no`. `ask-1e37d0: 1 rename the fallback; 3 files stay though` filed `files stay though` on item 3 (the remove-archived bullet).",
+      "fix": "Split at newlines as well as `;` before squashing. Refuse, writing nothing, when an answer contains a comma or space followed by a menu number and a word (`[,\\n] *[1-9]\\d? \\S`), with a message to separate items with `;`. Add a way to correct a filed answer (for example a later row for the same key through `answer --key`)."
+     },
+     {
+      "severity": "wrong-claim",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/README.md:37; asks.py:12-14 (docstring), :215-217 (fallback)",
+      "what": "README says a line found only in \"a machine-made prompt\" is \"refused, nothing written\". That is true only when the transcript carries origin marks. For a transcript with no `origin`/`turnOrigin` field anywhere, the fallback accepts any plain-string or text-block user record that does not start with `<`, including an SDK or scheduled-task prompt. It writes the rows with `typed-unmarked` in the via column. README never mentions the fallback. Separately, on the live transcript here the marked rule returns two canned \"Something went wrong while you were working. Please continue from where you left off.\" messages as typed by the user, so `origin: human` is not strictly typed text either.",
+      "repro": "tools/a6.py on a scratch copy; the transcript held one record and the line was a valid reply. `{\"type\":\"user\",\"sessionId\":\"old\",\"promptSource\":\"sdk\",\"message\":{\"content\":LINE}}` gave `ACCEPTED rc=0 wrote=True via=typed-unmarked:s1`. The same happened for a bare string record and for a `[{\"type\":\"text\"}]` list record. The 15 marked cases (tool result, isMeta skill body, origin skill, assistant, substring, own line inside a longer message, turnOrigin sdk, task-notification, sidechain, compact summary, queue-operation, attachment, mixed blocks) were all refused. `typed_by_user` on /root/.claude/projects/-home-user/0e6f5f48-21ab-5bb9-9f17-f46995ed189f.jsonl returned rule `typed` with 4 messages, 2 of them the canned line.",
+      "fix": "Either refuse unmarked transcripts (print that the format carries no origin marks and Max must answer in a current session), or state the fallback and its weaker rule in README line 37 and the docstring. In the fallback, at least skip records whose `promptSource` is not a human one."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/asks.py:265 and :470",
+      "what": "Three typed inputs give a Python traceback (exit 1) and not a REFUSED line or usage text. A reply holding only separators reaches `max(got)` on an empty dict. `menu -n abc` and `menu -n` with no value crash in `int()` / list indexing. Nothing is written in any of them.",
+      "repro": "tools/a1.py: the typed message `ask-1e37d0: ;` (and `ask-1e37d0: ; ;`) gave rc 1 and `ValueError: max() iterable argument is empty` at asks.py line 265. tools/a7.py: `asks.py menu -n abc` gave rc 1 `ValueError: invalid literal for int() with base 10: 'abc'`; `asks.py menu -n` gave rc 1 `IndexError: list index out of range`.",
+      "fix": "In `read_reply`, raise ValueError(\"the line answers no item\") when `got` is empty. In `main`, catch a bad or missing `-n` value and print the usage text with exit 2."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/collect.py:107",
+      "what": "An ANSWERS.tsv row with fewer than 5 tab-separated fields is dropped without a word: not applied, and not listed under \"Answers that match no bullet now\". Examples are a hand-typed row with spaces, or a row missing the via column. The brief's risk said answers must be shown, not dropped; only orphans by key are shown.",
+      "repro": "tools/a5.py on a scratch copy: ANSWERS.tsv held one orphan row, one 4-column row for the real key 2026-12-04_nUS8AtJ4:078b6e25, and one space-separated row. `collect.py` printed groups `Waits on Max (152) ... Answers that match no bullet now (1)` listing only `gone-card:deadbeef`. The two malformed rows changed nothing and appear nowhere.",
+      "fix": "Count non-comment, non-empty rows with fewer than 5 fields and print them (in collect.py's summary line and in the orphan section of UNDONE.md)."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/asks.py:268",
+      "what": "Two problems in the `via` column. (1) In a cloud session the id comes from CLAUDE_CODE_REMOTE_SESSION_ID, which has the form `cse_...`. UNDONE.md then says \"in session cse_012R...\", while cards and session links use `session_012R...`, so the acting session cannot look it up or link it as written. (2) `--session` is written raw: a value with a newline adds a whole extra row.",
+      "repro": "tools/a4.py: with no `--session`, the row ended `typed:cse_012R3CnbMoi1FH8EK8b8wX51` (`echo $CLAUDE_CODE_REMOTE_SESSION_ID` prints that value). tools/a7.py: `--session $'s1\\nFORGED:00000000\\tyes\\tMax\\t2026-12-19T00:00:00Z\\ttyped:x'` gave rc 0 and ANSWERS.tsv gained two rows, the second being `FORGED:00000000\\tyes\\tMax\\t2026-12-19T00:00:00Z\\ttyped:x`.",
+      "fix": "Rewrite a leading `cse_` to `session_` (or prefer the card-style id). Squash the session value and refuse one that holds a tab or newline."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/asks.py:42 and :272",
+      "what": "The fixed word `drop` collides with the act on a real bullet. Item 2 of today's menu reads \"Reply `discard` so the stash is dropped\" (origin session only). Typing `2 drop` is filed as \"Dropped by Max\" (forget the bullet): the fixed words skip the origin-only guard, the bullet leaves Waits on Max, and the stash is never dropped. The menu head does define `N drop` as \"forget it\", so this is a reading hazard, not a parse error.",
+      "repro": "tools/a2.py on a scratch copy: typed `ask-1e37d0: 2 drop; 7 Done` gave rc 0, `2: `drop` -> Dropped by Max`, `7: `Done` -> Max says done`, with rows `2026-12-04_wfqtkYSX:89e2053c\\tdrop` and `2026-12-04_Gmes93R7:6dd689c4\\tDone`. No waiting bullet offers later/done/drop as its own reply word today (scan printed `[]`).",
+      "fix": "When the bullet's own words match NO_UNDO or HELD, have `answer` print what `drop` means for that item (\"forgets the bullet; the stash stays\"). Or rename the fixed word to `forget`."
+     },
+     {
+      "severity": "minor",
+      "file_line": "/home/user/GithubMaster/workshop/vaults/sessions/README.md:42",
+      "what": "The README numbers re-measure exactly, with one condition the README does not state: the 5,040-byte default menu is the size when a brain checkout is found. Without one, the second line changes to \"menu_lint skipped ...\" and the menu is 5,084 bytes.",
+      "repro": "On a copy with BRAIN_HOME=/home/user/brain: `asks.py menu | wc -c` 5040, `-n 20` 13786, `-n 99` 62145 (99 items), `# Waits on Max: 7 of 152 shown`. `asks.waiting()` gave 152 waiting, 22 held, 130 anywhere, 21 with reply words (10 held, 11 anywhere); 192 cards; `wc -c UNDONE.md` 85246; grep for `ask-[0-9a-f]{6}` in cards found none. The 7-piece line reproduced: 4 left Waits (3 answered, 1 done), 2 later, 1 origin-only not written, card hashes unchanged. With BRAIN_HOME=/nowhere on the copy (no brain beside it): rc 0, 5084 bytes.",
+      "fix": "Add \"(with brain's lint found; 44 bytes more without)\" or leave as is."
+     }
+    ],
+    "tests_rerun": "All five finishing checks pass on the real repo (branch claude/admiring-thompson-fcq9kv, commit 97997000), and nothing in it was changed.\n\n**Finishing checks**\n- `python -B workshop/vaults/sessions/asks.py --selftest`: exit 0, `(1) menu_lint verdict: PASS` ... `asks selftest ok`. With BRAIN_HOME=/nowhere on a copy with no brain beside it: exit 0, lint reported as skipped.\n- `python -B workshop/vaults/sessions/collect.py --selftest`: `collect selftest ok`.\n- `python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all`: exit 0, no output.\n- `python -S -B loadout/checks/rebuild/rebuild.island/island_check.py --strict`: exit 0, no output.\n- `python -B workshop/bench/surfaceGHM.py`: `SURFACE HOLDS: 31 ghm commands print what they promised`, exit 0.\n- `python -B workshop/bench/checkupGHM.py` (extra): `35 checks, 1 faults`, the one fault being the known baseline `git runs its hooks from .git/hooks, and there is no pre-commit there`. verifyGHM was not run.\n\n**Real files untouched**\n- `git status --short` in GithubMaster and brain is empty after all runs.\n- sha256 of the real UNDONE.md, INDEX.md, AT-RISK.md and ANSWERS.tsv is unchanged.\n- Real ANSWERS.tsv is the header line only.\n- `collect.py` run twice on a copy gives the same hashes as the real files; with answers present, two runs give the same UNDONE.md bytes and unchanged card hashes.\n- /home/user/ember shows modified files (LAWS.md, README.md, ember/bench.py) that I did not touch.\n\n**Held up under attack**\n- Out-of-range number, 0, 100, negative, repeated number, leading zero, empty answer, backtick, 121-letter answer, missing or upper-case menu name: all refused, nothing written.\n- A tab in an answer is squashed to a space.\n- Stale menu: an old line is refused when the first n bullets changed (new card with reply words, reworded bullet, line already used). It lands on the same bullets when only later positions changed. I found no route to a wrong bullet.\n- Two answers to one key: the later `at` wins regardless of file order; a tie goes to the later row in the file.\n- An orphan row is listed in UNDONE.md and counted in the menu.\n- Marked transcripts: all 15 non-typed cases refused, including tool result, skill body, assistant message, substring and a line inside a longer message.\n- Missing path, a directory, or no `--transcript`: refused.\n- Origin-only act answers are not written; a hand-written row keeps the bullet in Waits on Max with the session link.\n- `remove archived` shows `: re-confirm with Max before the act` in UNDONE.md.\n- `merge=union` resolves (`git check-attr`), and a two-branch merge in a scratch repo kept both rows.\n\n**Brief and laws**\n- Corrections 1-5 and 7-9 are honoured in the code or README. Correction 6 (Deck slice) is not built, and README says so (\"Not built ... (owed)\").\n- collect.py's selftest only gained asserts; none was removed.\n- No constitution article was found broken.\n\nAll writing tests ran on copies under /tmp/claude-0/s/384849942045/scratchpad/review-answerback/ (scripts in tools/, vault copies in runs/)."
+   },
+   "fix": {
+    "commits": [
+     "89731ea8 sessions vault: asks.py review fixes (later, long replies, one answer per line, undo, unmarked transcripts) - on claude/admiring-thompson-fcq9kv, not pushed, no pull request touched"
+    ],
+    "files": [
+     "/home/user/GithubMaster/workshop/vaults/sessions/asks.py",
+     "/home/user/GithubMaster/workshop/vaults/sessions/collect.py",
+     "/home/user/GithubMaster/workshop/vaults/sessions/README.md",
+     "/home/user/GithubMaster/workshop/vaults/sessions/ANSWERS.tsv"
+    ],
+    "per_finding": [
+     "BREAKS 1 (`later` not asked again, 99 cap): REAL. Reproduced on a scratch copy: the menu's own all-later line gave rc 0 and 7 rows, then `menu -n 99` held 0 of the 7 titles and `-n 500` still showed 99 of 152. Fixed: `later` keeps the bullet at the back for 7 days from the date of the answer, then it is back in its place (put_off, LATER_DAYS); new `menu --from K` starts at any place so every bullet is in some menu; `answer` finds the menu a name belongs to anywhere in the list (find_menu) and refuses when two fit; the Default line, the menu head and a new 'N bullets you answered later are at the back, from place P' line say what `later` does. Test: asks selftest (6), 107 waiting: the bullet goes to place 107, is not in the 99-item menu, is item 7 of `menu --from 101` and its answer is filed there; unanswered it is back in place on day 7, not on day 6. After the fix on the real vault copy: 0 of 7 in the 99 menu, 7 of 7 in `menu --from 146`.",
+     "BREAKS 2 (400-letter limit refuses the printed reply line): REAL. Reproduced: n=39 len 391 rc 0; n=40 len 401 rc 2; n=99 len 991 rc 2. Fixed: the whole-line limit is removed (each answer is still held to 120 letters, each item once). Test: asks selftest (7) files the 99-item menu's own 991-letter reply line, 99 rows. After the fix: n=40 rc 0 40 rows, n=99 rc 0 99 rows.",
+     "BREAKS 3 (one answer per line or commas filed as one long answer; no way back): REAL. Reproduced: the 3-line message gave rc 0 and 1 row `twin allowed 3 remove archived 5 01 yes`; the comma form gave 1 row. Fixed: items end at a new line as well as `;`, parsed from the message as typed in the transcript (so it works even when the session flattens the lines); a comma followed by a menu number and a word is refused whole, nothing written; every printed line names its bullet; `ask-xxxxxx: undo` typed by Max takes a whole reply back (rows now carry the menu name in a 6th column, collect.answers drops a key whose latest row is undo); an old line run again after an undo is not filed; `N undo` is refused with the right form. The `;` inside free text case cannot be told apart by grammar: it is now visible (bullet title beside each answer), reversible (undo) and stated in README. Test: asks selftest (8) and collect selftest (undo row). After the fix: 3 rows for the 3-line message, rc 2 for the comma form.",
+     "WRONG-CLAIM 4 (unmarked transcript accepted, README silent): REAL. Reproduced: three record shapes with no origin marks gave rc 0 and a `typed-unmarked` row. Fixed by refusing an unmarked transcript whole (typed_by_user returns ([], 'unmarked'); REFUSED: carries no origin marks), since promptSource cannot separate them: on this machine's live transcript the human messages themselves carry promptSource sdk. README and the docstring now state the rule, and that the app's canned 'please continue' message carries the human mark (checked now: 2 of the 5 human-marked messages in the live transcript are that line; it does not start with a menu name so it files nothing). The old assertion that an unmarked transcript is read was replaced by the stricter one. Test: asks selftest (9), three shapes refused, nothing written.",
+     "MINOR tracebacks: REAL (`ask-1e37d0: ;` gave ValueError max(); `menu -n abc` and `menu -n` gave ValueError / IndexError). Fixed: read_reply raises 'the line answers no item' (REFUSED, rc 2); main prints one usage line and returns 2 for a bad or missing -n / --from. Tests: selftest (8) for the empty reply, (6) for main.",
+     "MINOR collect.py drops short rows: REAL (a 4-column row and a space-separated row vanished). Fixed: collect.answer_rows hands back unreadable lines; collect.py counts them in its printed line and lists them in a new last section of UNDONE.md; the menu says so too. Test: collect selftest (2 unreadable rows shown, orphan still shown).",
+     "MINOR via column: REAL (row ended typed:cse_012R3...; a --session with a new line added a forged second row). Fixed: a leading cse_ is rewritten to session_; the session id must be letters, digits, '.', '_' or '-' or the call is refused with nothing written; the timestamp taken from the transcript is also checked for shape before it becomes part of a row. Test: selftest (9).",
+     "MINOR `drop` reads like an act: REAL as a reading hazard (`2 drop` on the stash bullet filed 'Dropped by Max'). One-line safe fix done: `answer` now prints 'Dropped by Max: the bullet is forgotten, nothing it names is done', the menu head says 'forget the item; nothing it names is done', README says it, and `undo` takes it back. Test: selftest asserts the wording. The rename of the fixed word to `forget` is not done (owed, Max's vocabulary).",
+     "MINOR README numbers: REAL (the default menu size depends on brain's lint being found). All numbers measured again today with the fixed code: 192 cards, 152 waiting, 22 origin-only, 130 anywhere, 21 with reply words (10 and 11); default menu 5,336 bytes, -n 20 14,512, -n 99 65,479, UNDONE.md 85,246, 5,380 with no brain checkout (44 more); no card holds an ask- name. The scratch-copy line was rerun and rewritten (3 left Waits on Max, 3 later at the back, 1 origin-only not written, undo restored every group). The hand reading is now dated 2026-12-12 and marked as not redone.",
+     "Proof the new tests bite: 15 single cuts of the fixes were applied to a scratch copy (later for ever, first places only, 400 limit back, split at ; only, comma rule off, empty reply, undo counted as an answer, old line refiled, unmarked read, -n abc, unread rows dropped, session id unchecked, cse_ kept, drop unexplained, clash guessed); the selftests failed for all 15."
+    ],
+    "checks_run": [
+     {
+      "cmd": "python -B workshop/vaults/sessions/asks.py --selftest",
+      "last_lines": "(9) refused: 3 shapes of transcript with no origin marks, and a session id holding a new line; a cloud session's cse_ id is filed as session_, the form cards and links use\nasks selftest ok",
+      "ok": true
+     },
+     {
+      "cmd": "python -B workshop/vaults/sessions/collect.py --selftest",
+      "last_lines": "collect selftest ok",
+      "ok": true
+     },
+     {
+      "cmd": "python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all",
+      "last_lines": "(no output) rc=0",
+      "ok": true
+     },
+     {
+      "cmd": "python -S -B loadout/checks/rebuild/rebuild.island/island_check.py --strict",
+      "last_lines": "(no output) rc=0",
+      "ok": true
+     },
+     {
+      "cmd": "python -B workshop/bench/surfaceGHM.py",
+      "last_lines": "SURFACE HOLDS: 31 ghm commands print what they promised",
+      "ok": true
+     },
+     {
+      "cmd": "python -B workshop/bench/verifyGHM.py",
+      "last_lines": "FAILED  git config --get core.hooksPath\nGATE FAILED (6 checks)\nguards      git runs its hooks from .git/hooks, and there is no pre-commit there\n35 checks, 1 faults\nVERIFY FAILED: gate, checkup (only the known baseline: the hook is not switched on in this clone; every other gate line is ok)",
+      "ok": false
+     },
+     {
+      "cmd": "python3 -B /tmp/claude-0/s/384849942045/scratchpad/repro.py (every finding, on a scratch copy, before and after)",
+      "last_lines": "before: F2 n 40 rc 2 0 rows; F3 newline reply 1 row; F4 rc 0 typed-unmarked; M1 ValueError / IndexError; M3 forged second row\nafter: F2 n 40 rc 0 40 rows, n 99 rc 0 99 rows; F3 newline reply 3 rows, comma reply rc 2; F4 rc 2 no rows; M1 rc 2 usage line; M3 rc 2, cse_ filed as session_; M2 '2 rows in ANSWERS.tsv cannot be read'",
+      "ok": true
+     },
+     {
+      "cmd": "python3 -B /tmp/claude-0/s/384849942045/scratchpad/mutate.py (15 cuts of the fixes on a scratch copy)",
+      "last_lines": "CAUGHT for all 15 (asks.py or collect.py selftest rc 1 each time)",
+      "ok": true
+     },
+     {
+      "cmd": "python -B workshop/vaults/sessions/collect.py (real vault) then git status",
+      "last_lines": "192 cards -> INDEX.md, UNDONE.md, AT-RISK.md; the generated files did not change (UNDONE.md still 85246 bytes)",
+      "ok": true
+     }
+    ],
+    "owed": [
+     "Not pushed and no pull request touched, as told. The commit is local on claude/admiring-thompson-fcq9kv.",
+     "verifyGHM and checkupGHM still show the one known fault (git config core.hooksPath is not set in this container); not changed, as told.",
+     "The fixed word `drop` is still `drop`. It now says what it does when filed, but a rename to `forget` (so `2 drop` on a stash bullet is read as an act) is a vocabulary choice for Max; it touches FIXED, collect.py's groups, README and both selftests.",
+     "A `;` inside a free-text answer still ends that answer (the grammar cannot tell). It is now visible in the output (each line names its bullet) and reversible with `ask-xxxxxx: undo`, and README says so.",
+     "`undo` takes back a whole reply, not one item of it. Per-item undo is not built.",
+     "Unmarked transcripts are now refused whole. Not checked: whether transcripts written on Max's PC carry origin marks (only cloud transcripts were on this machine). If they do not, `answer` refuses there and Max must answer in a cloud session; README says this under Not checked.",
+     "Row times are compared as text. Two rows for one key in the same second, one stamped with milliseconds and one without, can be ordered wrong (found while testing on the scratch copy; needs a hand-made time to happen). Was already so in collect.py; not fixed.",
+     "The 6 letters of a menu name can fit two menus of a long list (about 14,000 possible menus of a 152-item list against 16.7 million names). `answer` now refuses in that case and says to print the menu with another -n; it does not guess.",
+     "`later` now hangs on the clock (UTC date): a menu printed just before a bullet's 7 days run out can be refused as 'no longer current' just after; nothing is written and printing the menu again fixes it.",
+     "Still owed from before, unchanged: sending the items to Deck's inbox and reading Deck's answers back; how a line typed while a turn is running is recorded.",
+     "The /usr/local/bin/deck wrapper on this machine points at a temp folder that is gone (No module named deck); `python3 -m deck` from /home/user/deck works and was used for `deck brief` and one `deck log`. No deck handoff was written by this step; that is the coordinator's."
+    ]
+   }
+  }
+ ],
+ "bus": {
+  "commits": [
+   "2f6af89 sys: Forge and Ember are operable by name, as task steps and under the heavy-job lock (branch claude/admiring-thompson-fcq9kv in /home/user/deck; not pushed, no pull request)"
+  ],
+  "files": [
+   "/home/user/deck/deck/systems/forge.toml",
+   "/home/user/deck/deck/systems/ember.toml",
+   "/home/user/deck/tests/test_operate.py",
+   "/home/user/deck/deck/run/operate.py",
+   "/home/user/deck/deck/commands/sys.py",
+   "/home/user/deck/deck/base/cli.py"
+  ],
+  "per_finding": [
+   "Forge joint: built. deck/systems/forge.toml has selftest, prove, tests (test) and list [WHAT], doctor FOLDER, usage FOLDER, teeth FOLDER --check CMD (read); probe is selftest. Every one was run directly in /home/user/forge and again through `deck sys run forge ...` in the scratch DECK_HOME.",
+   "Forge doctor and usage exit 1 on /home/user/deck, with true answers: 'FAULT no .forge/forge.lock.json' and 'No ledger rows'. Deck is not a Forge workspace; the commands themselves work.",
+   "Ember joint: built. deck/systems/ember.toml has selftest, tests (test), keeper EXAM, verdict RESULTS, mirror (read) and quarry REPO (heavy); probe is selftest. All but quarry were run directly and through `deck sys run ember ...`; verdict and mirror both exist.",
+   "Ember quarry was not run, as told. Shown instead: with no argument it says 'ember quarry needs REPO' (exit 2); with heavy-job held by another job it says 'busy: lock heavy-job (held by other-job)' (exit 4) and writes no run log. A new test pins the same, using a stand-in folder so no quarry can start.",
+   "Task steps work: `deck step T1 ... --run sys:forge:selftest` and `--run sys:ember:selftest`, then `deck next --go` twice, ended 'T1 2/2 steps done'.",
+   "tests/test_operate.py: the shipped list is now six names; ROUTES grew by 14 cases (8 Forge, 6 Ember) and all 14 passed as first written. Afterwards I added the word 'mirrors' to Ember's mirror action to widen one thin margin.",
+   "Routing accuracy is 38/39. The one miss ('mine the history of a repo for its laws', a tie between assay laws and assay run) is a miss with the four systems alone too. No old route's top answer changed, and a new test holds that.",
+   "Route taken from an old system and fixed: the bare word 'usage' tied and went to forge by alphabet. I removed 'usage' from Forge's usage action words; it goes to githubmaster usage again.",
+   "Route changed and not fixed: bare 'run the tests' now goes to ember tests (5.5) where it went to assay test (2.5, a three-way tie won by alphabet). Cause: the action is named `tests`, as the task spelled it, and an action name in the text scores 3. Naming it `test` like assay, brain and autotrade2 would undo it, but breaks any `sys:forge:tests` reference. With `--go` that phrase now runs Ember's 23 second test suite; before it ran nothing, because assay test is heavy.",
+   "Help text: the five strings that named four systems now name six (deck/base/cli.py, deck/commands/sys.py, and the docstring, HELP and deck_sys_status text in deck/run/operate.py). docs/CONTRACT.md lists no systems, so it is unchanged; `deck contract` prints CONTRACT HOLDS.",
+   "Full suite is NOT green on this machine: 1226 ran, 1 failed, 1 skipped. The failure is test_gauntlet_core.Gauntlet.test_what_one_session_saves_the_next_reads_back_exactly ('No module named deck' when `python -m deck` runs from another folder). It fails the same way on an untouched worktree of HEAD 40241f2 and passes with PYTHONPATH=/home/user/deck, so it is this machine, not this change.",
+   "/home/user/forge and /home/user/ember working trees: `git status --short` was the same before and after my runs (all commands run with -B)."
+  ],
+  "checks_run": [
+   {
+    "cmd": "DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest discover -s tests (in /home/user/deck, once, before the commit)",
+    "last_lines": "Ran 1226 tests in 259.180s\nFAILED (failures=1, skipped=1)\nFAIL: test_what_one_session_saves_the_next_reads_back_exactly (test_gauntlet_core.Gauntlet): recall crashed on a utf-8 console: /usr/local/bin/python: No module named deck",
+    "ok": false
+   },
+   {
+    "cmd": "same single test on an untouched worktree of HEAD 40241f2, then in /home/user/deck with PYTHONPATH=/home/user/deck",
+    "last_lines": "HEAD worktree: Ran 1 test in 0.504s FAILED (failures=1)\nwith PYTHONPATH: Ran 1 test in 0.707s OK",
+    "ok": true
+   },
+   {
+    "cmd": "DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest tests.test_operate",
+    "last_lines": "routing accuracy 38/39 = 97%\nRan 16 tests in 4.303s\nOK",
+    "ok": true
+   },
+   {
+    "cmd": "DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest tests.test_operate tests.test_contract tests.test_plugins (after the last edit)",
+    "last_lines": "Ran 30 tests in 20.214s\nOK",
+    "ok": true
+   },
+   {
+    "cmd": "DECK_HOME=/tmp/claude-0/s/384849942045/scratchpad/deckhome-bus python -B -m deck sys list",
+    "last_lines": "six rows: assay 5 actions, autotrade2 6, brain 8, ember 6, forge 7, githubmaster 16; exit 0",
+    "ok": true
+   },
+   {
+    "cmd": "DECK_HOME=...deckhome-bus python -B -m deck sys run forge selftest",
+    "last_lines": "[ok 0s] /usr/local/bin/python -B -m forge selftest\nsys:forge:selftest: ok 1/1 steps, 0s",
+    "ok": true
+   },
+   {
+    "cmd": "DECK_HOME=...deckhome-bus python -B -m deck sys run ember selftest",
+    "last_lines": "[ok 0s] /usr/local/bin/python -B -m ember selftest\nsys:ember:selftest: ok 1/1 steps, 0s",
+    "ok": true
+   },
+   {
+    "cmd": "deck sys run forge prove | list | list stacks | teeth TOY --check 'python3 -B check_calc.py' | tests (scratch DECK_HOME)",
+    "last_lines": "prove: ok 6s, log ends '7/7 proofs hold'\nlist, list stacks: ok\nteeth: ok, log shows --check 'python3 -B check_calc.py' passed whole, 'teeth 5/6 killed'\ntests: ok 35s, log ends OK (74 tests when run directly)",
+    "ok": true
+   },
+   {
+    "cmd": "deck sys run forge doctor /home/user/deck ; deck sys run forge usage /home/user/deck",
+    "last_lines": "doctor: FAILED 1/1, 'FAULT no .forge/forge.lock.json in /home/user/deck: run forge apply first'\nusage: FAILED 1/1, 'No ledger rows.'\nBoth exit 1: Deck is not a Forge workspace.",
+    "ok": true
+   },
+   {
+    "cmd": "deck sys run ember keeper exams/sample/exam.toml | verdict exams/sample/results.jsonl | mirror | tests (scratch DECK_HOME)",
+    "last_lines": "keeper: ok, 'sample-add: fair'\nverdict: ok, three arms with RECEIPT lines\nmirror: ok\ntests: ok 23s, 'Ran 90 tests ... OK'",
+    "ok": true
+   },
+   {
+    "cmd": "python3 -B -m unittest discover -s tests -q in /home/user/ember (direct, first run)",
+    "last_lines": "Ran 90 tests in 23.654s\nFAILED (failures=1)\nFAIL: test_quarry.Quarry.test_keyless_race_writes_results_rows_and_the_session_cannot_reach_the_real_deck_home",
+    "ok": false
+   },
+   {
+    "cmd": "deck sys run ember quarry (no args) ; then with heavy-job held by another job, on a stand-in folder",
+    "last_lines": "ember quarry needs REPO: deck sys run ember quarry REPO (exit 2)\nbusy: lock heavy-job (held by other-job). Try --wait 300, or later. (exit 4); no quarry run log written",
+    "ok": true
+   },
+   {
+    "cmd": "deck step T1 ... --run sys:forge:selftest ; --run sys:ember:selftest ; deck next --go (twice)",
+    "last_lines": "sys:ember:selftest: ok 1/1 steps\nT1 2/2 steps done; all steps done (deck done T1)",
+    "ok": true
+   },
+   {
+    "cmd": "python -B -m deck contract",
+    "last_lines": "Deck block: 6 repos here, one version\nCONTRACT HOLDS",
+    "ok": true
+   },
+   {
+    "cmd": "git status --short in /home/user/forge and /home/user/ember, before and after",
+    "last_lines": "FORGE TREE UNCHANGED\nEMBER TREE UNCHANGED",
+    "ok": true
+   }
+  ],
+  "owed": [
+   "Full deck suite is not green here: 1 of 1226 fails (test_gauntlet_core, recall from another folder) because `deck` is not importable outside /home/user/deck on this machine. Same failure on untouched HEAD. Not fixed: it is outside this step.",
+   "/usr/local/bin/deck is a shim whose PYTHONPATH is /tmp/ember-quarry-_6nvllbl/ember-keeper-svc6ybhq, a folder that no longer exists. `deck` therefore only works from inside /home/user/deck. It looks as if a mined deck test in an Ember quarry or keeper run installed the shim on the real PATH. I did not touch it; worth a look in the quarry work (its box does not cover /usr/local/bin).",
+   "Ember's own tests failed once in two runs: test_quarry.py (uncommitted work in /home/user/ember), test_keyless_race_writes_results_rows..., index.jsonl differed on a second mining ('not cast: the tree of 99a1616f52 could no...' against 'the reference fails the visible check'). The second run, through deck sys, passed 90/90. Not looked into: ember was off limits and a quarry job was running at the time.",
+   "Decision for the coordinator: keep the action name `tests` (as asked) or rename to `test` like assay, brain and autotrade2. With `tests`, the bare phrase 'run the tests' routes to ember tests and `--go` runs it.",
+   "Ember quarry has never been run through `deck sys run`; only the REPO check and the busy path were shown. Its timeout is set to 7200 s by judgement (the running 20-commit measurement on deck had passed 40 minutes); not measured.",
+   "Forge teeth is kind read, as asked, so it takes no lock, though with a slow check it can run long (timeout set to 3600 s).",
+   "No `deck handoff` written: I left the handoff slot to the coordinating session. One `deck log` line records this step.",
+   "Scratch left behind: /tmp/claude-0/s/384849942045/scratchpad/deckhome-bus (the scratch DECK_HOME with run logs) and /tmp/claude-0/s/384849942045/scratchpad/bus (outputs and a toy folder)."
+  ]
+ }
+}
