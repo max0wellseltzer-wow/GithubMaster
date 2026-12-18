@@ -32,13 +32,16 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm pulse [<ws>]` | folder | where the last session leaked usage vs the norm; none: `no session transcript` | 0 | 09-pulse-none |
 | `ghm context [show <ws>]` | folder (default: here) | every hook of the workspace as a slot: event, mode (on, quiet, off), cap, tokens it added and kept last run, ms; then the settings levers and what has no switch; none: `no switchboard here: ...` | 0, 1 none | 33-context-none |
 | `ghm context rent [<transcript>\|<sid>]` | session (default: the newest) | what the context holds by source (hooks, tool results, prompts, CLAUDE.md), tokens and rent (tokens x turns re-read) | 0 | |
-| `ghm clinic [<ws>] [--only a,b]` | folder | one line per clinician (`clear`, `findings` or `broke`, what it found under it); ends `CLINIC CLEAR`, `CLINIC FOUND SOMETHING` or `CLINIC A CLINICIAN BROKE` | 0 clear, 1 findings or `REFUSED:` (an unknown clinician, no such folder), 2 a clinician broke | not pinned (list of clinicians grows) |
+| `ghm clinic [<ws>] [--only a,b]` | folder | one line per clinician (`clear`, `findings` or `broke`, then its plain name in brackets; what it found under it); ends `CLINIC CLEAR`, `CLINIC FOUND SOMETHING` or `CLINIC A CLINICIAN BROKE` | 0 clear, 1 findings or `REFUSED:` (an unknown clinician, no such folder), 2 a clinician broke | not pinned (list of clinicians grows) |
 | `ghm chain list` | nothing | each button: `[name] Label`, then its steps | 0 | 04-chain-list |
 | `ghm chain show <name>` | button | the button as one sentence, to paste into `ghm compile` on another PC; unknown name: `REFUSED: no button named ...` | 0, 1 unknown | 25-chain-show, 29-chain-gone |
 | `ghm chain run <name> <ws>\|--all` | button, folder | each step's own output, in order (the step may write) | 0 | not pinned |
 | `ghm compile "<label>: a, then b"` | one sentence | the button it makes; ends `not saved: add --save to keep it` | 0 | 05-compile |
 | `ghm uninstall <ws>` (no `--yes`) | folder | each file it WOULD delete/edit; ends `WOULD DO the above. Nothing was changed` | 0 | 13-uninstall-show |
-| `ghm api <name>` | status, stacks, presets, pieces, programs, plan, usage, chains | one JSON document and nothing else; given wrong (unknown name, missing or bad args, `--help`): `{"error": what is wrong, "usage": how to call it}` | 0, 1 given wrong | not pinned (lists grow) |
+| `ghm api here [<ws>]` | folder (default: here) | bare `ghm` as one JSON: `path`, `workspace`, `stacks`, `preset`, `alive`, `faults` (each: `line`, `kind`, `fix_does_it`, `remedy`), `missing_programs`, `next` (the one command to run now; empty when nothing is wrong), `next_why` | 0 | 38-api-here |
+| `ghm api commands` | nothing | every row of this page as JSON: `command`, `you give`, `you get`, `writes`, `exit`, `case`, `changes_files`, `pinned` | 0 | not pinned (list grows) |
+| `ghm clinic --names` | nothing | one line per clinician: its plain name, its name, what it checks. `--only` takes either name | 0 | not pinned (list grows) |
+| `ghm api <name>` | here, commands, status, stacks, presets, pieces, programs, plan, usage, chains | one JSON document and nothing else; given wrong (unknown name, missing or bad args, `--help`): `{"error": what is wrong, "usage": how to call it}` | 0, 1 given wrong | not pinned (lists grow) |
 | `ghm api plan` (no repo or stack) | nothing | only `{"error", "usage"}`, no argparse text | 1 | 32-api-plan-bare |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
 
@@ -77,7 +80,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm fit <repo> [--json]` | clone only; its answer depends on the repo read (files, tests, CI): the stacks that fit, one reason a line with the measured start bytes, then the apply line |
 | `ghm prune [--days N]` | clone only; reads this PC's transcripts: installed pieces no session named in N days, a PROPOSAL list that retires nothing |
 | `ghm sync [--json\|--compare <file>]` | clone only; reads this PC's clones: GHM and Deck versions and branches, read-only |
-| `ghm mcp` | stays running (stdio MCP server: ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
+| `ghm mcp` | stays running (stdio MCP server: ghm_here (state and the next command, the call to start with), ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).
 

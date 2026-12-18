@@ -20,7 +20,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
-    ghm mcp                          the GHM MCP server over stdio: 6 tools and a ghm_tool door (a clone only)
+    ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
@@ -33,10 +33,11 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
     ghm chain list|run|show|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
     ghm clinic [<repo>] [--only a,b] every clinician on a workspace in one go: one line each, findings under it
+                                     (--names: each one's plain name and what it checks; --only takes either name)
     ghm compile "<label>: <step>, then <step>" [--save]   one plain sentence into one checked button
     ghm console [<repo>]             a prompt to stay in: buttons by number, plain phrases, every command here
     ghm spell '<a-b-c = word>' --meaning "<line>"   word-math: = name, > breed, ~ shrink, ! law, ^ family, % drift, ? find (spellGHM.py)
-    ghm api <name> [<args>]          one JSON document, for the apps: status, stacks, presets, pieces, programs, plan, usage, chains
+    ghm api <name> [<args>]          one JSON document, for the apps: here (this folder's state and next command), commands, status, stacks, presets, pieces, programs, plan, usage, chains
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
@@ -66,6 +67,7 @@ import argparse
 import io
 import json
 import os
+import re
 import secrets
 import shlex
 import shutil
@@ -288,7 +290,7 @@ def stack_measured(stack: str, table: Path | None = None) -> str:
     return f"measured ({table.name}, benchGHM): " + "; ".join(keep) if keep else ""
 
 
-API_NAMES = "status, stacks, presets, pieces, programs, plan, usage, chains"
+API_NAMES = "here, commands, status, stacks, presets, pieces, programs, plan, usage, chains"
 
 
 class ApiFault(Exception):
@@ -306,6 +308,10 @@ class ApiArguments(argparse.ArgumentParser):
 
 def api(name: str, args: list) -> object:
     """The JSON the desktop app, the dashboard and the VS Code extension read. One document per call."""
+    if name == "here":                    # the bare `ghm`, for a program: the same facts and the same next command
+        return standing(Path(args[0]).resolve() if args else here())
+    if name == "commands":
+        return commands()
     apply, _, ready, usage = own_tools()
     if name == "status":
         repos = [Path(arg) for arg in args] or tracked()
@@ -951,35 +957,78 @@ def said(command: str, repo: Path) -> str:
     return command.replace(" {ws}", "" if repo == here() else f' "{repo.as_posix()}"')
 
 
+def standing(repo: Path) -> dict:
+    """How one folder stands, as bare `ghm` says it and `ghm api here` prints it: the two read this, so a person and
+    a program are told the same thing. `next` is the one command to run now ("" when nothing is wrong); each fault
+    carries what mends it and whether `ghm fix` does that itself (doctorGHM.MEND)."""
+    out = {"path": repo.as_posix(), "workspace": has_ghm(repo), "stacks": [], "preset": None, "alive": False,
+           "faults": [], "missing_programs": [], "next": "", "next_why": ""}
+    if not out["workspace"]:
+        out["next"], out["next_why"] = said("ghm go {ws}", repo), "the stack that fits this folder, applied; `--plan` only shows it"
+        return out
+    apply, doctor, ready, _ = own_tools()
+    try:
+        out["stacks"], found = apply.chosen(repo)[0], doctor.faults(repo)
+        out["missing_programs"] = sorted(ready.missing(ready.workspace(repo)))
+    except (Exception, SystemExit) as error:
+        found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
+    record = repo / ".claude" / "preset.txt"
+    out["preset"] = (record.read_text(encoding="utf-8").split() or [None])[0] if record.is_file() else None
+    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line)[0],
+                      "remedy": said(doctor.remedy(line)[1], repo)} for line in found]
+    out["alive"] = not found
+    if any(fault["fix_does_it"] for fault in out["faults"]):
+        out["next"], out["next_why"] = said("ghm fix {ws}", repo), "repairs what it can, then says what is left"
+    elif found:
+        out["next"], out["next_why"] = out["faults"][0]["remedy"], "the first fault's remedy: a person's to do"
+    elif out["missing_programs"]:
+        out["next"], out["next_why"] = said("ghm ready {ws} --install-tools", repo), "programs its pieces run are not installed"
+    return out
+
+
+def commands() -> list:
+    """Every ghm command as CONTRACT.md's tables state it, one object each: what you give, what you get, what it
+    writes, its exit codes, and the surface case that proves the row. CONTRACT.md is the one list (the bench holds
+    it true), so this reads it and keeps no second one."""
+    page, out, heads, section = home() / "CONTRACT.md", [], [], ""
+    for line in page.read_text(encoding="utf-8").splitlines() if page.is_file() else []:
+        if line.startswith("## "):
+            section, heads = line[3:].strip(), []
+            continue
+        cells = [cell.strip().replace("\\|", "|") for cell in re.split(r"(?<!\\)\|", line.strip().strip("|"))] if line.startswith("|") else []
+        if not cells or set(cells[0]) <= set("-: "):
+            continue
+        if not heads:
+            heads = [cell.lower() for cell in cells]
+            continue
+        row = dict(zip(heads, cells))
+        out.append({"command": row.get("command", "").replace("`", ""), "changes_files": section.startswith("Writes"),
+                    "pinned": not section.startswith("Not tested"), **{key: row[key] for key in heads[1:] if row.get(key)}})
+    return out
+
+
 def status() -> int:
     """Bare `ghm`: where you are, what is wrong, and the one command to run next. Until 2026-12-18 it printed the menu
     of every command (`ghm help` still does), which answers "what is there?" and never "what now?"."""
     repo = here()
-    if not has_ghm(repo):
+    now = standing(repo)
+    if not now["workspace"]:
         known = [path for path in tracked() if path.is_dir()]
         print(f"{repo.as_posix()}: not a GHM workspace" + (f" ({len(known)} tracked on this PC: ghm list)" if known else ""))
-        print("next: ghm go          (the stack that fits this folder, applied; `ghm go --plan` only shows it)")
+        print(f"next: {now['next']}          ({now['next_why']})")
         print("every command: ghm help")
         return 0
-    apply, doctor, ready, _ = own_tools()
-    try:
-        stacks, found = apply.chosen(repo)[0], doctor.faults(repo)
-        lacking = sorted(ready.missing(ready.workspace(repo)))
-    except (Exception, SystemExit) as error:
-        stacks, found, lacking = [], [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"], []
-    record = repo / ".claude" / "preset.txt"
-    preset = (record.read_text(encoding="utf-8").split() or [""])[0] if record.is_file() else ""
-    print(f"{repo.as_posix()}: " + "; ".join(part for part in (stacks and "stack " + ", ".join(stacks), preset and "preset " + preset) if part))
+    found, lacking = [fault["line"] for fault in now["faults"]], now["missing_programs"]
+    print(f"{repo.as_posix()}: " + "; ".join(part for part in (now["stacks"] and "stack " + ", ".join(now["stacks"]),
+                                                               now["preset"] and "preset " + now["preset"]) if part))
     if found:
         print(f"{len(found)} fault{'s' if len(found) > 1 else ''}:")
         print("".join(f"    {line}\n" for line in found[:5]) + (f"    ... {len(found) - 5} more: ghm doctor\n" if len(found) > 5 else ""), end="")
-        fixable = any(doctor.remedy(line)[0] for line in found)
-        print("next: " + (said("ghm fix {ws}", repo) + "          (repairs what it can, then says what is left)" if fixable
-                          else said(doctor.remedy(found[0])[1], repo)))
+        print(f"next: {now['next']}" + ("          (repairs what it can, then says what is left)" if now["next"].startswith("ghm fix") else ""))
     elif lacking:
         print(f"alive, but {len(lacking)} program{'s' if len(lacking) > 1 else ''} its pieces run {'are' if len(lacking) > 1 else 'is'} "
               f"not installed: {', '.join(lacking)}")
-        print("next: " + said("ghm ready {ws} --install-tools", repo))
+        print(f"next: {now['next']}")
     else:
         print("alive: every piece is present, current and running")
         print("next: nothing to repair. `ghm brief` is the brief to fill in before a task; "
@@ -1312,6 +1361,19 @@ def selftest() -> int:
             finally:
                 os.chdir(cwd_before)
                 os.environ["PATH"] = path_before
+            os.chdir(repo)
+            try:
+                state = api("here", [str(repo)])
+            finally:
+                os.chdir(cwd_before)
+            if not state["workspace"] or not state["alive"] or state["next"] or state["stacks"] != ["lean"]:
+                problems.append(f"api here on a mended workspace did not say alive with no next command: {state}")
+            if api("here", [tmp])["next"] != f'ghm go "{Path(tmp).resolve().as_posix()}"':
+                problems.append(f"api here on a folder that is no workspace did not say `ghm go`: {api('here', [tmp])}")
+            listed = {row["command"]: row for row in api("commands", [])}
+            if not listed.get("ghm fix [<ws>]", {}).get("changes_files") or listed.get("ghm where", {}).get("changes_files") is not False \
+                    or listed.get("ghm init", {}).get("pinned") is not False or len(listed) < 40:
+                problems.append("api commands did not read CONTRACT.md's rows (fix writes, where reads, init is not pinned)")
             if bare_code != 1 or "2 faults" not in said.getvalue() or "next: ghm fix" not in said.getvalue():
                 problems.append(f"bare ghm in a workspace with a fault did not say so with `next: ghm fix`: {said.getvalue()!r}")
             if plan_code != 0 or not still_lost or "PLAN ONLY" not in planned.getvalue() or lost.name not in planned.getvalue():

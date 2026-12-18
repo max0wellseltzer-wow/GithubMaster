@@ -20,6 +20,9 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 
 | You want | Run |
 |---|---|
+| how this folder stands, and the one command to run next | `ghm` (a program: `ghm api here`) |
+| a folder set up with no question asked | `ghm go [<folder>]` |
+| what the doctor found, repaired | `ghm fix [<folder>]` |
 | a folder set up, one question at a time | `ghm init` |
 | the brief to fill in before each task (short prompts cost the most in the 2026-10-31 usage atlas) | `ghm brief` |
 | whether a workspace's pieces work | `ghm doctor <folder>` |
