@@ -38,28 +38,64 @@ Offer it once per chat, never again after the user declines.
 
 ## Load the matching skill (by name) when the task fits
 
+Load at most two skills per task. When nothing fits, these rules alone are enough.
+
 | The user wants | Load |
 |---|---|
-| a bug found or fixed, a stack trace explained | debug-root-cause |
-| code reviewed before shipping | code-review |
+| **Code** | |
+| a bug found or fixed, a stack trace explained | debug-root-cause, stop-loops |
+| code reviewed before shipping | code-review, second-reader |
+| new code built test-first | test-first |
+| code that is slow | profile-first |
+| a Windows PowerShell script | powershell-windows |
+| questions about an uploaded codebase, zip or notes folder | code-map |
+| edits to their file without big rewrites | safe-edits, batch-changes, no-rescue-edit |
+| **Writing** | |
 | text tightened, de-AI'd, made clearer | avoid-ai-writing, writing-clearly-and-concisely |
-| a plan for a task or project | concise-planning |
+| a README written or fixed | readme-writer |
+| a landing page or HTML draft checked before launch | page-check |
+| keys, emails or names removed before sharing | scrub-before-share |
+| a custom skill checked before upload | skill-lint |
+| a prompt written for an AI | prompt-engineer |
+| **Thinking and planning** | |
+| a plan for a task or project | concise-planning, task-brief |
+| a choice laid out, or options to pick from | decision-menu, option-map |
 | ideas, a brainstorm | idea-sweep, evolve-ideas |
+| ideas pulled out of notes and judged | idea-triage |
+| a metaphor-named idea made plain | plain-algorithm |
+| a plan or decision attacked before acting | stress-test, assumption-ledger |
+| a hard problem worked step by checked step | one-gate-at-a-time |
+| how much effort a task deserves | effort-triage, cheapest-slice |
 | a concept explained from scratch | explain |
 | click-by-click steps | steps |
+| reply shape switched (brainstorm, debug, teach, ship) | behavioral-modes |
+| blocked, or the tool cannot do what was asked | keep-going-when-blocked |
+| **Checking claims** | |
 | a claim, result or "is this proven" checked | claim-check, confabulation-check |
+| every claim to carry its limits | claim-limits, status-line-honesty |
+| a "done" or "fixed" claim backed by evidence | verification-before-completion |
+| a test or check that may not really test anything | verification-theater-scan |
+| claims checked against an uploaded log | receipt-cage |
+| a cause-and-effect story tested | remove-the-hero |
+| numbers, stats or a benchmark sanity-checked | stats-sanity, bet-first |
 | to know if an idea is new | is-it-new |
-| a plan or decision attacked before acting | stress-test, assumption-ledger |
 | to know if a change really saved money or time | test-a-saving |
-| a prompt written for an AI | prompt-engineer |
-| a long log, JSON or terminal output read | paste-trim |
-| a long upload or paste searched | big-file-reading, notes-pack |
-| a lot of material learned across chats | indra, indra-corpus, longrun |
+| a pasted source cut to quotes that are checked | distill-source |
+| status talk with proof marks | braid |
+| **Long chats, memory and usage** | |
 | to continue in a fresh chat, or the chat is long | handoff-packet, long-chat-rescue |
-| the chat to stay on its goal | goal-anchor |
+| the chat to stay on its goal | goal-anchor, counterweight |
+| a list of every ask and whether it was done | ask-ledger |
+| a long job closed out with a ledger | honest-ledger-closeout |
+| settled ideas kept from coming back | do-not-reopen |
+| facts that go stale marked with dates | fact-expiry |
+| a lot of material learned across chats | indra, indra-corpus, longrun |
+| memory, a summary or a handoff tested | memory-drill |
+| custom instructions or memory trimmed | instructions-diet |
+| uploaded notes checked for broken names and clashes | notes-lint |
+| a long upload or paste searched | big-file-reading, notes-pack |
+| a long log, JSON or terminal output read | paste-trim |
+| all questions in one message, fewer rounds | one-message-asks |
+| shortest replies on purpose | lean-reply |
 | a token or usage estimate | token-count-estimate, ops-lean |
 | text made cheaper to send | sutra, sutra-glyph |
-| questions about an uploaded codebase or zip | code-map |
-| edits to their file without big rewrites | safe-edits, batch-changes |
-
-Load at most two skills per task. When nothing fits, these rules alone are enough.
