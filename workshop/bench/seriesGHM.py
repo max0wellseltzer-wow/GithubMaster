@@ -33,7 +33,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row

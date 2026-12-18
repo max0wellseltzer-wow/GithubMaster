@@ -12,6 +12,8 @@ note came back whole; and with the timer set to 2 minutes, an interactive sessio
 2 seconds after it stopped and finished its note 74 seconds later (4,877 bytes, no section empty). The 50 minutes
 themselves have not been waited out. The timer's own time limit is an hour (settings_merge.LONGER). Stacks on
 anything; with packet.state the next session is given the handoff's path after /clear. Safe to run again.
+Also copies card.py, run by hand: a session's card (cards/ format) or a handoff's Done/Left/Watch lines, facts by
+code and one hookkit.ask call for the judged parts (systems ticket 03, 2026-12-14).
 Measured (ticket 22 wave 9, idlebig: sonnet, a 65-minute pause at 110k-126k, 3 v 3, 12/12): handoff -30% against
 going on in the same session. Under its floor (idle, ~25k) a forced handoff cost +74%. In lean-long and lean-short.
 """
@@ -33,6 +35,7 @@ def install(repo: Path, handoffs: str = "") -> None:
     dest = repo / ".claude" / "hooks" / "idle_handoff.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "idle_handoff.py", dest)
+    shutil.copyfile(HERE / "card.py", dest.with_name("card.py"))   # by hand: a session's card or its handoff's three lines
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
     settings_merge.merge(repo, {"Stop": [{"hooks": [
         {"type": "command", "command": HOOK},
@@ -46,7 +49,7 @@ def selftest() -> int:
     import tempfile
 
     kits = settings_merge.LOADOUT / "kits"
-    expect = ['idle_handoff.py', 'hookkit.py']
+    expect = ['card.py', 'idle_handoff.py', 'hookkit.py']
     events = {'Stop': 'idle_handoff.py'}
     with tempfile.TemporaryDirectory() as t:
         repo = Path(t)

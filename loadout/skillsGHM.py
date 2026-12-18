@@ -16,7 +16,10 @@ Why not .claude/skills: every listed skill costs its name and description on eve
 
 What install does: copies the variant folder (without its evals/, which only the skill's own tests read) to
 <repo>/.claude/skills/<name>/, and writes the absolute path of this GithubMaster wherever a SKILL.md says {{GHM}},
-so a skill can call GithubMaster's tools from any repo. Safe to run again: a changed skill replaces its copy.
+so a skill can call GithubMaster's tools from any repo. Installed into GithubMaster itself (any clone or worktree of
+it), {{GHM}} becomes `.` instead: an absolute path would hold the one checkout it was installed from, and a session
+runs from the repo's root. `disable-model-invocation: true` in the header keeps a skill out of the model's listing
+(0 bytes at start; the owner types /<name>). Safe to run again: a changed skill replaces its copy.
 A name or theme the catalogue does not have is refused before anything is written. Standard library only.
 """
 
@@ -35,7 +38,7 @@ sys.path.insert(0, str(HERE / "kits" / "limit" / "skills" / "skills.cap"))
 import skill_cap  # noqa: E402  (the body-size and tool-name rule every skill here must pass)
 
 NAME_RULE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-FIELDS = {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
+FIELDS = {"name", "description", "license", "allowed-tools", "metadata", "compatibility", "disable-model-invocation"}
 
 
 def skill_name(variant_folder: Path) -> str:
@@ -105,7 +108,13 @@ def choose(wanted: list[str], every: bool) -> list[dict]:
     return [row for row in rows if row["theme"] in wanted or row["name"] in wanted]
 
 
+def is_ghm(repo: Path) -> bool:
+    """A clone or worktree of GithubMaster: it holds this file at the same place."""
+    return (Path(repo).resolve() / "loadout" / "skillsGHM.py").is_file()
+
+
 def install(repo: Path, rows: list[dict]) -> list[str]:
+    home = "." if is_ghm(repo) else GHM.as_posix()
     for row in rows:
         target = Path(repo).resolve() / ".claude" / "skills" / row["name"]
         if target.exists():
@@ -114,7 +123,7 @@ def install(repo: Path, rows: list[dict]) -> list[str]:
         for page in target.rglob("*.md"):
             text = page.read_text(encoding="utf-8")
             if "{{GHM}}" in text:
-                page.write_text(text.replace("{{GHM}}", GHM.as_posix()), encoding="utf-8")
+                page.write_text(text.replace("{{GHM}}", home), encoding="utf-8")
     return [row["name"] for row in rows]
 
 
@@ -134,6 +143,13 @@ def selftest() -> int:
         bad += ["install: {{GHM}} left in a page"] * any("{{GHM}}" in p.read_text(encoding="utf-8") for p in copy.rglob("*.md"))
         install(repo, rows[:1])
         bad += ["install: not safe to run twice"] * (not (copy / "SKILL.md").is_file())
+        ghm_rows = [row for row in rows if "{{GHM}}" in (row["folder"] / "SKILL.md").read_text(encoding="utf-8")][:1]
+        if ghm_rows:
+            (repo / "loadout").mkdir()
+            (repo / "loadout" / "skillsGHM.py").write_text("", encoding="utf-8")
+            text = (repo / ".claude" / "skills" / install(repo, ghm_rows)[0] / "SKILL.md").read_text(encoding="utf-8")
+            bad += ["install into GithubMaster: {{GHM}} not made relative (./)"] * ("./" not in text or GHM.as_posix() in text)
+    bad += ["header: disable-model-invocation is refused"] * ("disable-model-invocation" not in FIELDS)
     try:
         choose(["no-such-skill"], False)
         bad.append("an unknown name was accepted")

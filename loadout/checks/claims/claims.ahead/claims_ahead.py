@@ -27,7 +27,7 @@ OUTCOME = re.compile(r"\b(?:pass(?:ed|es)?|fixed|works?|working|built|done|succe
 
 def unbacked(lines: list) -> list:
     """Outcome sentences in the last turn that come before the first tool result of that turn."""
-    turn, msgs = [], []
+    msgs = []
     for line in lines:
         try:
             msg = json.loads(line).get("message") or {}

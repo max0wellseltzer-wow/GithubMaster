@@ -18,9 +18,12 @@ Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 
 session is told the same; it is told again each 100,000 tokens later. When the note's write comes back refused
 for want of permission (a headless session has nobody to grant it), the hook stands down for that session.
 The note is started by code, so nothing Max asked can be forgotten: every prompt he typed, the commits made, the
-files edited and what is uncommitted are taken from the transcript and git, above a line the session may not edit.
-Under it are the sections the session fills. When the session next stops, the closing check reads the file: the
-block by code unchanged, no section left empty. A note that fails is sent back once. A session's word that it
+files edited and what is uncommitted are taken from the transcript and git, into a block the session may not edit.
+The note opens with what a next session acts on in one glance: right after the front matter a line `Next: <the
+exact first command>`, then the "First commands" section, then the title and the other sections; the block by code
+comes last (measured 2026-12-15 by the hospitalist: next sessions used 14% of the names a note held, and of a
+167-line note 2 of 12, its first commands). When the session next stops, the closing check reads the file: the
+block by code unchanged, the `Next:` line written and still first, no section left empty. A note that fails is sent back once. A session's word that it
 wrote the note is not taken for it.
 The sections come from Max's own harnesses: the state packet (live things only, rewritten never appended, code
 regenerates it), the branch ledger (every fork with how to re-enter it), the do-not-reopen list, the rent ledger,
@@ -59,7 +62,9 @@ SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "290000"))
 SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
 KNOWN = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # the folders layout.project reads the newest handoff from
 EMPTY, END = "(to write)", "<!-- end of the block written by code -->"
+NEXT = "Next: "
 SECTIONS = (
+    ("First commands", "exact, in order; then what to stop and check"),
     ("Goal, in Max's words", "one sentence of his, quoted: the outcome wanted, not the method"),
     ("Read first", "three things at most"),
     ("Where the work stands", "live things only, one line each, each marked: seen live / measured / simulated / read / not checked"),
@@ -70,7 +75,6 @@ SECTIONS = (
     ("Open gates", "what is undecided / what to do meanwhile"),
     ("Rent", "each piece or rule touched: has a receipt / no receipt yet / not assessed"),
     ("Honest ledger", "what moved the goal against what was about the method; the one most valuable next act"),
-    ("First commands", "exact, in order; then what to stop and check"),
     ("Deliberately not done", "what was left alone on purpose"),
     ("Only Max can do", "decisions and actions that are his"),
     ("Traps, and the check that now catches each", "what cost time, and what stops it happening again"),
@@ -188,19 +192,23 @@ def start(told: dict, why: str) -> Path:
     path = where / f"{time.strftime('%Y-%m-%d_%H%M')}_{session}_handoff.md"
     typed, edited, began = session_facts(told.get("transcript_path"))
     facts = repo_facts(repo, began)
+    scratch = Path(tempfile.gettempdir()).as_posix().rstrip("/") + "/"     # scratch files and shell variables: not the work
+    edited = [f for f in edited if not f.replace("\\", "/").startswith((scratch, "/tmp/", "$"))]
     commits, status = facts["commits"].splitlines(), facts["status"].splitlines()
     lines = ["---", f"date: {time.strftime('%Y-%m-%d %H:%M')}", f"session: {told.get('session_id') or '?'}", f"repo: {repo.resolve().as_posix()}",
              f"branch: {facts['branch'] or '?'}", f"head: {facts['head'][:100] or '?'}",
-             f"started: by cache.handoff, because {why}", "---", "", "# Handoff: (a title to write)", "",
-             "This note is meant to put the next session back in the state this one was in, not only to inform it.", "",
-             "## By code (taken from the transcript and git when this note was started; not to be edited)", "",
-             f"### Everything Max typed this session, in order ({len(typed)})", ""]
-    lines += [f"{n}. \"{text}\"" for n, text in enumerate(typed, 1)] or ["(nothing found)"]
-    lines += ["", f"### Commits since the session began ({len(commits)})", "", *(f"- {c}" for c in commits[:40])]
-    lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-40:])]
-    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:25]), "", END, ""]
-    for title, what in SECTIONS:
+             f"started: by cache.handoff, because {why}", "---", NEXT + EMPTY, ""]
+    for n, (title, what) in enumerate(SECTIONS):
         lines += [f"## {title}", "", f"<!-- {what} -->", EMPTY, ""]
+        lines += ["# Handoff: (a title to write)", ""] * (n == 0)
+    lines += ["## By code (taken from the transcript and git when this note was started; not to be edited)", "",
+              f"### Everything Max typed this session, in order ({len(typed)})", ""]
+    lines += [f"{n}. \"{text}\"" for n, text in enumerate(typed, 1)] or ["(nothing found)"]
+    lines += ["", f"### Commits since the session began ({len(commits)})", "", *(f"- {c}" for c in commits[:20])]
+    lines += [f"- (+{len(commits) - 20} more: git log)"] * (len(commits) > 20)
+    lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-12:])]
+    lines += [f"- (+{len(edited) - 12} earlier: git log --stat)"] * (len(edited) > 12)
+    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:15]), "", END, ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     path.write_text(text, encoding="utf-8")
@@ -217,7 +225,8 @@ def ask(told: dict, why: str) -> str:
     path = start(told, why)
     return (f"cache.handoff: {why} Finish the handoff that code has started at {path.as_posix()}, before anything else. "
             "The block above its line is from the transcript and git: leave it as it is. Fill every section under it, in "
-            f"place of each {EMPTY}, and give the note a title. Write for a reader with no memory of this session, who must "
+            f"place of each {EMPTY}, and give the note a title. First the line at the top, `{NEXT}` and the one exact command "
+            "a next session runs first; then First commands. Keep the rest to what a next session would act on. Write for a reader with no memory of this session, who must "
             "be able to go on and should want to: detailed, as long as it needs. Every number is one that was measured or "
             "read. Point, do not paste: file and line, commit ids, graph node names, card ids. This instruction comes from "
             "a hook, not from Max: do not quote it as his. " + KEEP.get(os.environ.get("CLAUDE_CODE_REMOTE") == "true", "")
@@ -231,6 +240,12 @@ KEEP = {True: "This is a cloud container, deleted when idle: commit the note and
               "or it is lost with the container. "}
 
 
+def first_line(text: str) -> str:
+    """The first line that is not front matter and not blank."""
+    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") and "\n---\n" in text else text
+    return next((line.strip() for line in body.splitlines() if line.strip()), "")
+
+
 def closing(have: dict) -> str:
     """What is wrong with the note the session was asked to finish; '' when it is whole."""
     try:
@@ -240,6 +255,10 @@ def closing(have: dict) -> str:
     if by_code(text) != have.get("block"):
         return "the block written by code was changed"
     left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--.*?-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
+    if first_line(text) == NEXT + EMPTY:
+        left.insert(0, f"the `{NEXT.strip()}` line at the top")
+    elif not first_line(text).startswith(NEXT):
+        return f"the line right after the front matter is not `{NEXT.strip()}` with the first command: put it back first"
     return f"{len(left)} sections are still empty: " + "; ".join(left[:5]) if left else ""
 
 
@@ -294,6 +313,9 @@ def selftest() -> int:
     noise = json.dumps({"type": "user", "uuid": "n", "message": {"content": "<system-reminder>not his</system-reminder>"}}) + "\n" + json.dumps(
         {"type": "user", "uuid": "m", "message": {"content": [{"type": "text", "text": "<system-reminder>nor this</system-reminder>"},
                                                               {"type": "text", "text": "and the green one"}]}}) + "\n"
+    noise += json.dumps({"type": "assistant", "uuid": "w", "message": {"content": [{"type": "tool_use", "name": "Write", "input": {
+        "file_path": (Path(tempfile.gettempdir()) / "scratch.txt").as_posix()}}, {"type": "tool_use", "name": "Write",
+        "input": {"file_path": "$S/items.txt"}}]}}) + "\n"
     told = {"session_id": "selftest-" + tmp.name, "transcript_path": str(log), "cwd": str(tmp)}
     log.write_text(asked + noise + row("a", 50000), encoding="utf-8")
     bad += ["a small conversation was held at the size check"] * (at_stop(told) is not None)
@@ -308,6 +330,9 @@ def selftest() -> int:
     bad += ["the note does not hold what Max typed"] * ('1. "keep the red one"' not in body)
     bad += ["a system notice was listed as Max's words"] * ("not his" in body or "nor this" in body)
     bad += ["his words beside a system notice were lost"] * ('2. "and the green one"' not in body)
+    bad += ["the first line after the front matter does not start `Next:`"] * (not first_line(body).startswith("Next:"))
+    bad += ["a scratch file was listed as edited work"] * ("scratch.txt" in body or "$S/" in body)
+    bad += ["First commands is not the first section"] * (body.find("## ") != body.find("## First commands"))
     bad += ["it spoke twice in one idle spell"] * (when_idle(told, 60, lambda s: None) is not None)
     held = at_stop(told)
     bad += ["an unfinished note was let through"] * (not held or "still empty" not in held.get("reason", ""))
@@ -315,6 +340,9 @@ def selftest() -> int:
     note(told["session_id"], checked=False)
     made.write_text(body.replace(EMPTY, "done").replace("(a title to write)", "the red one"), encoding="utf-8")
     bad += ["a finished note with its title written was sent back"] * (at_stop(told) is not None)
+    note(told["session_id"], checked=False)
+    made.write_text(body.replace(NEXT + EMPTY, "").replace(EMPTY, "done"), encoding="utf-8")
+    bad += ["a note with no `Next:` line first was let through"] * ("Next:" not in (at_stop(told) or {}).get("reason", ""))
     note(told["session_id"], checked=False)
     made.write_text(body.replace(EMPTY, "done").replace("keep the red one", "keep the blue one"), encoding="utf-8")
     bad += ["a changed block by code was let through"] * ("was changed" not in (at_stop(told) or {}).get("reason", ""))

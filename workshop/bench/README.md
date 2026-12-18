@@ -3,13 +3,14 @@
 Programs are named `<thing>GHM.py`. Start with these:
 | File | Use |
 |---|---|
-| `verifyGHM.py` | the three proofs a change must pass (gate, checkup, surface), side by side. Run before finishing: must print `VERIFY OK`. |
+| `verifyGHM.py` | the five proofs a change must pass (gate, checkup, surface, start budgets, speed), side by side. Run before finishing: must print `VERIFY OK`. |
 | `checkupGHM.py` | the checks on this repo (part of verify). Run before finishing: must print `0 faults`. |
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
 | `contractdiffGHM.py` | CONTRACT.md against what `ghm` does (the surface snapshots): rows that say what the behaviour does not, exit codes that differ, commands with no row |
 | `oneLineGHM.py` | each piece in PIECES.md in one line: too long, two sentences or two jobs joined by "and" means a split candidate |
 | `historyGHM.py` | counterfactual history: git commits by kind of fix, which piece we have today stands against each kind; `--learning`: a power-law learning curve per kind (b = 1 - alpha > 0: that fix gets rarer as the repo ages) |
 | `vaccineGHM.py` | prompt-injection vaccine: hostile text and commands fed to every hook of a stack as Claude Code would; which payloads no guard refuses; hostile and clean tool results to post hooks (flags, false alarms); `--with`/`--without` a piece; `--immune`: a mutation score per guard that held (its regex and refusal mutants: does a payload turn to GAP) |
+| `speedGHM.py` | the speed proof: each selftest and hook against its seconds budget in `speed/budget.json`, normalized by a calibration loop; fails only far past budget (over 2x and over 2 s) and names the offender. `update` rewrites the budget |
 | `benchGHM.py` | proves every pair of pieces and every stack; regenerates `../maps/PIECES.md` and `STACKS.md` (both generated here, never committed) |
 | `evolveGHM.py` / `sheetsGHM.py` | `evolveGHM.py clinic` turns `ghm clinic` findings into `bet` lines; `sheetsGHM.py --contract` writes an exam sheet from the surface snapshots; `sheetsGHM.py . --twins --out <sheet>` writes hard twins of recall-exam's ceiling questions (`recall-exam-hard.toml`), answers computed two ways |
 | `nextGHM.py` | says which bench run to buy next; under each pick, the question itemsGHM's adaptive test would ask that arm |

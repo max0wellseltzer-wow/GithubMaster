@@ -1,10 +1,11 @@
 """recall.leitner: a memory note moves up a box when the call right after reading it succeeds, down when it fails.
 
-    PostToolUse hook, every tool:   python -S -B .claude/hooks/recall_leitner.py --hook
+    PostToolUse and PostToolUseFailure hook, every tool:   python -S -B .claude/hooks/recall_leitner.py --hook
     python -S -B .claude/hooks/recall_leitner.py --selftest
 
 A Read of a memory note (a .md under a memory/ folder) marks the note pending. The next tool call settles it: a
-call that succeeded promotes the note one box, a call that failed (is_error, or error set) demotes it one box. Boxes
+call that succeeded promotes the note one box, a call that failed demotes it one box: Claude Code tells a failed
+call as PostToolUseFailure, not PostToolUse (is_error or error set in a response also counts). Boxes
 run 0 to 4 and never go below 0 or above 4. Boxes are kept in leitner.json in the git folder, never tracked. A
 move is said to the session as one line of context; otherwise the hook is silent.
 Why: card 218 of breed batch 03, bred from memory.tiers (tiers move by how often a note is cited) and a
@@ -45,7 +46,7 @@ def leitner_move(state: dict, ev: dict) -> tuple:
     pending = state.get("pending")
     if pending:
         boxes = state.setdefault("boxes", {})
-        failed = failed_call(ev.get("tool_response"))
+        failed = ev.get("hook_event_name") == "PostToolUseFailure" or failed_call(ev.get("tool_response"))
         boxes[pending] = max(0, boxes.get(pending, 0) - 1) if failed else min(TOP, boxes.get(pending, 0) + 1)
         message = f"leitner: {pending} now box {boxes[pending]} ({'down' if failed else 'up'})"
         state["pending"] = None
@@ -58,7 +59,7 @@ def reply(ev: dict):
     top = kit.root(ev)
     state, message = leitner_move(kit.load(top, STATE, {}), ev)
     kit.save(top, STATE, state)
-    return kit.context("PostToolUse", message) if message else None
+    return kit.context(str(ev.get("hook_event_name") or "PostToolUse"), message) if message else None
 
 
 def selftest() -> int:
@@ -76,6 +77,10 @@ def selftest() -> int:
     bad += ["a read of a source file was tracked"] * (quiet_state != {} or quiet_message != "")
     capped, _ = leitner_move({"boxes": {"/repo/memory/x.md": TOP}, "pending": "/repo/memory/x.md"}, ok)
     bad += ["a note went above the top box"] * (capped["boxes"]["/repo/memory/x.md"] != TOP)
+    # Claude Code tells a failed call as PostToolUseFailure (an "error", no tool_response), not as PostToolUse
+    hurt, _ = leitner_move({"boxes": {"/repo/memory/y.md": 2}, "pending": "/repo/memory/y.md"},
+                           {"hook_event_name": "PostToolUseFailure", "tool_name": "Bash", "error": "Exit code 1"})
+    bad += ["a note whose next call failed (PostToolUseFailure) did not move down"] * (hurt["boxes"]["/repo/memory/y.md"] != 1)
     for item in bad:
         print("  " + item)
     print("recall.leitner FAILED" if bad else "recall.leitner OK")
