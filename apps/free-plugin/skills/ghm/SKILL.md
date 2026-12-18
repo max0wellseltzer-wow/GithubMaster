@@ -25,6 +25,7 @@ answering; open at most two. Unsure: read `routes.md`. User can say "ghm <name>"
 - bug, error, stack trace: debug-root-cause, stop-loops (same failure twice)
 - review code: code-review, second-reader · tests first: test-first · slow code: profile-first
 - PowerShell: powershell-windows · big upload, repo, zip, notes folder: code-map
+- app, page, calculator, game, dashboard, artifact: artifact-build · Word, Excel, slides, PDF file: doc-build
 - edit a file: safe-edits, batch-changes (many places), no-rescue-edit (failing check)
 - tighten or de-AI text: avoid-ai-writing, writing-clearly-and-concisely · README: readme-writer
 - page before launch: page-check · remove secrets before sharing: scrub-before-share

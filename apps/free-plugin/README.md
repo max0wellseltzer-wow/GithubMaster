@@ -1,7 +1,7 @@
 # GithubMaster Jr for free Claude accounts (ghm-free)
 
 GithubMaster's chat-app tools for free Claude accounts, which run on Sonnet. It installs only 7 skills, so it adds little to every
-message. The front skill, `ghm`, sets the reply rules and opens one of 67 **rooms**: playbooks stored in its folder and
+message. The front skill, `ghm`, sets the reply rules and opens one of 69 **rooms**: playbooks stored in its folder and
 read only when a task needs one. No hooks, no Claude Code. A few rooms run small Python scripts in the chat's own
 sandbox. Design: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -39,6 +39,7 @@ decisions and facts across chats.
 
 | Area | Skills and rooms |
 |---|---|
+| Build | artifact-build (apps, pages, games; checker script), doc-build (Word, Excel, slides, PDF; xlsx checker) |
 | Code | debug-root-cause, stop-loops, code-review, second-reader, test-first, profile-first, powershell-windows, code-map, safe-edits, batch-changes, no-rescue-edit |
 | Writing | avoid-ai-writing, writing-clearly-and-concisely, readme-writer, page-check, scrub-before-share, skill-lint, prompt-engineer |
 | Thinking and planning | concise-planning, task-brief, decision-menu, option-map, idea-sweep, evolve-ideas, idea-triage, plain-algorithm, stress-test, assumption-ledger, one-gate-at-a-time, effort-triage, cheapest-slice, explain, steps, behavioral-modes, keep-going-when-blocked |
@@ -57,7 +58,7 @@ Every installed skill's description is sent with every message, used or not. Mea
 |---|---|
 | no plugin | 13,956 |
 | v1, 73 skills with short descriptions | 16,589 (+2,633) |
-| v2, 7 skills + 67 rooms | 14,294 (+338) |
+| v2, 7 skills + 69 rooms | 14,294 (+338) |
 
 v1's original long descriptions cost about 3.7k tokens more per message on top of that. Once loaded, the `ghm` front skill (4.4 KB) stays in the
 chat, and so does any room opened. The `longrun` room's section 0 lists where a free plan's limit goes and how to
@@ -78,7 +79,15 @@ cut it.
 - **Uploaded repo (code-map):** on a mid-size repo plain Sonnet was as correct at half the cost, so code-map
   now runs only for big uploads.
 
-Honest summary: Sonnet is already strong on everyday chats, and ghm-free does not beat it there. Its value is in
+- **Jobs picked to trip plain Sonnet** (3 runs each, graded by code): handoff to a fresh chat (12 facts with 4
+  corrections), bare 36/36 vs ghm 36/36, ghm handoffs 15% shorter; checking a report against a log, 3/3 exact
+  vs 3/3; masking 10 secrets, 1 vs 2 left (both kept the public test card number).
+- **Artifacts:** 3 apps (bill splitter, to-do, grade average) × 3, clicked through in Chromium: bare 45/45
+  checks and 9/9 fully working, ghm 45/45 and 9/9, ghm about 30% more per build.
+
+Honest summary: on every test so far, current Sonnet already matched the playbooks. ghm-free did not raise quality
+anywhere and did not lower it. Its value is in usage (fresh chats with short handoffs, Project
+workspaces, trimmed pastes, maps of big uploads) and in
 the playbooks you call for specific jobs (uploads, checks, handoffs, workspaces, scripts), at a standing cost
 of about 338 tokens per message.
 
