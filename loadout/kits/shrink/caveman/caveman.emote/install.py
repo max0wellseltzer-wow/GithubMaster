@@ -13,9 +13,11 @@ Adds: .claude/output-styles/emote.md; `outputStyle: "Emote"` in settings.json (a
 where that file already names a style).
 Cost every session: ~600 tokens in the system prompt, cached once per session (an output style is part of the
 cached prefix); 0 hooks, 0 tool calls.
-Measured: not measured. caveman.style alone was a LOSS (+12%, chain_exam.py 2026-11-29), so the saving claimed
-for emotes is a guess until benched beside it. Emoji cost 1-3 tokens each, about what a short word costs; the
-saving comes from dropped narration, not from the emoji themselves.
+Measured 2026-12-18 (chain_exam.py --live, sonnet, 11 turns, 6 sessions per arm; rows in
+workshop/research/2026-11-29_reply-styles/README.md round 4): a LOSS. Concise alone $0.149 (0.144-0.166), must
+58/66, steps 18/18; Emote on Concise $0.171 (0.159-0.180), +15%, must 58, steps 18; Emote on Max $0.180
+(0.151-0.207), +21%, must 61, steps 16. Emoji were used (61 and 64 of 66 replies) and output tokens rose 16-20%:
+the emotes were added on top of the words, not in place of them. No preset uses this piece.
 
     python -B install.py <repo>          adds; safe to run twice; refuses before writing if something is missing
     python -B install.py --selftest      proves it on a temp folder; exit 0 means it works
