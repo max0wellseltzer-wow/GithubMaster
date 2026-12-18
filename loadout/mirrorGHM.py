@@ -66,14 +66,15 @@ def first(path: Path) -> str:
 def reads(repo: Path) -> list:
     """What a workspace runs: (event, matcher, command, piece or None), hooks in file order then gate lines."""
     owner = {s: n for n, f in index().items() for s in shipped(f)}
-    target, rows = Path(repo) / ".claude" / "settings.json", []
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
-    for event, groups in settings.get("hooks", {}).items():
-        for group in groups:
-            for hook in group.get("hooks", []):
-                cmd = hook.get("command", "")
-                rows.append((event, group.get("matcher", ""), cmd,       # a piece's hook RUNS its script (sm.runs): a person's
-                             next((owner[s] for s in SCRIPT.findall(cmd) if s in owner and sm.runs(hook, s)), None)))     # tools/<that name>.py is not it
+    rows = []
+    sys.path[:0] = [p for p in [str(HERE / "kits")] if p not in sys.path]
+    import hookkit
+    # settings.json, and what its switchboard and startpack lines run: read alone it showed those two lines and no
+    # piece behind them (2026-12-18). settings.local.json stays out, as before
+    for hook in hookkit.hooks_in_force(repo):
+        if hook["source"] != "settings.local.json":
+            cmd = hook["command"]
+            rows.append((hook["event"], hook["matcher"], cmd, next((owner[s] for s in SCRIPT.findall(cmd) if s in owner and sm.runs({"command": cmd}, s)), None)))
     checks = Path(repo) / sm.CHECKS
     for line in checks.read_text(encoding="utf-8").splitlines() if checks.is_file() else []:
         if line.strip() and not line.startswith("#"):

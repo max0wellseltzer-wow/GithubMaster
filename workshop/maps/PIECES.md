@@ -16,6 +16,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/claims/claims.answers` | Install the answer check (claims_answers.py): a question the owner asked this turn is not left unanswered. |  | orbit |
 | `checks/claims/claims.confess` | claims.confess: asks a session once at its end which rule it broke or nearly broke, and logs the answer. | not benched yet: run the full bench | judged |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
+| `checks/claims/claims.laws` | claims.laws: the finish rule a repo writes in its CLAUDE.md is held by code, not only told. | not benched yet: run the full bench |  |
 | `checks/claims/claims.numbers` | Install the number-claim check (claims_numbers.py): a figure in the last reply that no output ever showed is sent back once. | not benched yet: run the full bench | systems |
 | `checks/claims/claims.tests` | Install the test-claim check (claims_tests.py): "tests pass" is not said without a test run after the last edit. |  | foolproof, safe |
 | `checks/claims/claims.trace` | claims.trace: From one wrong claim, list every later claim that cites it, with depth. | not benched yet: run the full bench | judged |
@@ -56,6 +57,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. |  | foolproof, max, safe |
 | `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, max, safe |
+| `guards/guard/guard.fence` | guard.fence: before an edit removes lines, says in one line which commit put them there (Chesterton's fence). | not benched yet: run the full bench |  |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.grades` | guard.grades: a session may not write a grade of its own work (guard_grades.py). | not benched yet: run the full bench | lab |
 | `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, max, safe |
