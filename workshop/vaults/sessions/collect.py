@@ -10,6 +10,7 @@ Max's answers: ANSWERS.tsv (rows added by asks.py) is joined the way PR-STATE.ts
 leaves "Waits on Max" for its own group; no card is edited. A row that cannot be read is listed at the end of
 UNDONE.md and counted in the line this prints.
 """
+import datetime
 import hashlib
 import itertools
 import re
@@ -116,20 +117,32 @@ def session_meta(here=HERE):
     return {p[0]: p for p in rows if len(p) >= 9}
 
 
+def at_moment(at):
+    """The `at` of a row as what rows are ordered by: its moment, whichever way the time is written (`10:02:00Z`,
+    `10:02:00.900Z`, `11:02:00+01:00`; no zone reads as UTC). Words that are no time come before every time, so a
+    row with a time always beats a row without one."""
+    try:
+        t = datetime.datetime.fromisoformat(str(at).strip().replace("Z", "+00:00"))
+    except ValueError:
+        return 0, str(at)
+    return 1, (t if t.tzinfo else t.replace(tzinfo=datetime.timezone.utc)).astimezone(datetime.timezone.utc)
+
+
 def answer_rows(here=HERE):
     """ANSWERS.tsv -> ({bullet key: its latest row as {answer, by, at, via, menu}}, [the lines that cannot be read]).
     Two rows for one key: the later `at` wins (a merge may reorder rows, so the order in the file is not trusted).
-    A line with fewer than 5 tab-separated fields cannot be read; it is handed back so it is shown, not dropped."""
+    A line with fewer than 5 tab-separated fields cannot be read; it is handed back so it is shown, not dropped.
+    A row ends at a new line and nowhere else: a form feed or a Unicode line break inside an answer does not end it."""
     f = here / "ANSWERS.tsv"
     out, unread = {}, []
     if f.exists():
-        for line in f.read_text(encoding="utf-8").splitlines():
+        for line in f.read_text(encoding="utf-8").split("\n"):
             p = line.split("\t")
             if not line.strip() or line.startswith("#"):
                 continue
             if len(p) < 5:
                 unread.append(line)
-            elif p[0] not in out or p[3] >= out[p[0]]["at"]:
+            elif p[0] not in out or at_moment(p[3]) >= at_moment(out[p[0]]["at"]):
                 out[p[0]] = {"answer": p[1], "by": p[2], "at": p[3], "via": p[4], "menu": p[5] if len(p) > 5 else ""}
     return out, unread
 
@@ -359,6 +372,17 @@ def selftest():
             "k1\tnew\tMax\t2026-12-10T09:00:00Z\ttyped:s9\nk1\told\tMax\t2026-12-10T08:00:00Z\ttyped:s9\n"
             "k2\tfirst\tMax\t2026-12-10T08:00:00Z\ttyped:s9\nk2\tsecond\tMax\t2026-12-10T08:00:00Z\ttyped:s9\n", encoding="utf-8")
         assert {k: a["answer"] for k, a in answer_rows(Path(tmp))[0].items()} == {"k1": "new", "k2": "second"}
+        # the later moment wins however its time is written; words that are no time lose to any time; a row ends only at a new line
+        Path(tmp, "ANSWERS.tsv").write_text(
+            "k1\ttyped\tMax\t2026-12-10T10:02:00.900Z\ttyped:s9\nk1\tpressed\tMax\t2026-12-10T10:02:00Z\tdeck:A5\tdeck\n"
+            "k2\tfirst\tMax\t2026-12-10T12:00:00+02:00\ttyped:s9\nk2\thalf an hour on\tMax\t2026-12-10T10:30:00Z\ttyped:s9\n"
+            "k3\tdated\tMax\t2026-12-10T08:00:00Z\ttyped:s9\nk3\tundated\tMax\tsoon\ttyped:s9\n"
+            "k4\tyes\x0cno\u2028k9\tMax\t2026-12-10T08:00:00Z\tdeck:A5\tdeck\n", encoding="utf-8")
+        latest, unread = answer_rows(Path(tmp))
+        assert {k: a["answer"] for k, a in latest.items()} == {
+            "k1": "typed", "k2": "half an hour on", "k3": "dated", "k4": "yes\x0cno\u2028k9"} and not unread, (latest, unread)
+        assert at_moment("2026-12-10T10:02:00") == at_moment("2026-12-10T10:02:00.000Z") == at_moment("2026-12-10T11:02:00+01:00")
+        assert at_moment("deck:A5") < at_moment("2026-12-10T08:00:00Z") < at_moment("2026-12-10T08:00:00.001Z")
     with tempfile.TemporaryDirectory() as tmp:     # SESSION-META.tsv -> AT-RISK.md: the sessions that report unpushed work, last day first
         here = Path(tmp)
         assert session_meta(here) is None and at_risk([], here) is None                       # no record file: no page
