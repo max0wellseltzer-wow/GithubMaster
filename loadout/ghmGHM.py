@@ -4,6 +4,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 `python loadout/ghmGHM.py <command>`. Every command below is a thin door into a tool that already exists here
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
+    ghm help <command>               that command's row of CONTRACT.md: what you give, what you get, what it writes, exit codes
+    ghm --json <command...>          any command, answered as one JSON: exit, ok, verdict (its last line), lines, data
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
@@ -1009,6 +1011,43 @@ def commands() -> list:
     return out
 
 
+def help_for(words: list) -> int:
+    """`ghm help fix`: the rows of CONTRACT.md whose command starts with those words, each field on its own line.
+    The page is the one description of a command (the bench holds it true), so help reads it and keeps none."""
+    rows = [row for row in commands() if row["command"].split()[1:1 + len(words)] == words]
+    for row in rows:
+        print(row["command"])
+        print("".join(f"  {key}: {value}\n" for key, value in row.items() if key not in ("command", "changes_files", "pinned")), end="")
+    if not rows:
+        print(f"REFUSED: CONTRACT.md has no command starting `ghm {' '.join(words)}`. `ghm help` lists them.")
+    return 0 if rows else 1
+
+
+NEVER_ENDS = ("serve", "mcp", "console")     # they run until stopped: there is no last line to wrap
+
+
+def wrapped_json(argv: list) -> int:
+    """`ghm --json <command...>`: that command run as it is, its answer wrapped in one JSON document, so a program or
+    an agent reads `ok`, `exit` and `verdict` (the last line, where every tool here puts its verdict) and never
+    parses prose. `data` is there when the command itself printed JSON. Nothing is asked: stdin is closed."""
+    if argv[:1] and argv[0] in NEVER_ENDS:
+        print(json.dumps({"command": ["ghm", *argv], "exit": 1, "ok": False, "lines": [], "errors": [],
+                          "verdict": f"REFUSED: ghm {argv[0]} runs until it is stopped; --json wraps commands that end"}))
+        return 1
+    ran = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), *argv], capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    lines = ran.stdout.splitlines()
+    told = [line for line in lines + (ran.stderr.splitlines() if ran.returncode else []) if line.strip()]
+    out = {"command": ["ghm", *argv], "exit": ran.returncode, "ok": ran.returncode == 0,
+           "verdict": told[-1].strip() if told else "", "lines": lines, "errors": ran.stderr.splitlines()}
+    try:
+        out["data"] = json.loads(ran.stdout)
+    except ValueError:
+        pass
+    print(json.dumps(out))
+    return ran.returncode
+
+
 def status() -> int:
     """Bare `ghm`: where you are, what is wrong, and the one command to run next. Until 2026-12-18 it printed the menu
     of every command (`ghm help` still does), which answers "what is there?" and never "what now?"."""
@@ -1179,6 +1218,10 @@ def main(argv: list | None = None) -> int:
         return selftest()
     if not argv:
         return status()
+    if argv[:1] == ["--json"]:
+        return wrapped_json(argv[1:])
+    if argv[0] == "help" and argv[1:]:
+        return help_for(argv[1:])
     if argv[:1] in (["-h"], ["--help"], ["help"]):
         print(__doc__.split("\n\nWhere GithubMaster lives")[0])
         return 0
@@ -1439,6 +1482,18 @@ def selftest() -> int:
             if not listed.get("ghm fix [<ws>]", {}).get("changes_files") or listed.get("ghm where", {}).get("changes_files") is not False \
                     or listed.get("ghm init", {}).get("pinned") is not False or len(listed) < 40:
                 problems.append("api commands did not read CONTRACT.md's rows (fix writes, where reads, init is not pinned)")
+            with contextlib.redirect_stdout(io.StringIO()) as helped:
+                help_codes = [main(["help", "fix"]), main(["help", "api", "here"]), main(["help", "no-such-command"])]
+            if help_codes != [0, 0, 1] or "ghm fix [<ws>]\n  you give: " not in helped.getvalue() or "REFUSED" not in helped.getvalue() \
+                    or "ghm api here" not in helped.getvalue() or "ghm go" in helped.getvalue():
+                problems.append(f"ghm help <command> did not print that command's contract row: {help_codes} {helped.getvalue()[:300]!r}")
+            with contextlib.redirect_stdout(io.StringIO()) as wrapped:
+                wrap_codes = [main(["--json", "where"]), main(["--json", "no-such-command"]), main(["--json", "serve"]),
+                              main(["--json", "api", "commands"])]
+            docs = [json.loads(line) for line in wrapped.getvalue().splitlines()]
+            if wrap_codes != [0, 1, 1, 0] or [d["ok"] for d in docs] != [True, False, False, True] or docs[0]["verdict"] != home().as_posix() \
+                    or "REFUSED" not in docs[1]["verdict"] or "REFUSED" not in docs[2]["verdict"] or not isinstance(docs[3].get("data"), list):
+                problems.append(f"ghm --json did not wrap a command's exit and last line: {wrap_codes} {[d['verdict'] for d in docs]}")
             if bare_code != 1 or "2 faults" not in said.getvalue() or "next: ghm fix" not in said.getvalue():
                 problems.append(f"bare ghm in a workspace with a fault did not say so with `next: ghm fix`: {said.getvalue()!r}")
             if plan_code != 0 or not still_lost or "PLAN ONLY" not in planned.getvalue() or lost.name not in planned.getvalue():

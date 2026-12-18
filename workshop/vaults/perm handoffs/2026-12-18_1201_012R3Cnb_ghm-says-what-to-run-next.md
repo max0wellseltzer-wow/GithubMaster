@@ -50,12 +50,14 @@ this branch's reader and its selftest cases. What this branch still adds to the 
 
 ## Open
 
-1. Help generated from `CONTRACT.md`, and `--json` on every command. `ghm api commands` is the first half.
-2. `ghm fix` at session start: the doctor's start hook still only reports (its line now names `ghm fix`). Wiring a
-   hook is Max's decision.
+1. Done since: `ghm help <command>` prints that command's rows of `CONTRACT.md` (surface 39); `ghm --json <command...>`
+   wraps any command that ends in one JSON with `ok`, `exit`, `verdict` (surface 40). Bare `ghm help` is still the
+   docstring in `ghmGHM.py`, not built from the contract.
+2. `ghm fix` at session start: turned down (`.claude/state/rejected.jsonl`). It re-applies the stack, which writes
+   settings with nobody watching; the doctor's start repairs mend copies and twins, and its report names `ghm fix`.
 3. A preset-only workspace (no `config/stack.txt`) gets only the doctor's own repairs from `ghm fix`.
-4. Guards for agents other than Claude: nothing new is enforced. `ghm agents` prints the rules; `mainpush` has a
-   git hook; the other guards read Claude hook events only.
+4. Guards for agents other than Claude: `ghm agents` now ends with the git hooks that refuse for every agent and
+   says the rest is enforced in Claude Code only. No new guard was written: the guards read Claude hook events.
 5. `ghm tune` sets no threshold: nothing measured says what a hook's output is worth.
 6. Done since: `.claude/preset.txt` records `GHM_START`, which master's spark-long preset writes (f4a9151e).
 
@@ -63,3 +65,13 @@ this branch's reader and its selftest cases. What this branch still adds to the 
 
 - Do not add another switchboard reader to the doctor: master's `through_board()` and `switchboard_commands()` are there.
 - Do not make `ghm agents` write `AGENTS.md`: rules.base forbids a session writing a rule file.
+
+## Master was red on 2026-12-18; fixed on this branch
+
+- Checkup `proof`: triage 36b574c8 left `full`/`max` as "drops" and a cloud run wrote `needs-deck` over stack deck's
+  measured row. `benchGHM.py`: `carried()` knows `graph_map.py` runs `graph_fresh.py`'s start check; a row measured
+  where the program was installed is kept (`measured_stays`). PR 441 fixes the same two things its own way
+  (`TAKEN_OVER`, `proven_elsewhere`): whichever merges second takes the other's `benchGHM.py` and `STACKS.md`.
+- `native hooks`: `read_once.py` gained a diff answer and stored text; the C++ port did not. The port is removed
+  (`find.cpp`, `cases_find.py`), Python runs it. `parity.py` ends `PARITY OK`, `--fuzz 20 --seed 1` ends `FUZZ OK`.
+- `doctorGHM.untwin()` reads switchboard slots, so `ghm fix` takes twins out of `settings.local.json`.

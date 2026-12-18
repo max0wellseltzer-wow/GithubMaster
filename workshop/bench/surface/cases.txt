@@ -41,3 +41,5 @@
 36-fix-plan      | fix {ws} --plan
 37-go-again      | go {ws}
 38-api-here      | api here {ws}
+39-help-command  | help fix
+40-json-wrap     | --json doctor {ws}

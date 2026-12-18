@@ -40,6 +40,23 @@ def shown(rules: list) -> list:
     return out
 
 
+STOPS = ("pre-commit", "pre-merge-commit", "commit-msg", "pre-push", "pre-rebase")   # the git hooks that can refuse
+
+
+def held(top: Path, folder: str | None = None) -> list:
+    """The git hooks of this repo (its own setting, not the machine's) that can refuse a commit or a push: git runs them for whoever types the command,
+    so they hold an agent that never read a rule. Everything else in the block is asked, not enforced, outside
+    Claude Code; the block says which is which."""
+    if folder is None:
+        import subprocess
+        try:
+            folder = subprocess.run(["git", "-C", str(top), "config", "--local", "--get", "core.hooksPath"], capture_output=True,
+                                    text=True, timeout=20).stdout.strip() or ".git/hooks"
+        except (OSError, subprocess.SubprocessError):
+            folder = ".git/hooks"
+    return [f"{folder.rstrip('/')}/{name}" for name in STOPS if (top / folder / name).is_file()]
+
+
 def block(top: Path) -> str:
     try:
         perms = json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("permissions", {})
@@ -57,6 +74,11 @@ def block(top: Path) -> str:
     if checks:
         lines += ["**Before you finish, each of these must exit 0** (run from the repo root):",
                   *[f"- `{c}`" for c in checks], ""]
+    hooks = held(top)
+    if hooks:
+        lines += ["**Enforced for every agent** (git runs these and refuses the commit or push; the rules above are "
+                  "enforced in Claude Code only, so an agent that does not read `.claude/` is trusted to follow them):",
+                  *[f"- `{h}`" for h in hooks], ""]
     return "\n".join(lines + [END])
 
 
@@ -77,6 +99,11 @@ def selftest() -> int:
     bad += ["the check is missing or the comment shown"] * ("`pytest -q`" not in text or "a comment" in text)
     bad += ["the block is not fenced"] * (not (text.startswith(START) and text.endswith(END)))
     bad += ["a bare repo gave more than the fence"] * (len(block(kit.sandbox()).splitlines()) > 4)
+    (top / "gh").mkdir()
+    for name in ("pre-push", "post-commit", "pre-commit"):
+        (top / "gh" / name).write_text("#!/bin/sh\n", encoding="utf-8")
+    bad += ["the git hooks that refuse were not the ones named"] * (held(top, "gh") != ["gh/pre-commit", "gh/pre-push"])
+    bad += ["a folder with no hooks named some"] * (held(top, "none-here") != [])
     bad += ["it wrote a file"] * (top / "AGENTS.md").exists()
     bad += ["a rule with no parentheses was lost or broken"] * (shown(["WebFetch"]) != ["WebFetch"] or shown(["Read()"]) != ["Read"])
     bad += ["the same rule twice was shown twice"] * (shown(["Bash(rm -rf*)", "Bash(rm -rf*)"]) != ["run `rm -rf...`"])
