@@ -1,6 +1,6 @@
 ---
 name: claude-md-diet-cut
-description: Remove the CLAUDE.md lines the owner has approved for cutting - the code-says and stale-path ones - and show the before and after sizes, after a yes for the exact lines. Use after claude-md-diet-sort, once the owner has chosen what to cut. Asks before every change, and never cuts a KEEP line.
+description: Use when given a sorted CLAUDE.md (lines marked KEEP, CODE-SAYS, STALE-PATH, as claude-md-diet-sort writes) and asked to cut or apply it - remove only the approved code-says and stale-path lines and show the size before and after. Asks for a yes on the exact lines before every change; never cuts a KEEP line.
 ---
 
 # CLAUDE.md diet (cut)

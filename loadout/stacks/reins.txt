@@ -23,3 +23,9 @@ kits/limit/breath/breath.ladder
 kits/limit/tools/tools.noskill
 kits/limit/skills/skills.shelf
 checks/chain/chain.start
+kits/limit/cache/cache.resume
+kits/limit/cache/cache.stub
+kits/limit/run/run.hint
+kits/limit/spend/spend.abort
+kits/limit/spend/spend.subagent
+kits/limit/agent/agent.lead

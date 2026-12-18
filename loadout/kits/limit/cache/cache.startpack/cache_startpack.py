@@ -111,16 +111,22 @@ def entries(top: Path) -> list:
 
 
 def parse(stdout: str) -> tuple:
-    """(context text, system message) from one hook's stdout: its JSON fields, or the plain text as context."""
+    """(context text, system message) from one hook's stdout: its JSON fields, or the plain text as context.
+    A plain line printed before the JSON (graph_map on a fresh clone: graph_fresh's notice, then its owner-only
+    systemMessage) stays context, and the JSON on the last line is read as JSON, not shown to the model as text."""
     text = stdout.strip()
-    if text.startswith("{"):
+    head, _, last = text.rpartition("\n")
+    for before, body in ((("", text),) if text.startswith("{") else ()) + (((head.strip(), last.strip()),) if head else ()):
+        if not body.startswith("{"):
+            continue
         try:
-            got = json.loads(text)
+            got = json.loads(body)
         except ValueError:
-            got = None
+            continue
         if isinstance(got, dict):
             inner = got.get("hookSpecificOutput") if isinstance(got.get("hookSpecificOutput"), dict) else {}
-            return str(inner.get("additionalContext") or "").strip(), str(got.get("systemMessage") or "").strip()
+            said = str(inner.get("additionalContext") or "").strip()
+            return "\n".join(t for t in (before, said) if t), str(got.get("systemMessage") or "").strip()
     return text, ""
 
 
@@ -135,8 +141,9 @@ def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
             out, err = proc.communicate(given, timeout=timeout)
             code = proc.returncode
         except subprocess.TimeoutExpired:        # kill the whole group: a shell's child would hold the pipes open
-            try:
-                os.killpg(proc.pid, 9) if os.name != "nt" else proc.kill()
+            try:                                 # Windows: kill() ends cmd.exe only; /T takes its children too
+                os.killpg(proc.pid, 9) if os.name != "nt" else subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
             except OSError:
                 proc.kill()
             proc.communicate()
@@ -171,8 +178,10 @@ def key(line: str) -> str:
 
 
 def pack(results: list, stable: dict, limit: int, pointer: str) -> tuple:
-    """(packet text, full text, {name: bytes kept}). Dedupe by line, cut by list order, lay out stable first."""
-    seen, chunks = set(), []
+    """(packet text, full text, {name: bytes kept}). Dedupe by line, cut by list order, lay out stable first.
+    A line some hook also gave as its systemMessage is dropped: the session sees that message already."""
+    seen = {key(part) for got in results for part in got["system"].splitlines() if len(key(part)) >= 12}
+    chunks = []
     for rank, got in enumerate(results):
         kept = []
         for line in got["text"].splitlines():
@@ -341,7 +350,10 @@ def ablate(repo: Path, timeout: float = 120) -> list:
     rows = []
     with tempfile.TemporaryDirectory(prefix="startpack-ablate-") as tmp:
         clone = Path(tmp) / "c"
-        if subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True).returncode:
+        cloned = subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True,
+                                text=True, errors="replace")
+        if cloned.returncode:
+            print(f"ablate: git clone failed: {cloned.stderr.strip()[-300:]}", file=sys.stderr)
             return rows
         if (Path(repo) / LIST).is_file():
             (clone / ".claude").mkdir(exist_ok=True)
@@ -416,15 +428,19 @@ def main(argv: list) -> int:
 
 
 def selftest() -> int:
+    mixed = parse('graph rebuilding\n{"systemMessage": "for Max", "suppressOutput": true}')
+    if mixed != ("graph rebuilding", "for Max") or parse('{"systemMessage": "x"}') != ("", "x") or parse("a\n{b") != ("a\n{b", ""):
+        print(f"  a plain line then a JSON line was not split into context and system message: {mixed!r}", file=sys.stderr)
+        return 1
     top = kit.sandbox()
     os.environ["GHM_STARTBYTES"] = str(top / "ledger.tsv")
     py = Path(sys.executable).as_posix()
     hooks = top / "h"
     hooks.mkdir()
-    (hooks / "rules.py").write_text("print('Batch independent calls in one message.')\nprint('rule two is long enough')\n")
+    (hooks / "rules.py").write_text("print('Batch independent calls in one message.')\nprint('rule two is long enough')\nprint('hello Max, the start')\n")
     (hooks / "twin.py").write_text("import json\nprint(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart',"
                                    " 'additionalContext': '- **batch** independent calls in one message.\\nown line here'},"
-                                   " 'systemMessage': 'hello Max'}))\n")
+                                   " 'systemMessage': 'hello Max, the start'}))\n")
     (hooks / "clock.py").write_text("import time\nprint('now', time.time())\n")
     (hooks / "compact.py").write_text("print('only after a compaction')\n")
     (hooks / "big.py").write_text("print('x' * 400)\n")
@@ -441,7 +457,8 @@ def selftest() -> int:
     text = (first.get("hookSpecificOutput") or {}).get("additionalContext", "")
     bad += ["the twin line was not deduped"] * (text.lower().count("independent calls") != 1)
     bad += ["the twin's own line was lost"] * ("own line here" not in text)
-    bad += ["systemMessage not passed on"] * (first.get("systemMessage") != "hello Max")
+    bad += ["systemMessage not passed on"] * (first.get("systemMessage") != "hello Max, the start")
+    bad += ["a systemMessage line was given twice"] * ("hello max, the start" in text.lower())
     bad += ["a compact-only hook ran at startup"] * ("only after a compaction" in text)
     bad += ["the cap did not cut big.py with a pointer"] * ("x" * 400 in text or "big.py cut past 300 B" not in text)
     bad += ["the full packet lost big.py"] * ("x" * 400 not in (kit.home(top) / FULL).read_text())

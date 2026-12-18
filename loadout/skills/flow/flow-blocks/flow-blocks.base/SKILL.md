@@ -66,6 +66,11 @@ handoff
 A loop that reaches max without its exit logs `loop max` and the run goes on after it. Every loop needs both
 `max` and `until`, and the until block must be a decide block inside it.
 
+A decide step may end the whole run: `search-first stop=exists` (or `stop=a|b`). When it takes one of those exits,
+the run's status becomes `ended: <block> -> <exit>` and no later step runs. Use it where going on would waste or
+harm: building what exists, fixing what nobody can see, publishing what failed its gate. `check` refuses `stop=`
+on a block that is not a decide block, or an exit the block does not have.
+
 ## Where things live
 
 - The library: `blocks/` and `flows/` beside `flow.py`. The owner's own: `<repo>/.claude/flow/blocks/` and
@@ -111,6 +116,28 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `blind-judge` | decide | a read-only helper that did not make it reads the block against its check: pass, fail |
 | `more-blocks` | decide | another block (more), all done (none), or a block failed its judge 3 times (stuck) |
 | `evolve` | carry | keep the run's shape; at 3+ runs propose how the split should change |
+| `pickup` | carry | start where the last session stopped: handoff, stub, memory, UNDONE, claims; ONE goal (PICKUP.md) |
+| `fence` | check | `goal: ... \| done: <command>`, and the command run now, red (FENCE.md) |
+| `search-first` | decide | graphify, fractal, already-done, do-not-reopen: new, extend, or exists (`stop=exists`) |
+| `repro` | decide | the failure made to happen by one command, twice: seen, or unseen (`stop=unseen`) |
+| `lock-in` | do | the fixed failure becomes a selftest case, incidents.txt line or memory failure, shown red on the old code |
+| `verify-gate` | decide | the done-test and the repo's gate (verifyGHM `VERIFY OK`) in their own words: pass, fail |
+| `gather` | check | the list a loop walks, `- [ ]` per item from `from=` (inventory.md, at most 12) |
+| `triage` | decide | one open item checked against today's code: do, ask (one question), stale (with evidence) |
+| `claim` | carry | claimGHM `act=claim` before the work, `act=release` after, so no two sessions build one thing |
+| `pr-sort` | decide | one open PR by queue_status and its owner's word: land, fix, hold, close |
+| `pr-green` | do | a `fix` PR to READY by the steward skill: merge base in, real red fixed, one push |
+| `recheck` | check | one recorded claim's own command rerun today: HOLDS, BROKE, UNKNOWN |
+| `merge-self` | carry | merge it yourself when Max asked: immediate (before CI) after Claude's check, else on READY |
+| `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
+| `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
+| `start-price` | check | each arm's start context: first-request tokens, tool and skill counts |
+| `arm-tournament` | check | every arm on the held-out exam for N shuffled rounds, one row per run |
+| `ceiling-check` | decide | every arm passes every check? the exam cannot rank: harden it (fail) or go on (pass) |
+| `industry-bench` | check | arms on a seeded SWE-bench Verified subset, graded by the official harness |
+| `paired-verdict` | decide | per task, arm minus control, paired; a winner only past the noise rule: keep, drop |
+| `tool-rent` | check | one tool's start tokens per turn against what it saves on real tasks |
+| `promote` | carry | a kept winner becomes the default for new sessions, with Max's yes and an undo |
 
 | Flow | Steps |
 |---|---|
@@ -120,6 +147,17 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `overnight` | ask-once, use inspire-loop, receipts, handoff |
 | `finale` | ask-ledger, first-hand, cleanup, retro, harvest, receipts, seeds, save-gate, handoff |
 | `bursts` | split; loop until more-blocks none or stuck: dream, burst, blind-judge, more-blocks; save-gate, evolve, handoff |
+| `pickup` | pickup, claim, fence: the first minutes of a session |
+| `forge` | fence, search-first (stop exists); loop until save-gate: inspire, work, first-hand, verify-gate, save-gate; hostile, no-bloat, verify-gate (stop fail), receipts, claim release, handoff |
+| `fix` | fence, search-first (stop exists), repro (stop unseen); loop until verify-gate pass: work, verify-gate; lock-in, no-bloat, receipts, save-gate |
+| `undone-sweep` | gather UNDONE.md; loop until pick-next none: pick-next, triage, work, verify-gate; receipts, handoff |
+| `land-prs` | ask-once, gather open PRs; loop until pick-next none: pick-next, pr-sort, pr-green; handoff |
+| `stale-claims` | gather PROOF.md and memory claims; loop until pick-next none: pick-next, recheck; receipts, seeds, handoff |
+| `whole-session` | use pickup; the bursts steps (its handoff left to the finale); claim release; use finale |
+| `preset-tournament`, `layer-evolution`, `memory-gauntlet`, `tool-rent`, `crown-default` | the bench flows: pre-register, price, race arms, paired verdict, promote |
+
+Which to reach for: a session opens, `pickup`. A new tool, guard or check, `forge`. Something broke or a session
+erred, `fix`. A quiet hour, `undone-sweep` or `stale-claims`. PRs piling up, `land-prs`. A big ask, `bursts`.
 
 ## Bursts: a big ask, one subject at a time
 

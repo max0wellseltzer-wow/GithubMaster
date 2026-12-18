@@ -9,9 +9,10 @@ cost a few hundred bytes to hand over. brain has had this since its fractal-memo
 and Max asked on 2026-12-04 to "focus a little more on harnessing bracing and enhancing" Claude, "all models":
 this makes brain's brace a piece any workspace can take. The text names no model, so every model gets the same route.
 
-The starters (braces/ beside this file): fix-bug is brain's own; edit-many, read-big and resume-long come from the closed
-brace.recipes (PR 238); add-feature, review-change and find-code are new
-here. A brace that is already in the repo is never written over, so a brace its owner changed stays changed and
+The starters (braces/ beside this file): fix-bug is brain's own; edit-many comes from the closed brace.recipes
+(PR 238); review-change is new here; rules-ledger and rule-sweep are the spark layer's. Cut 2026-12-18 (Max: rules to
+the bone): prove-first, read-big, resume-long, find-code and add-feature said again what a preset line, the state
+packet or the graph map already say (find-code said grep first, against the graph map). A brace that is already in the repo is never written over, so a brace its owner changed stays changed and
 running this again only adds the starters that are missing. Braces are the owner's: tracked files, edited by hand.
 
 Cost every session: nothing at start. One hook run per prompt (UserPromptSubmit), which reads the braces folder;
@@ -56,7 +57,7 @@ def selftest() -> int:
     first = install(repo)
     mine = repo / ".claude" / "braces" / "fix-bug.brace"
     mine.write_text("@when bug fix\n@do my own way\n", encoding="utf-8")
-    (repo / ".claude" / "braces" / "find-code.brace").unlink()
+    (repo / ".claude" / "braces" / "edit-many.brace").unlink()
     again = install(repo)
     hook = repo / ".claude" / "hooks" / "guide_brace.py"
 
@@ -68,11 +69,10 @@ def selftest() -> int:
 
     names = sorted(p.stem for p in (HERE / "braces").glob("*.brace"))
     bad = [f"the first run added {first}, not every starter"] * (first != names)
-    bad += [f"the second run added {again}, not only the missing one"] * (again != ["find-code"])
+    bad += [f"the second run added {again}, not only the missing one"] * (again != ["edit-many"])
     bad += ["a brace its owner changed was written over"] * ("my own way" not in mine.read_text(encoding="utf-8"))
     bad += ["the installed hook did not give the owner's brace"] * ("my own way" not in ask("fix this bug"))
-    for prompt, name in (("add a --dry flag to the tool", "add-feature"), ("review the diff of this pr", "review-change"),
-                         ("where is parse_args defined", "find-code")):
+    for prompt, name in (("rename it across files", "edit-many"), ("review the diff of this pr", "review-change")):
         bad += [f"{prompt!r} did not call {name}: {ask(prompt)[:60]!r}"] * (f"[guide.brace {name}]" not in ask(prompt))
     for quiet in ("thanks", "where do I paste this", "write a note about lunch", "add it to the list"):
         bad += [f"a starter spoke on {quiet!r}"] * bool(ask(quiet))

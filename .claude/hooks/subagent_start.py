@@ -61,8 +61,8 @@ ORDER = ["preset", "cards", "memory", "packet", "other"]   # in order of worth: 
 FOR_TYPE = {"lean-reader": {"cards", "memory"}, "Explore": {"cards"}, "apex-reader": {"cards", "memory"},
             "apex-worker": {"cards", "memory"},        # memory: Max 2026-12-18, quality and recall with the savings
             "claude-code-guide": set(), "statusline-setup": set()}
-MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
-             "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent
+MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
+             "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 

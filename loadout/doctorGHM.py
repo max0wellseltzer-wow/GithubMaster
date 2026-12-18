@@ -179,14 +179,36 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
     return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
-def runners(repo: Path) -> str:
+def through_board(repo: Path, parsed: dict) -> dict:
+    """The settings with a switchboard's slots read as the hooks they are (kits/limit/switchboard). settings.json
+    then holds one `switchboard.py run <event>` entry per event and .claude/switchboard.json holds the hooks: read
+    alone, the settings called 11 wired hooks unrun and RTK off at every session start (2026-12-18). A slot switched
+    off is left out, and so is an event whose board entry is gone: nothing runs those."""
+    try:
+        board = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return parsed
+    slots = board.get("slots") if isinstance(board, dict) else None
+    hooks = {event: list(groups) for event, groups in parsed.get("hooks", {}).items() if isinstance(groups, list)}
+    boarded = {event for event, groups in hooks.items() if re.search(r"switchboard\.py\\?\"? run " + re.escape(event) + r"\b",
+                                                                    json.dumps(groups))}
+    for slot in slots if isinstance(slots, list) else []:
+        if (isinstance(slot, dict) and slot.get("event") in boarded and slot.get("mode", "on") != "off"
+                and isinstance(slot.get("command"), str)):
+            hook = {"type": "command", "command": slot["command"], "timeout": slot.get("timeout", 1800)}
+            hooks[slot["event"]].append({"matcher": slot["matcher"], "hooks": [hook]} if slot.get("matcher") else {"hooks": [hook]})
+    return {**parsed, "hooks": hooks}
+
+
+def runners(repo: Path, servers: bool = True) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out that last
+    one: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo) + switchboard_commands(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo)
 
 
 def switchboard_commands(repo: Path) -> str:
@@ -208,6 +230,13 @@ def not_run(path: Path, runs: str) -> bool:
         whole.search(other.read_text(encoding="utf-8", errors="replace")) for other in path.parent.glob("*.py") if other != path)
 
 
+def wired_by(source: Path) -> str:
+    """Stitching 1 (handoffs/2026-12-18_stitchings_handoff.md): a 'not run' line names the installer that wires the
+    hook, so the fix is one command, not a hunt. Empty when the piece has no install.py."""
+    installer = source.parent / "install.py"
+    return f" (wire it: python {installer.relative_to(G.parent).as_posix()} <repo>)" if installer.is_file() else ""
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -222,6 +251,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
     out += settings_shape(wired)
     out += hooks_off(repo)
+    parsed = through_board(repo, parsed)       # a switchboard's slots are hooks too; the shape above is the file's own
+    wired += switchboard_commands(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -243,7 +274,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
         if source and not_run(path, runs):
-            out.append(f"not run     {path.name} is installed and nothing runs it")
+            out.append(f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
@@ -379,7 +410,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a slot's hook is run as surely
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -423,6 +454,35 @@ def preset_differs(repo: Path, got: dict, named: str) -> str:
                 f"applied {got.get('preset')}, and .claude/preset.txt names {named} now. {fix}")[:400]
     return (f"cloud       the cloud setup applied {got.get('preset')}, and .claude/preset.txt names {named}: "
             f"{got.get('told', '')}"[:300] + f". {fix}")
+
+
+def catch_up(repo: Path, remote: bool | None = None, run=None) -> str:
+    """At a cloud session start: when the setup's receipt names an older commit than this checkout's, run the
+    setup again (cloudGHM.py, in the background, once), so the preset's local settings, carried hooks and `ghm`
+    shim match the code. On 2026-12-18 a container's setup had run 44 commits back: settings.local.json lacked the
+    preset's SessionStart hooks and `ghm` was not on PATH, and nothing said so (the preset's name was the same).
+    cloudGHM writes a new receipt with this commit when it ends; CATCHUP keeps a second start from running it twice."""
+    remote = os.environ.get("CLAUDE_CODE_REMOTE") == "true" if remote is None else remote
+    folder = shared(repo)
+    setup = Path(repo) / "loadout" / "cloudGHM.py"
+    # A linked worktree (its .git is a file) is on its own commit and its parent is not the workspace folder: the
+    # verify of a master worktree ran the setup on .claude/worktrees/ mid-run and left graphify half installed (2026-12-18).
+    if not remote or not folder or not setup.is_file() or not (Path(repo) / ".git").is_dir():
+        return ""
+    try:
+        head = str(json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8")).get("head") or "")
+        now = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return ""
+    mark = folder / "cloudGHM.catchup"
+    if not head or not now or head == now or (mark.is_file() and time.time() - mark.stat().st_mtime < 900):
+        return ""
+    mark.write_text(now, encoding="utf-8")
+    command = [sys.executable, "-B", str(setup), str(Path(repo).resolve().parent)]
+    (run or (lambda cmd: subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.DEVNULL, start_new_session=True)))(command)
+    return (f"doctorGHM: the cloud setup ran at {head[:8]}, an older commit than this checkout ({now[:8]}); "
+            "running it again in the background (cloudGHM.py). Its hooks reach the next session")
 
 
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
@@ -586,7 +646,9 @@ def unserved(repo: Path) -> list[str]:
     hooks, gone = repo / ".claude" / "hooks", []
     if not hooks.is_dir():
         return gone
-    runs, kept = runners(repo), kept_local(hooks)
+    # A graph server in ~/.claude.json does graph_serve.py's job without running it: the copy is idle, so it goes
+    # (seen 2026-12-15: no process ran it; spark-long's graphify.nomcp takes it out anyway). The fault stays untold.
+    runs, kept = runners(repo, servers=False), kept_local(hooks)
     for path in sorted(hooks.glob("*.py")):
         source = SHIPPED.get(path.name)
         if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
@@ -611,6 +673,8 @@ def selftest() -> int:
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
+    problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
+    problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
         repo.mkdir()
@@ -710,6 +774,19 @@ def selftest() -> int:
         said_old = cloud_fault(repo, remote=True)
         cases += [("a setup run on an older checkout is told so, with the fix line",
                    any("older checkout" in f and "cloudGHM.py ." in f for f in said_old) if (repo / ".git").exists() else True)]
+        ran: list = []
+        (repo / "loadout").mkdir(exist_ok=True)
+        (repo / "loadout" / "cloudGHM.py").write_text("", encoding="utf-8")
+        (repo / "tree" / "loadout").mkdir(parents=True, exist_ok=True)
+        (repo / "tree" / "loadout" / "cloudGHM.py").write_text("", encoding="utf-8")
+        cases += [("a linked worktree never runs the setup again (its commit is not the workspace's)",
+                   catch_up(repo / "tree", remote=True, run=ran.append) == "" and not ran)]
+        first, second = catch_up(repo, remote=True, run=ran.append), catch_up(repo, remote=True, run=ran.append)
+        cases += [("a setup run on an older commit is run again once, in the background",
+                   ("older commit" in first and second == "" and len(ran) == 1 and str(repo.resolve().parent) in ran[0])
+                   if (repo / ".git").exists() else True),
+                  ("no cloud: the setup is never run again", catch_up(repo, remote=False, run=ran.append) == "")]
+        (shared(repo) / "cloudGHM.catchup").unlink(missing_ok=True)
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-talk", "failed": []}), encoding="utf-8")
         cases += [("a good receipt is silent", cloud_fault(repo, remote=True) == []),
                   ("a worktree reads its repository's receipt", cloud_fault(repo / "tree", remote=True) == [] if (repo / "tree" / ".git").exists() else True)]
@@ -771,6 +848,17 @@ def selftest() -> int:
         tracked_stays = unserved(repo) == [] and serve.is_file()
         subprocess.run(["git", "rm", "-q", "--cached", ".claude/hooks/graph_serve.py"], cwd=repo, capture_output=True)
         taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())          # a graph server ~/.claude.json starts for
+        home, os.environ["HOME"] = os.environ.get("HOME"), str(Path(tmp) / "home")   # the folder runs graphify.serve,
+        (Path(tmp) / "home").mkdir(exist_ok=True)                           # not this file
+        (Path(tmp) / "home" / ".claude.json").write_text(json.dumps(served), encoding="utf-8")
+        try:
+            told_run = not any("graph_serve" in f for f in faults(repo))
+            idle_taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
+        finally:
+            os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
+        cases += [("a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun", told_run),
+                  ("and the idle copy is taken out: the server never runs the file", idle_taken)]
         inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports
         inbox.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
         kit.write_bytes(SHIPPED["memory_links.py"].read_bytes())
@@ -792,6 +880,24 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
+        board = Path(tmp) / "board"
+        (board / ".claude").mkdir(parents=True)
+        entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}
+        slot = {"id": "Stop:a", "event": "Stop", "matcher": "", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "mode": "on"}
+
+        def slots(*made: dict) -> str:
+            (board / ".claude" / "switchboard.json").write_text(json.dumps({"slots": list(made)}), encoding="utf-8")
+            return json.dumps(through_board(board, entry)["hooks"])
+        cases += [("a hook a switchboard slot runs is read as a hook of its event", "a.py" in slots(slot)),
+                  ("a slot switched off runs nothing", "a.py" not in slots({**slot, "mode": "off"})),
+                  ("a slot of an event the settings do not send to the board runs nothing",
+                   "a.py" not in slots({**slot, "event": "SessionStart"})),
+                  ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
+        slots(slot)                         # 2026-12-18: twins of slot hooks were told at every start, never taken out
+        (board / ".claude" / "settings.json").write_text(json.dumps(entry), encoding="utf-8")
+        (board / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"'}]}]}}), encoding="utf-8")
+        cases += [("untwin takes out a settings.local.json twin of a hook a switchboard slot runs", untwin(board) == ["Stop a.py"])]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -847,7 +953,7 @@ if __name__ == "__main__":
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
                 "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
                 if gone else "") if line)
-            busy = "\n".join(line for line in (busy, occupied(repo, event)) if line)
+            busy = "\n".join(line for line in (busy, occupied(repo, event), catch_up(repo) if repo else "") if line)
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]

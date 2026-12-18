@@ -1,0 +1,11 @@
+# stale-claims: old proofs rot. Rerun the commands behind recorded claims; mark each HOLDS, BROKE or UNKNOWN;
+# what broke becomes a fix run or a line for the owner.
+goal: the claims sessions lean on most are rerun today, and every broken one is named with its output
+budget: steps=30
+gather from="workshop/bench/PROOF.md lines that name a command, newest round first; then memory/facts" order="most leaned on first"
+loop max=10 until=pick-next:none
+  pick-next
+  recheck
+receipts
+seeds
+handoff
