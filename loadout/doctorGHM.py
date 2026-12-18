@@ -182,7 +182,9 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
 def runners(repo: Path) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). .claude/switchboard.json too: once the
+    switchboard adopts the hooks, its slots hold their commands and settings.json names only switchboard.py (eleven
+    running hooks were called unrun, 2026-12-18)."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",

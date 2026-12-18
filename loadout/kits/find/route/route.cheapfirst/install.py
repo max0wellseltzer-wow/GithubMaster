@@ -15,9 +15,20 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
+sys.path.insert(0, str(HERE.parents[2]))                # loadout/kits: hookkit
+import hookkit  # noqa: E402
+
+# The starting ladder: nothing else writes route/ladder.json, and without it the hook never speaks (blocksGHM, 2026-12-18).
+# Cheapest that fits each kind; the owner edits the file in the git folder, and a table already there is kept.
+LADDER = {"find": {"model": "haiku", "effort": "low"},
+          "debug": {"model": "sonnet", "effort": "medium"},
+          "design": {"model": "opus", "effort": "high"}}
+
 
 def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "route_cheapfirst.py", {'UserPromptSubmit': ''}, "--hook")
+    if not hookkit.load(repo, "route/ladder.json"):
+        hookkit.save(repo, "route/ladder.json", LADDER)
 
 
 if __name__ == "__main__":

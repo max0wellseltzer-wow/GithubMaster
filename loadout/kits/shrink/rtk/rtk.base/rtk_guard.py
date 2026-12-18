@@ -53,6 +53,9 @@ def alive() -> str:
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+    board = SOURCES[0].parent / "switchboard.json"   # once the switchboard adopts hooks, their commands live in its slots
+    if board.is_file():                              # (2026-12-18: RTK called off in a workspace whose switchboard runs it)
+        wired += board.read_text(encoding="utf-8-sig", errors="replace")
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster

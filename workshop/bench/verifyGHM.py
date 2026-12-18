@@ -7,6 +7,8 @@
              workshop/bench/speed/budget.json, the machine's speed calibrated under the same load
     start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
              skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start
+    blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
+             written (a wire cut by a rename or a typo)
 
     python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
     python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
@@ -33,6 +35,7 @@ PROOFS = (
     ("surface", [sys.executable, "-B", "workshop/bench/surfaceGHM.py"]),
     ("speed", [sys.executable, "-B", "workshop/bench/speedGHM.py", "check"]),   # main() adds --since and --done
     ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
+    ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
 )
 TAIL = 15   # lines of a failed proof's output shown
 NEXT = {    # what to do when a proof fails
