@@ -77,7 +77,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 369 `decay.halflife`
 - bred: `memory.clock` x radioactive decay, mediant (each note weighs 2 to the minus age over half-life, plus its uses; old unused notes fade, used ones renew)
 - asks: Which notes are worth the bytes at start?
-- runs: Script `halflife.py --budget N --days 14`: reads note files and `scratch/uses.log`, ranks by decayed weight, prints the top notes under the budget; SessionStart may call it.
+- runs: Script halflife.py --budget N --days 14: reads note files and `scratch/uses.log`, ranks by decayed weight, prints the top notes under the budget; SessionStart may call it.
 - costs: N bytes at start (set by the user); disk for the log.
 - rests on: `memory.clock`, `sleep.fold`, exponential decay.
 - floor: A note read 3 times last week is always in the top set.

@@ -1,0 +1,20 @@
+# command: ghm init --help
+usage: ghm init [-h] [--kind {prototype,seed,project,existing}]
+                [--purpose PURPOSE] [--stack STACK] [--owner OWNER]
+                [--install-tools] [--yes]
+                [folder]
+
+Set up a folder for Claude sessions, step by step.
+
+positional arguments:
+  folder
+
+options:
+  -h, --help            show this help message and exit
+  --kind {prototype,seed,project,existing}
+  --purpose PURPOSE
+  --stack STACK
+  --owner OWNER
+  --install-tools
+  --yes
+[exit 0]

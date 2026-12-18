@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 291 `lift.stale`
+### 291 lift.stale
 - bred: `claims.tests` x `ack-hash-falsifier-count`, crossover (claims.tests checks a claim; the child pins the file hash to it and says when the claim's file moved since)
 - asks: which passing claims are older than their code?
 - runs: SessionStart hook: reads `claims.md` lines with `sha=<8 hex>`, hashes the named file, prints stale claim ids.
@@ -47,10 +47,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a test removed is reported missing, not passing.
 - dies if: a seeded regression is not listed, or git stash gives the same answer cheaper.
 
-### 296 `lift.nodes`
+### 296 lift.nodes
 - bred: `lift.softgap` x `drill-gap-falsifier-queue`, symbiogenesis (softgap finds soft spots; the child writes each as a node with a test name and a refutation line)
 - asks: what exactly would show this soft spot is real?
-- runs: `nodes.py`: reads softgap output on stdin, emits `gap | test | falsifier` lines with `UNTESTED` where no test name matches, for card 283.
+- runs: nodes.py: reads softgap output on stdin, emits `gap | test | falsifier` lines with `UNTESTED` where no test name matches, for card 283.
 - costs: 0 at start; run on demand.
 - rests on: lift.softgap; brain skill drill-gap-falsifier-queue; feeds 283.
 - floor: every softgap line gives exactly one node line.

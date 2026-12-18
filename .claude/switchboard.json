@@ -343,6 +343,159 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "SessionStart:readyGHM.start",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:state_packet",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:plan_guard~2",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+      "timeout": 90,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:plan_guard",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PreToolUse:save_ladder~2",
+      "event": "PreToolUse",
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:save_ladder~2",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:save_ladder~2",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
+      "timeout": 90,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:doctorGHM.start",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:sweep_hookfiles",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:sweep_hookfiles",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sweep_hookfiles.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:savepoint_autosave.hook",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:savepoint_autosave.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:savepoint_autosave.hook",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/savepoint_autosave.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_same",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PreCompact:trim_same",
+      "event": "PreCompact",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:trim_same",
+      "event": "SessionStart",
+      "matcher": "compact|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:law_edge.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/law_edge.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }

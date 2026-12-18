@@ -55,11 +55,18 @@ def score(answer: str, codes: dict[int, int]) -> tuple[int, int, int]:
     return right, unknown, len(codes) - right - unknown
 
 
+def run_env() -> dict:
+    """The probe's calls are minutes apart at most: a 5-minute prompt cache where none is set (the default 1-hour
+    write bills input 2x; one cold haiku call 2026-12-18: $0.000573 at 1 hour, $0.000361 at 5 minutes)."""
+    return {**{k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"},
+            "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}
+
+
 def claude(folder: Path, prompt: str, model: str, *more: str) -> dict:
     done = subprocess.run([shutil.which("claude") or "claude", "-p", prompt, "--model", model, "--output-format", "json",
                            "--setting-sources", "project", *more], cwd=folder, stdin=subprocess.DEVNULL,
                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1800,
-                          env={k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"})
+                          env=run_env())
     try:
         return json.loads(done.stdout)
     except ValueError:
@@ -113,6 +120,8 @@ def selftest() -> int:
         texts = [p.read_text(encoding="utf-8") for p in sorted((folder / "data").glob("part*.txt"))]
         bad += ["not 4 files, each with one FACT line"] * (len(texts) != 4 or any(t.count("\nFACT part") != 1 for t in texts))
         bad += ["a planted file is not a real file of the repo plus one line"] * any(len(t) < 2000 for t in texts)
+        bad += ["a call's cache setting is neither the one set nor 5 minutes"] * (
+            run_env()["CLAUDE_CODE_PROMPT_CACHE_TTL"] != (os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"))
         bad += ["the same seed drew other files or codes"] * (plant(source, folder.with_name("again"), 4, 79) != codes)
     except SystemExit as refused:                                # a repo too small to draw from: say so, do not crash
         bad.append(f"the repo this copy is in cannot be drawn from: {refused}")
