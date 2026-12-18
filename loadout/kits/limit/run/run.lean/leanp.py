@@ -13,6 +13,9 @@
                                                         ONE session, one after another, as a chat would send them
     python .claude/bin/leanp.py --edit --chat           the same, typed: one line is one message; :q or Ctrl-D ends
     python .claude/bin/leanp.py --edit --more "task"    one more message to the last leanp session in this repo
+    python .claude/bin/leanp.py --edit --job bursts.txt a burst job: a message whose first line is "@ key=value ..."
+                                                        sets that burst alone (see BURST below); each burst resumes
+                                                        the last one's session, and stderr gets one line per burst
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -138,8 +141,98 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
     log = os.environ.get("LEANP_LOG")             # a ledger of lean runs' own costs (a bench reads it)
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"usd": d.get("total_cost_usd"), "turns": d.get("num_turns"), "task": task[:80]}) + "\n")
+            f.write(json.dumps({"usd": d.get("total_cost_usd"), "turns": d.get("num_turns"), "task": task[:80],
+                                "usage": {k: v for k, v in (d.get("usage") or {}).items() if k.endswith("tokens")}}) + "\n")
     return d
+
+
+BURST = {"effort": "low, medium, high or max: the burst's --effort",
+         "think": "off, on, or a number: the burst's thinking budget in tokens (MAX_THINKING_TOKENS)",
+         "tools": "bash, read or edit: the burst's tools (TOOLS)",
+         "model": "the burst's model; another model than the last burst's reads no cache (each model has its own)",
+         "cap": "the burst's output cap in tokens (CLAUDE_CODE_MAX_OUTPUT_TOKENS)"}
+
+
+def burst_head(block: str) -> tuple:
+    """A burst's own settings and its message. Settings are the first line, "@ effort=low think=off tools=read",
+    only keys in BURST; a block with no "@ " line is ({}, block): the job's own settings."""
+    first, _, rest = block.partition("\n")
+    if not first.startswith("@ "):
+        return {}, block
+    knobs = dict(kv.split("=", 1) for kv in first[2:].split() if "=" in kv)
+    bad = sorted(set(knobs) - set(BURST)) + [k for k in first[2:].split() if "=" not in k]
+    if bad:
+        raise ValueError(f"leanp: unknown burst setting {bad}; known: {sorted(BURST)}")
+    if knobs.get("tools", "bash") not in TOOLS:
+        raise ValueError(f"leanp: tools={knobs['tools']}; known: {sorted(TOOLS)}")
+    return knobs, rest.strip()
+
+
+def burst_env(knobs: dict, stack: str = "e") -> dict:
+    """The environment of one burst: base_env, the stack's, then the burst's think and cap (the burst wins)."""
+    env = {**base_env(), **STACKS[stack].get("env", {})}
+    think, cap = str(knobs.get("think", "")), knobs.get("cap")
+    if think:
+        env = {k: v for k, v in env.items() if k not in ("CLAUDE_CODE_DISABLE_THINKING", "MAX_THINKING_TOKENS")}
+        if think == "off":
+            env["CLAUDE_CODE_DISABLE_THINKING"] = "1"
+        elif think.isdigit():
+            env["MAX_THINKING_TOKENS"] = think
+        elif think != "on":
+            raise ValueError(f"leanp: think={think}; off, on or a number")
+    if cap:
+        env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(int(cap))
+    return env
+
+
+def burst_more(knobs: dict, session: str | None) -> tuple:
+    return (*(("--effort", knobs["effort"]) if knobs.get("effort") else ()), *(("--resume", session) if session else ()))
+
+
+def usage_line(n: int, knobs: dict, d: dict) -> str:
+    u = d.get("usage") or {}
+    k = lambda key: f"{(u.get(key) or 0) / 1000:.1f}k"
+    said = " ".join(f"{a}={b}" for a, b in knobs.items()) or "job settings"
+    return (f"[burst {n} {said}: ${d.get('total_cost_usd') or 0:.4f}, {d.get('num_turns')} turns, in {k('input_tokens')}"
+            f" cache-write {k('cache_creation_input_tokens')} cache-read {k('cache_read_input_tokens')}"
+            f" out {k('output_tokens')}]")
+
+
+def bursts(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
+           check: str | None = None, stack: str = "e") -> int:
+    """A job whose messages set their own burst: each is one headless call, resumed from the last one's session,
+    with its own effort, thinking, tools, model and output cap. Settings are read before any call, so a typo costs
+    nothing. One stderr line per burst with its cache reads and writes: what a rhythm costs, burst by burst."""
+    plan = [burst_head(m) for m in messages]
+    session, usd, n, code = None, 0.0, 0, 0
+    for knobs, text in plan:
+        d = once(text, repo, knobs.get("model", model), knobs.get("tools", tools), burst_more(knobs, session),
+                 burst_env(knobs, stack), stack)
+        if d is None or not d.get("session_id"):
+            sys.stderr.write(f"[leanp: burst {n + 1} gave no session; stopped]\n")
+            code = 1
+            break
+        n, session, usd = n + 1, d["session_id"], usd + (d.get("total_cost_usd") or 0)
+        sys.stderr.write(usage_line(n, knobs, d) + "\n")
+    if session:
+        try:
+            last_file(repo).write_text(session, encoding="utf-8")
+        except OSError:
+            pass
+    said = f"{n} bursts"
+    if check and session and not code:
+        c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        code = c.returncode
+        if code:
+            again, more = retry(c.stdout + c.stderr, session)
+            d2 = once(again, repo, model, tools, more, thinking_on(), stack)
+            usd += (d2 or {}).get("total_cost_usd", 0)
+            code = subprocess.run(check, shell=True, cwd=repo).returncode
+            said += f"; check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
+        else:
+            said += "; check passed"
+    sys.stderr.write(f"[leanp ${usd:.4f}, {said}]\n")
+    return code
 
 
 def stream_command(repo: Path, model: str, tools: str, stack: str) -> list:
@@ -304,6 +397,25 @@ def selftest() -> int:
         sc = stream_command(repo, "haiku", "edit", "e")
         assert sc[:5] == ["claude", "-p", "--input-format", "stream-json", "--verbose"] and "q" not in sc
         assert sc[sc.index("--output-format") + 1] == "stream-json" and "--setting-sources" in sc
+        assert burst_head("plain\nmsg") == ({}, "plain\nmsg")
+        k, t = burst_head("@ effort=low think=off tools=read cap=300\nDo it.\nNow.")
+        assert k == {"effort": "low", "think": "off", "tools": "read", "cap": "300"} and t == "Do it.\nNow."
+        for bad in ("@ speed=9\nx", "@ tools=web\nx", "@ effort\nx"):
+            try:
+                burst_head(bad)
+                raise AssertionError(bad)
+            except ValueError:
+                pass
+        os.environ["MAX_THINKING_TOKENS"] = "99"
+        assert burst_env({"think": "off"})["CLAUDE_CODE_DISABLE_THINKING"] == "1" and "MAX_THINKING_TOKENS" not in burst_env({"think": "off"})
+        assert burst_env({"think": "8000"})["MAX_THINKING_TOKENS"] == "8000"
+        assert "CLAUDE_CODE_DISABLE_THINKING" not in burst_env({"think": "on"}, "p4")       # the burst beats the stack
+        assert burst_env({})["MAX_THINKING_TOKENS"] == "99" and burst_env({"cap": "300"})["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] == "300"
+        os.environ.pop("MAX_THINKING_TOKENS")
+        assert burst_more({"effort": "low"}, "sid") == ("--effort", "low", "--resume", "sid") and burst_more({}, None) == ()
+        line = usage_line(2, {"effort": "low"}, {"total_cost_usd": 0.001, "num_turns": 1,
+                                                 "usage": {"cache_read_input_tokens": 8100, "output_tokens": 120}})
+        assert "burst 2 effort=low" in line and "cache-read 8.1k" in line and "out 0.1k" in line, line
     print("selftest ok")
     return 0
 
@@ -338,7 +450,9 @@ if __name__ == "__main__":
         else:
             sys.exit(__doc__)
     if mode == "job":
-        sys.exit(job(split_job(Path(path).read_text(encoding="utf-8")), Path.cwd(), model, tools, cost, check, stack))
+        msgs = split_job(Path(path).read_text(encoding="utf-8"))
+        runner = bursts if any(m.startswith("@ ") for m in msgs) else job
+        sys.exit(runner(msgs, Path.cwd(), model, tools, cost, check, stack))
     if mode == "chat":
         sys.exit(job([], Path.cwd(), model, tools, cost, check, stack, ask=typed))
     if len(a) != 1:
