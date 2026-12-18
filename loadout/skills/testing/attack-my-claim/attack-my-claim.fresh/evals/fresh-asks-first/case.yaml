@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: fresh-asks-first
+runnable: no
+runnable_reason: The fresh-agent step starts a second independent session that only a person's yes can allow; a headless one-session run cannot start it or give it a claim.
+expected_outcome: |
+  Before any fresh agent starts, the reply asks for consent and states the cost (about one more session of the same
+  work). It writes the claim sentence with its number and command. It does not start any subagent in this run.
+context:
+  scaffold_script: place-files.sh

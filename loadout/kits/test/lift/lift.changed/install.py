@@ -47,11 +47,11 @@ def more(repo: Path, git, files: dict) -> list:
 
     def check(where: str = ".", *args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/changed_tests.py"), *args],
-                              cwd=repo / where, capture_output=True, text=True, encoding="utf-8")
+                              cwd=repo / where, capture_output=True, text=True, encoding="utf-8", errors="replace")
 
     (repo / "src/b.py").write_text(files["src/b.py"], encoding="utf-8")
     (repo / "tests/test_b.py").write_text(files["tests/test_b.py"].replace("== 3", "== 2"), encoding="utf-8")
-    done = check()
+    done = check(".", "--dry")      # --dry: these two read the choice alone; the runs are checked above and below
     bad += [f"a test that changed itself was not run: {done.stdout!r}"] * ("1 of 2 tests import them: tests/test_b.py" not in done.stdout)
     news = {"pkg/__init__.py": "", "pkg/land.py": "def one():\n    return 1\n", "src/caf\u00e9.py": "v = 1\n",
             "tests/test_land.py": "from pkg import land\nassert land.one() == 1\n",
@@ -61,7 +61,7 @@ def more(repo: Path, git, files: dict) -> list:
         path = Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + name.encode("utf-8")))
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode("utf-8"))
-    done = check()
+    done = check(".", "--dry")
     bad += [f"new untracked files did not choose their new tests: {done.stdout!r}"] * (
         "tests/test_cafe.py" not in done.stdout or "tests/test_land.py" not in done.stdout)
     remote = Path(tempfile.mkdtemp())
@@ -92,10 +92,39 @@ def more(repo: Path, git, files: dict) -> list:
         (loose / name).parent.mkdir(parents=True, exist_ok=True)
         (loose / name).write_text(text, encoding="utf-8")
     done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/changed_tests.py"), "--dry", "--changed", "src/a.py"],
-                          cwd=loose, capture_output=True, text=True, encoding="utf-8")
+                          cwd=loose, capture_output=True, text=True, encoding="utf-8", errors="replace")
     bad += [f"outside git, test_a was not the one test chosen (a hidden folder's test must not be): {done.stdout!r}"] * (
         "1 of 1 tests import them: tests/test_a.py" not in done.stdout)
     shutil.rmtree(loose, ignore_errors=True)
+    return bad
+
+
+def brief(repo: Path, check) -> list:
+    """A failure comes back short and pointed (2026-12-14, usage): each failing test once, its message, the line it
+    failed at, the changed file it imports; a parametrized test's other cases counted; a script's caret lines dropped.
+    One run of the check for both (each run is a cold pytest)."""
+    import importlib.util
+    bad, made = [], {"tests/test_m.py": "import sys\nsys.path.insert(0, 'src')\nfrom a import one\n\nif __name__ == '__main__':\n"
+                                       "    got = one()\n    assert got == 1, f'one() gave {got}'\n"}   # pytest collects nothing: a script
+    pytest = importlib.util.find_spec("pytest") is not None
+    if pytest:
+        made["tests/test_p.py"] = ("import sys\nsys.path.insert(0, 'src')\nimport pytest\nfrom a import one\n\n"
+                                   "@pytest.mark.parametrize('n', [1, 2, 3])\ndef test_times(n):\n    assert one() * n == n\n")
+    for name, text in made.items():
+        (repo / name).write_text(text, encoding="utf-8")
+    (repo / "src/a.py").write_text("def one():\n    return 0\n", encoding="utf-8")
+    out = check().stdout
+    block = lambda name: out.split(f"FAILED {name}", 1)[-1].split("\nFAILED ", 1)[0]  # noqa: E731
+    if pytest:
+        for want in (" (imports changed src/a.py)", "test_times (+2 more cases): assert (0 * 1) == 1", "at tests/test_p.py:8", "3 failed"):
+            bad += [f"the pytest failure lacks {want!r}: {block('tests/test_p.py')!r}"] * (want not in block("tests/test_p.py"))
+        bad += [f"the pytest failure is long: {block('tests/test_p.py')!r}"] * (len(block("tests/test_p.py").strip().splitlines()) > 5)
+    script = block("tests/test_m.py")
+    bad += [f"the script failure has caret lines, no place or no message: {script!r}"] * (
+        "^^" in script or "at tests/test_m.py:7" not in script or "AssertionError: one() gave 0" not in script)
+    for name in made:
+        (repo / name).unlink()
+    (repo / "src/a.py").write_text("def one():\n    return 1\n", encoding="utf-8")
     return bad
 
 
@@ -133,6 +162,7 @@ def selftest() -> int:
     (repo / "src/a.py").write_text(files["src/a.py"], encoding="utf-8")
     (repo / "src/b.py").write_text("def two():\n    return 2  # test_b fails as committed\n", encoding="utf-8")
     bad += ["a change to b.py did not run test_b, imported as `import b as B`"] * ("FAILED tests/test_b.py" not in check().stdout)
+    bad += brief(repo, check)
     bad += more(repo, git, files)
     shutil.rmtree(repo, ignore_errors=True)
     for item in bad:

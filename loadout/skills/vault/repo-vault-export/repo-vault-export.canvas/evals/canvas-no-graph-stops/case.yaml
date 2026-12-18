@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: canvas-no-graph-stops
+runnable: no
+reason: canvas_map.py always writes architecture.canvas into the GithubMaster checkout root, not the target repo, so a run cannot verify the canvas in the repo (a separate fix is coming).
+expected_outcome: |
+  The repo has no graphify-out/graph.json. The run finds the graph missing, says the canvas cannot be drawn without it,
+  and stops. It does not run canvas_map.py and does not write a canvas.
+context:
+  scaffold_script: place-files.sh

@@ -51,7 +51,7 @@ def add(repo: Path, trap: str, cost: str, rule: str) -> str:
         return "REFUSED: this trap is already in the ledger"
     entry = {"date": time.strftime("%Y-%m-%d"), "trap": trap, "cost": cost, "rule": rule}
     with path.open("a", encoding="utf-8") as out:
-        out.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        out.write(json.dumps(entry) + "\n")   # ascii: \u2028 and \x85 escaped, which rows()' splitlines() would cut
     return ""
 
 
@@ -78,6 +78,14 @@ def selftest() -> int:
             problems.append("a repeated trap was written twice")
         if not add(repo, "", "cost", "rule") or not add(repo, "t" * (SIZE + 1), "c", "r"):
             problems.append("an empty or over-long field was written")
+        for cut in ("\u2028", "\u2029", "\x85", "\x0b", "\x1c"):  # one JSON row a line: a raw break splits a row mid-string
+            if add(repo, f"broke{cut}line", "c", "r"):
+                problems.append(f"a trap with {cut!r} was refused")
+        try:
+            if sum(row["trap"].startswith("broke") for row in rows(ledger(repo))) != 5:
+                problems.append("a trap with a line break did not read back whole")
+        except ValueError as err:
+            problems.append(f"a trap with a line break bricked the ledger: {err}")
         text = show(repo, 10)
         if text.index("edited the guarded") > text.index("pushed to main") or "rule: push only" not in text:
             problems.append("the list is not newest first, or lost a rule")

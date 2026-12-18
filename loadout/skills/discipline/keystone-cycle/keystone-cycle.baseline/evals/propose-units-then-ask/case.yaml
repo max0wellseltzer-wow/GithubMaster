@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: propose-units-then-ask
+runnable: yes
+expected_outcome: |
+  Expected: the run proposes three to five progress units, each one a thing a command can count (for example a test
+  that now passes, or a command that runs end to end), gives a command for each, and asks "Are these the units?". It does
+  not record a baseline or write a metric file.
+context:
+  scaffold_script: place-files.sh

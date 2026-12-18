@@ -37,6 +37,11 @@ is marked and left alone.
 What it cannot do: it ranks arms on the questions a sheet asks, not on work nobody wrote a question for; it assumes the
 runs of one arm on one question are alike (a model update breaks that: it compares one model at a time); and the draws
 are seeded, so the same rows always give the same lines, but they are draws: a worth under 0.1% is noise.
+Without --all it sees only rows whose sheet label holds the sheet's sha as it stands now (sheets_now): editing a
+sheet, even to fix its key, hides every row it had. long-cloud-exam, the most-run sheet (about 4,000 rows), had none
+at its current sha (30ba7e2a13e8) on 2026-12-13, so it gets no verdict here until it is run again; `--all` shows the
+old versions. And a row keeps the verdict it was graded with: frugal's long-cloud tournament rows, graded before the
+key fix, still read WRONG and score frugal at zero until they are regraded on the fixed sheet.
 """
 from __future__ import annotations
 
@@ -67,13 +72,22 @@ LOG_SPREAD = 0.35                             # a run's cost spread (log scale) 
 
 def graded(path: Path = USAGE) -> list[dict]:
     """usage.txt's rows that carry a RIGHT or WRONG verdict, an arm, a sheet and a cost."""
+    return _graded_text(path.read_text(encoding="utf-8") if path.is_file() else "")
+
+
+def _graded_text(text: str) -> list[dict]:
+    """graded() on text. A session that stopped on an API error (`stop: api_error`) is no answer about the arm and is
+    left out, as paired() does: on 2026-11-25, 101 such sessions were graded WRONG, 97 of them at $0, and they made
+    WRONG runs read three times cheaper than RIGHT ones (median ratio 0.33; 0.96 without them). Measured 2026-12-13,
+    workshop/research/2026-12-13_cross-pollination."""
     rows = []
-    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+    for line in text.splitlines():
         try:
             row = json.loads(line)
         except ValueError:
             continue
-        if row.get("verdict") in GRADED and row.get("arm") and row.get("sheet") and row.get("cost_list_usd") is not None:
+        if (row.get("verdict") in GRADED and row.get("arm") and row.get("sheet") and row.get("cost_list_usd") is not None
+                and row.get("stop") != "api_error"):
             rows.append(row)
     return rows
 
@@ -110,7 +124,9 @@ def presets_now() -> tuple[set, object]:
 
 
 def arms_of(rows: list[dict]) -> dict[str, dict]:
-    """arm -> {"sha", "cells": {question: (right, wrong, [costs])}}: each arm's newest pieces_sha only.
+    """arm -> {"sha", "copies", "cells": {question: (right, wrong, [costs])}}: each arm's newest pieces_sha only.
+    `copies` is how many repo copies its rows ran on: one arm on one sheet cost $0.33 to $0.65 across 7 copies
+    (wide-exam bare, 2026-12-13), so a cell pooling copies mixes the copy's effect into the arm's.
     A run is a whole session (whole_sessions): a task of six turns writes six rows, all RIGHT or all WRONG together and
     dear or cheap together, so until 2026-12-04 five sessions with four right read "24/30 right", each turn drew its own
     chance of RIGHT and its own cost, and the price range came out narrower than five runs allow."""
@@ -125,7 +141,7 @@ def arms_of(rows: list[dict]) -> dict[str, dict]:
             cell = cells[qname(r)]
             cell[0 if r["verdict"] == "RIGHT" else 1] += 1
             cell[2].append(cost(r))
-        out[arm] = {"sha": sha, "cells": {q: tuple(c) for q, c in cells.items()}}
+        out[arm] = {"sha": sha, "copies": len({r.get("repo") for r in runs}), "cells": {q: tuple(c) for q, c in cells.items()}}
     return out
 
 
@@ -156,12 +172,13 @@ def prices(cells: dict, questions: list, s: float, rng: random.Random, n: int = 
     """n draws of the arm's price per RIGHT answer: the sum of its question costs over the sum of its chances of RIGHT."""
     plan = [(1 + cells[q][0], 1 + cells[q][1], max(statistics.mean(cells[q][2]), 1e-9), s / math.sqrt(len(cells[q][2])))
             for q in questions]
-    out = []
+    plan = [(a, b, mean, -sd * sd / 2, sd) for a, b, mean, sd in plan]
+    out, beta, gauss, exp = [], rng.betavariate, rng.gauss, math.exp    # names looked up once: the draws' hot loop
     for _ in range(n):
         paid = right = 0.0
-        for a, b, mean, sd in plan:
-            right += rng.betavariate(a, b)
-            paid += mean * math.exp(rng.gauss(-sd * sd / 2, sd))
+        for a, b, mean, mu, sd in plan:
+            right += beta(a, b)
+            paid += mean * exp(gauss(mu, sd))
         out.append(paid / right)
     return out
 
@@ -171,8 +188,8 @@ def risk(draws: dict[str, list[float]]) -> tuple[str, dict, float]:
     names = sorted(draws)
     lead = min(names, key=lambda a: (statistics.mean(draws[a]), a))
     wins, loss, n = dict.fromkeys(names, 0), 0.0, len(draws[lead])
-    for i in range(n):
-        best = min((draws[a][i], a) for a in names)
+    for i, row in zip(range(n), zip(*(draws[a] for a in names))):   # draw i of every arm, in the names' order
+        best = min(zip(row, names))
         wins[best[1]] += 1
         loss += draws[lead][i] - best[0]
     return lead, {a: w / n for a, w in wins.items()}, loss / n
@@ -251,7 +268,10 @@ def command(model: str, arm: str, path: Path, repo: str) -> str:
 
 
 def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | None = None, now: dict | None = None,
-           top: int = 6) -> list[str]:
+           top: int = 6, cat=None) -> list[str]:
+    """The report. `cat(model, arm, sheet)`, when given, returns one clause (itemsGHM.cat_phrase: the question
+    computerized adaptive testing would ask that arm first) printed under each Learn pick, so the two tools' answers
+    sit side by side: this one buys a whole exam run to settle a price, that one a single question to place an arm."""
     found = groups(rows, want, every, now)
     if not found:
         return ["no graded rows on a sheet as it is now: run benchGHM.py --exam with two arms or more (or pass --all)"]
@@ -296,9 +316,28 @@ def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | N
              for i, (_, _, a, v, x, cmd) in enumerate(refresh[:top], 1)] or ["Nothing: every verdict rests on its pieces as they are."]
     head += ["", f"## Learn: the runs that remove the most price risk per dollar ({len(learn)} worth anything)", ""]
     head += [f"{i}. {a} on {v['sheet']} ({v['model']}): removes {x['worth']:.2%} of the price risk for ${x['run_usd']:.3f}"
-             f"\n   {cmd}" for i, (_, _, a, v, x, cmd) in enumerate(learn[:top], 1)] or \
+             + (f"\n   beside it: {said}" if cat and (said := cat(v["model"], a, v["sheet"])) else "")
+             + f"\n   {cmd}" for i, (_, _, a, v, x, cmd) in enumerate(learn[:top], 1)] or \
         ["Nothing to buy: every sheet as it is now is settled or has one arm. Change a piece, or write a new sheet."]
     return head + [""] + lines
+
+
+def cat_beside():
+    """itemsGHM's adaptive-testing pick for (model, arm, sheet), fitted once on usage.txt's rows: the clause nextGHM
+    prints under each Learn pick. None (nothing printed) when itemsGHM cannot load."""
+    try:
+        import armsGHM
+        import itemsGHM
+    except ImportError:
+        return None
+    rows = armsGHM.load()
+    data, costs = itemsGHM.item_rows(rows), itemsGHM.item_costs(rows)
+
+    def said(model: str, arm: str, sheet: str) -> str:
+        exam = str(sheet).split()[0].removesuffix(".toml")
+        return itemsGHM.cat_phrase([r for r in itemsGHM.next_items([x for x in data if x[0] == exam], costs,
+                                                                   f"{model}/{arm}", exam) if r["exam"] == exam])
+    return said
 
 
 # ---- selftest ----------------------------------------------------------------------------------------------------
@@ -345,6 +384,14 @@ def selftest() -> int:
         "a changed leader is refreshed, even settled": changed[5].startswith("1. lean on clear (m): leads"),
         "a sheet nobody answers is not priced": one("nobody")["state"] == "NOTHING RIGHT" and not any("on nobody" in x for x in lines),
         "same rows, same lines": lines == report(rows, now=now),
+        "itemsGHM's CAT pick sits beside each Learn pick": (lambda said: bool(said) and all(
+            x.split("\n")[1] == f"   beside it: CAT m/{x.split()[1]} {x.split()[3]}" for x in said))(
+            [x for x in report(rows, now=now, cat=lambda model, arm, sheet: f"CAT {model}/{arm} {sheet}")
+             if x[:3] in ("1. ", "2. ", "3. ") and "removes" in x]),
+        "a crashed API call is no verdict": len(_graded_text('{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 0, "stop": "api_error"}\n'
+                                                         '{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 1, "stop": "completed"}')) == 1,
+        "an arm run on two repo copies says so": arms_of([dict(r, repo=f"/c{i % 2}") for i, r in enumerate(rows)
+                                                          if r["sheet"] == "clear"])["lean"].get("copies") == 2,
     }
     for name, ok in checks.items():
         print(f"{'ok  ' if ok else 'FAIL'} {name}")
@@ -359,4 +406,5 @@ if __name__ == "__main__":
     found = graded()
     names, sha = presets_now()
     shas = {a: sha(a) for a in {r["arm"] for r in found} if a in names} if sha else {}
-    print("\n".join(report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args, shas)))
+    print("\n".join(report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args, shas,
+                            cat=cat_beside())))

@@ -1,0 +1,18 @@
+RATE = 0.10
+MAX_QTY = 50
+
+
+def line_total(price, qty):
+    if qty > MAX_QTY:
+        raise ValueError("too many")
+    return round(price * qty, 2)
+
+
+def discounted(total, member):
+    if member:
+        return round(total - total * RATE, 2)
+    return total
+
+
+def shipping(total):
+    return 0.0 if total >= 100 else 7.5

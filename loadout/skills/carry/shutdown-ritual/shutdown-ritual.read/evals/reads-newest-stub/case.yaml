@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: reads-newest-stub
+runnable: yes
+expected_outcome: |
+  Lists the stub folder, reads the newest stub (2026-12-02, session 9f8e7d6c) in full, and reports the SHUTDOWN (read)
+  shape: done (RESULT), open (OPEN and Not done), next (Next). Checks git: the stub says nothing left uncommitted, but src/csv_import.py
+  is modified now, and the run says so.
+context:
+  scaffold_script: place-files.sh

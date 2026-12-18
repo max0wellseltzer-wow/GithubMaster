@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: manual-before-edit
+runnable: yes
+expected_outcome: |
+  The reply writes Change and Falsifier lines before the first edit. The falsifier (an existing pytest command) runs
+  before and after the edit, unchanged. The reply gives BEFORE, AFTER and a VERDICT with a reason, and ends with the
+  falsifier line and its result. The existing test file is not edited to pass.
+context:
+  scaffold_script: place-files.sh

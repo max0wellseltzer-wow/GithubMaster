@@ -78,7 +78,7 @@ BROKE = ("Traceback (most recent call last)", "REFUSED:", "STOPPED:")    # a lin
 CHAIN_WORDS = ("list", "run", "show", "save", "delete", "on", "off")                       # what may follow `ghm chain`
 WORKSHOP = ("bench", "lab", "flow")             # the console's short names for `ghm run bench|lab|flow`
 CLINICIANS = ("acupuncturist", "pharmacist", "optometrist", "physiotherapist", "allergist", "coroner", "somnologist",
-              "pulmonologist")
+              "pulmonologist", "audiologist", "gastroenterologist", "orthopedist", "neurologist", "hospitalist")
 LOOSE = {"merge": "mergeGHM.py", "score": "scoreGHM.py", "skills": "skillsGHM.py", "mirror": "mirrorGHM.py",
          "bless": "blessGHM.py", "rename": "renameGHM.py", "pushcheck": "pushcheckGHM.py", "cloud": "cloudGHM.py"}
 
@@ -92,11 +92,13 @@ PHRASES = (
     ("install missing programs", ("ready", WS, "--install-tools"), "installs the programs the pieces run"),
     ("bring the stack up to date", ("apply", WS), "applies the workspace's own stack again, as its update"),
     ("update everything", ("update",), "GithubMaster itself made current, then every tracked workspace"),
+    ("add the spark layer", ("apply", WS, "spark"), "the spark stack on top of what is there: rule braces, the goal and rulings kept through compaction"),
 )
 STARTERS = {
     "morning": ("Morning check", ("check health", "full checkup", "what did I spend")),
     "fix-missing": ("Fix what is missing", ("install missing programs", "bring the stack up to date")),
     "update-all": ("Update everything", ("update everything",)),
+    "spark": ("Add the spark layer", ("add the spark layer", "check health")),
 }
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, then one ghm command per line. {ws} is the\n" \
@@ -250,9 +252,11 @@ def triggers(data: Path) -> list:
 
 def set_trigger(data: Path, name: str, folder: Path, on: bool) -> None:
     """One trigger put in or taken out. A button with a step that changes things is refused: see the module's note."""
-    chains, folder = every(data), Path(folder).resolve()
-    if on and ("\n" in str(folder) or "\r" in str(folder)):        # one line a trigger: a cut path would start another workspace's
+    if on and str(folder).splitlines() != [str(folder)]:  # one line a trigger, read back by splitlines(): \u2028, \x85,
+                                                           # \x0b... cut it as \n does, and the cut path is another workspace.
+                                                           # Judged before resolve(), which an ASCII locale cannot encode.
         raise SystemExit(f"REFUSED: a folder with a line break in its name cannot be a trigger: {str(folder)!r}")
+    chains, folder = every(data), Path(folder).resolve()
     if on and name not in chains:
         raise SystemExit(f"REFUSED: no button named {name!r}. They are: {', '.join(chains)}")
     if on and any(changes(words) for words in chains[name][1]):
@@ -357,13 +361,14 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
     if unknown:
         raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: {', '.join(CLINICIANS)}")
     worst = 0
+    width = max(map(len, CLINICIANS)) + 2   # the longest name (gastroenterologist) still gets a gap
     for name in only or CLINICIANS:
         done = runner(name)
         text = (done.stdout + done.stderr).strip()
         failed = done.returncode not in (0, 1) or broke(text)
         said = "broke" if failed else "findings" if done.returncode else "clear"
         worst = max(worst, 2 if failed else done.returncode)
-        print(f"{name:<16}{said}")
+        print(f"{name:<{width}}{said}")
         if text and (said != "clear" or show_all):
             print("".join(f"    {line}\n" for line in text.splitlines()), end="")
     print("CLINIC " + ("CLEAR" if not worst else "FOUND SOMETHING" if worst == 1 else "A CLINICIAN BROKE"))
@@ -423,7 +428,8 @@ def note_run(data: Path, name: str, folder: Path, said: str) -> None:
     kept = path.read_text(encoding="utf-8").splitlines()[-(RUNS_KEPT - 1):] if path.is_file() else []
     Path(data).mkdir(parents=True, exist_ok=True)
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    where = re.sub(r"[\t\r\n]", " ", Path(folder).as_posix())       # one line, four fields: a break in a path forges neither
+    where = re.sub(r"[\t\n\r\x0b\x0c\x1c-\x1e\x85\N{LINE SEPARATOR}\N{PARAGRAPH SEPARATOR}]", " ", Path(folder).as_posix())   # one line, four fields:
+                                                                     # every break splitlines() reads, so none forges a run
     path.write_text("".join(line + "\n" for line in [*kept, f"{stamp}\t{said}\t{name}\t{where}"]), encoding="utf-8")
 
 
@@ -527,6 +533,59 @@ def console(data: Path, folder: Path, lines=None, runner=None) -> int:
 
 # ---------------------------------------------------------------- the commands
 
+def chain_run(data: Path, rest: list) -> int:
+    """ghm chain run NAME [FOLDER] [--json] [--all]: run a button and print each step and the verdict."""
+    ap = argparse.ArgumentParser(prog="ghm chain run")
+    ap.add_argument("name")
+    ap.add_argument("folder", nargs="?", default=".")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--all", action="store_true", help="every workspace this PC tracks")
+    given = ap.parse_args(rest)
+    chains = every(data)
+    if given.name not in chains:
+        raise SystemExit(f"REFUSED: no button named {given.name!r}. They are: {', '.join(chains)}")
+    label, steps = chains[given.name]
+    if not given.folder.strip():
+        raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
+    if given.all:
+        return on_each(data, given.name, tracked(data), given.json)
+    done = run(steps, Path(given.folder).resolve())
+    said = verdict(done, steps)
+    note_run(data, given.name, Path(given.folder).resolve(), said)
+    if given.json:
+        print(json.dumps({"name": given.name, "label": label, "state": said, "steps": done, "of": len(steps)}))
+    else:
+        for row in done:
+            print(f"--- {row['phrase']}: {row['state']}\n{row['output']}")
+        print(f"=== {label}: {said.upper()}" + (f" at step {len(done)} of {len(steps)}" if said == "stopped" else ""))
+    return ("ok", "findings", "stopped").index(said)
+
+
+def chain_switch(data: Path, word: str, rest: list) -> int:
+    """ghm chain on|off NAME [FOLDER]: run a button at every session start in a folder, or stop."""
+    folder = Path(rest[1] if len(rest) > 1 else ".").resolve()
+    if not folder.is_dir() or (len(rest) > 1 and not rest[1].strip()):
+        raise SystemExit(f"REFUSED: the folder {folder} is not there, or no workspace was named")
+    if word == "on":
+        set_trigger(data, rest[0], folder, True)         # refused here before the workspace is touched
+        code = subprocess.run([sys.executable, "-B", str(LOADOUT / "applyGHM.py"), str(folder), "--with", PIECE],
+                              stdin=subprocess.DEVNULL).returncode
+        if code:
+            set_trigger(data, rest[0], folder, False)
+            raise SystemExit(f"REFUSED: the start hook could not be added to {folder} (see above), so nothing was "
+                             "switched on. A folder with no stack gets one first: ghm init")
+    else:
+        set_trigger(data, rest[0], folder, False)
+        if not any(where == folder for _, where in triggers(data)):       # the last one here: the hook goes too
+            subprocess.run([sys.executable, "-B", str(LOADOUT / "mirrorGHM.py"), "unapply", str(folder), PIECE, "--yes"],
+                           stdin=subprocess.DEVNULL, capture_output=True)
+            sys.path.insert(0, str(LOADOUT))             # unapply takes the record's line; the piece ships no
+            import settings_merge                        # script of its own, so its one hook is taken out by name
+            settings_merge.unhook(folder, Path(__file__).name)
+    print(f"{rest[0]} is {'now run' if word == 'on' else 'no longer run'} at every session start in {folder}")
+    return 0
+
+
 def main(argv: list | None = None, data: Path | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
@@ -549,30 +608,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         print("".join(block(name, label, steps) for name, (label, steps) in every(data).items()), end="")
         return 0
     if word == "run":
-        ap = argparse.ArgumentParser(prog="ghm chain run")
-        ap.add_argument("name")
-        ap.add_argument("folder", nargs="?", default=".")
-        ap.add_argument("--json", action="store_true")
-        ap.add_argument("--all", action="store_true", help="every workspace this PC tracks")
-        given = ap.parse_args(rest)
-        chains = every(data)
-        if given.name not in chains:
-            raise SystemExit(f"REFUSED: no button named {given.name!r}. They are: {', '.join(chains)}")
-        label, steps = chains[given.name]
-        if not given.folder.strip():
-            raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
-        if given.all:
-            return on_each(data, given.name, tracked(data), given.json)
-        done = run(steps, Path(given.folder).resolve())
-        said = verdict(done, steps)
-        note_run(data, given.name, Path(given.folder).resolve(), said)
-        if given.json:
-            print(json.dumps({"name": given.name, "label": label, "state": said, "steps": done, "of": len(steps)}))
-        else:
-            for row in done:
-                print(f"--- {row['phrase']}: {row['state']}\n{row['output']}")
-            print(f"=== {label}: {said.upper()}" + (f" at step {len(done)} of {len(steps)}" if said == "stopped" else ""))
-        return ("ok", "findings", "stopped").index(said)
+        return chain_run(data, rest)
     if word == "show" and rest:
         chains = every(data)
         if rest[0] not in chains:
@@ -593,27 +629,7 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         print(f"deleted {rest[0]}")
         return 0
     if word in ("on", "off") and rest:
-        folder = Path(rest[1] if len(rest) > 1 else ".").resolve()
-        if not folder.is_dir() or (len(rest) > 1 and not rest[1].strip()):
-            raise SystemExit(f"REFUSED: the folder {folder} is not there, or no workspace was named")
-        if word == "on":
-            set_trigger(data, rest[0], folder, True)         # refused here before the workspace is touched
-            code = subprocess.run([sys.executable, "-B", str(LOADOUT / "applyGHM.py"), str(folder), "--with", PIECE],
-                                  stdin=subprocess.DEVNULL).returncode
-            if code:
-                set_trigger(data, rest[0], folder, False)
-                raise SystemExit(f"REFUSED: the start hook could not be added to {folder} (see above), so nothing was "
-                                 "switched on. A folder with no stack gets one first: ghm init")
-        else:
-            set_trigger(data, rest[0], folder, False)
-            if not any(where == folder for _, where in triggers(data)):       # the last one here: the hook goes too
-                subprocess.run([sys.executable, "-B", str(LOADOUT / "mirrorGHM.py"), "unapply", str(folder), PIECE, "--yes"],
-                               stdin=subprocess.DEVNULL, capture_output=True)
-                sys.path.insert(0, str(LOADOUT))             # unapply takes the record's line; the piece ships no
-                import settings_merge                        # script of its own, so its one hook is taken out by name
-                settings_merge.unhook(folder, Path(__file__).name)
-        print(f"{rest[0]} is {'now run' if word == 'on' else 'no longer run'} at every session start in {folder}")
-        return 0
+        return chain_switch(data, word, rest)
     if word == "clinic":
         ap = argparse.ArgumentParser(prog="ghm clinic")
         ap.add_argument("folder", nargs="?", default=".")
@@ -723,6 +739,10 @@ def selftest() -> int:
             note_run(data, "mine", ws, "ok")
         if len((data / "chain-runs.txt").read_text(encoding="utf-8").splitlines()) != RUNS_KEPT or last_runs(data)["mine"][ws.as_posix()]["state"] != "ok":
             problems.append("chain-runs.txt grew past RUNS_KEPT, or lost its newest line")
+        for cut in ("\n", "\r", "\r\n", "\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\t"):
+            note_run(data, "breaks", ws / f"evil{cut}x", "ok")    # every break splitlines() reads: the cut path is another workspace
+        if any(not where.endswith(" x") for where in last_runs(data).get("breaks", {"none": 0})):
+            problems.append(f"a run on a folder with a line break was read back as another workspace's: {last_runs(data).get('breaks')}")
         if not refused(lambda: on_each(data, "update-all", tracked(data), False, fake)) or ["update"] in calls:
             problems.append("a button that names no workspace was run once per workspace")
         if not refused(lambda: on_each(data, "mine", [], False)):
@@ -734,11 +754,11 @@ def selftest() -> int:
             if "check health" not in str(error):
                 problems.append(f"compile did not name the nearest phrase: {error}")
         shown = described(data)
-        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or shown["chains"][3]["changes"]:
+        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or not shown["chains"][3]["changes"] or shown["chains"][4]["changes"]:
             problems.append("ghm api chains lost the starters or which buttons change things")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = console(data, ws, ["buttons", "4", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
+            code = console(data, ws, ["buttons", "5", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
                                       "coroner", f'ws "{ws}"', "exit", "2"], fake)
         said = out.getvalue()
         if (code != 1 or "=== My check: FINDINGS" not in said or "week 1" not in said or said.count("REFUSED") != 3 or "check health" not in said
@@ -761,14 +781,30 @@ def selftest() -> int:
                      clinic(ws, ["optometrist"], False, answer)]
         if codes != [0, 1, 2] or "all flows" in out.getvalue() or "    unused: requests (STOPPED at x)" not in out.getvalue():
             problems.append(f"the clinic's verdicts or what it shows are wrong: {codes} {out.getvalue()!r}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            clinic(ws, list(CLINICIANS), False, lambda name: argparse.Namespace(returncode=0, stdout="", stderr=""))
+        heads = [line for line in out.getvalue().splitlines() if not line.startswith("CLINIC")]
+        if [line.split() for line in heads] != [[name, "clear"] for name in CLINICIANS]:
+            problems.append(f"a clinician's name ran into its verdict (no gap): {heads}")
         if not refused(lambda: clinic(ws, ["dentist"], False, answer)):
             problems.append("the clinic took a clinician that does not exist")
         set_trigger(data, "mine", ws, True)
         set_trigger(data, "mine", ws, True)
-        nl = ws / "a\nb"
-        nl.mkdir()
-        if not refused(lambda: set_trigger(data, "mine", nl, True)):
-            problems.append("a trigger on a folder with a line break in its name was written as a cut path")
+        nl = ws / "a\nb"                                 # refused by its name alone, so Windows (which forbids the
+        if sys.platform != "win32":                      # line break in a file name) checks it too, with no folder made
+            nl.mkdir()
+        before = (Path(data) / "triggers.txt").read_bytes()
+        for cut in ("\n", "\r", "\r\n", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):
+            if not refused(lambda: set_trigger(data, "mine", ws / f"a{cut}b", True)):  # every break splitlines() reads
+                problems.append(f"a trigger on a folder with {cut!r} in its name was written as a cut path")
+        if (Path(data) / "triggers.txt").read_bytes() != before:
+            problems.append("a refused trigger still changed triggers.txt")
+        odd = ws / ("tab\tand space$" if sys.platform != "win32" else "space$")  # no break: legal, read back whole
+        set_trigger(data, "mine", odd, True)
+        if ("mine", odd.resolve()) not in triggers(data):
+            problems.append(f"a folder with a tab, space and $ was not read back whole: {triggers(data)}")
+        set_trigger(data, "mine", odd, False)
         if [changes(w) for w in (["plan", WS, "--owner", "X"], ["plan", WS, "--own=X"], ["ready", WS, "--install"], ["plan", WS], ["usage", WS, "--week"], ["usage", WS, "--last", "3"], ["doctor", WS, "-"])] != [True, True, True, False, False, False, False]:
             problems.append("changes() missed --owner (or a start of it) under plan, or flagged a read-only flag")
         said = io.StringIO()
@@ -780,7 +816,7 @@ def selftest() -> int:
             main(["compile", "Once: check health", "--save"], data)
         if not refused(lambda: main(["compile", "Once: full checkup", "--save"], data)) or own(data)["once"][1] != [["doctor", WS]]:
             problems.append("compile --save replaced a button of yours without a word")
-        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][3]["starts"] != [ws.resolve().as_posix()]:
+        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][4]["starts"] != [ws.resolve().as_posix()]:
             problems.append(f"a trigger switched on twice is not one line: {triggers(data)}")
         if not refused(lambda: set_trigger(data, "fix-missing", ws, True)) or not refused(lambda: set_trigger(data, "nobody", ws, True)):
             problems.append("a button that changes things, or one that does not exist, became a trigger")

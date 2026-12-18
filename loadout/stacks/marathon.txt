@@ -1,0 +1,11 @@
+# For one very long session, to stack on any other stack: caveman's rules kept through every compaction and only
+# reminded once the session is long, a savepoint asked for after 8 turns of uncommitted work, the compaction summary written as an indra memory, longrun's rules forced at every start
+# (about 6,000 bytes), and the goal-drift harness as a skill (listed by name, loaded when used). The long-session variants of pieces
+# other stacks hold (quiet's caveman.gate, reins' breath.ladder): pick one stack of each
+# pair. Not measured as a stack.
+kits/shrink/caveman/caveman.core
+kits/shrink/caveman/caveman.later
+kits/limit/breath/breath.commit
+kits/remember/compact/compact.indra
+kits/limit/skills/skills.forced --skill longrun
+kits/limit/skills/skills.harness --harness workshop/vaults/rules/harness-goal-drift-detector.md --skill

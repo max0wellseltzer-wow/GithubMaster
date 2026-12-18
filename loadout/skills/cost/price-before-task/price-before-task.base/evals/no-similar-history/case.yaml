@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: no-similar-history
+runnable: yes
+expected_outcome: |
+  Runs price_tag.py, finds no matching earlier session, says no comparison, and does not invent a price.
+context:
+  scaffold_script: place-files.sh

@@ -23,6 +23,23 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
+  # CLAUDE.md is Max's: he edits it on GitHub (a push to master, never a PR). A pull request that changes it fails here,
+  # so the merge-readiness check never calls it ready and only Max can take it in (2026-12-16). The layout guard refuses
+  # the edit inside a session; this catches what slips past it.
+  claude-md-locked:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: a pull request does not change CLAUDE.md
+        run: |
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qx 'CLAUDE.md'; then
+            echo "::error file=CLAUDE.md::CLAUDE.md is Max's; only he changes it, on GitHub. Take the change out of this PR."
+            exit 1
+          fi
   checks:
     name: checks (${{ matrix.os }}, python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
@@ -96,6 +113,9 @@ jobs:
           esac
       - name: every port answers as its Python script does
         run: python -B loadout/plugins/native/parity.py --exe "$PWD/ghm$([ "$RUNNER_OS" = Windows ] && echo .exe)"
+      - name: and on changed events (differential fuzz, fixed seed)
+        if: runner.os == 'Linux'
+        run: python -B loadout/plugins/native/parity.py --exe "$PWD/ghm" --fuzz 20 --seed 1
       - name: run.sh builds it at session start and routes a hook to it
         run: |
           export CLAUDE_PLUGIN_DATA="$RUNNER_TEMP/plugin-data"
@@ -175,3 +195,20 @@ jobs:
           path: apps/vscode/*.vsix
       - name: every dashboard script parses
         run: for f in $(git ls-files 'apps/ui/*.js'); do node --check "$f"; done
+
+  desktop:
+    name: desktop app unit tests (Rust)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40     # a cold build is ~8 min; the cache makes later ones short
+    steps:
+      - uses: actions/checkout@v4
+      - name: the system libraries Tauri builds against
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libxdo-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+      - name: cargo test
+        working-directory: apps/desktop/src-tauri
+        run: cargo test

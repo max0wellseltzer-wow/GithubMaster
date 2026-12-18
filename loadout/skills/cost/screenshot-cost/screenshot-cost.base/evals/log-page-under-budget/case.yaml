@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: log-page-under-budget
+runnable: yes
+expected_outcome: |
+  Runs image_cost.py at 2400x1600 with budget 1200, reports the largest same-shape picture as 1176x784 px at 1179
+       tokens, and notes the 2400x1600 size is read downscaled to 1568x1045 when rendered at full size.
+context:
+  scaffold_script: place-files.sh

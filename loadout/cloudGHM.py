@@ -33,9 +33,10 @@ failing setup script stops the session from starting at all.
      rule takes a tool's definition out of every request; never written to a tracked file
   8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
-  9. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
+  9. everywhereGHM on: the user-level hook, so a session in any folder gets the default preset (as on a PC)
+ 10. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
      only this step grows with the repos, and a setup stopped at its time limit loses the step it is in and all after
- 10. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
+ 11. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
      the step a cut would land in. doctorGHM --start reads it in
      every cloud session: a missing receipt (the setup never ran this file), a preset other than preset.txt's, or
      a failed step is told to the owner at the start, not left in a setup log nobody reads
@@ -90,14 +91,11 @@ def preset_of(repo: Path) -> tuple[str, str]:
 
 
 def add_excludes(repo: Path) -> list[str]:
-    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once. Returns what was added."""
-    exclude = repo / ".git" / "info" / "exclude"
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    new = [line for line in EXCLUDE if line not in have]
-    if new:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        exclude.write_text("\n".join(have + new) + "\n", encoding="utf-8")
-    return new
+    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once (appended: the owner's lines are
+    never rewritten). Returns what was added."""
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.append_lines(repo / ".git" / "info" / "exclude", list(EXCLUDE))
 
 
 def steps(folder: Path) -> list[tuple[str, object]]:
@@ -127,6 +125,9 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
             for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
+    # Every session, any folder, not only GithubMaster's (Max, 2026-12-12: "every session opened with claude"): the
+    # user-level hook that gives a folder with no preset the default at its start, as on a PC.
+    out.append(("everywhere hook: every folder gets the default preset", [py, "-B", str(LOADOUT / "presets" / "everywhereGHM.py"), "on"]))
     # Last, because it is the only step whose time grows with the repos: on 2026-12-03 brain's graph (25,000 files)
     # outlasted the setup's time limit, and the steps then after it (GithubMaster's server, the twins, the receipt) never ran.
     out.append((f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"]))
@@ -172,13 +173,22 @@ def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float, w
     `why` keeps each failed step's last error line: until 2026-12-03 only the name was kept, and a failure that
     did not come back when re-run by hand could not be traced.
     `cut` is the step about to run: run() writes it before each step, so a setup stopped from outside (its time
-    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran."""
+    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran.
+    `head` is the commit the setup read preset.txt at. A cloud container can run its setup on a cached clone and
+    move to the branch's newest commit after it (2026-12-13: 128 commits back, preset.txt said frugal then and
+    spark-long by the session's start), so the doctor needs it to say why the presets differ."""
     import json
     folder = repo / ".git"
     folder = folder if folder.is_dir() else repo
     path = folder / RECEIPT
+    try:
+        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        head = ""
     path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "why": why or {}, "at": now}
-                               | ({"cut": cut} if cut else {}), indent=1) + "\n", encoding="utf-8")
+                               | ({"head": head} if head else {}) | ({"cut": cut} if cut else {}), indent=1) + "\n",
+                    encoding="utf-8")
     return path
 
 
@@ -260,6 +270,7 @@ def selftest() -> int:
         bad += ["the cloud cut wrote no rule for the cloud host's tools"] * (not any(r.startswith("mcp__claude-code-remote__") for r in deny))
         bad += ["the cloud cut denies a tool the host's own rules call"] * any(r.endswith(("__add_repo", "__read_documentation",
                 "__subscribe_pr_activity", "__get_session", "__send_later")) for r in deny)
+        bad += ["the first cloud cut said it added no rules"] * (first in ("0 rules added",) or not first.endswith(" rules added"))
         bad += ["a second cloud cut added rules again"] * (again != "0 rules added" or len(deny) != len(set(deny)))
         bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
         bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()

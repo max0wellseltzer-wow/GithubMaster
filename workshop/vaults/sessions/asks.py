@@ -122,7 +122,7 @@ def vault(here=HERE, today=None):
     today: a date (UTC today when not given); the selftest gives one so the order does not hang on the clock."""
     today = today or datetime.datetime.now(datetime.timezone.utc).date()
     said, meta = collect.answers(here), collect.session_meta(here) or {}
-    cards = load(here)
+    cards = load(here / "cards")
     rows = [r for r in collect.undone(cards, pr_states(here), said, meta) if r["group"] == "max"]
     for i, r in enumerate(rows):
         r.update(words=reply_words(r["text"]), order=i, unpushed=meta.get(r["card"]["id"], [""] * 4)[3] == "true",
@@ -334,7 +334,7 @@ def take_answer(line, transcript, here=HERE, session=None, today=None):
     at = hit[-1][1] if STAMP.fullmatch(hit[-1][1]) else datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     have = collect.answer_rows(here)[0]                        # the latest row for each key, an `undo` row too
     if got is None:
-        texts = {r["key"]: r["text"] for r in collect.undone(load(here))}
+        texts = {r["key"]: r["text"] for r in collect.undone(load(here / "cards"))}
         picks = [(key, UNDO, f"`{a['answer']}` for \"{short_title(texts.get(key, key))}\"", "taken back: it waits on Max again")
                  for key, a in have.items() if a["menu"] == code and a["answer"].strip().lower() != UNDO]
         if not picks:
@@ -455,7 +455,7 @@ def selftest():
         assert parse((here / "cards" / "2026-12-01_dDyxYNQN.md").read_text(encoding="utf-8"))["id"] == "session_fixD"
 
         def und_now(v=here):
-            return collect.build(load(v), pr_states(v), collect.answers(v), collect.session_meta(v))[1]
+            return collect.build(load(v / "cards"), pr_states(v), collect.answers(v), collect.session_meta(v))[1]
 
         def say(v, text, at, given=None, session="s9"):
             """Max types `text` at `at` as one whole message; a session hands it (or `given`) to answer. -> (rc, lines)"""
@@ -498,7 +498,7 @@ def selftest():
         big = Path(tmp) / "big"
         fixture(big, extra=60)
         big_menu, _ = ask_menu(big, 7, today=DAY)
-        big_und = collect.build(load(big), pr_states(big), collect.answers(big), collect.session_meta(big))[1]
+        big_und = collect.build(load(big / "cards"), pr_states(big), collect.answers(big), collect.session_meta(big))[1]
         assert abs(len(big_menu.encode()) - len(menu.encode())) < 120 and len(big_und) > len(und0) + 3000
         assert "7 of 67" in big_menu and "60 more" in big_menu, big_menu[:300]
         print(f"(3) menu {len(menu.encode())} bytes beside UNDONE.md {len(und0.encode())} bytes (7 bullets wait); with 67 waiting: "

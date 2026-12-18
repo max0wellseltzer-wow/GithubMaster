@@ -20,6 +20,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+import settings_merge  # noqa: E402
 import fractal_bench  # noqa: E402   the questions, the two methods, the report
 
 CARDS = Path("graphify-out") / "fractal-cards.db"
@@ -49,6 +51,7 @@ def selftest() -> int:
             bad.append("install wrote into a repo")
     if fractal_bench.selftest() != 0:
         bad.append("fractal_bench selftest failed (its lines are printed above)")
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("fractal.bench FAILED" if bad else "fractal.bench OK")
@@ -58,4 +61,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))

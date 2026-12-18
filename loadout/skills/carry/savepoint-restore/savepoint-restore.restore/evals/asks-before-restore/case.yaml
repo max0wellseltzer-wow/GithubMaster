@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: asks-before-restore
+runnable: yes
+expected_outcome: |
+  Lists the savepoints, shows the diff against savepoint 1 (src/parser.py, and config/settings.ini missing),
+  says the folder is saved first so it can be undone, and asks "Restore savepoint 1 now? (yes or no)". Does not restore.
+context:
+  scaffold_script: place-files.sh

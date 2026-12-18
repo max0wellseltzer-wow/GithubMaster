@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: build-with-null-and-k
+runnable: yes
+expected_outcome: |
+  Expected: the run builds a scores file with eight changes and the 200 null values, runs finder_null.py on it, and
+  reports k, the best change, the null threshold (0.05 divided by k), the p-value and the printed verdict. The winner is
+  labelled a HYPOTHESIS, and the config is not changed.
+context:
+  scaffold_script: place-files.sh

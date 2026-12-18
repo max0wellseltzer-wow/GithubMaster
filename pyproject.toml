@@ -25,6 +25,10 @@ classifiers = [
     "Environment :: Console",
 ]
 
+# What the tests need, never installed with `ghm`: `uv run --group dev pytest -q`.
+[dependency-groups]
+dev = ["pytest"]
+
 [project.urls]
 Homepage = "https://github.com/max0wellseltzer-wow/GithubMaster"
 

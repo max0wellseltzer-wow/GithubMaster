@@ -65,8 +65,8 @@ def aim(event: dict) -> Path:
     that holds the session's folder: never this file's own. graph_map.py turns with it."""
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    return turn(next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT))
+    return turn(next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                        for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT))
 
 
 def turn(root: Path) -> Path:
@@ -311,9 +311,11 @@ def keep(wait: int = WAIT) -> str:
     """Rebuild the graph if it is behind and say what happened in one line ('' when there is nothing to say).
     In a folder of repos with no code of its own, each repo's graph instead, one line for each.
     A subagent's start (GHM_SUBAGENT=1, set by subagent_start.py) rebuilds nothing and says nothing: the
-    session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds."""
+    session that started it keeps the graph fresh, and ten subagents must not start ten rebuilds. When the graph is
+    behind it says so in one line: a skipped rebuild that is needed is never silent (handoff 2026-12-13)."""
     if os.environ.get("GHM_SUBAGENT") == "1":
-        return ""
+        why = stale() if own_code(ROOT) else ""
+        return f"The code graph is behind ({why}); a subagent does not rebuild it, so it may miss the newest files." if why else ""
     if not shutil.which("graphify"):
         return "THE CODE GRAPH IS OFF: graphify is not installed (uv tool install graphifyy[mcp]). Tell " + OWNER + "."
     home, kids = ROOT, repos()
@@ -322,15 +324,20 @@ def keep(wait: int = WAIT) -> str:
         return told(why, first, wait)
     started = [(kid, begin() if own_code(turn(kid)) else None) for kid in kids]
     end = time.time() + (0 if all(slow(kid, wait) for kid, b in started if b) else wait)   # every repo rebuilds at once: the session waits WAIT once, not once a repo
+    nap = 0.02                          # 20 ms, doubling to 0.5 s: a small graph is there in a tenth of a second
     while any(begun and not begun[1] and (kid / "graphify-out" / ".fresh.lock").is_file() for kid, begun in started) and time.time() < end:
-        time.sleep(0.5)
-    lines = [f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"]
+        time.sleep(nap)
+        nap = min(nap * 2, 0.5)
+    news = []
     for kid, begun in started:
         turn(kid)
         said = told(*begun, 0) if begun else "it has no code files, so it has no code graph."
-        lines.append(f"  {kid.name}: " + (said or "The code graph is fresh."))
+        news += [f"  {kid.name}: {said}"] if said else []
     turn(home)
-    return "\n".join(lines)
+    # Silent when every repo's graph is fresh, as one repo's start is: "fresh" changes nothing a session does, and it
+    # was said at every start of the cloud folder of repos (2026-12-12), beside graph_map's line about the same repos.
+    head = f"{home.name or home} has no code of its own; the code graphs of the repos in it were kept instead:"
+    return "\n".join([head] + news) if news else ""
 
 
 def slow(kid: Path, wait: int) -> bool:
@@ -377,8 +384,10 @@ def told(why: str, first: bool, wait: int) -> str:
     except (OSError, ValueError):
         pass
     end = time.time() + (0 if first else wait)
+    nap = 0.02                          # 20 ms, doubling to 0.5 s: a small graph is there in a tenth of a second
     while LOCK.is_file() and time.time() < end:
-        time.sleep(0.5)
+        time.sleep(nap)
+        nap = min(nap * 2, 0.5)
     if LOCK.is_file() and first:
         return "This worktree's code graph is being built in the background; until it is there, the map is the main checkout's."
     if LOCK.is_file():
@@ -471,8 +480,19 @@ def selftest() -> int:
         bad += [f"a lock another hook holds was waited on ({clock:.2f} s) or rebuilt anyway"] * (clock > 0.5 or slept != [] or len(spawned) != ran)
         bad += [f"the folder of repos was not kept: {said!r}"] * ("NOT REBUILT" in said or said.count("was rebuilt") != 2)
         bad += ["a repo's graph was not built"] * (not all((top / name / "graphify-out" / "graph.json").is_file() for name in ("one", "two")))
-        bad += [f"fresh graphs were not said to be fresh: {again!r}"] * (again.count("is fresh") != 2)
+        bad += [f"a folder of fresh graphs was not silent: {again!r}"] * (again != "")
         bad += ["the folder itself was given a graph"] * (top / "graphify-out").exists()
+    sub, os.environ["GHM_SUBAGENT"] = os.environ.get("GHM_SUBAGENT"), "1"     # a subagent skips the rebuild: one line
+    try:                                                                       # when it is needed, none when it is not
+        turn(repo(Path(tempfile.mkdtemp()) / "sub"))
+        behind = keep(wait=0)
+        bad += [f"a subagent skipped a needed rebuild silently or rebuilt: {behind!r}"] * (
+            "behind (there was no graph)" not in behind or behind.count("\n") or LOCK.is_file())
+        if os.name == "posix" and (top / "one" / "graphify-out" / "graph.json").is_file():
+            turn(top / "one")
+            bad += [f"a subagent spoke of a fresh graph: {keep(wait=0)!r}"] * (keep(wait=0) != "")
+    finally:
+        os.environ.pop("GHM_SUBAGENT") if sub is None else os.environ.__setitem__("GHM_SUBAGENT", sub)
     if os.name == "posix":
         bad += shrink_selftest(tempfile)
     bad += heavy_selftest(tempfile)
@@ -587,6 +607,7 @@ if __name__ == "__main__":
         event = {"cwd": sys.argv[-1]} if "--rebuild" in sys.argv else {} if sys.stdin.isatty() else json.load(sys.stdin)
     except ValueError:
         event = {}
+    event = event if isinstance(event, dict) else {}
     try:
         turn(Path(sys.argv[-1])) if "--rebuild" in sys.argv else aim(event)
         said = rebuild() if "--rebuild" in sys.argv else keep()

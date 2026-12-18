@@ -1,0 +1,4 @@
+from src.logger import log
+
+def nightly():
+    log.warning('nightly start')

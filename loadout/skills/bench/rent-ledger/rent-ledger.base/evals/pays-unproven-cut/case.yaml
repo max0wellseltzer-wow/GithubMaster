@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: pays-unproven-cut
+runnable: yes
+expected_outcome: |
+  seed PAYS (RECEIPT, absence +9.4%). deny UNPROVEN (too few runs). trim is a cut proposal (no receipt, absence costs nothing), and the reply says it is proposed only, not done.
+context:
+  scaffold_script: place-files.sh

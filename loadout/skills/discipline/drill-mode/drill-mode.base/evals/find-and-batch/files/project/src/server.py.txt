@@ -1,0 +1,5 @@
+from src.config import load
+
+def boot(env):
+    cfg = load(env)
+    return cfg['timeout'] * 2

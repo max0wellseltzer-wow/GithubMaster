@@ -15,8 +15,9 @@ import sys
 
 FORM = """Write this summary as an indra memory, in sutra (terse English, every fact kept):
 L0: one line: what this session is doing and where it stands now.
-L1: one line a live decision or rule, tagged [id]: `[id] value; was OLD because WHY`. Every decision keeps its
-reason. Current value of everything still in play: each task asked, done or open, and what is left of it.
+L1: one line a live decision or rule, tagged [id]: `[id] value; was OLD, before that OLDER because WHY`: every
+earlier value, oldest last, never only the last one; carry an earlier summary's chains whole. Every decision keeps
+its reason. Current value of everything still in play: each task asked, done or open, and what is left of it.
 L2: details by pointer, not copied: `[id] path:line` or the command that shows it. Code, paths, numbers and
 the owner's words verbatim. End L1 with `index:` naming the L2 ids.
 Drop: what was tried and dropped with no decision, tool output that can be run again, greetings, recaps."""
@@ -24,6 +25,9 @@ Drop: what was tried and dropped with no decision, tool output that can be run a
 
 def selftest() -> int:
     bad = [f"the form does not name {layer}" for layer in ("L0:", "L1:", "L2:", "index:") if layer not in FORM]
+    # the hard compaction exam (2026-12-04): with `was OLD` alone, a value corrected twice lost its first value, and
+    # after 3 compactions both older ones (cx-keep missed late-budget-first and late-budget-middle in every run)
+    bad += ["the form does not keep every earlier value"] * ("every\nearlier value" not in FORM and "every earlier value" not in FORM)
     bad += ["the form is over 900 bytes: it is read at every compaction"] * (len(FORM.encode()) > 900)
     for line in bad:
         print("  " + line)

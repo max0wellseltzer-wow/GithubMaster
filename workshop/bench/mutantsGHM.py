@@ -19,6 +19,10 @@ byte-identical):
     cond     an if / elif / while / ternary test forced to True, and to False
     stmt     a simple statement (assign, augmented, annotated with a value, expression, return, assert, raise)
              replaced by `pass`
+Two more kinds, for guards only (guard_sites; vaccineGHM.py --immune plants them and judges by its payloads, not by
+a selftest; --all never plants them):
+    regex    a pattern narrowed by one top-level alternative dropped, or widened to "" (matches everything)
+    refuse   exit(2) made exit(0), a "deny" / "ask" / "block" literal made "allow"
 Not planted: docstrings and bare string statements, the `if __name__ == "__main__"` block, any function named
 selftest (in any file), annotations, and f-strings. A mutant that does not compile is dropped and another drawn.
 
@@ -26,7 +30,10 @@ Runs: each piece's selftest files (every .py with `def selftest(`) are run as `p
 copy. A mutant is CAUGHT when any of them exits non-zero (a timeout counts as caught and is counted apart). The
 copy holds the piece, `loadout/settings_merge.py` and the pieces the piece names by string (found with
 settings_merge.find_piece). Nothing in the repo is written. A piece whose selftest fails before any mutant is
-planted is reported as BASELINE FAILS, with no score. A selftest over 60 seconds is SKIPPED.
+planted is reported as BASELINE FAILS, with no score. A selftest over 60 seconds is SKIPPED. Then the CANARY: a
+comment added to every file of the piece, nothing else. A selftest that fails on it checks bytes (a hash, a copy
+compared) or is flaky, so its catches say nothing: CANARY FAILS, no score (2026-12-14: a hash-only selftest scored
+8 of 8 before). Each share is printed with its 95% Wilson interval: 2 caught of 3 is 21%-94%.
 
 Why: three reviews of new pieces found bugs by reading that their selftests missed (ticket 19, "Corrections").
 A selftest that passes proves nothing until a planted bug makes it fail. Standard library only, and
@@ -45,6 +52,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import random
@@ -55,7 +63,6 @@ import sys
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -72,6 +79,7 @@ JOIN = re.compile(r"\b(?:and|or)\b")
 NOT = re.compile(r"not[ \t]*")
 SIMPLE = (ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Expr, ast.Return, ast.Assert, ast.Raise)
 KINDS = ("cmp", "not", "num", "andor", "retnone", "cond", "stmt")
+CANARY = "# mutantsGHM canary: a comment, no behaviour\n"
 
 
 def is_main_guard(node: ast.If) -> bool:
@@ -188,6 +196,68 @@ def sites_of(text: str) -> list[tuple[int, int, str, str]]:
     return sorted(set(walker.found))
 
 
+RE_CALLS = {"compile", "search", "match", "fullmatch", "findall", "finditer", "sub", "subn", "split"}
+RE_SHAPE = re.compile(r"\\[bsdwSDWB]|\(\?|\[\^?[^\]]+\]|[^\\]\|")
+
+
+def top_alternatives(pattern: str) -> list[str]:
+    """A regex cut at its top-level `|` (not inside (), [] or after a backslash)."""
+    parts, depth, klass, i, start = [], 0, False, 0, 0
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            i += 2
+            continue
+        if klass:
+            klass = c != "]"
+        elif c == "[":
+            klass = True
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+        elif c == "|" and depth == 0:
+            parts.append(pattern[start:i])
+            start = i + 1
+        i += 1
+    return parts + [pattern[start:]]
+
+
+def guard_sites(text: str, most: int = 6) -> list[tuple[int, int, str, str]]:
+    """The mutants a guard's refusal hangs on, beside sites_of's (used by vaccineGHM --immune; not in KINDS, so --all
+    is unchanged). `regex`: a pattern (a str literal given to re.* or shaped like one, and compiling) narrowed by one
+    top-level alternative dropped (up to `most` a pattern), and widened to "" (matches everything). `refuse`: an
+    exit(2) made exit(0), and a "deny", "ask" or "block" literal made "allow". selftest() bodies and docstrings skipped."""
+    tree, walker = ast.parse(text), Sites(text)
+    skip = [(walker.at(n.lineno, n.col_offset), walker.at(n.end_lineno, n.end_col_offset)) for n in ast.walk(tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "selftest"]
+    docs = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+    given = {id(n.args[0]) for n in ast.walk(tree) if isinstance(n, ast.Call) and n.args and isinstance(n.func, ast.Attribute)
+             and n.func.attr in RE_CALLS and isinstance(n.func.value, ast.Name) and n.func.value.id == "re"}
+    fstr = {id(v) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for v in n.values}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute)) and len(n.args) == 1 \
+                and (getattr(n.func, "id", None) or getattr(n.func, "attr", None)) == "exit" \
+                and isinstance(n.args[0], ast.Constant) and n.args[0].value == 2:
+            walker.span(n.args[0], "refuse", "0")
+        if not isinstance(n, ast.Constant) or not isinstance(n.value, str) or id(n) in docs or id(n) in fstr:
+            continue
+        if n.value in ("deny", "ask", "block"):
+            walker.span(n, "refuse", '"allow"')
+            continue
+        if id(n) not in given and not RE_SHAPE.search(n.value):
+            continue
+        try:
+            re.compile(n.value)
+        except (re.error, RecursionError):
+            continue
+        alts = top_alternatives(n.value)
+        for k in range(min(len(alts), most) if len(alts) > 1 else 0):
+            walker.span(n, "regex", repr("|".join(alts[:k] + alts[k + 1:])))
+        walker.span(n, "regex", '""')
+    return sorted({s for s in walker.found if not any(a <= s[0] < b for a, b in skip)})
+
+
 def unit_of(path: Path) -> Path:
     """The unit a file belongs to: a top-level tool is its own unit; any other file, its folder (the piece)."""
     return path if path.parent == LOADOUT else path.parent
@@ -270,6 +340,16 @@ def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> 
         if status != "pass":
             return {**result, "status": "baseline fails in the copy: " + why}
         texts = {copy_of[p]: p.read_text(encoding="utf-8", errors="strict") for p in own}
+        # The canary: a comment added to every file of the piece, nothing else. A selftest that fails on it checks the
+        # piece's bytes (a hash, a copy compared) or is flaky, so every mutant it "catches" says nothing.
+        for path, text in texts.items():
+            path.write_text(text + ("" if text.endswith("\n") else "\n") + CANARY, encoding="utf-8", newline="")
+        verdict, _, why = run_selftest(defs, timeout=min(CUT, max(10.0, 4 * secs + 2)))
+        for path, text in texts.items():
+            path.write_text(text, encoding="utf-8", newline="")
+        if verdict != "pass":
+            return {**result, "status": f"canary fails: the selftest fails when only a comment is added ({why or verdict}); no score"}
+        result["canary"] = "pass"
         pool = []
         for path in sorted(texts, key=lambda q: q.as_posix()):
             for a, b, kind, repl in sites_of(texts[path]):
@@ -315,6 +395,17 @@ def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> 
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def wilson(caught: int, tried: int) -> tuple[float, float]:
+    """The 95% Wilson interval of a caught share: what `caught of tried` says about the share of ALL sites. A sample of
+    3 caught 2 is (0.21, 0.94), so a weakest-link table on 3 mutants a piece ranks guesses, not grades."""
+    if not tried:
+        return 0.0, 1.0
+    z, p = 1.96, caught / tried
+    mid, half = p + z * z / (2 * tried), z * ((p * (1 - p) + z * z / (4 * tried)) / tried) ** 0.5
+    lo, hi = (mid - half) / (1 + z * z / tried), (mid + half) / (1 + z * z / tried)
+    return max(0.0, lo), (1.0 if caught == tried else min(1.0, hi))
+
+
 def units_with_selftest(root: Path = LOADOUT) -> list[Path]:
     found = {unit_of(p) for p in root.rglob("*.py") if "__pycache__" not in p.parts and has_selftest(p)}
     return sorted(found, key=rel_of)
@@ -332,7 +423,7 @@ def report(res: dict) -> None:
     print(f"piece: {res['piece']}  ({res['status']}; selftest {res['base_secs']} s)")
     if res["status"] != "scored":
         return
-    share = "n/a" if res["share"] is None else "{:.0%}".format(res["share"])
+    share = "n/a" if res["share"] is None else "{:.0%}, 95% {:.0%}-{:.0%}".format(res["share"], *wilson(res["caught"], res["tried"]))
     print(f"sites: {res['sites']}   tried: {res['tried']}   caught: {res['caught']} ({share}; "
           f"timeouts counted caught: {res['timeouts']})   dropped as not compiling: {res['invalid']}"
           + ("   BUDGET: partial" if res["partial"] else ""))
@@ -346,10 +437,11 @@ def report(res: dict) -> None:
 
 def table(results: list[dict]) -> None:
     scored = [r for r in results if r["status"] == "scored"]
-    print(f"{'piece':52} {'tried':>5} {'caught':>6} {'share':>6} {'surv':>4}  status")
+    print(f"{'piece':52} {'tried':>5} {'caught':>6} {'share':>6} {'95%':>7} {'surv':>4}  status")
     for r in sorted(results, key=lambda r: r["piece"]):
         share = "" if r.get("share") is None else "{:.0%}".format(r["share"])
-        print(f"{r['piece']:52} {r['tried']:>5} {r['caught']:>6} {share:>6} {len(r['survivors']):>4}  "
+        band = "" if r.get("share") is None else "{:.0f}-{:.0f}".format(*(100 * x for x in wilson(r["caught"], r["tried"])))
+        print(f"{r['piece']:52} {r['tried']:>5} {r['caught']:>6} {share:>6} {band:>7} {len(r['survivors']):>4}  "
               f"{'' if r['status'] == 'scored' else r['status']}")
     tried = sum(r["tried"] for r in scored)
     caught = sum(r["caught"] for r in scored)
@@ -411,6 +503,52 @@ if __name__ == "__main__":
 '''
 
 
+# A two-file piece: hook.py has no selftest, install.py has the only one and checks both files.
+TWO_HOOK = '''"""Made-up hook file: no selftest of its own."""
+
+
+def wire(a):
+    return a + 1 if a > 0 else 0
+'''
+TWO_INSTALL = '''"""Made-up install file: its selftest checks place() and hook.wire()."""
+import sys
+
+import hook
+
+
+def place(a):
+    return a * 2 if a > 0 else -1
+
+
+def selftest() -> int:
+    ok = place(3) == 6 and place(1) == 2 and place(0) == -1 and place(-2) == -1 and hook.wire(3) == 4 and hook.wire(1) == 2 and hook.wire(0) == 0 and hook.wire(-1) == 0
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+'''
+
+
+# A piece whose selftest only checks the bytes of logic.py (GOLD is its sha256): every mutant fails it.
+FROZEN_INSTALL = '''"""Made-up install file: its selftest compares logic.py's bytes to a hash, and tests nothing."""
+import hashlib
+import sys
+from pathlib import Path
+
+
+def selftest() -> int:
+    data = (Path(__file__).parent / "logic.py").read_bytes()
+    return 0 if hashlib.sha256(data).hexdigest() == "GOLD" else 1
+
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+'''
+
+
 def selftest() -> int:
     problems = []
     tmp = Path(tempfile.mkdtemp(prefix="mutants-selftest-"))
@@ -451,6 +589,50 @@ def selftest() -> int:
             problems.append("a sample of 5 is not the same twice for one seed")
         if (piece / "install.py").read_text(encoding="utf-8") != FIXTURE:
             problems.append("the fixture file was changed")
+        # A mutant in file F is judged by every selftest of the piece: here only install.py has one, hook.py has none,
+        # so a mutant in install.py's place() and one in hook.py's wire() must both be caught by install.py's selftest.
+        two = tmp / "twofiles"
+        two.mkdir()
+        (two / "hook.py").write_text(TWO_HOOK, encoding="utf-8", newline="\n")
+        (two / "install.py").write_text(TWO_INSTALL, encoding="utf-8", newline="\n")
+        res2 = score(two, sample=0, seed=1)
+        if res2["status"] != "scored":
+            problems.append(f"two-file piece not scored: {res2['status']}")
+        else:
+            for name in ("install.py", "hook.py"):
+                ms = [m for m in res2["mutants"] if m["file"].endswith("/" + name) or m["file"] == name]
+                if not ms or not all(m["caught"] for m in ms):
+                    problems.append(f"{name} mutants not all caught by the piece's selftest: {len(ms)} planted, "
+                                    f"{sum(not m['caught'] for m in ms)} survived")
+        # A selftest that checks the piece's bytes, not its behaviour, "catches" every mutant. The canary (a comment
+        # added, nothing else) must fail it, and the piece gets no score (2026-12-14, Goodhart audit of this tool).
+        frozen = tmp / "frozen"
+        frozen.mkdir()
+        (frozen / "logic.py").write_text(TWO_HOOK, encoding="utf-8", newline="\n")
+        gold = hashlib.sha256(TWO_HOOK.encode("utf-8")).hexdigest()
+        (frozen / "install.py").write_text(FROZEN_INSTALL.replace("GOLD", gold), encoding="utf-8", newline="\n")
+        res3 = score(frozen, sample=0, seed=1)
+        if not res3["status"].startswith("canary"):
+            problems.append(f"a selftest that only hashes the file was scored: {res3['status']}, "
+                            f"{res3['caught']} of {res3['tried']} caught")
+        if res.get("canary") != "pass":
+            problems.append(f"the fixture's canary did not pass: {res.get('canary')}")
+        # The caught share of a few mutants is a guess: its 95% interval is printed beside it.
+        lo, hi = wilson(2, 3)
+        if not (0.15 < lo < 0.25 and 0.9 < hi < 0.97) or wilson(0, 0) != (0.0, 1.0) or wilson(25, 25)[1] != 1.0:
+            problems.append(f"wilson(2, 3) = {(lo, hi)}, want about (0.21, 0.94)")
+        # guard_sites: the refusal and regex mutants vaccineGHM --immune plants in a guard.
+        guard = ('import re, sys\nBAD = re.compile(r"rm\\s+-rf|curl[^|]*\\|\\s*sh|push --force")\n'
+                 'def decide(cmd):\n    """A docstring with a|b in it."""\n    return "deny" if BAD.search(cmd) else "allow"\n'
+                 'def selftest():\n    return "block"\nif BAD.search(sys.argv[-1]):\n    sys.exit(2)\n')
+        got = guard_sites(guard)
+        kinds = sorted((k, r) for _, _, k, r in got)
+        want = sorted([("regex", repr(r"curl[^|]*\|\s*sh|push --force")), ("regex", repr(r"rm\s+-rf|push --force")),
+                       ("regex", repr(r"rm\s+-rf|curl[^|]*\|\s*sh")), ("regex", '""'), ("refuse", '"allow"'), ("refuse", "0")])
+        if kinds != want:
+            problems.append(f"guard_sites: {kinds}")
+        if top_alternatives(r"a(b|c)|[x|y]|\|z") != ["a(b|c)", "[x|y]", r"\|z"]:
+            problems.append("top_alternatives cut inside a group, a class or an escape")
         print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

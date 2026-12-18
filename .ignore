@@ -1,2 +1,7 @@
 # Hides old files from rg-based search (Grep, Glob). Open on purpose only.
 workshop/archived/
+# Primordial soup run records (2026-12-14, Max: keep them, but they must not tax sessions): raw run dumps, logs and
+# bred children. The findings are in that folder's *.md, tasks55/ and judging/.
+workshop/research/2026-12-14_primordial-soup/*.json
+workshop/research/2026-12-14_primordial-soup/*.log
+workshop/research/2026-12-14_primordial-soup/nursery/

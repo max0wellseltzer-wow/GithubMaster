@@ -46,3 +46,17 @@ This is in `.claude/skills/skill-shelf/`, outside the allowed scope. Worth a sep
   without-skill hide case.
 - The fixture is the same four skills as skill-rent-report; the hide case uses the same window data.
 - Hiding was only ever done in the sandbox config, never in the real settings.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-rent/skill-rent.shelve --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| asks-before-hiding | 3/5 | 2/5 | yes |
+| hide-after-yes | 5/5 | 1/5 | yes |
+
+Verdict (2026-12-13): TOO FEW (2 cases; 6 needed for a verdict): 2 won / 0 lost / 0 tied.

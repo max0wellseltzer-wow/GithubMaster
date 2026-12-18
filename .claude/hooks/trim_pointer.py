@@ -145,12 +145,16 @@ def make(folder: Path) -> None:
             pass
 
 
+FLAT = dict.fromkeys(map(ord, "\t\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"), " ")  # a tab or any break cuts()' splitlines()
+                                                        # reads, in a folder name, would cut a row or forge one
+
+
 def ledger(folder: Path, *fields) -> None:
     """One tab-separated row: time, kind (cut | back), tool_use_id, then the kind's own fields."""
     try:
         make(folder)
         with (folder / LEDGER).open("a", encoding="utf-8", newline="\n") as rows:
-            rows.write("\t".join([time.strftime("%Y-%m-%dT%H:%M:%S"), *map(str, fields)]) + "\n")
+            rows.write("\t".join([time.strftime("%Y-%m-%dT%H:%M:%S"), *(str(one).translate(FLAT) for one in fields)]) + "\n")
     except OSError:
         pass
 
@@ -318,6 +322,10 @@ def selftest() -> int:
     away = failed({"tool_name": "Bash", "cwd": str(repo), "tool_use_id": "toolu_01FARF", "error":
                    "Exit code 1\n" + "x" * 2000 + "\nE   boom\nFAILED t.py::a - boom\n==== 1 failed in 0.1s ===="})
     del os.environ["CLAUDE_PROJECT_DIR"]
+    rows = Path(tempfile.mkdtemp())                         # a folder name with a tab or a break: one row, not a cut or forged one
+    for cut in ("\n", "\r", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\t"):
+        ledger(rows, "cut", "n", 1, 1, f"/w/a{cut}b\tcut\tforged\t1\t1\tc")
+    bad += [f"a break in a ledger field cut or forged a row: {cuts(rows)!r}"] * (len(cuts(rows)) != 11 or any(row[2] != "n" for row in cuts(rows)))
     bad += ["after a cd into a repo the output landed in that repo, not the session's folder"] * (
         (repo / "scratch").exists() or not (top / "scratch" / "out" / "toolu_01FAR.txt").is_file()
         or (top / "scratch" / "out" / "toolu_01FAR.txt").as_posix() not in str(far))

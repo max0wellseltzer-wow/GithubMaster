@@ -8,3 +8,5 @@
 | `allowed-new.txt` | new root paths the layout guard lets through. Add a line when a new top-level file is needed. |
 | `stack.txt` | stacks applied to this repo |
 | `tools-kept.txt` | tools kept on by the trim loop |
+
+- `memory-types.txt`: added by memory.base; that piece's docstring in GithubMaster says what it is.

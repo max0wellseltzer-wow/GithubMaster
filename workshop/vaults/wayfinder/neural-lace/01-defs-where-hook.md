@@ -1,5 +1,5 @@
 type: grilling
-status: closed 2026-12-05
+status: closed 2026-12-06
 blocked-by: none
 
 ## Question
@@ -13,8 +13,6 @@ prints nothing otherwise. Rent: one Python start per prompt (not measured); savi
 
 ## Resolution
 
-Yes, Max 2026-12-05. The hook stays in index.defs/install.py, and this repo's own sessions now run it:
-.claude/settings.json UserPromptSubmit calls defs_map.py --hook. Proof, measured here: 44 ms on a prompt that asks
-nothing; 1.8 s on "where is the function repo_arg defined?", answering loadout/settings_merge.py.
-Faster since: defs_map.indexed(NAME) looks up one name instead of building every name's entry; a hit went from
-1,775 ms to 285 ms (2026-12-05), with the same files as guard.index() on 385 names, a check now in the selftest.
+Yes (Max, 2026-12-06): the defs-where hook stays in index.defs install. Proof: ticket 03 notes, 2026-12-05 A/B on the
+recall-exam (haiku, 2 runs a side): 10/10 right both sides, 339k/406k tokens with the hook against 516k/455k without,
+`--odds` +31% saving, p 0.029.

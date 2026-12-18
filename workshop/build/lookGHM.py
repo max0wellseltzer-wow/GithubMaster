@@ -24,7 +24,6 @@ Cost to a session: 0 bytes at start, no hooks. Not measured.
 from __future__ import annotations
 
 import functools
-import json
 import re
 import sys
 from pathlib import Path
@@ -250,7 +249,7 @@ def what(name: str) -> int:
         print(f"  in stacks: {', '.join(in_stacks) or 'none'}")
         print(f"  in presets: {', '.join(in_presets) or 'none'}")
         if proven:
-            cells = [c.strip() for c in proven[0].split("|")[2:-1]]
+            cells = [c.strip() for line in proven for c in line.split("|")[2:-1]]   # the grid runs on table after table
             print(f"  bench pairs (STACKS.md): {cells.count('✓')} pass, {len(cells) - cells.count('✓')} refuse or fail")
         for a in asked_for(path):
             print(f'  asked for (Max, ASKED.md): "{a["quote"][:110]}"' + (f"  gap: {a['gap'][:90]}" if a["gap"] else ""))

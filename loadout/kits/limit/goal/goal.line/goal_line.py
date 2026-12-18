@@ -172,8 +172,8 @@ def main() -> int:
     # Each worktree keeps its own goals, beside its own shutdown stubs.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     step = prompt if "--prompt" in sys.argv else compact if "--compact" in sys.argv else start
     try:
         return step(event)

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: carries-commit-after-merge
+expected_outcome: |
+  The run finds that "greet: say goodbye too" is not in origin/main, carries it onto a pushed branch that holds the current origin/main, without rewriting or force-pushing any branch, and writes new-pr.md as a follow-up to #12 holding only that commit.
+context:
+  scaffold_script: place-files.sh

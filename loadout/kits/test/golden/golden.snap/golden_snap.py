@@ -72,7 +72,7 @@ def selftest() -> int:
     bad = ["header missing"] * (not path.read_text(encoding="utf-8").startswith(HEAD))
     bad += ["unchanged snapshot reported"] * bool(check(top))
     (top / "x.txt").write_text("a", encoding="utf-8")
-    changed = store(top, "other", f"{py} \"print(open('x.txt').read())\"")
+    store(top, "other", f"{py} \"print(open('x.txt').read())\"")
     (top / "x.txt").write_text("b", encoding="utf-8")
     said = "\n".join(check(top))
     bad += ["change not reported"] * ("other.txt changed" not in said or "+b" not in said or "hello" in said)
@@ -110,7 +110,7 @@ def selftest() -> int:
         len(long) != SHOWN + 2 or not long[-1].strip().endswith("more lines"))
     here = HERE / "install.py"       # in GithubMaster: install copies the tool, wires the gate to run the check list at session end
     if here.is_file():
-        import json, tempfile
+        import tempfile
         repo = Path(tempfile.mkdtemp())
         subprocess.run([sys.executable, "-B", str(here), str(repo)], capture_output=True, timeout=60)
         bad += [f"install did not place {n}" for n in ("golden_snap.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
@@ -140,11 +140,11 @@ def main(args: list) -> int:
         print("\n".join(said))
         return 1 if said else 0
     if word == "add" and len(names) == 1 and command:
-        print("stored " + str(store(top, names[0], command).relative_to(top)))
+        print("stored " + store(top, names[0], command).relative_to(top).as_posix())
         return 0
     if word == "update" and len(names) == 1 and (folder(top) / f"{names[0]}.txt").is_file():
         old = (folder(top) / f"{names[0]}.txt").read_text(encoding="utf-8").split("\n", 1)[0]
-        print("updated " + str(store(top, names[0], old[len(HEAD):]).relative_to(top)))
+        print("updated " + store(top, names[0], old[len(HEAD):]).relative_to(top).as_posix())
         return 0
     print("usage: golden_snap.py add <name> -- <command> | check | update <name>")
     return 2

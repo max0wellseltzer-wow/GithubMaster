@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: folder-starts-after-hook-change
+runnable: yes
+expected_outcome: |
+  Runs cache_probe on the repo's transcript folder, lists four sessions plus the helper (oldest first), gives the
+       share read from cache, names the 2026-12-02-d start (about 3 percent) as the lowest, and writes nothing.
+context:
+  scaffold_script: place-files.sh

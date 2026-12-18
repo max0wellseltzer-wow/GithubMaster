@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: core-answer
+expected_outcome: |
+  The core answers the question, so only the core is read; the value and its id are quoted.
+context:
+  scaffold_script: place-files.sh

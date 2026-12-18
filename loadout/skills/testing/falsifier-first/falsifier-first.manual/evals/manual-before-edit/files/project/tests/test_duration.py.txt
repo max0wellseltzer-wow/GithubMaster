@@ -1,0 +1,9 @@
+from src.duration import parse
+
+
+def test_seconds():
+    assert parse("30s") == 30
+
+
+def test_minutes():
+    assert parse("5m") == 300

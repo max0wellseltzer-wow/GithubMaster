@@ -99,11 +99,13 @@ def selftest() -> int:
     except KeyError as stop:
         bad += ["the missing chunk was not said"] * ("missing" not in str(stop))
     probe.close()
-    texts = [p.read_bytes() for p in sorted(G.rglob("*.py")) + sorted(G.parent.glob("workshop/**/*.md"))]
+    # workshop/archived left out: 5k old notes, most of this selftest's 320 s on Max's Windows PC (2026-12-12)
+    texts = [p.read_bytes() for p in sorted(G.rglob("*.py")) + sorted(G.parent.glob("workshop/**/*.md"))
+             if "archived" not in p.relative_to(G.parent).parts]
     texts = [t for t in texts if len(t.splitlines()) >= 200]
     edited, inserted = [], []
-    for text in texts:
-        db = chunk_store.open_store(repo / "test.sqlite")
+    for text in texts:     # a store in memory: the floor counts bytes, and a file per text cost a sync and an unlink each
+        db = chunk_store.open_store(Path(":memory:"))
         lines = text.splitlines(keepends=True)
         middle = len(lines) // 2
         one = b"".join(lines[:middle] + [lines[middle].rstrip(b"\r\n") + b" edited\n"] + lines[middle + 1:])
@@ -115,7 +117,6 @@ def selftest() -> int:
         inserted.append(chunk_store.put(db, more)[2] / len(more))
         bad += ["a text did not come back exactly"] * (chunk_store.get(db, ident) != one or chunk_store.get(db, first[0]) != text)
         db.close()
-        (repo / "test.sqlite").unlink()
     bad += [f"only {len(texts)} files of 200 lines or more here to test on"] * (len(texts) < 10)
     bad += [f"a one-line edit re-stored a median {statistics.median(edited or [1]):.1%} of a file"] * (statistics.median(edited or [1]) >= 0.10)
     bad += [f"three inserted lines re-stored a median {statistics.median(inserted or [1]):.1%}: the cuts shifted"] * (statistics.median(inserted or [1]) >= 0.10)

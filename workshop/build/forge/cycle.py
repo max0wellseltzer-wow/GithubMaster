@@ -140,7 +140,7 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
 
 
 def _git(root: Path, *args) -> str:
-    run = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    run = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return run.stdout if run.returncode == 0 else ""
 
 

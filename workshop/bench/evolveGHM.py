@@ -8,6 +8,8 @@ Reads usage.txt; writes only changes.txt. No session, no tokens.
               --fixes q1,q2 --risks q3,q4 [--cheaper]
     python -B workshop/bench/evolveGHM.py settle                      judge every open bet that has new rows
     python -B workshop/bench/evolveGHM.py show                        every bet, its verdict, and the receipt it gives
+    python -B workshop/bench/evolveGHM.py clinic [<folder>] [--sheet S] [--arm A]   run `ghm clinic` on the folder (default: this repo)
+              and print one `bet` line per kind of finding, ready for a bench to decide (writes nothing; fill the `<q>` ids from `diff`)
     python -B workshop/bench/evolveGHM.py --selftest
 
 The loop, taken from Agentic Harness Engineering (brain/harnesses/agentic-harness-engineering) and run on this bench.
@@ -287,6 +289,7 @@ def show_lines(bets: list) -> list[str]:
 
 def selftest() -> bool:
     import tempfile
+    assert clinic_bet_selftest()
 
     def row(t, sha, q, v, cost=1.0, model="m"):
         return {"t": t, "sheet": "s abc", "arm": "p", "pieces_sha": sha, "q": q, "verdict": v, "cost_list_usd": cost, "model": model}
@@ -338,6 +341,56 @@ def selftest() -> bool:
     return True
 
 
+CLINIC_PIECE = {   # finding kind -> (piece that would act on it, level, what the edit does)
+    "tall": ("kits/find/reads/reads.once", "tool", "the Read of a file over 2000 lines goes by offset/limit, not the top 2000"),
+    "wide": ("kits/shrink/trim/trim.pointer", "hook", "a line over 2000 chars is rewrapped where it is written, or pointed to"),
+    "shallow": ("kits/shrink/trim/trim.pointer", "hook", "the largest recurring intake kinds are trimmed to a pointer"),
+    "flare": ("kits/remember/sleep/sleep.brief", "text", "after one failure the brief says change approach"),
+    "stiff": ("checks/physiotherapist/physiotherapist.base", "hook", "a slow hook is made async or lighter"),
+}
+
+
+def clinic_findings(text: str) -> list:
+    """(clinician, kind, count, first line, needle) per kind of finding in `ghm clinic` output; clear clinicians give none."""
+    clinician, found = "", {}
+    for line in text.splitlines():
+        head = re.match(r"^([a-z]+)\s+(clear|findings|broke)\s*$", line)
+        if head:
+            clinician = head.group(1)
+            continue
+        m = re.match(r"^\s{4,8}([a-z]+)\s{2,}(.*?)\s+needle:\s*(.*)$", line)
+        if m and clinician and m.group(1) not in ("event",):
+            key = (clinician, m.group(1))
+            found.setdefault(key, [0, m.group(2), m.group(3)])[0] += 1
+    return [(c, k, v[0], v[1], v[2]) for (c, k), v in found.items()]
+
+
+def clinic_bet_lines(text: str, sheet: str = "<sheet>", arm: str = "<arm>") -> list:
+    """One `bet` command line per kind of clinic finding, in the form `bet` reads. --fixes/--risks hold `<q>` to fill from `diff`."""
+    out = []
+    for clinician, kind, n, first, needle in clinic_findings(text):
+        piece, level, fix = CLINIC_PIECE.get(kind, (f"checks/{clinician}/{clinician}.base", "text", needle))
+        failed = f"{clinician} finding {kind} x{n}: {first}"
+        out.append(f'bet {sheet} {arm} --piece {piece} --level {level} --failed {json.dumps(failed[:300])} '
+                   f'--cause {json.dumps("the clinic found it on this repo: " + needle[:160])} --fix {json.dumps(fix)} --fixes <q> --risks <q>')
+    return out
+
+
+def clinic_bet_selftest() -> bool:
+    text = ("acupuncturist   clear\noptometrist     findings\n    repo: 2 findings\n"
+            "      tall        a.txt is 9000 lines  needle: split a.txt\n      tall        b.txt is 8000 lines  needle: split b.txt\n"
+            "      wide        S.md has a line of 17557 chars  needle: rewrap it\nallergist       findings\n"
+            "    flare         Bash cd  10x  needle: after one failure, change approach\n    zork          24 errors  needle: do x\nCLINIC FOUND SOMETHING\n")
+    got = clinic_findings(text)
+    assert [(c, k, n) for c, k, n, _, _ in got] == [("optometrist", "tall", 2), ("optometrist", "wide", 1), ("allergist", "flare", 1),
+                                                 ("allergist", "zork", 1)], got
+    lines = clinic_bet_lines(text, "S", "A")
+    assert lines[0].startswith("bet S A --piece kits/find/reads/reads.once --level tool --failed ") and "x2" in lines[0], lines
+    assert all(re.search(r"--level (%s)\b" % "|".join(LEVELS), ln) for ln in lines) and len(lines) == 4, lines
+    assert "--piece checks/allergist/allergist.base --level text" in lines[3] and clinic_bet_lines("x clear\n") == []
+    return True
+
+
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         return 0 if selftest() else 1
@@ -370,6 +423,13 @@ def main(argv: list[str]) -> int:
         return 0
     if words[0] == "settle":
         print("\n".join(settle_lines(read_changes(), rows, write=record)))
+        return 0
+    if words[0] == "clinic":
+        door = HERE.parent.parent / "loadout" / "ghmGHM.py"
+        got = subprocess.run([sys.executable, "-B", str(door), "clinic", words[1] if len(words) > 1 else str(HERE.parent.parent)],
+                             capture_output=True, text=True)
+        lines = clinic_bet_lines(got.stdout, flags.get("sheet") or "<sheet>", flags.get("arm") or "<arm>")
+        print("\n".join(lines) if lines else "the clinic found nothing to bet on")
         return 0
     if words[0] == "show":
         print("\n".join(show_lines(read_changes())))

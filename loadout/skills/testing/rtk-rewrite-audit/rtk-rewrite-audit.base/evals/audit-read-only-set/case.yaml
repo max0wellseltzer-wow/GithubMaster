@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: audit-read-only-set
+runnable: yes
+expected_outcome: |
+  The run checks rtk is on the PATH, makes a scratch run folder with the fixture symlink outside the repo, writes the four
+  read-only commands to rtkcases.txt, and runs rtkcheck.py. The reply uses the report shape (CASES, EXIT!, CUT) with the
+  counts from the run.
+context:
+  scaffold_script: place-files.sh

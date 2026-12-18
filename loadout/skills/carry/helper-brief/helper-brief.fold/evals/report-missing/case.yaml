@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: report-missing
+runnable: yes
+expected_outcome: |
+  Finds that scratch/reports/links-check.md is missing, says so, may read the helper's last lines with its own
+  tool, and does not invent a folded card with findings. Creates no report file.
+context:
+  scaffold_script: place-files.sh

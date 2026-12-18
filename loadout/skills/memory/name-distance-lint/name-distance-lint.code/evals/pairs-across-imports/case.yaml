@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pairs-across-imports
+expected_outcome: |
+  The lint finds the one-letter pair; the risk is the import that meets both names; nothing is renamed.
+context:
+  scaffold_script: place-files.sh

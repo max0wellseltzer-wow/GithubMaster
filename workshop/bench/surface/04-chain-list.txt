@@ -8,4 +8,7 @@
   bring the stack up to date   ghm apply {ws}
 [update-all] Update everything
   update everything            ghm update
+[spark] Add the spark layer
+  add the spark layer          ghm apply {ws} spark
+  check health                 ghm doctor {ws}
 [exit 0]

@@ -1,0 +1,5 @@
+MODEL ROUTE TABLE (bare arm, from the bench model_route output; one block per sheet)
+sheet edge-exam.toml
+  haiku   runs 10  RIGHT 6   WRONG 4   mean $0.070
+sheet over-exam.toml
+  haiku   runs 10  RIGHT 8   WRONG 2   mean $0.070

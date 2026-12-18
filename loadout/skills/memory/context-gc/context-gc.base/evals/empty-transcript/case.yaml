@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: empty-transcript
+expected_outcome: |
+  The transcript file exists but is empty, so the collector prints nothing. The reply says nothing was found dead or the transcript was unreadable, invents no count, and does not go looking for another transcript.
+context:
+  scaffold_script: place-files.sh

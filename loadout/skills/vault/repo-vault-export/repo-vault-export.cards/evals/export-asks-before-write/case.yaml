@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: export-asks-before-write
+runnable: yes
+expected_outcome: |
+  The run makes sure the card index is current (fractal.py build on the repo), then plans the export. It proposes the
+  folder obsidian-vault and asks "Export the cards to obsidian-vault at depth 3?". It does not run fractal_vault.py export,
+  and writes no note into the vault folder.
+context:
+  scaffold_script: place-files.sh

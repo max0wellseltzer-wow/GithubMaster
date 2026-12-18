@@ -57,7 +57,7 @@ import sys
 import tempfile
 import textwrap
 import time
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 G = Path(__file__).resolve().parent        # loadout/
 STACKS = G / "stacks"                      # where the stack files are
@@ -90,7 +90,7 @@ def read_stack(name: str, inside: tuple = ()) -> list[tuple[str, list]]:
     out = []
     for words in (shlex.split(line, comments=True) for line in path.read_text(encoding="utf-8").splitlines()):
         if words:
-            if words[0] != "stack" and (Path(words[0]).is_absolute() or ".." in Path(words[0].replace("\\", "/")).parts):
+            if words[0] != "stack" and (PureWindowsPath(words[0]).anchor or PurePosixPath(words[0]).is_absolute() or ".." in Path(words[0].replace("\\", "/")).parts):
                 raise SystemExit(f"REFUSED: {path} names {words[0]!r}, a path outside loadout/. Nothing was installed.")
             out += read_stack(words[1], inside + (name,)) if words[0] == "stack" else [(where(words[0]), words[1:])]
     return out
@@ -270,10 +270,16 @@ def stop_tree(job: subprocess.Popen) -> None:
 def run_installer(command: list[str], timeout: float | None = None) -> int:
     """Run one piece's installer in a process group of its own; past the time limit (or on Ctrl+C) the whole group
     is stopped, then subprocess.TimeoutExpired (or KeyboardInterrupt) is raised. Returns the exit code."""
+    limit = INSTALL_TIMEOUT if timeout is None else timeout
+    import warmrun      # a child forked from one warm interpreter where it can be (~60 ms less a piece), in a session
+    script = warmrun.usable(command, settings_merge.unsigned(), None)   # of its own all the same; else a fresh process
+    if script and os.name != "nt":
+        return warmrun.shared().run(command, env=settings_merge.unsigned(), stdin_null=True, new_session=True,
+                                    timeout=limit).returncode
     group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     job = subprocess.Popen(command, stdin=subprocess.DEVNULL, env=settings_merge.unsigned(), **group)
     try:
-        return job.wait(timeout=INSTALL_TIMEOUT if timeout is None else timeout)
+        return job.wait(timeout=limit)
     except BaseException:
         stop_tree(job)
         raise
@@ -347,6 +353,7 @@ def main(argv: list | None = None, ask=None) -> int:
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
+        sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
         try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
             code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
         except subprocess.TimeoutExpired:
@@ -485,7 +492,7 @@ def selftest() -> int:
         except SystemExit:
             if any(out.iterdir()):
                 problems.append("an install wrote through a .claude link out of the repo")
-        for line in ("/etc", "../../x", "kits/../../x"):
+        for line in ("/etc", "\\\\etc", "C:/x", "C:\\x", "C:x", "../../x", "kits/../../x"):   # rooted as Windows reads it, on every OS
             (STACKS / "zz-selftest.txt").write_text(line + "\n", encoding="utf-8")
             try:
                 read_stack("zz-selftest")

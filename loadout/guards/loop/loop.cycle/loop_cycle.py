@@ -81,6 +81,10 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     return answer
 
 
+def _dict(event):
+    return event if isinstance(event, dict) else {}
+
+
 def selftest() -> int:
     bad, home = [], Path(tempfile.mkdtemp())
     file = home / "work" / "a.py"

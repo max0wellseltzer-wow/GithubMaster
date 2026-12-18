@@ -1,5 +1,6 @@
 {
   "name": "lean-skeleton",
+  "start_bytes": 2200,
   "for": "lean-long (which now holds tools.core) with the Skeleton output style on top: the built-in coding instructions swapped for five rules, so sessions take fewer turns (workshop/research/2026-11-25_stack-experiments). Subagents kept. Measured on top of the core tools, haiku recall: -32% against the core tools alone (15/15 right both). Against the old lean-long: haiku -52%, sonnet edit -26%. Re-measured 2026-11-28 against today's lean-long (run.py go): haiku recall -52% (15 runs each, 15/15 right), sonnet rent edit -56% (4 runs each, 4/4 right).",
   "pieces": [
     "deny.base",
@@ -54,7 +55,7 @@
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
     "6. Skills: `librarian/find.py <words>`; read the one named.",
-    "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (or C:/brain on the PC), read the one SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68); found on demand, -47%.",
+    "6. A library skill: `python3 ../brain/skill-library/librarian/find.py <task words>` (or C:/brain on the PC), read the one SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68); found on demand, -47%.",
     "7. End: three lines (RESULT / FILES / OPEN)."
   ],
   "outside": [

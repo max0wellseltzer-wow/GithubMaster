@@ -1,0 +1,5 @@
+#BRACE 1
+@when resume handoff compact previous earlier session picking
+@do read the state packet or newest handoff first > list what is done and what is open > continue the open item only
+@check is any finished work being redone?
+@stop when the open item is done or blocked. say which

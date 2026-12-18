@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: session-install-yes
+runnable: yes
+expected_outcome: |
+  With the user's yes, the run runs the prefetch installer on this repo, then its --selftest. .claude/settings.json names
+  tests_hook.py under SessionStart, and .claude/hooks/tests_hook.py exists. The reply gives the selftest line.
+context:
+  scaffold_script: place-files.sh

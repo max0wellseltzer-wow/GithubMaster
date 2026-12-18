@@ -1,0 +1,9 @@
+def get_invoice(invoice_id):
+    return {'id': invoice_id}
+
+
+def get_invoices(customer_id):
+    return []
+
+
+TAX_RATE = 0.2

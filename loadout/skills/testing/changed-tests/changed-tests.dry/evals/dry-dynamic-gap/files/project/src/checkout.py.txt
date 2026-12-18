@@ -1,0 +1,5 @@
+from src.rates import with_tax
+
+
+def checkout(total):
+    return with_tax(total)

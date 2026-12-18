@@ -2,6 +2,8 @@
 
 Run from the GithubMaster folder:  python -B workshop/vaults/sessions/collect.py
 --ids  prints the session ids already carded (the weekly sweep skips them).
+--lessons  groups the cards' Lessons lines by shared words, names each group with hookkit.ask (one line, haiku),
+  writes LESSONS.md: groups seen in 5+ sessions become proposals for Max (a rule or a fix ticket), never applied.
 --selftest  checks the parser on a made-up card.
 
 Max's answers: ANSWERS.tsv (rows added by asks.py) is joined the way PR-STATE.tsv is. An answered [max] bullet
@@ -9,13 +11,29 @@ leaves "Waits on Max" for its own group; no card is edited. A row that cannot be
 UNDONE.md and counted in the line this prints.
 """
 import hashlib
+import itertools
 import re
 import sys
 import tempfile
-from pathlib import Path
+from collections import defaultdict
+from pathlib import Path, PurePath
 
 HERE = Path(__file__).resolve().parent
+CARDS = HERE / "cards"
 SESSION_URL = "https://claude.ai/code/"
+sys.path[:0] = [str(p / "loadout" / "kits") for p in HERE.parents if (p / "loadout" / "kits" / "hookkit.py").exists()][:1]
+try:
+    from hookkit import ask
+except ImportError:                                   # no hookkit here: groups keep their shared words as names
+    ask = lambda *a, **k: None  # noqa: E731
+
+PROPOSE = 5        # a lesson group seen in this many sessions is proposed to Max
+GROUP_MIN = 3      # smaller groups are not listed
+STOP = set("""a an the and or of to in on at by for with from into onto as is are was were be been being it its this that
+these those not no do does did done has have had can could would should will may might must than then so but if when while
+where which who what how all any each every one two only also just still even more most less very same other another own both
+after before over under out up off about again once too there here they them their he she his her you your we our us me my
+him via per eg ie session sessions""".split())
 
 # Words that say the act needs things only the asking session's machine holds. HELD counts by itself; HELD_IF counts
 # only when SESSION-META.tsv says that session has unpushed work; MAX_PC (his own computer) and FREED undo both.
@@ -166,9 +184,11 @@ def at_risk(cards, here=HERE):
     return "\n".join(head + [r for _, r in rows]) + "\n"
 
 
-def load(here=HERE):
+def load(folder=CARDS):
     out = []
-    for f in sorted((here / "cards").glob("*.md"), reverse=True):
+    # by name as text: Windows compares paths without case, so a sort of the paths put 2026-12-04_Zc6rYxBr.md before
+    # 2026-12-04_yoBsCps3.md there and after it on Linux, and every Windows run rewrote INDEX.md and UNDONE.md
+    for f in sorted((f for f in folder.glob("*.md") if f.name != "README.md"), key=lambda f: f.name, reverse=True):   # README.md: the home's rule
         c = parse(f.read_text(encoding="utf-8", errors="replace"))
         c["file"] = f.name
         out.append(c)
@@ -304,13 +324,123 @@ def selftest():
             f.write(f"{key}\tundo\tMax\t2026-12-10T09:00:00Z\ttyped:s9\task-0a0a0a\n")
         assert key not in answers(Path(tmp)) and answer_rows(Path(tmp))[0][key]["answer"] == "undo"
         assert "gone.md:00000000" in answers(Path(tmp))
+    with tempfile.TemporaryDirectory() as tmp:     # cards in name order on every system, Windows' case-blind path order too
+        for name in ("2026-12-04_yoBsCps3.md", "2026-12-04_Zc6rYxBr.md", "2026-12-04_WDowgfhs.md"):
+            (Path(tmp) / name).write_text("# t\n", encoding="utf-8")
+        was = PurePath.__lt__, PurePath.__gt__
+        PurePath.__lt__ = lambda a, b: [p.lower() for p in a.parts] < [p.lower() for p in b.parts]
+        PurePath.__gt__ = lambda a, b: [p.lower() for p in a.parts] > [p.lower() for p in b.parts]
+        try:
+            got = [c["file"] for c in load(Path(tmp))]
+        finally:
+            PurePath.__lt__, PurePath.__gt__ = was
+        assert got == ["2026-12-04_yoBsCps3.md", "2026-12-04_Zc6rYxBr.md", "2026-12-04_WDowgfhs.md"], got
+    selftest_lessons()
     print("collect selftest ok")
+
+
+def selftest_lessons():
+    """Made-up cards: 5 sessions meet a stop hook, 3 a merge conflict, 1 a lone lesson; the model is stubbed."""
+    import os
+    lines = ["The stop hook fired on uncommitted changes.", "Stop hooks flagged a claim not run.",
+             "A stop hook fired while the commit ran.", "The Stop hook asked for a history rewrite.",
+             "Stop hook noise: one junk log line.", "Merge conflicts in usage.txt: keep both rows.",
+             "A merge conflict came back as master moved.", "Merge conflict again after the rebase.", "Lone lesson here."]
+    cards = [{"id": f"s{i}", "file": f"c{i}.md", "sections": {"lessons": [b, "none seen"]}} for i, b in enumerate(lines)]
+    assert words("Stop hooks fired, the class") == {"stop", "hook", "fired", "class"}
+    got = group_lessons(cards)
+    assert [(g[0], len(g[1])) for g in got] == [(("hook", "stop"), 5), (("conflict", "merge"), 3)], got
+    was = os.environ.get("GHM_ASK_STUB")
+    try:
+        os.environ["GHM_ASK_STUB"] = "fix: the stop hook fires when nothing is wrong\nextra line"
+        page = lessons_page(cards)
+        assert "## Proposals for Max (1)" in page and "- Propose a fix ticket: the stop hook fires when nothing is wrong (5 sessions" in page, page
+        assert "## All groups (2)" in page and "Lone lesson" not in page and "extra line" not in page, page
+        os.environ["GHM_ASK_STUB"] = ""
+        assert name_group(("hook", "stop"), got[0][2]) == ("?", "shared words: hook + stop")
+        os.environ["GHM_ASK_STUB"] = "Stop hook noise"                  # no kind given: kept as the name, kind unknown
+        assert name_group(("hook", "stop"), got[0][2]) == ("?", "Stop hook noise")
+    finally:
+        os.environ.pop("GHM_ASK_STUB", None) if was is None else os.environ.__setitem__("GHM_ASK_STUB", was)
+
+
+def words(text):
+    """A lesson's content words: lower case, no stop words, a plural's s dropped (hooks -> hook)."""
+    out = set()
+    for w in re.findall(r"[a-z][a-z0-9_]+", text.lower()):
+        if len(w) < 3 or w in STOP:
+            continue
+        out.add(w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w)
+    return out
+
+
+def group_lessons(cards, least=GROUP_MIN):
+    """Lessons lines -> groups, biggest first: [(shared word pair, {session ids}, [(line, card)])].
+    Greedy: the word pair found in the most sessions' lessons makes a group of every lesson holding both words;
+    those leave the pool; repeat until no pair is in `least` sessions. Ties: the pair's words in a-z order."""
+    pool = [(b, c, words(b)) for c in cards for b in c["sections"].get("lessons", []) if not is_none(b)]
+    groups = []
+    while True:
+        seen = defaultdict(set)
+        for b, c, ws in pool:
+            for pair in itertools.combinations(sorted(ws), 2):
+                seen[pair].add(c["id"] or c.get("file", ""))
+        if not seen:
+            break
+        pair, ids = min(seen.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        if len(ids) < least:
+            break
+        groups.append((pair, ids, [(b, c) for b, c, ws in pool if set(pair) <= ws]))
+        pool = [x for x in pool if not set(pair) <= x[2]]
+    return groups
+
+
+NAME_SYSTEM = ("You name a group of lessons that past Claude sessions wrote down. Reply with ONE line only: "
+               "`rule: <name>` if sessions should act differently, or `fix: <name>` if code or a setting should change. "
+               "The name: at most 12 plain words saying what keeps happening.")
+
+
+def name_group(pair, lines):
+    """One hookkit.ask call -> (kind, name). No model: ("?", "shared words: a + b")."""
+    got = ask("Lessons:\n" + "\n".join("- " + b[:300] for b, _ in lines[:20]), NAME_SYSTEM)
+    line = (got or "").strip().splitlines()[0].strip(" `*-") if (got or "").strip() else ""
+    m = re.match(r"(rule|fix)\s*:\s*(.+)", line, re.I)
+    if m:
+        return m.group(1).lower(), m.group(2).strip()
+    return ("?", line) if line else ("?", "shared words: " + " + ".join(pair))
+
+
+def lessons_page(cards, propose=PROPOSE):
+    """LESSONS.md text: every group with its name and lines; groups in `propose`+ sessions listed first as proposals."""
+    groups = [(pair, ids, lines, *name_group(pair, lines)) for pair, ids, lines in group_lessons(cards)]
+    total = sum(1 for c in cards for b in c["sections"].get("lessons", []) if not is_none(b))
+    top = [g for g in groups if len(g[1]) >= propose]
+    out = ["# Lessons that repeat across sessions (generated by collect.py --lessons, do not hand-edit)", "",
+           f"{total} Lessons lines on {len(cards)} cards; {len(groups)} groups of {GROUP_MIN}+ sessions sharing two words.",
+           "Grouped by code (shared word pairs); each group named in one line by hookkit.ask (haiku).",
+           f"Proposals are groups seen in {propose}+ sessions. Nothing here is applied: Max decides; a rule goes to",
+           "CONSTITUTION.md or a CLAUDE.md, a fix becomes a wayfinder ticket.", "",
+           f"## Proposals for Max ({len(top)})", ""]
+    for pair, ids, lines, kind, name in top:
+        what = {"rule": "a rule", "fix": "a fix ticket"}.get(kind, "a rule or a fix ticket")
+        out.append(f"- Propose {what}: {cell(name)} ({len(ids)} sessions; words: {' + '.join(pair)})")
+    out += [""] if top else ["- none", ""]
+    out += [f"## All groups ({len(groups)})", ""]
+    for pair, ids, lines, kind, name in groups:
+        out += [f"### {cell(name)} [{kind}] ({len(ids)} sessions; words: {' + '.join(pair)})", ""]
+        out += [f"- {b} ([card](cards/{c['file']}))" for b, c in lines] + [""]
+    return "\n".join(out)
 
 
 def main(argv):
     if "--selftest" in argv:
         return selftest()
     cards = load()
+    if "--lessons" in argv:
+        page = lessons_page(cards)
+        (HERE / "LESSONS.md").write_text(page, encoding="utf-8")
+        print(page.split("## All groups")[0].rstrip())
+        return
     if "--ids" in argv:
         print("\n".join(c["id"] for c in cards if c["id"]))
         return

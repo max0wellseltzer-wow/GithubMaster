@@ -30,6 +30,8 @@ HERE = Path(__file__).resolve().parent
 GHM = HERE.parents[1]
 sys.path[:0] = [str(GHM / "loadout" / "kits"), str(GHM / "loadout" / "kits" / "test" / "golden" / "golden.snap")]
 import hookkit as kit  # noqa: E402
+sys.path.insert(0, str(GHM / "loadout"))
+import warmrun  # noqa: E402
 from golden_snap import HEAD, SHOWN  # noqa: E402
 
 FOLDER = HERE / "surface"
@@ -105,9 +107,9 @@ def snapshot(folder: Path, name: str, system: str = os.name) -> Path:
 def run(args: str, box: dict, door: Path = DOOR) -> str:
     words = [w.format(ws=box["ws"], new=box["new"]) for w in shlex.split(args)]   # split first: Windows backslashes
     try:
-        done = subprocess.run([sys.executable, "-B", str(door)] + words, cwd=str(box["ws"]),
-                              env=box["env"], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=300, stdin=subprocess.DEVNULL)
+        # forked from one warm interpreter (loadout/warmrun.py): ~60 ms of start less a case, same output and exit code
+        done = box["run"].run([sys.executable, "-B", str(door)] + words, cwd=str(box["ws"]), env=box["env"],
+                              capture=True, timeout=300, stdin_null=True)
         said, code = done.stdout + done.stderr, done.returncode
     except (subprocess.SubprocessError, OSError) as why:
         said, code = f"[could not run: {why}]\n", "none"
@@ -118,6 +120,7 @@ def run(args: str, box: dict, door: Path = DOOR) -> str:
 def sweep(folder: Path = FOLDER, keep: tuple = (), door: Path = DOOR) -> list:
     """Run every case in order. Without `keep`, report each change; names in `keep` ('*' = all) are saved instead."""
     box, out = sandbox(), []
+    box["run"] = warmrun.Runner(box["env"])
     try:
         for name, args in cases(folder / "cases.txt"):
             now, path = run(args, box, door), snapshot(folder, name)
@@ -134,6 +137,7 @@ def sweep(folder: Path = FOLDER, keep: tuple = (), door: Path = DOOR) -> list:
                 out += [f"surface: {name} changed (ghm {args}); `surfaceGHM.py update {name}` keeps the new output:"]
                 out += ["  " + r for r in rows[:SHOWN]] + [f"  ... {len(rows) - SHOWN} more lines"] * (len(rows) > SHOWN)
     finally:
+        box["run"].close()
         shutil.rmtree(box["top"], ignore_errors=True)
     return out
 

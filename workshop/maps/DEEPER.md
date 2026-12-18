@@ -52,6 +52,29 @@ changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, und
 2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
 settings.json, so `install.py <repo> --undo` puts them all back; put it last in a stack. In no stack yet. Numbers come before any rule built on them: `loadout/usageGHM.py` and `benchGHM.py --meter` measure; the owner sets the lines.
 
+### Tools we have: update them, never remake them (Max, 2026-12-13)
+A session that wants one of these extends the file named, in place. A second one is refused by the pieces above.
+
+| Want | Is already |
+|---|---|
+| run arms of an exam to N runs, resume after a restart | `workshop/bench/seriesGHM.py` (`--tournament FILE` runs a plan's series and writes its status) |
+| a plan of several series, with its live status | a file in `workshop/bench/tournaments/open/` (moved to `done/` with its verdict) |
+| one exam run, its rows, a selftest of every piece | `workshop/bench/benchGHM.py` |
+| is a workspace's install working | `loadout/doctorGHM.py` (`kept-local.txt`: a hook copy kept different on purpose) |
+| a repo's prescriptions, its read costs | `loadout/pharmacistGHM.py`, `loadout/optometristGHM.py`; findings per repo in `workshop/vaults/repos/` |
+| put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
+| where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
+| a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
+| run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
+| make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
+| ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
+| gate, commit named files, merge base, push, ready PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
+| pass a fact (SHA, number, path) to later sessions | `memory.py add facts` (memory.base, `memory/facts/`); one PC only: brain `fractal-memory/bus.py` |
+| which memory notes helped or hurt the sessions that saw them | `memory.py list` (+helpful -harmful of uses, ACE's counters from transcripts), `memory.py prune` (a report, never deletes) |
+| a start map for a prompt in a token budget (Aider's repo map) | `fractal.py rank "<prompt>" --budget TOKENS` (personalized PageRank over graphify's def-ref edges); `fractal.py exam ... --by rank` |
+| a session's start size, by repo | `loadout/kits/limit/cache/cache.probe/cache_probe.py --by-folder ~/.claude/projects` |
+| a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
+
 ## The doctor
 
 Installed is not the same as working. `loadout/doctorGHM.py` says which it is, and changes nothing:
@@ -84,12 +107,52 @@ every session start (`--start`), where a finding is told once a day.
 | somnologist | sleep: worktrees idle for days, ghost worktrees, merged or gone branches, leftover copies under .claude/worktrees | start |
 | pharmacist | prescriptions: undeclared imports, unused dependencies, missing packages, pins that differ from what is installed | start (slow on big repos: on demand here) |
 | optometrist | eyesight: what Read and Grep see badly | on demand |
-| physiotherapist | mobility: how long each hook takes on a probe event | on demand |
-| allergist | allergies: the same error in three or more sessions, or five times in one | on demand |
+| physiotherapist | mobility: how long each hook takes on a probe event; `--show <Event>` runs one event's hooks and prints what each says; `--prefix <repo>` (or `--prefix --preset NAME`) starts it three times and names each SessionStart hook whose bytes change between starts (a prompt-cache miss) | on demand |
+| allergist | allergies: the same error in three or more sessions, or five times in one; `--propose` turns each into one proposed rule line with its evidence in `.claude/rule-proposals.md`, applied only when Max ticks it | on demand |
 | pulmonologist | breathing: peak context, compactions, gulps over 40 KB, the same gulp in three sessions | on demand |
+| audiologist | hearing: which start and prompt hook messages sessions acted on; a voice nobody heeds still costs its bytes | on demand |
+| gastroenterologist | digestion: files read into context and never named again; a session that read most for nothing | on demand |
+| orthopedist | joints: wasted tokens (trimmed outputs, errors, re-reads, retries) laid over the folders of the repo, a heat map | on demand |
+| neurologist | memory under pressure: what each compaction summary dropped of the files edited, scripts run and standing asks before it | on demand |
+| hospitalist | handoffs: each `handoffs/` note, memory working note and shutdown stub graded by whether the next session used its names | on demand |
+
+The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on. The
+confession hook (`loadout/checks/claims/claims.confess`, not installed here) asks a session once at its end which rule
+it broke; `claims_confess.py --read <repo>` groups the answers. `memory.py search WORDS` logs a search that finds
+nothing, and `memory.py misses` groups those into gaps. `audiologistGHM.py <repo> --aid` writes, for each deaf, faint or
+still-unheard voice, a draft one-line rewrite (its first ask first) and the bytes it would save a session, to
+a `<repo>.hearing-aid.md` in `workshop/vaults/repos/`; it never edits a hook.
+
+The nurse measures and never finds: `python loadout/nurseGHM.py <repo> [--record | --history]` prints one line of
+vital signs (commits in 24 h, start load, hearing, digestion, error share) and what moved since the last kept line.
+`--chart [OUT.html]` draws them over time as sparklines in one self-contained page (workshop/maps/pictures/ecg.html
+here), with the bench's dead share, vaccine held share and historyGHM's learning curves when the repo has a bench.
 
     python loadout/<clinician>GHM.py <repo>      # e.g. python loadout/coronerGHM.py .
     python loadout/<clinician>GHM.py --selftest
+
+A hook run by hand needs `CLAUDE_PROJECT_DIR`. Every hook command names `$CLAUDE_PROJECT_DIR`, which Claude Code
+sets for each hook it runs. Without it the shell makes the path `/loadout/...`, python finds no file, and the hook
+prints nothing (an audit on 2026-12-13 took all 13 start hooks for silent this way). Set it, or let the
+physiotherapist run them the way Claude Code does:
+
+    python loadout/physiotherapistGHM.py --show SessionStart <repo>   # each hook's bytes, exit and output, and the total
+    python loadout/physiotherapistGHM.py --prefix <repo>             # the same three starts in a row: which hook's bytes vary
+    CLAUDE_PROJECT_DIR="$PWD" bash -c '<the hook command>' < event.json
+
+## Homes: where a record goes, so nobody has to search (Max, 2026-12-13)
+
+A path answers three questions on its own: what kind of record, about what, and whether it is still live.
+1. One home per kind of record, written in `workshop/maps/HOMES.txt` (folder, name rule, what lives there).
+2. Status is the folder: tournaments/open/ to tournaments/done/. The move is the state change, and it needs no
+   config/renames.txt line (the names freeze allows a move between a home's status folders, same file name).
+3. Each home's README carries a block written from HOMES.txt: the rule, and one line a file, under 4 KB.
+   `python -S -B loadout/guards/layout/guard.py --homes-write` rewrites them.
+4. Held, not advised: the layout guard refuses a new misnamed file in a home; the commit gate (benchGHM --selftests
+   runs `guard.py --homes`) and checkup's homes check fault a tracked one, a folder no rule names, a stale block.
+5. Logs are append-only (exams.txt, usage.txt); what sums them is written by code: a tournament's status block
+   (seriesGHM --tournament), UNDONE.md (collect.py), PIECES.md (benchGHM). Verdicts in PROOF.md name their tournament.
+A new kind of record: add its line to HOMES.txt, run --homes-write, commit both.
 
 ## Two sessions on one project
 
@@ -114,6 +177,8 @@ GithubMaster holds itself to this without a lock, because a lock goes stale: its
 session's edit to any file git tracks in the main folder, and answers with the commands for a worktree.
 
 ## Proof
+
+Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
 
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)

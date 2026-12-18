@@ -1,0 +1,45 @@
+{
+ "args": {
+  "task": "stub task",
+  "go": true,
+  "full": true
+ },
+ "stubs": {
+  "scout": {
+   "items": [
+    {
+     "id": "i1",
+     "what": "stub item 1",
+     "evidence": [
+      "a.py:1"
+     ]
+    },
+    {
+     "id": "i2",
+     "what": "stub item 2",
+     "evidence": [
+      "a.py:1"
+     ]
+    }
+   ],
+   "blocked": ""
+  },
+  "act": {
+   "passed": true,
+   "blocked": ""
+  },
+  "prove:": {
+   "command": "grep -c x a.py",
+   "red": true,
+   "blocked": ""
+  },
+  "sweep": {
+   "misses": [],
+   "fixed": [],
+   "check_lines": [
+    "ok"
+   ],
+   "blocked": ""
+  }
+ }
+}

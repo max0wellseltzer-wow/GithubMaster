@@ -23,7 +23,6 @@ lean-long), then "have one that still runs deny.tools" (solo-recall does). deny.
 turns on tool search and caps the skill listing. This one only denies, and is the cut lean-long fixes.
 Stacked together in either order they leave 16 rules, none twice (run 2026-11-23).
 """
-from __future__ import annotations
 
 import json
 import sys
@@ -51,10 +50,10 @@ NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "G
 KEPT = "config/tools-kept.txt"
 
 
-def install(repo: Path, keep: tuple[str, ...] = (), more: bool = False, least: bool = False,
-            off: list[str] | None = None) -> list[str]:
-    """Deny `off` (tools.core's longer list), else OFF (plus MORE with `more`, or MIN with `least`), less the
-    tools the repo keeps; a tool kept now loses the rule an earlier run gave it."""
+def install(repo: Path, keep: tuple[str, ...] = (), off: list[str] | None = None, more: bool = False,
+            least: bool = False) -> list[str]:
+    """Deny `off` (tools.cloudcut's own list), else OFF (plus MORE with `more`, or MIN with `least`), less the
+    tools the repo keeps; a tool kept now loses the rule an earlier run gave it. One deny-with-keep code for both."""
     repo = Path(repo).resolve()
     listed = repo / KEPT
     kept = set(listed.read_text(encoding="utf-8").split()) if listed.is_file() else set()
@@ -98,7 +97,6 @@ def selftest() -> int:
     deny = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
     bad += ["--min did not deny Grep and Task"] * (not {"Grep", "Task"} <= set(deny))
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
-    import subprocess
     fresh = Path(tempfile.mkdtemp())
     done = subprocess.run([sys.executable, "-B", __file__, str(fresh), "--keep", "Workflow", "--help"], capture_output=True)
     bad += ["`install.py <repo> --help` kept --help as a tool, or wrote something"] * (done.returncode != 1 or any(fresh.iterdir()))

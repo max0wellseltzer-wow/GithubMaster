@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +22,7 @@
 #include <map>
 #include <regex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,9 @@ extern char** environ;                                        // POSIX: the proc
 #endif
 
 namespace fs = std::filesystem;
+
+namespace kit { struct Json; }
+namespace py { std::string str_of(const kit::Json& j); }   // str(j), j not "": repr of lists and dicts (guide.cpp)
 
 namespace kit {
 
@@ -78,12 +83,10 @@ struct Json {
             case Str: return !str.empty(); case Arr: return !arr.empty(); default: return !obj.empty();
         }
     }
-    double num() const { try { return kind == Num ? std::stod(str) : 0; } catch (...) { return 0; } }
+    double num() const { return kind == Num ? std::strtod(str.c_str(), nullptr) : 0; }   // 1e400: inf, as float()
     std::string text() const {               // str(value or "") as the Python hooks write it
-        if (kind == Str) return str;
-        if (kind == Num) return str;
-        if (kind == Bool) return b ? "True" : "";
-        return "";
+        if (!truthy()) return "";
+        return kind == Str ? str : py::str_of(*this);
     }
 };
 
@@ -121,9 +124,10 @@ struct Reader {
                     if (c1 >= 0xD800 && c1 < 0xDC00 && i + 6 <= s.size() && s[i] == '\\' && s[i + 1] == 'u') {
                         i += 2;
                         unsigned c2 = hex4();
-                        c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);
+                        if (c2 >= 0xDC00 && c2 < 0xE000) c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);
+                        else i -= 6;                 // not a low surrogate: json.loads keeps both, one at a time
                     }
-                    utf8(out, c1);
+                    utf8(out, c1);                   // a lone surrogate: three bytes (ED A0..BF ..), as surrogatepass
                     break;
                 }
                 default: out += e;
@@ -171,6 +175,8 @@ struct Reader {
         if (s.compare(i, 5, "false") == 0) { v.kind = Json::Bool; i += 5; return v; }
         if (s.compare(i, 4, "null") == 0) { i += 4; return v; }
         v.kind = Json::Num;
+        for (const char* word : {"NaN", "Infinity", "-Infinity"})          // json.loads reads these three too
+            if (s.compare(i, std::strlen(word), word) == 0) { v.str = word; i += std::strlen(word); return v; }
         while (i < s.size() && std::string("+-0123456789.eE").find(s[i]) != std::string::npos) v.str += s[i++];
         if (v.str.empty()) throw 0;
         return v;
@@ -185,8 +191,15 @@ inline Json parse(const std::string& text) {
 
 inline std::string quote(const std::string& s) {        // json.dumps of a string (ensure_ascii=False)
     std::string out = "\"";
-    for (unsigned char c : s) {
-        if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
+    for (size_t i = 0; i < s.size(); ++i) {
+        unsigned char c = static_cast<unsigned char>(s[i]);
+        if (c == 0xED && i + 2 < s.size() && (static_cast<unsigned char>(s[i + 1]) & 0xE0) == 0xA0) {
+            unsigned u = 0xD000 | (static_cast<unsigned char>(s[i + 1]) & 0x3F) << 6 | (static_cast<unsigned char>(s[i + 2]) & 0x3F);
+            char b[8];                                 // a lone surrogate, written as json.dumps writes it: \udXXX
+            std::snprintf(b, sizeof b, "\\u%04x", u);
+            out += b;
+            i += 2;
+        } else if (c == '"' || c == '\\') { out += '\\'; out += char(c); }
         else if (c == '\n') out += "\\n";
         else if (c == '\r') out += "\\r";
         else if (c == '\t') out += "\\t";
@@ -327,14 +340,90 @@ inline std::string git(const fs::path& top, const std::string& args) {
     return run("git -C " + arg(top.string()) + " " + args + QUIET);
 }
 
-inline fs::path resolve(const fs::path& p) {                 // Path.resolve(): absolute, links followed, need not exist
+inline std::string pathlib(const std::string& s) {         // str(Path(s)) on POSIX: no empty or "." parts, no "/" at
+#ifdef _WIN32                                                // the end ("a.txt/" is a.txt); "" is "."
+    return s;
+#else
+    std::string out = s.rfind("//", 0) == 0 && s.rfind("///", 0) != 0 ? "//" : s.rfind("/", 0) == 0 ? "/" : "";
+    size_t lead = out.size();
+    std::string part;
+    for (size_t i = 0; i <= s.size(); ++i) {
+        if (i < s.size() && s[i] != '/') { part += s[i]; continue; }
+        if (!part.empty() && part != ".") out += (out.size() > lead ? "/" : "") + part;
+        part.clear();
+    }
+    return out.empty() ? "." : out;
+#endif
+}
+
+inline bool lone_at(const std::string& s, size_t i) {      // a lone surrogate (ED A0..BF xx, as parse keeps it) at i
+    return (unsigned char)s[i] == 0xED && i + 2 < s.size() && (s[i + 1] & 0xE0) == 0xA0;
+}
+
+inline std::string encoded(const std::string& s, bool strict = false) {   // str.encode("utf-8", "replace"): a lone
+    std::string out;                                                      // surrogate is "?"; strict: it raises
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (!lone_at(s, i)) { out += s[i]; continue; }
+        if (strict) throw std::invalid_argument("surrogates not allowed");
+        out += '?';
+        i += 2;
+    }
+    return out;
+}
+
+inline std::string fs_bytes(const std::string& s) {         // os.fsencode: a lone surrogate (as parse keeps it)
+    std::string out;                                         // U+DC80..DCFF is the byte it stands for; others raise
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (lone_at(s, i)) {
+            int cp = 0xD000 | ((s[i + 1] & 0x3F) << 6) | (s[i + 2] & 0x3F);
+            if (cp < 0xDC80 || cp > 0xDCFF) throw std::invalid_argument("surrogates not allowed");
+            out += char(cp & 0xFF);
+            i += 2;
+        } else if (s[i] == '\0') {
+            throw std::invalid_argument("embedded null byte");          // os.fspath's ValueError
+        } else {
+            out += s[i];
+        }
+    }
+    return out;
+}
+
+inline bool has_surrogate(const std::string& s) {           // str.encode("utf-8") raises: it holds a lone surrogate
+    for (size_t i = 0; i < s.size(); ++i) if (lone_at(s, i)) return true;
+    return false;
+}
+
+inline bool unencodable(const std::string& path) {          // os.fsencode raises: a NUL; on POSIX a surrogate outside
+#ifdef _WIN32                                                // \udc80..\udcff (Windows passes any on as UTF-16)
+    return path.find('\0') != std::string::npos;
+#else
+    try { fs_bytes(path); return false; } catch (const std::invalid_argument&) { return true; }
+#endif
+}
+
+inline fs::path resolve(const fs::path& given) {             // Path.resolve(): absolute, links followed, need not exist
     std::error_code e;
+#ifdef _WIN32
+    const fs::path& p = given;
+#else
+    fs::path p = fs_bytes(given.string());
+#endif
+    if (p.empty()) {                                           // Path("").resolve(): the working folder
+        fs::path here = fs::current_path(e);
+        return e ? fs::path() : resolve(here);
+    }
     fs::path got = fs::weakly_canonical(fs::absolute(p, e), e);
-    return e ? fs::absolute(p).lexically_normal() : got;
+    if (e) got = fs::absolute(p).lexically_normal();
+    if (!got.has_filename() && got.has_relative_path()) got = got.parent_path();    // no trailing slash, as Python
+    return got;
 }
 
 inline fs::path root(const Json& ev) {                       // the checkout the session works in
+    // Path(cwd).resolve() raises (the hook fails, no answer) for a cwd that is not a str, holds a NUL, or that the
+    // system cannot be handed
+    if (ev["cwd"].truthy() && !ev["cwd"].is_str()) throw 0;
     std::string cwd = ev["cwd"].text();
+    if (unencodable(cwd)) throw 0;
     if (cwd.empty()) { const char* d = std::getenv("CLAUDE_PROJECT_DIR"); cwd = d ? d : "."; }
     fs::path start = resolve(cwd);
     std::string top = strip(git(start, "rev-parse --show-toplevel"));
@@ -346,10 +435,18 @@ inline fs::path home(const fs::path& top) {                  // the checkout's g
     return found.empty() ? top / ".claude" : fs::path(found);
 }
 
-inline std::string read_file(const fs::path& p, bool* ok = nullptr) {
+inline std::string read_file(const fs::path& p, bool* ok = nullptr) {    // a folder is no file (Python: OSError)
+    std::error_code e;
     std::ifstream f(p, std::ios::binary);
-    if (ok) *ok = bool(f);
-    return f ? std::string((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>()) : std::string();
+    if (ok) *ok = false;
+    if (!f || fs::is_directory(p, e)) return std::string();
+    try {
+        std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        if (ok) *ok = true;
+        return text;
+    } catch (...) {                                  // libstdc++ throws where read() fails
+        return std::string();
+    }
 }
 
 inline bool write_file(const fs::path& p, const std::string& text) {
@@ -372,11 +469,17 @@ inline void save(const fs::path& top, const std::string& name, const Json& value
 }
 
 inline std::string rel_to(const fs::path& path, const fs::path& top, bool* inside) {   // relative_to().as_posix()
-    fs::path a = resolve(path), b = resolve(top);
+    fs::path a, b;
+    try {
+        a = resolve(path), b = resolve(top);
+    } catch (const std::invalid_argument&) {               // a path Python cannot encode: its ValueError, caught
+        *inside = false;
+        return "";
+    }
     auto ai = a.begin(), bi = b.begin();
     for (; bi != b.end(); ++ai, ++bi) if (ai == a.end() || *ai != *bi) { *inside = false; return ""; }
     fs::path rest;
-    for (; ai != a.end(); ++ai) rest /= *ai;
+    for (; ai != a.end(); ++ai) if (!ai->empty()) rest /= *ai;   // "a.py/" ends in an empty part: pathlib has none
     *inside = true;
     return rest.generic_string().empty() ? "." : rest.generic_string();
 }
@@ -424,9 +527,27 @@ inline bool shsplit(const std::string& s, std::vector<std::string>& words) {   /
     return true;
 }
 
-inline std::string getenv_or(const char* name, const std::string& fallback) {
+inline std::string getenv_or(const char* name, const std::string& fallback) {   // os.environ.get(name) or fallback
+#ifdef _WIN32
+    std::wstring wide(name, name + std::strlen(name));            // the variable as UTF-8, as Python reads it, not
+    const wchar_t* w = _wgetenv(wide.c_str());                    // in the console's code page
+    if (!w || !*w) return fallback;
+    std::string out;
+    for (size_t i = 0; w[i]; ++i) {
+        unsigned c = static_cast<unsigned>(w[i]);
+        if (c >= 0xD800 && c < 0xDC00 && w[i + 1] >= 0xDC00 && w[i + 1] < 0xE000)
+            c = 0x10000 + ((c - 0xD800) << 10) + (static_cast<unsigned>(w[++i]) - 0xDC00);
+        if (c < 0x80) out += char(c);
+        else if (c < 0x800) { out += char(0xC0 | c >> 6); out += char(0x80 | (c & 0x3F)); }
+        else if (c < 0x10000) { out += char(0xE0 | c >> 12); out += char(0x80 | (c >> 6 & 0x3F)); out += char(0x80 | (c & 0x3F)); }
+        else { out += char(0xF0 | c >> 18); out += char(0x80 | (c >> 12 & 0x3F)); out += char(0x80 | (c >> 6 & 0x3F));
+               out += char(0x80 | (c & 0x3F)); }
+    }
+    return out;
+#else
     const char* v = std::getenv(name);
     return v && *v ? v : fallback;
+#endif
 }
 
 inline void setenv_to(const char* name, const std::string& value) {    // this process and what it runs, only
@@ -571,7 +692,32 @@ using Hook = std::function<Json(const Json&, const std::vector<std::string>&)>;
 inline std::map<std::string, Hook>& hooks() { static std::map<std::string, Hook> all; return all; }
 struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move(h); } };
 
+// hookkit.py's commands(): every simple command a shell line runs, each an argv with wrappers dropped and argv[0] a
+// bare name; {OPAQUE} for code that cannot be read. In shell.cpp.
+extern const char* const OPAQUE;
+std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes = false);
+
 }  // namespace kit
+
+// Python 3.13's Unicode, for a port that reads text as `re` and `str` do. The tables and these are in guide.cpp.
+namespace py {
+using Cps = std::vector<int32_t>;        // a str: its code points
+Cps decode(const std::string& s);        // bytes.decode("utf-8", errors="replace")
+bool word(int32_t c);                    // \w
+bool space(int32_t c);                   // \s
+bool digit(int32_t c);                   // \d
+int32_t fold(int32_t c);                 // what re.IGNORECASE compares
+std::string encode(const Cps& cps);      // str.encode("utf-8")
+std::string lower(const std::string& s); // str.lower(), but a last capital sigma becomes the usual small one
+std::string strip(const std::string& s, bool right = true);   // str.strip() / str.lstrip()
+std::vector<std::string> split(const std::string& s);         // str.split()
+std::string shadow(const std::string& s);   // one ASCII character a code point, of its class to re: \d 0, \w Z, \s
+                                            // a space, else ~; a std::regex with ASCII literals then matches as re does
+std::string sub(const std::regex& re, const std::string& text, const std::string& repl);   // re.sub, on shadow()
+bool search(const std::regex& re, const std::string& text, std::vector<std::string>* groups);  // re.search, on shadow()
+bool to_int(const std::string& s, long long* out);            // int(s): false where int() raises ValueError
+bool isdigit(const std::string& s);                           // str.isdigit(): \d, and digits such as ² that int() refuses
+}  // namespace py
 
 #define GHM_HOOK(name) \
     static kit::Json name##_reply(const kit::Json& ev, const std::vector<std::string>& args); \

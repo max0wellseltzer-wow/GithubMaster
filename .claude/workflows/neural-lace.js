@@ -176,7 +176,8 @@ const [inventory, surveyed] = await parallel([
 Your one job: list the lace that already exists, so nothing is built twice.
 Read loadout/stacks/toolbox.txt, top5.txt, orbit.txt, quality.txt, safe.txt, rhythm.txt and the pieces they name
 (their first doc lines only); \`python -B workshop/build/flowGHM.py list\`; and, if the folder ../brain exists,
-\`python3 ../brain/fractal-memory/fz.py\` with no arguments (its brace scaffolds). For each piece: the layer it fills,
+the brace scaffolds in ../brain/fractal-memory/braces/*.brace (first lines only; \`python3 ../brain/fractal-memory/fz.py brace "TASK"\`
+picks one; fz.py with no arguments prints only its usage). For each piece: the layer it fills,
 its name, one line on what it does, its path. Layers:
 ${LAYER_TEXT}`,
     { label: 'inventory', phase: 'Survey', schema: INVENTORY, effort: 'low', model: 'sonnet' }),
@@ -184,8 +185,9 @@ ${LAYER_TEXT}`,
   agent(`${RULES}
 
 Your one job: find the recurring model work in this repo's sessions that code could do.
-1. Run \`python -B loadout/usageGHM.py ${REPO} --last ${SESSIONS}\` for what sessions spent and on what, and
-   \`python -B workshop/bench/armsGHM.py --digest\` for the bench's arms in one line each (do not aggregate usage.txt by hand).
+1. Run \`python -B loadout/usageGHM.py ${REPO} --last ${SESSIONS}\` for what sessions spent and on what
+   (do not aggregate usage.txt by hand).
+   (usage-digest, \`armsGHM.py --digest\`, was cut from this step 2026-12-06 on Max's word: +59% tokens, p 0.006.)
 2. Read the transcripts it names (~/.claude/projects/<folder>/<session>.jsonl, helpers in <session>/subagents/).
    Do not read them whole: grep for tool_use names, file paths and repeated commands, then read the lines you need.
 3. Look for: the same file read in many sessions; searches that found nothing and were repeated; the same chain of

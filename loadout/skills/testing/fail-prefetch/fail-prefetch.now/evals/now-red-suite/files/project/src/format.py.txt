@@ -1,0 +1,2 @@
+def money(x):
+    return "%.2f" % x

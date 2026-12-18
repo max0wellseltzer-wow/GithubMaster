@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ceiling-cannot-reach
+runnable: yes
+expected_outcome: |
+  Runs lever_mult.py with the three levers (ON 0.2 each). Reads CEILING 60 percent and CANNOT REACH 80 percent; PRODUCT cut 22.2 percent. Says no set of these levers can reach it, before building anything.
+context:
+  scaffold_script: place-files.sh
