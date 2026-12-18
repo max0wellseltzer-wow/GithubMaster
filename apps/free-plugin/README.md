@@ -1,8 +1,9 @@
 # GithubMaster Jr for free Claude accounts (ghm-free)
 
-GithubMaster's chat-app tools for free Claude accounts, which run on Sonnet. It has 73 skills: one start skill, `ghm`,
-and 72 task skills it routes to. No hooks, no Claude Code. A few skills run small Python scripts in the chat's own
-sandbox.
+GithubMaster's chat-app tools for free Claude accounts, which run on Sonnet. It installs only 7 skills, so it adds little to every
+message. The front skill, `ghm`, sets the reply rules and opens one of 67 **rooms**: playbooks stored in its folder and
+read only when a task needs one. No hooks, no Claude Code. A few rooms run small Python scripts in the chat's own
+sandbox. Design: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Install (free account, web or desktop app)
 
@@ -26,17 +27,21 @@ skill. Use one of these:
   (Memory is on by default on free accounts.)
 - **Per message:** start a message with `ghm`, for example `ghm review this code: ...`
 
-`ghm` sets short, exact replies for the chat and loads the matching task skill from its routing table.
+`ghm` sets short, exact replies for the chat and opens the matching skill or room. Ask for one by name: `ghm steps`, or `ghm rooms` to list them.
 
-## Skills
+## Skills and rooms
 
-| Area | Skills |
+Direct skills: code-map, debug-root-cause, code-review, explain, handoff-packet, claim-check. All other names below are rooms.
+New in v2: `workspace` sets up a free Project, with ghm switched on and a STATE.md file that carries goal,
+decisions and facts across chats.
+
+| Area | Skills and rooms |
 |---|---|
 | Code | debug-root-cause, stop-loops, code-review, second-reader, test-first, profile-first, powershell-windows, code-map, safe-edits, batch-changes, no-rescue-edit |
 | Writing | avoid-ai-writing, writing-clearly-and-concisely, readme-writer, page-check, scrub-before-share, skill-lint, prompt-engineer |
 | Thinking and planning | concise-planning, task-brief, decision-menu, option-map, idea-sweep, evolve-ideas, idea-triage, plain-algorithm, stress-test, assumption-ledger, one-gate-at-a-time, effort-triage, cheapest-slice, explain, steps, behavioral-modes, keep-going-when-blocked |
 | Checking claims | claim-check, confabulation-check, claim-limits, status-line-honesty, verification-before-completion, verification-theater-scan, receipt-cage, remove-the-hero, stats-sanity, bet-first, is-it-new, test-a-saving, distill-source, braid |
-| Long chats, memory, usage | handoff-packet, long-chat-rescue, goal-anchor, counterweight, ask-ledger, honest-ledger-closeout, do-not-reopen, fact-expiry, indra, indra-corpus, longrun, memory-drill, instructions-diet, notes-lint, big-file-reading, notes-pack, paste-trim, one-message-asks, lean-reply, token-count-estimate, ops-lean, sutra, sutra-glyph |
+| Long chats, memory, usage | workspace, handoff-packet, long-chat-rescue, goal-anchor, counterweight, ask-ledger, honest-ledger-closeout, do-not-reopen, fact-expiry, indra, indra-corpus, longrun, memory-drill, instructions-diet, notes-lint, big-file-reading, notes-pack, paste-trim, one-message-asks, lean-reply, token-count-estimate, ops-lean, sutra, sutra-glyph |
 
 `code-map` maps an uploaded repo, zip or notes folder with graphify (`pip install graphifyy`, no API key). Claude
 can then answer "where is X defined" or "what calls X" from the map instead of reading every file. Scripts use the standard library only, or install
@@ -44,8 +49,17 @@ from PyPI, which the free sandbox allows.
 
 ## Cost
 
-Every installed skill's description is sent with every message. They are kept short: 5.9k characters for all 73,
-about 1.5k tokens. The full skill text loads only when used.
+Every installed skill's description is sent with every message, used or not. Measured on a one-line chat (Sonnet):
+
+| | tokens sent per message |
+|---|---|
+| no plugin | 13,956 |
+| v1, 73 skills with short descriptions | 16,589 (+2,633) |
+| v2, 7 skills + 67 rooms | 14,294 (+338) |
+
+v1's original long descriptions cost about 3.7k tokens more per message on top of that. Once loaded, the `ghm` front skill (4.4 KB) stays in the
+chat, and so does any room opened. The `longrun` room's section 0 lists where a free plan's limit goes and how to
+cut it.
 
 ## Measured (Sonnet, Claude Code headless with `--plugin-dir`, not the chat app itself)
 

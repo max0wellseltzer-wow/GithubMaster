@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import io
+import re
 import sys
 import zipfile
 from pathlib import Path
@@ -49,13 +50,21 @@ def selftest() -> int:
     chars = 0
     for n in skills:
         folder = n.split("/")[-2]
-        if router and folder != "ghm" and f"| {folder}" not in router and f", {folder}" not in router:
+        if router and folder != "ghm" and not re.search(rf"(?<![\w-]){re.escape(folder)}(?![\w-])", router.split("## Playbooks")[-1]):
             bad.append(f"{folder}: not in ghm's routing table, so it would only load by chance")
         desc = [ln for ln in found[n].decode("utf-8").split("---")[1].splitlines() if ln.startswith("description:")]
         chars += len(desc[0]) if desc else 0
         bad += [f"{folder}: description over 330 characters (every chat pays for it)"] * (bool(desc) and len(desc[0]) > 330)
+    rooms = sorted({n.split("/")[-2] for n in found if n.startswith("ghm-free/skills/ghm/rooms/") and n.endswith("/ROOM.md")})
+    routes = found.get("ghm-free/skills/ghm/routes.md", b"").decode("utf-8")
+    for r in rooms:
+        bad += [f"room {r}: not in ghm's table"] * (not re.search(rf"(?<![\w-]){re.escape(r)}(?![\w-])", router.split("## Playbooks")[-1]))
+        bad += [f"room {r}: no line in routes.md"] * (f"**{r}**" not in routes)
+        text = found[f"ghm-free/skills/ghm/rooms/{r}/ROOM.md"].decode("utf-8")
+        for ref in set(re.findall(r"SKILL_DIR/(scripts/[\w./-]+\.py)", text)):
+            bad += [f"room {r}: names {ref}, which is not in its folder"] * (f"ghm-free/skills/ghm/rooms/{r}/{ref}" not in found)
     bad += ["build is not repeatable"] * (build(found) != build(files()))
-    print("\n".join(bad) or f"PACK OK ({len(skills)} skills, {chars} description characters, all routed from ghm)")
+    print("\n".join(bad) or f"PACK OK ({len(skills)} skills, {len(rooms)} rooms, {chars} description characters, all routed from ghm)")
     return 1 if bad else 0
 
 

@@ -1,6 +1,6 @@
-# ghm routes: full 'use when' text for every skill
+# ghm routes: full 'use when' text per room or skill
 
-Read this only when the table in SKILL.md does not settle which skill fits. Pick the entry whose wording best matches the user's request, then load that skill.
+Read only when the table in SKILL.md does not settle which fits. Open the best match: rooms/<name>/ROOM.md, or the direct skill.
 
 - **ask-ledger**: Rebuilds every ask and promise from the chat, oldest first, as DONE / NOT DONE / BLOCKED with checkable evidence before the final reply. Use when the user says 'did you do everything', 'what's left', 'check you got it all', or a long chat is about to be called finished.
 - **assumption-ledger**: List every premise an answer or plan rests on that the user did not state - each one marked VERIFIED, ASSUMED or ELIMINATED - inside the reply itself. Use before giving a plan, estimate or recommendation, or when someone asks 'what are you assuming'. Writes no file.
@@ -74,3 +74,4 @@ Read this only when the table in SKILL.md does not settle which skill fits. Pick
 - **verification-before-completion**: Requires evidence before any claim that something is done, fixed, working or passing: no success claim without output the user pasted or a run you actually made. Use when about to say 'done', 'fixed', 'this works', 'tests pass', or when the user asks 'is it fixed', 'did that work', 'are you sure'.
 - **verification-theater-scan**: Finds checks that look rigorous but cannot fail, in a test script, verification script or write-up that says 'verified'. Use when the user pastes tests or a script and asks 'are these tests any good', 'does this really verify it', 'review my tests'.
 - **writing-clearly-and-concisely**: Applies Strunk's rules of clear, forceful writing, plus a list of puffy machine-prose habits to avoid, to anything people will read. Use when the user says 'make this clearer', 'tighten this', 'edit my writing', 'too wordy', 'proofread', or asks for documentation, an email, a report.
+- **workspace**: Sets up a free Project as a workspace for one long goal: project instructions that switch ghm on, and a STATE.md file (goal, next steps, settled decisions, dated facts, open asks) saved and re-uploaded so work carries across chats. Use for 'set up a project', 'keep this across chats', 'save state'.
