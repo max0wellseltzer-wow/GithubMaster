@@ -7,7 +7,7 @@ Reads only. No session, no tokens. Cost: not measured (one PIECES.md read, one t
 Sub-scores, each printed as numerator/denominator:
   stacked   pieces named in any stack / pieces          (workshop/maps/PIECES.md, its "in stacks" column)
   benched   pieces with bench evidence / pieces          (PIECES.md rows without "not benched yet")
-  hooks     hook commands in <repo>/.claude/settings.json whose event (and tool matcher) happened in a transcript
+  hooks     hook commands in <repo>/.claude/settings.json (a switchboard's slots counted in its place) whose event (and tool matcher) happened in a transcript
             whose cwd is inside <repo> / hook commands   (the harness runs every hook of an event that happens)
   deck      Deck features used / Deck features            (`deck lace uptake --days N --json`: MCP tools, braces, commands)
   skills    skills in <repo>/.claude/skills invoked (Skill tool or /name) in those transcripts / skills there
@@ -42,13 +42,19 @@ def pieces(text: str) -> tuple[int, int, int]:
 
 
 def settings_hook_rows(settings: Path) -> list[tuple[str, str, str]]:
-    """(event, matcher, command) for every hook command in a settings file."""
+    """(event, matcher, command) for every hook command a workspace's settings.json runs. Where a switchboard runs
+    the hooks, its slots stand in place of its one command per event (switchboard.effective, the one reader of
+    wiring): the score counted 10 commands where 39 hooks ran (2026-12-18)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ghm_switchboard", Path(__file__).resolve().parents[2] / "loadout" / "kits"
+                                                  / "limit" / "switchboard" / "switchboard.base" / "switchboard.py")
+    board = importlib.util.module_from_spec(spec)
     try:
-        data = json.loads(settings.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        spec.loader.exec_module(board)
+        hooks = board.effective(settings.parent.parent)
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
         return []
-    return [(ev, g.get("matcher", "") or "", h.get("command", ""))
-            for ev, groups in (data.get("hooks") or {}).items() for g in groups for h in g.get("hooks", [])]
+    return [(ev, g.get("matcher", "") or "", h.get("command", "")) for ev, groups in hooks.items() for g in groups for h in g.get("hooks", [])]
 
 
 def scan(projects: Path, repo: Path, days: float) -> dict:
@@ -195,6 +201,14 @@ def selftest() -> int:
         lines = report(repo, 1, proj, deck=None)
         assert any(l.strip().startswith("hooks") and "2/3" in l for l in lines), lines
         assert any(l.strip().startswith("skills") and "1/1" in l for l in lines), lines
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+            "SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}]}], "Stop": [{"hooks": [{"command": "z"}]}]}}))
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "a"}, {"event": "SessionStart", "command": "b", "mode": "off"},
+            {"event": "SessionStart", "command": "c"}, {"event": "PreToolUse", "matcher": "Bash", "command": "unwired"}]}))
+        boarded = settings_hook_rows(repo / ".claude" / "settings.json")
+        assert sorted(r[2] for r in boarded) == ["a", "c", "z"] and hooks_ran(boarded, seen) == 2, boarded
+        (repo / ".claude" / "switchboard.json").unlink()
         empty = report(repo, 1, Path(tmp) / "none", deck=None)
         assert any("n/a" in l and l.strip().startswith("hooks") for l in empty), empty
     print("fulluseGHM selftest OK")

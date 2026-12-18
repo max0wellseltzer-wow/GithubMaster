@@ -147,7 +147,7 @@ def selftest() -> int:
     got = answer(ev("x" * 5000 + " see src/a.py")) or {}
     out = got.get("hookSpecificOutput", {})
     bad += ["size note missing or ungrammatical"] * ("this brief is 5" not in out.get("additionalContext", ""))
-    bad += ["existing path not made absolute"] * (str((top / "src" / "a.py").resolve()) not in str(out.get("updatedInput")))
+    bad += ["existing path not made absolute"] * (str((top / "src" / "a.py").resolve()) not in str((out.get("updatedInput") or {}).get("prompt")))   # the text, not a repr: Windows' \ is doubled in one
     got = answer(ev("please tidy things up")) or {}
     text = got.get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += ["no-file note ungrammatical"] * ("this brief names no file path." not in text)

@@ -35,12 +35,30 @@ def read(path: Path) -> dict:
         return {}
 
 
+def switchboard():
+    """The one reader of what a workspace has wired (switchboard.effective): the copy beside this file, where this
+    file is installed, else GithubMaster's source. Never the examined folder's own copy: that would run its code."""
+    import importlib.util
+    here = Path(__file__).resolve()
+    source = next(p for p in (here.parent / "switchboard.py", *(q / "kits" / "limit" / "switchboard" / "switchboard.base"
+                                                                / "switchboard.py" for q in here.parents)) if p.is_file())
+    spec = importlib.util.spec_from_file_location("ghm_switchboard", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def items(repo: Path) -> list[tuple[str, str]]:
-    """(kind, name) of every hook script, MCP server and statusline the workspace sets."""
+    """(kind, name) of every hook script, MCP server and statusline the workspace sets. Where a switchboard runs the
+    hooks, its slots are the hook scripts: settings.json names only the board."""
     out = []
     for name in ("settings.json", "settings.local.json"):
         settings = read(repo / ".claude" / name)
-        for event, groups in (settings.get("hooks") or {}).items():
+        try:
+            hooks = switchboard().effective(repo) if name == "settings.json" and settings else settings.get("hooks")
+        except (OSError, ValueError, AttributeError, KeyError, TypeError, StopIteration):
+            hooks = settings.get("hooks")
+        for event, groups in (hooks or {}).items():
             for group in groups if isinstance(groups, list) else []:
                 for hook in group.get("hooks", []) if isinstance(group, dict) else []:
                     found = SCRIPT.findall(str(hook.get("command", "")))
@@ -94,6 +112,16 @@ def selftest() -> int:
     import tempfile
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
+        deck = Path(tmp) / "deck"                       # the hooks behind a switchboard: its slots are the hook scripts
+        (deck / ".claude").mkdir(parents=True)
+        (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}), encoding="utf-8")
+        (deck / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "Stop", "matcher": "", "mode": mode, "command": f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}.py"'}
+            for name, mode in (("slotted", "on"), ("silenced", "off"))]}), encoding="utf-8")
+        listed = [name for kind, name in items(deck) if kind == "hook"]
+        bad += [f"a switchboard's slots are not listed as its hook scripts: {listed}"] * (
+            not any("slotted.py" in name for name in listed) or any("silenced.py" in name or "switchboard.py" in name for name in listed))
         repo, plugins = Path(tmp) / "ws", Path(tmp) / "plugins"
         (repo / ".claude").mkdir(parents=True)
         (plugins / "ghm-x").mkdir(parents=True)

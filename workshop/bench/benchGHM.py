@@ -919,7 +919,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
-              ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
+              ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest), ("bench keeps a row proven elsewhere", proven_elsewhere_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
@@ -4214,6 +4214,28 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def proven_elsewhere(name: str, verdict: str, page: str | None = None, which=shutil.which) -> str:
+    """The row STACKS.md already holds for a stack this machine cannot prove, '' otherwise. A piece that refuses
+    without a program (budget.deck: `needs deck installed first`) gives needs-<program>; where that program is not
+    on PATH the verdict says what this machine lacks, not that the stack broke. A row proven where the program is
+    installed is kept. On 2026-12-18 a cloud run wrote `needs-deck` over stack deck's proven row and the checkup
+    failed on every machine after."""
+    program = verdict.removeprefix("needs-")
+    if not verdict.startswith("needs-") or which(program) or any(short(piece) == program for piece in pieces()):
+        return ""
+    page = page if page is not None else OUT.read_text(encoding="utf-8") if OUT.is_file() else ""
+    return next((line for line in page.split("\n") if line.startswith(f"| **{name}** |") and "| ✓ |" in line), "")
+
+
+def proven_elsewhere_selftest() -> bool:
+    row, absent = "| **stack deck** | budget.deck | ✓ | 9 |", lambda program: None
+    return (proven_elsewhere("stack deck", "needs-deck", row + "\n", absent) == row
+            and proven_elsewhere("stack deck", "needs-deck", row, lambda program: "/bin/deck") == ""      # here it can be proven
+            and proven_elsewhere("stack deck", "drops", row, absent) == ""                               # a real failure
+            and proven_elsewhere("stack deck", "needs-deck", "| **stack deck** | budget.deck | ✗ drops |", absent) == ""
+            and proven_elsewhere("stack x", "needs-graphify.base", "| **stack x** | a | ✓ | 1 |", absent) == "")   # a piece, not a program
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4227,6 +4249,9 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        if proven := proven_elsewhere(name, verdict):
+            lines.append(proven)
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue

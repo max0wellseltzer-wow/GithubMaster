@@ -684,13 +684,14 @@ PLAIN = 'python -S -B "$CLAUDE_PROJECT_DIR/'
 
 
 def wired(repo: str = REPO) -> list:
-    """(event, matcher, warm command, plain command) for every python hook of EVENTS in .claude/settings.json: those
+    """(event, matcher, warm command, plain command) for every python hook of EVENTS the workspace runs (switchboard.effective): those
     already wired through hookrun, and those still run as `python -S -B "$CLAUDE_PROJECT_DIR/..."`, which hookrun
     would run (so the proof holds before the wiring as after it)."""
     import json
     from settings_merge import WARM_HOOK
-    with open(os.path.join(repo, ".claude", "settings.json"), encoding="utf-8") as handle:
-        hooks = json.load(handle).get("hooks", {})
+    from pathlib import Path
+    from settings_merge import switchboard
+    hooks = switchboard().effective(Path(repo))     # a switchboard's slots in place of its one entry per event
     out = []
     for event in EVENTS:
         for group in hooks.get(event, []):

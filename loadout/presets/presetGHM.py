@@ -318,9 +318,9 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import hook_keys, prune                      # one key for a hook: event, matcher, script by name
+        from doctorGHM import as_run, hook_keys, prune              # one key for a hook: event, matcher, script by name
         shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run
-        committed = hook_keys(json.loads(shared.read_text(encoding="utf-8-sig"))) if shared.is_file() else set()
+        committed = hook_keys(as_run(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()   # a switchboard's slots too
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}

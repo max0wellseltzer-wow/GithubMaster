@@ -176,7 +176,7 @@ def heard_wired(root: Path, file: str) -> tuple[str, str]:
     import json
     import re
     name, piece = Path(file).name, Path(file).parent.name
-    for settings in (".claude/settings.json", ".claude/settings.local.json"):
+    for settings in (".claude/settings.json", ".claude/settings.local.json", ".claude/switchboard.json"):   # the board's slots are wired too
         page = root / settings
         if page.is_file() and name in page.read_text(encoding="utf-8", errors="replace"):
             return "LIVE", "wired here (this repo's settings)"

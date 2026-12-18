@@ -198,6 +198,29 @@ def release(repo: Path) -> int:
     return len(board.get("slots", []))
 
 
+def effective(repo: Path) -> dict:
+    """The hooks table as it runs: settings.json's, with each board entry replaced by its event's slots that are not
+    off, in their order. Changes nothing. The one reader for whoever asks what a workspace has wired: settings.json
+    alone shows only the board (doctorGHM, rtk_guard, fulluseGHM, herdr_guard, hookd and doctor_cloud each read it
+    alone and saw 10 hooks where 39 ran, 2026-12-18). A slot whose event has no board entry runs nowhere and is
+    left out. Without a manifest this is settings.json's own table."""
+    slots, out = json_in(repo, MANIFEST).get("slots", []), {}
+    for event, groups in (json_in(repo, SETTINGS).get("hooks") or {}).items():
+        kept, boarded = [], False
+        for group in groups:
+            plain = [h for h in group.get("hooks", []) if not is_board(h.get("command", ""))]
+            boarded = boarded or len(plain) < len(group.get("hooks", []))
+            if plain:
+                kept.append({**group, "hooks": plain})
+        for s in slots if boarded else []:
+            if s.get("event") == event and s.get("mode", "on") != "off":
+                hook = {"hooks": [{"type": "command", "command": s["command"], "timeout": s.get("timeout", DEFAULT_TIMEOUT)}]}
+                kept.append({"matcher": s["matcher"], **hook} if s.get("matcher") else hook)
+        if kept:
+            out[event] = kept
+    return out
+
+
 def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """settings_merge.unhook's half for the manifest: a piece retiring its own hook removes its slot."""
     board = json_in(repo, MANIFEST)
@@ -513,8 +536,13 @@ def rent(path: Path) -> dict:
         elif kind == "attachment":
             a = d.get("attachment") or {}
             name = a.get("hookName") or a.get("hookEvent") or ""
+            # `content` is what reaches the context. A hook record's `stdout` is the hook's raw output, kept for the
+            # person: a rewritten command (updatedInput) or a replaced tool output is already counted as the call or
+            # the result. Counting stdout put 2,212 tokens on PostToolUse:Bash in a session whose context grew by
+            # none of them (usage deltas, 2026-12-18). A refusal's text (blockingError) does reach it.
+            blocked = a.get("blockingError") if isinstance(a.get("blockingError"), dict) else {}
             rows.append((a.get("type", "attachment") + (f":{name}" if name else ""),
-                         chars(a.get("content") or a.get("stdout") or a.get("text") or ""), turn))
+                         chars(a.get("content") or a.get("text") or blocked.get("blockingError") or ""), turn))
     total: dict = {}
     for source, size, at in rows:
         t = total.setdefault(source, {"tokens": 0, "rent": 0, "count": 0})
@@ -637,7 +665,15 @@ def selftest() -> int:
         assert levers(repo)["env.MAX_THINKING_TOKENS"][0] == 8000
         assert levers(repo)["claudeMdExcludes"][0] == ["**/old/CLAUDE.md"]
 
+        ran, live = effective(repo), [s for s in json_in(repo, MANIFEST)["slots"] if s.get("mode", "on") != "off"]
+        assert live and not any(is_board(h["command"]) for groups in ran.values() for g in groups for h in g["hooks"]), ran
+        assert all(any(h["command"] == s["command"] and g.get("matcher", "") == s.get("matcher", "")
+                       for g in ran[s["event"]] for h in g["hooks"]) for s in live), "every live slot is in the table"
+        edit(repo, "off", [live[0]["id"]])
+        assert live[0]["command"] not in json.dumps(effective(repo)), "a slot switched off is not in the table"
+        edit(repo, "on", [live[0]["id"]])
         assert release(repo) == 6 and not (repo / MANIFEST).exists()
+        assert effective(repo) == json_in(repo, SETTINGS)["hooks"], "no manifest: settings.json's own table"
         back = json_in(repo, SETTINGS)["hooks"]
         assert not any(is_board(h["command"]) for gs in back.values() for g in gs for h in g["hooks"]), back
         assert len(back["SessionStart"]) == 3, "a.py was off: left out; b, c and the async one back"
@@ -646,11 +682,15 @@ def selftest() -> int:
         t.write_text("\n".join(json.dumps(x) for x in [
             {"type": "attachment", "attachment": {"type": "hook_success", "hookName": "SessionStart:startup", "content": "x" * 400}},
             {"type": "user", "message": {"content": "do it"}},
+            {"type": "attachment", "attachment": {"type": "hook_success", "hookName": "PreToolUse:Read", "content": "", "stdout": "z" * 4000}},
+            {"type": "attachment", "attachment": {"type": "hook_blocking_error", "hookName": "Stop", "blockingError": {"blockingError": "b" * 400}}},
             {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Read", "input": {}}]}},
             {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "y" * 800}]}},
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}]), encoding="utf-8")
         got = rent(t)["sources"]
         assert got["result:Read"]["rent"] == 200 and got["hook_success:SessionStart:startup"]["rent"] == 200, got
+        assert got["hook_success:PreToolUse:Read"]["tokens"] == 0, "a hook's raw stdout is not in the context"
+        assert got["hook_blocking_error:Stop"]["tokens"] == 100, "a refusal's text is"
     print("switchboard selftest: ok")
     return 0
 
