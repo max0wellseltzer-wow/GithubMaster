@@ -202,6 +202,8 @@ APPLY = stack_tool()
 # A replay is a few calls seconds apart, never resumed: a 5-minute prompt cache (1.25x input to write) does what the
 # subscription's 1-hour default (2x) does, for less. long-exam-5m.toml measured it on whole tasks, 2026-11-23.
 SHORT_CACHE = {**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"}
+# A lone, tool-less call is never resumed: a cache write (2x input, 1 h) is pure cost (memory fact 2026-12-18).
+NO_CACHE = {**os.environ, "DISABLE_PROMPT_CACHING": "1"}
 
 
 def pieces_sha(name: str) -> str | None:
@@ -1391,7 +1393,7 @@ def plan_probe() -> dict:
     done = subprocess.run([shutil.which("claude") or "claude", "-p", "ok", "--model", "haiku", "--max-turns", "1", "--output-format",
                            "stream-json", "--verbose", "--no-session-persistence", "--setting-sources", "project",
                            "--strict-mcp-config", "--disable-slash-commands", "--tools", ""], capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300, cwd=tempfile.gettempdir())
+                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=300, cwd=tempfile.gettempdir(), env=NO_CACHE)
     plan = {}
     for line in done.stdout.splitlines():
         try:
@@ -3399,7 +3401,7 @@ def start_session(repo: Path, model: str, extra: list[str]) -> dict:
     done = subprocess.run([shutil.which("claude"), "-p", "Reply with the single word OK.", "--model", model,
                            "--output-format", "stream-json", "--verbose", "--max-turns", "1", "--no-session-persistence",
                            *extra], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                          stdin=subprocess.DEVNULL, **CHILD, timeout=600)
+                          stdin=subprocess.DEVNULL, **CHILD, timeout=600, env=NO_CACHE)
     init, out = {}, {}
     for line in done.stdout.splitlines():
         try:
