@@ -515,14 +515,15 @@ start. (3) The soup predicts, and the bench grades it. A 4-lens finder workflow 
 and 19 survived. Six isolated builders landed them on branches, each with VERIFY OK, and they were merged here.
 Before and after are in soup.txt (`soupGHM.py metrics`; snapshots of 2026-12-12 and 2026-12-13).
 
-The default. soup-champion is everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
+The default (since 2026-12-18): bone-layers, on the held-out start-layers bench
+(workshop/research/2026-12-17_start-layers/RESULTS.md). Until then: soup-champion was everywhereGHM's DEFAULT (Max chose it twice, the second time over spark-long, which
 another session set at 07:07). Folders on spark-long keep it, GithubMaster included.
 `soupGHM.py proven soup-champion`: 7 runs beside bare, 0.47x cost, +16 RIGHT points; PROVEN.
 spark-long: 4 runs, 4/4 RIGHT, 0.65x; needs 6.
 soup-winner-2 (the bred winner after workflow genes): 2/3 RIGHT, 0.44x; not good enough to replace the default.
 
 The ledger (each is in git, with the command that shows it):
- 1. Default = soup-champion (everywhereGHM DEFAULT, REPLACES; README rows).
+ 1. Default = bone-layers since 2026-12-18 (everywhereGHM DEFAULT, REPLACES; README rows); soup-champion before.
  2. `soup proven [PRESET]`: exit 0 only if 6+ runs beside bare are cheaper and lose at most 1 RIGHT point.
  3. checkup `default`: the build fails if the everywhere default is not proven by rows (37 checks).
  4. `soup predict PRESET --record`: the guess is kept in soup.txt BEFORE the bench runs.

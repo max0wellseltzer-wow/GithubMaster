@@ -173,6 +173,14 @@ def selftest() -> int:
         bad += [f"the ledger is not kept out of git: {status!r}"] * ("ledger" in status or not ledger(clone, "s1").is_file())
         excluded = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8")
         bad += ["the exclude line is there more than once"] * (excluded.count(LEDGERS) != 1)
+        def start(source):
+            return subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve())], capture_output=True, text=True,
+                                  input=json.dumps({"hook_event_name": "SessionStart", "source": source, "session_id": "s1"}),
+                                  env={**os.environ, "CLAUDE_PROJECT_DIR": str(clone)})
+        fresh, after = start("startup"), start("compact")
+        bad += [f"the SessionStart hook spoke at startup: {fresh.stdout[:80]!r}"] * bool(fresh.stdout.strip())
+        bad += [f"the SessionStart hook did not give the ledger back after a compaction: {after.stdout[:120]!r}"] * (
+            after.returncode != 0 or "a.py" not in after.stdout or "additionalContext" not in after.stdout)
     for line in bad:
         print("  " + line)
     print("READ LEDGER FAILED" if bad else "READ LEDGER OK")

@@ -7,6 +7,7 @@
     python -B workshop/bench/retireGHM.py simplify PRESET PIECE --gsprt [--delta 0.15] [--tie 0.10] [--model M] [--sheet WORDS]
                                                           the same question by Fishtest's GSPRT: ties counted, not
                                                           dropped (trinomial); --penta pairs two rounds of a question
+    python -B workshop/bench/retireGHM.py idle            pieces nothing uses and nothing measured (see retire_idle)
     python -B workshop/bench/retireGHM.py --selftest
 
 CONSTITUTION article 11 promised this: "a piece whose measured rent is a cost is not yet taken out by anything".
@@ -79,6 +80,36 @@ def retire_named(repo: Path, piece: str) -> tuple:
                 stacks.append(path.stem)
                 break
     return presets, stacks
+
+
+IDLE_HOMES = ("loadout", ".claude", "install", "apps", "config", ".github", "workshop/bench", "workshop/build",
+              "cloud-environment")
+IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".yml", ".yaml", ""}
+
+
+def retire_idle(repo: Path, usage: str) -> list:
+    """Pieces with nothing for or against them: no preset, stack, installer or other piece's code names them (notes,
+    maps and the speed budget do not count), the bench has no row naming them, and their own install.py says
+    "Measured: not measured" (or "nothing"). Not a verdict: an idle piece may be good and unused; it is the list a
+    person reads to keep (with a reason) or retire (renames.txt, Max's word). 2026-12-18: 101 of 543."""
+    import re
+    pieces = sorted(p.parent for p in repo.glob("loadout/**/install.py") if "archive" not in p.parts)
+    corpus = []
+    for home in IDLE_HOMES:
+        for f in (repo / home).rglob("*"):
+            if (f.is_file() and f.suffix in IDLE_KINDS and f.name != "budget.json"
+                    and not {"archive", "node_modules"} & set(f.parts)):
+                try:
+                    corpus.append((f, f.read_text(encoding="utf-8", errors="ignore")))
+                except OSError:
+                    pass
+    out = []
+    for p in pieces:
+        doc = (p / "install.py").read_text(encoding="utf-8", errors="ignore")[:3000]
+        if (p.name not in usage and re.search(r"Measured: (not measured|nothing)", doc)
+                and not any(p.name in text and p not in f.parents for f, text in corpus)):
+            out.append(p.relative_to(repo).as_posix())
+    return out
 
 
 def retire_called(lines: list) -> dict:
@@ -358,6 +389,13 @@ def simplify_sim(true_s: float, draw: float, delta: float = SIMPLIFY_DELTA, pent
 
 def retire_main() -> int:
     argv = sys.argv[1:]
+    if argv[:1] == ["idle"]:
+        usage = GM / "workshop/bench/usage.txt"
+        idle = retire_idle(GM, usage.read_text(encoding="utf-8", errors="ignore") if usage.is_file() else "")
+        total = sum(1 for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts)
+        print("\n".join(idle + [f"IDLE {len(idle)} of {total} pieces: nothing uses them, nothing measured them "
+                                  "(keep each with a reason, or retire it on Max's word)"]))
+        return 1 if idle else 0
     if argv[:2] == ["simplify", "--all"]:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
         sys.path.insert(0, str(HERE))
@@ -467,6 +505,19 @@ def retire_selftest() -> int:
     prove = simplify_sim(0.5 - SIMPLIFY_DELTA / 2, 0.4, seed=10)[2]     # mirrored: the saving test on the other side
     print(f"  rounds to decide on a piece whose removal saves {SIMPLIFY_DELTA / 2}: SIMPLIFY {simp:.0f}; prove the saving {prove:.0f}")
     bad += ["simplifying was not faster than proving a saving"] * (simp >= prove)
+    # idle: in no preset, stack, installer or other piece's code, no bench row, and its doc says "Measured: not measured"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, doc in (("a.idle", "Measured: not measured."), ("a.used", "Measured: not measured."),
+                          ("a.rows", "Measured: not measured."), ("a.proven", "Measured: 3 of 3 RIGHT.")):
+            (root / "loadout/kits/a" / name).mkdir(parents=True)
+            (root / "loadout/kits/a" / name / "install.py").write_text(f'"""{name}: x.\n\n{doc}\n"""\n', encoding="utf-8")
+        (root / "loadout/presets/use").mkdir(parents=True)
+        (root / "loadout/presets/use/p.json").write_text('{"pieces": ["a.used"]}', encoding="utf-8")
+        (root / "workshop/maps").mkdir(parents=True)
+        (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven", encoding="utf-8")   # docs name all
+        got = retire_idle(root, '{"arm": "x~a.rows"}')
+    bad += [f"idle found {got}, not only a.idle"] * (got != ["loadout/kits/a/a.idle"])
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 
