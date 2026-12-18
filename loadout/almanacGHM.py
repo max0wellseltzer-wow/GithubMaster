@@ -37,7 +37,10 @@ def _git(repo: Path, *a: str) -> subprocess.CompletedProcess:
 def parse(repo: Path) -> tuple[list[dict], set[str]]:
     """Commits newest first. git's numstat pass is slow on a big history (~15 s here), so the parsed commits are
     cached in the git dir keyed by HEAD; a later run only reads the commits since the cached head."""
-    head = _git(repo, "rev-parse", "HEAD").stdout.strip()
+    born = _git(repo, "rev-parse", "--verify", "-q", "HEAD")
+    if born.returncode:                                  # `git init` and no commit yet: git log HEAD would fail
+        return [], set()
+    head = born.stdout.strip()
     gd = _git(repo, "rev-parse", "--absolute-git-dir").stdout.strip()
     cache = Path(gd) / "ghm-almanac-cache.json"
     old: list[dict] = []
@@ -185,6 +188,7 @@ def selftest() -> int:
             subprocess.run(["git", "-C", t, *a], env=env, check=True, capture_output=True)
 
         git("init", "-q")
+        assert parse(repo)[0] == [], "a repo with no commits yet is an empty almanac, not a crash"
         plan = [("2026-11-10T03:00:00", "old.txt", 1, "alpha parser rewrite"),
                 ("2026-11-11T14:00:00", "hot.txt", 2, "alpha parser tweak"),
                 ("2026-11-12T14:30:00", "hot.txt", 3, "alpha cleanup"),

@@ -110,6 +110,7 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
 PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
+SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -441,29 +442,21 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-def retired(piece: str) -> set:
-    """The hook scripts a piece unhooks on purpose (settings_merge.unhook in its install.py) that its own family ships:
-    a variant taking over its base's hook (graphify.base+map runs graph_fresh's check from graph_map, 2026-12-16).
-    Another family's hook stays a drop."""
-    setup = G / piece / "install.py"
-    if piece in STARTS or not setup.is_file():
-        return set()
-    family = (G / piece).parent
-    return {name for name in re.findall(r"unhook\(\s*\w+\s*,\s*[\"']([^\"']+)[\"']", setup.read_text(encoding="utf-8"))
-            if any(family.glob(f"*/{name}"))}
+FOLDED_INTO = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check the other one now runs (228985ab, task 9)
 
 
-def carried(repo: Path, lost: set, piece: str = "") -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json (moved there, run from there) and
-    less hooks the piece retired on purpose from its own family (retired)."""
+def carried(repo: Path, lost: set) -> set:
+    """The lost entries, less start hooks folded on purpose: into .claude/briefs.json by briefs.base (moved there, run
+    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    gone = retired(piece) if piece else set()
-    def hooks(e):
-        return json.loads(e.split(":", 2)[2]).get("hooks", []) if e.startswith("hook:") else []
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in hooks(e)))
-        and not (gone and hooks(e) and all(any(n in h.get("command", "") for n in gone) for h in hooks(e)))}
+    now = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
+
+    def moved(e: str) -> bool:
+        commands = [h.get("command", "") for h in json.loads(e.split(":", 2)[2]).get("hooks", [])]
+        return (kept and all(json.dumps(c) in kept for c in commands)) or all(
+            any(old in c and new in now for old, new in FOLDED_INTO.items()) for c in commands)
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -480,7 +473,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if carried(repo, before_entries - entries(repo), piece):
+            if carried(repo, before_entries - entries(repo)):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -781,27 +774,6 @@ def touched(path: Path, changed: set) -> bool:
     return rel in changed or (piece and any(c.startswith(folder) for c in changed))
 
 
-def retired_selftest() -> bool:
-    """A variant's deliberate unhook of its own family's hook is no drop (graphify.base+map takes graph_fresh's start
-    hook); one that names another family's hook still is (sweep.project's stop_check.py)."""
-    graph = json.dumps({"hooks": [{"command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"',
-                                   "type": "command"}]})
-    lost = {"hook:SessionStart:" + graph}
-    with tempfile.TemporaryDirectory() as tmp:
-        ok = (retired("kits/find/graphify/graphify.base+map") == {"graph_fresh.py"}
-              and not carried(Path(tmp), lost, "kits/find/graphify/graphify.base+map")
-              and carried(Path(tmp), lost, "checks/sweep/sweep.project") == lost
-              and carried(Path(tmp), lost) == lost
-              and retired("checks/sweep/sweep.project") == set())
-    old = "| **stack deck** | d | ✓ | 5 |\n| **stack x** | x | ✓ | 1 |"
-    new = ["| **stack deck** | d | ✗ needs-deck at budget.deck | |", "| **stack x** | x | ✗ drops at y | |", "| **stack n** | n | ✗ needs-z at n | |"]
-    ok = ok and kept_proven(new, old) == ["| **stack deck** | d | ✓ | 5 |", new[1], new[2]]
-    if not ok:
-        print("  retired: a same-family unhook was a drop, or another family's was excused; or kept_proven kept a real "
-              "failure, or dropped a proven row a missing program could not re-prove")
-    return ok
-
-
 def touched_selftest() -> bool:
     """--changed reaches a piece's other files, presetGHM from a preset, and nothing from an unrelated file."""
     layers = G / "kits/guide/start/start.layers"
@@ -951,7 +923,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
-              ("bench --power", power_selftest), ("a variant retiring its family's hook is no drop", retired_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
+              ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
@@ -2764,6 +2736,9 @@ def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) ->
 
 def case_verdict_selftest() -> bool:
     return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(0, 0, 0).startswith("TOO FEW")      # 0 cases: never TIE, WIN or LOSS
+            and not case_verdict(3, 3).startswith("TOO FEW")     # exactly MIN_CASES (6): a verdict
+            and case_verdict(5, 1).startswith("TIE") and case_verdict(0, 0, 5).startswith("TOO FEW")
             and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
             and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
 
@@ -2923,6 +2898,40 @@ def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[
     with ThreadPoolExecutor(max_workers=workers) as pool:
         rows = list(pool.map(lambda job: eval_run(*job, model), jobs))
     return rows, eval_verdicts(rows)
+
+
+def skill_report(rows: list[dict]) -> list[str]:
+    """What every skill-eval run so far says, per skill (its newest run of each case and arm): the lift (mean pass rate
+    with the skill minus without), how often the Skill tool was called, and two lists to act on. NEVER CALLED: the
+    skill was installed and no with-run called it, so its description does not match the asks it is for (fix the
+    description, not the body). WORSE THAN NONE: with the skill the runs passed less. Lifts are one run an arm on a
+    few cases each: they rank where to look, not verdicts (case_verdict gives those)."""
+    newest: dict = {}
+    for row in rows:
+        newest[(row["skill"], row["case"], row["arm"])] = row
+    by: dict = {}
+    for (skill, _, arm), row in newest.items():
+        if row.get("rate") is not None:
+            got = by.setdefault(skill, {"with": [], "without": [], "called": 0})
+            got[arm].append(row["rate"])
+            got["called"] += arm == "with" and bool(row.get("skill_called"))
+    ranked = sorted(((sum(v["with"]) / len(v["with"]) - sum(v["without"]) / len(v["without"]), k, len(v["with"]), v["called"])
+                     for k, v in by.items() if v["with"] and v["without"]), key=lambda x: (-x[0], x[1]))
+    lines = [f"{len(ranked)} skills, {len(newest)} newest runs. Lift = pass rate with the skill minus without (one run an arm).",
+             "| lift | skill | cases | Skill called |", "|---|---|---|---|"]
+    lines += [f"| {lift:+.2f} | {skill} | {n} | {called} of {n} |" for lift, skill, n, called in ranked]
+    never = [skill for _, skill, _, called in ranked if called == 0]
+    worse = [f"{skill} ({lift:+.2f})" for lift, skill, _, _ in ranked if lift < 0]
+    return lines + ["", "NEVER CALLED (fix the description): " + (", ".join(never) or "none"),
+                    "WORSE THAN NONE (read its with-runs): " + (", ".join(worse) or "none")]
+
+
+def skill_report_selftest() -> bool:
+    row = lambda skill, case, arm, rate, called=True: {"skill": skill, "case": case, "arm": arm, "rate": rate, "skill_called": called}
+    lines = skill_report([row("a", "c", "with", 0.0), row("a", "c", "with", 1.0), row("a", "c", "without", 0.5),
+                          row("b", "c", "with", 0.2, False), row("b", "c", "without", 0.5)])
+    return (lines[3] == "| +0.50 | a | 1 | 1 of 1 |" and lines[4] == "| -0.30 | b | 1 | 0 of 1 |"
+            and lines[-2].endswith(": b") and lines[-1].endswith(": b (-0.30)"))
 
 
 def skill_evals_selftest() -> bool:
@@ -4205,15 +4214,6 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
-def kept_proven(lines: list[str], old: str) -> list[str]:
-    """A stack row that could not be proven here because a program it needs is missing on this machine (`✗ needs-deck`)
-    keeps its last proven row: the bench cannot speak for a machine it is not on. Twice a regeneration where Deck was
-    absent turned stack deck red for everyone (2026-12-13, 2026-12-18). A real failure (drops, overwrites, ...) is written."""
-    proven = {line.split(" |", 1)[0]: line for line in old.split("\n") if line.startswith("| **") and "| ✓ |" in line}
-    return [proven.get(line.split(" |", 1)[0], line) if line.startswith("| **") and "| ✗ needs-" in line else line
-            for line in lines]
-
-
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4415,8 +4415,7 @@ def prove_only(wanted: list) -> int:
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     lines = OUT.read_text(encoding="utf-8").split("\n")
     for name in names:
-        row = next(line for line in kept_proven(render_stacks({name: results[name]}), "\n".join(lines))
-                   if line.startswith(f"| **{name}** |"))
+        row = next(line for line in render_stacks({name: results[name]}) if line.startswith(f"| **{name}** |"))
         at = next((i for i, line in enumerate(lines) if line.startswith(f"| **{name}** |")), None)
         if at is not None:
             lines[at] = row
@@ -4506,6 +4505,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
                     "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
     ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
+    ap.add_argument("--skill-evals-report", action="store_true", help="every skill ranked by its lift over no skill, from "
+                    "skillevals.txt (each case's newest runs), and the skills NEVER CALLED or WORSE THAN NONE. Reads only")
     return ap
 
 
@@ -4630,7 +4631,7 @@ def prove_all(a) -> int:
         wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
-            *kept_proven(render_stacks(results), OUT.read_text(encoding="utf-8") if OUT.is_file() else ""), "",
+            *render_stacks(results), "",
             *packed("Selftests:", [f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests]), "",
             f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
             "a workspace with its config files gone, its graph broken and its git folder gone. "
@@ -4656,10 +4657,17 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = build_parser()
     a = ap.parse_args()
+    if a.skill_evals_report:
+        rows = [json.loads(line) for line in SKILLEVALS.read_text(encoding="utf-8").splitlines() if line.strip()] \
+            if SKILLEVALS.is_file() else []
+        print("\n".join(skill_report(rows)))
+        return 0
     if a.skill_evals:
         rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
-        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
-        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        kept = SKILLEVALS
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S")
+        with kept.open("a", encoding="utf-8") as record:
+            record.write("".join(json.dumps({"t": stamp, **row}) + "\n" for row in rows))
         cost = sum(row["cost"] + row["judge_cost"] for row in rows)
         print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
               f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "
