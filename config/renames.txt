@@ -37,3 +37,12 @@ workshop/archived -> (deleted)
 workshop/bench/surface/16-new-seed.windows.txt -> (deleted)
 # 2026-12-16, Max ("ok"): budget.plot retired; budget.bill now names the tool result before the largest growth
 loadout/kits/limit/budget/budget.plot -> (deleted)
+# 2026-12-18, Max ("yes yes and yes"): rules to the bone; these braces repeated a preset line, the state packet or the graph map
+.claude/braces/add-feature.brace -> (deleted)
+.claude/braces/find-code.brace -> (deleted)
+.claude/braces/prove-first.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/add-feature.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/find-code.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/prove-first.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/read-big.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/resume-long.brace -> (deleted)
