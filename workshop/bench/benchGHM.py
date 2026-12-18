@@ -4216,6 +4216,18 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def proven_elsewhere(name: str, verdict: str, page: str | None = None) -> str:
+    """The row STACKS.md holds for a stack that only fails here because a program is not on this PC (needs-deck:
+    deck is on Max's PC, not in a cloud box), when that row holds. A run without the program cannot prove the stack
+    either way, so it keeps the proof a PC with it wrote: on 2026-12-13 and again on 2026-12-18 a cloud run turned
+    the deck row red and the checkup with it. A piece a stack needs (needs-dupes.graph: a dot) is a real failure."""
+    program = verdict.removeprefix("needs-") if verdict.startswith("needs-") else ""
+    if not program or "." in program or shutil.which(program):
+        return ""
+    page = page if page is not None else (OUT.read_text(encoding="utf-8") if OUT.is_file() else "")
+    return next((line for line in page.splitlines() if line.startswith(f"| **{name}** |") and "✗" not in line), "")
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4229,6 +4241,9 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        if verdict != "ok" and (kept := proven_elsewhere(name, verdict)):
+            lines.append(kept)
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
