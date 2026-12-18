@@ -2,10 +2,12 @@
 date: 2026-12-18
 branch: claude/adoring-hawking-eqauld
 ---
-# Handoff: burst-control ideas 1-6 + trim kits + 3 more settings (helpers unfinished at archive)
+# Handoff: burst-control ledger rows 10-18
 
-Done: idea 6, rules-ledger brace bench (brace already cut in 19a5431a; old trigger 3 fires/1,203 B, 3/3 false on 11 prompts; proposal 0 fires) -> workshop/research/2026-12-18_burst-control/rules-ledger-proposal.md. Needs a re-run on Max's desktop transcripts.
+All 8 helpers finished; results in workshop/research/2026-12-18_burst-control/LEDGER.md rows 10-18 (2 KEPT, 3 DROPPED, 4 FACT).
 
-Max's rulings 2026-12-18: install the switchboard trim kits the bench favours; RTK must be ON. `python -B loadout/kits/shrink/rtk/rtk.base/install.py .` was blocked by auto mode in this session: run it next (rtk is at /root/.local/bin/rtk), then verifyGHM.
-
-Unfinished when the session was archived (redo each, in a worktree, measured, KEPT only if it saves): handoffs/2026-12-18_0930_276c7ae1_handoff.md ideas 1-5; trim kits (headtail, quiet, same, jsonkeys by PIECES.md numbers, as switchboard slots); 3 more cheap settings from the burst-control README's 76 (tool-list trim, turn caps, model routing, output caps). Ledger stays at 9 rows until these land.
+Open:
+- Max ruled RTK must be ON. `python -B loadout/kits/shrink/rtk/rtk.base/install.py .` was blocked by auto mode here; run it, then verifyGHM.
+- Helpers saw `VERIFY FAILED: speed` under heavy parallel load; re-run verifyGHM on a quiet machine.
+- trim_pointer threshold and the rules-ledger proposal need raw outputs / Max's desktop transcripts.
+- Pattern: on short bursts the cost is the cached prompt; caps and tool trimming only matter on long or runaway jobs.
