@@ -95,8 +95,9 @@ IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".ym
 def retire_idle(repo: Path, usage: str) -> list:
     """Pieces with nothing for or against them: no preset, stack, installer or other piece's code names them (notes,
     maps and the speed budget do not count), the bench has no row naming them, and their own install.py says
-    "Measured: not measured" (or "nothing"). Not a verdict: an idle piece may be good and unused; it is the list a
-    person reads to keep (with a reason) or retire (renames.txt, Max's word). 2026-12-18: 101 of 543."""
+    "Measured: not measured" (or "nothing"), or has no Measured line at all (2026-12-18: 97 pieces had none and were
+    missed). Not a verdict: an idle piece may be good and unused; it is the list a
+    person reads to keep (with a reason) or retire (renames.txt, Max's word). 2026-12-18: 198 of 543."""
     import re
     pieces = sorted(p.parent for p in repo.glob("loadout/**/install.py") if "archive" not in p.parts)
     corpus = []
@@ -111,7 +112,7 @@ def retire_idle(repo: Path, usage: str) -> list:
     out = []
     for p in pieces:
         doc = (p / "install.py").read_text(encoding="utf-8", errors="ignore")[:3000]
-        if (p.name not in usage and re.search(r"Measured: (not measured|nothing)", doc)
+        if (p.name not in usage and (re.search(r"Measured: (not measured|nothing)", doc) or "Measured:" not in doc)
                 and not any(p.name in text and p not in f.parents for f, text in corpus)):
             out.append(p.relative_to(repo).as_posix())
     return out
@@ -562,15 +563,16 @@ def retire_selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name, doc in (("a.idle", "Measured: not measured."), ("a.used", "Measured: not measured."),
-                          ("a.rows", "Measured: not measured."), ("a.proven", "Measured: 3 of 3 RIGHT.")):
+                          ("a.rows", "Measured: not measured."), ("a.proven", "Measured: 3 of 3 RIGHT."),
+                          ("a.silent", "No line about measuring.")):
             (root / "loadout/kits/a" / name).mkdir(parents=True)
             (root / "loadout/kits/a" / name / "install.py").write_text(f'"""{name}: x.\n\n{doc}\n"""\n', encoding="utf-8")
         (root / "loadout/presets/use").mkdir(parents=True)
         (root / "loadout/presets/use/p.json").write_text('{"pieces": ["a.used"]}', encoding="utf-8")
         (root / "workshop/maps").mkdir(parents=True)
-        (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven", encoding="utf-8")   # docs name all
+        (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
         got = retire_idle(root, '{"arm": "x~a.rows"}')
-    bad += [f"idle found {got}, not only a.idle"] * (got != ["loadout/kits/a/a.idle"])
+    bad += [f"idle found {got}, not a.idle and a.silent"] * (got != ["loadout/kits/a/a.idle", "loadout/kits/a/a.silent"])
     # unheard: a piece named in a fresh transcript is heard; an old transcript does not count
     with tempfile.TemporaryDirectory() as tmp:
         import os
