@@ -98,6 +98,11 @@ Answerback, on the real vault (192 cards, 2026-12-18): 152 bullets waited on Max
 "origin session only". The default 7-item menu is 5,336 bytes beside `UNDONE.md` at 85,246. Not measured: whether
 Max answers faster.
 
+The "origin session only" rule against two blind readers (2026-12-18, 158 bullets, `measured/origin-second-read.json`):
+the readers agreed on 153. Of the 17 they both called origin-only the code had caught 15; of the 136 they both
+called anywhere it had flagged 7. Two words were added for the two misses (17 of 17, 9 flagged, on the same
+bullets, so not a fresh test).
+
 The brace book's gate (deck-lab `bench/gate/README.md`): at 10 runs per arm over 96 cells it passes a planted 40%
 cost cut in 14 and makes 10 wrong calls on pairs with no difference. At 30 runs per arm over 16 cells it passes 11
 and makes no wrong call. A decision for Max: register 30 or more runs, or change the three-ways rule.
@@ -147,6 +152,7 @@ session's scratch folder, so read them as patterns, not as commands.
 | 3. Build | `build-hybrids.js` | One builder per chosen cross, in its own repo, tests first, committed on the session branch. |
 | 4. Review and fix | `review-hybrids-a.js`, `finish-quarry-and-bus.js` | A reviewer runs the code and reports only what it reproduced; a fixer reproduces each finding again, then fixes it with a test that fails before and passes after. |
 | 5. Side faults | `deck-launcher-leak.js`, `ghm-parity-diagnose.js` | Faults the work exposed in other tools: fix, two reviewers with different lenses, repair. |
+| 6. A second read | `origin-only-second-read.js` | Two readers who cannot see a code rule or its marks label the same items; the rule is scored where they agree. |
 
 What the reviews caught is in `reviews/`. Every "breaks" finding was reproduced before it was fixed.
 

@@ -39,7 +39,7 @@ him via per eg ie session sessions""".split())
 # only when SESSION-META.tsv says that session has unpushed work; MAX_PC (his own computer) and FREED undo both.
 HELD = re.compile(r"\bstash|uncommitted|not committed|untracked|\bnot pushed|(?<!nothing )(?<!no )unpushed|commit it\b|"
                   r"cloud machine|/home/user/|in (?:its|the|that|this) container|session is blocked|"
-                  r"so the session can|force-push", re.I)
+                  r"so the session can|force-push|\bworktree\b|saved patch", re.I)
 HELD_IF = re.compile(r"\bcommit\b|\bpush\b|\bproceed\b|\bapprove\b|permission prompt", re.I)
 MAX_PC = re.compile(r"\bPC\b|\bC:[\\/]|powershell", re.I)
 FREED = re.compile(r"a new (?:one|session) (?:must|can|should)|that session is finished|any session", re.I)
@@ -307,6 +307,9 @@ def selftest():
     assert lost_answers([c], said) == ["gone.md:00000000"] and "a session can do it now (1)" in build([c], {}, said)[1]
     assert origin_only("they stay uncommitted") and not origin_only("Nothing unpushed.") and not origin_only("merge #5")
     assert origin_only("say push", True) and not origin_only("say push") and not origin_only("commit on your PC", True)
+    # two shapes two blind readers called origin-only and the words above missed (second read, 2026-12-18)
+    assert origin_only("preset.txt still modified in the `acu` worktree") and origin_only("Decide what to do with the saved patch.")
+    assert not origin_only("the worktree on your PC") and not origin_only("apply the patch from #12")
     assert not origin_only("tell the session; that session is finished; a new one must continue the stash")
     # ANSWERS.tsv as a file: a row that cannot be read is shown, not dropped; `undo` takes the row before it back
     with tempfile.TemporaryDirectory() as tmp:
