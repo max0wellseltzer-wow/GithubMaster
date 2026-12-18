@@ -257,6 +257,13 @@ def not_run(path: Path, runs: str) -> bool:
         whole.search(other.read_text(encoding="utf-8", errors="replace")) for other in path.parent.glob("*.py") if other != path)
 
 
+def wired_by(source: Path) -> str:
+    """Stitching 1 (handoffs/2026-12-18_stitchings_handoff.md): a 'not run' line names the installer that wires the
+    hook, so the fix is one command, not a hunt. Empty when the piece has no install.py."""
+    installer = source.parent / "install.py"
+    return f" (wire it: python {installer.relative_to(G.parent).as_posix()} <repo>)" if installer.is_file() else ""
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -294,7 +301,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
         if source and not_run(path, runs):
-            out.append(f"not run     {path.name} is installed and nothing runs it")
+            out.append(f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
@@ -431,7 +438,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a slot of the switchboard is a hook settings.json runs
+    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a slot's hook is run as surely
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -695,6 +702,8 @@ def selftest() -> int:
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
+    problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
+    problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
         repo.mkdir()
@@ -915,25 +924,11 @@ def selftest() -> int:
                   ("a slot of an event the settings do not send to the board runs nothing",
                    "a.py" not in slots({**slot, "event": "SessionStart"})),
                   ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
-        # A twin of a switchboard slot: settings.json runs `switchboard.py run Stop`, the slot runs the hook, and
-        # settings.local.json runs the same hook again by its kit path. The doctor told it (`twice`, through_board)
-        # and its own start repair read the settings alone, so the twin stayed: 7 told at every start, 2026-12-18.
-        with tempfile.TemporaryDirectory() as twin:
-            claude = Path(twin) / ".claude"
-            claude.mkdir()
-            subprocess.run(["git", "init", "-q", twin], capture_output=True)
-            entry = lambda command: [{"hooks": [{"type": "command", "timeout": 1800, "command": command}]}]  # noqa: E731
-            (claude / "settings.json").write_text(json.dumps({"hooks": {"Stop": entry(
-                'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop')}}), encoding="utf-8")
-            (claude / "switchboard.json").write_text(json.dumps({"slots": [{"id": "Stop:goal_line", "event": "Stop", "mode": "on",
-                "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py"'}]}), encoding="utf-8")
-            (claude / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": entry(
-                'python -B "/somewhere/loadout/kits/guide/goal/goal.line/goal_line.py"') + entry('python -B "/x/own_hook.py"')}}), encoding="utf-8")
-            dropped = untwin(Path(twin))
-            left = (claude / "settings.local.json").read_text(encoding="utf-8")
-            cases += [("a settings.local.json twin of a switchboard slot is taken out at a start", any("goal_line" in name for name in dropped)
-                       and "goal_line" not in left),
-                      ("a settings.local.json hook no slot runs stays", "own_hook" in left)]
+        slots(slot)                         # 2026-12-18: twins of slot hooks were told at every start, never taken out
+        (board / ".claude" / "settings.json").write_text(json.dumps(entry), encoding="utf-8")
+        (board / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"'}]}]}}), encoding="utf-8")
+        cases += [("untwin takes out a settings.local.json twin of a hook a switchboard slot runs", untwin(board) == ["Stop a.py"])]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)

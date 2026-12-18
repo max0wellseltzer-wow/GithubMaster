@@ -881,15 +881,17 @@ def generated() -> list:
 STRENGTHS = ("refused", "built", "checked", "told", "promised")       # strongest first: CONSTITUTION.md, "How an article is held"
 
 
-def articles(text: str) -> list[tuple[str, list[tuple[str, str, str]]]]:
-    """CONSTITUTION.md's articles: [(heading, [(strength, file, name)])]; a promise has no file or name."""
-    out = []
-    for line in text.splitlines():
-        if re.match(r"### \d+\. ", line):
-            out.append((line[4:], []))
-        elif out and (held := re.match(rf"- ({'|'.join(STRENGTHS)})\b(?: `([^`]+)` `([^`]+)`)?", line)):
-            out[-1][1].append((held[1], held[2] or "", held[3] or ""))
-    return out
+def _law_edge():
+    """loadout/checks/law/law.edge/law_edge.py, loaded by path: it owns the one reading of CONSTITUTION.md, so the
+    checkup after the fact and the hook at the edit cannot read the page two ways."""
+    spec = importlib.util.spec_from_file_location("checkup_law_edge", GM / "loadout/checks/law/law.edge/law_edge.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_LAW = _law_edge()
+articles = _LAW.articles               # CONSTITUTION.md's articles: [(heading, [(strength, file, name)])]
 
 
 def defines(path: Path, name: str) -> bool:
@@ -898,12 +900,7 @@ def defines(path: Path, name: str) -> bool:
         return name in path.read_text(encoding="utf-8", errors="replace")
     if path in TEXT:                   # a code file the checkup already parsed is not parsed again
         return name in summary(path)["defined"]
-    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8", errors="replace"))):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == name:
-            return True
-        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
-            return True
-    return False
+    return _LAW.holds(path, name)
 
 
 def constitution(text: str | None = None, root: Path = GM) -> list:

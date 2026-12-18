@@ -1,7 +1,6 @@
 // ghm-find's hooks in C++: each GHM_HOOK(name) does what loadout/kits/.../<name>.py does; that file is the rule
 // and its docstring the documentation. parity.py (cases_find.py) runs both on the same events. Written by hand.
 // read_outline stays Python: it outlines Python files with Python's own parser (ast).
-// read_once stays Python: on a changed file it answers with difflib's diff, and a port would have to match it byte for byte.
 
 #include <cstdlib>
 #ifndef _WIN32
@@ -14,6 +13,11 @@
 #include <cmath>
 #include <cstring>
 #include <set>
+#include <tuple>
+#include <algorithm>
+#include <array>
+#include <unordered_map>
+#include <map>
 #include <sys/stat.h>
 
 using kit::Json;
@@ -268,6 +272,16 @@ std::string fd_session(const Json& ev) {          // re.sub(r"[^A-Za-z0-9_-]", "
     return out.empty() ? "none" : out;
 }
 
+std::string fd_normcase(const std::string& p) {                                   // os.path.normcase
+#ifdef _WIN32
+    std::string out = p;
+    for (char& c : out) { if (c == '/') c = '\\'; else if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a'); }
+    return out;
+#else
+    return p;
+#endif
+}
+
 bool fd_stat(const fs::path& p, double& mtime, long long& size) {                // os.stat: follows links
 #ifdef _WIN32
     struct _stat64 st;
@@ -428,6 +442,203 @@ GHM_HOOK(recent_files) {
     std::string text = "[recent] where you left off, last modified:";
     for (auto& [t, f] : rows) text += "\n  " + recent_ago(now - t) + "  " + f;
     return kit::context("SessionStart", text);
+}
+
+// ---- find/reads/reads.once ---------------------------------------------------------------------------------
+namespace {
+std::string ro_realpath(const std::string& p) {                                   // os.path.realpath
+    std::error_code e;
+    fs::path got = fs::weakly_canonical(fs::absolute(fs::path(p), e), e);
+    return e ? p : got.string();
+}
+
+std::vector<std::u32string> ro_lines(const std::u32string& u) {                  // str.splitlines(keepends=True)
+    std::vector<std::u32string> out;
+    std::u32string line;
+    for (size_t i = 0; i < u.size(); ++i) {
+        line += u[i];
+        if (!fd_break(u[i])) continue;
+        if (u[i] == '\r' && i + 1 < u.size() && u[i + 1] == '\n') line += u[++i];
+        out.push_back(line);
+        line.clear();
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+}
+
+std::string ro_range(size_t start, size_t stop) {                                // difflib._format_range_unified
+    size_t begin = start + 1, length = stop - start;
+    if (length == 1) return std::to_string(begin);
+    if (!length) --begin;
+    return std::to_string(begin) + "," + std::to_string(length);
+}
+
+// difflib.unified_diff(old, new, "last read", "now", n=3) and the hook's own gate on it ("" when the diff is empty or
+// moves more than 3 lines, counted as the hook counts them): SequenceMatcher ported step for step (no isjunk,
+// autojunk on), so native and Python give the same bytes, not merely an equally valid diff. A shortcut (prefix and
+// suffix trimmed) disagreed with difflib on repetitive files in the 2026-12-18 fuzz; this port is the only safe one.
+struct RoMatch { size_t i, j, k; };
+
+RoMatch ro_longest(const std::vector<int>& a, const std::vector<int>& b,
+                   const std::unordered_map<int, std::vector<size_t>>& b2j, size_t alo, size_t ahi, size_t blo, size_t bhi) {
+    size_t besti = alo, bestj = blo, bestsize = 0;
+    std::unordered_map<size_t, size_t> j2len, next;
+    static const std::vector<size_t> nothing;
+    for (size_t i = alo; i < ahi; ++i) {
+        next.clear();
+        auto found = b2j.find(a[i]);
+        for (size_t j : found == b2j.end() ? nothing : found->second) {
+            if (j < blo) continue;
+            if (j >= bhi) break;
+            auto was = j ? j2len.find(j - 1) : j2len.end();
+            size_t k = next[j] = (was == j2len.end() ? 0 : was->second) + 1;
+            if (k > bestsize) { besti = i - k + 1; bestj = j - k + 1; bestsize = k; }
+        }
+        std::swap(j2len, next);
+    }
+    while (besti > alo && bestj > blo && a[besti - 1] == b[bestj - 1]) { --besti; --bestj; ++bestsize; }
+    while (besti + bestsize < ahi && bestj + bestsize < bhi && a[besti + bestsize] == b[bestj + bestsize]) ++bestsize;
+    return {besti, bestj, bestsize};
+}
+
+struct RoCode { char tag; size_t i1, i2, j1, j2; };          // e(qual), r(eplace), d(elete), i(nsert)
+
+std::string ro_small_diff(const std::u32string& was, const std::u32string& now) {
+    std::vector<std::u32string> la = ro_lines(was), lb = ro_lines(now);
+    std::map<std::u32string, int> ids;
+    std::vector<int> a, b;
+    for (auto& x : la) a.push_back(ids.emplace(x, static_cast<int>(ids.size())).first->second);
+    for (auto& x : lb) b.push_back(ids.emplace(x, static_cast<int>(ids.size())).first->second);
+    std::unordered_map<int, std::vector<size_t>> b2j;
+    for (size_t j = 0; j < b.size(); ++j) b2j[b[j]].push_back(j);
+    if (b.size() >= 200) {                                    // autojunk: popular lines are not matched on
+        size_t ntest = b.size() / 100 + 1;
+        for (auto it = b2j.begin(); it != b2j.end();) it = it->second.size() > ntest ? b2j.erase(it) : std::next(it);
+    }
+    std::vector<RoMatch> blocks;
+    std::vector<std::array<size_t, 4>> queue{{0, a.size(), 0, b.size()}};
+    while (!queue.empty()) {
+        auto [alo, ahi, blo, bhi] = queue.back();
+        queue.pop_back();
+        RoMatch m = ro_longest(a, b, b2j, alo, ahi, blo, bhi);
+        if (!m.k) continue;
+        blocks.push_back(m);
+        if (alo < m.i && blo < m.j) queue.push_back({alo, m.i, blo, m.j});
+        if (m.i + m.k < ahi && m.j + m.k < bhi) queue.push_back({m.i + m.k, ahi, m.j + m.k, bhi});
+    }
+    std::sort(blocks.begin(), blocks.end(), [](auto& x, auto& y) { return std::tie(x.i, x.j, x.k) < std::tie(y.i, y.j, y.k); });
+    std::vector<RoMatch> joined;
+    size_t i1 = 0, j1 = 0, k1 = 0;
+    for (auto& m : blocks) {
+        if (i1 + k1 == m.i && j1 + k1 == m.j) { k1 += m.k; continue; }
+        if (k1) joined.push_back({i1, j1, k1});
+        i1 = m.i; j1 = m.j; k1 = m.k;
+    }
+    if (k1) joined.push_back({i1, j1, k1});
+    joined.push_back({a.size(), b.size(), 0});
+    std::vector<RoCode> codes;
+    size_t i = 0, j = 0;
+    for (auto& m : joined) {
+        char tag = i < m.i && j < m.j ? 'r' : i < m.i ? 'd' : j < m.j ? 'i' : 0;
+        if (tag) codes.push_back({tag, i, m.i, j, m.j});
+        i = m.i + m.k; j = m.j + m.k;
+        if (m.k) codes.push_back({'e', m.i, i, m.j, j});
+    }
+    const size_t n = 3;                                       // get_grouped_opcodes(3)
+    if (codes.empty()) codes.push_back({'e', 0, 1, 0, 1});
+    if (codes.front().tag == 'e') { auto& c = codes.front(); c.i1 = std::max(c.i1, c.i2 < n ? 0 : c.i2 - n); c.j1 = std::max(c.j1, c.j2 < n ? 0 : c.j2 - n); }
+    if (codes.back().tag == 'e') { auto& c = codes.back(); c.i2 = std::min(c.i2, c.i1 + n); c.j2 = std::min(c.j2, c.j1 + n); }
+    std::vector<std::vector<RoCode>> groups;
+    std::vector<RoCode> group;
+    for (RoCode c : codes) {
+        if (c.tag == 'e' && c.i2 - c.i1 > n + n) {
+            group.push_back({'e', c.i1, std::min(c.i2, c.i1 + n), c.j1, std::min(c.j2, c.j1 + n)});
+            groups.push_back(group);
+            group.clear();
+            c.i1 = std::max(c.i1, c.i2 - n); c.j1 = std::max(c.j1, c.j2 - n);
+        }
+        group.push_back(c);
+    }
+    if (!group.empty() && !(group.size() == 1 && group[0].tag == 'e')) groups.push_back(group);
+    if (groups.empty()) return "";
+    std::u32string out = U"--- last read\n+++ now\n";
+    size_t moved = 0;
+    auto put = [&](char32_t sign, const std::u32string& line) {
+        std::u32string row = sign + line;
+        if (sign != U' ' && row.compare(0, 3, U"+++") != 0 && row.compare(0, 3, U"---") != 0) ++moved;
+        out += row;
+    };
+    for (auto& g : groups) {
+        out += fd_u32("@@ -" + ro_range(g.front().i1, g.back().i2) + " +" + ro_range(g.front().j1, g.back().j2) + " @@\n");
+        for (auto& c : g) {
+            if (c.tag == 'e') { for (size_t x = c.i1; x < c.i2; ++x) put(U' ', la[x]); continue; }
+            if (c.tag == 'r' || c.tag == 'd') for (size_t x = c.i1; x < c.i2; ++x) put(U'-', la[x]);
+            if (c.tag == 'r' || c.tag == 'i') for (size_t x = c.j1; x < c.j2; ++x) put(U'+', lb[x]);
+        }
+    }
+    return moved <= 3 ? fd_u8(out) : "";
+}
+}  // namespace
+
+GHM_HOOK(read_once) {
+    const Json& event = ev["hook_event_name"];
+    fs::path ledger = kit::temp_dir() / "ghm-read-once" / fd_session(ev);
+    if (fd_is(event, "PreCompact") || fd_is(event, "SessionStart")) {
+        if (fd_is(event, "PreCompact") || fd_is(ev["source"], "compact") || fd_is(ev["source"], "clear")) {
+            std::error_code e;
+            fs::remove(ledger, e);
+        }
+        return Json();
+    }
+    const Json& out = ev["tool_response"];
+    Json ask = ev["tool_input"].truthy() ? ev["tool_input"] : Json::object();
+    if (!fd_is(ev["tool_name"], "Read") || !out.is_obj() || !fd_is(out["type"], "text")) return Json();
+    const Json& file = out["file"];
+    if (!file.is_obj() || !file["content"].is_str()) return Json();
+    if (!ask.is_obj()) return Json();
+    const std::string& text = file["content"].str;
+    Json key_list = Json::array();
+    key_list.arr.push_back(fd_or(ev["agent_id"]));
+    key_list.arr.push_back(fd_normcase(ro_realpath(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"]))));
+    key_list.arr.push_back(ask["offset"]);
+    key_list.arr.push_back(ask["limit"]);
+    std::string key = fd_dumps(key_list);
+    std::string digest = kit::sha256(kit::encoded(text)).substr(0, 20);     // text.encode("utf-8", "replace")
+    Json seen = Json::object();
+    if (fd_read_json(ledger, seen) && !seen.is_obj()) throw 0;
+    if (!seen.is_obj()) seen = Json::object();
+    Json before = seen[key];
+    if (before.truthy() && !before.is_obj()) throw 0;
+    Json entry = Json::object();
+    entry.set("sha", digest);
+    entry.set("n", fd_plus_one(before.has("n") ? before["n"] : Json(0)));
+    std::u32string wide = fd_u32(text);
+    if (wide.size() < 40000) entry.set("text", text);
+    seen.set(key, entry);
+    kit::write_file(ledger, fd_dumps(seen));
+    if (!before.truthy()) return Json();
+    if (!before.has("sha")) throw 0;
+    if (!fd_is(before["sha"], digest.c_str()) && before.has("text") && before["text"].is_str() &&
+        kit::encoded(text).size() >= 400) {
+        std::string diff = ro_small_diff(fd_u32(before["text"].str), wide);
+        if (!diff.empty()) {
+            Json changed_file = file;
+            changed_file.set("content", "[read.once: changed since you last read it; only the change follows. If you need "
+                                        "the whole file, Read it again with offset 1.]\n" + diff);
+            Json changed = out;
+            changed.set("file", changed_file);
+            return fd_said("PostToolUse", changed);
+        }
+    }
+    if (!fd_is(before["sha"], digest.c_str()) || kit::encoded(text).size() < 400) return Json();
+    std::string note = "[read.once: unchanged since you last read it in this context (" +
+                       (file.has("numLines") ? fd_str(file["numLines"]) : std::string("?")) +
+                       " lines, the same bytes); use that copy. If it is not in your context, Read it again with offset 1.]";
+    Json changed_file = file;
+    changed_file.set("content", note);
+    Json changed = out;
+    changed.set("file", changed_file);
+    return fd_said("PostToolUse", changed);
 }
 
 // ---- find/reads/reads.search -------------------------------------------------------------------------------

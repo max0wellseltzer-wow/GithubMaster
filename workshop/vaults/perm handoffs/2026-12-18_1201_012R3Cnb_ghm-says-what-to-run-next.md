@@ -66,12 +66,13 @@ this branch's reader and its selftest cases. What this branch still adds to the 
 - Do not add another switchboard reader to the doctor: master's `through_board()` and `switchboard_commands()` are there.
 - Do not make `ghm agents` write `AGENTS.md`: rules.base forbids a session writing a rule file.
 
-## Master was red on 2026-12-18; fixed on this branch
+## Master was red on 2026-12-18; master fixed it (PR 456)
 
-- Checkup `proof`: triage 36b574c8 left `full`/`max` as "drops" and a cloud run wrote `needs-deck` over stack deck's
-  measured row. `benchGHM.py`: `carried()` knows `graph_map.py` runs `graph_fresh.py`'s start check; a row measured
-  where the program was installed is kept (`measured_stays`). PR 441 fixes the same two things its own way
-  (`TAKEN_OVER`, `proven_elsewhere`): whichever merges second takes the other's `benchGHM.py` and `STACKS.md`.
-- `native hooks`: `read_once.py` gained a diff answer and stored text; the C++ port did not. The port is removed
-  (`find.cpp`, `cases_find.py`), Python runs it. `parity.py` ends `PARITY OK`, `--fuzz 20 --seed 1` ends `FUZZ OK`.
-- `doctorGHM.untwin()` reads switchboard slots, so `ghm fix` takes twins out of `settings.local.json`.
+The checkup `proof` faults (`STACKS.md`), the `native hooks` parity failure (`read_once`) and the doctor's `untwin()`
+were fixed on this branch and, the same hour, on master (9c341d35, 2e0823cb, 1ba841be). The merge took master's
+files for all three: this branch differs from master in none of `benchGHM.py`, `STACKS.md`, `loadout/plugins/native/`.
+What this branch still adds to the doctor: `MEND`, `remedy()` (a local twin is `ghm fix`'s; a graph behind names
+`graphify update <ws> --force`), the `ghm fix` words in the start report, the `next:` line.
+
+Five times this session a fix made here was made on master in parallel. Before repairing something master-wide,
+list the open PRs' files first (`gh api repos/<owner>/<repo>/pulls/<n>/files`).
