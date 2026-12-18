@@ -45,6 +45,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/gate/gate.still` | gate.still: the gate, but the same failure with nothing changed is shown to the owner, not sent back again. | not benched yet: run the full bench |  |
 | `checks/guard/guard.canary` | guard.canary: proves one guard still refuses the bad input it exists for, in a copy of the workspace (canary.py). | not benched yet: run the full bench |  |
 | `checks/guard/guard.sentinel` | guard.sentinel: feeds a fake key to every guard hook and names each guard that lets it through (sentinel.py). | not benched yet: run the full bench |  |
+| `checks/law/law.edge` | law.edge: the constitution speaks when a session edits the code that holds one of its articles. | not benched yet: run the full bench |  |
 | `checks/logs/logs.append` | Install the append-only check (append_check.py): a listed file never loses a line it had at HEAD. |  | lab |
 | `checks/nap/nap.blur` | nap.blur: partial correlation of hour with turn errors, tool count held fixed (card 272). | not benched yet: run the full bench |  |
 | `checks/nap/nap.gap` | nap.gap: measures the idle gap between a finished turn and the next prompt (card 267). | not benched yet: run the full bench |  |

@@ -43,7 +43,7 @@
    "x": 380,
    "y": -60,
    "width": 340,
-   "height": 5190
+   "height": 5280
   },
   {
    "id": "checks/acupuncturist/acupuncturist.base",
@@ -370,11 +370,20 @@
    "height": 70
   },
   {
+   "id": "checks/law/law.edge",
+   "type": "text",
+   "text": "**law.edge**\nlaw.edge: the constitution speaks when a session edits the code that holds one o",
+   "x": 400,
+   "y": 3240,
+   "width": 300,
+   "height": 70
+  },
+  {
    "id": "checks/logs/logs.append",
    "type": "text",
    "text": "**logs.append**\nInstall the append-only check (append_check.py): a listed file never loses a lin",
    "x": 400,
-   "y": 3240,
+   "y": 3330,
    "width": 300,
    "height": 70
   },
@@ -383,7 +392,7 @@
    "type": "text",
    "text": "**nap.blur**\nnap.blur: partial correlation of hour with turn errors, tool count held fixed (c",
    "x": 400,
-   "y": 3330,
+   "y": 3420,
    "width": 300,
    "height": 70
   },
@@ -392,7 +401,7 @@
    "type": "text",
    "text": "**nap.gap**\nnap.gap: measures the idle gap between a finished turn and the next prompt (card",
    "x": 400,
-   "y": 3420,
+   "y": 3510,
    "width": 300,
    "height": 70
   },
@@ -401,7 +410,7 @@
    "type": "text",
    "text": "**nap.gitgc**\nnap.gitgc: runs git's auto maintenance at session end, when memory is free (card",
    "x": 400,
-   "y": 3510,
+   "y": 3600,
    "width": 300,
    "height": 70
   },
@@ -410,7 +419,7 @@
    "type": "text",
    "text": "**nap.hotlist**\nnap.hotlist: lists the files read every session (card 269).",
    "x": 400,
-   "y": 3600,
+   "y": 3690,
    "width": 300,
    "height": 70
   },
@@ -419,7 +428,7 @@
    "type": "text",
    "text": "**nap.links**\nnap.links: lists broken links in the notes a turn edited (card 270).",
    "x": 400,
-   "y": 3690,
+   "y": 3780,
    "width": 300,
    "height": 70
   },
@@ -428,7 +437,7 @@
    "type": "text",
    "text": "**nap.lock**\nnap.lock: a named pid lock so two background jobs cannot overlap (card 275).",
    "x": 400,
-   "y": 3780,
+   "y": 3870,
    "width": 300,
    "height": 70
   },
@@ -437,7 +446,7 @@
    "type": "text",
    "text": "**nap.outside**\nInstall the nap.outside hook (nap_outside.py): names up to five files that chang",
    "x": 400,
-   "y": 3870,
+   "y": 3960,
    "width": 300,
    "height": 70
   },
@@ -446,7 +455,7 @@
    "type": "text",
    "text": "**nap.slice**\nnap.slice: fits queued background jobs to the idle gap (card 268).",
    "x": 400,
-   "y": 3960,
+   "y": 4050,
    "width": 300,
    "height": 70
   },
@@ -455,7 +464,7 @@
    "type": "text",
    "text": "**nap.stale**\nInstall the nap.stale script (nap_stale.py): lists card files with no commit in ",
    "x": 400,
-   "y": 4050,
+   "y": 4140,
    "width": 300,
    "height": 70
   },
@@ -464,7 +473,7 @@
    "type": "text",
    "text": "**nap.timings**\nInstall the nap.timings script (nap_timings.py): lists each hook's median ms and",
    "x": 400,
-   "y": 4140,
+   "y": 4230,
    "width": 300,
    "height": 70
   },
@@ -473,7 +482,7 @@
    "type": "text",
    "text": "**pharmacist.base**\nInstall the pharmacist at session start: a Python workspace says for itself wher",
    "x": 400,
-   "y": 4230,
+   "y": 4320,
    "width": 300,
    "height": 70
   },
@@ -482,7 +491,7 @@
    "type": "text",
    "text": "**rebuild.island**\nInstall the island check (island_check.py): new code that uses nothing the repo ",
    "x": 400,
-   "y": 4320,
+   "y": 4410,
    "width": 300,
    "height": 70
   },
@@ -491,7 +500,7 @@
    "type": "text",
    "text": "**rebuild.judge**\nInstall the judge (judge_check.py): a small model says whether a new code file r",
    "x": 400,
-   "y": 4410,
+   "y": 4500,
    "width": 300,
    "height": 70
   },
@@ -500,7 +509,7 @@
    "type": "text",
    "text": "**rerun.ci**\nrerun.ci: reads a CI failure log, reruns each failed test once here, and labels ",
    "x": 400,
-   "y": 4500,
+   "y": 4590,
    "width": 300,
    "height": 70
   },
@@ -509,7 +518,7 @@
    "type": "text",
    "text": "**rerun.pair**\nrerun.pair: at Stop, reruns each test that failed last time once and labels it R",
    "x": 400,
-   "y": 4590,
+   "y": 4680,
    "width": 300,
    "height": 70
   },
@@ -518,7 +527,7 @@
    "type": "text",
    "text": "**review.diff**\nInstall the diff review check (review_diff.py): 20 or more lines written since t",
    "x": 400,
-   "y": 4680,
+   "y": 4770,
    "width": 300,
    "height": 70
   },
@@ -527,7 +536,7 @@
    "type": "text",
    "text": "**somnologist.base**\nInstall the somnologist at session start: a workspace says for itself what fell ",
    "x": 400,
-   "y": 4770,
+   "y": 4860,
    "width": 300,
    "height": 70
   },
@@ -536,7 +545,7 @@
    "type": "text",
    "text": "**sweep.hookfiles**\nInstall the hook-file sweep (sweep_hookfiles.py): files hooks write under .claud",
    "x": 400,
-   "y": 4860,
+   "y": 4950,
    "width": 300,
    "height": 70
   },
@@ -545,7 +554,7 @@
    "type": "text",
    "text": "**sweep.project**\nInstall the stray-file check (stray_check.py): no new file outside the layout wh",
    "x": 400,
-   "y": 4950,
+   "y": 5040,
    "width": 300,
    "height": 70
   },
@@ -554,7 +563,7 @@
    "type": "text",
    "text": "**sweep.pycache**\nInstall the pycache sweep (sweep_pycache.py): after a command runs Python, the _",
    "x": 400,
-   "y": 5040,
+   "y": 5130,
    "width": 300,
    "height": 70
   },
