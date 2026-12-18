@@ -26,7 +26,7 @@
     "2. Read the diff against its base, and the plan it claims to follow. No edits, no commits.",
     "3. Run the gate or the tests once. Check each claim against a file:line or an output.",
     "4. Each finding: file:line, what breaks, how to see it. NONE FOUND when nothing survives.",
-    "5. End: verdict (land / fix first / drop), then RESULT / FILES / OPEN."
+    "5. End: verdict (land / fix first / drop), then RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
 }

@@ -22,7 +22,7 @@
     "2. Wide reading goes to a subagent (haiku) that returns a summary, not the files.",
     "3. A cut output names a file: grep it, do not rerun.",
     "4. Task changes: /clear. The state packet brings the work back.",
-    "5. End: three lines (RESULT / FILES / OPEN)."
+    "5. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "everything in lean-long that is there by judgment"
 }
