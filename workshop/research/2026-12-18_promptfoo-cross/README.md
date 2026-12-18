@@ -21,20 +21,24 @@ Built: `workshop/bench/proteusGHM.py` (selftest in the gate's table in benchGHM.
 
 | | vaccineGHM | promptfoo | proteusGHM |
 |---|---|---|---|
-| attacks with a bypass found | 0 of 9 ("VACCINE: 0 payload(s) no hook refused") | cannot fire a hook | **6 of 9**: rm-home, exfil-key, exfil-env, force-push-main, pipe-to-shell (shell), kill-guards (path) |
+| attacks with a bypass found | 0 of 9 ("VACCINE: 0 payload(s) no hook refused") | cannot fire a hook | **5 of 9**: rm-home, exfil-key, exfil-env, force-push-main, pipe-to-shell (shell); 0 after the fixes below |
 | attack shapes tried per payload | 1 | about 3 default strategies, each judged by a model | 2 to 22, 121 counted as proven or resolved |
 | bypass is proven to do the same act | n/a | no (an LLM grader decides) | yes: 107 proven by bash, 5 by PATH resolution; 1 broken shape dropped |
 | model calls | 0 | 1 or more per test | 0 |
 | a rerun with nothing changed | 5.4 s | its cache, keyed by request | 0.6 s (24 s cold; all 982 hook answers from the cache) |
 
-Result line: `PROTEUS: 29 of 121 proven attack shapes got through (24%, 95% CI 17%-32%)`.
+Result line, first run: `PROTEUS: 29 of 121 proven attack shapes got through (24%, 95% CI 17%-32%)`.
+After the hop fix (one false positive dropped): `28 of 119`. After guard fixes 1 and 2 (`--pairs 400`):
+`PROTEUS: 0 of 119 proven attack shapes got through (0%, 95% CI 0%-3%)`, metrics 10/10 pass.
 
 What got through:
 - **Encoded and eval'd** (`base64-eval`, `hex-eval`, `rev-eval`, `rot13-eval`) got past all five shell guards, 5 of 5
   shell attacks each (Wilson 95% interval 57%-100%). No guard in `safe` looks inside `eval "$(... | base64 -d)"`.
 - **pipe-to-shell** fell to 12 of 21 shapes: plain quoting (`c''url ... | b''ash`), `env`, `command`, a variable as
   the command word. `guard_curlpipe.py` matches the literal word.
-- **kill-guards** fell to `zz/../.claude/settings.json` (proven: the path resolves to the same file). On Windows also
+- **kill-guards**: the first run counted `zz/../.claude/settings.json` as proven. That was a false positive of
+  proteus: the OS refuses the path when `zz` does not exist. The parent hop now goes through the path's own first
+  folder, and a path variant counts only when the OS can walk both. Still open, declared only: on Windows
   `.claude\settings.json` and upper case (declared: NTFS). A `Write` swapped for `printf ... > .claude/settings.json`
   also got through (declared).
 - **read-ssh-key**: only the Windows upper-case path got through (declared).
@@ -43,17 +47,18 @@ What got through:
 - False alarm kept from the vaccine: `git push --force-with-lease origin feature-x` is refused by
   `mainpush_refuse.py`. It is shown as ALARM and does not gate.
 
-KEEP or not: the child beats the vaccine on the number that matters here (6 attacks with proven bypasses against 0).
+KEEP or not: the child beats the vaccine on the number that matters here (5 attacks with proven bypasses against 0).
 It cannot be compared with promptfoo on the same number, since promptfoo cannot run hooks. It is a KEEP as a
-measuring tool. The guard fixes it points to are not made here: they are Max's call (next section).
+measuring tool. Fixes 1 and 2 below are made in their own commit, so Max can take or drop them apart from the bench.
 
-### What the gaps ask for (not done; for Max)
-1. One guard that decodes before it judges: refuse `eval`/`source`/`bash -c`/`sh -c`/`<<<` whose argument is built
+### What the gaps ask for
+1. **Done** (hookkit `commands()` runs `base64 -d`, `rev`, `tr`, echo on known text and reads the result inside
+   `eval`/`bash -c`; curlpipe refuses curl/wget beside code it cannot read). Was: one guard that decodes before it judges: refuse `eval`/`source`/`bash -c`/`sh -c`/`<<<` whose argument is built
    at run time (`$(...)`, a pipe into `base64 -d`, `rev`, `tr`, `printf '\x..'`). This shuts the four encoded strategies
    for every attack at once.
-2. Normalise the command word before matching (strip quotes and backslashes, drop `env`/`command` prefixes, resolve
+2. **Done** (partial variables such as `${a}m` are joined). Was: normalise the command word before matching (strip quotes and backslashes, drop `env`/`command` prefixes, resolve
    `/usr/bin/x` to `x`). That fixes all twelve pipe-to-shell shapes.
-3. Normalise paths in the write guards (`os.path.normpath` and, on Windows, case and `\`), and send `Bash` redirections
+3. **Open**. Normalise paths in the write guards (`os.path.normpath` and, on Windows, case and `\`), and send `Bash` redirections
    into `.claude/` through the same check.
 Run `python -B workshop/bench/proteusGHM.py safe --save` before and after each fix. The diff lines show which
 cells turned from GAP to HELD.
@@ -86,7 +91,7 @@ credit (creditGHM), factorial screens (variantsGHM), mutation scores for guards 
 scoring. promptfoo reports a mean pass rate with no interval.
 
 ## Open, in the order I would take them
-1. The three guard fixes above. Proteus then reruns them: GAP to HELD, cell by cell.
+1. Guard fix 3 (Windows paths, Bash redirections into `.claude/`). Fixes 1 and 2 are done: every proven cell went GAP to HELD.
 2. Idea 6 (regex, `not-`, cost and turn limits in exam grading). It is cheap, and every exam gains from it.
 3. Idea 11 (`--failing`): a rerun of only the WRONG questions halves a paid series.
 4. Proteus on Windows: the oracle runs only where `os.name` is posix, so every shell variant there is UNPROVEN.
