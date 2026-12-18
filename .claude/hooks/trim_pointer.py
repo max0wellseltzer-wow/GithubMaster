@@ -96,8 +96,33 @@ def shorten(text: str, where: str) -> str:
     if not left:                                             # every line kept, but long ones cut (minified, base64)
         return "\n".join([f"[trim.pointer: {told}; long lines cut; the whole text is in {where}]", *head, *tail])
     gone = f"… {len(left)} lines, {size(chr(10).join(left))} bytes left out here …"
+    marks = signal(left, len(head))
+    if marks:
+        gone = "\n".join([gone, "[signal lines from the left-out middle, line number first:]", *marks])
     return "\n".join([f"[trim.pointer: {told}; the middle is left out; the whole text is in {where}. "
                       f"Read it with offset and limit, or grep it; do not print it whole.]", *head, gone, *tail])
+
+
+SIGNAL = 1500                                                # bytes of signal lines kept from the left-out middle
+SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
+                   r"|^\s*(?:=====|###|== )")
+FAILED = re.compile(r"\[exit -?[1-9]\d*\]|\bexit=-?[1-9]\d*|Exit code -?[1-9]\d*")
+
+
+def signal(left: list[str], before: int) -> list[str]:
+    """Lines of the left-out middle that carry signal (exit codes, errors, verdicts, section headers), deduped, each
+    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed."""
+    rows, seen, used = [], set(), 0
+    for i, line in enumerate(left):
+        if not SIGNS.search(line) or (line in seen and not FAILED.search(line)):
+            continue                                         # a repeated failure is kept: each one is news
+        seen.add(line)
+        row = f"{before + i + 1}: {line.strip()[:160]}"
+        used += size(row) + 1
+        if used > SIGNAL:
+            break
+        rows.append(row)
+    return rows
 
 
 COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
@@ -355,6 +380,12 @@ def selftest() -> int:
         not re.match(r"\[trim\.pointer: 3000 lines, \d+ bytes \(~\d+ tokens\)", short))
     bad += ["the marker does not count what was left out"] * (not re.search(r"… \d+ lines, \d+ bytes left out here …", short))
     bad += ["stderr or a flag was changed"] * (new.get("stderr") != "warn" or new.get("interrupted") is not False or new.get("isImage") is not False)
+    multi = "\n".join(f"===== cmd{n}\n" + "\n".join(f"row {n}.{i} " + "w" * 50 for i in range(60)) + f"\n[exit {2 if n in (7, 9) else 0}]" for n in range(12))
+    mid = ask(multi)
+    mids = mid["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if mid else ""
+    bad += ["the middle commands' header and exit line were lost in the cut"] * (
+        not re.search(r"^\d+: ===== cmd7$", mids, re.M) or len(re.findall(r"^\d+: \[exit 2\]$", mids, re.M)) != 2)
+    bad += ["signal lines are over their byte cap"] * (len(mids.encode()) > KEEP + SIGNAL + 4 * WIDE + 400)
     bad += ["short output was changed"] * (ask("ok\n" * 50) is not None)
     bad += ["an image was changed"] * (ask(long, isImage=True) is not None)
     bad += ["an interrupted command's output was changed"] * (ask(long, interrupted=True) is not None)
