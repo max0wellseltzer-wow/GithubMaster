@@ -18,8 +18,8 @@ on every prompt (hooklab L3, 2026-11-17).
                     compaction still carries what the session was asked; a later `goal:` line replaces it and counts
                     as the first goal. Slash commands, messages under 15 characters and harness text (`<...`) are not
                     taken.
-  SessionStart      after a compaction: the goal again, once. At a fresh start or after /clear: one line on
-                    how to set one. A resumed session: nothing.
+  SessionStart      after a compaction: the goal again, once. Otherwise nothing (the line on how to set a goal
+                    was cut 2026-12-18: sessions ignored it).
   PreCompact        the goal, word for word, for the summary to keep.
 
 The `done:` command is recorded, never run: only an installer adds a check (config/checks.txt).
@@ -45,7 +45,6 @@ if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROO
 GOALS = "ghm-goal"          # in the checkout's git folder: never tracked, one per worktree
 SET = re.compile(r"\A\s*goal\s*:\s*(.+?)\s*(?:\|\s*done\s*:\s*(.+?)\s*)?$", re.I | re.M)
 LONGEST = 300               # characters of a goal kept
-HOW = "No goal set for this session. Fence it: start a message with `goal: <one line> | done: <command>`."
 
 
 def home() -> Path | None:
@@ -119,9 +118,7 @@ def start(event: dict) -> int:
     goal = stored(event)
     if source == "compact" and goal.get("goal"):
         print(said(goal) + "  (said again after the compaction)")
-    elif source in ("startup", "clear") and not goal.get("goal"):
-        print(HOW)
-    return 0
+    return 0       # no goal set: silent (Max 2026-12-18: what sessions ignore leaves the context; the nag was ignored)
 
 
 def compact(event: dict) -> int:
@@ -149,8 +146,8 @@ def selftest() -> int:
         if run(prompt, {"session_id": "s1", "prompt": "goal: x"}) or run(compact, {"session_id": "s1"}):
             problems.append("a folder that is not a git repo must store nothing and say nothing")
         subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
-        if HOW not in run(start, {"session_id": "s1", "source": "startup"}):
-            problems.append("a fresh start with no goal was not told how to set one")
+        if run(start, {"session_id": "s1", "source": "startup"}).strip():
+            problems.append("a fresh start with no goal said something")
         if run(prompt, {"session_id": "s1", "prompt": "please fix the parser. It drops commas."}):
             problems.append("a message that sets no goal printed something")
         if "(inferred from its first message): please fix the parser." not in run(compact, {"session_id": "s1"}):

@@ -327,6 +327,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/spend/spend.tags` | spend.tags: Cost per prompt tag and the META share, from turns.csv. | not benched yet: run the full bench |  |
 | `kits/limit/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
 | `kits/limit/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. |  |  |
+| `kits/limit/switchboard/switchboard.base` | switchboard.base: every hook of a workspace behind one dispatcher per event, each a slot with a switch. | not benched yet: run the full bench |  |
 | `kits/limit/timebox/timebox.minutes` | Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up. |  | reins |
 | `kits/limit/tools/tools.allowmine` | tools.allowmine: derives a read-only permission allowlist (Bash prefixes, MCP read tools) from the Claude Code transcripts on this machine, ranked by how often each was asked. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.cloudcut` | Deny the four tools a cloud session loads that a coding job never calls: 8,473 characters of tool text at every start. | not benched yet: run the full bench |  |
