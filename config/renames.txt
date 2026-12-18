@@ -37,3 +37,6 @@ workshop/archived -> (deleted)
 workshop/bench/surface/16-new-seed.windows.txt -> (deleted)
 # 2026-12-16, Max ("ok"): budget.plot retired; budget.bill now names the tool result before the largest growth
 loadout/kits/limit/budget/budget.plot -> (deleted)
+# 2026-12-18, Max ("delete any rule you find that might improve the whole of the operation"): the RULES.md ritual, never re-read in session 276c7ae1
+.claude/braces/rules-ledger.brace -> (deleted)
+loadout/kits/guide/guide/guide.brace/braces/rules-ledger.brace -> (deleted)
