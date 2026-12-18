@@ -119,7 +119,25 @@ def read_once_events(t: Path) -> list:
             # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
             read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
             read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
+            # a change of at most 3 lines is given as a unified diff (reads.since, folded 2026-12-18); more passes whole
+            read(a, ROWS, sid="s8"), read(a, ROWS.replace("row 7\n", "seven\n"), sid="s8"),
+            read(a, ROWS.replace("row 7\n", "seven\n").replace("row 0\n", "zero\n"), sid="s8"),
+            read(a, ROWS.replace("row 199\n", "last\n"), sid="s8"),
+            read(a, ROWS.replace("row 9", "nine").replace("row 5", "five"), sid="s8"),
+            read(a, ROWS + "tail", sid="s8"), read(a, ROWS, sid="s8"),
+            read(str(t / "x" / ".." / "a.txt"), ROWS, sid="s8"),
+            # repetitive lines: where a prefix-and-suffix shortcut and difflib pair lines differently
+            read(a, REPEAT, sid="s9"), read(a, REPEAT.replace("y\nx\n", "y\nz\nx\n", 1), sid="s9"),
+            read(a, REPEAT.replace("x\nx\n", "x\n", 2), sid="s9"), read(a, "\n" * 250 + "a\n", sid="s10"),
+            read(a, "\n" * 120 + "b\n" + "\n" * 130 + "a\n", sid="s10"), read(a, "---\n" * 150, sid="s11"),
+            read(a, "---\n" * 149 + "--x\n", sid="s11"),
             *read_once_diffs(t)]
+
+
+REPEAT = "".join(("x\n", "y\n", "x\n", "x\n", "\n")[n % 5] for n in range(300))
+
+
+ROWS = "".join(f"row {n}\n" for n in range(200))
 
 
 def read_once_diffs(t: Path) -> list:
