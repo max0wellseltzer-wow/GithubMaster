@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <array>
 #include <set>
 #include <sys/stat.h>
 
@@ -440,6 +441,130 @@ GHM_HOOK(recent_files) {
 }
 
 // ---- find/reads/reads.once ---------------------------------------------------------------------------------
+namespace {
+std::vector<std::string> ro_lines(const std::string& s) {                         // str.splitlines(keepends=True)
+    std::vector<std::string> out;
+    std::u32string u = fd_u32(s), line;
+    for (size_t i = 0; i < u.size(); ++i) {
+        line += u[i];
+        if (!fd_break(u[i])) continue;
+        if (u[i] == '\r' && i + 1 < u.size() && u[i + 1] == '\n') line += u[++i];
+        out.push_back(fd_u8(line));
+        line.clear();
+    }
+    if (!line.empty()) out.push_back(fd_u8(line));
+    return out;
+}
+
+struct RoOp { char tag; size_t i1, i2, j1, j2; };                                // difflib opcodes: e r d i
+
+// difflib.SequenceMatcher(None, a, b) with autojunk, step for step
+std::vector<RoOp> ro_opcodes(const std::vector<std::string>& a, const std::vector<std::string>& b) {
+    std::map<std::string, std::vector<size_t>> b2j;
+    for (size_t i = 0; i < b.size(); ++i) b2j[b[i]].push_back(i);
+    if (b.size() >= 200) {
+        size_t ntest = b.size() / 100 + 1;
+        for (auto it = b2j.begin(); it != b2j.end();) it = it->second.size() > ntest ? b2j.erase(it) : std::next(it);
+    }
+    struct M { size_t i, j, k; };
+    auto longest = [&](size_t alo, size_t ahi, size_t blo, size_t bhi) {
+        size_t besti = alo, bestj = blo, bestsize = 0;
+        std::map<size_t, size_t> j2len;
+        for (size_t i = alo; i < ahi; ++i) {
+            std::map<size_t, size_t> next;
+            auto f = b2j.find(a[i]);
+            if (f != b2j.end())
+                for (size_t j : f->second) {
+                    if (j < blo) continue;
+                    if (j >= bhi) break;
+                    auto g = j > 0 ? j2len.find(j - 1) : j2len.end();
+                    size_t k = next[j] = (g == j2len.end() ? 0 : g->second) + 1;
+                    if (k > bestsize) { besti = i - k + 1; bestj = j - k + 1; bestsize = k; }
+                }
+            j2len.swap(next);
+        }
+        while (besti > alo && bestj > blo && a[besti - 1] == b[bestj - 1]) { --besti; --bestj; ++bestsize; }
+        while (besti + bestsize < ahi && bestj + bestsize < bhi && a[besti + bestsize] == b[bestj + bestsize]) ++bestsize;
+        return M{besti, bestj, bestsize};
+    };
+    std::vector<std::array<size_t, 4>> queue{{0, a.size(), 0, b.size()}};
+    std::vector<M> blocks;
+    while (!queue.empty()) {
+        auto [alo, ahi, blo, bhi] = queue.back();
+        queue.pop_back();
+        M x = longest(alo, ahi, blo, bhi);
+        if (!x.k) continue;
+        blocks.push_back(x);
+        if (alo < x.i && blo < x.j) queue.push_back({alo, x.i, blo, x.j});
+        if (x.i + x.k < ahi && x.j + x.k < bhi) queue.push_back({x.i + x.k, ahi, x.j + x.k, bhi});
+    }
+    std::sort(blocks.begin(), blocks.end(), [](const M& p, const M& q) {
+        return p.i != q.i ? p.i < q.i : p.j != q.j ? p.j < q.j : p.k < q.k; });
+    std::vector<M> joined;
+    size_t i1 = 0, j1 = 0, k1 = 0;
+    for (const M& m : blocks) {
+        if (i1 + k1 == m.i && j1 + k1 == m.j) { k1 += m.k; continue; }
+        if (k1) joined.push_back({i1, j1, k1});
+        i1 = m.i; j1 = m.j; k1 = m.k;
+    }
+    if (k1) joined.push_back({i1, j1, k1});
+    joined.push_back({a.size(), b.size(), 0});
+    std::vector<RoOp> ops;
+    size_t i = 0, j = 0;
+    for (const M& m : joined) {
+        char tag = i < m.i && j < m.j ? 'r' : i < m.i ? 'd' : j < m.j ? 'i' : 0;
+        if (tag) ops.push_back({tag, i, m.i, j, m.j});
+        i = m.i + m.k; j = m.j + m.k;
+        if (m.k) ops.push_back({'e', m.i, i, m.j, j});
+    }
+    return ops;
+}
+
+std::string ro_range(size_t start, size_t stop) {                                // difflib._format_range_unified
+    size_t beginning = start + 1, length = stop - start;
+    if (length == 1) return std::to_string(beginning);
+    if (!length) --beginning;
+    return std::to_string(beginning) + "," + std::to_string(length);
+}
+
+// difflib.unified_diff(a, b, fromfile="last read", tofile="now", n=3), each line as it yields
+std::vector<std::string> ro_diff(const std::vector<std::string>& a, const std::vector<std::string>& b) {
+    const size_t n = 3;
+    std::vector<RoOp> codes = ro_opcodes(a, b);
+    if (codes.empty()) codes.push_back({'e', 0, 1, 0, 1});
+    if (codes.front().tag == 'e') {
+        RoOp& c = codes.front();
+        c.i1 = std::max(c.i1, c.i2 < n ? 0 : c.i2 - n); c.j1 = std::max(c.j1, c.j2 < n ? 0 : c.j2 - n);
+    }
+    if (codes.back().tag == 'e') {
+        RoOp& c = codes.back();
+        c.i2 = std::min(c.i2, c.i1 + n); c.j2 = std::min(c.j2, c.j1 + n);
+    }
+    std::vector<std::vector<RoOp>> groups;
+    std::vector<RoOp> group;
+    for (RoOp c : codes) {
+        if (c.tag == 'e' && c.i2 - c.i1 > n + n) {
+            group.push_back({'e', c.i1, std::min(c.i2, c.i1 + n), c.j1, std::min(c.j2, c.j1 + n)});
+            groups.push_back(group);
+            group.clear();
+            c.i1 = std::max(c.i1, c.i2 - n); c.j1 = std::max(c.j1, c.j2 - n);
+        }
+        group.push_back(c);
+    }
+    if (!group.empty() && !(group.size() == 1 && group[0].tag == 'e')) groups.push_back(group);
+    std::vector<std::string> out;
+    for (const auto& g : groups) {
+        if (out.empty()) { out.push_back("--- last read\n"); out.push_back("+++ now\n"); }
+        out.push_back("@@ -" + ro_range(g.front().i1, g.back().i2) + " +" + ro_range(g.front().j1, g.back().j2) + " @@\n");
+        for (const RoOp& c : g) {
+            if (c.tag == 'e') { for (size_t k = c.i1; k < c.i2; ++k) out.push_back(" " + a[k]); continue; }
+            if (c.tag != 'i') for (size_t k = c.i1; k < c.i2; ++k) out.push_back("-" + a[k]);
+            if (c.tag != 'd') for (size_t k = c.j1; k < c.j2; ++k) out.push_back("+" + b[k]);
+        }
+    }
+    return out;
+}
+}  // namespace
 GHM_HOOK(read_once) {
     const Json& event = ev["hook_event_name"];
     fs::path ledger = kit::temp_dir() / "ghm-read-once" / fd_session(ev);
@@ -459,7 +584,9 @@ GHM_HOOK(read_once) {
     const std::string& text = file["content"].str;
     Json key_list = Json::array();
     key_list.arr.push_back(fd_or(ev["agent_id"]));
-    key_list.arr.push_back(fd_normcase(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"])));
+    std::string where = fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"]);
+    if (where.find('\0') != std::string::npos) throw 0;                         // os.path.realpath raises on a NUL
+    key_list.arr.push_back(fd_normcase(kit::resolve(fs::path(where)).string()));   // os.path.realpath
     key_list.arr.push_back(ask["offset"]);
     key_list.arr.push_back(ask["limit"]);
     std::string key = fd_dumps(key_list);
@@ -472,10 +599,27 @@ GHM_HOOK(read_once) {
     Json entry = Json::object();
     entry.set("sha", digest);
     entry.set("n", fd_plus_one(before.has("n") ? before["n"] : Json(0)));
+    if (fd_u32(text).size() < 40000) entry.set("text", text);
     seen.set(key, entry);
     kit::write_file(ledger, fd_dumps(seen));
     if (!before.truthy()) return Json();
     if (!before.has("sha")) throw 0;
+    if (!fd_is(before["sha"], digest.c_str()) && before["text"].is_str() && kit::encoded(text).size() >= 400) {
+        std::vector<std::string> diff = ro_diff(ro_lines(before["text"].str), ro_lines(text));
+        size_t moved = 0;
+        for (const std::string& d : diff)
+            moved += (d[0] == '+' || d[0] == '-') && d.compare(0, 3, "+++") != 0 && d.compare(0, 3, "---") != 0;
+        if (!diff.empty() && moved <= 3) {
+            std::string note = "[read.once: changed since you last read it; only the change follows. If you need the "
+                               "whole file, Read it again with offset 1.]\n";
+            for (const std::string& d : diff) note += d;
+            Json changed_file = file;
+            changed_file.set("content", note);
+            Json changed = out;
+            changed.set("file", changed_file);
+            return fd_said("PostToolUse", changed);
+        }
+    }
     if (!fd_is(before["sha"], digest.c_str()) || kit::encoded(text).size() < 400) return Json();
     std::string note = "[read.once: unchanged since you last read it in this context (" +
                        (file.has("numLines") ? fd_str(file["numLines"]) : std::string("?")) +
