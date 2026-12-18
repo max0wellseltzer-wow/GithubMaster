@@ -86,3 +86,24 @@ Open: SWE leans against the layered arm (3 vs 5), though inside the noise band. 
 second SWE round on the same 10 instances for bone-layers, lean-bone and bare (`swe/swe_arms.py`, flow
 `crown-default`). If bone-layers stays 2 or more behind bare, the default should fall back to lean-bone plus the
 ledger layer only (`start.layers --with ledger`).
+
+## 6. Second round, 2026-12-18: the ledger alone (`bone-ledger`)
+
+The question: do atlas and proof earn their roughly 1.4k start tokens? The test paired `bone-ledger` (lean-bone plus
+the ledger) with the shipped `bone-layers` piece, and ran GHM's own proof.
+
+| Arm | Three-session exam (haiku, 3 rounds) | $ a task | GHM proof, headroom haiku (6 runs) |
+|---|---|---|---|
+| bone-ledger | 7, 9, 7 | $0.022 | 6/6 RIGHT, 0.53x bare |
+| bone-layers (shipped piece) | 7, 9, 7 | $0.029 | 6/6 RIGHT, 0.61x bare |
+
+Every run with 7 fails the same two checks: R5 (old_total) and R6 (readme). These are changes 4 and 5. Session 3
+ran 3 to 7 turns and stopped before doing them, even though the ledger hook fired in every session (its text is in
+every transcript). The pilot's 9, 9, 9 for the hybrid arm did not hold over these three more runs. Same layer text,
+so most likely that was run noise.
+
+Decision: `bone-ledger` is the default. It matches on quality and costs less on both benches. Atlas and proof did not
+pay their rent here.
+
+Next: a `finish` layer for the session-3 quit. A resumed session finishes every open item it finds before it stops.
+Arm `bone-finish`, paired with bone-ledger.
