@@ -9,6 +9,9 @@ print `claude -p --output-format json`: `result` is the folder's card, `total_co
 `## folder` section per card in folder order, then `N helpers, summed cost $X`. A helper that fails or prints no
 JSON is shown as FAILED, never dropped. Run one bench at a time (ticket 18). Core only: it starts the helpers and
 merges; it does not build briefs (fractal_helper.py brief does that).
+Carries the live-helper cap (6 at once, --cap N or GHM_POOL_CAP to change) from route.fanout (folded 2026-12-18). The slot
+leak fanout had on a crashed helper is fixed here: a helper that raises (not just exits non-zero) is shown as FAILED and its
+slot is free for the next folder. Cost: none beyond the cap.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+CAP = 6
 SKIP = {"node_modules", "__pycache__"}
 
 
@@ -30,8 +34,11 @@ def pool_folders(repo: Path) -> list[str]:
 
 def pool_one(command: str, repo: Path, folder: str, task: str) -> tuple[str, float | None]:
     env = {**os.environ, "GHM_FOLDER": folder, "GHM_TASK": task}
-    done = subprocess.run(command, shell=True, cwd=str(repo), env=env, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace")
+    try:
+        done = subprocess.run(command, shell=True, cwd=str(repo), env=env, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace")
+    except Exception as err:  # a crashed helper must not take the run, or its slot, down with it
+        return f"FAILED (crashed): {type(err).__name__}: {str(err)[:200]}", None
     try:
         got = json.loads(done.stdout)
         return str(got["result"]).strip(), float(got.get("total_cost_usd") or 0)
@@ -39,9 +46,10 @@ def pool_one(command: str, repo: Path, folder: str, task: str) -> tuple[str, flo
         return f"FAILED (exit {done.returncode}): {(done.stderr or done.stdout).strip()[:200]}", None
 
 
-def pool_run(repo: Path, task: str, command: str) -> str:
+def pool_run(repo: Path, task: str, command: str, cap: int = 0) -> str:
     folders = pool_folders(repo)
-    with ThreadPoolExecutor(max_workers=max(1, len(folders))) as pool:
+    cap = cap if cap > 0 else int(os.environ.get("GHM_POOL_CAP", "") or CAP)
+    with ThreadPoolExecutor(max_workers=max(1, min(len(folders), cap))) as pool:
         got = list(pool.map(lambda f: pool_one(command, repo, f, task), folders))
     cost = sum(c for _, c in got if c is not None)
     parts = [f"## {f}\n{text}" for f, (text, _) in zip(folders, got)]
@@ -65,6 +73,41 @@ def selftest() -> int:
     os.environ["BREAK"] = "1"
     broken = pool_run(repo, "q1", command)
     bad += ["a failed helper was dropped"] * ("## beta\nFAILED" not in broken or "1 failed" not in broken)
+    import threading
+    import time
+    for name in ("c1", "c2", "c3", "c4", "c5"):
+        (repo / name).mkdir()
+    seen, now, lock, real = [], [0], threading.Lock(), pool_one
+
+    def counting(command, repo, folder, task):
+        with lock:
+            now[0] += 1
+            seen.append(now[0])
+        time.sleep(0.05)
+        with lock:
+            now[0] -= 1
+        return "ok", 0.0
+
+    globals()["pool_one"] = counting
+    pool_run(repo, "q", "x", cap=2)
+    globals()["pool_one"] = real
+    bad += [f"{max(seen)} helpers live at once, cap was 2"] * (max(seen) > 2)
+    bad += ["the cap never let two run at once"] * (max(seen) < 2)
+    real_run = subprocess.run
+
+    def crash(*a, **k):
+        if k["env"].get("GHM_FOLDER") == "beta":
+            raise OSError("spawn failed")
+        return real_run(*a, **k)
+
+    subprocess.run = crash
+    try:
+        os.environ.pop("BREAK", None)
+        crashed = pool_run(repo, "q1", command, cap=1)
+    finally:
+        subprocess.run = real_run
+    bad += ["a crashed helper took the run down or was dropped"] * ("## beta\nFAILED (crashed)" not in crashed)
+    bad += ["helpers after a crashed one did not run"] * ("## c5\ncard of c5" not in crashed)
     for item in bad:
         print("  " + item)
     print("route.pool FAILED" if bad else "route.pool OK")

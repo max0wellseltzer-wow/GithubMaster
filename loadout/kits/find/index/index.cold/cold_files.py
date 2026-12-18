@@ -3,6 +3,7 @@
     python cold_files.py <repo> [--days N] [--min M]      the plan: each cold folder, its files and its last commit
     python cold_files.py <repo> --write                    put them in the repo's .ignore and .graphifyignore, in one block
     python cold_files.py <repo> --undo                     take that block out of both again
+    python cold_files.py --dead <index.md> [--apply]      "N: line" for each index line whose file is gone; --apply removes them; exit 1 if any
     python cold_files.py --selftest
 
 A Grep or a Glob over a repo that holds old vendored code, a frozen archive or last year's experiments returns their
@@ -17,6 +18,9 @@ when that file is newer than it ("what the graph leaves out was changed"). A hid
 line says so, for whoever opens .ignore. A repo that is no git repo, or has no cold folder, gets nothing written.
 nearest: graphify's graph and index.trigram (what exists, by word); delta: this one decides what a search should not
 see, by age. Cost every session: none (a file, no hook); fewer search hits wherever it acts. Standard library only.
+Carries the dead-line sweep (--dead, --apply) from index.tombstone (folded 2026-12-18): a line naming a file in backticks or
+as a markdown link that exists neither beside the index nor from the git top is dead; live lines are kept byte for byte.
+It keeps no record of removed lines (git history holds them). Cost the same: on demand only.
 """
 from __future__ import annotations
 
@@ -97,6 +101,29 @@ def undo_one(path: Path) -> bool:
     return True
 
 
+NAMED = __import__("re").compile(r"`([^`\s]+\.[A-Za-z]\w*)`|\]\(([^)\s#]+)\)")
+
+
+def dead_lines(index: Path, top: Path | None = None, apply: bool = False) -> list:
+    """From index.tombstone: [(number, line)] of index lines naming a file that is gone; apply rewrites without them."""
+    index = Path(index).resolve()
+    if top is None:
+        top = next((p for p in [index.parent, *index.parents] if (p / ".git").exists()), index.parent)
+    with open(index, encoding="utf-8", newline="") as fh:
+        lines = fh.readlines()
+    dead = []
+    for n, line in enumerate(lines, 1):
+        found = NAMED.search(line)
+        target = (found.group(1) or found.group(2)) if found else None
+        if target and "://" not in target and not ((index.parent / target).exists() or (top / target).exists()):
+            dead.append((n, line))
+    if apply and dead:
+        gone = {n for n, _ in dead}
+        with open(index, "w", encoding="utf-8", newline="") as fh:
+            fh.writelines(x for n, x in enumerate(lines, 1) if n not in gone)
+    return dead
+
+
 def selftest() -> int:
     import os
     import tempfile
@@ -147,6 +174,16 @@ def selftest() -> int:
     undo(repo)
     write_one(repo / "fresh", ["vendor"])
     bad += ["a new file did not start with the block"] * ((repo / "fresh").read_text(encoding="utf-8").split("\n")[0] != START)
+    notes = Path(tempfile.mkdtemp())
+    (notes / "a.md").write_text("A\n", encoding="utf-8")
+    idx = notes / "index.md"
+    orig = "# Index\r\n- [a](a.md)\r\n- `gone.py` old\r\n- [web](https://x.com/b.md)\r\nprose\r\n"
+    idx.write_bytes(orig.encode("utf-8"))
+    bad += ["--dead listed the wrong lines"] * ([n for n, _ in dead_lines(idx, notes)] != [3])
+    bad += ["--dead without --apply changed the file"] * (idx.read_bytes().decode("utf-8") != orig)
+    dead_lines(idx, notes, apply=True)
+    bad += ["--apply did not remove only the dead line byte for byte"] * (idx.read_bytes().decode("utf-8") != orig.replace("- `gone.py` old\r\n", ""))
+    bad += ["a clean index still lists dead lines"] * bool(dead_lines(idx, notes))
     for item in bad:
         print("  " + item)
     print("INDEX COLD FAILED" if bad else "INDEX COLD OK")
@@ -156,6 +193,11 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--dead"] and len(sys.argv) > 2:
+        found = dead_lines(Path(sys.argv[2]), apply="--apply" in sys.argv)
+        for n, line in found:
+            print(f"{n}: {line.rstrip()}")
+        sys.exit(1 if found else 0)
     if not sys.argv[1:] or sys.argv[1].startswith("--"):
         sys.exit(__doc__)
     repo, rest = Path(sys.argv[1]).resolve(), sys.argv[2:]

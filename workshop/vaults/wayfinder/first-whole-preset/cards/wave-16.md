@@ -29,16 +29,16 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no line when the order is the same.
 - dies if: a planted reorder goes unseen in 3 of 10 files, or the lint already reports it.
 
-### 154 `cache.unused`
+### 154 cache.unused
 - bred: `index.cold` x `context-audit`, pollination (cold finds files not read; the child finds start sections never touched by any tool call in the last N transcripts, so they can leave the start)
 - asks: which part of the start file did the session never use?
-- runs: `unused.py --last N`: reads transcripts under the project folder, counts heading words found in tool calls and answers, prints sections with 0 hits.
+- runs: unused.py --last N: reads transcripts under the project folder, counts heading words found in tool calls and answers, prints sections with 0 hits.
 - costs: 0 at start.
 - rests on: `index.cold`; brain `context-audit`.
 - floor: moving a 0-hit section out must keep the wide task right at the same rate.
 - dies if: a section it calls unused is asked for in the next 10 sessions.
 
-### 155 `cache.paths`
+### 155 cache.paths
 - bred: `cache.lint` x `secrets.write`, conjugation (lint finds change; the child finds text tied to one machine (home path, user name, host) that makes the prefix differ across machines)
 - asks: does the start text hold anything only this machine has?
 - runs: `paths.py FILE...`: greps for the home path, `whoami`, hostname, `/tmp/` names; prints line, kind.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no line when equal on 20 resumes.
 - dies if: every resume differs for a cause no edit can change (nothing to fix).
 
-### 157 `cache.siblings`
+### 157 cache.siblings
 - bred: `trie-search` x `broadcast-spawn`, pollination (spawn writes many briefs; the child finds the shared opening of parallel briefs so the shared part goes first and is cached once)
 - asks: do parallel subagent briefs share the same first bytes?
 - runs: PreToolUse `Task`: appends the prompt's first 2 KB hash to `scratch/cache/briefs.tsv`; `siblings.py` prints the shared-prefix share of the last 10.

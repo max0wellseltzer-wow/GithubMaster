@@ -10,6 +10,8 @@ and keeps, in the git folder, every path (a known extension), every id like ABC-
 more digits. SessionStart after a compaction finds the compaction summary in the transcript (the entry marked
 isCompactSummary) and names the kept items it does not contain, capped at 400 bytes. Silent when nothing is lost.
 Floor (card): no false loss on a name still in the summary (0 in 100); not re-run here.
+Carries hex hashes (7 to 40 hex characters with a digit and a letter) from compact.numbers (folded 2026-12-18); the
+summary is searched as text, so `parser.py` is not lost when the summary says `src/parser.py`.
 Cost every session: about 400 bytes after a compaction; two hook runs (PreCompact and SessionStart compact).
 Measured: not measured. Standard library only; helpers in loadout/kits/hookkit.py.
 """
@@ -27,7 +29,8 @@ import hookkit as kit  # noqa: E402
 
 STATE, CAP, TAIL = "lossdiff.json", 400, 200
 NAME = re.compile(r"(?<![\w/.-])(?:[\w.-]+/)*[\w.-]+\.(?:py|md|json|jsonl|txt|toml|yml|yaml|sh|js|ts|fzm)(?![\w/-])"
-                  r"|\b[A-Z]{2,6}-\d+\b|#\d+\b|\b\d{3,}\b")
+                  r"|\b[A-Z]{2,6}-\d+\b|#\d+\b|\b\d{3,}\b"
+                  r"|\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b")
 
 
 def tail_lines(path: str) -> list[str]:
@@ -97,6 +100,15 @@ def selftest() -> int:
     transcript.write_text(before + '\n{"isCompactSummary": true, "text": "src/app.py, QX-117, 4096."}\n',
                           encoding="utf-8")
     bad += ["nothing lost, yet the hook spoke"] * (reply(ev("SessionStart", source="compact")) is not None)
+    transcript.write_text('{"text": "fix parser.py, commit abc1234f, sha 0123456789abcdef0123456789abcdef01234567, word defaced"}\n',
+                          encoding="utf-8")
+    reply(ev("PreCompact"))
+    transcript.write_text(transcript.read_text(encoding="utf-8") + '{"isCompactSummary": true, "text": "Fixed src/parser.py."}\n',
+                          encoding="utf-8")
+    said = ((reply(ev("SessionStart", source="compact")) or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
+    bad += ["a hex hash the summary lost was not named (from compact.numbers)"] * ("abc1234f" not in said or "0123456789abcdef" not in said)
+    bad += ["parser.py was flagged lost when the summary says src/parser.py"] * ("parser.py" in said)
+    bad += ["a plain word of hex letters was named as a hash"] * ("defaced" in said)
     return kit.report("COMPACT LOSSDIFF", bad)
 
 

@@ -2,6 +2,7 @@
 
     PostToolUse hook for Bash, PowerShell, Glob and Grep:  python -S -B .claude/hooks/trim_paths.py
     python trim_paths.py --selftest
+    ... trim_paths.py --tree     also fold a long ls/find listing to directory counts
 
 The commonest string in a session's tool outputs is the working folder's own absolute path: Glob and Grep give every
 file with it, `find`, `grep -rn` and tracebacks print it on every line. In a worktree it runs to fifty characters,
@@ -14,14 +15,20 @@ A Read, an Edit and a Write still need the whole path: the line on top says to p
 ` # all` at a command's end passes whole. nearest: rtk.base (shorter command output, by the command); delta: this
 cuts one string, the folder, from every tool that prints paths. Cost every session: no tokens unless it acts, then
 fewer. Standard library only; no state.
+Carries the directory-count fold from trim.tree (folded 2026-12-18): with --tree, an ls or find listing over 3,000 bytes
+becomes one line per directory with its count and the 5 rarest file types; ` # all` shows it whole. Off by default; no state.
 """
 from __future__ import annotations
 
 import json
 import re
 import sys
+from collections import Counter
+from pathlib import PurePosixPath
 
-MIN = 300                                                  # bytes the cut must save
+MIN, BIG, RARE = 300, 3000, 5
+LISTER = re.compile(r"(^|[\s;&|])(ls|find)(\s|$)")
+                                                           # MIN: bytes the cut must save
 
 
 def shorten(text: str, cwd: str) -> str:
@@ -33,7 +40,26 @@ def shorten(text: str, cwd: str) -> str:
     return re.sub(pattern + r"(?![\w.\\/-])", ".", text)
 
 
-def reply(told: dict) -> dict | None:
+def entries_of(text: str) -> list:
+    out = []
+    for line in text.splitlines():
+        name = line.strip()
+        if name and not name.endswith(":") and not name.startswith("total "):
+            out.append(name[2:] if name.startswith("./") else name)
+    return out
+
+
+def fold_tree(names: list, cwd: str) -> str:
+    """One line per directory with its count, then the RARE rarest file types (from trim.tree)."""
+    dirs = Counter(PurePosixPath(n).parent.as_posix() for n in names)
+    kinds = Counter(PurePosixPath(n).suffix or PurePosixPath(n).name for n in names)
+    rarest = sorted(kinds.items(), key=lambda kv: (kv[1], kv[0]))[:RARE]
+    lines = [f"[trim.paths: {len(names)} entries in {len(dirs)} directories under {cwd}; ` # all` on the command shows the listing]"]
+    lines += [f"  {d}/: {n}" for d, n in sorted(dirs.items())]
+    return "\n".join(lines + ["rarest: " + ", ".join(f"{k} ({n})" for k, n in rarest)])
+
+
+def reply(told: dict, tree: bool = False) -> dict | None:
     tool, out, cwd = told.get("tool_name"), told.get("tool_response"), str(told.get("cwd") or "")
     command = str((told.get("tool_input") or {}).get("command") or "")
     if (told.get("hook_event_name") != "PostToolUse" or not cwd or not isinstance(out, dict) or out.get("isImage")
@@ -44,6 +70,10 @@ def reply(told: dict) -> dict | None:
         fields["filenames"] = [str(name) for name in out["filenames"]]
     if not fields:
         return None
+    if tree and tool in ("Bash", "PowerShell") and LISTER.search(command) and isinstance(out.get("stdout"), str):
+        names = entries_of(shorten(out["stdout"], cwd))
+        if len(out["stdout"].encode()) > BIG and len(names) >= 2:
+            return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": fold_tree(names, cwd)}}}
     short = {key: [shorten(v, cwd) for v in value] if isinstance(value, list) else shorten(value, cwd)
              for key, value in fields.items()}
     saved = len(json.dumps(fields)) - len(json.dumps(short))
@@ -79,6 +109,16 @@ def selftest() -> int:
     bad += ["a Windows path was not cut"] * (not win or "\nsrc\\f5.py" not in win["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
     bad += ["' # all' did not pass whole"] * (call("Bash", {"stdout": lines}, "grep -rn def . # all") is not None)
     bad += ["a small saving was acted on"] * (call("Bash", {"stdout": f"{cwd}/a.py\n"}) is not None)
+    listing = "\n".join([f"{cwd}/src/mod/file-{n:04d}.py" for n in range(300)] + [f"{cwd}/docs/rare.md"])
+    tall = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "cwd": cwd, "tool_input": {"command": "find . -type f"},
+            "tool_response": {"stdout": listing}}
+    folded = reply(tall, tree=True)
+    ftext = folded["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if folded else ""
+    bad += ["tree: a long find listing was not folded to directory counts"] * ("src/mod/: 300" not in ftext or ".md (1)" not in ftext)
+    bad += ["tree: the folded listing is not shorter than the listing"] * (len(ftext) >= len(listing))
+    plain = reply(tall)
+    bad += ["tree: without --tree the listing was folded"] * (not plain or "src/mod/: 300" in plain["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
+    bad += ["tree: ' # all' did not keep the whole listing"] * (reply({**tall, "tool_input": {"command": "find . # all"}}, tree=True) is not None)
     bad += ["a Read was changed"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read", "cwd": cwd,
                                             "tool_response": {"stdout": lines}}) is not None)
     for item in bad:
@@ -93,7 +133,7 @@ if __name__ == "__main__":
     try:
         event = json.loads(sys.stdin.read() or "{}")
         event = event if isinstance(event, dict) else {}
-        answer = reply(event)
+        answer = reply(event, tree="--tree" in sys.argv[1:])
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))
