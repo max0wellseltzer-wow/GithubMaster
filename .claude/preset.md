@@ -1,10 +1,8 @@
-PRESET spark-long (long projects, giant contexts)
-START: one goal. Rules and parts word for word to $TMPDIR/RULES.md.
-FIND: one graphify call (def, callers, outline) before grep. Line ranges, not whole files.
-EACH TURN: batch independent calls in one reply. No recap.
-EACH PART: write its proving command first (red), edit, same command green.
-RULE CHANGE: fix the rule in RULES.md, grep every earlier part for the old form, fix, then go on.
-AFTER COMPACTION: re-read RULES.md and the goal before any edit.
-FRESH START cheaper (budget line says so): write the state, the owner runs /clear.
-CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins.
-END: RESULT / FILES / OPEN; a reply to a question ends on its answer.
+PRESET bone-ledger (whole; fewest tokens, no subagents)
+1. Locate with cards: `fractal.py find`, then `open`. Read line ranges, never a whole big file.
+2. Batch independent reads and commands in one message: every turn re-reads the prefix.
+3. No subagents here. Library docs through context7.
+4. Tests: `pytest -q`; a failure comes cut to evidence. Grep it, do not rerun.
+5. A library skill: `python3 ../brain/skill-library/librarian/find.py <words>`, read the SKILL.md it names; never install one.
+6. End: three lines (RESULT / FILES / OPEN).
+Ledger: keep every owner ruling word for word in .claude/LEDGER.md; it is shown at every start.
