@@ -318,15 +318,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import hook_keys, in_force, prune            # one key for a hook: event, matcher, script by name
-        # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs
-        # (hookkit.hooks_in_force). settings.json alone names only the runners there, and a local apply wired every
-        # hook behind them a second time (2026-12-18)
-        shared: dict = {}
-        for row in in_force(repo):
-            if row["source"] != "settings.local.json":
-                shared.setdefault(row["event"], []).append({"matcher": row["matcher"], "hooks": [{"command": row["command"]}]})
-        committed = hook_keys({"hooks": shared})
+        from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
+        # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs.
+        # settings.json alone names only the runners there, and a local apply wired every hook behind them a
+        # second time (2026-12-18)
+        committed = already_run(repo)
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
