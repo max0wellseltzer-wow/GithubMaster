@@ -36,6 +36,7 @@ workshop/bench/surface/16-new-seed.windows.txt -> (deleted)
 # 2026-12-13, Max: "Generated maps: stop committing them" and "Append-only logs: one file per row ... Move the existing rows over."
 workshop/bench/usage.txt -> workshop/bench/usage.d/00000000_legacy.txt
 workshop/bench/exams.txt -> workshop/bench/exams.d/00000000_legacy.txt
+workshop/bench/soup.txt -> workshop/bench/soup.d/00000000_legacy.txt
 workshop/maps/PIECES.md -> (deleted)
 workshop/vaults/pieces/pieces.canvas -> (deleted)
 workshop/bench/STACKS.md -> (deleted)
