@@ -69,6 +69,11 @@ after a later pull.
 | a ledger raises memory checks | RIGHT where there was room: lean-bone 9, 9, 7 became 9, 9, 9, and bare:slim 9, 9, 8 became 9, 9, 9 |
 | the layered arm is highest quality overall | WRONG as worded. It is tied best on memory at the lowest tokens of any perfect arm; on SWE it was lowest (inside noise). |
 
+## 4b. GHM's own proof (`soupGHM.py proven bone-layers`, 2026-12-18)
+
+headroom-exam, haiku: 6 runs, all RIGHT, at 0.612x bare's cost a run (bare: 21 runs in the same cell), with RIGHT
+share 28.6 points above bare's. PROVEN: this meets the bar everywhereGHM's checkup sets for a default.
+
 ## 5. Decision
 
 The default becomes `bone-layers` (`loadout/presets/use/bone-layers.json`, which is lean-bone plus `start.layers`).
