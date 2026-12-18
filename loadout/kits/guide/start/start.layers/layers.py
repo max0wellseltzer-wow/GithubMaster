@@ -62,7 +62,12 @@ def recap() -> str:
     return "RECAP:\n" + git("log", "--oneline", "-8") + ("uncommitted:\n" + "\n".join(status[:30]) if status else "clean tree")
 
 
-LAYERS = {"atlas": atlas, "ledger": ledger, "proof": proof, "recap": recap}
+def finish() -> str:
+    return ("FINISH: when you resume work a session before you left, finish every open item it left (in .claude/LEDGER.md, "
+            "a handoff or a plan) before you stop, and run the tests after the last one. Stop early only where the owner said to.")
+
+
+LAYERS = {"atlas": atlas, "ledger": ledger, "proof": proof, "recap": recap, "finish": finish}
 
 
 def selftest() -> int:
@@ -84,6 +89,7 @@ def selftest() -> int:
                 fh.write("R1: separator is ;")
             bad += ["ledger does not show the file"] * ("R1: separator is ;" not in ledger())
             bad += ["proof is empty"] * ("red" not in proof())
+            bad += ["finish is empty"] * ("open item" not in finish())
             bad += ["recap misses the tree"] * ("uncommitted" not in recap() and "clean tree" not in recap())
         finally:
             os.chdir(here)
