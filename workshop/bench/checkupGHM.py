@@ -32,6 +32,8 @@ GM = Path(__file__).resolve().parents[2]
 G = GM / "loadout"
 sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  a log keeps its name (usage.txt) and is a folder of rows (usage.d/)
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts
@@ -810,7 +812,7 @@ def paths() -> list:
             if word.startswith(".git/"):                  # in a worktree .git is a file: .git/hooks/ is in the common git folder
                 if (common / word.removeprefix(".git/")).exists():
                     continue
-            if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
+            if not any((base / word).exists() or rowsGHM.exists(base / word) for base in (GM, G, GM / "workshop", (GM / page).parent)):
                 out.append(f"{page} names {word}, which is not there")
     return out
 
@@ -1035,7 +1037,7 @@ def idle_pieces() -> list:
     Named at every checkup so a new idle piece is wired into a stack or retired while its maker still remembers it."""
     usage = GM / "workshop/bench/usage.txt"
     return load(GM / "workshop/bench/retireGHM.py").retire_idle(
-        GM, usage.read_text(encoding="utf-8", errors="ignore") if usage.is_file() else "")
+        GM, rowsGHM.text(usage, "ignore"))
 
 
 def small_verdicts(root: Path | None = None) -> list:
