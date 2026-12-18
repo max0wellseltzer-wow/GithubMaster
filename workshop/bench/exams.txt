@@ -1548,3 +1548,6 @@
 2026-12-18T10:12 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 2,977,095 tokens | 533 s | $0.12 | headroom-exam.toml d0d6ea331103 | arm bone-ledger
 2026-12-18T10:25 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,052,799 tokens | 643 s | $0.14 | headroom-exam.toml d0d6ea331103 | arm forge-max
 2026-12-18T10:36 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,399,140 tokens | 622 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm bone-ledger
+2026-12-18T11:13 | /home/user/GithubMaster | haiku | 0/1 right | 0 no key | 0 no answer | 3,938,250 tokens | 2103 s | $0.13 | headroom-exam.toml d0d6ea331103 | arm forge-max
+2026-12-18T11:38 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,801,702 tokens | 1501 s | $0.15 | headroom-exam.toml d0d6ea331103 | arm bone-ledger
+2026-12-18T11:48 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 2,753,263 tokens | 472 s | $0.10 | headroom-exam.toml d0d6ea331103 | arm forge-max
