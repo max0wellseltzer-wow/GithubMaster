@@ -25,6 +25,18 @@ Fix the cause, not the symptom. Do not offer a fix before the steps below are co
 - Check what changed: a dependency update, a config value, new data, a date or time boundary.
 - Intermittent bugs: suspect shared state, ordering, time, and limits on size or count.
 
+## Intermittent failures
+
+Run it 20 times and report k of n failures (save each exit code). Vary one factor per round. Shrink each failing case to the smallest input and keep it as a regression case.
+
+## Before you edit
+
+- Record existing faults and run the checks before the change; a fault found after a change may have been there already.
+- Run the narrowest tests first: those importing the changed files, last-failed first, cheapest first.
+- Name the cheapest command whose result could show your plan wrong, and run it before replying.
+- Tell the model faults exist and that one passing test shows only one thing; ask for a full check on hard fixes. Measured (GHM bench in Claude Code, not chat): high effort got the job right 15 of 15, plain 17 of 30, low 4 of 15.
+- Fix a bug only after showing it happen: run it (red), edit, run the same command (green).
+
 ## Rules
 
 - Say which hypothesis the evidence supports and which it rules out; never claim "this should fix it" without a stated reason.

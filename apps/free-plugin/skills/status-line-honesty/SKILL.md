@@ -12,3 +12,11 @@ Give each item one status line:
 3. **Method**: unproven text or an idea; nothing has been run.
 
 End the report with the counts of each ("2 tested, 1 selftest, 4 method"). Never write a Method item in the voice of a Tested one: a good description is not evidence.
+
+## Reports
+
+- Every report names what did not run: failed, skipped, partial. A partial scan presented as a complete one is worse than no scan.
+- Separate commands run from commands only written; rerun the unrun ones before reporting. (In one test a writer never ran two commands it wrote; the verifier ran them and both passed.)
+- Keep a running list of checks named but not run, and print it at the end.
+- A tidy summary is not verification.
+- Tag findings by who checked them: [me] checked here, [agent] a helper's claim, [own] a session's report of its own work. A session's report of its own work is a lead to check.

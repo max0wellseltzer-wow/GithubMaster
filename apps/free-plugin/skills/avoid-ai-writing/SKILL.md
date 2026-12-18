@@ -61,6 +61,8 @@ When the text is *about* AI writing patterns, quoted examples are exempt. Text i
 **Detect mode:** issues found, grouped by severity; then an assessment marking each flag as a clear problem or a judgment call. Keep clarity edits visually separate from authorship markers and say which is which. A wordiness fix says nothing about who wrote the text, so label it as a style suggestion.
 
 
+Generic-sentence test: swap in another profession (say, a plumber for a designer); if the sentence still holds, it says nothing specific, so cut it.
+
 If the writing is already strong, say so and make only the necessary cuts. The tables are defaults. A flagged word that is the right word in context stays.
 
 Source: https://github.com/wshobson/agents (MIT)

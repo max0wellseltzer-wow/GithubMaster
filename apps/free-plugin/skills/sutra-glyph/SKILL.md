@@ -41,3 +41,6 @@ Lookup of one fact: ask directly. Questions that combine many rows or facts (cha
 
 ## scripts/glyph.py
 Usage: `python3 scripts/glyph.py input.txt [--px 13] [--out glyph_out] [--grid]`. Writes `page1.png`... (or `grid.png`) to the out folder and prints size, image-token estimate, ratio and warnings.
+
+## Picture cost and size (scripts/image_cost.py)
+A picture with a long side over 1568 px is downscaled first, so cost is taken after the cap: ceil(w/28) x ceil(h/28) + 3. `python3 scripts/image_cost.py <w> <h>` prints the read size and tokens (3000x1000 reads at 1568x523 = 1067 tokens); `--budget N` prints the biggest picture of that shape at or under N tokens (3000x1000 with `--budget 500` gives 1064x355 = 497). Choose the biggest size under the budget. Below a text-per-image-token ratio of 1.2, paste plain text instead. `--selftest` checks it. Standard library only.

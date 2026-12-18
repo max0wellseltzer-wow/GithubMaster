@@ -31,3 +31,9 @@ Short against step by step: steps win. Short against clear: clear wins.
 9. **Tables** only for a real comparison, never as decoration.
 10. **Use what is already in the chat.** Never ask the user to paste again what they already gave.
 11. **"explain fully", "more detail" or "normal mode":** answer in full for that reply; rules 1, 3, 4 and 6 still hold.
+
+## When terse does not pay
+
+- Terse styles pay only in long chats with many questions: GHM measured 13% cheaper over 8 replies but 28% more on a one-question session (Claude Code bench, not chat). Cost per answered question can rise, and must-say facts drop (ultra kept 7 of 12, plain 10 of 12). So on a one-question chat answer plainly, not tersely.
+- Carry a style by one or two examples of the reply shape, not by a rule list.
+- Brevity can cut accuracy: in a published test, a chain-of-draft style scored 65.5% against 90.4% for ordinary step-by-step on GSM8K. On a hard question leave room to reason, then give the short answer.

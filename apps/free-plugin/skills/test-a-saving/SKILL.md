@@ -32,6 +32,26 @@ A conclusion takes the weakest grade among its inputs.
 - **Ruin:** did right answers survive? A terse style that drops a needed warning is ruined.
 - **Result bin:** SAVES, COSTS, TIE, VOID or UNDERPOWERED. "It costs more" and "it is a tie" are results, filed with the same weight.
 
+## Noise and verdicts
+
+- Run the same prompt or an identical twin arm twice first. A gap inside that noise is no ranking, and a ceiling (everything right) means the test cannot rank. Count runs needed before calling a change real (at CV 0.18: about 13 runs for a 20% effect, 51 for 10%; measured in a GHM bench).
+- Sign test: fewer than 6 decisive cases means TOO FEW; ties count for neither; even 5-0 gives p=0.0625, never report it as a tie or a win. Read small samples with exact intervals: 1 of 10 is about 0.3% to 44%, 0 of 10 is 0% to 31%, so 0 hits is not clean.
+- Rank by cost per RIGHT answer: report yield and why runs died, not per call. A winner needs every run right; a cheap wrong run is a loss, not a saving. Report cost for both arms (example: control 54 calls, 41 right, 1010 per right answer).
+
+## Test design
+
+- Pick a task where the bare baseline is right 3 to 7 of 10; a task it always gets right proves nothing.
+- Write the questions and your bets first. Include unanswerable cases and clean "no flaw" cases, and report false alarms beside hits. Split development from holdout.
+- Test with short vague wording like real use, and retest a cut on real work: a cut that wins on short questions can lose on real work.
+
+## One lever at a time
+
+Ablate parts singly and jointly; lines each safe to remove alone may not be safe together. Drop any add-on costing more than it saves (stacked savers and style packs can cost more and drop facts). Combine savings by multiplying what remains, never by summing, and report the ceiling.
+
+## Stats script
+
+For an uploaded per-case results file, `python3 -I scripts/saving_stats.py` gives, stdlib only: `ci K N` (exact Clopper-Pearson interval), `fisher A B C D`, `paired FILE|-` (CSV `case,a,b`, sign-flip permutation p, says TOO FEW under 6 decisive cases), `holm P1 P2 ...`. Checked on a sample: `ci 1 10` prints 0.3% to 44.5%.
+
 ## Where to look
 
 Under-studied places with cheap tests: the point where a chat is restarted, a long reply cut short, a summary replacing a long history. Push a setting until it breaks (the paste size where re-sending starts costing, the summary length where answers get worse) and study the break.

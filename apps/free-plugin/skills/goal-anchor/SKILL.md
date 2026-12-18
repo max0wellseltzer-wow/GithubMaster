@@ -58,4 +58,21 @@ NEXT:   <the single most valuable OBJECT action for the next session>
 - A ledger with heavy META and thin OBJECT is not a failure if the user chose it knowingly; the ledger
   just says so plainly. "Nothing advanced the goal" is a valid ADVANCED line.
 
+## One task, one chat (opening line)
+
+- Open each chat with one line: `goal: <task> | done: <check>`. One task per chat; a new task gets a new chat. GHM bench note: one task spread across turns scored 39% lower on average, and sharded prompts scored 39% worse (GHM bench, not measured in claude.ai chat).
+- Put standing rules in the first message. Later messages name only the next change.
+- Restate the goal line after a long run, before the next step.
+
+## Rules ledger (house rules and asked parts)
+
+- Copy each house rule and each asked part word for word into a numbered list. Reread it before each part.
+- When a rule changes, in one batch: search every earlier part for the old form, fix each hit, then rerun every earlier check. Sweep every earlier change for the old form.
+
+## Checklist and repeats
+
+- Rewrite the checklist whole after each step (done `[x]` first, open items below). Never append to it: rewriting puts the open items back in front. Tick an item only after its check passes.
+- Use 3-5 countable progress units, each with a plain way to count. Take a baseline only after the user says yes. (GHM saw a run that invented seven milestones and reported 1/7 done.)
+- Say the key rule again at turns 1, 2, 4 and 8 and at the point of action. Around long pasted data, put the question before and after the data. Put the item that matters first or last, and the goal at the end.
+
 Adapted from GithubMaster harness stay-on-goal/goal-drift-detector.md

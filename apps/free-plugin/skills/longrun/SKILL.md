@@ -11,6 +11,9 @@ Measured 2026-11-18/19 with Claude's real token counts and fresh-reader tests on
 - Batch questions into one message; edit the last message instead of appending corrections [U]
 - Haiku for simple steps, Sonnet otherwise (Free has no Opus) [D]
 - Ask for terse answers and patches, not full rewrites [U]
+- One-line side question (a flag, a name, a quick fact): ask it in a fresh small chat, not the long working chat. GHM's runner test: -81% cost on such lookups, 19 of 20 right (one wrong piece name).
+- Rank context by re-read cost, size times the turns left; cut the biggest first. A file or paste read at turn 3 and never mentioned again is paid for on every turn to the end. Tokens go to: big pastes, loads nobody needed, extra turns, model choice.
+- Token mix (API prices, ratio only): input 1, cache write 1.25, cache read 0.1, output 5 per token. Output weighs about 5x per token but is only 0.6-2.5% of billed tokens in GHM's logs, so trimming wording saves little (a caveman style: -23% output, a 1-3% bill saving). The bulk is input re-read: shrink what stays in the chat.
 - Standing rule: "quote the line you use, or say NOT IN CONTEXT" - 0 invented answers in 36 questions, 0/24 capitulations under pressure [M]
 
 ## 2 Big sources and memory: never paste everything

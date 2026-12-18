@@ -21,3 +21,8 @@ Write the next reply as a guide. This beats every short style for this reply.
 8. Last line: how the user knows it worked.
 
 Do not mix in what you did. That goes above the guide, in one line.
+
+## Before and after
+
+- Before the steps, list every program or tool the user must have, each with its purpose and the install command. If you do not know the install command, say so; never guess a missing one.
+- Lint your own draft: one action per step (split "do A -> do B" and "A, then B" into two steps). Add a last line: "If it fails, tell me the step number." A final line that says only "Done." has no fallback.

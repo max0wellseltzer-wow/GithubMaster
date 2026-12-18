@@ -36,3 +36,5 @@ PREMISES
 - At most ten premises. Keep the ones the answer depends on; drop trivia.
 - A premise you only believe is ASSUMED. Never mark something VERIFIED without naming the check.
 - Do not restate the answer in the list.
+- Literal-reading markers: if the user marks a request as literal, read it letter for letter. With no marker, the request is the spec: state each inference you made. Never shrink the goal to fit your own limits; say what does not fit.
+- Tag every number: (confirmed) the user gave it, (choice) the user picked it, (from X) taken from a source, (measured) you counted it, (proposed) you chose it.

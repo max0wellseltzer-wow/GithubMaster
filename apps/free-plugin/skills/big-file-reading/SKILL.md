@@ -17,6 +17,12 @@ Never load a whole long file into the chat. Find, then open.
 6. Say which ranges you read and which you did not. A claim about unread parts must be tagged as a guess.
 7. Over 30MB: split the file or paste the part you need.
 
+## Small files, and looking first
+
+- Small project (under about 20 KB): paste or upload it whole together with the failing test output. Name the exact file or sheet and upload the files; search only above about 20 KB. (GHM bench in Claude Code, not chat: lean was right 190 of 192 times; extra reads added cost without better answers.)
+- Before reading a file whole, measure it: size, line count, first and last line, and a few samples at even offsets. A file that compresses to under 15% of its size (zlib ratio under 0.15), has a very long average line, or has one line of 5000+ characters is generated or repetitive data: read ranges, not the whole. One-line JSON returns whole on any hit, so slice it with Python instead of searching.
+- Before generating anything from an uploaded file, look at it first: read its head and count its rows. Do not use stock phrases or analogy-only names in what you write. (GHM pilot: a writer brief with this rule passed 49% against 26%, Fisher p = 0.00078.)
+
 ## Limits
 
 - The outline recognises markdown headings, def/class/function-style lines and ALL-CAPS titles; plain prose has no outline, so search by words instead.

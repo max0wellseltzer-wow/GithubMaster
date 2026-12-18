@@ -43,5 +43,9 @@ Turn the request into a single plan with atomic steps. No essay.
 - Concrete: name the specific file, page, tool or person when known.
 - At least one validation item, last or near last.
 - Order by dependency: nothing depends on a later step.
+- Every plan carries a `Verify:` line (how to tell it worked) and an `Undo:` line (how to go back). Mark the first option "(Recommended)" and make it undoable. Without a Verify line and an Undo line, the plan is not done.
+- Code job: confirm a short pseudocode plan with the user before writing code.
+- Routine or repeated procedure: state its goal and its done-test (no done-test, no routine: ask for one), reuse existing steps, and bound every loop with a max count and an exit.
+- Start from the decision: who decides what, with which information. Give the context before the rate or the recommendation.
 
 Source: https://github.com/davila7/claude-code-templates (MIT)

@@ -28,3 +28,8 @@ Life: animals, plants, fungi, protists, bacteria, archaea, viruses. Non-life: st
 4. Finish with the top 3 to 5 ideas and, for each, the cheapest way to test it. Name the empty cells in one line.
 
 For a quick pass use 4 domains and 3 levels (12 cells).
+
+## Variations
+
+- Verbalized sampling: ask for five answers with a probability each, then build the least likely one (a published test reports 1.6-2.1x creative-writing diversity).
+- Expert question: pair the object with one question borrowed from a field's expert, phrased so the answer is a checkable count ("how many X does Y have?").

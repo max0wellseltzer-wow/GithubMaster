@@ -47,6 +47,15 @@ Rewrite the text in sutra and give it back as a new block (or file); never overw
 ## Long reference text
 User wants to send a long document or data dump cheaply -> use the sutra-glyph skill (render as image, ~2.5-5x fewer tokens; see sutra-glyph for its limits).
 
+## Glossary for coined terms
+- Give each coined term or short handle word one line, defined once, near the top: `term = plain meaning`. Cap the glossary in bytes; undefined terms are the usual failure, so before sending a compressed note, scan it for terms the reader has not seen and add or remove them.
+- One glossary line makes a coined term work almost every time (GHM test: 118 of 120). Appending the definitions to a terse note's searchable text lifted retrieval hits from 0.36 to 0.80 on one 20-query set and 0.35 to 0.87 on another.
+
+## Check line (scripts/check_line.py)
+- After compressing a note, add a last check line: `python3 scripts/check_line.py add NOTE.md` writes `check: decisions=<n> sum=<total of numbers> neg=<negation counts> words=<decision words in order>`. `verify NOTE.md` exits 1 and names any field that changed, 0 if all match, 2 if there is no check line.
+- GHM test: 10 of 10 flips caught, 10 of 10 untouched notes passed. A count alone missed all 5 flips; the ordered decision words (keep -> drop) catch them.
+- Not caught: two numbers swapped with the sum unchanged, a changed sign or unit, inflected decision words (dropped, kept), a flip using a word outside the list, or a changed object (pick jq -> pick sed). Read the note once yourself too.
+
 ## Example
 EN: "Option A is about $2,000 cheaper upfront but needs $300 a month of maintenance, so it costs more than B after about 7 months. We'll use it at least 2 years, so B is better, unless next quarter's cash flow is the main constraint."
 sutra:

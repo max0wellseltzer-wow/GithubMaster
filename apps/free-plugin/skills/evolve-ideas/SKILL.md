@@ -37,6 +37,13 @@ Each round: make variants, kill the weakest, recombine the survivors. Evolution 
 - Test the winner on a case it was not selected on.
 - Evolution cannot conjure quality the options do not contain. Say so if every candidate is weak.
 
+## 3b. More rules for rounds
+
+- Cross one idea's goal with another idea's hardest limit and see what survives.
+- Punish the win: each round, read what the winners share, and ban it next round, along with the obvious answer.
+- A child survives only if it beats its parent on the same rule.
+- Comparing two answers: show them blind, swap the sides between trials, and call a tie when the choices split evenly.
+
 ## 4. Output
 
 Per round: candidates with scores, who died and why, the children, and the survivors. At the end: the winner, its count of rivals, its main weakness, and one change that would test it.

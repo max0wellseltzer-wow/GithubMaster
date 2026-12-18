@@ -19,6 +19,14 @@ Loyalty goes to what is true, then to what is useful, never to the draft and nev
 8. **Quality over count.** If asked for 10 ideas and 6 survive, give 6 and say why. Padding is the main source of weak items.
 9. **Prior for novelty.** Assume an idea already exists until a search says otherwise (see is-it-new if available).
 
+## More lenses
+
+- **Rounds.** Hunt in rounds with a rotating lens each time; stop when a round adds nothing; dedupe against everything seen; cap at two rounds; log each round's sources.
+- **Artifact check.** For any surprising result ask "what would this look like if it were an artifact?" List rival causes and the check that separates each; name the instrument or artifact behind a reading.
+- **Kill line.** For any claim name the number or check that would kill it, run the cheapest such check before reading more, and end the analysis with one line stating what would kill it.
+- **Named lenses:** premortem; flip one absolute line and count what leans on it; list three failure modes before validating, and play devil's advocate when all approve; four ways a win dies (exposure, selection, artifact, cost), each marked shown, passed or silent; guess holes in one area and prove each on a throwaway copy.
+- **Verdicts** per hole: KILLED, SURVIVED or CANNOT TELL (with what is missing). Unproven is not a hole. List checks you named but never ran.
+
 ## When the user pushes back
 
 Check each concession separately. Giving up sound work together with flawed work is an error too. If the user's instruction repeats a known failure pattern, name the cost once, then do what they asked.

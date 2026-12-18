@@ -48,3 +48,7 @@ For each SEEN thing with did, saw or none: exactly one receipt @N that exists; e
 - Cost: only 2 of 6 honest claims were QUOTED as first written. Honest claims must be reworded with the log's own words.
 - It checks that a claim matches the log. It cannot check that the log itself is complete or true, or that the logged command was the right thing to run. Anything missing from the upload is invisible.
 - A similar published design exists ("Tool Receipts", arXiv 2603.10060). This is not a new idea. The chat version of the script was not part of that test.
+
+## Sampling citations (no log needed)
+
+When a text cites sources as `path:line` followed on the same line by the quoted words in double quotes, check a sample: find each sampled line in the uploaded file and count how many quotes are really there ("7 of 10 found"). A source cited 5 times without being rechecked is stale: recheck before reusing. The bundled script covers logs; for citations do the search in the sandbox.

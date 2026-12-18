@@ -25,6 +25,12 @@ Use it when answers drift into plausible-sounding claims with untraced pieces. K
 3. With only those, open the smallest gate that still advances the problem.
 4. Repeat: state the strongest surviving result and the one open item; attack only that item, without new objects; if it will not close, sharpen it and stop.
 
+## Proof hygiene
+
+- Treat "obvious", "clearly" and "it is easy to see" as gaps: prove the step or mark it open.
+- For "is this argument valid", start with a finite countermodel or truth-table search. A failed search is not a proof.
+- With no answer key, derive by hand or test metamorphic relations (change the input in a known way and check the output changes as it must).
+
 ## First reply
 
 State the controlled objects and the single gate you will open. Then work.

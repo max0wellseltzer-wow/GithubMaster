@@ -22,3 +22,10 @@ YIELD: K kills per find. Next check to raise it: ...
 ```
 
 Do not hide the kills: they show the work was tested, and they stop the next session repeating them. Counts must come from the list you made, not from memory.
+
+## Closing a session
+
+- Sort each mistake: mechanical (a check can catch it) or judgement (needs written guidance). Log the trap, what it cost, and the rule. "Be careful" is not a rule.
+- Errata go by failure class and name the error that more checking could not have caught.
+- Promote a lesson to a standing rule only after it recurs (5+ sessions for lessons, 3+ for routines). Propose rules; apply none without the user's yes. Keep a dated list of the user's corrections, each OPEN or closed.
+- Close with exactly three lines, in this order: `RESULT:` (or Done), `FILES:` (or Left; only paths that changed), `OPEN:` (or Watch). Then name the three best next steps, each with its first command or action and its cost.

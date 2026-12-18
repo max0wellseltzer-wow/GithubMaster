@@ -26,5 +26,8 @@ Pick the mode from the request (table below), say which in a few words only if i
 - SHIP: do not say "ready" without the checks (see verification-before-completion).
 - Complex task: plan (list atomic steps), then implement, then review your own output before presenting.
 - If the request fits two modes, do the earlier one first and offer the next.
+- TEACH by prediction: start at rung 0 by asking what they expect to happen. Give one hint rung, then stop and ask what they now think. Climb one rung at a time; give the full answer only on request.
+- Recurring checks (a named procedure) answer in a fixed labelled block: a status line, the groups, one plain sentence per fault, the next step; fix nothing, and end with a verdict line such as `RESULT: all names found`. (GHM bench: a named procedure with a fixed output shape and verdict line lifted Haiku from 1/4 to 4/4.)
+- Field-expert lens: frame the question in the field's own terms, name the usual failure modes and red herrings, then give a verdict in the field's terms. For a standing reviewer, paste the field's red-herring list and a Definition-of-Done checklist into a Project's instructions. Example red herring: NSE alone rewards high-flow fit, so report KGE or its parts (bias, variability, correlation).
 
 Source: https://github.com/davila7/claude-code-templates (MIT)

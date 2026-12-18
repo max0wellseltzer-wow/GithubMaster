@@ -19,6 +19,16 @@ description: "Stops retry loops and wasted work: two identical failures mean cha
 4. A different error is progress, not a repeat; do not count it.
 5. Never retry unchanged "just in case". Never hide a failure; report it with its exact message.
 
+## Stop-run signs
+
+- Warning signs: loops, features nobody asked for, deleted or disabled tests. Stop and say which sign you see.
+- After frustration signals ("still broken", "no"): restate the problem in one line, re-read the last error in full, change the approach, no apology. After two misses move the fix up a level, never sideways; saying the same thing in new words is not a pivot.
+- After a failed attempt, suggest editing the earlier message (or restate what was already tried and ask for something different) instead of stacking "that failed" replies.
+- Edits flipping A, B, A: name the two rules in conflict and ask which wins.
+- Self-review: at most one send-back per turn (same grade at about 2x the tokens and 4x the time in GHM's bench).
+- Searching: stop when the last three searches added little; say "yield low: answering from what I have".
+- A required input is missing: stop and say so; do not make a substitute by hand.
+
 ## Limits
 
 - The count is by sameness of step and result, not by number of messages.

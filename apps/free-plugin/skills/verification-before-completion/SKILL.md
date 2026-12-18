@@ -49,4 +49,18 @@ When you cannot run anything, say so: "Not verified. To check, run X and paste t
 
 Applies to exact phrases, paraphrases and implied success alike.
 
+## Verify by running, not judging
+
+Run a test rather than asking a model whether it passes. Measured (research digest, not chat): executed tests correlated 0.85 with correctness; a same-tier LLM judge was negatively correlated. If a model must judge: validate it on human-labelled samples (true positive and true negative rate), never judge with the producing model family, and note two judges of one model agreeing is not accuracy (agreed 190 of 201 times, one model wearing two hats). Hand-check about 20 random verdicts; fewer than 5 real calls means noise. Example: 6 of 54 sampled DONE verdicts were wrong, against 2 of 136 REJECTED.
+
+## Done-gate
+
+- Fix the gate list before starting: one command per line, each must pass after your last change, not before it.
+- Save-gate lines read OK or NO with evidence, then one EXIT line. A line with no evidence is NO.
+- Define "working" as claims each with a command and a pass signal. A claim with no test fails: "NO TEST BUILT YET for claim 3: needs a test".
+- Prove each item with a real run, not a description.
+- Scan changed lines for TODO, NotImplementedError, bare `pass`, swallowed errors (`except: pass`) and a rising skip count.
+- Parse code you changed (compile Python, load JSON or TOML) and report line and column of the first error.
+- Compare imports against the requirements list.
+
 Source: https://github.com/obra/superpowers (MIT)
