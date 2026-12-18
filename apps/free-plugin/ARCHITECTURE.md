@@ -19,10 +19,11 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 ## The parts
 
-1. **Door: `ghm` skill (1.9 KB), on in every chat via one memory line.** Usage rules only: count the user's
-   messages and offer a fresh chat at 8, 16, 24; never reprint; never echo uploads; short by default. Quality
+1. **Door: `ghm` skill (2.6 KB), on in every chat via one memory line.** Usage rules only: count the user's
+   messages and add the handoff packet at 8, 16, 24; never reprint; never echo uploads; short by default. Quality
    rules were dropped: current Sonnet matched them in every test.
-2. **Direct skills (2):** handoff-packet (packet under 180 words, current values only) and code-map.
+2. **Direct skill (1):** code-map. The handoff packet template lives in the door: at 8, 16, 24 messages the
+   reply itself ends with a `ghm continue` block the user copies into a new chat (no extra turn).
 3. **Rooms (73):** `skills/ghm/rooms/<name>/ROOM.md` plus their scripts. Opened by name (`ghm <name>`), by
    `routes.md` when the table is unclear, or by the user ("ghm room steps").
 4. **Tools:** stdlib or PyPI scripts inside the rooms (code-map's graphify map, scrub, seal, notes lint, page

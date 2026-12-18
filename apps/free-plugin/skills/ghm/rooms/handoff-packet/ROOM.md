@@ -1,7 +1,4 @@
----
-name: handoff-packet
-description: "Writes the shortest packet that lets a fresh chat carry on, when a chat gets long. Use for 'handoff', 'fresh chat', 'new chat', 'this chat is long'."
----
+<!-- ghm room handoff-packet: the long form; the ghm door already writes the packet at 8, 16, 24 messages -->
 
 # handoff-packet
 
@@ -25,5 +22,5 @@ FILES: <files to re-attach, only if the open work needs them>
 - Then one line: "Start a new chat, paste this as your first message (attach FILES if any)."
 
 ## Receiving a packet
-When a chat starts with a packet ("Continuing from an earlier chat" or CARRY ON:), do not repeat or summarise it.
+When a chat starts with a packet ("ghm continue"), do not repeat or summarise it.
 Treat SETTLED as decided, then answer the user's message.

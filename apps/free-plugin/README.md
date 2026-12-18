@@ -4,7 +4,7 @@ A usage saver for the free Claude plan, which runs on Sonnet. Each message re-se
 free limit goes on re-reading old turns. GHM Jr keeps chats short. It also offers a fresh chat with a short
 handoff at the right moments, and keeps 73 job playbooks on hand that cost nothing until opened.
 
-**Measured:** a 24-turn project cost 58% less with every fact kept (details below).
+**Measured:** a 24-turn project cost 61% less (31% fewer tokens) with every fact kept (details below).
 
 ## Install (free account, web or desktop app)
 
@@ -16,17 +16,15 @@ handoff at the right moments, and keeps 73 job playbooks on hand that cost nothi
 3. Switch it on for every chat by sending this once, in any chat:
    `Remember: at the start of every chat, load the ghm skill from ghm-free`
 
-Then just chat. When Claude ends a reply with *"Tip: a fresh chat saves usage now. Say 'handoff'…"*:
-1. Say `handoff`.
-2. Copy the packet Claude writes.
-3. Open a new chat and paste the packet as your first message.
+Then just chat. Every 8 messages, Claude answers and then adds a short block headed **ghm continue**. To save
+usage: click the block's copy button, open a **New chat**, paste, and add your next question under it. That is the
+whole handoff. If you would rather keep going, ignore the block.
 
 ## What it does
 
 | Piece | What it does |
 |---|---|
-| `ghm` (always on, 1.9 KB) | Counts your messages and offers a fresh chat at 8, 16, 24 messages, or when a big paste is done or the topic changes. Never reprints whole files or artifacts to change one part. Never echoes uploads back. Short answers by default. |
-| `handoff-packet` | A packet under 180 words: goal, your standing rules, current values only, settled decisions, open items, the exact next step. |
+| `ghm` (always on, 2.6 KB) | Counts your messages. At 8, 16, 24, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet: under 180 words, holding the goal, your rules, current values only, settled decisions, what's open, and the next step. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
 | `code-map` | Big uploaded repos or note sets (40+ files or 300 KB+) mapped with graphify, so Claude reads only the lines it needs. |
 | 73 rooms | Playbooks opened only when you name one, so they cost nothing otherwise: `ghm workspace` (a Project that keeps a STATE.md across chats), `ghm artifact-build`, `ghm doc-build`, `ghm debug-root-cause`, `ghm steps`… Say `ghm rooms` for the list. |
 
@@ -40,7 +38,7 @@ Then just chat. When Claude ends a reply with *"Tip: a fresh chat saves usage no
 4. Turn off web search and connectors you don't need for the task. Tools are token-heavy (Anthropic help).
 5. Ask for text in the reply unless you need a file. Files use more of the limit (Anthropic help).
 6. Use Haiku for quick simple questions.
-7. Near your limit, say so. ghm finishes the current piece and writes the handoff.
+7. Near your limit, say so. ghm finishes the current piece and adds the packet.
 
 ## Measured (Sonnet through Claude Code headless with `--plugin-dir`, not the chat app, 2026-12-18)
 
@@ -51,12 +49,13 @@ Then just chat. When Claude ends a reply with *"Tip: a fresh chat saves usage no
 | one long chat, no plugin | 669k | $6.43 | 27/27 | none |
 | fresh chat every 8 turns, no-plugin handoffs | 510k | $3.44 (−47%) | 26/27 | 3.3–5.9k chars |
 | fresh chat every 8 turns, ghm-free handoffs | 558k | $2.94 (−54%) | 27/27 | 1.1–1.7k chars |
-| **ghm-free always on, you say "handoff" when offered** | 576k | **$2.68 (−58%)** | **27/27** | 1.1–1.8k chars |
+| ghm-free always on, you say "handoff" when offered (3.0 beta) | 576k | $2.68 (−58%) | 27/27 | 1.1–1.8k chars |
+| **ghm-free always on, packet comes in the reply, you copy it to a new chat (3.0)** | **459k (−31%)** | **$2.52 (−61%)** | **27/27** | 0.8–1.4k chars |
 
 "Cost" counts cached tokens at their discount, as Claude Code bills them; "tokens in" counts every token equally.
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
 
-**Standing cost** (sent with every message, used or not): +226 tokens. Earlier versions: v2 +338, v1 +2,633.
+**Standing cost** (sent with every message, used or not): about +200 tokens (2 skills). Earlier versions: v2 +338, v1 +2,633.
 
 **Answer quality:** on everything tested, current Sonnet already matched the playbooks, and ghm-free neither
 raised nor lowered quality:
