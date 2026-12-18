@@ -11,16 +11,16 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: none on tasks; its own error: finds every dependent in 5 hand-built chains.
 - dies if: it finds a dependent that a grep for the id does not, in fewer than 2 of 10 real ledgers.
 
-### 112 `ledger.actuary`
+### 112 ledger.actuary
 - bred: `actuarial-scientist` x `ledger.tries`, heterosis (actuary gives a rate from past cases; tries counts attempts; the child gives the chance a claim of this kind stands, from past rows)
 - asks: how often does a claim of this kind turn out true?
-- runs: `actuary.py KIND`. Reads the tries rows, prints held/total for the kind and for the nearest 2 kinds. Used by a rule line, not a hook.
+- runs: actuary.py KIND. Reads the tries rows, prints held/total for the kind and for the nearest 2 kinds. Used by a rule line, not a hook.
 - costs: 0 at start; one run a question.
 - rests on: `actuarial-scientist`, `ledger.tries`.
 - floor: none on tasks; its own error: rate within 10 points of a hand count on 5 kinds.
 - dies if: with under 20 rows a kind its rate is no better than the overall rate in a hold-out test.
 
-### 113 `proof.fatigue`
+### 113 proof.fatigue
 - bred: `metallurgist` x `ledger.warm`, crossover (fatigue: a part fails by repeat loads; warm reuses a result; the child counts how many times one receipt is reused and says re-run after N)
 - asks: has this receipt been trusted too many times without a fresh run?
 - runs: PreToolUse hook, matcher `Read`, on a receipt path. Bumps a counter by path; at the 5th reuse prints one line: re-run before citing.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: right answers do not fall; cost per task does not rise by more than 2%.
 - dies if: a stale receipt (edited source) is reused 5 times in 20 seeded tasks and the line does not appear.
 
-### 114 `claims.lineage`
+### 114 claims.lineage
 - bred: `lineage-parent-older-check` x `ledger.cite`, crossover (lineage checks a parent is older than its child; cite names a source; the child checks the cited file is older than the claim)
 - asks: was the source written before the claim that cites it?
 - runs: `lineage.py LEDGER`. For each row, compares the modified time of the cited file with the row's date; prints rows where the file is newer.
@@ -38,7 +38,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: none on tasks; runs in under 1 second on 500 rows.
 - dies if: it finds no row in 3 ledgers that a person did not find.
 
-### 115 `receipts.recall`
+### 115 receipts.recall
 - bred: `old-lesson-resurface` x `recall.ledger`, pollination (resurface brings back an old lesson; recall.ledger keeps claims; the child shows the last failed claim whose words match the prompt)
 - asks: did a claim like this one fail before?
 - runs: UserPromptSubmit hook, no matcher. Matches 3 or more prompt words against failed rows; prints at most one row, 200 bytes.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: right answers do not fall; false blocks no more than 1 in 50 edits.
 - dies if: it blocks a real edit that carried a receipt twice in 20, or lets 2 of 10 bare edits through.
 
-### 117 `claims.carry`
+### 117 claims.carry
 - bred: `yes-but-limit-carry` x `ledger.record`, conjugation (carry passes a stated limit along with a claim; record stores the claim; the child stores the limit in the row and prints it whenever the claim is quoted)
 - asks: does the limit travel with the claim?
 - runs: `carry.py quote ID`. Reads the row, prints claim and its `limit` field. A row with no limit prints `NO LIMIT`.
@@ -65,25 +65,25 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: none on tasks; the quote adds no more than 60 bytes.
 - dies if: over 20 answers that quote rows, those with the limit shown are no less often over-claimed than those without.
 
-### 118 `ledger.refusal`
+### 118 ledger.refusal
 - bred: `refusal-rows-survival` x `ledger.books`, crossover (survival counts which rows live through a refusal; books lists the ledger copies; the child compares two copies and names the rows dropped)
 - asks: which rows vanished between these two ledger copies?
-- runs: `refusal.py OLD NEW`. Reads both, prints ids in OLD not in NEW and rows changed in place. No writes.
+- runs: refusal.py OLD NEW. Reads both, prints ids in OLD not in NEW and rows changed in place. No writes.
 - costs: 0 at start; one run a copy.
 - rests on: `refusal-rows-survival`, `ledger.books`.
 - floor: none on tasks; finds all 10 seeded drops in 5 pairs.
 - dies if: it finds nothing that `diff` does not.
 
-### 119 `proof.regulator`
+### 119 proof.regulator
 - bred: `regulatory-affairs-scientist` x `packet.receipts`, graft (a filing is checked against a list of required parts; receipts builds a packet; the child checks a packet against a `required.txt` list)
 - asks: is anything required missing from this packet?
-- runs: `regulator.py PACKET_DIR REQUIRED`. Reads the list, tests each name or pattern against the folder, prints the missing ones and exits 1 if any.
+- runs: regulator.py PACKET_DIR REQUIRED. Reads the list, tests each name or pattern against the folder, prints the missing ones and exits 1 if any.
 - costs: 0 at start; one run a packet.
 - rests on: `regulatory-affairs-scientist`, `packet.receipts`.
 - floor: none on tasks; no false missing item on 10 complete packets.
-- dies if: it adds nothing over `receipts.pair` on 10 packets, in which case drop it.
+- dies if: it adds nothing over receipts.pair on 10 packets, in which case drop it.
 
-### 120 `proof.inverse`
+### 120 proof.inverse
 - bred: `adversary-eye` x `claims.tests`, crossover (adversary looks for the way a claim breaks; tests runs tests; the child inverts one assert in a copy and checks the test then fails)
 - asks: does this test fail when its claim is false?
 - runs: `inverse.py TESTFILE`. In a temp copy, rewrites one `==` to `!=` per run for 5 asserts, runs the test, prints how many asserts changed the result. Never edits the real file.

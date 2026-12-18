@@ -183,7 +183,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/cache/cache.depth` | cache.depth: saves each start's source dump so the first differing byte and kept share can be read. | not benched yet: run the full bench |  |
 | `kits/limit/cache/cache.freeze` | Have a session well under way ask before it edits a file its prompt prefix is made of (settings, CLAUDE.md, skills). |  | reins |
 | `kits/limit/cache/cache.gap` | cache.gap: Says once a prompt starts after the prompt cache window has lapsed since the last Stop. | not benched yet: run the full bench |  |
-| `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff |
+| `kits/limit/cache/cache.handoff` | Have a session write its handoff before the prompt cache is lost, and at the size where it would be compacted. |  | handoff-plus, handoff |
 | `kits/limit/cache/cache.headless` | cache.headless: Wraps `claude -p` with the flag that leaves per-machine prompt sections out (card 016). |  | reins |
 | `kits/limit/cache/cache.hookbytes` | cache.hookbytes: Adds up the bytes each hook injects into a session transcript, split into stable and changing. | not benched yet: run the full bench | meters |
 | `kits/limit/cache/cache.keep` | Have /model ask, with the cost, before a mid-session switch empties a warm prompt cache. |  | full, knowing, max, recall, savers, swarm |
@@ -257,12 +257,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/compact/compact.rejected` | The counterfactual ledger: approaches turned down, kept through compaction and /clear so they are not weighed again. |  | keepers |
 | `kits/remember/compact/compact.seal` | Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid. | packet.handbrief | rhythm |
 | `kits/remember/compact/compact.window` | Stop a long conversation from being sent whole again: compact it near 300,000 tokens, and while it sits idle. |  | rhythm |
-| `kits/remember/compact/compact.young` | compact.young: A PreCompact text names the tool outputs never referred to again as droppable. | not benched yet: run the full bench | handoff |
+| `kits/remember/compact/compact.young` | compact.young: A PreCompact text names the tool outputs never referred to again as droppable. | not benched yet: run the full bench | handoff-plus |
 | `kits/remember/decide/decide.feedback` | decide.feedback: feedback from people is logged, shown open at start, and closed when fixed. | not benched yet: run the full bench | craft |
 | `kits/remember/decide/decide.log` | A prompt 'decide: <text>' appends a dated line to docs/decisions.md; new sessions are shown the last five. |  | plain |
 | `kits/remember/decide/decide.voice` | decide.voice: keeps the audience's own words (pain, dream, doubt) and scores copy against them. | not benched yet: run the full bench | craft |
-| `kits/remember/handoff/handoff.census` | handoff.census: counts the paths and sha tokens a handoff names, and says which are missing on disk (card 241). | not benched yet: run the full bench | handoff |
-| `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench | handoff |
+| `kits/remember/handoff/handoff.census` | handoff.census: counts the paths and sha tokens a handoff names, and says which are missing on disk (card 241). | not benched yet: run the full bench | handoff-plus |
+| `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench | handoff-plus |
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | frugal, full, knowing, max, memory-lab |
 | `kits/remember/memory/memory.boxes` | memory.boxes: Moves memory lines between boxes by what transcripts show was used or worked out again. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
@@ -285,12 +285,12 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/packet/packet.delta` | Handoffs as a chain of deltas: one block a commit range, appended by code, the last one given at a session start. | packet.state | keepers |
 | `kits/remember/packet/packet.fix` | A resume starts from one command: the last commit, the next three moves and one command that takes the fix. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.handbrief` | packet.state, laid out as ops-lean's handbrief and held under 600 tokens by code: what a /clear gives back. | packet.state | rhythm |
-| `kits/remember/packet/packet.pair` | Lines up two handoffs and marks only the lines that have no mate in the other. | not benched yet: run the full bench | handoff |
+| `kits/remember/packet/packet.pair` | Lines up two handoffs and marks only the lines that have no mate in the other. | not benched yet: run the full bench | handoff-plus |
 | `kits/remember/packet/packet.parity` | A note ends with one code-made line (decisions, number sum, negations) that `check` recomputes. | not benched yet: run the full bench |  |
 | `kits/remember/packet/packet.receipts` | Check packet.state's packet against its sources before a new session trusts it: a line its source does not give again is refused. | packet.state | keepers |
 | `kits/remember/packet/packet.scar` | packet.scar: logs each failed shell command and its first error line; the next session is shown the last five. | not benched yet: run the full bench | keepers |
 | `kits/remember/packet/packet.stale` | packet.stale: a SessionStart hook that prints the lines of the state packet whose files have changed. | not benched yet: run the full bench | keepers |
-| `kits/remember/packet/packet.state` | The state packet: where the work stands, written by code at every reply's end, given back after a /clear. |  | handoff, keepers, rhythm |
+| `kits/remember/packet/packet.state` | The state packet: where the work stands, written by code at every reply's end, given back after a /clear. |  | handoff-plus, handoff, keepers, rhythm |
 | `kits/remember/prompts/prompts.log` | Keeps the last 30 prompts, and after /clear or a compact reminds the session of the last three. |  | plain |
 | `kits/remember/recipe/recipe.bash` | Records each shell command that succeeded, per session, so the owner can replay what a session did as a script. |  | keepers |
 | `kits/remember/recipe/recipe.skill` | recipe.skill: drafts a skill from the process a session just followed, from its transcript. | not benched yet: run the full bench | craft |
@@ -307,7 +307,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/sleep/sleep.preanswer` | sleep.preanswer: a night job finds the commands most sessions run in their first three turns and keeps their fresh output for the handbrief. | not benched yet: run the full bench |  |
 | `kits/remember/sleep/sleep.rent` | sleep.rent: a night job lists installed pieces with no fresh receipt and proposes them for removal; it removes nothing. | not benched yet: run the full bench | lab |
 | `kits/remember/sleep/sleep.runner` | sleep.runner: a SessionEnd hook runs the jobs listed in config/night.txt, each under a time limit; one log line a job. | not benched yet: run the full bench |  |
-| `kits/remember/spore/spore.pack` | spore.pack: one JSON file carries a thread, a state file and listed files, each with its sha256 (card 245). | not benched yet: run the full bench | handoff |
+| `kits/remember/spore/spore.pack` | spore.pack: one JSON file carries a thread, a state file and listed files, each with its sha256 (card 245). | not benched yet: run the full bench | handoff-plus |
 | `kits/remember/templates/templates.base` | Copy the note templates (decision, finding, handoff, how-to, idea, prereg) into a repo. |  | knowing, project |
 | `kits/remember/tombstone/tombstone.names` | Warns, without refusing, when a Write recreates a file that git history shows was deleted. |  | foolproof, safe |
 | `kits/remember/undo/undo.edit` | Copies a file aside before every Write or Edit, so the owner can put the previous bytes back, and undo the undo. |  | foolproof, safe |
