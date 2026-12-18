@@ -18,5 +18,5 @@ CLAUDE.md
 memory/*
 config/memory-types.txt
 
-# added by spend.receipt
+# added by budget.bill (--receipt)
 workshop/bench/sessions.csv

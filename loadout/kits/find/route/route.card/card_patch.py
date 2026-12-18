@@ -17,6 +17,9 @@ the kept text for the card ids it names and leaves the rest; the file is written
 Why: ticket 19, card 28: the lead should answer the next question about a folder from the patched card, not from a
 re-read of what the helper read. Cost every session: nothing at start, no hook. Not measured: whether a lead that
 sees the patched card re-reads less (needs a paid pair; see ticket 33).
+Carries the claim check before apply from route.twophase (folded 2026-12-18): a text may make claims in the forms
+`path:LINE` says "quoted text" or `path` says "quoted text" (path:LINE or the whole file); a claim the file in the work
+tree does not bear out refuses the whole patch like any other fault. Reads only the files a claim names.
 """
 
 import argparse
@@ -28,6 +31,7 @@ from pathlib import Path
 
 SAYS = ".claude/fractal-says.json"          # the file fractal.base reads; its own name for it
 LIMIT = 200                                  # characters a card's patched line may hold
+SAYS_CLAIM = re.compile(r'`([^`]+?)(?::(\d+))?`\s+says\s+"([^"]+)"')
 NAMED = re.compile(r"[\w.\-]*/[\w./\-]*|[\w\-]+\.(?:py|md|json|toml|txt|sh|yml)\b")
 
 
@@ -58,9 +62,24 @@ def refusals(patch, tracked: set) -> list:
     return faults
 
 
+def false_claims(repo: Path, patch) -> list:
+    """One line a claim of the form `path[:LINE]` says "text" that the file does not bear out."""
+    wrong = []
+    for card, text in patch.items() if isinstance(patch, dict) else []:
+        for path, at, quote in SAYS_CLAIM.findall(text) if isinstance(text, str) else []:
+            target = repo / path
+            if not target.is_file():
+                wrong.append(f"{card}: the claim on {path} fails, no such file")
+                continue
+            lines = target.read_text(encoding="utf-8", errors="replace").splitlines()
+            if not any(quote in x for x in (lines[int(at) - 1:int(at)] if at else lines)):
+                wrong.append(f'{card}: {path}{":" + at if at else ""} does not say "{quote}"')
+    return wrong
+
+
 def apply_patch(repo: Path, patch) -> dict:
     """Merge an accepted patch into the kept file; returns what the file holds now. Raises SystemExit(str) on a refusal."""
-    faults = refusals(patch, tracked_paths(repo))
+    faults = refusals(patch, tracked_paths(repo)) or false_claims(repo, patch)
     if faults:
         raise SystemExit("\n".join(["card_patch: refused, nothing written:", *faults]))
     file = repo / SAYS

@@ -97,6 +97,11 @@ def selftest() -> int:
                             env={**os.environ, "PYTHONIOENCODING": "ascii"})
     bad += ["show crashed on a console that cannot print the text"] * (narrow.returncode != 0 or "caf\u00e9".encode("utf-8") not in narrow.stdout)
     run({"docs/note.md": "the note"})
+    lie = run({"src/a.py": 'the line is `src/a.py:1` says "never written"', "docs/note.md": "fine"})
+    bad += ["a false claim was applied or not named"] * (lie.returncode != 2 or "does not say" not in lie.stderr
+                                                         or "fine" in json.dumps(kept() or {}))
+    truth = run({"docs/note.md": 'the file `docs/note.md:1` says "x = 1"'})
+    bad += ["a true claim was refused"] * (truth.returncode != 0)
     sys.path.insert(0, str(settings_merge.find_piece("fractal.base")))
     import fractal  # noqa: E402
     bad += ["fractal.base's says did not read the patch"] * (fractal.says(repo).get("src/") != "the code, replaced")

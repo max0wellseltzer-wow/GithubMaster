@@ -39,6 +39,18 @@ def check(text: str) -> str:
     return "" if have == want else f"has:  {have or '(no parity line)'}\nwant: {want}"
 
 
+def clashes(text_a: str, text_b: str) -> list:
+    """A line is `key: value`. A key both packets hold with two different values is listed once with both (from packet.merge)."""
+    def keyed(text: str) -> dict:
+        found = {}
+        for line in (x for x in text.splitlines() if x.strip()):
+            key, sep, value = line.partition(":")
+            found.setdefault(key.strip() if sep else line.strip(), value.strip())
+        return found
+    a, b = keyed(text_a), keyed(text_b)
+    return [f"clash {key}: A={a[key]} | B={b[key]}" for key in a if key in b and a[key] != b[key]]
+
+
 def selftest() -> int:
     note = "# n\n- use port 8080\n- never retry more than 3 times\n- do not cache\n"
     done = make(note)
@@ -49,6 +61,9 @@ def selftest() -> int:
     bad += ["number change passed"] * (not check(done.replace("8080", "8081")))
     bad += ["missing line passed"] * (not check(note))
     bad += ["twice"] * (make(done) != done)
+    one, two = "goal: ship the parser\nstep: write tests\nnote: kept\n", "goal: ship the lexer\nstep: write tests\nextra: here\n"
+    bad += ["a goal clash was not listed (from packet.merge)"] * (clashes(one, two) != ["clash goal: A=ship the parser | B=ship the lexer"])
+    bad += ["a key held by one packet, or the same value, was called a clash"] * (clashes(one, one) != [] or any("extra" in c for c in clashes(one, two)))
     for item in bad:
         print("  " + item)
     print("PACKET PARITY FAILED" if bad else "PACKET PARITY OK")
@@ -59,6 +74,10 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     if a[:1] == ["--selftest"]:
         sys.exit(selftest())
+    if len(a) == 3 and a[0] == "clash":                      # two parallel sessions' packets: where they disagree
+        found = clashes(open(a[1], encoding="utf-8").read(), open(a[2], encoding="utf-8").read())
+        print("\n".join(found) or "no clash")
+        sys.exit(1 if found else 0)
     if len(a) != 2 or a[0] not in ("make", "check"):
         sys.exit(__doc__)
     text = open(a[1], encoding="utf-8").read()
