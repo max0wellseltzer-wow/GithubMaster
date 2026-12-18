@@ -65,11 +65,18 @@ print("\n-- Hub 2: deck/handoff/fence.py, Chesterton's fence --")
 code, out = run("-S", "loadout/guards/guard/guard.fence/guard_fence.py", "--selftest")
 tf("guard.fence selftest", code == 0 and "guard.fence OK" in out, out.strip()[-60:])
 
+print("\n-- Hub 3: deck/lace/laws.py, the CLAUDE.md finish rule held by code --")
+code, out = run("-S", "loadout/checks/claims/claims.laws/claims_laws.py", "--selftest")
+tf("claims.laws selftest", code == 0 and "claims.laws OK" in out, out.strip()[-60:])
+code, out = run("-S", "loadout/checks/claims/claims.laws/claims_laws.py", "--list", ".")
+tf("GHM's own 'Done when' rule is read", "`python -B workshop/bench/verifyGHM.py` must print `VERIFY OK`" in out,
+   out.strip()[-80:])
+
 print("\n-- The map regenerates to the committed page --")
 before = (HERE / "MAP.md").read_text(encoding="utf-8")
 code, out = run(str(HERE / "graft_map.py"))
 tf("graft_map.py rewrites MAP.md unchanged", code == 0 and (HERE / "MAP.md").read_text(encoding="utf-8") == before)
-tf("top unbuilt hub is deck/lace/laws.py", out.split("\n")[0].endswith("deck/lace/laws.py"), out.split("\n")[0])
+tf("top unbuilt hub is deck/commands/sham.py", out.split("\n")[0].endswith("deck/commands/sham.py"), out.split("\n")[0])
 
 print("=" * 70 + ("\nALL PASSED" if fails == 0 else f"\n{fails} FAILED") + "\n" + "=" * 70)
 sys.exit(1 if fails else 0)

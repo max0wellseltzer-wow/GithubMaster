@@ -44,6 +44,11 @@ Proof: `python -B verify_graft.py` (ALL PASSED, 2026-12-18; Deck and brain besid
   - sure-quality: cost and RIGHT are NOISE; only turns splits.
   - lean-deep: RIGHT better (0.99 vs 0.78); cost and turns are NOISE.
   - The floor here is the control's own repeats; usage.txt has no null-twin arm (Deck calls this the weaker floor).
-- **Next by priority** (MAP.md): deck/lace/laws.py (prose rules compiled to checks; load 4, unprimed 3), then
-  sham.py, facts.py and spine.py. These three are VERDICT nodes: extend mutation-plants, memory-decay and
-  state-packet rather than build anew.
+- **Hub 3, deck/lace/laws.py** (load 4, unprimed 3): built as `loadout/checks/claims/claims.laws`. Deck's own
+  `deck lace laws` found no rule in GHM's CLAUDE.md, because it does not know the "Done when `CMD` prints `X`"
+  phrasing. config/checks.txt has no verifyGHM either, so GHM's done-rule was only told. claims.laws is a Stop
+  hook that reads both phrasings. When the session edited files and no run of the rule's script after the last
+  edit printed X, it sends the session back once. Unlike Deck's, it never runs the command, because verifyGHM
+  takes minutes.
+- **Next by priority** (MAP.md): sham.py, facts.py and spine.py. These three are VERDICT nodes: extend
+  mutation-plants, memory-decay and state-packet rather than build anew.

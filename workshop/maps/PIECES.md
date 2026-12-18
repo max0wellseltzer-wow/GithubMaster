@@ -21,6 +21,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `checks/claims/claims.confess` | claims.confess: asks a session once at its end which rule it broke or nearly broke, and logs the answer. | not benched yet: run the full bench |  |
 | `checks/claims/claims.files` | Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist. |  | orbit |
 | `checks/claims/claims.label` | claims.label: Card 102, bred from `claim-status-labels` x `ledger.grades` (graft). | not benched yet: run the full bench |  |
+| `checks/claims/claims.laws` | claims.laws: the finish rule a repo writes in its CLAUDE.md is held by code, not only told. | not benched yet: run the full bench |  |
 | `checks/claims/claims.lineage` | claims.lineage: List ledger rows whose cited file is newer than the row. | not benched yet: run the full bench |  |
 | `checks/claims/claims.never` | claims.never: Card 108, bred from `limits-claim-vs-test-evidence` x `claims.tests` (mediant). | not benched yet: run the full bench |  |
 | `checks/claims/claims.numbers` | Install the number-claim check (claims_numbers.py): a figure in the last reply that no output ever showed is sent back once. | not benched yet: run the full bench | systems |
