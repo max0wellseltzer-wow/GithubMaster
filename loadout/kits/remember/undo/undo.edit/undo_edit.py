@@ -17,7 +17,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 STATE, KEEP, BIG = "undo-edit.json", 50, 2 * 1024 * 1024
@@ -28,7 +30,7 @@ def keep(top, path: Path, sid: str) -> None:
         return
     data = kit.load(top, STATE)
     n = data.get("next", 1)
-    store = kit.home(top) / "undo-edit"
+    store = kit.own_home(top) / "undo-edit"       # never through a `.claude` that is a link (no git): OSError, no copy
     store.mkdir(parents=True, exist_ok=True)
     (store / f"{n}.bin").write_bytes(path.read_bytes())
     items = data.get("items", []) + [{"n": n, "time": time.strftime("%Y-%m-%d %H:%M:%S"), "path": str(path), "session": sid}]

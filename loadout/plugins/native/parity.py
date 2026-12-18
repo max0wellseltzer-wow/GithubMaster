@@ -863,6 +863,8 @@ def main() -> int:
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")
     print("\n".join(["", "MISMATCHES:", *bad]) if bad else "PARITY OK")
+    if "--exe" not in sys.argv:                              # the program built here goes with the run: a selftest leaves nothing
+        shutil.rmtree(exe.parent, ignore_errors=True)
     return 1 if bad else 0
 
 
