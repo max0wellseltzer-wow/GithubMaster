@@ -341,7 +341,9 @@ def ablate(repo: Path, timeout: float = 120) -> list:
     rows = []
     with tempfile.TemporaryDirectory(prefix="startpack-ablate-") as tmp:
         clone = Path(tmp) / "c"
-        if subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True).returncode:
+        cloned = subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True, text=True)
+        if cloned.returncode:
+            print("startpack ablate: git clone failed: " + (cloned.stderr or "").strip(), file=sys.stderr)
             return rows
         if (Path(repo) / LIST).is_file():
             (clone / ".claude").mkdir(exist_ok=True)
