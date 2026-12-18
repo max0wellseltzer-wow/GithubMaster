@@ -151,7 +151,6 @@
       "TaskGet",
       "TaskList",
       "TaskUpdate",
-      
       "Edit(config/memory-types.txt)",
       "Write(config/memory-types.txt)",
       "mcp__claude-code-remote__create_trigger",
@@ -318,7 +317,8 @@
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
             "timeout": 1800
-          },          {
+          },
+          {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/bin/ship.py\" --stop",
             "timeout": 40
@@ -347,126 +347,6 @@
             "timeout": 1800
           }
         ]
-      }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\" --start",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/fractal/fractal.base/fractal.py\" hook",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "matcher": "compact",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py\" --after",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py\" --start",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/acupuncturistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/coronerGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/somnologistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py\" --start",
-            "timeout": 1800
-          }
-        ]
       },
       {
         "hooks": [
@@ -481,16 +361,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --start",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loom_deck.py\" --hook",
             "timeout": 1800
           }
         ]
@@ -650,7 +521,7 @@
         ]
       }
     ],
-        "SessionEnd": [
+    "SessionEnd": [
       {
         "hooks": [
           {
@@ -661,6 +532,17 @@
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",
+            "timeout": 1800
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py\" --hook",
             "timeout": 1800
           }
         ]

@@ -1,8 +1,6 @@
-# The daily loop's buttons (IDEAS.md #72), in ghm chains.txt format. Put them on this PC with one line each:
-#   ghm compile "Start the day: read the deck brief, then check health, then what did I spend" --save
-#   ghm compile "End the day: show the deck board, then what did I spend" --save
-#   ghm compile "Rent day: list unheard pieces, then pick the stacks that fit, then full checkup" --save   (monthly, #73)
-# or copy the blocks below into ~/.githubmaster/chains.txt. day-start changes nothing, so it may be a trigger:
+# The daily loop's buttons (IDEAS.md #72, #73). Since 2026-12-18 they ship as starters in loadout/chainGHM.py
+# (day-start, day-end, rent-day), so every PC has them: `ghm chain run day-start <workspace>`. This file stays as
+# their text. day-start changes nothing, so it may be a trigger (one line per PC; triggers live in ~/.githubmaster):
 #   ghm chain on day-start <workspace>        (runs at every fresh session start there)
 # Between them: work, then `deck handoff "Done: ... Left: ... Watch: ..."` (or loom_deck.py handoff --go).
 
