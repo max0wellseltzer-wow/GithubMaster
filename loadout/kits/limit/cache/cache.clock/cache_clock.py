@@ -43,7 +43,7 @@ def hooks(top: Path) -> list[str]:
             data = json.loads((Path(top) / ".claude" / name).read_text(encoding="utf-8-sig"))
         except (OSError, ValueError):
             continue
-        for group in (data.get("hooks") or {}).get("SessionStart", []):
+        for group in kit.wired(top, data).get("SessionStart", []):
             found += [h["command"] for h in group.get("hooks", []) if h.get("type", "command") == "command" and h.get("command")]
     return found
 

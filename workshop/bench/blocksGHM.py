@@ -72,7 +72,7 @@ def port_name(text: str) -> str:
     text = text.replace("\\", "/")
     while text.startswith("./"):
         text = text[2:]
-    return text if text.startswith((".claude/", "config/")) else text.rsplit("/", 1)[-1]
+    return text if text.startswith("config/") else text.rsplit("/", 1)[-1]     # .claude/x.json and x.json: one port
 
 
 def constants(tree: ast.AST, fixture: frozenset = frozenset()) -> dict:
@@ -93,10 +93,16 @@ def constants(tree: ast.AST, fixture: frozenset = frozenset()) -> dict:
                 continue
             if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                if len(targets) == 1 and isinstance(targets[0], ast.Name) and targets[0].id not in out:
-                    found = port_in(node.value)
-                    if found:
-                        out[targets[0].id] = found
+                pairs = [(targets[0], node.value)] if len(targets) == 1 else []
+                if pairs and isinstance(targets[0], ast.Tuple) and isinstance(node.value, ast.Tuple):
+                    pairs = list(zip(targets[0].elts, node.value.elts))     # A, B = OUT / "a.json", OUT / "b.lock"
+                for target, value in pairs:
+                    if isinstance(target, ast.Name) and target.id not in out:
+                        found = port_in(value)
+                        if found and "/" not in found and re.search(r"['\"]config['\"]\s*\)?\s*/", ast.unparse(value)):
+                            found = "config/" + found                       # Path("config") / "night.txt"
+                        if found:
+                            out[target.id] = found
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name not in out:
                 for ret in ast.walk(node):
                     if isinstance(ret, ast.Return) and ret.value is not None and port_in(ret.value):
@@ -116,8 +122,8 @@ def declared(tree: ast.AST) -> dict:
     return {"gives": set(), "needs": set()}
 
 
-def ports(text: str) -> dict:
-    """The gives and needs of one piece's source."""
+def ports(text: str, installer: bool = False) -> dict:
+    """The gives and needs of one piece's source. In an install.py only install() counts: the rest proves it."""
     try:
         tree = ast.parse(text)
     except SyntaxError:
@@ -126,7 +132,8 @@ def ports(text: str) -> dict:
     lines = text.splitlines()
     fixture = set()                                     # names a selftest makes up are not ports
     for fn in ast.walk(tree):
-        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and re.match(r"_?(selftest|test|check_self|demo)", fn.name):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (re.match(r"_?(selftest|test|check_self|demo)", fn.name)
+                                                                   or installer and fn.name != "install"):
             fixture |= {id(sub) for sub in ast.walk(fn)}
     named = constants(tree, frozenset(fixture))
     for node in ast.walk(tree):
@@ -152,7 +159,7 @@ def ports(text: str) -> dict:
 def network(root: Path = ROOT) -> dict:
     by_piece = {}
     for rel, path in pieces(root):
-        got = ports(path.read_text(encoding="utf-8", errors="replace"))
+        got = ports(path.read_text(encoding="utf-8", errors="replace"), path.name == "install.py")
         if got["gives"] or got["needs"]:
             by_piece[rel] = got
     givers, needers = defaultdict(set), defaultdict(set)
@@ -188,9 +195,21 @@ def across(net: dict) -> list:
     return sorted({(block_of(g), p, block_of(n)) for g, p, n in net["wires"] if block_of(g) != block_of(n)})
 
 
+# Ports a person writes (the owner's lists, notes and keys) or another program does: no piece is meant to give them.
+BY_HAND = re.compile(r"^config/|(^|/)(CLAUDE\.local\.md|HANDOFF\.md|MEMORY\.md|kept-local\.txt|rates\.json|index\.md|"
+                     r"feedback\.md|\.lsp\.json|\.claude\.json)$")
+
+
+def person_fills(port: str, readers) -> bool:
+    """A port a person or another program fills, or one only the bench's own cases make up."""
+    return bool(BY_HAND.search(port)) or all(r.startswith("workshop/") for r in readers)
+
+
 def loose(net: dict) -> tuple[list, list]:
-    starved = sorted((p, sorted(net["needers"][p])) for p in net["needers"] if p not in net["givers"])
-    unread = sorted((p, sorted(net["givers"][p])) for p in net["givers"] if p not in net["needers"])
+    starved = sorted((p, sorted(net["needers"][p])) for p in net["needers"]
+                     if p not in net["givers"] and not person_fills(p, net["needers"][p]))
+    unread = sorted((p, sorted(net["givers"][p])) for p in net["givers"] if p not in net["needers"]
+                    and not all(g.startswith(("workshop/", "(repo file)")) for g in net["givers"][p]))
     return starved, unread
 
 
@@ -269,8 +288,10 @@ def main(argv: list[str]) -> int:
                 print(f"{g}  --{p}-->  {n}")
     elif verb == "loose":
         starved, unread = loose(net)
+        hand = sorted(p for p in net["needers"] if p not in net["givers"] and person_fills(p, net["needers"][p]))
+        print(f"filled by a person or another program, or bench cases ({len(hand)}): {', '.join(hand)}")
         for title, rows in ((f"needed, nothing gives ({len(starved)}):", starved),
-                            (f"given, nothing reads ({len(unread)}; some are for people):", unread)):
+                            (f"pieces' outputs nothing reads ({len(unread)}; a report for people, or a feature half built):", unread)):
             print(title)
             for p, who in rows:
                 print(f"  {p:36} {', '.join(who[:3])}{' ...' if len(who) > 3 else ''}")
