@@ -233,3 +233,30 @@ a fresh git repo per run, 17 hidden checks. 4 arms x 3 rounds, interleaved. Code
 Read: a resumed burst is a new process that reads the whole history again; that costs more than the rhythm saves.
 The rhythm itself helps (C under B and D). Changing the tools between bursts did not lose the cache (C under D).
 Caveat: later runs read cache earlier runs wrote (same start), so round 1 is dearer for every arm.
+
+## Results, bench 2 (2026-12-18): fresh bursts, then the burst reimagined as one call
+
+Fresh bursts (each a new session; state only in plan.md and files), same task, 3 rounds:
+
+| Arm | What | Score | Mean $ |
+|---|---|---|---|
+| A2 | plain job, one live session | 17/17 x3 | 0.0030 |
+| E | fresh bursts with the rhythm (high plan, then low) | 17/17 x3 | 0.0037 (+24%) |
+| F | fresh bursts, default settings | 17/17 x3 | 0.0038 (+27%) |
+
+Reimagined: the cost is model calls x context re-read per call, not effort or thinking. So a burst became ONE call
+with NO tools: the shell packs the files in, Claude answers with whole files, the shell writes them and runs the
+check, and repairs only on failure (`bench/oneshot.py`, then `leanp.py --oneshot`).
+
+| Arm | What | Score | Mean $ |
+|---|---|---|---|
+| G | one call, cache written | 17/17 x1 | 0.0035 |
+| G | one call, caching off | 17/17 x3 | 0.0025 (-15%) |
+| H | one call, caching off, output diet in the task | 17/17 x3 | 0.0015 (-48%) |
+| I | one call, code only, no test | 17/17 x3 | 0.0015 (no cheaper than H) |
+| L | shipped `leanp.py --oneshot` (diet in its system prompt) | 17/17 x6 | 0.0022 (-24%) |
+
+Found on the way (memory/facts, 2026-12-18): thinking is 70-85% of output tokens and NO setting turns it off on
+headless haiku (CLAUDE_CODE_DISABLE_THINKING, MAX_THINKING_TOKENS=0, --effort low, alwaysThinkingEnabled=false, a
+"do not deliberate" instruction: all within noise). A lone call with no TTL set writes a 1-hour cache it never reads.
+Scripts: `bench/`.
