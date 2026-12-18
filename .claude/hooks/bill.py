@@ -367,6 +367,27 @@ def receipt_row(transcript: Path, top: Path, session: str) -> str:
     return ",".join(str(f).replace(",", " ").replace("\n", " ") for f in fields)
 
 
+def other_work(top: Path, out: Path) -> bool:
+    """True when the workspace has uncommitted changes besides `out`, or is no git repo (nothing to keep clean).
+    The row is rebuilt from the whole transcript at every Stop, so a skipped write loses nothing: it rides along
+    with the next work that is committed. A session that changes nothing writes no row (2026-12-18: a row
+    rewritten every turn left the tree dirty after every reply)."""
+    import subprocess
+    try:
+        env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("GIT_")}   # a git hook's GIT_DIR names another repo
+        done = subprocess.run(["git", "-C", str(top), "status", "--porcelain", "-uall"], capture_output=True, text=True, timeout=20, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    root = subprocess.run(["git", "-C", str(top), "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=20, env=env)
+    if done.returncode != 0 or root.returncode != 0 or not root.stdout.strip():
+        return True
+    try:
+        mine = out.relative_to(Path(root.stdout.strip()).resolve()).as_posix()   # porcelain paths are from the root
+    except ValueError:
+        return True
+    return any(line[3:].strip('"') != mine for line in done.stdout.splitlines() if line.strip())
+
+
 def receipt_hook(event_text: str, to: str) -> int:
     """Stop hook (`--receipt FILE`): write this session's row into FILE (relative to the workspace), or rewrite the
     row it wrote at an earlier Stop (same session column), so a session is one line however many turns it has.
@@ -377,7 +398,7 @@ def receipt_hook(event_text: str, to: str) -> int:
         top = Path(event.get("cwd") or ".").resolve()
         out = (top / to).resolve()
         transcript = Path(event["transcript_path"])
-        if top not in out.parents or not transcript.is_file():
+        if top not in out.parents or not transcript.is_file() or not other_work(top, out):
             return 0
         row = receipt_row(transcript, top, str(event.get("session_id") or ""))
         lines = out.read_text(encoding="utf-8").splitlines() if out.is_file() else []
@@ -472,6 +493,22 @@ def selftest() -> int:
             codes = (receipt_hook("not json", "x.csv"), receipt_hook(event("s3", Path(tmp) / "none.jsonl"), "x.csv"),
                      receipt_hook(event("s4", grown), "../out.csv"))
         bad += [f"--receipt did not fail open: {codes}"] * (codes != (0, 0, 0) or (Path(tmp) / "out.csv").exists())
+        # in a git repo the row is written only when other work is uncommitted, so it never alone leaves the tree dirty
+        import subprocess
+        clean_env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("GIT_")}
+        git = lambda *a: subprocess.run(["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null", *a],
+                                        capture_output=True, env=clean_env)
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-qm", "base")
+        before = out.read_text(encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            receipt_hook(event("sess-three", grown), "bench/sessions.csv")
+        bad += ["a clean tree was made dirty by the receipt alone"] * (out.read_text(encoding="utf-8") != before)
+        (top / "work.txt").write_text("edit", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()):
+            receipt_hook(event("sess-three", grown), "bench/sessions.csv")
+        bad += ["with other work uncommitted the row was not written"] * ("sess-thr" not in out.read_text(encoding="utf-8"))
     for model, has in (("claude-opus-5-5-20261001", True), ("claude-opus-5-5[1m]", True), ("claude-opus-5-6", False),
                        ("claude-opus-5-5 fast", False)):
         bad += [f"{model} {'has no' if has else 'has a'} price"] * ((price_of(prices, model) is not None) != has)

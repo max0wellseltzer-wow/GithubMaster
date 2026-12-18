@@ -181,3 +181,5 @@ loadout/kits/guide/guide/guide.brace/braces/resume-long.brace -> (deleted)
 # 2026-12-18, Max ("delete any rule you find that might improve the whole of the operation"): the RULES.md ritual, never re-read in session 276c7ae1
 .claude/braces/rules-ledger.brace -> (deleted)
 loadout/kits/guide/guide/guide.brace/braces/rules-ledger.brace -> (deleted)
+# 2026-12-18, Max ("yes and yes"): spend.receipt folded into budget.bill (bill.py --receipt); its installed hook copy is dead
+.claude/hooks/spend_receipt.py -> (deleted)
