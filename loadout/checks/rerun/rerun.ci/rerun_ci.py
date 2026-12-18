@@ -4,8 +4,8 @@
     gh run view <run id> --log-failed > ci.log && python -B rerun_ci.py ci.log     (the log is fetched by you)
     python -B rerun_ci.py --selftest
 
-Idea #49 (2026-12-18): CI red on a PR, and the first move was a fix; rerun.pair already tells a flaky local failure
-from a real one by one repeat (its rerun_one). This takes the failures from a CI log instead of pytest's cache:
+Idea #49 (2026-12-18): CI red on a PR, and the first move was a fix; tests.flaky already tells a flaky local failure
+from a real one by one repeat. This takes the failures from a CI log instead of pytest's cache:
 pytest lines (`FAILED a/b.py::test_x - ...`, `a/b.py::test_x FAILED`) and unittest lines (`FAIL: test_x
 (pkg.mod.Case.test_x)`, `ERROR: ...`); GitHub's timestamp prefix is stripped. Each is rerun once in --repo (default:
 here): pass = FLAKY, fail again = REAL. A test that is not here (another branch) is MISSING. Offline: it reads a file
