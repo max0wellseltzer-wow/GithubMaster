@@ -17,6 +17,13 @@
 #include <unordered_map>
 #include <sys/stat.h>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 using kit::Json;
 
 namespace {
@@ -554,6 +561,36 @@ std::vector<std::string> fd_unified(const std::vector<std::string>& a, const std
     return out;
 }
 
+std::string fd_realpath(const std::string& named) {                              // os.path.realpath
+    fs::path full = kit::resolve(fs::path(named));
+#ifdef _WIN32
+    // The library's canonical path follows no link on Windows. As Python does: ask Windows for the final path of the
+    // longest part that exists, and put the rest back after it.
+    fs::path tail;
+    for (fs::path head = full;;) {
+        HANDLE h = CreateFileW(head.c_str(), 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                               OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+        if (h != INVALID_HANDLE_VALUE) {
+            std::wstring got(32768, L'\0');
+            DWORD n = GetFinalPathNameByHandleW(h, &got[0], DWORD(got.size()), VOLUME_NAME_DOS);
+            CloseHandle(h);
+            if (n > 0 && n < got.size()) {
+                got.resize(n);
+                if (got.compare(0, 8, L"\\\\?\\UNC\\") == 0) got = L"\\\\" + got.substr(8);
+                else if (got.compare(0, 4, L"\\\\?\\") == 0) got = got.substr(4);
+                fs::path real(got);
+                return (tail.empty() ? real : real / tail).string();
+            }
+        }
+        fs::path up = head.parent_path();
+        if (up.empty() || up == head) break;
+        tail = tail.empty() ? head.filename() : head.filename() / tail;
+        head = up;
+    }
+#endif
+    return full.string();
+}
+
 GHM_HOOK(read_once) {
     const Json& event = ev["hook_event_name"];
     fs::path ledger = kit::temp_dir() / "ghm-read-once" / fd_session(ev);
@@ -575,7 +612,7 @@ GHM_HOOK(read_once) {
     key_list.arr.push_back(fd_or(ev["agent_id"]));
     std::string named = fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"]);
     if (kit::unencodable(named)) throw 0;                                    // os.path.realpath raises: no answer
-    key_list.arr.push_back(fd_normcase(kit::resolve(fs::path(named)).string()));   // realpath: one key per file
+    key_list.arr.push_back(fd_normcase(fd_realpath(named)));   // realpath: one key per file
     key_list.arr.push_back(ask["offset"]);
     key_list.arr.push_back(ask["limit"]);
     std::string key = fd_dumps(key_list);
