@@ -18,6 +18,7 @@ The tool that makes the files: `../makeGHM.py`; the one that only looks: `../loo
 | race many presets at once | `contest.md` |
 | build dozens of candidates without building on unproven ones | `waves-of-cards.md` |
 | leave a handoff that survives the session | `handoff-note.md` |
+| repair GHM when it tangles, forgets or leaks tokens | `repair-ghm.md` |
 | keep a source's ideas without carrying the source | `distill-source.md` |
 | make a way of working repeatable on any PC | `one-place-settings.md` |
 | make a variant of a preset and know what the one change does | `vary-a-preset.md` |

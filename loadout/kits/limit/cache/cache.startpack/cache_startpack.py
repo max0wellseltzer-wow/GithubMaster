@@ -135,10 +135,10 @@ def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
             out, err = proc.communicate(given, timeout=timeout)
             code = proc.returncode
         except subprocess.TimeoutExpired:        # kill the whole group: a shell's child would hold the pipes open
-            try:                                 # Windows: proc.kill() ends cmd.exe only; its child kept the pipes
-                os.killpg(proc.pid, 9) if os.name != "nt" else subprocess.run(   # (CI waited 5 s past a 2 s cap)
-                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=60)
-            except (OSError, subprocess.SubprocessError):
+            try:                                 # Windows: kill() ends cmd.exe only; /T takes its children too
+                os.killpg(proc.pid, 9) if os.name != "nt" else subprocess.run(
+                    ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+            except OSError:
                 proc.kill()
             proc.communicate()
             code, out, err = -1, "", ""
@@ -342,12 +342,10 @@ def ablate(repo: Path, timeout: float = 120) -> list:
     rows = []
     with tempfile.TemporaryDirectory(prefix="startpack-ablate-") as tmp:
         clone = Path(tmp) / "c"
-        quiet = Path(tmp) / "no-hooks"     # a throwaway clone runs no git hook of the machine (core.hooksPath): on
-        quiet.mkdir()                     # Windows CI a broken post-checkout there failed every clone (2026-12-18)
-        made = subprocess.run(["git", "-c", f"core.hooksPath={quiet.as_posix()}", "clone", "-q", "--local", str(repo),
-                               str(clone)], capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if made.returncode:            # said, not swallowed: an empty answer hid why it failed
-            print(f"ablate: git clone failed ({made.returncode}): {made.stderr.strip()[:300]}", file=sys.stderr)
+        cloned = subprocess.run(["git", "clone", "-q", "--local", str(repo), str(clone)], capture_output=True,
+                                text=True, errors="replace")
+        if cloned.returncode:
+            print(f"ablate: git clone failed: {cloned.stderr.strip()[-300:]}", file=sys.stderr)
             return rows
         if (Path(repo) / LIST).is_file():
             (clone / ".claude").mkdir(exist_ok=True)
