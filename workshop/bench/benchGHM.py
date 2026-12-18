@@ -441,12 +441,29 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
-def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+def retired(piece: str) -> set:
+    """The hook scripts a piece unhooks on purpose (settings_merge.unhook in its install.py) that its own family ships:
+    a variant taking over its base's hook (graphify.base+map runs graph_fresh's check from graph_map, 2026-12-16).
+    Another family's hook stays a drop."""
+    setup = G / piece / "install.py"
+    if piece in STARTS or not setup.is_file():
+        return set()
+    family = (G / piece).parent
+    return {name for name in re.findall(r"unhook\(\s*\w+\s*,\s*[\"']([^\"']+)[\"']", setup.read_text(encoding="utf-8"))
+            if any(family.glob(f"*/{name}"))}
+
+
+def carried(repo: Path, lost: set, piece: str = "") -> set:
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json (moved there, run from there) and
+    less hooks the piece retired on purpose from its own family (retired)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
+    gone = retired(piece) if piece else set()
+    def hooks(e):
+        return json.loads(e.split(":", 2)[2]).get("hooks", []) if e.startswith("hook:") else []
     return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+        json.dumps(h.get("command", "")) in kept for h in hooks(e)))
+        and not (gone and hooks(e) and all(any(n in h.get("command", "") for n in gone) for h in hooks(e)))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -463,7 +480,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            if carried(repo, before_entries - entries(repo)):
+            if carried(repo, before_entries - entries(repo), piece):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -764,6 +781,27 @@ def touched(path: Path, changed: set) -> bool:
     return rel in changed or (piece and any(c.startswith(folder) for c in changed))
 
 
+def retired_selftest() -> bool:
+    """A variant's deliberate unhook of its own family's hook is no drop (graphify.base+map takes graph_fresh's start
+    hook); one that names another family's hook still is (sweep.project's stop_check.py)."""
+    graph = json.dumps({"hooks": [{"command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"',
+                                   "type": "command"}]})
+    lost = {"hook:SessionStart:" + graph}
+    with tempfile.TemporaryDirectory() as tmp:
+        ok = (retired("kits/find/graphify/graphify.base+map") == {"graph_fresh.py"}
+              and not carried(Path(tmp), lost, "kits/find/graphify/graphify.base+map")
+              and carried(Path(tmp), lost, "checks/sweep/sweep.project") == lost
+              and carried(Path(tmp), lost) == lost
+              and retired("checks/sweep/sweep.project") == set())
+    old = "| **stack deck** | d | ✓ | 5 |\n| **stack x** | x | ✓ | 1 |"
+    new = ["| **stack deck** | d | ✗ needs-deck at budget.deck | |", "| **stack x** | x | ✗ drops at y | |", "| **stack n** | n | ✗ needs-z at n | |"]
+    ok = ok and kept_proven(new, old) == ["| **stack deck** | d | ✓ | 5 |", new[1], new[2]]
+    if not ok:
+        print("  retired: a same-family unhook was a drop, or another family's was excused; or kept_proven kept a real "
+              "failure, or dropped a proven row a missing program could not re-prove")
+    return ok
+
+
 def touched_selftest() -> bool:
     """--changed reaches a piece's other files, presetGHM from a preset, and nothing from an unrelated file."""
     layers = G / "kits/guide/start/start.layers"
@@ -913,7 +951,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
-              ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
+              ("bench --power", power_selftest), ("a variant retiring its family's hook is no drop", retired_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
@@ -4167,6 +4205,15 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def kept_proven(lines: list[str], old: str) -> list[str]:
+    """A stack row that could not be proven here because a program it needs is missing on this machine (`✗ needs-deck`)
+    keeps its last proven row: the bench cannot speak for a machine it is not on. Twice a regeneration where Deck was
+    absent turned stack deck red for everyone (2026-12-13, 2026-12-18). A real failure (drops, overwrites, ...) is written."""
+    proven = {line.split(" |", 1)[0]: line for line in old.split("\n") if line.startswith("| **") and "| ✓ |" in line}
+    return [proven.get(line.split(" |", 1)[0], line) if line.startswith("| **") and "| ✗ needs-" in line else line
+            for line in lines]
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4368,7 +4415,8 @@ def prove_only(wanted: list) -> int:
         print(f"stack {name:14} {verdict}" + (f" at {short(at)}" if at else ""), flush=True)
     lines = OUT.read_text(encoding="utf-8").split("\n")
     for name in names:
-        row = next(line for line in render_stacks({name: results[name]}) if line.startswith(f"| **{name}** |"))
+        row = next(line for line in kept_proven(render_stacks({name: results[name]}), "\n".join(lines))
+                   if line.startswith(f"| **{name}** |"))
         at = next((i for i, line in enumerate(lines) if line.startswith(f"| **{name}** |")), None)
         if at is not None:
             lines[at] = row
@@ -4582,7 +4630,7 @@ def prove_all(a) -> int:
         wrong = [(k, v, cells.get(k)) for k, v in EXPECT.items() if cells.get(k) != v]
         write_map(names, cells)
     text = ["# What stacks on what", "", "Generated by `workshop/bench/benchGHM.py`. Never edited by hand: run it again instead.", "",
-            *render_stacks(results), "",
+            *kept_proven(render_stacks(results), OUT.read_text(encoding="utf-8") if OUT.is_file() else ""), "",
             *packed("Selftests:", [f"`{path}` {'✓' if ok else '✗'}" for path, ok in tests]), "",
             f"Hostile input: every hook of a max workspace run {runs} times on input no hook should meet, then on "
             "a workspace with its config files gone, its graph broken and its git folder gone. "
