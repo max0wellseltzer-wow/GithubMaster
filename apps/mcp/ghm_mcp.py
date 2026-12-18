@@ -58,6 +58,7 @@ DOOR = {  # read-only commands reached through ghm_tool
     "uninstall_show": ["uninstall", "{ws}"], "sync": ["@ghm_sync.py"],
     "commands": ["api", "commands"], "help": ["help"], "fix_plan": ["fix", "{ws}", "--plan"], "go_plan": ["go", "{ws}", "--plan"],
     "fit": ["fit", "{ws}"], "clinic_names": ["clinic", "--names"],
+    "tune": ["tune", "{ws}", "--json"], "agents": ["agents", "{ws}"],
 }
 GATEWAY = ("Every other read-only ghm command. No name: lists them. name=<command>, args={ws?, name?}.",
            {"name": (S, "command, e.g. stacks, contract, clinic, chain_show", False),

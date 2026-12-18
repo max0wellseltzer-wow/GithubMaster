@@ -17,6 +17,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
     ghm context [show [<repo>]|adopt|on|quiet|off|cap|budget|move|lever|rent|release ...]   every hook a slot with a switch:
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
+    ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch; changes nothing
+    ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
@@ -1110,6 +1112,67 @@ def go(argv: list) -> int:
     return code
 
 
+BOARD_TOOL = "kits/limit/switchboard/switchboard.base/switchboard.py"
+
+
+def tuned(rent: dict, shown: dict, top: int = 5) -> list:
+    """What the newest session paid for its hooks, joined to the switches that change it: one row per hook event,
+    dearest first: {event, tokens, rent, slots: [{id, mode, cap, kept, ms}]}. `ghm context rent` says what an event
+    cost and `ghm context show` what each slot printed; a person had to hold one against the other."""
+    slots, last = (shown.get("board") or {}).get("slots", []), shown.get("last") or {}
+    rows = []
+    for source, cost in (rent.get("sources") or {}).items():
+        parts = source.split(":")
+        if not parts[0].startswith("hook") or len(parts) < 2:
+            continue
+        mine = [{"id": slot["id"], "mode": slot.get("mode", "on"), "cap": slot.get("cap", 0),
+                 "kept": (last.get(slot["id"]) or {}).get("kept"), "ms": (last.get(slot["id"]) or {}).get("ms")}
+                for slot in slots if slot.get("event") == parts[1]]
+        rows.append({"event": parts[1], "source": source, "tokens": cost.get("tokens", 0), "rent": cost.get("rent", 0),
+                     "slots": sorted(mine, key=lambda slot: -(slot["kept"] or 0))})
+    return sorted(rows, key=lambda row: -row["rent"])[:top]
+
+
+def tune(argv: list) -> int:
+    """`ghm tune [<ws>] [--json]`: where the newest session's context went to hooks, and the switch for each. It
+    changes nothing and judges nothing: no hook is called too dear here, because what a hook is worth is not in a
+    transcript. It ranks, and prints the commands a person would type to cap, quiet or switch off a slot."""
+    as_json = "--json" in argv
+    folders = [arg for arg in argv if not arg.startswith("-")]
+    repo = Path(folders[0]).resolve() if folders else here()
+    ask = lambda *words: subprocess.run([sys.executable, "-B", str(tool(BOARD_TOOL)), *words, "--json"], capture_output=True,  # noqa: E731
+                                        text=True, encoding="utf-8", errors="replace", cwd=str(repo), stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+    # this workspace's own newest transcript: `context rent` with no name takes the newest on the PC, any folder's
+    mine = sorted((path for folder in own_tools()[3].project_dirs(repo) for path in folder.glob("*.jsonl")), key=lambda path: path.stat().st_mtime)
+    try:
+        rent = json.loads(ask("rent", str(mine[-1])).stdout) if mine else {}
+    except ValueError:
+        rent = {}
+    try:
+        shown = json.loads(ask("show", str(repo)).stdout)
+    except ValueError:
+        shown = {}
+    rows = tuned(rent, shown)
+    if as_json:
+        print(json.dumps({"path": repo.as_posix(), "turns": rent.get("turns", 0), "switchboard": bool(shown.get("board")), "events": rows}))
+        return 0
+    if not rows:
+        print(f"{repo.as_posix()}: no session transcript with hook output to rank: run a session here first")
+        return 0
+    print(f"{repo.as_posix()}: the newest session, {rent.get('turns', 0)} turns. Hook output by rent (tokens x the turns that re-read them):")
+    for row in rows:
+        print(f"  {row['rent']:>9} rent  {row['tokens']:>6} tok  {row['source']}")
+        for slot in row["slots"][:4]:
+            kept = "not run yet" if slot["kept"] is None else f"{slot['kept']} tok kept last run"
+            print(f"      {slot['mode']:<6}{slot['id']}  ({kept})")
+    if shown.get("board"):
+        print("switches: ghm context cap <slot> <tokens> | ghm context quiet <slot> | ghm context off <slot> | ghm context budget <event> <tokens>")
+    else:
+        print("no switchboard here, so no switch yet: `ghm context adopt` gives every hook one (`ghm context release` undoes it)")
+    print("PROPOSAL only: nothing was changed. A guard that printed nothing may still have stopped a bad write.")
+    return 0
+
+
 def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
@@ -1155,11 +1218,11 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py",
-               "context": "kits/limit/switchboard/switchboard.base/switchboard.py"}
+               "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
-        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else
+        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse", "agents") else
                                              ["show"] if word == "context" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
@@ -1211,7 +1274,7 @@ def main(argv: list | None = None) -> int:
         if not program.is_file():
             raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
         return subprocess.run([sys.executable, "-B", str(program), *rest[1:]]).returncode
-    doors = {"init": init, "update": update, "uninstall": uninstall, "fix": fix, "go": go, "serve": serve, "shell-integration": shell_integration}
+    doors = {"init": init, "update": update, "uninstall": uninstall, "fix": fix, "go": go, "tune": tune, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
     raise SystemExit(f"REFUSED: {word!r} is not a ghm command. `ghm help` lists them.")
@@ -1382,6 +1445,13 @@ def selftest() -> int:
                 problems.append(f"ghm fix did not put a deleted hook file back: {fixed.getvalue()!r}")
             if again_code != 0 or "NOTHING TO FIX" not in again.getvalue():
                 problems.append(f"ghm fix on an alive workspace did not say NOTHING TO FIX: {again.getvalue()!r}")
+            rows = tuned({"sources": {"result:Bash": {"tokens": 900, "rent": 9000}, "hook_success:Stop": {"tokens": 5, "rent": 50},
+                                      "hook_success:PreToolUse:Bash": {"tokens": 40, "rent": 400}}},
+                         {"board": {"slots": [{"id": "PreToolUse:a", "event": "PreToolUse"}, {"id": "PreToolUse:b", "event": "PreToolUse", "mode": "quiet"},
+                                              {"id": "Stop:c", "event": "Stop"}]}, "last": {"PreToolUse:b": {"kept": 30, "ms": 4}}})
+            if [row["event"] for row in rows] != ["PreToolUse", "Stop"] or [slot["id"] for slot in rows[0]["slots"]] != ["PreToolUse:b", "PreToolUse:a"] \
+                    or rows[0]["slots"][1]["kept"] is not None:
+                problems.append(f"tune did not rank hook events by rent with their slots, dearest slot first, tools left out: {rows}")
             mine = repo / "notes.md"
             mine.write_text("the owner's own file\n", encoding="utf-8")
             files = lambda: sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)  # noqa: E731
