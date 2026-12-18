@@ -57,7 +57,7 @@ whole handoff. If you would rather keep going, ignore the block.
 one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 (both misses were grader wording:
 "Talisker tour" for "distillery", "Portree x3" for "3 nights").
 
-**Flows and modules across handoffs:** bench running; result added when it finishes.
+**Flows and modules across handoffs** (a 24-turn build run as `ghm flow build` with 2 stacked rooms, 3 runs, 8 handoffs): 24/24 items kept; the flow step and active modules were in all 8 packets, and each new chat resumed at the same step with the same rooms.
 
 "Cost" counts cached tokens at their discount, as Claude Code bills them; "tokens in" counts every token equally.
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
