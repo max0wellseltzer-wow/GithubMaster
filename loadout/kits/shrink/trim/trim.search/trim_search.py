@@ -13,6 +13,9 @@ that changed (a file edited between) is passed whole and becomes the new record.
 line is not shorter). Bash and PowerShell results replace stdout and keep stderr. Not seen, stated: Grep and Glob
 get `updatedToolOutput` as one string; the hooks page says it works for built-in tools but it has not been seen acting
 on them in a live session (trim.pointer says the same of PowerShell). Compaction and /clear forget at SessionStart.
+A Grep result of over 40 lines that is not a repeat keeps its first 20 lines and gives every later match as path:line
+only (the text of those matches is dropped; ask for it by name). Carries this path:line tail from index.lookup (folded
+2026-12-18); same cost, one hook run a tool call.
 State: .git/ghm-search.json, never tracked, per session id. Cost every session: one hook run a tool call. Measured:
 not measured; it dies if kept transcripts show fewer than one repeat in ten searches. Standard library only.
 """
@@ -30,6 +33,31 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 STATE, MIN, KEEP = "ghm-search.json", 160, 400
+TAIL_LIMIT, TAIL_FULL = 40, 20
+WHERE = re.compile(r"^([^:\s]+):(\d+)[:-]")
+
+
+def grep_text(resp) -> str:
+    if isinstance(resp, str):
+        return resp
+    if isinstance(resp, dict):
+        for key in ("stdout", "content", "text", "output"):
+            if isinstance(resp.get(key), str):
+                return resp[key]
+    return ""
+
+
+def tail_trim(ev: dict) -> dict | None:
+    """From index.lookup: a Grep result of over 40 lines keeps 20 lines, the rest as path:line."""
+    lines = grep_text(ev.get("tool_response")).splitlines()
+    if ev.get("tool_name") != "Grep" or len(lines) <= TAIL_LIMIT:
+        return None
+    rest = [f"{m.group(1)}:{m.group(2)}" if (m := WHERE.match(x)) else x for x in lines[TAIL_FULL:]]
+    body = "\n".join(lines[:TAIL_FULL] + [f"[search] {len(rest)} more matches as path:line:"] + rest)
+    resp = ev["tool_response"]
+    if isinstance(resp, dict) and isinstance(resp.get("stdout"), str):
+        return kit.replace(resp, body)
+    return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": body}}
 SEARCH = re.compile(r"^\s*(?:cd\s+\S+\s*&&\s*)?(?:git\s+grep|grep|egrep|fgrep|rg|ag|ack|fd|find|ls|Select-String|Get-ChildItem)\b")
 
 
@@ -50,6 +78,14 @@ def reply(ev: dict) -> dict | None:
         kit.save(top, STATE, {})
         return None
     key, result = asked(ev)
+    if key is not None and ev.get("tool_name") == "Grep":
+        tail = tail_trim(ev)
+        if tail is not None:
+            sha0, st = hashlib.sha256(result.encode("utf-8")).hexdigest(), kit.load(top, STATE)
+            if st.get("session") == ev.get("session_id") and st["seen"].get(key) == sha0:
+                tail = None
+    else:
+        tail = None
     if key is None or len(result.encode("utf-8")) < MIN:
         return None
     sha, state = hashlib.sha256(result.encode("utf-8")).hexdigest(), kit.load(top, STATE)
@@ -61,7 +97,7 @@ def reply(ev: dict) -> dict | None:
     state["seen"] = dict(list(state["seen"].items())[-KEEP:])
     kit.save(top, STATE, state)
     if not same:
-        return None
+        return tail
     line = "[search] same query, byte-identical result as above; it is unchanged. Change the query to see more."
     resp = ev["tool_response"]
     if isinstance(resp, dict) and isinstance(resp.get("stdout"), str):
@@ -88,6 +124,10 @@ def selftest() -> int:
     reply(grep("FIXME", names))
     got = reply(grep("FIXME", names))
     bad += ["repeat Grep not one line"] * (not got or "[search]" not in got["hookSpecificOutput"]["updatedToolOutput"])
+    many = [f"src/m{n}.py:{n}:match text {n}" for n in range(60)]
+    got = reply({**grep("TAILQ", names), "tool_response": {"stdout": "\n".join(many)}})
+    out = got["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if got else ""
+    bad += ["long Grep tail was not path:line"] * ("src/m59.py:59" not in out or "match text 59" in out or "match text 5\n" not in out + "\n")
     reply(sh("ls", "a\nb\n"))
     bad += ["a short result was collapsed"] * (reply(sh("ls", "a\nb\n")) is not None)
     bad += ["another session was collapsed"] * (reply(sh("grep -rn match src", big, "s2")) is not None)

@@ -1,7 +1,7 @@
 """rerun.ci: reads a CI failure log, reruns each failed test once here, and labels it REAL or FLAKY before anyone fixes it.
 
 Why: idea #49 (2026-12-18): a red CI run on a PR was met with a fix before anyone asked whether the failure repeats.
-rerun.pair answers that for a local pytest run at Stop; this answers it for a CI log (`gh run view <id>
+tests.flaky answers that for a local test run when it fails; this answers it for a CI log (`gh run view <id>
 --log-failed > ci.log`), offline, for pytest and unittest failures. What it adds: .claude/hooks/rerun_ci.py, run by
 hand: `python -B .claude/hooks/rerun_ci.py ci.log`. No hook, no setting.
 Cost every session: 0 at start, 0 per turn; one test run per failed test when it is run. Measured: not measured.

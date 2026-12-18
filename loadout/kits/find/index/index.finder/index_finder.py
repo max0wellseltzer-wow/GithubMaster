@@ -2,6 +2,7 @@
 
     SessionStart hook (startup, clear):  python -S -B .claude/hooks/index_finder.py --hook     one line saying the finder exists
     python .claude/hooks/index_finder.py <words>                                                the best 5 matches, one line each
+    python .claude/hooks/index_finder.py -n <N> <words>                                         the best N matches (default 5), one line each
     python index_finder.py --selftest
 
 Why: card 030, rests on S9 (150,000 tokens of tool and skill lists at start down to 2,000, the source's own number)
@@ -14,6 +15,8 @@ Prints "<kind> <name> - <what>" lines, nothing when no word matches. Cost every 
 process a lookup. Measured: not measured (the floor, the right one found for 18 of 20 tasks, is not run; it dies
 too if sessions stop looking and guess). Standard library; index.sections' index_sections.py, recall.pack's pack.py
 and hookkit.py sit beside it.
+Carries the "best N names for these words, one line each, nothing for blank words" front end from index.alias
+(folded 2026-12-18) as -n. Cost the same.
 """
 
 from __future__ import annotations
@@ -77,6 +80,15 @@ def reply(ev: dict) -> dict | None:
     return kit.context("SessionStart", "[finder] to find a tool, skill, piece or memory section: python -S -B .claude/hooks/index_finder.py <words>")
 
 
+def lines_for(top: Path, arg: list) -> list:
+    """The CLI answer: optional -n N, then the words; blank words give nothing."""
+    limit = 5
+    if arg[:1] == ["-n"] and len(arg) > 1 and arg[1].isdigit():
+        limit, arg = int(arg[1]), arg[2:]
+    words = " ".join(arg)
+    return find(top, words, limit) if words.strip() else []
+
+
 def selftest() -> int:
     top = kit.sandbox()
     skill = top / ".claude" / "skills" / "pdf-maker"
@@ -91,6 +103,8 @@ def selftest() -> int:
                         ("force push main refuse", "piece guard_push"), ("deploys staging production", "memory CLAUDE.md#Deploys")):
         got = find(top, words)
         bad += [f"'{words}' did not find {want}: {got[:1]}"] * (not got or not got[0].startswith(want))
+    bad += ["-n 1 did not give one line"] * (len(lines_for(top, ["-n", "1", "a", "file"])) != 1)
+    bad += ["blank words gave lines"] * bool(lines_for(top, ["-n", "3", " "]))
     bad += ["found something for nonsense"] * (find(top, "zebra xylophone") != [])
     ev = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(top)}
     bad += ["no line at start"] * (reply(ev) is None)
@@ -104,4 +118,4 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if arg[:1] == ["--hook"] or not arg:
         kit.run(reply)
-    print("\n".join(find(kit.root({}), " ".join(arg))))
+    print("\n".join(lines_for(kit.root({}), arg)))

@@ -1,6 +1,6 @@
 """After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again.
 
-    python <GithubMaster>/loadout/kits/find/recall/recall.ledger/install.py <repo> [--edits]
+    python <GithubMaster>/loadout/kits/find/recall/recall.ledger/install.py <repo> [--edits] [--claims]
     python install.py --selftest
 
 Copies read_ledger.py and kits/hookkit.py to .claude/hooks/ and adds it as a PostToolUse hook on Read, Bash, PowerShell, Edit, Write and
@@ -13,6 +13,7 @@ by code at Stop and PreCompact); delta: the reads, file by file with their range
 compact.base (what the summary must keep, and the uncommitted files); delta: what was read, not only what changed.
 Cost every session: nothing at a fresh start; one hook process after each read or edit; after a compaction at most
 40 lines; with --edits, only the files edited since the last compaction, at most 10 (read_ledger.py says why).
+--claims adds a UserPromptSubmit hook (one process a prompt) that shows the last failed claim matching the prompt (from receipts.recall, folded 2026-12-18).
 Stacks on anything. Safe to run again. Measured (ticket 26, a task compacting 5-9 times): COSTS, +35% median on lean-long; what it gives back fills
 the context, so the next compaction comes sooner. A stackable, in no preset.
 """
@@ -30,7 +31,7 @@ import settings_merge  # noqa: E402
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py"'
 
 
-def install(repo: Path, edits: bool = False) -> None:
+def install(repo: Path, edits: bool = False, claims: bool = False) -> None:
     """Installed again with the other mode, the SessionStart hook is swapped, not doubled."""
     repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "read_ledger.py"
@@ -47,9 +48,12 @@ def install(repo: Path, edits: bool = False) -> None:
         if groups:
             settings["hooks"]["SessionStart"] = [g for g in groups if g.get("hooks")]
             settings_merge.save(target, settings)
-    settings_merge.merge(repo, {
+    wanted = {
         "PostToolUse": [{"matcher": "Read|Bash|PowerShell|Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": HOOK}]}],
-        "SessionStart": [{"hooks": [{"type": "command", "command": start}]}]})
+        "SessionStart": [{"hooks": [{"type": "command", "command": start}]}]}
+    if claims:    # one hook run a prompt, silent unless a failed claim matches
+        wanted["UserPromptSubmit"] = [{"hooks": [{"type": "command", "command": HOOK + " --claims"}]}]
+    settings_merge.merge(repo, wanted)
 
 
 def selftest() -> int:
@@ -72,6 +76,10 @@ def selftest() -> int:
                             text=True).stdout
     bad += [f"the ledger is not kept out of git: {status!r}"] * (".claude/ledger" in status)
     bad += ["the installer wrote a .gitignore"] * (repo / ".gitignore").exists()
+    install(repo, claims=True)
+    asks = [h["command"] for g in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]["UserPromptSubmit"]
+            for h in g["hooks"]]
+    bad += [f"--claims left prompt hooks {asks}"] * (asks != [HOOK + " --claims"])
     install(repo, edits=True)
     starts = [h["command"] for g in json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
               for h in g["hooks"]]
@@ -88,5 +96,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(settings_merge.repo_arg(sys.argv[1:], __doc__), edits="--edits" in sys.argv[2:])
-    print("recall.ledger installed" + (" (--edits)" if "--edits" in sys.argv[2:] else ""))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__), edits="--edits" in sys.argv[2:], claims="--claims" in sys.argv[2:])
+    print("recall.ledger installed" + (" (--edits)" if "--edits" in sys.argv[2:] else "") + (" (--claims)" if "--claims" in sys.argv[2:] else ""))
