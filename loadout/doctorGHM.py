@@ -863,11 +863,13 @@ def selftest() -> int:
         home, os.environ["HOME"] = os.environ.get("HOME"), str(Path(tmp) / "home")   # the folder runs graphify.serve,
         (Path(tmp) / "home").mkdir(exist_ok=True)                           # not this file
         (Path(tmp) / "home" / ".claude.json").write_text(json.dumps(served), encoding="utf-8")
+        profile, os.environ["USERPROFILE"] = os.environ.get("USERPROFILE"), str(Path(tmp) / "home")   # Windows' home
         try:
             told_run = not any("graph_serve" in f for f in faults(repo))
             idle_taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
         finally:
             os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
+            os.environ.pop("USERPROFILE") if profile is None else os.environ.__setitem__("USERPROFILE", profile)
         cases += [("a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun", told_run),
                   ("and the idle copy is taken out: the server never runs the file", idle_taken)]
         inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports

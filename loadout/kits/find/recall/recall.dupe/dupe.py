@@ -40,7 +40,8 @@ SKIP = {".git", ".claude", "node_modules", "archive", ".venv"}
 
 
 def dupe_files(root: Path) -> list[Path]:
-    return sorted(p for p in root.rglob("*.md") if not SKIP & set(p.relative_to(root).parts))
+    return sorted((p for p in root.rglob("*.md") if not SKIP & set(p.relative_to(root).parts)),
+                  key=lambda p: p.as_posix())             # one order everywhere: Windows sorts paths without case
 
 
 def dupe_words(text: str) -> set[tuple[str, ...]]:

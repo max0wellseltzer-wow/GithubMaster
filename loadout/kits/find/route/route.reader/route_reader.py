@@ -52,8 +52,9 @@ def already_read(ev: dict) -> dict | None:
     state = kit.load(kit.root(ev), NAME)
     if state.get("sid") != str(ev.get("session_id") or ""):
         return None
-    seen = {str(Path(f).resolve()) for f in state.get("files", [])}
     cwd, named = Path(ev.get("cwd") or os.getcwd()).resolve(), []
+    seen = {str((cwd / f).resolve()) for f in state.get("files", [])}    # from the same folder as the brief's words
+                                                                         # (Windows: a path with no drive takes cwd's)
     for word in ask["prompt"].split():
         token = word.strip("`'\"(),:;[]")
         found = str((cwd / token).resolve()) if "/" in token or "." in token else ""
@@ -102,7 +103,8 @@ def selftest() -> int:
                            "tool_input": {"prompt": prompt, "description": "d"}}
     said = reply(task("Check /r/f0.py and /r/zzz.py."))
     text = said["hookSpecificOutput"]["updatedInput"]["prompt"] if said else ""
-    bad += ["an already-read file was not named in the brief"] * (NOTE not in text or "/r/f0.py" not in text.split(NOTE)[-1])
+    bad += ["an already-read file was not named in the brief"] * (NOTE not in text or str((top / "/r/f0.py").resolve())
+                                                                    not in text.split(NOTE)[-1])
     bad += ["a file not read was named"] * ("/r/zzz.py" in text.split(NOTE)[-1])
     bad += ["spoke about a brief naming no read file"] * (reply(task("Check /r/zzz.py.")) is not None)
     # Two prompt rewriters on one Task event: each is handed the ORIGINAL prompt and the host keeps one answer, so one
