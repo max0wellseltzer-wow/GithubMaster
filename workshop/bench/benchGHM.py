@@ -442,12 +442,21 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+FOLDED_INTO = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check the other one now runs (228985ab, task 9)
+
+
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks folded on purpose: into .claude/briefs.json by briefs.base (moved there, run
+    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    now = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
+
+    def moved(e: str) -> bool:
+        commands = [h.get("command", "") for h in json.loads(e.split(":", 2)[2]).get("hooks", [])]
+        return (kept and all(json.dumps(c) in kept for c in commands)) or all(
+            any(old in c and new in now for old, new in FOLDED_INTO.items()) for c in commands)
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
