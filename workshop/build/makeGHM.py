@@ -49,7 +49,6 @@ sys.path.insert(0, str(GM / "loadout"))
 import settings_merge  # noqa: E402   find_piece: one piece by its name, at any depth
 sys.path.insert(0, str(HERE))
 import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs are filled
-import opsGHM  # noqa: E402   the operator compiler: every composition must pass flowGHM
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
@@ -550,7 +549,7 @@ def promote(name: str, situation: str) -> int:
 def prompt(slug: str, ref: str) -> int:
     """The message that starts a new session on one ticket, to paste into a new session (or send_message)."""
     ticket = find_ticket(slug, ref)
-    nn, stem = f"{ticket['number']:02d}", ticket["path"].stem
+    stem = ticket["path"].stem
     if stem not in frontier(slug, show=False):
         print(f"NOTE: {stem} is not on the frontier now (status {ticket.get('status', 'none')!r} or a blocker is "
               "open). The session will stop at step 2 unless that changes.\n")

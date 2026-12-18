@@ -225,7 +225,8 @@ def main() -> int:
     ap.add_argument("--apply", action="store_true", help="write the kept trims to <repo>/.claude/settings.local.json")
     ap.add_argument("--plan", action="store_true", help="list the trims and the skips; one session, no trying")
     ap.add_argument("--retry", action="store_true", help="try trims the ledger has as DEAD too")
-    ap.add_argument("--plan-stop", type=float, default=0.7, help="refuse once the plan window is at this share (as --exam)")
+    ap.add_argument("--plan-stop", type=float, default=None, help="refuse once the plan window is at this share (as --exam; "
+                    "default benchGHM.PLAN_STOP)")
     ap.add_argument("--ledger", action="store_true", help="print what earlier trims measured")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -241,7 +242,7 @@ def main() -> int:
         ap.error("name a repo, or pass --selftest or --ledger")
     repo = Path(a.repo).resolve()
     b = bench()
-    held = b.plan_held(a.plan_stop)
+    held = b.plan_held(a.plan_stop if a.plan_stop is not None else b.PLAN_STOP)
     if held:
         print(held)
         return 3

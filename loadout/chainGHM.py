@@ -16,6 +16,8 @@ the dashboard's Buttons page, for `ghm` in a terminal, and for a person who neve
     python <GithubMaster>/loadout/chainGHM.py --selftest
 
 The fence. A step is ghm words whose first word is in CHAINABLE, and nothing else: no shell text, no other program.
+The one other program is Deck: `deck` + one word of DECK_STEPS (brief, board, ... log, handoff, note), run by the
+`deck` on PATH; its writes (DECK_WRITES) ask a second click like apply. A day loop of buttons: loadout/kits/loom/bridge/bridge.deck/day.chains.txt.
 check() refuses anything else when a chain is saved and again each time one is run, so a chains file edited by hand, a
 phone on `ghm serve --lan` and the desktop app are all held by the same line. The console is the one wider door: it
 is typed at a terminal by someone who already has the computer, so it also reaches LOOSE (the tools ghm has no word
@@ -58,6 +60,7 @@ import difflib
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -72,7 +75,9 @@ RUNS_KEPT = 200           # lines of chain-runs.txt: the newest runs on this PC
 START_BUDGET = 240        # seconds all of one workspace's start buttons may take together (the hook's own limit is 1800)
 STEP_TIMEOUT = 3600       # seconds one step may take with nobody to answer it (ghmGHM.ALONE_TIMEOUT's reason)
 
-CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update")      # the fence: a step's first word
+CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update", "deck", "fit", "prune", "pulse")      # the fence: a step's first word
+DECK_STEPS = ("brief", "board", "tasks", "recall", "history", "log", "handoff", "note")   # `deck <one of these>` only (#16)
+DECK_WRITES = ("log", "handoff", "note")        # deck steps that add to Deck's state: a second click, never a trigger
 EXAMINERS = ("doctor", "clinic", "ready")       # these exit 1 when they FOUND something; that is not a failure to run
 BROKE = ("Traceback (most recent call last)", "REFUSED:", "STOPPED:")    # a line STARTING so: the examiner itself broke
 CHAIN_WORDS = ("list", "run", "show", "save", "delete", "on", "off")                       # what may follow `ghm chain`
@@ -93,12 +98,31 @@ PHRASES = (
     ("bring the stack up to date", ("apply", WS), "applies the workspace's own stack again, as its update"),
     ("update everything", ("update",), "GithubMaster itself made current, then every tracked workspace"),
     ("add the spark layer", ("apply", WS, "spark"), "the spark stack on top of what is there: rule braces, the goal and rulings kept through compaction"),
+    ("read the deck brief", ("deck", "brief"), "Deck's one page: focus, active task, last handoff, open questions"),
+    ("show the deck board", ("deck", "board"), "Deck's control panel: projects, tasks, sessions, queue, recent log"),
+    ("list unheard pieces", ("prune", "--days", "30"), "installed pieces no session named in 30 days: a proposal list, retires nothing"),
+    ("pick the stacks that fit", ("fit", WS), "the stacks that fit this workspace, each with a reason and its measured start bytes"),
+    # the repair blocks (workshop/build/recipes/repair-ghm.md): one clinic call per symptom, so one cause shows at a time
+    ("check memory and handoffs", ("clinic", WS, "--only", "coroner,hospitalist,somnologist"),
+     "why the last session died, whether handoffs were used, work left asleep on branches"),
+    ("check token leaks", ("clinic", WS, "--only", "pulmonologist,acupuncturist,optometrist"),
+     "where context and usage leak: blocked flow, hot spots, files the agent cannot read whole"),
+    ("where the last session leaked", ("pulse", WS), "where the last session spent more than this workspace usually does; reads only"),
 )
 STARTERS = {
     "morning": ("Morning check", ("check health", "full checkup", "what did I spend")),
     "fix-missing": ("Fix what is missing", ("install missing programs", "bring the stack up to date")),
     "update-all": ("Update everything", ("update everything",)),
     "spark": ("Add the spark layer", ("add the spark layer", "check health")),
+    # the daily loop (full-use IDEAS.md #72, #73; Max 2026-12-18 approved switching it on): shipped, so every PC has it
+    "day-start": ("Start the day", ("read the deck brief", "check health", "what did I spend")),
+    "day-end": ("End the day", ("show the deck board", "what did I spend")),
+    "rent-day": ("Rent day", ("list unheard pieces", "pick the stacks that fit", "full checkup")),
+    # the repair workflow, triage -> rebuild -> prove -> record (workshop/build/recipes/repair-ghm.md)
+    "triage": ("Triage what is broken", ("check health", "full checkup", "what did I spend")),
+    "rebuild": ("Rebuild what is missing", ("install missing programs", "bring the stack up to date", "check health")),
+    "memory-check": ("Memory and handoffs", ("check memory and handoffs",)),
+    "token-check": ("Token leaks", ("check token leaks", "where the last session leaked", "what did I spend")),
 }
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, then one ghm command per line. {ws} is the\n" \
@@ -109,6 +133,8 @@ HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, the
 
 def changes(words: list) -> bool:
     """Whether a step writes anything: it then asks for a second click, and its failure stops the chain."""
+    if words[:1] == ["deck"]:
+        return words[1:2] != [] and words[1] in DECK_WRITES
     return words[:1] in (["apply"], ["update"]) or any(w.startswith("--") and len(w) > 2 and any(f.startswith(w.partition("=")[0]) for f in ("--install-tools", "--owner")) for w in words)   # argparse takes a flag's start: --own, --install
 
 
@@ -121,6 +147,8 @@ def check(words: list) -> str:
         return f"a step may start only with one of: {', '.join(CHAINABLE)} (not {words[0]!r})"
     if any(not isinstance(word, str) or "\n" in word or "\r" in word for word in words):
         return "a step is one line of plain words"
+    if words[0] == "deck" and (len(words) < 2 or words[1] not in DECK_STEPS):
+        return f"a deck step is deck and one of: {', '.join(DECK_STEPS)}"
     return ""
 
 
@@ -285,9 +313,14 @@ def described(data: Path) -> dict:
 # ---------------------------------------------------------------- running
 
 def as_ghm(words: list, limit: float = STEP_TIMEOUT) -> tuple[int, str]:
-    """One step run the way a person would type it after `ghm`, with nobody there to answer it."""
+    """One step run the way a person would type it after `ghm`, with nobody there to answer it. A deck step runs the
+    `deck` program itself (on PATH); without it the step is stopped, not skipped."""
+    deck = shutil.which("deck") if words[:1] == ["deck"] else None
+    if words[:1] == ["deck"] and not deck:
+        return 2, "STOPPED: deck is not on PATH (install Deck, or take this step out)"
+    command = [deck, *words[1:]] if deck else [sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words]
     try:
-        done = subprocess.run([sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words], capture_output=True, text=True,
+        done = subprocess.run(command, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=max(limit, 0.01))
     except subprocess.TimeoutExpired:
         return 2, f"STOPPED: still running after {round(limit)} seconds, so it was left"
@@ -361,13 +394,14 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
     if unknown:
         raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: {', '.join(CLINICIANS)}")
     worst = 0
+    width = max(map(len, CLINICIANS)) + 2   # the longest name (gastroenterologist) still gets a gap
     for name in only or CLINICIANS:
         done = runner(name)
         text = (done.stdout + done.stderr).strip()
         failed = done.returncode not in (0, 1) or broke(text)
         said = "broke" if failed else "findings" if done.returncode else "clear"
         worst = max(worst, 2 if failed else done.returncode)
-        print(f"{name:<16}{said}")
+        print(f"{name:<{width}}{said}")
         if text and (said != "clear" or show_all):
             print("".join(f"    {line}\n" for line in text.splitlines()), end="")
     print("CLINIC " + ("CLEAR" if not worst else "FOUND SOMETHING" if worst == 1 else "A CLINICIAN BROKE"))
@@ -753,11 +787,11 @@ def selftest() -> int:
             if "check health" not in str(error):
                 problems.append(f"compile did not name the nearest phrase: {error}")
         shown = described(data)
-        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or not shown["chains"][3]["changes"] or shown["chains"][4]["changes"]:
+        if [c["name"] for c in shown["chains"]] != [*STARTERS, "mine"] or not shown["chains"][1]["changes"] or not shown["chains"][3]["changes"] or shown["chains"][len(STARTERS)]["changes"]:
             problems.append("ghm api chains lost the starters or which buttons change things")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            code = console(data, ws, ["buttons", "5", "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
+            code = console(data, ws, ["buttons", str(len(STARTERS) + 1), "what did I spend", "rm -rf /", "chek helth", 'doctor "', "bench --selftests",
                                       "coroner", f'ws "{ws}"', "exit", "2"], fake)
         said = out.getvalue()
         if (code != 1 or "=== My check: FINDINGS" not in said or "week 1" not in said or said.count("REFUSED") != 3 or "check health" not in said
@@ -780,6 +814,12 @@ def selftest() -> int:
                      clinic(ws, ["optometrist"], False, answer)]
         if codes != [0, 1, 2] or "all flows" in out.getvalue() or "    unused: requests (STOPPED at x)" not in out.getvalue():
             problems.append(f"the clinic's verdicts or what it shows are wrong: {codes} {out.getvalue()!r}")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            clinic(ws, list(CLINICIANS), False, lambda name: argparse.Namespace(returncode=0, stdout="", stderr=""))
+        heads = [line for line in out.getvalue().splitlines() if not line.startswith("CLINIC")]
+        if [line.split() for line in heads] != [[name, "clear"] for name in CLINICIANS]:
+            problems.append(f"a clinician's name ran into its verdict (no gap): {heads}")
         if not refused(lambda: clinic(ws, ["dentist"], False, answer)):
             problems.append("the clinic took a clinician that does not exist")
         set_trigger(data, "mine", ws, True)
@@ -809,7 +849,7 @@ def selftest() -> int:
             main(["compile", "Once: check health", "--save"], data)
         if not refused(lambda: main(["compile", "Once: full checkup", "--save"], data)) or own(data)["once"][1] != [["doctor", WS]]:
             problems.append("compile --save replaced a button of yours without a word")
-        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][4]["starts"] != [ws.resolve().as_posix()]:
+        if triggers(data) != [("mine", ws.resolve())] or described(data)["chains"][len(STARTERS)]["starts"] != [ws.resolve().as_posix()]:
             problems.append(f"a trigger switched on twice is not one line: {triggers(data)}")
         if not refused(lambda: set_trigger(data, "fix-missing", ws, True)) or not refused(lambda: set_trigger(data, "nobody", ws, True)):
             problems.append("a button that changes things, or one that does not exist, became a trigger")
@@ -833,7 +873,26 @@ def selftest() -> int:
         set_trigger(data, "mine", ws, False)
         if triggers(data):
             problems.append("a trigger switched off is still there")
-    if not set(CHAINABLE) <= ghm_words() or not {"chain", "clinic", "compile", "console"} <= ghm_words():
+    # deck steps (IDEAS.md #16): `deck` + one of DECK_STEPS passes the fence; a write asks a second click; no deck, stopped
+    if check(["deck", "brief"]) or not check(["deck"]) or not check(["deck", "uninstall", "x"]) or not check(["deck", "brief; rm"]):
+        problems.append("the fence did not take `deck brief` alone among deck steps")
+    if changes(["deck", "brief"]) or not changes(["deck", "log", "x"]) or not changes(["deck", "handoff", "x"]):
+        problems.append("a deck write is not marked as a change, or a deck read is")
+    if words_of("read the deck brief") != ["deck", "brief"] or words_of("ghm deck board") != ["deck", "board"]:
+        problems.append("the deck phrases do not read back as deck steps")
+    real_which, shutil.which = shutil.which, lambda name: None
+    try:
+        if as_ghm(["deck", "brief"])[0] != 2:
+            problems.append("a deck step with no deck on PATH was not stopped")
+    finally:
+        shutil.which = real_which
+    day = LOADOUT / "kits" / "loom" / "bridge" / "bridge.deck" / "day.chains.txt"
+    if day.is_file():
+        shipped = parse(day.read_text(encoding="utf-8"))
+        said = compiled("Start the day: read the deck brief, then check health, then what did I spend")
+        if shipped.get("day-start", (0, []))[1] != said[2] or any(changes(w) for w in shipped["day-start"][1]):
+            problems.append("the shipped day-start button is not what its compile sentence makes, or it changes things")
+    if not set(CHAINABLE) - {"deck"} <= ghm_words() or not {"chain", "clinic", "compile", "console"} <= ghm_words():
         problems.append(f"ghm's own list of words lacks some named here: {sorted(ghm_words())}")
     if not list(LOADOUT.glob(f"checks/*/{PIECE}/install.py")):
         problems.append(f"the piece {PIECE} is not in loadout/checks/")

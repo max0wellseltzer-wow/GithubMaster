@@ -27,7 +27,7 @@
     "PRESET x-cross-heir-brace (an experiment: follow these steps exactly)",
     "BRACE: plan in your head in 5 short lines before the first tool call: files, symbols, edit, test, stop.",
     "@do Grep -n symbols > Read ranges > edit > test once  @check every step asked for?  @stop when tests pass.",
-    "End: three lines (RESULT / FILES / OPEN)."
+    "End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "see pieces"
 }

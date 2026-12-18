@@ -1,0 +1,12 @@
+# The loom: GHM, Deck and graphify working as one (2026-12-18, from workshop/research/2026-12-18_full-use/IDEAS.md).
+# Opt-in, laid on top of frugal (Max's default): an event bus every piece can read, GHM's findings, memory,
+# handoffs and dead ends sent into Deck (dry by default; the Stop hook sends only new handoffs and rejected lines),
+# searches pointed at the graph when it is fresh, re-reads and long reads pointed at what is already known,
+# and the GHM MCP server in the workspace's .mcp.json. Every advice piece is silent without its program (deck, graphify).
+stack frugal
+kits/loom/bus/bus.base
+kits/loom/bridge/bridge.deck
+kits/find/graphify/graphify.route
+kits/find/reads/reads.deckx
+kits/find/reads/reads.hash --advise
+kits/find/route/route.door

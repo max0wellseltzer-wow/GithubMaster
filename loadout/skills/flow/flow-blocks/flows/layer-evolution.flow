@@ -1,0 +1,12 @@
+# layer-evolution: breed start layers. Each generation: price the start, race on held-out work, keep, recombine.
+goal: a PRESET:layer combo that beats every parent on solved tasks and on billed tokens per solved task
+budget: steps=60 usd=40
+pre-register
+start-price
+loop max=4 until=paired-verdict:keep
+  arm-tournament
+  paired-verdict
+  evolve
+  start-price
+hostile
+handoff

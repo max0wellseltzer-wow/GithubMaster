@@ -1,7 +1,0 @@
-[
- ["ahead, behind = int(a), int(b)", "ahead, behind = int(b), int(a)"],
- ["found.append((rest[1], {\"+\": \"moved\", \"-\": \"missing\"}.get(flag, \"ok\")))", "found.append((rest[1], \"ok\"))"],
- ["if fetch:\n            git(repo, \"fetch\", \"-q\")", "if False:\n            git(repo, \"fetch\", \"-q\")"],
- ["if r.ahead is None and r.branch not in (\"?\", \"HEAD\"):", "if False:"],
- ["changed = len([ln for ln in porcelain.splitlines() if ln.strip()])", "changed = 0"]
-]

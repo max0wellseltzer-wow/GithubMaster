@@ -3,8 +3,9 @@
     python "<GithubMaster>/loadout/kits/find/graphify/graphify.base+map/install.py" <repo> [--no-graph]
     python install.py --selftest
 
-Installs graphify.base first (the graph, the post-commit rebuild, the MCP server), then graph_map.py as a
-SessionStart hook. The map is the cheap half of stopping duplicates: a session that has been shown what
+Installs graphify.base first (the graph, the post-commit rebuild, the MCP server), then graph_map.py as the
+one SessionStart hook for the graph: it runs graph_fresh.py's check and prints its line, then the map
+(graph_fresh.py stays installed, for git's rebuild and the tools that load it by path). The map is the cheap half of stopping duplicates: a session that has been shown what
 exists has no excuse to build it again. guards/dupes/dupes.graph is the half that refuses.
 
 Notes are in the graph without a model call: `graphify update` reads markdown structurally (headings,
@@ -35,6 +36,7 @@ def base():
 def install(repo: Path, build: bool = True) -> None:
     repo = settings_merge.repo_folder(repo).resolve()
     base().install(repo, build)
+    settings_merge.unhook(repo, "graph_fresh.py", None)    # graph_map.py runs graph_fresh's start check itself (task 9)
     dest = repo / ".claude" / "hooks" / "graph_map.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "graph_map.py", dest)
@@ -51,7 +53,7 @@ def selftest() -> int:
         assert (hooks / "graph_map.py").read_bytes() == (HERE / "graph_map.py").read_bytes()
         assert (hooks / "graph_fresh.py").is_file() and (repo / ".mcp.json").is_file()   # graphify.base came first
         groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
-        assert sorted(g["hooks"][0]["command"] for g in groups) == sorted([HOOK, base().HOOK])
+        assert [g["hooks"][0]["command"] for g in groups] == [HOOK]       # one graph hook: the map runs the fresh check
         before = {p.name: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
         install(repo, build=False)                       # twice is safe: nothing changes
         assert before == {p.name: p.read_bytes() for p in repo.rglob("*") if p.is_file()}

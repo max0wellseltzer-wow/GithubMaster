@@ -1,6 +1,9 @@
 """cache.hookbytes: Adds up the bytes each hook injects into a session transcript, split into stable and changing.
 
     python -S -B cache_hookbytes.py <transcript.jsonl> ...     bytes per hook, and the share of them that changed
+    python -S -B cache_hookbytes.py --ledger <transcript.jsonl> ...   also appends one row per hook per transcript to the
+        start-text ledger ~/.githubmaster/startbytes.tsv (GHM_STARTBYTES overrides): date, transcript, hook, bytes,
+        changing bytes; a transcript already in the ledger is not added twice (idea #2, 2026-12-18)
     python cache_hookbytes.py --selftest
 
 Card 159, bred from cache.probe x budget.meter (heterosis: the probe sees the cache, the meter sees tokens; this gives
@@ -16,7 +19,6 @@ by hand (the card's dies-if). Cost every session: 0 at start; nothing runs unles
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -54,7 +56,37 @@ def tally(rows: list) -> dict:
     return out
 
 
+def ledger_path() -> Path:
+    import os
+    return Path(os.environ.get("GHM_STARTBYTES") or Path.home() / ".githubmaster" / "startbytes.tsv")
+
+
+def to_ledger(names: list) -> int:
+    """Append each transcript's per-hook totals to the ledger once; returns rows added."""
+    import time
+    path, added = ledger_path(), []
+    try:
+        known = {line.split("\t")[1] for line in path.read_text(encoding="utf-8").splitlines() if "\t" in line}
+    except OSError:
+        known = set()
+    for name in names:
+        key = Path(name).name
+        if key in known:
+            continue
+        day = time.strftime("%Y-%m-%d", time.localtime(Path(name).stat().st_mtime)) if Path(name).is_file() else ""
+        for hook, (total, changing) in sorted(tally(injections(Path(name))).items()):
+            added.append(f"{day}\t{key}\t{hook}\t{total}\t{changing}\n")
+    if added:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as out:
+            out.writelines(added)
+    return len(added)
+
+
 def main(argv: list) -> int:
+    if argv[:1] == ["--ledger"]:
+        argv = argv[1:]
+        print(f"startbytes ledger: {to_ledger(argv)} rows added to {ledger_path()}")
     rows = []
     for name in argv:
         rows += injections(Path(name))
@@ -78,6 +110,12 @@ def selftest() -> int:
     bad += [f"meter tallied {got.get('meter')}, not [40, 40]"] * (got.get("meter") != [40, 40])
     bad += ["a user row counted as a hook"] * ("user" in got)
     bad += ["a missing transcript was not silent"] * (main([str(work / "none.jsonl")]) != 0)
+    import os
+    os.environ["GHM_STARTBYTES"] = str(work / "ledger.tsv")
+    first, again = to_ledger([str(session)]), to_ledger([str(session)])
+    text = (work / "ledger.tsv").read_text(encoding="utf-8") if (work / "ledger.tsv").is_file() else ""
+    bad += [f"ledger added {first} then {again}, not 2 then 0"] * ((first, again) != (2, 0))
+    bad += ["ledger row for brain wrong"] * ("\ts.jsonl\tbrain\t125\t65" not in text)
     print("cache.hookbytes " + ("FAILED" if bad else "OK"))
     for item in bad:
         print("  " + item)

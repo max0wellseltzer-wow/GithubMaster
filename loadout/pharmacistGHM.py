@@ -40,7 +40,6 @@ import importlib.util
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 import tomllib
@@ -148,18 +147,19 @@ def imports(repo: Path) -> tuple[dict, set]:
             tree = ast.parse(path.read_bytes())
         except (OSError, SyntaxError, ValueError, RecursionError):
             continue
+        nodes = list(ast.walk(tree))      # one walk of the tree, shared by the four scans below
         if path.name == "install.py":   # a module a piece's installer writes ("focus.py") is the repo's own once installed
-            own |= {n.value[:-3] for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
+            own |= {n.value[:-3] for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)
                     and re.fullmatch(r"[A-Za-z_]\w*\.py", n.value)}
         optional = set()      # imports under `try:` that catch ImportError: the code runs without them
-        for node in ast.walk(tree):
+        for node in nodes:
             if isinstance(node, ast.Try) and any(h.type is None or any(isinstance(n, ast.Name) and n.id in OPTIONAL_CATCH
                                                                        for n in ast.walk(h.type)) for h in node.handlers):
                 optional |= {id(n) for part in node.body for n in ast.walk(part)}
         # a file that puts a folder on sys.path imports its neighbours by name: one not installed is taken as theirs
         paths_edited = any(isinstance(n, ast.Attribute) and n.attr in ("insert", "append") and isinstance(n.value, ast.Attribute)
-                           and n.value.attr == "path" for n in ast.walk(tree))
-        for node in ast.walk(tree):
+                           and n.value.attr == "path" for n in nodes)
+        for node in nodes:
             if id(node) in optional:
                 continue
             if isinstance(node, ast.Import):

@@ -120,11 +120,13 @@ ASK_MODEL = os.environ.get("GHM_ASK_MODEL", "haiku")
 
 
 def ask(text: str, system: str = "Answer in as few words as the question allows.", model: str = "",
-        timeout: int = 270) -> str | None:
+        timeout: int = 270, more: tuple = ()) -> str | None:
     """One call to the small model with nothing loaded but `system` (the shape rebuild.judge measured: about 2,000
     tokens of fixed cost, 2 s). Run in an empty folder, so no project, CLAUDE.md, settings, MCP or skills come
     along. None if `claude` is missing, the call fails or it times out: a caller treats None as "no judgment" and
-    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs)."""
+    goes on. GHM_ASK_STUB set: its value is the answer and no call is made (selftests, dry runs). `more`: the
+    caller's own flags, put last (index.count's `--output-format json`, for the usage). Callers: rebuild.judge,
+    index.count, breath.ship, cache.handoff's card.py. Not leanp, flow or recall_probe: theirs are whole sessions."""
     if "GHM_ASK_STUB" in os.environ:
         return os.environ["GHM_ASK_STUB"]
     exe = shutil.which("claude")
@@ -134,7 +136,7 @@ def ask(text: str, system: str = "Answer in as few words as the question allows.
         try:
             done = subprocess.run([exe, "-p", "--model", model or ASK_MODEL, "--system-prompt", system, "--tools", "",
                                    "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
-                                   "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
+                                   "--no-session-persistence", *more], input=text, cwd=empty, capture_output=True, text=True,
                                   encoding="utf-8", errors="replace", timeout=timeout,
                                   env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing
         except (OSError, subprocess.TimeoutExpired):
@@ -272,6 +274,33 @@ def person_row(row: dict) -> bool:
 
 def prompt(ev: dict) -> str:
     return from_person(str(ev.get("prompt") or ""))
+
+
+ASK_LONG = 1200         # a prompt longer than this is read as a paste with the person's ask around it
+_LISTED = re.compile(r"^\s*(\d+[.)]\s|[-*\u2022>|]\s?|#)")
+
+
+def own_words(text: str) -> str:
+    """The person's own ask in a prompt. A short prompt is all theirs. A long one is mostly pasted (an answer, a
+    list, a log): its first and last paragraphs are kept, without list, table, quote, heading and code lines.
+    Keyword hooks read this, so a word inside the pasted part does not cue them: on 2026-12-18 three keyword hooks
+    spoke 6 times on 20 prompts, every time on a word in an answer Max had pasted back (benched in
+    workshop/research/2026-12-18_burst-control/prompt_replay.py)."""
+    if len(text) <= ASK_LONG:
+        return text
+    kept, fenced = [], False
+    for line in text.splitlines():
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+            continue
+        kept.append("" if fenced or _LISTED.match(line) else line)
+    paras = [p.strip() for p in "\n".join(kept).split("\n\n") if p.strip()]
+    return "\n\n".join(paras[:1] + paras[-1:] if len(paras) > 1 else paras)
+
+
+def asked(ev: dict) -> str:
+    """prompt(ev), cut to own_words: for hooks that cue on words the person used."""
+    return own_words(prompt(ev))
 
 
 def command(ev: dict) -> str:
@@ -709,7 +738,7 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
     keep = lambda w: re.sub("\x00([SP])(\\d+)\x00", lambda m: ("<(" if m.group(1) == "P" else "$(")  # noqa: E731
                             + subs[int(m.group(2))] + ")", w)
     state = {"assigned": {}, "procs": {f"<({subs[n]})": out for n, out in procs.items()}}
-    argv, piped, herestr, heredoc = [], stdin is not None, None, False
+    argv, piped, herestr = [], stdin is not None, None
     toks = [t if isinstance(t, tuple) else keep(t) for t in _tokens(text)] + [("op", ";")]
     i = 0
     while i < len(toks):
@@ -729,7 +758,6 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
             if op == "<<<" and nxt is not None:
                 herestr = nxt
             elif op.startswith("<<"):
-                heredoc = True
                 herestr = bodies.pop(0) if bodies else ""          # a heredoc is stdin, like <<<
             elif op == "<" and nxt is not None:
                 argv.append(nxt)                         # cat < .env reads .env as surely as cat .env
@@ -737,7 +765,7 @@ def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
             continue
         printed = _finish(argv, found, state, stdin if piped else None, herestr, slashes, depth, piped)
         stdin, piped = printed, op.strip() in ("|", "|&")
-        argv, herestr, heredoc = [], None, False
+        argv, herestr = [], None
         i += 1
     return found, printed
 
@@ -1069,6 +1097,9 @@ def selftest() -> int:
     os.environ["PATH"] = ""
     bad += ["ask without claude on PATH was not None"] * (ask("x") is not None)
     os.environ["PATH"] = saved_path
+    pasted = "Please fix the CI.\n\n" + "\n".join(f"{i}. merge every session" for i in range(60)) + "\n\n| a |\n\nDo it now."
+    bad += ["own_words kept a pasted list"] * (own_words(pasted) != "Please fix the CI.\n\nDo it now.")
+    bad += ["own_words cut a short prompt"] * (own_words("merge all sessions") != "merge all sessions")
     return report("HOOKKIT", bad)
 
 

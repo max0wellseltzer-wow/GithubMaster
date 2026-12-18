@@ -8,4 +8,5 @@ Done when: <the check that proves it: a test, a command and its output, a file>
 Where: <the files or folder, if you know them; else "find it with the graph">
 Don't: <what not to touch, change or try>
 Then: <commit and push | open a draft PR | only tell me>
+Stuck: <name the one thing that blocks the Done check, then stop and ask; never guess past it>
 [exit 0]

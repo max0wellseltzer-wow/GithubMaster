@@ -395,6 +395,11 @@ def start_hook_output(payload: dict, script=None, env=None):
                           input=json.dumps(payload, ensure_ascii=False), capture_output=True, env=env)
 
 
+# the whole root card at start (GHM_START=full): the short start card leaves off the `=` gist and the small children,
+# and two cases below read those from the first start
+FULL_START = {**{k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}, "GHM_START": "full"}
+
+
 class BreaksRound4(unittest.TestCase):
     """One case per break the round-3 refuter reproduced (fixpass key fractal-query-autobuild, refute-autobuild-r3).
     Each fails on the round-3 code and passes on this one."""
@@ -443,13 +448,15 @@ class BreaksRound4(unittest.TestCase):
         self.assertIn("@ .  ", got.stdout)
 
     def test_help_line_names_a_command_that_runs_from_a_subfolder(self):
-        # the help line named .claude/hooks/fractal.py relative to the repo root: from src/ it was "can't open file", exit 2
+        # the help line named .claude/hooks/fractal.py relative to the repo root: from src/ it was "can't open file", exit 2.
+        # A session started at the root keeps the short relative path (master's start byte cut); one started in src/ gets
+        # the whole path, and that is the one run here.
         folder = repo(graph())
         (folder / ".claude" / "hooks").mkdir(parents=True)
         (folder / "src").mkdir()
         (folder / ".claude" / "hooks" / "fractal.py").write_text(Path(FRACTAL).read_text(encoding="utf-8"), encoding="utf-8")
         run("build", str(folder))
-        got = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t-help"},
+        got = start_hook_output({"cwd": str(folder / "src"), "source": "startup", "session_id": "t-help"},
                        script=str(folder / ".claude" / "hooks" / "fractal.py"))
         self.assertEqual(got.returncode, 0, got.stderr)
         shown = re.search(r'python "([^"]+)" find', got.stdout)
@@ -878,7 +885,7 @@ class BreaksRound8(unittest.TestCase):
         folder = repo(graph())
         self.addCleanup(shutil.rmtree, folder, True)
         run("build", str(folder))
-        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-graph-1"})
+        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-graph-1"}, env=FULL_START)
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertIn("= pkg", first.stdout)
         d = json.loads((folder / GRAPH).read_text(encoding="utf-8"))
@@ -903,7 +910,7 @@ class BreaksRound8(unittest.TestCase):
         note = folder / "fractal-vault" / "pkg.md"
         note.write_text("---\ncard: pkg/\nsay: money in, money out\n---\n# pkg/\n", encoding="utf-8")
         run("build", str(folder))
-        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-say-1"})     # shows the card, records the session
+        first = start_hook_output({"cwd": str(folder), "source": "startup", "session_id": "t8-say-1"}, env=FULL_START)     # shows the card, records the session
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertIn("money in, money out", first.stdout)
         note.write_text("---\ncard: pkg/\nsay: the parser is retired\n---\n# pkg/\n", encoding="utf-8")

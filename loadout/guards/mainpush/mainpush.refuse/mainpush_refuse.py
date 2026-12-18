@@ -18,7 +18,6 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
-import shlex
 import sys
 from pathlib import Path
 

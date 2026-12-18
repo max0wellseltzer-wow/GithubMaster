@@ -37,7 +37,7 @@
     "2. Do not read widely yourself: `python .claude/hooks/fractal_helper.py brief <card> \"<task>\"`, run the line it prints, answer from the card it returns.",
     "3. A cut output names a file: grep it, do not rerun.",
     "4. Task changes: /clear. The state packet brings the work back.",
-    "5. End: three lines (RESULT / FILES / OPEN)."
+    "5. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "nothing of lean-long"
 }
