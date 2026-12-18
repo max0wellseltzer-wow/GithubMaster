@@ -211,6 +211,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/route/route.tierbook` | route.tierbook: keeps one book of measured rows (job, model, effort, cost, passed) and answers a job with the cheapest setting that passed. | not benched yet: run the full bench |  |
 | `kits/find/route/route.twophase` | route.twophase: A card is prepared outside the lead's context, checked claim by claim, and shown only if it passes. | not benched yet: run the full bench |  |
 | `kits/find/words/words.coined` | Install words_coined.py: lists backticked terms used on 3+ pages that the README Words table does not define. |  | scouts |
+| `kits/guide/flow/flow.mod` | flow.mod: the meta piece. | not benched yet: run the full bench |  |
 | `kits/guide/flow/flow.split` | Big asks are split into 3-7 one-subject blocks in .flow/plan.md before any work, then worked one burst each. | not benched yet: run the full bench | flow |
 | `kits/guide/guide/guide.brace` | guide.brace: a prompt that matches a brace (a short thinking scaffold in .claude/braces/) is handed its steps. | not benched yet: run the full bench | plain, spark |
 | `kits/guide/guide/guide.learn` | guide.learn: Give a repo the /learn skill: the owner predicts first, then gets the smallest hint that moves them, one rung at a time, and a fixed bug ends in a six-line autopsy. |  | plain |

@@ -143,6 +143,9 @@ def settings_shape(text: str, where: str = ".claude/settings.json") -> list[str]
         return []                              # faults() already says it does not parse
     deny = (parsed.get("permissions") or {}).get("deny") or [] if isinstance(parsed, dict) else []
     cut = [tool for tool in CORE if tool in deny]
+    # Task and Agent alone denied is tools.core --no-agents, a measured choice (lean-bone, bone-ledger: a session works
+    # without subagents), not a crippled session: said at every start it was 425 bytes of false alarm (2026-12-18)
+    cut = [] if set(cut) <= {"Task", "Agent"} else cut
     return ([f"settings    {where} names {', '.join(map(repr, twice))} twice in one place: JSON keeps the last, the first never runs"] * bool(twice)
             + [f"settings    {where} denies {', '.join(cut)}: no session can work without them"] * bool(cut))
 
@@ -599,6 +602,7 @@ def selftest() -> int:
     problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
+    problems += ["settings_shape called --no-agents a fault"] * bool(settings_shape('{"permissions": {"deny": ["Task", "Agent"]}}'))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
