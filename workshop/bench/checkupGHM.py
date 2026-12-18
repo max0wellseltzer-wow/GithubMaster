@@ -471,6 +471,19 @@ def guards() -> list:
     return out + ([] if (GM / hooks / "pre-commit").is_file() else [f"git runs its hooks from {hooks}, and there is no pre-commit there"])
 
 
+def handoff_home() -> list:
+    """Every handoff note sits in the one handoff folder, GHM_HANDOFF_DIR of .claude/settings.json (2026-12-18: notes
+    had split across handoffs/ and workshop/vaults/perm handoffs/, so a session reading one missed the other).
+    guard.handoffdir refuses a new stray; this finds one that came another way."""
+    env = json.loads(read(".claude/settings.json") or "{}").get("env", {})
+    home = (env.get("GHM_HANDOFF_DIR") or "").strip("/")
+    if not home:
+        return []
+    return [f"{name} is a handoff outside {home}/: move it there" for name in git(*ASKED[4]).split("\0")
+            if not name.startswith((home + "/", "workshop/archived/"))
+            and (name.startswith("handoffs/") or re.search(r"(^|/)\d{4}-\d{2}-\d{2}[^/]*[_-]handoff\.md$", name))]
+
+
 def checklist() -> list:
     """Every file a line of config/checks.txt runs is there."""
     return [f"config/checks.txt runs {name}, which is not there" for line in read("config/checks.txt").splitlines()
@@ -1026,7 +1039,7 @@ def small_verdicts_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo]
+          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, handoff_home]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)

@@ -114,7 +114,7 @@ every session start (`--start`), where a finding is told once a day.
 | gastroenterologist | digestion: files read into context and never named again; a session that read most for nothing | on demand |
 | orthopedist | joints: wasted tokens (trimmed outputs, errors, re-reads, retries) laid over the folders of the repo, a heat map | on demand |
 | neurologist | memory under pressure: what each compaction summary dropped of the files edited, scripts run and standing asks before it | on demand |
-| hospitalist | handoffs: each `handoffs/` note, memory working note and shutdown stub graded by whether the next session used its names | on demand |
+| hospitalist | handoffs: each handoff note (the `perm handoffs` vault, or `handoffs/` in another repo), memory working note and shutdown stub graded by whether the next session used its names | on demand |
 
 The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on. The
 confession hook (`loadout/checks/claims/claims.confess`, not installed here) asks a session once at its end which rule
