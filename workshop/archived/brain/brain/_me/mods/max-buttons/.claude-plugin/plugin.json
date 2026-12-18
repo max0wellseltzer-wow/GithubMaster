@@ -1,1 +1,0 @@
-{ "name": "max-buttons", "version": "0.1.0", "description": "Buttons above the prompt: model menu, jump to previous/next prompt, file picker, skills browser", "types": "./types/index.d.ts" }

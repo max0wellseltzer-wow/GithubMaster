@@ -1,0 +1,12 @@
+# undone-sweep: shrink UNDONE.md. Each open line is checked against today's code: closed as stale with evidence,
+# turned into one question for Max, or done and gated. Questions go to Max in one message at the end.
+goal: every open UNDONE.md line this session can judge is closed, asked, or done with a passing gate
+budget: steps=50
+gather from="workshop/vaults/sessions/UNDONE.md, lines not marked [max] or held by another session"
+loop max=10 until=pick-next:none
+  pick-next
+  triage
+  work
+  verify-gate
+receipts
+handoff

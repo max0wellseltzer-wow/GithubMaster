@@ -1,0 +1,171 @@
+{
+ "id": "H11",
+ "pids": [
+  "texts-and-library-1"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "said = owner-closes ledger x saved-prompts originals x deck decide [grafting]",
+  "kind": "cross",
+  "parents": [
+   "SLOPprotocols owner-closes ledger (text): /home/user/SLOPprotocols/FromGithubMaster/OPEN_SUBJECTS.md - a row closes only on Max's quoted words",
+   "brain saved_prompts hand procedure (text): /home/user/brain/saved_prompts/README.md 'Adding to it' steps 1-4 - Max's messages kept word for word in originals/",
+   "deck decide + replies.typed (code): /home/user/deck/deck/commands/decide.py, /home/user/deck/deck/base/core.py:1015, /home/user/deck/deck/sessions/replies.py:50"
+  ],
+  "operator": "grafting (cross-breed table: a new scion on a proven rootstock). Scion = the owner-closes rule and the save-verbatim procedure, both texts with no code today. Rootstock = Deck's append-only decisions and its typed() test for what Max typed.",
+  "goal_taken_from": "OPEN_SUBJECTS.md: nothing is settled except by Max's own quoted words, and closed rows stay. Mission 3 found two closing quotes that exist only inside the file and said quotes should be checked against a user turn in a transcript.",
+  "hardest_limit_taken_from": "Deck: only text Max typed counts (replies.typed drops reminders, hook output, agent messages and interrupts), decisions are append-only and only Max revokes. Added from saved_prompts: 'exactly as sent, typos included', so a paraphrase is not a quote.",
+  "clash": [
+   "Where the record lives: OPEN_SUBJECTS is a hand-kept markdown table; Deck keeps decisions in its state through core.decide. Child: the receipt lives in Deck's store; markdown ledgers are read and reported on, never rewritten.",
+   "Who is Max: Deck's typed() is a prefix test (NOT_OWNER tuple); the transcript marks human turns itself (origin.kind == 'human', isSidechain false). Child: both must hold. A quote relayed inside an agent brief or a tool result is NOT SAID.",
+   "Exact words: saved_prompts keeps typos; ledgers often tidy the quote. Child: matching ignores only case and runs of whitespace; anything looser prints NOT SAID with the nearest owner sentence.",
+   "Authority: owner-closes wants a hard gate; the house rule lands a hybrid at the periphery with no authority, and cloud sessions run no Deck hooks. Child: verification is opt-in (`--quote`) and `said check` only reports; `--strict` (exit 1) exists but turning it on in config/checks.txt is Max's call.",
+   "Privacy: saved_prompts step 4 says search for links, keys and tokens before committing; Deck's store is machine-wide. Child: the receipt keeps session id, turn uuid, time and sha256 of the quote and of the whole turn, not the full text; `said save` prints secret-scan hits and never commits.",
+   "Lifetime: a cloud transcript dies with its container; a ledger line lives for months. Child: the receipt carries the turn's sha256 so a later copy in originals/ can still be matched."
+  ],
+  "what_it_does": "A session can prove that Max said something before it writes his words into a ledger, and anyone can audit a ledger for quotes with no source. Commands: `deck said \"as building blocks mostly but also as inspiration\"` prints `SAID <session8> <uuid8> <time> sha256:<12>` (exit 0) or `NOT SAID` (exit 1). `deck decide \"hybrids are filed as brain/hybrids records\" --quote \"...\"` stores the decision only if the quote verifies. `deck said check /home/user/brain/brain/_lineage.md` lists each quote as RECEIPTED / SAID-HERE / UNSOURCED. `deck said save` writes this session's owner turns to brain/saved_prompts/originals/ in the README's format. Measured today: 0 of 100 quoted strings in _lineage.md, OPEN_SUBJECTS.md, the one hybrid record and the eight CLAUDE.md files are found in originals/ (only one session was ever saved by hand). Max's 2026-12-10 hybrid request IS found in a human-origin turn of this session's transcript (uuid 12c47b39, 06:42:56Z; 25 user records, 2 human-origin).",
+  "data_flow": [
+   "Transcript `~/.claude/projects/<cwd-slug>/$CLAUDE_CODE_SESSION_ID.jsonl` (confirmed here: /root/.claude/projects/-home-user/0e6f5f48-21ab-5bb9-9f17-f46995ed189f.jsonl; env CLAUDE_CODE_SESSION_ID is set) -> records with type 'user', origin.kind 'human', isSidechain false, plus uuid, timestamp, message.content (str or text blocks) -> filter `deck.sessions.replies.typed(text)` at /home/user/deck/deck/sessions/replies.py:50",
+   "Owner turns -> case/whitespace-normalised substring match of the quote (minimum 3 words) -> new command `deck said` (file /home/user/deck/deck/commands/said.py, same shape as /home/user/deck/deck/commands/antigoal.py: USAGE, JOB, TOOL, EXAMPLES, a function taking (a, as_json)) -> one receipt row appended under `store.home()` (the store calls /home/user/deck/deck/work/exp.py already uses: store.home, store._read_json, store._write_json, store.now)",
+   "`deck decide TEXT --quote Q` in /home/user/deck/deck/commands/decide.py run(a, as_json) -> receipt id placed in the `why` argument -> `core.decide(s, text, why, who, task, until, t)` at /home/user/deck/deck/base/core.py:1015; a failing quote writes nothing",
+   "`deck said check FILE...` reads rows `CLOSED <date>. Max: \"<words>\"` in /home/user/SLOPprotocols/FromGithubMaster/OPEN_SUBJECTS.md, lines `at Max's request (\"<words>\")` in /home/user/brain/brain/_lineage.md, and Born lines `Words, verbatim: \"...\"` (format enforced by /home/user/brain/brain/hybrids/check.py) -> one status line per quote and a count line `N quotes: R receipted, U unsourced`",
+   "`deck said save` -> owner turns verbatim as `## P01 \u00b7 HH:MMZ \u00b7 <first words>` + a `~~~~text` block (the format of /home/user/brain/saved_prompts/originals/2026-11-07_cloud-012R3CnZ_max.md) -> /home/user/brain/saved_prompts/originals/<date>_cloud-<session8>_max.md, brain located as /home/user/deck/deck/remember/packs.py does (config vars.brain, DECK_BRAIN, next to deck, ~/brain)"
+  ],
+  "new_code": [
+   "/home/user/deck/deck/work/said.py, about 120 lines: owner_turns(path), find(quote, turns), receipt(), scan(file) for the three quote patterns (smallest slice: this file plus the command)",
+   "/home/user/deck/deck/commands/said.py, about 60 lines: `deck said QUOTE | check FILE... [--strict] | save`, with EXAMPLES as its test",
+   "/home/user/deck/tests/test_said.py, about 90 lines: a fixture transcript with 10 genuine closings and 10 fabricated ones (assistant-only text, tool_result text, system-reminder wrapped, sidechain agent brief, paraphrase); prints the vigor line",
+   "/home/user/deck/deck/commands/decide.py, about 12 changed lines: optional `--quote`; behaviour without it unchanged",
+   "Later slice, Max's call: /home/user/brain/brain/hybrids/check.py checks the Born quote for a receipt the way it already checks the lineage line (about 15 lines)"
+  ],
+  "vigor_metric": "Fabricated closings refused out of 10 planted, with all 10 genuine ones still accepted (higher is better). Parent A alone: 0 of 10, the ledger accepts any typed row (mission 3: two closing quotes exist only in the file). Parent B alone: 0 of 10, `python -m deck decide \"x\"` stores any text. Child target: 10 of 10. Command after the slice: `cd /home/user/deck && DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest tests.test_said -v`. Field number already measured today without the build: quotes with a checkable source on this machine, 0 of 100 for the parents; the child's method finds 1 of 1 for the quote this workflow rests on.",
+  "expression_site": "The hybrid records this workflow produces: each Born line needs `Words, verbatim: \"...\"` from Max's 2026-12-10 request, and that quote has a real receipt on this container today (uuid 12c47b39). Second site, on Max's PC where transcripts survive: the 3 CLOSED rows of OPEN_SUBJECTS.md and the 35 quoted requests in brain/_lineage.md.",
+  "why_not_average_or_copy": "It is not a second OPEN_SUBJECTS (no new hand-kept table) and not `deck decide` with a comment field. It takes the ledger's goal (only Max's own words settle a thing) and binds it with Deck's hardest limit (only typed, human-origin text counts; append-only). The third parent supplies one rule, word for word. Neither parent can refuse a made-up quote today; the child can, and it holds no authority unless Max switches on --strict.",
+  "risks": [
+   "The transcript record shape (origin.kind, isSidechain) is undocumented and may change; fallback is typed() alone, which is weaker.",
+   "Max's mid-turn messages are stored differently (README: inside 'The user sent a new message while you were working:'); the first slice must handle that wrapper or it will print NOT SAID for real words.",
+   "Short quotes ('go', 'yes') match trivially; the 3-word minimum means some real closings cannot be receipted.",
+   "Old quotes are unrecoverable in the cloud (0 of 100 here); only a run on Max's PC can backfill, so the first field number will look poor.",
+   "A session can still quote Max truthfully but out of context; the receipt proves the words, not the meaning.",
+   "Deck already has about 250 commands; one more adds to what a session must know. Not pinning it in docs/CONTRACT.md keeps the start text unchanged."
+  ],
+  "skills_used": [
+   "cross-breed (/home/user/brain/skill-library/cross-breed/SKILL.md): operator table and the vigor / depression / mimicry / sterile rule",
+   "attack-memory (/home/user/brain/skill-library/attack-memory/SKILL.md): every fabricated closing that ever passes becomes a permanent case in the test fixture",
+   "librarian find.py: 22 queries with unusual words (law, court, witness, jury among them)"
+  ],
+  "angle": "texts-and-library",
+  "pid": "texts-and-library-1"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "/home/user/brain/skill-library/prompt-genealogy/genealogy.py already finds a quote in Max's own typed prompts and prints session and time. I ran `python3 -I -B genealogy.py \"building blocks mostly but also as inspiration\"`: 1 prompt, `2026-12-10 06:42 [0e6f5f48]`. So the proposal's field number '1 of 1 for the quote this workflow rests on' is reachable today with no build.",
+   "Scratch fixture run against genealogy.genealogy() (fixture at /tmp/claude-0/s/384849942045/scratchpad/h11/t.jsonl): it refused all five fabrication classes the proposal plans to plant (assistant-only, tool_result, system-reminder, sidechain brief, paraphrase) plus task-notification, and accepted 3 of 3 genuine quotes, including a case/whitespace variant and a mid-turn queued_command. Its one false accept was a plain-text user record with a non-human origin.",
+   "/home/user/brain/skill-library/rule-provenance/provenance.py:68-107 marks each rule line MAX / INJECTED? / NONE from transcripts, using origin.kind == 'human' on queued_command attachments (line 88). It is fuzzy word-overlap, not exact substring.",
+   "/home/user/brain/skill-library/mimicry-trust-guard/mimicry.py flags 'Max said/approved' sentences that lack a pointer or a verbatim quote of 3+ words (SOURCED / UNSOURCED / QUOTE-MISSING, exit 1). It does not open a transcript.",
+   "/home/user/brain/skill-library/approval-ledger/ledger.py pairs Max's yes/no replies with the question they answered. quote-source-resolves and quote-chain-resolve exist as SKILL.md only and target plans/MAX_QUOTES.json, which is not on this machine.",
+   "Mission 3 already ran this check by hand: /home/user/SLOPprotocols/FromGithubMaster/mission3/MISSION_3_RESULT.md:91 ('a closing quote must appear in a user turn of a transcript ... EXECUTED: S19, S22 and opening quote found in user turns; S24 0 hits') and :122 ('3 of 3 Max quotes ... are option labels the session wrote first; click vs typed UNKNOWN').",
+   "Not built: `python3 -B -m deck said \"x y z\"` (scratch DECK_HOME) prints `deck: unknown command said. Did you mean: paid, aids, saved?`. deck/commands/said.py, deck/work/said.py and tests/test_said.py do not exist. decide.py (38 lines) has no --quote."
+  ],
+  "what_is_left_new": "Four things, none of which exists anywhere I searched: (1) an exact, exit-coded SAID / NOT SAID check (case and whitespace only) with a turn uuid and sha256, where the brain tools are regex or fuzzy and print a timeline; (2) the `deck decide --quote` gate, the only place a made-up quote would actually be refused at write time; (3) a ledger scanner that pulls quotes out of OPEN_SUBJECTS.md, _lineage.md and Born lines and labels each; (4) an automated writer for saved_prompts/originals in the README format. The owner-turn search itself is not new: it is prompt-genealogy moved into Deck with an origin check added.",
+  "interfaces_checked": [
+   {
+    "claim": "Transcript at ~/.claude/projects/<cwd-slug>/$CLAUDE_CODE_SESSION_ID.jsonl, env var set",
+    "verdict": "real",
+    "evidence": "/root/.claude/projects/-home-user/0e6f5f48-21ab-5bb9-9f17-f46995ed189f.jsonl exists (1,157,499 bytes); env CLAUDE_CODE_SESSION_ID=0e6f5f48-... is set in this subagent. The slug is the session's start folder (-home-user), not the current one (/home/user/deck), so the code must glob projects/*/<sid>.jsonl. Deck already has the base path at /home/user/deck/deck/see/rent.py:23 (honours CLAUDE_CONFIG_DIR)."
+   },
+   {
+    "claim": "User records carry origin.kind 'human', isSidechain false, uuid, timestamp, message.content; 25 user records, 2 human-origin; Max's request is uuid 12c47b39 at 06:42:56Z",
+    "verdict": "real",
+    "evidence": "Parsed the transcript: 25 user records; 2 with origin.kind human, 18 tool_result, 2 task-notification, 3 isMeta. 12c47b39 at 2026-12-10T06:42:56.281Z has str content containing 'as building blocks mostly but also as inspiration'. The second human-origin record, 022557dc, is 'Something went wrong while you were working. Please continue from where you left off.' (promptSource sdk), which looks like app retry text, so origin human plus typed() does not prove Max typed it."
+   },
+   {
+    "claim": "deck.sessions.replies.typed(text) at replies.py:50 drops reminders, hook output, agent messages and interrupts",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/sessions/replies.py:50-53; NOT_OWNER tuple at :36-37, REJECT at :35. It is a prefix test only."
+   },
+   {
+    "claim": "Owner turns are all records of type 'user'",
+    "verdict": "wrong",
+    "evidence": "Messages Max sends mid-turn are `attachment` records with attachment.type 'queued_command' (prompt, commandMode, origin): /home/user/brain/skill-library/rule-provenance/provenance.py:86-90 and prompt-genealogy/genealogy.py:69. This transcript has 33 attachment records and 0 queued_command, so the case cannot be shown live here; it needs a fixture row."
+   },
+   {
+    "claim": "New command has the shape of commands/antigoal.py (USAGE, JOB, TOOL, EXAMPLES, function taking (a, as_json))",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/commands/antigoal.py:10-13, 17, 33 (`run = antigoal`). Also required by /home/user/deck/tests/test_plugins.py:36-43: docstring starts 'deck said: ', JOB in JOB_KEYS, callable run. Examples run with CLAUDE_CODE_SESSION_ID='' (test_plugins.py:73), and test_missing_arg_rounds.py:62-70 runs every command bare, so bare `deck said` must print usage and never save."
+   },
+   {
+    "claim": "store.home, store._read_json, store._write_json, store.now as used by work/exp.py",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/base/store.py:24, 54, 78, 50; used at /home/user/deck/deck/work/exp.py:24, 34, 42, 52."
+   },
+   {
+    "claim": "decide.py run(a, as_json) passes why to core.decide(s, text, why, who, task, until, t) at core.py:1015; a failing quote writes nothing",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/commands/decide.py:13 run, :25 `why = _flag(a, \"--why\", \"\")`, :34 the c(\"decide\", ...) call; /home/user/deck/deck/base/core.py:1014-1015 `@op def decide(s, text, why=\"\", who=\"\", task=\"\", until=\"\", t=\"\")`. why is cut to 200 characters and is free text, so a receipt id placed there can be typed by hand with --why."
+   },
+   {
+    "claim": "OPEN_SUBJECTS.md rows read `CLOSED <date>. Max: \"<words>\"`",
+    "verdict": "real",
+    "evidence": "/home/user/SLOPprotocols/FromGithubMaster/OPEN_SUBJECTS.md:32, 35, 41 ('Merge into mission 1', 'Save prompt, then delete', 'Yes to all five'; 4 words each). MISSION_3_RESULT.md:122 says all three are option labels the session wrote first."
+   },
+   {
+    "claim": "_lineage.md holds 35 quoted requests in lines `at Max's request (\"<words>\")`",
+    "verdict": "wrong",
+    "evidence": "/home/user/brain/brain/_lineage.md is 35 lines with 37 double-quoted strings, but only 3 use `at Max's request (\"` (lines 6, 16, 31). Others read `at Max's word (\"`, `Max's ask of 2026-11-05 (\"`, `Max picked (\"`. The stated pattern catches 3."
+   },
+   {
+    "claim": "Born lines read `Words, verbatim: \"...\"`, format enforced by brain/hybrids/check.py",
+    "verdict": "wrong",
+    "evidence": "/home/user/brain/brain/hybrids/check.py:49 is `BORN = re.compile(r\"^Born:\\s*\\S\", re.MULTILINE)`: non-empty only. The phrase is in the template (:178) and selftest text (:231). The one real record writes `Max's words, verbatim: \"cross pollinate a` and the quote wraps onto the next line (/home/user/brain/brain/hybrids/2026-11-05_uptake.md:3)."
+   },
+   {
+    "claim": "originals format is `## P01 \u00b7 HH:MMZ \u00b7 <first words>` plus a `~~~~text` block",
+    "verdict": "real",
+    "evidence": "/home/user/brain/saved_prompts/originals/2026-11-07_cloud-012R3CnZ_max.md:7-11. Its header (:3-4) also states the one allowed change: a cloud-session share link replaced by a placeholder."
+   },
+   {
+    "claim": "brain is located the way remember/packs.py does (config vars.brain, DECK_BRAIN, next to deck, ~/brain)",
+    "verdict": "real",
+    "evidence": "The lookup is runner.repo_dir at /home/user/deck/deck/run/runner.py:37-45; packs.py:26 calls it. Call repo_dir('brain') directly."
+   },
+   {
+    "claim": "The scion (owner-closes rule and save-verbatim procedure) is text with no code today",
+    "verdict": "wrong",
+    "evidence": "Code exists in /home/user/brain/skill-library: prompt-genealogy/genealogy.py, rule-provenance/provenance.py, mimicry-trust-guard/mimicry.py, approval-ledger/ledger.py, open-steps-sweep/sweep.py. All read owner turns from transcripts."
+   },
+   {
+    "claim": "The receipt lives in Deck's store and outlasts the transcript",
+    "verdict": "wrong",
+    "evidence": "store.home() is $DECK_HOME or ~/.deck (/home/user/deck/deck/base/store.py:24-27). Here that is /root/.deck inside the container and DECK_LIVE_URL is unset, so a receipt row dies with the same container as the transcript."
+   },
+   {
+    "claim": "Mission 3 found closing quotes that exist only inside the file and said to check them against a user turn",
+    "verdict": "real",
+    "evidence": "/home/user/SLOPprotocols/FromGithubMaster/mission3/MISSION_3_RESULT.md:156 ('closing quotes for S19,S22 exist only inside OPEN_SUBJECTS itself') and :91."
+   },
+   {
+    "claim": "`deck said` is a free command name",
+    "verdict": "not-found",
+    "evidence": "No deck/commands/said.py; `python3 -B -m deck said` gives 'unknown command said. Did you mean: paid, aids, saved?'. /home/user/deck/docs/CONTRACT.md has no 'said' or 'decide' pin. There are 250 files in deck/commands."
+   }
+  ],
+  "repo_rules_broken": [
+   "brain/CLAUDE.md SAVE MODE rule 2 ('No unasked work... Ask Max before saving memories, rules, protocols or plans as files'): `deck said save` writes a new file into brain/saved_prompts/originals whenever a session chooses to run it. It needs Max's ask each time, or a standing OK from him.",
+   "brain/saved_prompts/README.md 'Adding to it' steps 1 and 4, and the originals header: the saved text may differ from the transcript in exactly one way (cloud-session share links replaced by a placeholder), and links, keys and tokens are searched before committing. The proposal's save only prints secret-scan hits; as written it would put share links into a git-tracked file.",
+   "House hybrid rule (scratchpad lines 1-23, KEEP only if the child beats both parents on a number): the stated number is 0 of 10 for both parents because neither attempts the job, so the comparison is true by definition. Measured against the existing brain tool the child would tie on the planned fixture, which is STERILE under breed_plan.vigor.",
+   "Later slice (brain/hybrids/check.py asks for a receipt): the checker runs alone as `python -I -B` on git-tracked files. A receipt in machine-local Deck state would turn the one existing KEEP record (session cd244a1e, no transcript here) red on every other machine. It is not a written law, but it breaks the current '1 of 1 hybrids well-formed'.",
+   "No break, constraints only: /home/user/deck/tests/test_plugins.py:73 runs EXAMPLES with an empty session id and test_missing_arg_rounds.py:62-70 runs every command bare. GithubMaster config/checks.txt stays Max's; the proposal already leaves --strict to him. forge/ember/assay laws are not touched (no files there)."
+  ],
+  "feasibility": 8,
+  "smallest_slice": "Two commands only: `deck said QUOTE` and `deck said check FILE...`. No save, no change to decide.py or brain.\n\nFiles to add, all in /home/user/deck:\n1. deck/work/said.py (about 120 lines): locate() globs <CLAUDE_CONFIG_DIR or ~/.claude>/projects/*/<sid>.jsonl; owner_turns(path) yields (uuid, time, text, kind) from user records with origin.kind human, isSidechain false and replies.typed() true, from queued_command attachments with origin human, and, as a separate kind CHOSEN, from AskUserQuestion answers; find(quote, turns) does a case/whitespace-normalised substring match with a 3-word minimum; scan(text) is a generic double-quote extractor that joins wrapped lines.\n2. deck/commands/said.py (about 50 lines): prints `SAID <session8> <uuid8> <time> sha256:<12>` (exit 0) or `NOT SAID` (exit 1). The receipt is a text line to paste beside the quote in the ledger, because Deck's store does not outlive a cloud container.\n3. tests/test_said.py (about 90 lines): a fixture transcript with genuine typed, genuine mid-turn and genuine menu answer, against assistant-only, tool_result, system-reminder, sidechain, task-notification, plain text with non-human origin, and paraphrase. The same fixture is run through brain's genealogy.py as the baseline when brain is present.\n\nProof: `cd /home/user/deck && DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest tests.test_said tests.test_plugins tests.test_missing_arg_rounds -v`, then live: `python -m deck said \"as building blocks mostly but also as inspiration\"` must print `SAID 0e6f5f48 12c47b39 2026-12-10T06:42:56`, and `python -m deck said check /home/user/SLOPprotocols/FromGithubMaster/OPEN_SUBJECTS.md` must print 3 UNSOURCED here.",
+  "corrections": "1. Menu answers. Max decides by menu, and the 3 CLOSED quotes in OPEN_SUBJECTS are option labels a session wrote first (MISSION_3_RESULT.md:122). The proposal counts all tool_result text as fabricated, so it would print NOT SAID for Max's real closings. Add a third outcome, CHOSEN: an AskUserQuestion answer tied to its question's tool_use id. I did not see the exact record shape of a menu answer in this transcript (it has none), so the builder must take it from a real one.\n2. Mid-turn messages are `attachment` records of type queued_command, not user records. Read them, as provenance.py:86-90 does.\n3. The baseline. Drop 'no code today'. Run the fixture through prompt-genealogy as the real third parent, and add the two classes where the child can actually win (plain text with non-human origin; menu answer). Otherwise the result is a tie.\n4. The scanner patterns. `at Max's request (\"` catches 3 of 37 quotes in _lineage.md; Born lines are not format-enforced and wrap across lines. Use a generic quote extractor, and state '35 quoted requests' only after counting.\n5. Receipt location. Deck's store is ~/.deck in the container and dies with it. Print the receipt as text that goes into the git-tracked ledger line. Do not put it in the free-text `why` field as proof, since anyone can type it there.\n6. The transcript path must be globbed by session id; the slug is the start folder, not the current one.\n7. origin human plus typed() also passes app-made text ('Something went wrong while you were working...', uuid 022557dc). Say 'human-origin turn', not 'typed by Max'.\n8. `said save` goes behind Max's ask, must replace share links itself, and is not in the first slice. Drop the check.py receipt slice until receipts travel in git.\n9. `said check` on old quotes needs transcripts that may no longer exist; I could not check transcript retention on Max's PC from here. State the field number as 'new quotes receipted from now on', not a backfill.",
+  "average_or_copy": false,
+  "vigor_measurable": true,
+  "symbiosis": "commensalism",
+  "value": 4,
+  "boldness": 4,
+  "strongest_objection": "The child's hardest rule points the wrong way for how Max actually decides. He decides by menu, and mission 3 already found that 3 of 3 closing quotes in OPEN_SUBJECTS are option labels a session wrote and Max clicked. As specified ('tool_result text is NOT SAID', typed text only), the child would refuse Max's real closings, while it accepts app-made text such as the 'Something went wrong... please continue' turn, which is marked human-origin.\n\nOn the stated vigor number it is close to MIMICRY of a tool brain already has. In my scratch test prompt-genealogy refused all five planned fabrication classes and accepted the genuine ones, so '10 of 10 against 0 of 10' only holds because the two named parents never attempt the job.\n\nWhat is left is an opt-in flag on `deck decide`. A session that would invent a quote simply omits `--quote`, cloud sessions run no Deck hooks, and the receipt dies with the container. Per week Max gets one more of about 250 Deck commands and a report that will read mostly UNSOURCED for old quotes. The real gain is narrow: new Born lines and new closings can carry a turn uuid and hash that a later reader can match, and only if sessions use it and the menu-answer case is handled."
+ }
+}
