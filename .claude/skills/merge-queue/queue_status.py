@@ -26,7 +26,8 @@ Usage:
                 spent, and two PRs with the same content are each named inside the other. Exit 1 when any is found.
   --merge       merge the listed PRs in the order given, one at a time: wait for the first to be READY, merge it
                 with the sha that was checked, confirm the base branch moved by a merge, then the next. Stops
-                (exit 2) on a failed check, a conflict or a guard, so a person fixes that PR first.
+                (exit 2) on a failed check, a conflict or a guard, so a person fixes that PR first. A job cancelled
+                before any runner took it (no runner, no steps) is re-run once per push instead of stopping.
 
 With no PR numbers it lists every open PR, lowest number first. A PR is READY only when it is not a draft,
 every check run finished with success, it merges cleanly into the base, and both guards pass. Exit code 0
@@ -55,11 +56,15 @@ def gh(path: str):
 SKIP_OS: list[str] = []      # --skip-os: check runs whose name holds one of these are not waited for
 
 
+def job(r: dict) -> str:
+    """A check's job name without its matrix: "install (${{ matrix.os }})" and "install (macos-latest)" match."""
+    return r["name"].split(" (")[0]
+
+
 def tally(runs: list[dict]) -> dict[str, int]:
     """Check runs counted by state. ci.yml skips most jobs while a PR is a draft; those skipped runs drop out only once
     a newer check suite (a later workflow run: suite ids only grow) has runs that were not skipped. Until then they
     count, so a PR just marked ready waits for its full run instead of reading READY on the draft run's one success."""
-    job = lambda r: r["name"].split(" (")[0]   # noqa: E731  "install (${{ matrix.os }})" and "install (macos-latest)"
     skipped = [r for r in runs if r.get("conclusion") == "skipped"]
     real = [r for r in runs if r.get("conclusion") != "skipped"]
     # each skipped job must have a run of the same job in a newer suite: another workflow's or app's suite proves nothing
@@ -76,6 +81,39 @@ def tally(runs: list[dict]) -> dict[str, int]:
             continue
         out[state] = out.get(state, 0) + 1
     return out
+
+
+def no_runner(runs: list[dict], job_of, tried: set[str]) -> dict[str, int] | None:
+    """The cancelled Actions jobs that never got a runner (no runner name, no steps), by name, with the workflow run
+    to re-run; None when any cancelled job did run, is not an Actions job, or was already re-run once for this head
+    (#400, 2026-12-16: a macOS job queued 15 min, then cancelled; it tested nothing). A re-run costs no session
+    turns; a second stall stops for a person, who may pass --skip-os: the queue never drops a check by itself."""
+    real = [r for r in runs if r.get("conclusion") != "skipped"]
+    dead = [r for r in runs if r.get("conclusion") == "cancelled" and not any(
+        job(o) == job(r) and o["check_suite"]["id"] > r["check_suite"]["id"] and o.get("conclusion") != "cancelled"
+        for o in real)]
+    out: dict[str, int] = {}
+    for r in dead:
+        m = re.search(r"/actions/runs/(\d+)/job/(\d+)", r.get("details_url") or "")
+        j = job_of(int(m.group(2))) if m and (r.get("app") or {}).get("slug") == "github-actions" else None
+        if not j or j.get("runner_name") or j.get("steps") or r["name"] in tried:
+            return None
+        out[r["name"]] = int(m.group(1))
+    return out or None
+
+
+def rerun_stalled(repo: str, sha: str, tried: set[str]) -> bool:
+    """Re-run the jobs no_runner finds on this sha (each once). True when it asked GitHub to re-run."""
+    runs = [r for r in gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+            if not any(os_ in r["name"] for os_ in SKIP_OS)]
+    stalled = no_runner(runs, lambda jid: gh(f"repos/{repo}/actions/jobs/{jid}"), tried)
+    if not stalled:
+        return False
+    for rid in sorted(set(stalled.values())):
+        run("gh", "api", "-X", "POST", f"repos/{repo}/actions/runs/{rid}/rerun-failed-jobs")
+    tried.update(stalled)
+    print(f"RERUN {', '.join(stalled)}: cancelled before any runner took it (once per job)", flush=True)
+    return True
 
 
 def checks(repo: str, sha: str) -> dict[str, int]:
@@ -302,10 +340,21 @@ def selftest() -> int:
                # #378, 2026-12-14: the draft run was cancelled when the PR was marked ready; a newer run replaces it
                and tally([run_(5, "cancelled")] + full) == {"success": 3}
                and tally([run_(5, "cancelled")]) == {"cancelled": 1})                  # nothing newer: it still blocks
+    # #400, 2026-12-16: a macOS job waited 15 min for a runner, was cancelled with 0 steps; re-run it once, then stop
+    url = lambda rid, jid: f"https://github.com/o/r/actions/runs/{rid}/job/{jid}"  # noqa: E731
+    mac = {**run_(9, "cancelled", "checks (macos)"), "details_url": url(7, 70), "app": {"slug": "github-actions"}}
+    ran = {**mac, "name": "checks (win)", "details_url": url(7, 71)}
+    jobs = {70: {"runner_name": "", "steps": []}, 71: {"runner_name": "w1", "steps": [{}]}}.get
+    stalls = (no_runner(full + [mac], jobs, set()) == {"checks (macos)": 7}
+              and no_runner(full + [mac], jobs, {"checks (macos)"}) is None         # stalled twice: a person decides
+              and no_runner(full + [mac, ran], jobs, set()) is None                  # one ran and was cancelled: stop
+              and no_runner(full, jobs, set()) is None
+              and no_runner([{**mac, "app": {"slug": "other"}}], jobs, set()) is None)
+    ok = ok and stalls
     ok = ok and tallies
     ok = ok and grace and gone_ok
     print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace} "
-                                                        f"spent={gone} tallies={tallies}"))
+                                                        f"spent={gone} tallies={tallies} stalls={stalls}"))
     return 0 if ok else 1
 
 
@@ -367,9 +416,11 @@ def step(reasons: list[str], waited: float) -> str:
 
 def merge_one(a, n: int) -> int:
     """Wait for PR n to be READY, then merge it. 0 merged (or already merged), 2 stopped."""
-    first_seen, head = time.monotonic(), None
+    first_seen, head, tried = time.monotonic(), None, set()
     while True:
         pr = gh(f"repos/{a.repo}/pulls/{n}")
+        if pr["head"]["sha"] != head:
+            tried = set()                       # a new push gets its own one re-run per stalled job
         first_seen, head = clock(head, first_seen, pr["head"]["sha"], time.monotonic())
         if pr["state"] != "open":
             print(f"#{n} already {'merged' if pr.get('merged_at') else 'CLOSED: skipped'}", flush=True)
@@ -388,8 +439,14 @@ def merge_one(a, n: int) -> int:
             kind = act[0]["activity_type"] if act else "none"
             print(f"{a.base}: {kind} {act[0]['after'][:8] if act else ''}", flush=True)
             return 0 if res.get("merged") and kind == "pr_merge" else 2
+        only_cancelled = not any(w in r for r in reasons for w in STOP if w != "cancelled")
+        if what == "stop" and only_cancelled and rerun_stalled(a.repo, head, tried):
+            time.sleep(a.every)
+            continue
         if what == "stop":                      # 2026-12-04: a loop started right after a push saw "no checks"
-            print(f"STOP at #{n}: a person must fix it", flush=True)
+            print(f"STOP at #{n}: a person must fix it" + (
+                f" ({', '.join(sorted(tried))} got no runner twice: re-run it, or pass --skip-os to merge without it)"
+                if tried and only_cancelled else ""), flush=True)
             return 2
         time.sleep(a.every)
 

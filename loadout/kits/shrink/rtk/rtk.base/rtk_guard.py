@@ -161,6 +161,21 @@ def selftest_start() -> list:
     bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
     bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
     bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
+    global SOURCES
+    import tempfile
+    held, path = SOURCES, os.environ.get("PATH", "")
+    with tempfile.TemporaryDirectory() as tmp:            # rtk installed, its hooks not wired: the start says so
+        fake = Path(tmp) / ("rtk.exe" if os.name == "nt" else "rtk")
+        fake.write_text("#!/bin/sh\n", encoding="utf-8")
+        fake.chmod(0o755)
+        (Path(tmp) / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
+        SOURCES, os.environ["PATH"] = [Path(tmp) / "settings.json", Path(tmp) / "none.json"], tmp + os.pathsep + path
+        try:
+            unwired = alive()
+        finally:
+            SOURCES, os.environ["PATH"] = held, path
+    bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
+        "RTK IS OFF" not in unwired and "put back" not in unwired))
     return bad
 
 

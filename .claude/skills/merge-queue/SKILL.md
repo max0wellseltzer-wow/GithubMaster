@@ -59,7 +59,8 @@ Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a
    GitHub refuse if the branch moved since you checked it).
 5. Waiting and merging: `queue_status.py OWNER/REPO 118 85 107 --merge` (`run_in_background`) waits for each PR
    to be READY, merges it with the checked sha, confirms `pr_merge` on the base, then takes the next; it stops on
-   a failed check, a conflict or a guard. Add `subscribe_pr_activity` and one `send_later` check-in. Never a
+   a failed check, a conflict or a guard. A job cancelled before any runner took it (0 steps) is re-run once per
+   push by the loop itself; a second stall stops and names the job. Add `subscribe_pr_activity` and one `send_later` check-in. Never a
    foreground sleep.
    Max may allow merging before slow runners finish (2026-11-30: "merge what you can"): add `--skip-os macos`.
    Only on his word; those checks then first run on master, so read master's results after the merges.

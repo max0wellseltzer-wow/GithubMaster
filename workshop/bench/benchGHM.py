@@ -106,9 +106,10 @@ NOMACHINE = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "cor
 COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # left out of an exam's copy of a repo
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 # Where paid runs stop: the plan window's share. Max, 2026-12-15: "fix what ever is causing benches to be blocked"
-# (the old 0.7 left 30% for the owner and held every bench at a 92% reading). 0.97 still stops short of the real
+# (the old 0.7 left 30% for the owner and held every bench at a 92% reading). Max, 2026-12-16: 0.97 still held a
+# bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
-PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.97)
+PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -244,6 +245,12 @@ def split_arm(arm: str) -> tuple[str, str, str] | None:
     return (head, key, value) if at and eq and key and value else None
 
 
+def arm_preset(arm: str) -> str:
+    """The preset an arm is made from: `p`, `p~piece` and `p@KEY=value` all give `p`. Every lookup by preset name
+    goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
+    return re.split("[~@]", arm)[0]
+
+
 def arm_unknown(arm: str, known: dict) -> bool:
     """True when the arm names no preset (or piece) it holds, or a limit key the preset does not set."""
     limit = split_arm(arm)
@@ -265,7 +272,7 @@ def apply_arm(arm: str, copy: Path) -> None:
     try:
         apply_arm_now(arm, copy)
     finally:
-        name = re.split(r"[~@]", arm)[0]
+        name = arm_preset(arm)
         presets = copy / "loadout" / "presets"
         if presets.is_dir() and not any(presets.rglob(name + ".json")):
             if before is None:
@@ -296,6 +303,8 @@ def arm_selftest() -> bool:
     known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
+        return False
+    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
@@ -892,7 +901,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("no piece makes a repo that is no folder", stray_selftest), ("bench --odds", odds_selftest),
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
-              ("bench --paired", paired_selftest), ("bench sprt", sprt_selftest),
+              ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
@@ -1747,6 +1756,51 @@ def exam_base(repo: Path, base: str, copy: Path, hidden: set) -> bool:
     return True
 
 
+def exam_told(copy: Path, known: dict, arm: str, faults=None) -> int:
+    """Mark the doctor's faults in an exam copy as already told, so the session's start gets the doctor's one
+    "known faults" line in place of a list. A copy is a snapshot of GithubMaster wearing another preset, with no
+    remote, no cloud receipt and an old base: in 2026-12-16's lean-deep pair the doctor told every session 17 to 26
+    "PIECES NOT WORKING ... Tell Max" lines, made by the bench, not by the arm, and a session added a line about them
+    after its answer, which the grader reads last. The faults are found once per arm (38 s in a copy) and written to
+    the copy's own git folder, where the doctor keeps what it told (doctorGHM.TOLD). A copy whose hooks do not run
+    the doctor is left alone. Returns how many faults were marked."""
+    try:
+        if "doctorGHM" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return 0
+    except OSError:
+        return 0
+    if not (copy / ".git").is_dir():
+        return 0
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import doctorGHM
+    if arm not in known:
+        known[arm] = (faults or (lambda where: doctorGHM.faults(where, starting=True)))(copy)
+    (copy / ".git" / doctorGHM.TOLD).write_text(json.dumps(dict.fromkeys(known[arm], time.time()), indent=1),
+                                                 encoding="utf-8")
+    return len(known[arm])
+
+
+def exam_told_selftest() -> bool:
+    """Made-up faults: the doctor's start in a copy marked by exam_told says they are known, and lists none."""
+    if str(G) not in sys.path:
+        sys.path.insert(0, str(G))
+    import doctorGHM
+    made = ["guards      Edit(x) is no longer denied", "backup      there is no remote"]
+    asked = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        copy, known = Path(tmp), {}
+        subprocess.run(["git", "init", "-q"], cwd=copy, capture_output=True)
+        (copy / ".claude").mkdir()
+        (copy / ".claude" / "settings.json").write_text('{"x": "doctorGHM.py --start"}', encoding="utf-8")
+        marked = exam_told(copy, known, "a", faults=lambda where: asked.append(where) or made)
+        again = exam_told(copy, known, "a", faults=lambda where: asked.append(where) or made)
+        said = doctorGHM.report(copy, made, {"source": "startup"})
+        (copy / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        plain = exam_told(copy, {}, "b", faults=lambda where: made)
+    return marked == again == 2 and len(asked) == 1 and "NOT WORKING" not in said and "known fault" in said and plain == 0
+
+
 def exam_setup(copy: Path, command: str, folder: Path) -> str:
     """Run a question's `setup` in its copy, after the arm is put in and before any session: "" when it exits 0, else
     the end of what it printed. A word naming a file beside the sheet becomes that file's path, so a setup script
@@ -1832,6 +1886,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
     today's pieces on a fixed task. A base this clone does not have is fetched once; when it still cannot be read,
     the copy falls back to the files as they stand, and says so (exam_base)."""
     env = {name: str(value) for name, value in (sheet.get("env") or {}).items()}
+    told: dict = {}                       # exam_told: the doctor's faults in this sheet's copies, found once per arm
     try:                                  # a fill that cannot be pasted stops the exam before any session is asked
         for item in (i for q in sheet.get("q") or [] for i in q.get("then") or []):
             exam_fill(repo, item)
@@ -1898,6 +1953,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)
+                exam_told(copy, told, arm)    # the bench's own faults in the copy: told once, not listed each start
                 if (copy / GATE).is_file() and (copy / ".githooks").is_dir():
                     # an arm with the gate runs the repo's checks, and GithubMaster's ask for its hook switched on, as
                     # in every clone: a fresh copy never had it, so sure-quality failed its preflight (2026-12-11)
@@ -2027,7 +2083,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm.split("~")[0]),
+                       "pieces_sha": pieces_sha(arm_preset(arm)),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
@@ -4289,7 +4345,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=PLAN_STOP, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
-                    "or the newest row hit the usage limit; default PLAN_STOP (0.97, or GHM_PLAN_STOP); 1.01 stops only at the limit")
+                    "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
