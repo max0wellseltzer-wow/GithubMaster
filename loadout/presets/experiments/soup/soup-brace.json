@@ -50,7 +50,7 @@
     "6. Skills: `python3 brain/skill-library/librarian/find.py <words>`; never install one.",
     "7. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.",
     "8. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
-    "9. End: RESULT / FILES / OPEN."
+    "9. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "outside": [
     {

@@ -9,7 +9,7 @@
   "workflow": [
     "PRESET race-trim (a contest entry: follow these steps exactly)",
     "1. A cut output names a file: grep it, do not rerun.",
-    "2. End: three lines (RESULT / FILES / OPEN)."
+    "2. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "everything else"
 }

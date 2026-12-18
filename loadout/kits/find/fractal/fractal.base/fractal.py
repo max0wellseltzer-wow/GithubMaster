@@ -649,6 +649,8 @@ def helped(repo: Path) -> str:
     steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
     graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
     # graph first: the `~` ties sentence goes, graphify's own start line already says `graphify callers <name>` (GHM, 2026-12-16)
+    if graph_first and os.environ.get("GHM_START") == "full":     # the bench's other arm: the sentence kept
+        return GRAPH_FIRST + HELP.split("\n", 1)[1]
     return GRAPH_FIRST + HELP.split("\n", 1)[1].rsplit("\n", 1)[0] + "\nRead a file only after its card." if graph_first else HELP
 
 
@@ -702,7 +704,8 @@ def hook() -> int:
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
-        print(at_start(card(db, ".")) + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
+        full = os.environ.get("GHM_START") == "full"            # the bench's other arm: the start as it was before
+        print((card(db, ".") if full else at_start(card(db, "."))) + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
     else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
