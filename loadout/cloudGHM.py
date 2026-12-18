@@ -47,6 +47,7 @@ if it must move, change the environment's setup script in the same hour (a missi
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import subprocess
@@ -98,6 +99,7 @@ def add_excludes(repo: Path) -> list[str]:
     return settings_merge.append_lines(repo / ".git" / "info" / "exclude", list(EXCLUDE))
 
 
+@functools.lru_cache(maxsize=None)
 def graphify_ready(base: Path, home: Path | None = None) -> bool:
     """graphify is installed, starts, and holds its MCP extra: the setup then leaves it alone. A setup run again in
     a live session (doctorGHM's catch-up) force-reinstalled it under the running graph server and the hooks that
@@ -105,8 +107,9 @@ def graphify_ready(base: Path, home: Path | None = None) -> bool:
     sys.path.insert(0, str(base))
     import graph_serve
     py = graph_serve.graphify_python(home or Path.home(), shutil.which("graphify"))
-    return bool(py) and subprocess.run([py, "-c", "import mcp, graphify.serve, graphify.__main__"],
-                                       capture_output=True).returncode == 0
+    # its command line is imported (0.1 s); mcp and the server are only looked for (importing them takes 0.9 s)
+    look = "import sys, importlib.util as u, graphify.__main__; sys.exit(not (u.find_spec('mcp') and u.find_spec('graphify.serve')))"
+    return bool(py) and subprocess.run([py, "-c", look], capture_output=True).returncode == 0
 
 
 def steps(folder: Path) -> list[tuple[str, object]]:
