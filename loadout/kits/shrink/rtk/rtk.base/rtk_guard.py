@@ -53,6 +53,13 @@ def alive() -> str:
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+    board = ROOT / ".claude/switchboard.json"          # a switchboard runs the hooks: settings.json names only the board
+    if "switchboard.py" in wired and board.is_file():
+        try:
+            wired += json.dumps([s for s in json.loads(board.read_text(encoding="utf-8-sig")).get("slots", [])
+                                 if s.get("event") == "PreToolUse" and s.get("mode", "on") != "off"])
+        except (OSError, ValueError, AttributeError):
+            pass
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
@@ -159,6 +166,8 @@ def selftest_start() -> list:
     bad += ["a resumed session was told about RTK again"] * bool(said("resume").strip())
     fresh = said("startup")
     bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
+    boarded = "rtk hook claude" in (ROOT / ".claude/switchboard.json").read_text(encoding="utf-8") if (ROOT / ".claude/switchboard.json").is_file() else False
+    bad += ["RTK runs through the switchboard here and a fresh start called it off (2026-12-18)"] * (bool(shutil.which("rtk")) and boarded and "RTK IS OFF" in fresh)
     bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
     bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
     global SOURCES

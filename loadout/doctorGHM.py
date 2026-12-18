@@ -182,11 +182,12 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
 def runners(repo: Path) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28)."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). switchboard.json too: where a
+    switchboard runs the hooks, settings.json names only the board (11 run hooks were called unrun, 2026-12-18)."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo)
+        repo / ".claude" / "briefs.json", repo / ".claude" / "switchboard.json") if place.is_file()) + user_servers(repo)
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -637,6 +638,14 @@ def selftest() -> int:
             file.write_text(text, encoding="utf-8")
         cases += [("a workspace's own file under a renamed copy's name is not called a drifted copy",
                    not ours(mine, G / RENAMED["session_guard.py"]) and ours(drifted, G / RENAMED["session_guard.py"]))]
+        board = Path(tmp) / "board"
+        (board / ".claude" / "hooks").mkdir(parents=True)
+        (board / ".claude" / "hooks" / "slot_hook.py").write_text("", encoding="utf-8")
+        (board / ".claude" / "settings.json").write_text('{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python switchboard.py run Stop"}]}]}}', encoding="utf-8")
+        before = not_run(board / ".claude" / "hooks" / "slot_hook.py", runners(board))
+        (board / ".claude" / "switchboard.json").write_text('{"slots": [{"event": "Stop", "command": "python .claude/hooks/slot_hook.py"}]}', encoding="utf-8")
+        cases += [("a hook only a switchboard slot runs is not called unrun (and so never taken out by unserved)",
+                   before and not not_run(board / ".claude" / "hooks" / "slot_hook.py", runners(board)))]
         cases += [("a hook that names a file by its whole path, and the file is gone, is broken",
                    any(gone in fault and fault.startswith("broken") for fault in faults(plain)))]
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
