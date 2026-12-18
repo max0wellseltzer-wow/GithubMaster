@@ -42,28 +42,19 @@ def pieces(text: str) -> tuple[int, int, int]:
 
 
 def settings_hook_rows(settings: Path) -> list[tuple[str, str, str]]:
-    """(event, matcher, command) for every hook command in a settings file."""
+    """(event, matcher, command) for every hook command a workspace's settings.json runs. Where a switchboard runs
+    the hooks, its slots stand in place of its one command per event (switchboard.effective, the one reader of
+    wiring): the score counted 10 commands where 39 hooks ran (2026-12-18)."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("ghm_switchboard", Path(__file__).resolve().parents[2] / "loadout" / "kits"
+                                                  / "limit" / "switchboard" / "switchboard.base" / "switchboard.py")
+    board = importlib.util.module_from_spec(spec)
     try:
-        data = json.loads(settings.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        spec.loader.exec_module(board)
+        hooks = board.effective(settings.parent.parent)
+    except (OSError, ValueError, AttributeError, KeyError, TypeError):
         return []
-    rows = [(ev, g.get("matcher", "") or "", h.get("command", ""))
-            for ev, groups in (data.get("hooks") or {}).items() for g in groups for h in g.get("hooks", [])]
-    return board_rows(settings.with_name("switchboard.json"), rows)
-
-
-def board_rows(board: Path, rows: list) -> list[tuple[str, str, str]]:
-    """Where a switchboard runs the hooks (kits/limit/switchboard), settings.json names one board command per event
-    and the hooks are the board's slots: each board command is replaced by the slots of its event that are not off.
-    Without this the score counted 10 commands where 51 hooks ran (2026-12-18)."""
-    try:
-        slots = [s for s in json.loads(board.read_text(encoding="utf-8")).get("slots", []) if s.get("mode", "on") != "off"]
-    except (OSError, ValueError, AttributeError):
-        return rows
-    is_board = lambda command: "switchboard.py" in command and " run " in command   # noqa: E731
-    return [r for r in rows if not is_board(r[2])] + [
-        (s.get("event", ""), s.get("matcher", "") or "", s.get("command", "")) for s in slots
-        if any(is_board(r[2]) and r[0] == s.get("event") for r in rows)]
+    return [(ev, g.get("matcher", "") or "", h.get("command", "")) for ev, groups in hooks.items() for g in groups for h in g.get("hooks", [])]
 
 
 def scan(projects: Path, repo: Path, days: float) -> dict:

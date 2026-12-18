@@ -35,12 +35,30 @@ def read(path: Path) -> dict:
         return {}
 
 
+def switchboard():
+    """The one reader of what a workspace has wired (switchboard.effective): the copy beside this file, where this
+    file is installed, else GithubMaster's source. Never the examined folder's own copy: that would run its code."""
+    import importlib.util
+    here = Path(__file__).resolve()
+    source = next(p for p in (here.parent / "switchboard.py", *(q / "kits" / "limit" / "switchboard" / "switchboard.base"
+                                                                / "switchboard.py" for q in here.parents)) if p.is_file())
+    spec = importlib.util.spec_from_file_location("ghm_switchboard", source)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def items(repo: Path) -> list[tuple[str, str]]:
-    """(kind, name) of every hook script, MCP server and statusline the workspace sets."""
+    """(kind, name) of every hook script, MCP server and statusline the workspace sets. Where a switchboard runs the
+    hooks, its slots are the hook scripts: settings.json names only the board."""
     out = []
     for name in ("settings.json", "settings.local.json"):
         settings = read(repo / ".claude" / name)
-        for event, groups in (settings.get("hooks") or {}).items():
+        try:
+            hooks = switchboard().effective(repo) if name == "settings.json" and settings else settings.get("hooks")
+        except (OSError, ValueError, AttributeError, KeyError, TypeError, StopIteration):
+            hooks = settings.get("hooks")
+        for event, groups in (hooks or {}).items():
             for group in groups if isinstance(groups, list) else []:
                 for hook in group.get("hooks", []) if isinstance(group, dict) else []:
                     found = SCRIPT.findall(str(hook.get("command", "")))

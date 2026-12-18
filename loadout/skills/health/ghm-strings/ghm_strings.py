@@ -44,8 +44,15 @@ def unbenched(pieces_md: Path) -> int:
     return sum("not benched yet" in line for line in pieces_md.read_text(encoding="utf-8").splitlines())
 
 
+def switchboard():
+    """The one reader of what a workspace has wired (switchboard.effective), through settings_merge."""
+    sys.path.insert(0, str(GM / "loadout"))
+    import settings_merge
+    return settings_merge.switchboard()
+
+
 def events(settings: Path) -> list[str]:
-    hooks = json.loads(settings.read_text(encoding="utf-8")).get("hooks", {})
+    hooks = switchboard().effective(settings.parent.parent)      # a switchboard's slots, not its one entry per event
     counts = {ev: sum(len(g.get("hooks", [])) for g in groups) for ev, groups in hooks.items()}
     return [f"{n} {ev}" for ev, n in sorted(counts.items(), key=lambda kv: -kv[1])]
 
