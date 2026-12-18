@@ -1,0 +1,30 @@
+{
+  "name": "weave-riffle",
+  "for": "Trust a test only after it has been shaken. Mixes: Inspect AI (dataset, solver, scorer kept apart), SWE-bench (each test must fail without the fix and pass with it), teeth (how many planted bugs a check catches). Skills: riffle-order, flaky-test-verdict, brittle-test-audit, fake-secret-sentinels, bats-testing-patterns, test-detect. Family weave (2026-12-18), see WEAVE.md.",
+  "pieces": [
+    "deny.base",
+    "goal.line",
+    "trim.pointer",
+    "shutdown.stub"
+  ],
+  "env": {
+    "BASH_MAX_OUTPUT_LENGTH": "16000"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "skillListingBudgetFraction": 0.001
+  },
+  "workflow": [
+    "PRESET weave-riffle (shake a test before trusting it)",
+    "1. Find the test framework from the config files, then run only the tests you are targeting (test-detect).",
+    "2. A new or fixed test must fail without the fix and pass with it. Show both runs.",
+    "3. A failure that comes and goes: run it 20 times, count k of n, and change one factor per round (flaky-test-verdict).",
+    "4. Shuffle the test order k times with a seed, and run each test alone: name each one STABLE, VICTIM or BRITTLE (riffle-order).",
+    "5. Make harmless changes (reorder definitions, rename locals, set PYTHONHASHSEED). A test that fails on them is brittle.",
+    "6. Fake secrets are long FAKE_KEY_ strings: check the fake one is absent and the real value is present.",
+    "7. End: RESULT / test verdicts / FILES / OPEN."
+  ],
+  "leaves_out": "memory and compaction pieces: a test session is short",
+  "measured": "not measured"
+}

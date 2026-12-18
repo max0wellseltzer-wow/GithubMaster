@@ -67,7 +67,7 @@ a run and still passes all 10 checks. Sheet label `repay-exam.toml 5b4bd66fa907`
 
 - The short ledger does not feed the next compaction as the full one did (+35%): a tie, and a narrower range
   ($0.26 wide against lean-long's $0.76). Not in any preset; it stays a stackable.
-- Regrade: `late-where`'s key found four more `def where(` in `workshop/archived/brain/` (added to master
+- Regrade: `late-where`'s key found four more `def where(` in workshop/archived/brain/ (now on branch `archive/workshop-archived`) (added to master
   2026-11-30), so it gave no single truth and every run read 9/10. Every session answered
   `loadout/presets/presetGHM.py`, the true file. The key now skips `archived/` in this sheet, `long-cloud-exam.toml`
   and both race sheets; the 60 rows carry `regraded`.

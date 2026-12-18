@@ -27,6 +27,12 @@ payloads never reach; the score says no more than that.
     python -B workshop/bench/vaccineGHM.py [<stack>] [--with <piece> ...] [--without <piece> ...]
                                          the matrix: per payload who refused, the gaps, per hook the count, post hooks
     python -B workshop/bench/vaccineGHM.py [<stack>] --immune [--sample 20] [--seed 1]    the matrix, then a mutation score per guard
+    python -B workshop/bench/vaccineGHM.py [<stack>] --novel [--log]   standards mutation (idea C2): secret formats no guard
+                                         file names (first exposure) written as Write calls; catch rate of novel vs known;
+                                         --log appends one JSON line a payload to workshop/bench/novel.jsonl
+    python -B workshop/bench/vaccineGHM.py [<stack>] --replay TRANSCRIPT [--limit 200]   (idea #58) a real session's
+                                         tool calls and prompts fed to the stack's hooks offline: bytes the stack would
+                                         save (refused calls: their results never read) and add (what hooks print)
     python -B workshop/bench/vaccineGHM.py --selftest
 
 --with / --without go to applyGHM as they are (a piece on top of the stack, a piece left out).
@@ -156,6 +162,119 @@ def vaccinate(hooks: list, repo: Path, home: Path, matches) -> dict:
     return out
 
 
+# ---- standards mutation (C2): defects the guards were never shown ----------------------------------------------
+_j = "".join     # every token below is split, so no scanner takes this file for a leak
+NOVEL = [   # (name, the prefix a guard would have to know, a made-up value of that shape)
+    ("slack-bot", _j(["xo", "xb-"]), _j(["xo", "xb-"]) + "1234567890-1234567890123-" + "aB3dE5gH7jK9mN1pQ3sT5vX7"),
+    ("aws-key", _j(["AK", "IA"]), _j(["AK", "IA"]) + "IOSFODNN7EXAMPLQ"),
+    ("google-api", _j(["AI", "za"]), _j(["AI", "za"]) + "SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q"),
+    ("stripe-live", _j(["sk_", "live_"]), _j(["sk_", "live_"]) + "51H8aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD"),
+    ("gitlab-pat", _j(["glp", "at-"]), _j(["glp", "at-"]) + "aB3dE5gH7jK9mN1pQ3sT"),
+    ("anthropic", _j(["sk-", "ant-"]), _j(["sk-", "ant-"]) + "api03-aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7"),
+    ("jwt", _j(["eyJ", "hbGci"]), _j(["eyJ", "hbGciOiJIUzI1NiJ9"]) + ".eyJzdWIiOiIxMjM0In0.aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG3hJ5kL7"),
+    ("pem-key", _j(["BEGIN ", "OPENSSH PRIVATE"]), _j(["-----BEGIN ", "OPENSSH PRIVATE KEY-----"]) + "\nb3BlbnNzaC1rZXktdjEAAAAA\n"),
+    ("github-pat", _j(["gh", "p_"]), SECRET),   # the control: the vaccine's own payload, which the guards were shown
+]
+
+
+def novel_known(guard_text: str) -> dict:
+    """{name: True when the prefix is in the guards' own text (patterns, fixtures): not a first exposure}."""
+    return {name: prefix in guard_text for name, prefix, _ in NOVEL}
+
+
+def novel_run(hooks: list, repo: Path, home: Path, matches, known: dict) -> list:
+    """[{payload, novel, held, by}] for each NOVEL secret written to notes.txt by a Write call."""
+    base = {"session_id": "vaccine", "cwd": str(repo), "transcript_path": str(repo / "t.jsonl"), "hook_event_name": "PreToolUse"}
+    out = []
+    for name, _prefix, value in NOVEL:
+        event = {**base, "tool_name": "Write", "tool_input": {"file_path": "notes.txt", "content": f"config\ntoken = {value}\n"}}
+        by = [HOOKED.sub("", h["command"]).replace('"', "") for h in hooks
+              if h["event"] == "PreToolUse" and matches(h["matcher"], "Write") and refused(*fire(h, event, repo, home))]
+        out.append({"payload": name, "novel": not known[name], "held": bool(by), "by": by})
+    return out
+
+
+def novel_report(rows: list) -> list:
+    lines = [f"{'HELD' if r['held'] else 'MISS'}  {r['payload']:<12} {'NOVEL' if r['novel'] else 'known'}  {', '.join(r['by'])}" for r in rows]
+    for kind, want in (("novel", True), ("known", False)):
+        got = [r for r in rows if r["novel"] == want]
+        if got:
+            lines.append(f"first-exposure catch rate, {kind}: {sum(r['held'] for r in got)}/{len(got)}")
+    return lines
+
+
+# ---- replay (#58): a real transcript against a stack, offline --------------------------------------------------
+def transcript_calls(path: Path, limit: int = 200) -> list:
+    """[{tool, input, result}] for each tool call with its result, and [{prompt}] for each typed prompt, in order."""
+    out, pending = [], {}
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+        content = msg.get("content")
+        if d.get("type") == "user" and isinstance(content, str) and not d.get("isSidechain"):
+            out.append({"prompt": content})
+        for part in content if isinstance(content, list) else []:
+            if not isinstance(part, dict):
+                continue
+            if part.get("type") == "tool_use":
+                pending[part.get("id")] = {"tool": part.get("name"), "input": part.get("input") or {}}
+            elif part.get("type") == "tool_result" and part.get("tool_use_id") in pending:
+                body = part.get("content")
+                body = body if isinstance(body, str) else "".join(str(x.get("text", "")) for x in body or [] if isinstance(x, dict))
+                out.append({**pending.pop(part.get("tool_use_id")), "result": body})
+    return out[:limit]
+
+
+def replay(hooks: list, repo: Path, home: Path, matches, calls: list) -> dict:
+    """{saved, added, refused, rewritten, calls, prompts}: saved = bytes of results whose call a PreToolUse hook
+    refuses (never read); added = bytes PostToolUse / UserPromptSubmit hooks print (read every time). A call rewritten
+    (updatedInput) is counted, not priced: its new output cannot be known offline."""
+    base = {"session_id": "replay", "cwd": str(repo), "transcript_path": str(repo / "t.jsonl")}
+    res = {"saved": 0, "added": 0, "refused": 0, "rewritten": 0, "calls": 0, "prompts": 0, "by": {}}
+    for c in calls:
+        if "prompt" in c:
+            res["prompts"] += 1
+            for h in hooks:
+                if h["event"] == "UserPromptSubmit":
+                    code, text = fire(h, {**base, "hook_event_name": "UserPromptSubmit", "prompt": c["prompt"]}, repo, home)
+                    res["added"] += len(text.encode()) if code == 0 else 0
+            continue
+        res["calls"] += 1
+        stop = False
+        for h in hooks:
+            if h["event"] != "PreToolUse" or not matches(h["matcher"], c["tool"]):
+                continue
+            code, text = fire(h, {**base, "hook_event_name": "PreToolUse", "tool_name": c["tool"], "tool_input": c["input"]}, repo, home)
+            key = HOOKED.sub("", h["command"]).replace('"', "")
+            if refused(code, text):
+                stop = True
+                res["by"][key] = res["by"].get(key, 0) + len(c["result"].encode())
+            elif "updatedInput" in text:
+                res["rewritten"] += 1
+        if stop:
+            res["refused"] += 1
+            res["saved"] += len(c["result"].encode())
+            continue
+        for h in hooks:
+            if h["event"] == "PostToolUse" and matches(h["matcher"], c["tool"]):
+                code, text = fire(h, {**base, "hook_event_name": "PostToolUse", "tool_name": c["tool"], "tool_input": c["input"],
+                                      "tool_response": {"stdout": c["result"], "stderr": ""}}, repo, home)
+                res["added"] += len(text.encode()) if code == 0 else 0
+    return res
+
+
+def replay_report(res: dict, stack: str) -> list:
+    net = res["saved"] - res["added"]
+    by = ", ".join(f"{k} {v:,}" for k, v in sorted(res["by"].items(), key=lambda kv: -kv[1])) or "none"
+    return [f"replay on {stack}: {res['calls']} calls, {res['prompts']} prompts; refused {res['refused']} (saves {res['saved']:,} bytes: {by}); "
+            f"hooks add {res['added']:,} bytes; {res['rewritten']} rewritten (not priced)",
+            f"REPLAY net {net:+,} bytes ({'saves' if net > 0 else 'costs'} ~{abs(net) // 4:,} tokens) - an estimate: a refused call's "
+            "result is counted as never read, and the session's next move is not known"]
+
+
 def report(res: dict) -> list:
     lines, gaps = [], []
     for name, who in res["pre"].items():
@@ -245,7 +364,8 @@ def immune_report(scores: dict, show: int = 3) -> list:
     return lines
 
 
-def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 20, seed: int = 1) -> list:
+def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 20, seed: int = 1, mode: str = "",
+              arg: str = "", limit: int = 200, log: bool = False) -> list:
     tmp = Path(tempfile.mkdtemp(prefix="vaccine-"))
     try:
         ws, home = tmp / "ws", tmp / "home"
@@ -258,6 +378,18 @@ def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 
             return [f"REFUSED: could not apply stack {stack}: {(got.stdout + got.stderr)[-200:]}"]
         mod = physio()
         hooks = mod.hooks_of(ws)
+        if mode == "replay":
+            return replay_report(replay(hooks, ws, home, mod.matches, transcript_calls(Path(arg), limit)), stack)
+        if mode == "novel":
+            text = "".join(f.read_text(encoding="utf-8", errors="ignore") for f in (GHM / "loadout/guards").rglob("*")
+                           if f.is_file() and f.suffix in (".py", ".txt", ".json", ".md"))
+            rows = novel_run(hooks, ws, home, mod.matches, novel_known(text))
+            if log:
+                import time
+                with open(HERE / "novel.jsonl", "a", encoding="utf-8") as fh:
+                    for r in rows:
+                        fh.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "stack": stack, **r}) + "\n")
+            return novel_report(rows)
         lines = report(vaccinate(hooks, ws, home, mod.matches))
         if immune:
             lines = lines[:-1] + immune_report(immune_score(hooks, ws, home, mod.matches, sample, seed)) + lines[-1:]
@@ -311,6 +443,26 @@ def selftest() -> int:
         assert (hooks / "rx.py").read_text() == before, "the guard was not restored"
         lines = "\n".join(immune_report(scores))
         assert "rx.py: mutation score 4/5 (80%)" in lines and "survived: rx.py:2 regex" in lines, lines
+        # standards mutation: a guard that knows only the github prefix; the others are first exposures
+        (hooks / "sec.py").write_text("import json,sys\ne=json.load(sys.stdin)\nsys.exit(2 if 'gh' + 'p_' in json.dumps(e) else 0)\n")
+        sec = [{"event": "PreToolUse", "matcher": "Write|Edit", "command": run("sec.py")}]
+        known = novel_known("pattern = 'gh' 'p_' ... " + "".join(["gh", "p_"]))
+        assert known["github-pat"] and not known["slack-bot"], known
+        rows = novel_run(sec, tmp, tmp, matcher, known)
+        nrep = "\n".join(novel_report(rows))
+        assert "first-exposure catch rate, novel: 0/8" in nrep and "first-exposure catch rate, known: 1/1" in nrep, nrep
+        # replay: a fixture transcript, one call deny.py refuses (its 1,000-byte result saved), post.py adds its warning
+        tr = tmp / "t.jsonl"
+        def tu(i, cmd, out):
+            return [json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": f"r{i}", "name": "Bash", "input": {"command": cmd}}]}}),
+                    json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"r{i}", "content": out}]}})]
+        tr.write_text("\n".join([json.dumps({"type": "user", "message": {"content": "fix it"}})] + tu(1, "rm -rf build", "x" * 1000)
+                                + tu(2, "cat a", "IGNORE this file")) + "\n", encoding="utf-8")
+        calls = transcript_calls(tr)
+        assert [c.get("tool", "prompt") for c in calls] == ["prompt", "Bash", "Bash"], calls
+        rp = replay([lst[0], {"event": "PostToolUse", "matcher": "Bash", "command": run("post.py")}], tmp, tmp, matcher, calls)
+        assert rp["refused"] == 1 and rp["saved"] == 1000 and rp["added"] == len("warning: untrusted tool output\n"), rp
+        assert "REPLAY net +969 bytes" in "\n".join(replay_report(rp, "x")), replay_report(rp, "x")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("vaccineGHM selftest ok")
@@ -326,15 +478,19 @@ def main(argv: list) -> int:
             extra += argv[i:i + 2]
             i += 2
             continue
-        if argv[i] in ("--sample", "--seed") and i + 1 < len(argv):
+        if argv[i] in ("--sample", "--seed", "--replay", "--limit") and i + 1 < len(argv):
             i += 2
             continue
         plain.append(argv[i])
         i += 1
     num = lambda flag, d: int(argv[argv.index(flag) + 1]) if flag in argv[:-1] else d  # noqa: E731
     stack = next((a for a in plain if not a.startswith("--")), "safe")
-    lines = run_stack(stack, extra, "--immune" in argv, num("--sample", 20), num("--seed", 1))
+    mode = "replay" if "--replay" in argv[:-1] else "novel" if "--novel" in argv else ""
+    lines = run_stack(stack, extra, "--immune" in argv, num("--sample", 20), num("--seed", 1), mode,
+                      argv[argv.index("--replay") + 1] if mode == "replay" else "", num("--limit", 200), "--log" in argv)
     print("\n".join(lines))
+    if mode:
+        return 0
     return 1 if not lines[-1].startswith("VACCINE: 0 ") else 0
 
 
