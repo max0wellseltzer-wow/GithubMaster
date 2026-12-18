@@ -179,6 +179,39 @@ def user_servers(repo: Path, config: Path | None = None) -> str:
     return " graph_serve" if "graphify.serve" in json.dumps(servers or {}) else ""
 
 
+def through_board(repo: Path, parsed: dict) -> dict:
+    """The settings with a switchboard's slots read as the hooks they are (kits/limit/switchboard). settings.json
+    then holds one `switchboard.py run <event>` entry per event and .claude/switchboard.json holds the hooks: read
+    alone, the settings called 11 wired hooks unrun and RTK off at every session start (2026-12-18). A slot switched
+    off is left out, and so is an event whose board entry is gone: nothing runs those."""
+    try:
+        board = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return parsed
+    slots = board.get("slots") if isinstance(board, dict) else None
+    hooks = {event: list(groups) for event, groups in parsed.get("hooks", {}).items() if isinstance(groups, list)}
+    boarded = {event for event, groups in hooks.items() if re.search(r"switchboard\.py\\?\"? run " + re.escape(event) + r"\b",
+                                                                    json.dumps(groups))}
+    for slot in slots if isinstance(slots, list) else []:
+        if (isinstance(slot, dict) and slot.get("event") in boarded and slot.get("mode", "on") != "off"
+                and isinstance(slot.get("command"), str)):
+            hook = {"type": "command", "command": slot["command"], "timeout": slot.get("timeout", 1800)}
+            hooks[slot["event"]].append({"matcher": slot["matcher"], "hooks": [hook]} if slot.get("matcher") else {"hooks": [hook]})
+    return {**parsed, "hooks": hooks}
+
+
+def boarded_text(repo: Path) -> str:
+    """The hooks a switchboard runs, as settings text, "" where the workspace has none."""
+    try:
+        parsed = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
+        return ""
+    through = through_board(repo, parsed)
+    return "" if through is parsed else json.dumps(through["hooks"])
+
+
 def runners(repo: Path) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
@@ -186,7 +219,7 @@ def runners(repo: Path) -> str:
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + user_servers(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + boarded_text(repo) + user_servers(repo)
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -211,6 +244,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
     out += settings_shape(wired)
     out += hooks_off(repo)
+    parsed = through_board(repo, parsed)       # a switchboard's slots are hooks too; the shape above is the file's own
+    wired += boarded_text(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -781,6 +816,19 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
+        board = Path(tmp) / "board"
+        (board / ".claude").mkdir(parents=True)
+        entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}
+        slot = {"id": "Stop:a", "event": "Stop", "matcher": "", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "mode": "on"}
+
+        def slots(*made: dict) -> str:
+            (board / ".claude" / "switchboard.json").write_text(json.dumps({"slots": list(made)}), encoding="utf-8")
+            return json.dumps(through_board(board, entry)["hooks"])
+        cases += [("a hook a switchboard slot runs is read as a hook of its event", "a.py" in slots(slot)),
+                  ("a slot switched off runs nothing", "a.py" not in slots({**slot, "mode": "off"})),
+                  ("a slot of an event the settings do not send to the board runs nothing",
+                   "a.py" not in slots({**slot, "event": "SessionStart"})),
+                  ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
