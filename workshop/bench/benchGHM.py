@@ -442,11 +442,22 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+TAKEN_OVER = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check another runs (graphify.base+map, 2026-12-16)
+
+
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there,
+    and less a start hook TAKEN_OVER by one still wired: graph_map.py runs graph_fresh's check, so +map unhooks it
+    on purpose (the full and max stacks were called broken for it, 2026-12-18)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
+    settings = repo / ".claude" / "settings.json"
+    wired = settings.read_text(encoding="utf-8") if settings.is_file() else ""
+
+    def taken(entry: str) -> bool:
+        return entry.startswith("hook:SessionStart:") and any(
+            old in entry and new in wired for old, new in TAKEN_OVER.items())
+    return {e for e in lost if not taken(e) and not (e.startswith("hook:SessionStart:") and kept and all(
         json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
 
 

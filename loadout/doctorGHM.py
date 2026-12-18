@@ -403,7 +403,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a switchboard slot runs too
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -733,6 +733,16 @@ def selftest() -> int:
         only_twins = start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")
         pruned, dropped = prune(only_twins, hook_keys(json.loads((plain / ".claude" / "settings.json").read_text())))
         cases += [("a local file of twins only is left with no hooks key at all", "hooks" not in pruned and dropped == ["SessionStart fractal.py"])]
+        kept_settings = (plain / ".claude" / "settings.json").read_text(encoding="utf-8")
+        (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [   # 2026-12-18
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+        (plain / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py" --start x'}]}), encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py")), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is taken out too", untwin(plain) == ["SessionStart doctorGHM.py"]
+                   and twice(plain, through_board(plain, json.loads((plain / ".claude" / "settings.json").read_text())), home=Path(tmp)) == [])]
+        (plain / ".claude" / "switchboard.json").unlink()
+        (plain / ".claude" / "settings.json").write_text(kept_settings, encoding="utf-8")
         (repo / ".claude").mkdir(exist_ok=True)
         (repo / ".claude" / "settings.json").write_text((plain / ".claude" / "settings.json").read_text(), encoding="utf-8")
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
