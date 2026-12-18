@@ -112,6 +112,8 @@ def remedy(fault: str) -> tuple[bool, str]:
     kind = next((kind for kind in MEND if fault.startswith(kind)), "")
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "tool" and "code graph is missing" in fault:
+        return False, "graphify update {ws} --force"          # what graph_fresh.py runs at a session start
     if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
         return False, "by hand: the line says what"          # a graph behind, a git hook gone: no program to install
     return MEND.get(kind, (False, "by hand: the line says what"))
@@ -765,6 +767,8 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        cases += [("a graph behind names the command that rebuilds it, and fix leaves it to the owner", remedy(
+            "tool        the code graph is missing, or a commit newer than it changed code") == (False, "graphify update {ws} --force"))]
         cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
         (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
         cases += [("a hook that starts a program that is not there is broken, also behind an environment word",
