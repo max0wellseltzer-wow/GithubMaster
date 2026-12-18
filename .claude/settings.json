@@ -10,6 +10,8 @@
       "Write(.githooks/pre-commit)",
       "Edit(.claude/settings.json)",
       "Write(.claude/settings.json)",
+      "Edit(CLAUDE.md)",
+      "Write(CLAUDE.md)",
       "Bash(git commit*--no-verify*)",
       "Bash(git commit -n*)",
       "Bash(git config*core.hooksPath*)",
@@ -149,8 +151,7 @@
       "TaskGet",
       "TaskList",
       "TaskUpdate",
-      "WebFetch",
-      "WebSearch",
+      
       "Edit(config/memory-types.txt)",
       "Write(config/memory-types.txt)",
       "mcp__claude-code-remote__create_trigger",
@@ -349,15 +350,6 @@
       }
     ],
     "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base/graph_fresh.py\"",
-            "timeout": 1800
-          }
-        ]
-      },
       {
         "hooks": [
           {
@@ -658,20 +650,14 @@
         ]
       }
     ],
-    "SessionEnd": [
+        "SessionEnd": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
             "timeout": 1800
-          }
-        ]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [
+          },
           {
             "type": "command",
             "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --end",

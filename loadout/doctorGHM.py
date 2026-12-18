@@ -9,6 +9,8 @@
                                                                  differs from GithubMaster's (refresh()), and takes
                                                                  out of settings.local.json each hook settings.json
                                                                  already runs (untwin())
+    python <GithubMaster>/loadout/doctorGHM.py --settings <repo>     only the settings fault below (a key named twice, a
+                                                                 core tool denied): fast, for a commit gate; exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
                                                                  its own folder, and whether it is there
 
@@ -20,6 +22,9 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
     broken        a hook in the settings runs a file that is not there
+    settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
+                  is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
+                  2026-12-16), or its deny list takes away a tool no session works without (CORE)
     missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
@@ -119,6 +124,29 @@ def dead_hooks(entries: list, files: list[Path]) -> list[str]:
     return sorted(set(out))
 
 
+CORE = ("Bash", "Read", "Edit", "Write", "Grep", "Glob", "Task", "Agent", "ToolSearch")   # a bare deny of one cripples a session
+
+
+def settings_shape(text: str, where: str = ".claude/settings.json") -> list[str]:
+    """Faults json.loads hides: a key named twice in one object (the first is dropped), and a deny rule that takes
+    away a CORE tool whole (a rule with a pattern, Edit(x), takes only part and is fine)."""
+    twice = []
+
+    def pairs(items: list) -> dict:
+        seen = [key for key, _ in items]
+        twice.extend(sorted({key for key in seen if seen.count(key) > 1} - set(twice)))
+        return dict(items)
+
+    try:
+        parsed = json.loads(text, object_pairs_hook=pairs)
+    except ValueError:
+        return []                              # faults() already says it does not parse
+    deny = (parsed.get("permissions") or {}).get("deny") or [] if isinstance(parsed, dict) else []
+    cut = [tool for tool in CORE if tool in deny]
+    return ([f"settings    {where} names {', '.join(map(repr, twice))} twice in one place: JSON keeps the last, the first never runs"] * bool(twice)
+            + [f"settings    {where} denies {', '.join(cut)}: no session can work without them"] * bool(cut))
+
+
 def hooks_off(repo: Path, home: Path | None = None) -> list[str]:
     """`disableAllHooks: true` in the repo's settings, its settings.local.json or the user's own settings turns every hook
     off, so no piece runs however well it is wired (2026-12-13: the doctor said ALIVE over it; apply only warned)."""
@@ -181,6 +209,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         parsed = None
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
+    out += settings_shape(wired)
     out += hooks_off(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
@@ -244,7 +273,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         names, hooks_at = git(repo, ("log", f"--since=@{built}", *fresh.CHANGED), ("rev-parse", "--git-path", "hooks"))
         if not shutil.which("graphify"):
             out.append("tool        graphify is not installed")
-        elif starting and "graph_fresh.py" in wired:
+        elif starting and ("graph_fresh.py" in wired or "graph_map.py" in wired):   # the map runs the fresh check
             pass                       # that hook is rebuilding it at this same session start, and says so itself
         elif not graph.is_file() or fresh.code_in(names):
             out.append("tool        the code graph is missing, or a commit newer than it changed code")
@@ -561,9 +590,16 @@ def unserved(repo: Path) -> list[str]:
 
 def selftest() -> int:
     """What a session start is told about the same faults, start after start. The faults are made up: this
-    tests the telling, not the examining."""
+    tests the telling, not the examining. Then settings_shape() on made-up settings."""
     import tempfile
     problems = []
+    good = '{"permissions": {"deny": ["Edit(x)", "WebFetch"]}, "hooks": {"SessionEnd": []}}'
+    two = '{"hooks": {"SessionEnd": [], "Stop": [], "SessionEnd": []}}'
+    core = '{"permissions": {"deny": ["Grep", "Task", "Bash(rm -rf*)"]}}'
+    problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
+    problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
+    problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
+    problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo, plain = Path(tmp) / "repo", Path(tmp) / "plain"
         repo.mkdir()
@@ -765,6 +801,12 @@ if __name__ == "__main__":
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    if "--settings" in sys.argv:
+        found = [line for repo in (args or ["."]) for line in settings_shape(
+            (Path(repo) / ".claude" / "settings.json").read_text(encoding="utf-8-sig", errors="replace")
+            if (Path(repo) / ".claude" / "settings.json").is_file() else "{}", f"{repo}/.claude/settings.json")]
+        print("\n".join(found) or "SETTINGS OK")
+        sys.exit(1 if found else 0)
     if "--ties" in sys.argv:
         rows = ties()
         print("".join(f"  {kind:7} {'there' if ok else 'NOT THERE':10} {what}  ({', '.join(sorted(files))})\n".replace("  ()", "")
