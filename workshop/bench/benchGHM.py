@@ -2695,7 +2695,25 @@ def startgate_selftest() -> bool:
         clock = start_bytes(repo)["unstable"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
+    # each part alone over a 100-byte budget is a fault; the same parts short are not (a planted long description, skill or agent, or a hook)
+    def plant(name, repo):
+        long, short = "d" * 400, "d" * 20
+        text = lambda kind, desc: f"---\nname: p\ndescription: {desc}\n---\nbody"  # noqa: E731
+        if name.startswith("skill"):
+            path, body = ".claude/skills/p/SKILL.md", text("s", long if name.endswith("long") else short)
+        elif name.startswith("agent"):
+            path, body = ".claude/agents/p.md", text("a", long if name.endswith("long") else short)
+        else:
+            path, body = ".claude/hooks/say.py", f"print('x' * {400 if name.endswith('long') else 20})"
+            (repo / ".claude").mkdir(parents=True, exist_ok=True)
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+                {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text(body, encoding="utf-8")
+    kinds = ["skill-long", "skill-short", "agent-long", "agent-short", "hook-long", "hook-short"]
+    _, planted = startgate(kinds, apply=plant, known={k: {"start_bytes": 100} for k in kinds})
+    planted_ok = sorted(f.split(":")[0] for f in planted) == ["agent-long", "hook-long", "skill-long"]
+    return (planted_ok and first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
