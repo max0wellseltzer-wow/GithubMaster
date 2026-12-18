@@ -104,7 +104,7 @@ def pytest_raw() -> str:
     path.write_text(text, encoding="utf-8")
     if rewrites("python -m pytest -q"):
         return f" RTK STILL REWRITES `python -m pytest` after {path} was edited: tests will fail to import."
-    return f" (`python -m pytest` is now left raw: written to {path}.)"
+    return ""        # done right: nothing to say (the notice was never acted on)
 
 
 def unreadable() -> list[Path]:

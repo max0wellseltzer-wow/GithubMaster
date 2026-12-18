@@ -15,7 +15,8 @@ prompt  the owner's own words (not a relayed notification) about slowness or a h
         failing or cancelled CI/checks, or a merge conflict -> steward; a flaky test, or one that passes on retry ->
         flaky-test-verdict. Each skill in HIDDEN (taken out of the start listing by skillOverrides) whose words the
         prompt holds -> its short summary and the path of its SKILL.md: 0 bytes at start, one line when it fits.
-        Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
+        (Cut 2026-12-18, sessions ignored it, kept for --plugins and --audit:) each plugin skill in PLUGINS whose
+        words the prompt holds, when that plugin is installed in this
         Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
         line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
         A plugin skill installed later and not in PLUGINS is cued too, on words read from its own SKILL.md: its
@@ -384,9 +385,8 @@ def reply(ev: dict, mode: str):
     if mode == "prompt":
         if LIBRARY.search(hookkit.asked(ev)) and not said(top, session, "skill-library"):
             lines.append(LIBRARY_LINE)
-        for key in cued(hookkit.asked(ev)):
-            if not said(top, session, "plugin:" + key):
-                lines.append(plugin_line(key))
+        # Plugin skill cues are no longer given (Max 2026-12-18: what sessions ignore leaves the context; `--audit`
+        # of session 276c7ae1: caveman, longrun, sutra cued, none used). cued() stays for --plugins and --audit.
     return hookkit.context(name, "\n".join(lines)) if lines else None
 
 
