@@ -11,4 +11,15 @@
 [spark] Add the spark layer
   add the spark layer          ghm apply {ws} spark
   check health                 ghm doctor {ws}
+[day-start] Start the day
+  read the deck brief          ghm deck brief
+  check health                 ghm doctor {ws}
+  what did I spend             ghm usage {ws} --week
+[day-end] End the day
+  show the deck board          ghm deck board
+  what did I spend             ghm usage {ws} --week
+[rent-day] Rent day
+  list unheard pieces          ghm prune --days 30
+  pick the stacks that fit     ghm fit {ws}
+  full checkup                 ghm clinic {ws}
 [exit 0]
