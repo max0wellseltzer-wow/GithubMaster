@@ -16,6 +16,10 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
+    ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
+    ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
+    ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 6 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
@@ -980,6 +984,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "play": "playGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py",
                "context": "kits/limit/switchboard/switchboard.base/switchboard.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
@@ -997,7 +1002,7 @@ def main(argv: list | None = None) -> int:
         if measured:
             print(measured)
         return code
-    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
+    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
                   "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", [])}
     if word in clone_only:
         program = home() / clone_only[word][0]

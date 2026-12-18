@@ -70,6 +70,9 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |
 | `ghm fit <repo> [--json]` | clone only; its answer depends on the repo read (files, tests, CI): the stacks that fit, one reason a line with the measured start bytes, then the apply line |
 | `ghm prune [--days N]` | clone only; reads this PC's transcripts: installed pieces no session named in N days, a PROPOSAL list that retires nothing |
+| `ghm law fit\|ask\|price\|bet ...` | clone only; its answers depend on workshop/bench/usage.txt: `fit` rewrites workshop/bench/laws.txt, `ask` and `price` answer with a range, `bet` writes forecasts.txt |
+| `ghm almanac [--json]` | its answer is the repo's git history, which changes with every commit |
+| `ghm fortune [--seed N\|--today]` | random by design; `--seed` repeats one |
 | `ghm sync [--json\|--compare <file>]` | clone only; reads this PC's clones: GHM and Deck versions and branches, read-only |
 | `ghm mcp` | stays running (stdio MCP server: ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
 
