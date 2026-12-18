@@ -1,7 +1,7 @@
 # GithubMaster: start here
 
 Pieces (guards, checks, tools) that set up a workspace for Claude sessions, and a bench that proves they stack.
-Big repo: find, then open; never read it whole. Old files (`workshop/archived/`) are off master, kept whole on branch `archive/workshop-archived`; open only if Max asks.
+Big repo: find, then open; never read it whole. Never open `workshop/archived/` unless Max asks.
 
 ## USING GHM (not changing it)
 Read `CONTRACT.md` only (`ghm contract` prints it anywhere), then run `ghm`. Do not open `loadout/` or `workshop/`.
