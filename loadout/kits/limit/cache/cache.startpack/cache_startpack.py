@@ -308,7 +308,8 @@ def demote(top: Path, slow: int = SLOW_MS, rent: Path | None = None) -> list:
 def adopt(top: Path) -> str:
     """startpack.txt text for the SessionStart hooks in top's settings.json (itself left out)."""
     try:
-        groups = json.loads((Path(top) / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
+        settings = json.loads((Path(top) / ".claude" / "settings.json").read_text(encoding="utf-8"))
+        groups = kit.wired(top, settings)["SessionStart"]   # a switchboard line becomes its slots
     except (OSError, ValueError, KeyError, TypeError):
         return ""
     out = ["# cache.startpack list: one SessionStart hook per line (from settings.json by `adopt`)"]
@@ -493,6 +494,14 @@ def selftest() -> int:
         {"matcher": "compact", "hooks": [{"command": "python b.py --after"}]}]}}))
     made = adopt(top)
     bad += [f"adopt wrong: {made!r}"] * ("\npython a.py\n@compact python b.py --after\n" not in made or "cache_startpack" in made)
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+        {"hooks": [{"command": "python .claude/hooks/switchboard.py run SessionStart"}]}]}}))
+    (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "SessionStart", "command": "python slot.py"}, {"event": "Stop", "command": "python late.py"}]}))
+    made = adopt(top)                                     # a switchboard workspace: its SessionStart slots are adopted
+    bad += [f"adopt read the dispatcher, not its slots: {made!r}"] * ("\npython slot.py\n" not in made or "switchboard" in made
+                                                                     or "late.py" in made)
+    (top / ".claude" / "switchboard.json").unlink()
     git = lambda *a: subprocess.run(["git", *a], cwd=top, capture_output=True)
     (top / LIST).write_text(f"{py} h/rules.py\n{py} -c \"open('made.txt','w').write('x')\"\n", encoding="utf-8")
     git("add", "-A"), git("commit", "-q", "--no-verify", "-m", "list")

@@ -30,6 +30,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "subagent_start.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "subagent_start.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # it reads hookkit.wired
     settings_merge.merge(repo, {"SubagentStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 
 

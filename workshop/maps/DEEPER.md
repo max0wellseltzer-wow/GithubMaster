@@ -94,6 +94,21 @@ GithubMaster is not independent of the PC it is on: `--ties` reads the code and 
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
 
+## Blocks and wires: how the pieces feed each other (Max, 2026-12-18)
+
+Pieces talk through files: one saves `plan-guard.json`, another loads it. `workshop/bench/blocksGHM.py` reads
+every piece's code and draws that network. A port is a file name; a block is a domain (`guards/dupes`,
+`kits/find`, `.claude/hooks`); a wire joins a piece that gives a port to one that needs it.
+
+    python -B workshop/bench/blocksGHM.py             the blocks, and the wires across blocks
+    python -B workshop/bench/blocksGHM.py wires PORT  who gives and who needs one port
+    python -B workshop/bench/blocksGHM.py loose       ports needed that nothing gives; given that nothing reads
+    python -B workshop/bench/blocksGHM.py discover    near-miss names (a likely cut wire) and the cross-block wires
+
+`verifyGHM` runs `check`: an installed hook that reads a name no piece writes, while a close name is written.
+A name built at run time is invisible to it; state it in the piece: `PORTS = {"gives": [...], "needs": [...]}`.
+Why: on 2026-12-18 the doctor did not read `.claude/switchboard.json` and called eleven running hooks dead.
+
 ## The clinic
 
 The doctor asks one question: are the pieces working? Eight colleagues ask the others. Each reads only, prints

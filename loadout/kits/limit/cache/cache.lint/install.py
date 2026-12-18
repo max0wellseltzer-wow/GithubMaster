@@ -43,6 +43,7 @@ def install(repo: Path, gate: bool = False) -> None:
     dest = repo / ".claude" / "hooks" / "cache_lint.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cache_lint.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # it reads hookkit.wired
     settings_merge.ignore(repo, [".claude/cache-lint.last.json"], "cache.lint: what each start hook said last time, this clone's own")
     if gate:
         settings_merge.check(repo, [COMMAND], "cache.lint")
@@ -96,6 +97,15 @@ def selftest() -> int:
     wired_now = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["SessionStart"]
     count = sum(len(group["hooks"]) for group in wired_now)
     bad += [f"{len(found)} hooks linted of {count} wired"] * (len(found) != count)
+    board = Path(tempfile.mkdtemp())                     # a switchboard workspace: its SessionStart slots are linted
+    (board / ".claude").mkdir()
+    (board / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+        {"type": "command", "command": "python .claude/hooks/switchboard.py run SessionStart"}]}]}}), encoding="utf-8")
+    (board / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "SessionStart", "command": "python slot.py"}, {"event": "Stop", "command": "python late.py"}]}), encoding="utf-8")
+    got = [command for command, _ in cache_lint.start_hooks(board)]
+    bad += [f"switchboard slots not linted: {got}"] * (got != ["python slot.py"])
+    shutil.rmtree(board, ignore_errors=True)
     by_name = {_name(row): row for row in found}
     bad += ["the clock was not named"] * (not by_name["clock"]["changed"])
     bad += ["the clock's changing line is not the one shown"] * (not str((by_name["clock"]["changed"] or [""])[0]).startswith("now"))

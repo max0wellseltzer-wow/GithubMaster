@@ -16,6 +16,7 @@ import settings_merge  # noqa: E402
 
 def install(repo: Path) -> None:
     settings_merge.place(HERE, Path(repo), "nap_timings.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", Path(repo), "hookkit.py")   # it reads hookkit.wired
 
 
 if __name__ == "__main__":

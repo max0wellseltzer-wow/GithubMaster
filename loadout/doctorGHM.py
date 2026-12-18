@@ -203,8 +203,10 @@ def through_board(repo: Path, parsed: dict) -> dict:
 def runners(repo: Path, servers: bool = True) -> str:
     """All text that can run a copied hook file: a hook, a check, a server .mcp.json starts (graph_serve.py), the
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
-    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out that last
-    one: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself."""
+    wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out the graph
+    server: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself.
+    .claude/switchboard.json too: once the switchboard adopts the hooks, its slots hold their commands and
+    settings.json names only switchboard.py (eleven running hooks were called unrun, 2026-12-18)."""
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",

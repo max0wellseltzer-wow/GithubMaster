@@ -56,7 +56,7 @@ def start_scripts(repo: Path) -> set:
     found = set()
     for name in ("settings.json", "settings.local.json"):
         try:
-            hooks = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks") or {}
+            hooks = kit.wired(repo, json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")))
         except (OSError, ValueError, AttributeError):
             continue
         for group in hooks.get("SessionStart") or []:

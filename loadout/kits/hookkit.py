@@ -219,6 +219,30 @@ def exclude(top, rel: str) -> None:
         pass
 
 
+def wired(top, settings) -> dict:
+    """A settings file's hooks as Claude Code runs them: an entry that hands an event to switchboard.py is replaced by
+    the switchboard's slots for that event (mode off left out). A reader of settings.json alone sees one switchboard
+    line per event and calls every hook it holds missing (2026-12-18: the doctor and rtk_guard did)."""
+    hooks = (settings.get("hooks") if isinstance(settings, dict) else None) or {}
+    try:
+        board = json.loads((Path(top) / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
+        slots = [s for s in board.get("slots", []) if isinstance(s, dict) and s.get("mode", "on") != "off"]
+    except (OSError, ValueError, AttributeError):
+        return hooks
+    out = {}
+    for event, groups in hooks.items():
+        kept = []
+        for group in groups if isinstance(groups, list) else []:
+            text = json.dumps(group)
+            if "switchboard.py" in text and f"run {event}" in text:
+                kept += [{"matcher": s.get("matcher", ""), "hooks": [{"type": "command", "command": s.get("command", "")}]}
+                         for s in slots if s.get("event") == event]
+            else:
+                kept.append(group)
+        out[event] = kept
+    return out
+
+
 def load(top, name: str, default=None):
     """The state file `name` of the checkout, or `default` ({} when none is given): missing, unreadable, not JSON
     (the words json.loads takes beyond JSON, and a number such as 1e999, are not JSON: save() refuses them, so a

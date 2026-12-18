@@ -23,6 +23,10 @@ import re
 import sys
 from pathlib import Path
 
+HERE_KIT = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE_KIT)] + [str(p / "kits") for p in HERE_KIT.parents if p.name == "loadout"][:1]   # hookkit beside it, or loadout/kits
+import hookkit as kit  # noqa: E402
+
 GHM = next((p.parent for p in Path(__file__).resolve().parents if p.name == "loadout"), None)
 SCRIPT = re.compile(r"([\w.-]+\.(?:py|sh|ps1|exe))")
 
@@ -40,7 +44,7 @@ def items(repo: Path) -> list[tuple[str, str]]:
     out = []
     for name in ("settings.json", "settings.local.json"):
         settings = read(repo / ".claude" / name)
-        for event, groups in (settings.get("hooks") or {}).items():
+        for event, groups in kit.wired(repo, settings).items():
             for group in groups if isinstance(groups, list) else []:
                 for hook in group.get("hooks", []) if isinstance(group, dict) else []:
                     found = SCRIPT.findall(str(hook.get("command", "")))
@@ -116,6 +120,15 @@ def selftest() -> int:
             bad += [f"{name!r}: wanted carrier {carrier!r}, got {line!r}"] * (carrier not in line)
         bad += ["statusline said to draw in cloud"] * ("cloud no" not in next(
             (ln for ln in got.splitlines() if ln.startswith("statusline")), ""))
+        sw = Path(tmp) / "sw"                              # a switchboard workspace: its slots are listed, not the dispatcher
+        (sw / ".claude").mkdir(parents=True)
+        (sw / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"hooks": [
+            {"type": "command", "command": "python -B .claude/hooks/switchboard.py run PreToolUse"}]}]}}), encoding="utf-8")
+        (sw / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "PreToolUse", "command": "python -B .claude/hooks/slotted.py"},
+            {"event": "PreToolUse", "command": "python -B .claude/hooks/parked.py", "mode": "off"}]}), encoding="utf-8")
+        names = [name for _, name in items(sw)]
+        bad += [f"switchboard slots not expanded: {names}"] * (names != ["PreToolUse:slotted.py"])
         bad += ["an empty workspace listed items"] * bool(rows(Path(tmp) / "none", plugins))
     for item in bad:
         print("  " + item)

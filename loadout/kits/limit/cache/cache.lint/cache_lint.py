@@ -33,6 +33,10 @@ import time
 import uuid
 from pathlib import Path
 
+HERE_KIT = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE_KIT)] + [str(p / "kits") for p in HERE_KIT.parents if p.name == "loadout"][:1]   # hookkit beside it, or loadout/kits
+import hookkit as kit  # noqa: E402
+
 EVENT = "SessionStart"
 SOURCES = ("startup", "resume", "clear", "compact")
 TIMEOUT = 900                                       # seconds a hook may run, as Claude Code allows a command hook
@@ -45,7 +49,7 @@ def start_hooks(repo: Path) -> list[tuple[str, str]]:
     for name in ("settings.json", "settings.local.json"):
         path = repo / ".claude" / name
         settings = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
-        hooks = settings.get("hooks") if isinstance(settings, dict) else None
+        hooks = kit.wired(repo, settings) if isinstance(settings, dict) else None
         groups = hooks.get(EVENT) if isinstance(hooks, dict) else None
         for group in groups if isinstance(groups, list) else []:
             if not isinstance(group, dict):
