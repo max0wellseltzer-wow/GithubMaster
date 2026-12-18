@@ -11,12 +11,14 @@ switchboard, benchGHM.carried FOLDED_INTO (graph_fresh into graph_map) with STAC
 stack deck row kept, and native find.cpp read_once ported (realpath key, kept text, difflib SequenceMatcher port).
 
 Open, in order:
-1. Read master CI on 47d030e4 (or the newest master):
-   `gh api "repos/max0wellseltzer-wow/GithubMaster/commits/47d030e4/check-runs?per_page=100" --jq '.check_runs[] | "\(.name) \(.conclusion)"'`
-   Most likely red, if any: `native hooks (windows-latest)` (read_once's ro_realpath uses fs::weakly_canonical and was
-   never run on Windows; Python's os.path.realpath there may spell a missing path differently). Fix in
-   loadout/plugins/native/find.cpp, prove with `python -B loadout/plugins/native/parity.py --only read_once`.
-   A red `checks` row: run `python -B workshop/bench/verifyGHM.py` and fix what it names.
+1. Master CI on 47d030e4, read 21:30 UTC: green on ubuntu (checks 3.11-3.14, native hooks, install), native hooks
+   windows, install windows, apps, desktop. macOS jobs were still queued: read them
+   (`gh api "repos/max0wellseltzer-wow/GithubMaster/commits/47d030e4/check-runs?per_page=100" --jq '.check_runs[] | "\(.name) \(.conclusion)"'`).
+   `checks (windows-latest)` is red with 5 selftests, and it was red with the same 5 before PR 456 (a4cabd44, 87d0cc80,
+   7410b330): doctorGHM.py (case "a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun"),
+   recall.dupe/dupe.py, route.pastecap (install.py, route_pastecap.py: "existing path not made absolute"),
+   route.reader/route_reader.py (TypeError: 'NoneType' object is not subscriptable). Windows paths, most likely; fix
+   on a Windows PC or from the CI log, job checks (windows-latest, python 3.12).
 2. PR 469 (one memory note, plus this handoff) is a draft; mark it ready and merge it once green, if Max agrees.
 3. The `stack deck` row in workshop/bench/STACKS.md is the last proven one, kept: re-prove it on a PC with deck
    (`python -B workshop/bench/benchGHM.py --stacks --only deck`).
