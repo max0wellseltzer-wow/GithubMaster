@@ -316,7 +316,7 @@ def adopt(top: Path) -> str:
         matcher = str(group.get("matcher") or "")
         for hook in group.get("hooks", []):
             command = str(hook.get("command") or "")
-            if command and "cache_startpack.py" not in command:
+            if command and "cache_startpack.py" not in command and "switchboard.py" not in command:   # not the runners
                 first = "first " if "doctorGHM" in command else ""
                 out.append((f"@{matcher} " if matcher and matcher != "*" else "") + first + command)
     return "\n".join(out) + "\n"
