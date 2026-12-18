@@ -56,11 +56,13 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/dupes/dupes.graph` | Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has. | graphify.base | full, guarded, judged, knowing, max, project, toolbox |
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. |  | foolproof, max, safe |
 | `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, max, safe |
+| `guards/guard/guard.emptybody` | guard.emptybody: refuses sending a GitHub body from a missing or empty file (guard_emptybody.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.grades` | guard.grades: a session may not write a grade of its own work (guard_grades.py). | not benched yet: run the full bench | lab |
 | `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench | marathon |
+| `guards/guard/guard.worktree` | guard.worktree: refuses git worktree remove --force, and removing a worktree that holds uncommitted or unpushed work (guard_worktree.py). | not benched yet: run the full bench | foolproof, safe |
 | `guards/herdr/herdr.verbs` | Install the herdr guard (herdr_guard.py): through hc a session may run guarded Claude helpers and nothing else. |  | full, guarded, judged, knowing, lean, max, project, recall, swarm, talk |
 | `guards/layout/layout.project` | Install the layout guard with the project layout (the folders starts/project/project.base lays out), and wire it. |  | guarded, judged, project |
 | `guards/loop/loop.cycle` | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle. |  | foolproof, guarded, judged, max, project, quality |
@@ -249,6 +251,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/spend/spend.subagent` | spend.subagent: Adds subagent result bytes to a total and prints a stop note at a limit. | not benched yet: run the full bench | reins |
 | `kits/limit/spend/spend.tags` | spend.tags: Cost per prompt tag and the META share, from turns.csv. | not benched yet: run the full bench |  |
 | `kits/limit/subagents/subagents.base` | Tell every subagent what the session was told at its start: the rules, what exists, what waits on the owner. |  | full, knowing, max |
+| `kits/limit/subagents/subagents.card` | Cap what a subagent hands back: a long reply goes to a file, the parent gets the path and the findings. | not benched yet: run the full bench | savers |
 | `kits/limit/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. |  |  |
 | `kits/limit/switchboard/switchboard.base` | switchboard.base: every hook of a workspace behind one dispatcher per event, each a slot with a switch. | not benched yet: run the full bench |  |
 | `kits/limit/timebox/timebox.minutes` | Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up. |  | reins |
