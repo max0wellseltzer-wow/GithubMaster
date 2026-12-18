@@ -191,7 +191,7 @@ def git_path(top, name: str):
 KEEP_LIST = "info/keep-uncommitted"
 
 
-def kept(top) -> list:
+def kept(top, path=None) -> list:
     """Paths (relative to the checkout, / separators) a session listed as left uncommitted on purpose, in the clone's
     own <git dir>/info/keep-uncommitted: one per line, '#' starts a comment. Never committed. sweep.hookfiles
     writes it (`keep`, `unkeep`) and hides each path from git status; savepoint.autosave never commits one."""
