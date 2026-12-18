@@ -128,6 +128,8 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `pr-sort` | decide | one open PR by queue_status and its owner's word: land, fix, hold, close |
 | `pr-green` | do | a `fix` PR to READY by the steward skill: merge base in, real red fixed, one push |
 | `recheck` | check | one recorded claim's own command rerun today: HOLDS, BROKE, UNKNOWN |
+| `census` | check | every open PR sorted DONE, ONE MORE PASS, LIVE or STALE, one next step each (census.md) |
+| `refresh` | do | each STALE and ONE MORE PASS branch brought up to date in its own worktree; superseded duplicates closed |
 | `merge-self` | carry | merge it yourself when Max asked: immediate (before CI) after Claude's check, else on READY |
 | `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
 | `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
@@ -154,6 +156,7 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `land-prs` | ask-once, gather open PRs; loop until pick-next none: pick-next, pr-sort, pr-green; handoff |
 | `stale-claims` | gather PROOF.md and memory claims; loop until pick-next none: pick-next, recheck; receipts, seeds, handoff |
 | `whole-session` | use pickup; the bursts steps (its handoff left to the finale); claim release; use finale |
+| `fleet-sweep` | census, refresh, census, save-gate: every open PR sorted, stale ones brought up to date; no merging |
 | `preset-tournament`, `layer-evolution`, `memory-gauntlet`, `tool-rent`, `crown-default` | the bench flows: pre-register, price, race arms, paired verdict, promote |
 
 Which to reach for: a session opens, `pickup`. A new tool, guard or check, `forge`. Something broke or a session
