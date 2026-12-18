@@ -5,6 +5,17 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-18 (session_012R3Cndbdj9SiBqCKBFC8Gg): flow blocks for GHM's own loops; three old claims rerun
+
+Asked by Max: build the flow blocks GHM most needs. 13 blocks and 7 flows (pickup, forge, fix, undone-sweep,
+land-prs, stale-claims, whole-session); the runner learns `stop=` (a decide step ends the run).
+`python -B loadout/skills/flow/flow-blocks/flow.py --selftest` -> `FLOW OK (48 blocks, 18 flows)` (it was red
+before: 10 bench blocks were missing from the SKILL.md index). First real run, `stale-claims`, three claims:
+- skillsGHM selftest (its `loadout/skillsGHM.py` line further down): HOLDS, `selftest: ok (282 skills)` (was 268).
+- compact_keep word for word: HOLDS, `COMPACT KEEP OK`.
+- speed budget: HOLDS, `SPEED OK (883 selftests, 36 hooks; machine 0.66x)`; 34 hooks and selftests have no budget yet.
+Open: 46 more PROOF.md command lines never rerun; `run stale-claims` takes the next ones.
+
 ## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
 
 Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
