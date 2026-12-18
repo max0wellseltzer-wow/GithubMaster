@@ -135,9 +135,10 @@ def run_pack_entry(entry: dict, given: str, top: Path, timeout: float) -> dict:
             out, err = proc.communicate(given, timeout=timeout)
             code = proc.returncode
         except subprocess.TimeoutExpired:        # kill the whole group: a shell's child would hold the pipes open
-            try:
-                os.killpg(proc.pid, 9) if os.name != "nt" else proc.kill()
-            except OSError:
+            try:                                 # Windows: proc.kill() ends cmd.exe only; its child kept the pipes
+                os.killpg(proc.pid, 9) if os.name != "nt" else subprocess.run(   # (CI waited 5 s past a 2 s cap)
+                    ["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=60)
+            except (OSError, subprocess.SubprocessError):
                 proc.kill()
             proc.communicate()
             code, out, err = -1, "", ""
