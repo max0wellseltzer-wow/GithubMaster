@@ -155,6 +155,26 @@ def selftest() -> int:
                                  "model": "model-a", "tokens": 0, "chars": 6}) + "\n")
     bad += ["a kept count of 0 was served"] * (counter.count("zeroed", "model-a", cache, lambda t, m: 4) != (4, False))
 
+    # --split folded in from spend.myth (2026-12-18): bytes at start versus on call, and not 0 on call for a folder of skills
+    top = repo / "skills"
+    for name in ("a", "b"):
+        (top / name / "ref").mkdir(parents=True)
+        (top / name / "SKILL.md").write_bytes(b"---\nname: " + name.encode() + b"\ndescription: d\n---\n" + b"x" * 100)
+        (top / name / "ref" / "r.md").write_bytes(b"r" * 50)
+    (top / "NOTE.md").write_bytes(b"n" * 30)
+    one = counter.split(top / "a")
+    bad += [f"one skill split {one}, wanted (start 23, call 158)"] * (one != (23, 158))
+    bad += ["SKILL.md path differs from its folder"] * (counter.split(top / "a" / "SKILL.md") != one)
+    many = counter.split(top)
+    bad += [f"a folder of skills split {many}, wanted (start 46 + 30, call 316): 0 on call is the old bug"] * (many != (76, 316))
+    bad += ["a plain file is not all at start"] * (counter.split(top / "NOTE.md") != (30, 0))
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        code = counter.main(["--split", str(top / "a")])
+    bad += [f"--split printed {said.getvalue()!r}"] * (code != 0 or "at start: 23 bytes" not in said.getvalue() or "on call: 158 bytes" not in said.getvalue())
+
     for item in bad:
         print("  " + item)
     print("BUDGET COUNT FAILED" if bad else "BUDGET COUNT OK (asked once, then kept; the documented request sent to a stand-in; 5 bad answers and no key "

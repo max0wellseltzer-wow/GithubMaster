@@ -2,6 +2,7 @@
 
     Stop and SessionStart hook:  python -S -B .claude/hooks/state_packet.py
     python state_packet.py now [repo]          print the packet as it would be given
+    python state_packet.py expire FILE --days N    move lines dated @YYYY-MM-DD older than N days under `expired:`
     python state_packet.py --selftest
 
 Max's STATE_PACKET rule, made a hook: "AUTO-REGENERATED, never hand-append". No model writes or reads a summary to
@@ -21,6 +22,9 @@ Open, Files, Do not redo. Each part has its own byte allowance, so the last part
 whole stays under 1,470 bytes: 600 tokens at 2.45 bytes a token, the densest this repo has measured. "Do not
 redo" is the commits made since the session began, worded "closed" and "never": in Max's fresh-reader test those
 words were read right 14 times of 14 where "seal" and "refuse" were read right 12 of 14.
+
+Carries the open questions (the assistant's last lines ending in "?" with no user turn after, up to 3 of 60 characters,
+about 200 bytes inside the same CAP) from handoff.ask, and the age-out of @dated lines from packet.expiry (folded 2026-12-18).
 """
 from __future__ import annotations
 
@@ -31,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 # The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
@@ -183,6 +188,52 @@ def handoff(repo: Path) -> Path | None:
     return notes[-1] if notes and time.time() - notes[-1].stat().st_mtime < WEEK else None
 
 
+def open_questions(path: str | None, window: int = 40, keep: int = 3) -> list[str]:
+    """Lines of the assistant's last turns ending in "?" with no user turn after them (from handoff.ask)."""
+    turns = []
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        message = event.get("message") if isinstance(event, dict) and isinstance(event.get("message"), dict) else {}
+        content = message.get("content")
+        if isinstance(content, list):
+            content = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        role = message.get("role") or event.get("type") if isinstance(event, dict) else None
+        if role in ("user", "assistant") and isinstance(content, str) and content.strip() and not event.get("isCompactSummary"):
+            turns.append((role, content))
+    found = []
+    for i, (role, text) in enumerate(turns[-window:]):
+        if role == "assistant" and not any(r == "user" for r, _ in turns[-window:][i + 1:]):
+            found += [x.strip() for x in text.splitlines() if x.strip().endswith("?")]
+    return found[-keep:]
+
+
+DATED = re.compile(r"@(\d{4})-(\d{2})-(\d{2})")
+
+
+def expire(text: str, days: int, today: date) -> str:
+    """Lines carrying @YYYY-MM-DD more than `days` before today move below a line `expired:` at the end; undated lines never
+    move and a second run moves nothing twice (from packet.expiry). `python state_packet.py expire FILE --days N`."""
+    def age(line: str):
+        found = DATED.search(line)
+        try:
+            return (today - date(*map(int, found.groups()))).days if found else None
+        except ValueError:
+            return None
+    rows = text.splitlines()
+    cut = rows.index("expired:") if "expired:" in rows else len(rows)
+    live, old = rows[:cut], rows[cut + 1:]
+    moved = [x for x in live if (age(x) or -1) > days]
+    tail = old + moved
+    return "\n".join([x for x in live if x not in moved] + (["expired:"] + tail if tail else [])) + "\n"
+
+
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
     now = state(repo)
@@ -194,6 +245,9 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
              *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
+    questions = open_questions(transcript_path)
+    if questions:
+        lines.append("open questions: " + " | ".join(short(q, 60) for q in questions))
     test = repo / "scratch" / "out" / "last-test.txt"
     if test and test.is_file():
         lines.append("last test run: " + short(test.read_text(encoding="utf-8", errors="replace"), 300))
@@ -302,6 +356,18 @@ def selftest() -> int:
     bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
+    qlog = repo.parent / (repo.name + "-q.jsonl")
+    ask = lambda role, text: {"type": role, "message": {"role": role, "content": [{"type": "text", "text": text}]}}  # noqa: E731
+    qlog.write_text("\n".join(json.dumps(e) for e in [ask("user", "go"), ask("assistant", "Done.\nShip it?")]), encoding="utf-8")
+    bad += ["an unanswered question was not in the packet (from handoff.ask)"] * ("open questions: Ship it?" not in packet(repo, str(qlog)))
+    qlog.write_text("\n".join(json.dumps(e) for e in [ask("user", "go"), ask("assistant", "Which branch?"), ask("user", "main"),
+                                                    ask("assistant", "Done.")]), encoding="utf-8")
+    bad += ["an answered question was listed as open"] * ("open questions" in packet(repo, str(qlog)))
+    aged = "- keep @2026-12-03 a\n- old @2026-10-01 b\n- undated\n"
+    gone = expire(aged, 10, date(2026, 12, 4))
+    bad += ["expire: an old dated line stayed live (from packet.expiry)"] * ("old @2026-10-01" in gone.split("expired:")[0])
+    bad += ["expire: a fresh or undated line moved"] * ("keep @2026-12-03" not in gone.split("expired:")[0] or "undated" not in gone.split("expired:")[0])
+    bad += ["expire: a second run moved a line again"] * (expire(gone, 10, date(2026, 12, 4)) != gone)
     for item in bad:
         print("  " + item)
     top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
@@ -319,6 +385,10 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["expire"] and len(sys.argv) >= 5 and sys.argv[3] == "--days":
+        target = Path(sys.argv[2])
+        target.write_text(expire(target.read_text(encoding="utf-8"), int(sys.argv[4]), date.today()), encoding="utf-8")
+        sys.exit(0)
     if sys.argv[1:2] == ["now"]:
         print(packet(Path(sys.argv[2] if len(sys.argv) > 2 else ".")))
         sys.exit(0)
