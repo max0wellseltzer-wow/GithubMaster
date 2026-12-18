@@ -33,7 +33,7 @@ definition was edited after confirming. Nobody fits "working" to the result afte
 
 | Proves | Command | Pass rule |
 |---|---|---|
-| gate + checkup + surface | `python -B workshop/bench/verifyGHM.py` | `exit 0 and prints: VERIFY OK` |
+| gate + checkup + surface + speed | `python -B workshop/bench/verifyGHM.py` | `exit 0 and prints: VERIFY OK` |
 | repo parts and whole | `python -B workshop/bench/checkupGHM.py` | `prints: checks, 0 faults` |
 | every piece's own selftest | `python -B workshop/bench/benchGHM.py --selftests` | `exit 0` |
 | `ghm` keeps its promises | `python -B workshop/bench/surfaceGHM.py` | `prints: SURFACE HOLDS` |

@@ -18,6 +18,7 @@ import settings_merge  # noqa: E402
 def install(repo: Path) -> None:
     settings_merge.piece(HERE.parents[1] / "gate" / "gate.base" / "install.py").add(
         repo, HERE / "judge_check.py", "rebuild.judge", needs=("dupes_guard.py", "dupes.graph"))
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its one small-model call (hookkit.ask)
 
 
 def selftest() -> int:
@@ -47,7 +48,7 @@ def selftest() -> int:
         install(repo)
         made = tree()
         new = sorted(set(made) - base)
-        assert new == ['.claude/hooks/check_gate.py', '.claude/hooks/judge_check.py', 'config/checks.txt'], new
+        assert new == ['.claude/hooks/check_gate.py', '.claude/hooks/hookkit.py', '.claude/hooks/judge_check.py', 'config/checks.txt'], new
         assert "rebuild.judge" in made["config/checks.txt"].decode(), made["config/checks.txt"]
         install(repo)
         assert tree() == made, "a second run changed something"

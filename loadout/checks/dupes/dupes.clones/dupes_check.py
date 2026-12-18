@@ -23,6 +23,7 @@ from __future__ import annotations
 import ast
 import fnmatch
 import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -105,8 +106,42 @@ def shape(roots: list, seen: dict) -> None:
         seen[node] = count, type(node).__name__ + "(" + ",".join(parts) + ")"
 
 
-def marked(path: str) -> dict[str, str]:
-    return bodies(guard.read(Path(path)))
+# Each file's fingerprints, kept by the sha1 of its text: a file unchanged since the last run is not parsed again
+# (--all parsed all ~1,400 files on every commit, ~40 CPU seconds of the gate, 2026-12-15). The stamp is this file's
+# own bytes and Python's version, so a change to bodies() or to the ast drops every kept answer.
+CACHE = Path.home() / ".cache" / "ghm" / "dupes-bodies.json"
+CACHE_KEEP = 6000       # files' answers kept at most: several checkouts' worth, the newest kept
+
+
+def marked(paths: list[str]):
+    """A function that returns [bodies(text of path) for path in paths], in that order: kept answers where the text
+    is the same, the rest parsed (forked, through spread) while the caller works on."""
+    stamp = hashlib.sha1(Path(__file__).read_bytes() + sys.version.encode()).hexdigest()
+    try:
+        held = json.loads(CACHE.read_text(encoding="utf-8"))
+        held = held["bodies"] if held.get("stamp") == stamp and isinstance(held.get("bodies"), dict) else {}
+    except (OSError, ValueError, AttributeError):
+        held = {}
+    texts = [guard.read(Path(path)) for path in paths]
+    keys = [hashlib.sha1(text.encode("utf-8", "surrogatepass")).hexdigest() for text in texts]
+    todo = dict((key, text) for key, text in zip(keys, texts) if key not in held)
+    work = spread(bodies, list(todo.values()))
+
+    def done() -> list:
+        made = dict(zip(todo, work()))
+        if made:
+            used = set(keys)
+            kept_now = {key: v for key, v in held.items() if key not in used} | {key: held[key] for key in keys if key in held} | made
+            kept_now = dict(list(kept_now.items())[-CACHE_KEEP:])
+            try:
+                CACHE.parent.mkdir(parents=True, exist_ok=True)
+                part = CACHE.with_name(f"{CACHE.name}.{os.getpid()}")
+                part.write_text(json.dumps({"stamp": stamp, "bodies": kept_now}), encoding="utf-8")
+                os.replace(part, CACHE)
+            except OSError:
+                pass
+        return [made[key] if key in made else held[key] for key in keys]
+    return done
 
 
 def spread(work, items: list):
@@ -183,7 +218,7 @@ def pairs() -> list[tuple]:
         rel = text[len(root):].replace(os.sep, "/") if text.startswith(root) else Path(text).relative_to(guard.ROOT).as_posix()
         if not keep(rel):
             sources[text] = rel
-    marking = spread(marked, list(sources))         # the bodies, while the names are judged
+    marking = marked(list(sources))         # the bodies, while the names are judged
     known, by_words = guard.index(), defaultdict(set)
     known = {name: live for name, files in known.items() if (live := {file for file in files if not keep(file)})}
     for name in known:
@@ -232,6 +267,8 @@ def selftest() -> int:
             "    return sorted(out), total\n")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = guard.ROOT = Path(tmp).resolve()
+        global CACHE
+        CACHE = root / ".git" / "dupes-bodies.json"     # in the fixture repo's git folder, never the machine's own
         (root / "a").mkdir()
         (root / "b").mkdir()
         (root / "a/first.py").write_text("def guard_edit(items):\n" + body, encoding="utf-8")
@@ -264,6 +301,21 @@ def selftest() -> int:
         cases.append(("a copied body in a folder not listed", quiet(True), 1))
         (root / guard.ALLOWED).write_text("edit_guard\nguard_edit\nc/fix/\n", encoding="utf-8")
         cases.append(("a copied body in a folder the owner listed", quiet(True), 0))
+        # the kept fingerprints: the same answer again from the cache, a changed copy is parsed again, and a cache
+        # whose stamp is not this file's (or that is not JSON) is ignored, never trusted
+        (root / "d").mkdir()
+        other = other.replace("* 5", "* 13")        # a body nothing else has
+        (root / "d/x.py").write_text("def tally_rows(items):\n" + other, encoding="utf-8")
+        (root / "d/y.py").write_text("def count_cells(things):\n" + other.replace("item", "thing"), encoding="utf-8")
+        cases.append(("a copied body, from kept fingerprints", (CACHE.is_file(), quiet(True)), (True, 1)))
+        (root / "d/y.py").write_text("def count_cells(things):\n    return things\n", encoding="utf-8")
+        cases.append(("the copy changed: parsed again, not kept", quiet(True), 0))
+        (root / "d/y.py").write_text("def count_cells(things):\n" + other.replace("item", "thing"), encoding="utf-8")
+        kept_text = json.loads(CACHE.read_text(encoding="utf-8"))
+        CACHE.write_text(json.dumps({"stamp": "old", "bodies": {k: {} for k in kept_text["bodies"]}}), encoding="utf-8")
+        cases.append(("a cache of another version is not trusted", quiet(True), 1))
+        CACHE.write_text("{not json", encoding="utf-8")
+        cases.append(("a broken cache is not trusted", quiet(True), 1))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

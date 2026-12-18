@@ -11,7 +11,7 @@
   "workflow": [
     "PRESET race-haiku (a contest entry: follow these steps exactly)",
     "1. Wide reading goes to a subagent (haiku) that returns a summary, not the files.",
-    "2. End: three lines (RESULT / FILES / OPEN)."
+    "2. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "cards, helper tool, caps"
 }

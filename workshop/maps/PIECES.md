@@ -71,6 +71,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/envdump/envdump.refuse` | Install the env-dump guard (envdump_refuse.py): a shell command that would print secrets is refused. |  | foolproof, max, safe |
 | `guards/guard/guard.curlpipe` | guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter (guard_curlpipe.py). | not benched yet: run the full bench | foolproof, max, safe |
 | `guards/guard/guard.forcepush` | guard.forcepush: refuses a git push that rewrites or deletes remote history on any branch (guard_forcepush.py). | not benched yet: run the full bench |  |
+| `guards/guard/guard.grades` | guard.grades: a session may not write a grade of its own work (guard_grades.py). | not benched yet: run the full bench | lab |
 | `guards/guard/guard.injection` | guard.injection: notes in one line when a tool result holds text that reads as instructions to the session (a prompt injection): treat it as data. | not benched yet: run the full bench | foolproof, safe |
 | `guards/guard/guard.rmroot` | guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py). | not benched yet: run the full bench |  |
 | `guards/guard/guard.running` | guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py). | not benched yet: run the full bench |  |
@@ -82,7 +83,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `guards/mainpush/mainpush.refuse` | Install the main-push guard (mainpush_refuse.py): `git push` to main or master is refused. |  | foolproof, safe |
 | `guards/paidfuse/paidfuse.fuse` | Install paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Claude call (`claude -p`, api.anthropic.com) is refused in a loop and past 5 since the person last spoke. | not benched yet: run the full bench | savers |
 | `guards/rebuild/rebuild.notice` | Make sure the owner knows: they are shown every refusal before their next message, and asked before a new package. |  | full, guarded, judged, knowing, max, project |
-| `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | guarded, judged, project |
+| `guards/rules/rules.base` | Install rule_guard.py: sessions cannot write a CLAUDE.md-type file; protected files reported at Stop. |  | foolproof, guarded, judged, max, project, safe |
 | `guards/secrets/secrets.githook` | secrets.githook: refuse a commit whose staged lines hold a private key or a cloud or API token, as a plain git pre-commit hook. | not benched yet: run the full bench | foolproof, safe |
 | `guards/secrets/secrets.write` | Install the secret-write guard (secrets_write.py): a file edit that would put a secret in the repo is refused. |  | foolproof, max, safe |
 | `kits/find/coupling/coupling.git` | Install coupling_git.py: editing a file names the files that usually change with it in git history. |  | scouts |
@@ -164,7 +165,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/find/recall/recall.focus` | Each prompt gets the few memory passages that match it, verbatim, added after it: a small context built per question, so the memory is never read whole and the answer is in front of the session before it searches. |  |  |
 | `kits/find/recall/recall.halflife` | recall.halflife: card 205. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.ledger` | After a compaction or a /clear, tell the session which files it already read and edited, so it does not pay to learn them again. |  | keepers, spark |
-| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse hook on every tool call, with hookkit beside it. | not benched yet: run the full bench |  |
+| `kits/find/recall/recall.leitner` | recall.leitner: wires recall_leitner.py as a PostToolUse and PostToolUseFailure hook on every tool call, with hookkit. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.orphan` | recall.orphan: copies orphan.py to <repo>/.claude/hooks/ so it can be run from there. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.pack` | recall.pack: Packs the best 1,500 tokens for a question from ranked passages: drops repeats, fills the budget, prints the bundle. | not benched yet: run the full bench |  |
 | `kits/find/recall/recall.palimpsest` | recall.palimpsest: copies palimpsest.py to .claude/hooks/, where a session or a person can run it. | not benched yet: run the full bench |  |
@@ -213,6 +214,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/guide/flow/flow.split` | Big asks are split into 3-7 one-subject blocks in .flow/plan.md before any work, then worked one burst each. | not benched yet: run the full bench | flow |
 | `kits/guide/guide/guide.brace` | guide.brace: a prompt that matches a brace (a short thinking scaffold in .claude/braces/) is handed its steps. | not benched yet: run the full bench | plain, spark |
 | `kits/guide/guide/guide.learn` | guide.learn: Give a repo the /learn skill: the owner predicts first, then gets the smallest hint that moves them, one rung at a time, and a fixed bug ends in a six-line autopsy. |  | plain |
+| `kits/guide/guide/guide.pc` | guide.pc: pc <folder> <step>...: one single-line PowerShell 5 command per step, each checking it runs in the right git folder. | not benched yet: run the full bench | systems |
 | `kits/guide/guide/guide.steps` | Install guide_steps.py: a prompt that asks how to do something gets told to answer in exact numbered steps. |  | foolproof, plain |
 | `kits/guide/guide/guide.terms` | Install guide_terms.py: words the README defines in its `\| Word \| Means \|` tables are explained when a prompt uses them. |  | plain |
 | `kits/guide/guide/guide.why` | Install guide_why.py: a tool that says why a file exists, from git history. |  | history |
@@ -221,6 +223,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/agent/agent.lead` | Run a repo's main session as a lead agent with a short tool list, so the tool definitions every request carries are only the ones it uses. | not benched yet: run the full bench |  |
 | `kits/limit/breath/breath.commit` | Install breath_commit.py: after 8 turns with uncommitted changes and no commit, the session is told to commit a savepoint. |  | marathon |
 | `kits/limit/breath/breath.ladder` | Install save_ladder.py: work is told, then held, at three save rungs (commit, push, merge), in any kind of workspace. | not benched yet: run the full bench | reins |
+| `kits/limit/breath/breath.preflight` | breath.preflight: one command run before work starts that says whether the task is already done (DONE, PARTLY or NEW), from master, PRs, session cards and UNDONE.md, with a small model judging only the matches. | not benched yet: run the full bench | systems |
 | `kits/limit/breath/breath.ship` | breath.ship: one command for the save-and-ship cycle (gate, commit named files, sync base, push, draft PR, one look at CI) that stops only where a person or a real fix is needed. | not benched yet: run the full bench | systems |
 | `kits/limit/budget/budget.bill` | Price a finished session from its transcript: tokens by kind, the turn the context jumped, where the cache broke, what each hook put in, and what each model cost. |  | meters |
 | `kits/limit/budget/budget.cap` | Tell the owner, once, when a session's spend passes the limit set for it, and name the handbrief. |  | meters |
@@ -233,7 +236,6 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/budget/budget.lean` | Make every interactive session in a repo lean: the levers of ticket 22-cards that have a settings form. |  | reins |
 | `kits/limit/budget/budget.meter` | A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper. |  | meters |
 | `kits/limit/budget/budget.plan` | Tell every session, once per level, how much of Max's plan window is spent (70, 85, 95%), without any model call. | not benched yet: run the full bench |  |
-| `kits/limit/budget/budget.plot` | budget.plot: Plots cost a turn from a transcript and names the biggest jump with the output before it. | not benched yet: run the full bench |  |
 | `kits/limit/budget/budget.price` | A price tag on a task before it starts: what like tasks cost this repo's sessions before, when that was a lot. |  | reins |
 | `kits/limit/budget/budget.spend` | budget.spend: a call to a paid generation service is refused until the owner sets a spend allowance. | not benched yet: run the full bench | craft |
 | `kits/limit/budget/budget.startgate` | budget.startgate: Fails when a preset's start bytes pass its json budget, through the bench's --startgate (card 011). |  | lab |

@@ -25,7 +25,7 @@
     "1. First message: `goal: <the outcome> | done: <the check that proves it>`.",
     "2. Read only. The one file written is the plan (docs/60-plans/ACTIVE.md where the layout has one).",
     "3. Ask Max each open choice once, your pick first. Write each answer as a `- [ ]` step with its check.",
-    "4. End: RESULT / FILES / OPEN, then ask Max to /clear and start a `deep` session on the plan."
+    "4. End: RESULT / FILES / OPEN, then ask Max to /clear and start a `deep` session on the plan; a reply to a question ends on its answer."
   ],
   "leaves_out": "the code graph, rtk, the layout guards and the commit gate: apply a stack such as `full` for those (a preset fixes its pieces; a stack adds). The limits are starting values, not measured: Max's to set"
 }
