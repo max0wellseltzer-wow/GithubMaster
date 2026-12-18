@@ -6,8 +6,9 @@ description: "GithubMaster Jr start skill for free Claude accounts. Load it firs
 # ghm: start here
 
 **First, before writing any reply:** find the row in the table at the end that fits the user's task, and load that
-skill now with the Skill tool (for example `ghm-free:debug-root-cause`). Then answer using it. Skip this only when
-no row fits. Do this again whenever the task changes.
+skill now with the Skill tool (for example `ghm-free:debug-root-cause`). Then answer using it. If two rows could fit,
+or none clearly does, read `routes.md` in this skill's folder (the full "use when" text for each skill) and pick from
+it. Skip loading only when nothing fits. Do this again whenever the task changes.
 
 Loaded once, this holds for the rest of the chat. Free plans have a 5-hour and a weekly limit, and every reply is
 re-sent with each later message, so short exact replies and fewer rounds make the limit last.
