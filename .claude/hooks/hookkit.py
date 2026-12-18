@@ -167,6 +167,13 @@ def home(top) -> Path:
     return Path(found) if found else Path(top) / ".claude"
 
 
+def git_path(top, name: str):
+    """Where git keeps `name` (info/exclude, info/keep-uncommitted) for this checkout, or None without git. In a
+    linked worktree that is the main clone's .git/info/, not <git dir>/info/: git reads exclude only from there."""
+    where = git(top, "rev-parse", "--git-path", name).strip()
+    return (Path(where) if Path(where).is_absolute() else Path(top) / where) if where else None
+
+
 KEEP_LIST = "info/keep-uncommitted"
 
 
@@ -174,10 +181,9 @@ def kept(top) -> list:
     """Paths (relative to the checkout, / separators) a session listed as left uncommitted on purpose, in the clone's
     own <git dir>/info/keep-uncommitted: one per line, '#' starts a comment. Never committed. sweep.hookfiles
     writes it (`keep`, `unkeep`) and hides each path from git status; savepoint.autosave never commits one."""
-    where = git(top, "rev-parse", "--git-path", KEEP_LIST).strip()
-    if not where:
+    path = git_path(top, KEEP_LIST)
+    if path is None:
         return []
-    path = Path(where) if Path(where).is_absolute() else Path(top) / where
     try:
         lines = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []    # git cuts only at \n
     except OSError:

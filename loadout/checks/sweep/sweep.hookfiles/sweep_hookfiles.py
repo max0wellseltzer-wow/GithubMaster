@@ -55,8 +55,8 @@ def reply(ev: dict) -> dict | None:
     if name not in ("Stop", "SessionStart"):
         return None
     top = kit.root(ev)
-    folder = kit.git(top, "rev-parse", "--absolute-git-dir").strip()
-    if not folder:
+    exclude = kit.git_path(top, "info/exclude")      # in a linked worktree: the main clone's, the one git reads
+    if exclude is None:
         return None
     keeping = apply_keep(top)
     found = []
@@ -64,7 +64,6 @@ def reply(ev: dict) -> dict | None:
         path = line[3:].strip().strip('"')
         if line.startswith("?? ") and path.count("/") == 1 and path.startswith(".claude/") and hookfile(path[8:]):
             found.append(path)
-    exclude = Path(folder) / "info" / "exclude"
     text = exclude.read_text(encoding="utf-8") if exclude.is_file() else ""
     held = text.split("\n")[:-1] if text.endswith("\n") else text.split("\n") if text else []   # cut where git cuts:
     new = [f"/{p}" for p in found if f"/{p}" not in held]          # splitlines() also cuts at \x85, U+2028, \x0b...
@@ -98,11 +97,11 @@ def rows(path: Path) -> list:
 
 
 def keep_file(top) -> Path:
-    return Path(kit.git(top, "rev-parse", "--absolute-git-dir").strip()) / "info" / "keep-uncommitted"
+    return kit.git_path(top, kit.KEEP_LIST)
 
 
 def exclude_file(top) -> Path:
-    return Path(kit.git(top, "rev-parse", "--absolute-git-dir").strip()) / "info" / "exclude"
+    return kit.git_path(top, "info/exclude")
 
 
 def tracked(top, rel: str) -> bool:
@@ -225,12 +224,29 @@ def selftest() -> int:
     bad += ["the exclude file has no mark"] * (exclude.count(MARK) != 1)
     bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
     bad += keeplist_selftest()
+    bad += worktree_selftest()
     for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # legal in a name; git cuts only at \n
         (top / ".git" / "info" / "exclude").write_text(f"/sub{cut}dir/x\n", encoding="utf-8")
         reply(ev("Stop"))
         rows = (top / ".git" / "info" / "exclude").read_text(encoding="utf-8").split("\n")
         bad += [f"an owner's exclude line with {cut!r} was rewritten cut: {rows[:2]}"] * (rows[0] != f"/sub{cut}dir/x" or "/sub" in rows)
     return kit.report("SWEEP HOOKFILES", bad)
+
+
+def worktree_selftest() -> list:
+    """In a linked worktree (where GithubMaster's sessions work) git reads exclude from the main clone's .git/info/:
+    before 2026-12-18 both the sweep and `keep` wrote to the worktree's own git folder and hid nothing."""
+    main = kit.sandbox()
+    wt = main.parent / (main.name + "-wt")
+    kit.git(main, "worktree", "add", "-q", str(wt), "-b", "side")
+    (wt / ".claude").mkdir()
+    (wt / ".claude" / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
+    (wt / "scratch.txt").write_text("x\n", encoding="utf-8")
+    keep(wt, [str(wt / "scratch.txt")])
+    reply({"hook_event_name": "Stop", "cwd": str(wt)})
+    status = kit.git(wt, "status", "--porcelain", "-uall")
+    return ([f"in a worktree, {p} still shows" for p in ("scratch.txt", ".claude/error-atlas.jsonl") if p in status]
+            + ["in a worktree, kept() does not see what keep wrote"] * ("scratch.txt" not in kit.kept(wt)))
 
 
 def keeplist_selftest() -> list:
