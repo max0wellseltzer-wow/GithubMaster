@@ -95,6 +95,9 @@ def seeds(rows):
                         kill=f"held-out skill <= 0 or the halves' slopes differ by more than 0.1 on {m}"))
     out.append(dict(name="pright~turns", form="linlog", x="turns", y="right", lo=1,
                     kill="held-out Brier skill <= 0: turns do not tell right from wrong (expected retired)"))
+    for m in ("haiku", "sonnet"):   # pooled, the models cancel: haiku's right-rate peaks at 3-7 turns then falls, sonnet's is flat
+        out.append(dict(name=f"pright~turns[{m}]", form="linlog", x="turns", y="right", model=m, lo=3,
+                        kill=f"held-out Brier skill <= 0 on {m} runs of 3+ turns: past the peak, turns say nothing of right"))
     out.append(dict(name="compaction_rate~turns", form="linlog", x="turns", y="compacted", lo=1,
                     kill="held-out skill <= 0: longer sessions do not compact more"))
     out.append(dict(name="cost_per_turn~turns", form="loglog", x="turns", y="cpt", lo=1,
@@ -186,7 +189,17 @@ def read_laws(path=LAWS):
     return out
 
 
+DIED = {"api_error"}   # a run the API killed measured the outage, not the work: 2026-11-25 logged 1,031 of them as
+                       # WRONG 1-turn runs (haiku 65% right with them, 74% without); forecastGHM drops them the same way
+
+
+def measured(rows):
+    """The rows a law may learn from: every run that did its work, whatever its verdict."""
+    return [r for r in rows if r.get("stop") not in DIED]
+
+
 def fit_all(rows, usage, path=LAWS, now=None):
+    rows = measured(rows)
     old = read_laws(path)
     sha, today = usage_sha(usage), (now or datetime.now().strftime("%Y-%m-%d"))
     new = dict(old)
@@ -396,6 +409,9 @@ def selftest():
                          "verdict": rnd.choice(["RIGHT", "WRONG"]), "turns": t, "out": int(100 * t ** 1.0 * math.exp(rnd.gauss(0, .1))),
                          "cache_read": 5000 * t, "cache_write": 100, "in": 5, "compactions": 0,
                          "wall_s": rnd.randint(5, 500), "cost_list_usd": c, "i": i})
+        rows += [{"t": "2026-01-01T01:00:00", "arm": "bare", "sheet": "s0", "model": "haiku", "verdict": "WRONG", "turns": 1,
+                  "out": 4, "cache_read": 5000, "cache_write": 100, "in": 5, "compactions": 0, "wall_s": 5,
+                  "cost_list_usd": 0.5, "stop": "api_error", "i": 10000 + i} for i in range(200)]   # an outage day
         u.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
         loaded = armsGHM.load(u)
         check("split deterministic", [split(r) for r in loaded] == [split(r) for r in armsGHM.load(u)] and 0.4 < sum(map(split, loaded)) / len(loaded) < 0.6)
@@ -440,7 +456,7 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.selftest:
         return selftest()
-    rows = armsGHM.load()
+    rows = measured(armsGHM.load())
     if a.cmd == "fit":
         print("\n".join(table(fit_all(rows, armsGHM.USAGE), a.by)))
         return 0
