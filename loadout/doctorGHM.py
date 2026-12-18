@@ -64,6 +64,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -109,6 +110,8 @@ MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"),
 def remedy(fault: str) -> tuple[bool, str]:
     """(ghm fix repairs it itself, what repairs it) for one fault line, by the kind the line opens with."""
     kind = next((kind for kind in MEND if fault.startswith(kind)), "")
+    if kind == "twice" and fault.endswith(".claude/settings.local.json"):
+        return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
     if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
         return False, "by hand: the line says what"          # a graph behind, a git hook gone: no program to install
     return MEND.get(kind, (False, "by hand: the line says what"))
@@ -410,7 +413,8 @@ def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
 
 
 def untwin(repo: Path) -> list[str]:
-    """Take out of .claude/settings.local.json each hook .claude/settings.json already runs (prune()), keeping the
+    """Take out of .claude/settings.local.json each hook .claude/settings.json already runs, itself or through the
+    switchboard's slots (prune(), through_board()), keeping the
     old file as settings.local.json.bak. Run at every session start (--start), so a twin is gone by the next start,
     whatever wrote it. On 2026-11-25 and again on 2026-11-28 a cloud setup script ran older code than the session
     and wrote 6-13 twins; a fix in the writer alone cannot reach a writer that runs older code. A settings.local.json
@@ -425,7 +429,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(theirs))
+    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a slot of the switchboard is a hook settings.json runs
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -907,6 +911,25 @@ def selftest() -> int:
                   ("a slot of an event the settings do not send to the board runs nothing",
                    "a.py" not in slots({**slot, "event": "SessionStart"})),
                   ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
+        # A twin of a switchboard slot: settings.json runs `switchboard.py run Stop`, the slot runs the hook, and
+        # settings.local.json runs the same hook again by its kit path. The doctor told it (`twice`, through_board)
+        # and its own start repair read the settings alone, so the twin stayed: 7 told at every start, 2026-12-18.
+        with tempfile.TemporaryDirectory() as twin:
+            claude = Path(twin) / ".claude"
+            claude.mkdir()
+            subprocess.run(["git", "init", "-q", twin], capture_output=True)
+            entry = lambda command: [{"hooks": [{"type": "command", "timeout": 1800, "command": command}]}]  # noqa: E731
+            (claude / "settings.json").write_text(json.dumps({"hooks": {"Stop": entry(
+                'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop')}}), encoding="utf-8")
+            (claude / "switchboard.json").write_text(json.dumps({"slots": [{"id": "Stop:goal_line", "event": "Stop", "mode": "on",
+                "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py"'}]}), encoding="utf-8")
+            (claude / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": entry(
+                'python -B "/somewhere/loadout/kits/guide/goal/goal.line/goal_line.py"') + entry('python -B "/x/own_hook.py"')}}), encoding="utf-8")
+            dropped = untwin(Path(twin))
+            left = (claude / "settings.local.json").read_text(encoding="utf-8")
+            cases += [("a settings.local.json twin of a switchboard slot is taken out at a start", any("goal_line" in name for name in dropped)
+                       and "goal_line" not in left),
+                      ("a settings.local.json hook no slot runs stays", "own_hook" in left)]
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
