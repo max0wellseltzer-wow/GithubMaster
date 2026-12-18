@@ -278,6 +278,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/remember/decide/decide.voice` | decide.voice: keeps the audience's own words (pain, dream, doubt) and scores copy against them. | not benched yet: run the full bench | craft |
 | `kits/remember/handoff/handoff.census` | handoff.census: counts the paths and sha tokens a handoff names, and says which are missing on disk (card 241). | not benched yet: run the full bench | handoff-plus |
 | `kits/remember/handoff/handoff.redact` | handoff.redact: masks secret-looking keys in a handoff before it is kept. | not benched yet: run the full bench | handoff-plus |
+| `kits/remember/keel/keel.os` | Install keel (keel.py): a folder's working memory kept by code - the owner's words, edits, checks and obligations as data in the git folder, a small register shown at each session start, a conflict check when new owner words override old ones, and a Stop gate while an obligation is open. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.base` | Give a repo a long-term memory: dated notes sorted by type, added and replaced, never edited. |  | frugal, full, knowing, loom, max, memory-lab |
 | `kits/remember/memory/memory.boxes` | memory.boxes: Moves memory lines between boxes by what transcripts show was used or worked out again. | not benched yet: run the full bench |  |
 | `kits/remember/memory/memory.changelog` | A memory file that code keeps: what is true now, every change with its reason, and what was true on any date. |  | memory-lab |
