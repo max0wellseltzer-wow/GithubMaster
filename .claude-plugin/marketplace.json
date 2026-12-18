@@ -4,7 +4,7 @@
     "name": "GithubMaster"
   },
   "metadata": {
-    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check), caveman (GithubMaster's reply style for Max, with its switches), and four plugins of pieces as hooks, with no fixed context cost: ghm-lean (savers and orbit checks), ghm-guard (guards and the way back), ghm-find (no reread or search paid twice) and ghm-guide (goal, time box, picked up where left)."
+    "description": "GithubMaster's plugin marketplace: githubmaster (ghm as slash commands, a skill and a start check), caveman (GithubMaster's reply style for Max, with its switches), ghm-free (the chat-app savers for free accounts: skills only), and four plugins of pieces as hooks, with no fixed context cost: ghm-lean (savers and orbit checks), ghm-guard (guards and the way back), ghm-find (no reread or search paid twice) and ghm-guide (goal, time box, picked up where left)."
   },
   "plugins": [
     {
@@ -22,6 +22,14 @@
       "version": "1.0.0",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster"
+    },
+    {
+      "name": "ghm-free",
+      "source": "./apps/free-plugin",
+      "version": "3.1.0",
+      "description": "GithubMaster Jr for free Claude accounts: a usage saver. Every 8 messages the reply ends with a short handoff block you paste into a new chat (measured: a 24-turn project cost 61% less, 31% fewer tokens, every fact kept). 2 skills installed, 74 playbooks opened only on request.",
+      "category": "productivity",
+      "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },
     {
       "name": "ghm-lean",
