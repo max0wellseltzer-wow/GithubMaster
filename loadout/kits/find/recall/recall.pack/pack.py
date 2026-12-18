@@ -1,6 +1,7 @@
 """The best 1,500 tokens for a question: ranked passages in, repeats dropped, the budget filled, a bundle out. Card 027.
 
     python .claude/hooks/pack.py <question> [--budget 1500] [--ranked] [file ...]
+    python pack.py <question> --cited <transcripts folder> [--bytes N] file ...     rank files by cites per byte
     python pack.py --selftest
 
 Passages come from the files named (cut at blank lines, ranked here by words the question shares, rarer words
@@ -11,7 +12,9 @@ a best passage over the budget alone is cut to it). Prints the bundle, each pass
 when nothing shares a word with the question. Why: card 027, rests on F12 (34 of 36 questions answered at 2,500
 tokens against 33 of 36 at 88,600 tokens, Max's cowork test) and system 6. Cost every session: 0 at start; at most
 the budget in tokens when used. Measured: not measured (the floor, 30 of 36 frozen cowork questions with the answer
-inside the bundle, has not been run). Library: words, rank, select, bundle, run (recall.edges imports them).
+inside the bundle, has not been run). Carries cites-per-byte ranking under a byte cap (--cited, --bytes) from
+recall.budgetcut (folded 2026-12-18): a file is scored by the transcripts (*.jsonl) naming it on a tool_use line,
+divided by its size; never-cited files are dropped. Library: words, rank, select, bundle, run (recall.edges imports them).
 """
 
 from __future__ import annotations
@@ -65,16 +68,35 @@ def select(passages: list, budget: int = 1500) -> list:
     return out
 
 
+def cited_rank(files: list, transcripts: str) -> list:
+    """File texts, best cites per byte first; a file no transcript names in a tool_use line is left out."""
+    import glob, os
+    tool = [[l for l in open(t, encoding="utf-8", errors="replace").read().splitlines() if '"tool_use"' in l]
+            for t in glob.glob(os.path.join(transcripts, "*.jsonl"))]
+    rows = []
+    for f in files:
+        text = open(f, encoding="utf-8", errors="replace").read()
+        base = os.path.basename(f)
+        hits = sum(any(base in l for l in t) for t in tool)
+        if hits:
+            rows.append((-hits / max(len(text.encode("utf-8")), 1), len(text), base, text))
+    return [r[3] for r in sorted(rows)]
+
+
 def bundle(parts: list) -> str:
     return "\n\n".join(f"[{n}] {p}" for n, p in enumerate(parts, 1))
 
 
 def run(argv: list, layout=None) -> int:
-    budget, ranked, rest = 1500, False, []
+    budget, ranked, rest, cited = 1500, False, [], None
     it = iter(argv)
     for a in it:
         if a == "--budget":
             budget = int(next(it, "1500"))
+        elif a == "--bytes":
+            budget = int(next(it, "6000")) // 4
+        elif a == "--cited":
+            cited = next(it, "")
         elif a == "--ranked":
             ranked = True
         else:
@@ -83,6 +105,16 @@ def run(argv: list, layout=None) -> int:
         print("usage: pack.py <question> [--budget N] [--ranked] [file ...]", file=sys.stderr)
         return 2
     question, files = rest[0], rest[1:]
+    if cited is not None:
+        try:
+            found = cited_rank(files, cited)
+        except OSError as err:
+            print(f"pack: {err}", file=sys.stderr)
+            return 2
+        parts = select(found, budget)
+        if parts:
+            print(bundle(parts))
+        return 0
     try:
         text = "\n\n".join(open(f, encoding="utf-8", errors="replace").read() for f in files) if files else sys.stdin.read()
     except OSError as err:
@@ -109,6 +141,22 @@ def selftest() -> int:
     bad += ["cut first passage over budget"] * (cost(select(["word " * 2000], 100)[0]) > 100)
     bad += ["spoke with no match"] * (rank("zebra xylophone", docs) != [])
     bad += ["bundle not numbered"] * (not bundle(sel).startswith("[1] "))
+    import contextlib, io, tempfile
+    from pathlib import Path
+    top = Path(tempfile.mkdtemp())
+    (top / "s").mkdir()
+    files = []
+    for name, size, times in (("a.md", 100, 5), ("b.md", 1000, 6), ("c.md", 50, 1), ("d.md", 10, 0)):
+        (top / name).write_text((name[0] * 5 + "x ") * (size // 7), encoding="utf-8")
+        files.append(str(top / name))
+        for n in range(times):
+            (top / "s" / f"{name}-{n}.jsonl").write_text('{"type": "tool_use", "input": "/r/memory/' + name + '"}\n', encoding="utf-8")
+    shown = io.StringIO()
+    with contextlib.redirect_stdout(shown):
+        run(["any", "--cited", str(top / "s"), "--bytes", "200", *files])
+    out = shown.getvalue()
+    bad += ["--cited did not pack the best cites per byte"] * ("aaaaax" not in out or "cccccx" not in out)
+    bad += ["--cited packed an uncited or over-cap note"] * ("dddddx" in out or "bbbbbx" in out)
     for item in bad:
         print("  " + item)
     print("PACK FAILED" if bad else "PACK OK")

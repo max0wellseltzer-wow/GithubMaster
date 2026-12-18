@@ -12,6 +12,9 @@ not a run. A claim with no run since the person spoke is unbacked, edit or not; 
 type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a
 row) or the transcript cannot be read. Not caught: the same send-back is not remembered across stops (only
 stop_hook_active stops the loop).
+Covers claims.ahead's claim-before-run check (folded 2026-12-18): a pass claim with no test run in the turn is blocked
+(the "claim, no run" style cases in --selftest); claims.ahead's bare outcome words (fixed, works, built, done) with no
+subject are left alone on purpose, so a plain "Done." never fires.
 """
 
 from __future__ import annotations

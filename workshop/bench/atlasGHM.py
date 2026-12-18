@@ -2,6 +2,7 @@
 
     python -B workshop/bench/atlasGHM.py                  # this repo -> workshop/maps/ATLAS.html
     python -B workshop/bench/atlasGHM.py <repo> [--out F]  # another checkout
+    python -B workshop/bench/atlasGHM.py --snapshot OUT [--status FILE]   # `ghm api status` + standing counts, one static page
     python -B workshop/bench/atlasGHM.py --selftest        # a made-up repo: every piece once, a void sheet never a result
 
 What it reads, and nothing else:
@@ -82,6 +83,54 @@ def holding_stacks(repo: Path) -> set[str]:
         for item in cells[1].split(" + "):
             names.add(item.split(" --")[0].strip().split("/")[-1])
     return names
+
+
+def together(repo: Path) -> dict:
+    """{(a, b): n}: how many stacks in loadout/stacks/*.txt hold both pieces (short names; `stack X` lines expanded,
+    once each). The "stacks together" edges of the page (idea #59)."""
+    import itertools
+    raw = {}
+    for f in sorted((repo / "loadout/stacks").glob("*.txt")):
+        raw[f.stem] = [ln.split("#")[0].strip() for ln in read_text(f).splitlines() if ln.split("#")[0].strip()]
+
+    def members(name: str, seen: frozenset = frozenset()) -> set:
+        out = set()
+        for ln in raw.get(name, []):
+            if ln.startswith("stack "):
+                sub = ln.split()[1]
+                out |= members(sub, seen | {name}) if sub not in seen else set()
+            else:
+                out.add(ln.split()[0].split("/")[-1])
+        return out
+    pairs: dict = {}
+    for name in raw:
+        for a, b in itertools.combinations(sorted(members(name)), 2):
+            pairs[(a, b)] = pairs.get((a, b), 0) + 1
+    return pairs
+
+
+def together_svg(pairs: dict, colour: dict, top: int = 40) -> str:
+    """A ring of the pieces in the `top` strongest edges; a line per edge, as thick as the stacks it shares;
+    each node coloured by its standing (`colour`: name -> receipt|costs|never; a piece not on the page: never)."""
+    import math
+    edges = sorted(pairs.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
+    nodes = sorted({x for (a, b), _ in edges for x in (a, b)})
+    if not nodes:
+        return '<p class="muted">No two pieces share a stack.</p>'
+    size, r = 560, 200
+    pos = {n: (size / 2 + r * math.cos(2 * math.pi * i / len(nodes)), size / 2 + r * math.sin(2 * math.pi * i / len(nodes)))
+           for i, n in enumerate(nodes)}
+    e = html.escape
+    out = [f'<svg viewBox="0 0 {size} {size}" role="img" aria-label="pieces that stacks hold together">']
+    for (a, b), n in edges:
+        (x1, y1), (x2, y2) = pos[a], pos[b]
+        out.append(f'<line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" class="edge" stroke-width="{min(6, n):d}" '
+                   f'data-edge="{e(a)}|{e(b)}"><title>{e(a)} + {e(b)}: {n} stacks</title></line>')
+    for n_ in nodes:
+        x, y = pos[n_]
+        out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="6" class="node {colour.get(n_, "never")}" data-node="{e(n_)}">'
+                   f'<title>{e(n_)}</title></circle><text x="{x + 8:.0f}" y="{y + 4:.0f}" class="axis">{e(n_[:22])}</text>')
+    return "".join(out) + "</svg>"
 
 
 def lead_pieces(rows: list[dict]) -> set[str]:
@@ -226,6 +275,13 @@ section; nothing is typed in.</p>
         parts.append(f'<div class="result"><code>{e(c["arm"])}</code> on {e(c["model"] or "?")}, sheet <code>{e(c["sheet"][:40])}</code>: '
                      f'{c["pct"]:+.1f}% median ({c["runs"]} runs, bare {c["bare_runs"]}; {c["right"]}/{c["runs"]} right).</div>')
     parts.append("</section>")
+    pairs = together(repo)
+    colour = {p["name"]: stand[p["path"]][0] for p in kits}
+    parts.append('<section id="together"><h2>What stacks hold together</h2>'
+                 f'<p class="muted">Source: loadout/stacks/*.txt. {len(pairs)} pairs of pieces share a stack; the 40 strongest '
+                 'drawn, line width = stacks shared, node colour = bench standing as above.</p>')
+    parts.append(together_svg(pairs, colour))
+    parts.append("</section>")
     counts = {k: sum(1 for v, _ in stand.values() if v == k) for k in ("receipt", "costs", "never")}
     parts.append('<section id="not-proven"><h2>What is not proven</h2>'
                  f'<p>{counts["never"]} kit pieces never run. {counts["costs"]} measured as costing. '
@@ -261,8 +317,39 @@ code{font:13px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .result{font-size:15px}
 svg{width:100%;height:auto;max-width:560px;display:block;margin:8px 0}
 .bar{fill:var(--bar)}.axis{fill:var(--fg);font-size:12px}
+.edge{stroke:var(--fg);opacity:.25}.node.receipt{fill:var(--receipt)}.node.costs{fill:var(--costs)}.node.never{fill:var(--never)}
 ul{padding-left:20px}li{margin:4px 0;font-size:15px}
 """
+
+
+def snapshot(repo: Path, out: Path, status: dict) -> Path:
+    """Idea #50: `ghm api status` and the atlas standing counts as one static page (no script, nothing fetched), for a
+    scheduled job to publish; a private artifact cannot reach a local `ghm api`, so the page carries its data."""
+    e = html.escape
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    kits = [p for p in pieces(repo) if p["group"]]
+    rows = usage(repo)
+    comps, proven, lead = compare(rows, void_labels(repo)), holding_stacks(repo), lead_pieces(rows)
+    counts = {k: 0 for k in ("receipt", "costs", "never")}
+    for p in kits:
+        counts[standing(p, comps, proven, lead)[0]] += 1
+    used = round(100 * counts["receipt"] / len(kits)) if kits else 0
+    spaces = status.get("workspaces", []) or []
+    trs = "".join(f'<tr><td><code>{e(str(w.get("path", "?")))}</code></td><td>{"alive" if w.get("alive", True) else "GONE"}</td>'
+                  f'<td>{e(", ".join(map(str, w.get("faults", []) or [])) or "none")}</td><td>{e(str(w.get("stack", w.get("preset", ""))))}</td></tr>'
+                  for w in spaces) or '<tr><td colspan="4" class="muted">no workspace tracked</td></tr>'
+    doc = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GithubMaster status</title><style>{CSS}</style></head>
+<body><main><section id="status"><h1>GithubMaster status</h1>
+<p class="muted">Snapshot {e(stamp)} by workshop/bench/atlasGHM.py --snapshot. GithubMaster {e(str(status.get("version", "?")))} at
+<code>{e(str(status.get("home", "?")))}</code> on {e(str(status.get("platform", "?")))}.</p>
+<p>Kit pieces with a bench receipt: <b>{counts["receipt"]}</b> of {len(kits)} ({used}%); costing {counts["costs"]}; never run {counts["never"]}.</p>
+<table><tr><th>workspace</th><th>alive</th><th>faults</th><th>stack</th></tr>{trs}</table></section></main></body></html>
+"""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(doc, encoding="utf-8")
+    return out
 
 
 def build(repo: Path, out: Path) -> Path:
@@ -310,6 +397,9 @@ def selftest() -> int:
             "# What stacks on what", "## Stacks proven and measured", "| stack | pieces | holds | files |", "|---|---|---|---|",
             "| **stack one** | delta.base + graphify.base+map | \u2713 | 3 |", "## Every pair", "| **pair** | nothing | \u2713 |"]) + "\n",
             encoding="utf-8")
+        (repo / "loadout/stacks").mkdir(parents=True)
+        (repo / "loadout/stacks/s1.txt").write_text("# a stack\nkits/shrink/beta/beta.base\nkits/shrink/gamma/gamma.base\n", encoding="utf-8")
+        (repo / "loadout/stacks/s2.txt").write_text("stack s1\nkits/remember/delta/delta.base\n", encoding="utf-8")
         (repo / "loadout/presets/use/lean-long.json").write_text(json.dumps({
             "name": "lean-long", "for": "Long work where time is cheap. Second sentence.",
             "pieces": ["beta.base", "gamma.base --off x"]}), encoding="utf-8")
@@ -343,6 +433,16 @@ def selftest() -> int:
             "lean-long" not in doc or "measured: 3 runs" not in doc)
         bad += ["an external script, style, font or image is loaded"] * any(
             s in doc for s in ("<script", "<link", "http://", "https://", "<img"))
+        pairs = together(repo)
+        bad += [f"stacks-together pairs wrong: {pairs}"] * (pairs != {("beta.base", "gamma.base"): 2, ("beta.base", "delta.base"): 1,
+                                                                      ("delta.base", "gamma.base"): 1})
+        bad += ["the together edge is not drawn"] * ('data-edge="beta.base|gamma.base"' not in doc)
+        bad += ["a together node is not coloured by its standing"] * ('class="node costs" data-node="beta.base"' not in doc)
+        snap = snapshot(repo, Path(t) / "S.html", {"version": "9", "workspaces": [{"path": "/w/one", "alive": True, "faults": ["f1"]}]})
+        stext = snap.read_text(encoding="utf-8")
+        bad += ["the snapshot misses a workspace, its fault or the receipt count"] * (
+            "/w/one" not in stext or "f1" not in stext or "<b>2</b> of 6" not in stext)
+        bad += ["the snapshot loads a script"] * ("<script" in stext)
         bad += ["the dark-mode rule is missing"] * ("prefers-color-scheme: dark" not in doc)
         bad += ["the phone viewport is missing"] * ('name="viewport"' not in doc)
     for item in bad:
@@ -358,8 +458,16 @@ if __name__ == "__main__":
     ap.add_argument("repo", nargs="?", type=Path, default=REPO)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--snapshot", type=Path, default=None, help="write the status snapshot page here")
+    ap.add_argument("--status", type=Path, default=None, help="a saved `ghm api status` JSON (default: run it)")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
+    if a.snapshot:
+        import subprocess
+        text = a.status.read_text(encoding="utf-8") if a.status else subprocess.run(
+            [sys.executable, "-B", str(REPO / "loadout/ghmGHM.py"), "api", "status"], capture_output=True, text=True, timeout=300).stdout
+        print(f"wrote {snapshot(a.repo, a.snapshot, json.loads(text or '{}'))}")
+        sys.exit(0)
     target = a.out or (a.repo / "workshop/maps/ATLAS.html")
     print(f"wrote {build(a.repo, target)}")

@@ -3,6 +3,10 @@
     a command      python .claude/hooks/rejected.py add "<the idea>" "<why not>"
                    python .claude/hooks/rejected.py list
     a hook         SessionStart and PreCompact:  python -S -B .claude/hooks/rejected.py
+                   Stop (idea #53, 2026-12-18): once per session, after ASK_AFTER tool calls with no `rejected.py add`
+                   among them, the end of a reply is held with one question: was anything turned down? Asked, not
+                   scraped from the reply (phrase-matching misfires on quoted text, IDEAS.md Crucible verdict).
+                   Never twice in a session, never while a Stop hook already holds the reply (stop_hook_active).
     python rejected.py --selftest
 
 A summary keeps what was done, and drops what was decided against: the library ruled out, the fix tried and undone,
@@ -28,6 +32,9 @@ from pathlib import Path
 HOURS = 24
 SHOWN = 15
 SIZE = 300
+ASK_AFTER = 20          # tool calls: a short session has weighed little, and a question costs a turn
+ASK = ("compact.rejected: before you end, did this session weigh an approach and turn it down? Record each in one call: "
+       '`python .claude/hooks/rejected.py add "<idea>" "<why not>"`. If none, end now; this is asked once a session.')
 RULE = ('[compact.rejected: when you turn an approach down after weighing it, record it in one call: '
         '`python .claude/hooks/rejected.py add "<idea>" "<why not>"`. It comes back after a compaction or /clear.]')
 
@@ -58,6 +65,46 @@ def shown(rows: list[dict]) -> str:
     return "\n".join(f"- {row['idea']}  -- no, because: {row['why']}" for row in rows)
 
 
+def calls(transcript: str) -> list[str]:
+    """The text of each tool call in the transcript (name and input), in order."""
+    out = []
+    try:
+        lines = Path(transcript).read_text(encoding="utf-8", errors="replace").splitlines() if transcript else []
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        msg = row.get("message") if isinstance(row, dict) else None
+        parts = msg.get("content") if isinstance(msg, dict) and msg.get("role") == "assistant" else None
+        for part in parts if isinstance(parts, list) else []:
+            if isinstance(part, dict) and part.get("type") == "tool_use":
+                out.append(json.dumps(part.get("input"), ensure_ascii=False))
+    return out
+
+
+def stop(told: dict, root: Path | None = None) -> dict | None:
+    """Hold the end of a reply once a session to ask for refusals (see the docstring), else None."""
+    session = "".join(c for c in str(told.get("session_id") or "") if c.isalnum() or c in "-_")
+    if not session or told.get("stop_hook_active"):
+        return None
+    done = calls(str(told.get("transcript_path") or ""))
+    if len(done) < ASK_AFTER or any("rejected.py add" in c or "rejected.py\" add" in c for c in done):
+        return None
+    mark = ledger(root).parent / "rejected-asked.txt"
+    try:
+        asked = mark.read_text(encoding="utf-8").split()
+    except OSError:
+        asked = []
+    if session in asked:
+        return None
+    mark.parent.mkdir(parents=True, exist_ok=True)
+    mark.write_text(" ".join((asked + [session])[-200:]), encoding="utf-8")
+    return {"decision": "block", "reason": ASK}
+
+
 def reply(told: dict, root: Path | None = None, now: float | None = None) -> str:
     event, source = told.get("hook_event_name"), told.get("source")
     rows = recent(root, now)
@@ -83,6 +130,18 @@ def selftest() -> int:
     bad += ["the refusal was not given back after a compaction"] * ("two writers lock it" not in after)
     bad += ["an old refusal was given back"] * ("old idea" in after)
     bad += ["a fresh start was shown old refusals"] * ("sqlite" in reply({"hook_event_name": "SessionStart", "source": "startup"}, root, now))
+    tx = root / "t.jsonl"
+    use = lambda cmd: json.dumps({"message": {"role": "assistant", "content": [{"type": "tool_use", "input": {"command": cmd}}]}})
+    tx.write_text("\n".join(use("ls") for _ in range(ASK_AFTER - 1)) + "\n", encoding="utf-8")
+    ev = {"hook_event_name": "Stop", "session_id": "s1", "transcript_path": str(tx)}
+    bad += ["a short session was asked"] * (stop(ev, root) is not None)
+    tx.write_text(tx.read_text() + use("ls") + "\n", encoding="utf-8")
+    bad += ["stop_hook_active was asked"] * (stop({**ev, "stop_hook_active": True}, root) is not None)
+    got = stop(ev, root) or {}
+    bad += ["a long session with no refusal recorded was not asked"] * (got.get("decision") != "block" or "rejected.py add" not in got.get("reason", ""))
+    bad += ["asked twice in one session"] * (stop(ev, root) is not None)
+    tx.write_text(tx.read_text() + use('python .claude/hooks/rejected.py add "a" "b"') + "\n", encoding="utf-8")
+    bad += ["a session that recorded one was asked"] * (stop({**ev, "session_id": "s2"}, root) is not None)
     add("x" * 1000, "y", root, now)
     bad += ["a long idea was not cut"] * any(len(row["idea"]) > SIZE for row in recent(root, now))
     for item in bad:
@@ -105,6 +164,10 @@ if __name__ == "__main__":
     try:
         event = json.loads(sys.stdin.read() or "{}")
         event = event if isinstance(event, dict) else {}
+        if event.get("hook_event_name") == "Stop":
+            held = stop(event, Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or "."))
+            print(json.dumps(held)) if held else None
+            sys.exit(0)
         said = reply(event)
         if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")

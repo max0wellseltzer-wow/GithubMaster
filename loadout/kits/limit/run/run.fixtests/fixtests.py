@@ -143,9 +143,15 @@ def command(cmd: str, failure: str, repo: Path, model: str = "haiku", settings: 
             *([] if settings else SWITCHES)]
 
 
+def short_cache() -> dict:
+    """One run nobody resumes: a 5-minute prompt cache where none is set. The subscription's default writes a 1-hour
+    one at 2x input; measured 2026-12-18 on one cold haiku call: $0.000573 at 1 hour, $0.000361 at 5 minutes."""
+    return {**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}
+
+
 def claude(argv: list[str], repo: Path, timeout: int = 900) -> dict | None:
     try:
-        p = bounded(argv, timeout, cwd=repo)
+        p = bounded(argv, timeout, cwd=repo, env=short_cache())
     except OSError:
         return None
     if p is None:
@@ -241,6 +247,11 @@ def selftest() -> int:
         allowed = argv[argv.index("--allowedTools") + 1:argv.index("--disallowedTools")]
         bad += ["six tools"] if argv[argv.index("--tools") + 1] != SIX else []
         bad += ["lean switches"] if argv[-4:] != SWITCHES else []
+        asked = os.environ.pop("CLAUDE_CODE_PROMPT_CACHE_TTL", None)
+        bad += ["a run with no cache setting did not get the 5-minute one"] if short_cache()["CLAUDE_CODE_PROMPT_CACHE_TTL"] != "5m" else []
+        os.environ["CLAUDE_CODE_PROMPT_CACHE_TTL"] = "1h"
+        bad += ["a set cache setting was overridden"] if short_cache()["CLAUDE_CODE_PROMPT_CACHE_TTL"] != "1h" else []
+        os.environ.pop("CLAUDE_CODE_PROMPT_CACHE_TTL") if asked is None else os.environ.update(CLAUDE_CODE_PROMPT_CACHE_TTL=asked)
         bad += ["bash open"] if any(not a.startswith("Bash(") for a in allowed) or f"Bash({cmd}*)" not in allowed else []
         bad += ["pytest rules"] if runner_rules("python -m pytest -q") != ["Bash(python -m pytest -q*)", "Bash(python -m pytest*)", "Bash(python3 -m pytest*)"] else []
         bad += ["floor"] if "Bash(git push*)" not in json.loads(argv[argv.index("--settings") + 1])["permissions"]["deny"] else []

@@ -34,7 +34,7 @@
     "4. Claim only what a line you read or a command you ran shows this turn; else say NOT IN CONTEXT or not run.",
     "5. Before End: check every asked item by file:line or a command run after the last edit; fix a miss, don't report it.",
     "6. Newest correction wins (was X, now Y because Z). Failed approach: `dead:`, never retry. Irreversible: ask first.",
-    "7. End: RESULT / FILES / OPEN."
+    "7. End: RESULT / FILES / OPEN; a reply to a question ends on its answer."
   ],
   "leaves_out": "see pieces"
 }

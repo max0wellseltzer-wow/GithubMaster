@@ -1,0 +1,17 @@
+# cache.startpack list: one SessionStart hook per line (from settings.json by `adopt`)
+python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/find/graphify/graphify.base+map/graph_map.py"
+python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py" --start
+first python -B "$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"
+python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/find/fractal/fractal.base/fractal.py" hook
+python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py"
+@compact python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/compact_keep.py" --after
+python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"
+python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/memory.py" --start
+python -B "$CLAUDE_PROJECT_DIR/loadout/acupuncturistGHM.py" --start "$CLAUDE_PROJECT_DIR"
+python -B "$CLAUDE_PROJECT_DIR/loadout/coronerGHM.py" --start "$CLAUDE_PROJECT_DIR"
+python -B "$CLAUDE_PROJECT_DIR/loadout/somnologistGHM.py" --start "$CLAUDE_PROJECT_DIR"
+sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py"
+python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py" --start
+python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rejected.py"
+sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py"
+python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py" --start

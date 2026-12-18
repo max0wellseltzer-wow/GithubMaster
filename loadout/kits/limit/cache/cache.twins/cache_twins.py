@@ -1,6 +1,8 @@
 """cache.twins: a paragraph that appears twice in the start files, found by hash, so one copy can go.
 
     python cache_twins.py [FILE...]      prints `<bytes> bytes twice: file:line and file:line`; no FILE = the start sources
+    python cache_twins.py --lines [FILE...]   repeated single lines (list marks, numbers, case and `**` ignored), so the
+                                         same rule written in two start files (GHM text and Deck's CLAUDE.md) shows up
     python cache_twins.py --selftest
 
 Card 150, bred from content-store (same bytes, same hash) x context-audit (what the start costs). Splits each file on
@@ -13,6 +15,7 @@ Standard library only.
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -43,8 +46,36 @@ def twins(files: list[Path]) -> list[tuple[int, list[str]]]:
     return sorted(((size, where) for size, where in seen.values() if len(where) > 1), key=lambda t: -t[0])
 
 
+MARK = re.compile(r"^\s*(?:[-*+>]|\d+[.)]|#+)\s*")
+
+
+def line_key(line: str) -> str:
+    """A line with its list mark, numbering, case, emphasis and spacing taken off; '' when under 30 characters."""
+    text = " ".join(MARK.sub("", line).replace("**", "").replace("`", "").lower().split())
+    return text if len(text) >= 30 else ""
+
+
+def line_twins(files: list[Path]) -> list[tuple[int, list[str]]]:
+    """(bytes, ['file:line', ...]) for each line seen in more than one place, biggest first (--lines, 2026-12-18)."""
+    seen: dict[str, tuple[int, list[str]]] = {}
+    for f in files:
+        try:
+            lines = Path(f).read_text(encoding="utf-8", errors="replace").splitlines()
+        except OSError:
+            continue
+        for n, line in enumerate(lines, 1):
+            key = line_key(line)
+            if key:
+                seen.setdefault(key, (len(key.encode()), []))[1].append(f"{f}:{n}")
+    return sorted(((size, where) for size, where in seen.values() if len(where) > 1), key=lambda t: -t[0])
+
+
 def main(argv: list[str]) -> int:
     top = Path.cwd()
+    if argv[:1] == ["--lines"]:
+        for size, where in line_twins([Path(a) for a in argv[1:]] or [top / rel for rel in cache_blame.sources(top)]):
+            print(f"{size} bytes line twice: " + " and ".join(where))
+        return 0
     for size, where in twins([Path(a) for a in argv] or [top / rel for rel in cache_blame.sources(top)]):
         print(f"{size} bytes twice: " + " and ".join(where))
     return 0
@@ -60,6 +91,11 @@ def selftest() -> int:
     bad += ["wrong places"] * (not got or not got[0][1][0].endswith("a.md:3") or not got[0][1][1].endswith("b.md:3"))
     bad += ["short or unique flagged"] * (len(got) > 1)
     bad += ["false alarm"] * bool(twins([top / "a.md", top / "missing.md"]))
+    (top / "c.md").write_text("1. Batch independent calls in one message, always.\nshort line\n")
+    (top / "d.md").write_text("- **batch independent   calls** in one message, always.\n- a unique line that is long enough here\n")
+    got = line_twins([top / "c.md", top / "d.md"])
+    bad += ["line twin missed"] * (len(got) != 1 or [Path(w).name for w in got[0][1]] != ["c.md:1", "d.md:1"])
+    bad += ["line false alarm"] * bool(line_twins([top / "c.md"]))
     return kit.report("cache.twins", bad)
 
 

@@ -185,13 +185,18 @@ def build(repo: Path) -> dict:
     def emit(cid: str, parent: str, children: list[str], shown: str) -> None:
         """Write one folder or group card; more than FAN children become groups first (the same shape again)."""
         if len(children) > FAN:
-            size = -(-len(children) // FAN)
-            while size > FAN and -(-len(children) // size) > FAN:
+            # A child that holds a FAN-th of the files or more keeps its own line: it is where most finds go, and
+            # hiding it in a range named first..last ("#install..memory" held loadout/) cost every descent a step.
+            whole = sum(stats[c][0] for c in children) or 1
+            heavy = set(sorted((c for c in children if stats[c][0] * FAN >= whole), key=lambda c: -stats[c][0])[:FAN // 2])
+            rest, slots = [c for c in children if c not in heavy], FAN - len(heavy)
+            size = -(-len(rest) // slots) if rest else 1
+            while size > slots and -(-len(rest) // size) > slots:
                 size *= FAN
-            size = max(size, -(-len(children) // FAN))
+            size = max(size, -(-len(rest) // slots) if rest else 1)
             groups = []
-            for i in range(0, len(children), size):
-                part = children[i:i + size]
+            parts = [[c] for c in children if c in heavy] + [rest[i:i + size] for i in range(0, len(rest), size)]
+            for part in sorted(parts, key=lambda p: children.index(p[0])):
                 if len(part) == 1:
                     groups.append(part[0])
                     continue
@@ -606,7 +611,7 @@ def rank_map(db, prompt: str, budget: int = 1024) -> str:
 # graphify first; sure-quality's step 1 says fractal first. One fixed line contradicted one of them: so when the preset
 # sends code lookups to graphify (GRAPH_FIRST), the card is offered for folders, files and notes (lace-2, 2026-12-04:
 # the card bought no saving on lookups, 11/12 right vs bare 12/12); otherwise it is the first tool, as before.
-GRAPH_FIRST = "Card index for folders, files and notes (code names: graphify first, as the preset says). Before ls, find or Glob, run:\n"
+GRAPH_FIRST = "Card index for folders, files and notes. Before ls, find or Glob, run:\n"
 HELP = "This repo has a card index. BEFORE any grep, ls, find or Glob, run:\n" \
        "  python {me} find \"<names or words>\"   (folders, files and symbols in one call)\n" \
        "  python {me} open \"<id from a line above>\"   (one card: children `>`, ties to other files `~`)\n" \
@@ -639,6 +644,8 @@ def helped(repo: Path) -> str:
     steps = preset.read_text(encoding="utf-8", errors="replace")[:1200] if preset.is_file() else ""
     graph_first = re.search(r"graphify[^\n]*before grep", steps, re.I) and not re.search(r"fractal[^\n]*find", steps, re.I)
     # graph first: the `~` ties sentence goes, graphify's own start line already says `graphify callers <name>` (GHM, 2026-12-16)
+    if graph_first and os.environ.get("GHM_START") == "full":     # the bench's other arm: the sentence kept
+        return GRAPH_FIRST + HELP.split("\n", 1)[1]
     return GRAPH_FIRST + HELP.split("\n", 1)[1].rsplit("\n", 1)[0] + "\nRead a file only after its card." if graph_first else HELP
 
 
@@ -692,7 +699,8 @@ def hook() -> int:
     if db and sid and sid not in shown:
         told_file.write_text("\n".join((shown + [sid])[-50:]) + "\n", encoding="utf-8")
     if db:
-        print(at_start(card(db, ".")) + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
+        full = os.environ.get("GHM_START") == "full"            # the bench's other arm: the start as it was before
+        print((card(db, ".") if full else at_start(card(db, "."))) + ("\n(cards are being rebuilt from a newer graph)" if stale and not under else "") + "\n" + helped(repo).format(me=me))
     else:                                                    # only when the sync build above failed (the kit's background build is the fallback)
         print(f"fractal: first build started; `python {me} root` in a minute.")
     preset = repo / ".claude" / "preset.md"
@@ -788,6 +796,8 @@ def selftest() -> int:
                               "source_file": path, "source_location": f"L{10 * s + 1}", "community_name": f"topic{d % 4}"})
                 links.append({"source": f"f{d}_{f}", "target": f"s{d}_{f}_{s}", "relation": "contains"})
             links.append({"source": f"s{d}_{f}_1", "target": f"s{(d + 1) % 30}_{f}_2", "relation": "calls"})
+    for f in range(400):                                     # one folder with 40% of the files: its own line at the root
+        nodes.append({"id": f"big{f}", "label": f"b{f:03d}.py", "source_file": f"big/b{f:03d}.py", "community_name": "topic9"})
     (tmp / "graphify-out").mkdir()
     (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links, "built_at_commit": "abc"}), encoding="utf-8")
     info = build(tmp)
@@ -805,7 +815,8 @@ def selftest() -> int:
     bad += [f"{len(orphan)} cards whose parent is not a card: {orphan[:2]}"] * bool(orphan)
     bad += [f"{len(lost)} children named on a card that are not cards: {lost[:2]}"] * bool(lost)
     bad += ["the root does not use groups for 30 folders"] * ("#pkg" not in root)
-    bad += ["the root does not count 600 files"] * ("600 files" not in root)
+    bad += ["the root does not count 1000 files"] * ("1000 files" not in root and "1.0k files" not in root)
+    bad += ["a folder with 40% of the files is hidden in a group, not a line of the root"] * ("\n> big/\t" not in root)
     depth, cid = 0, "pkg07/mod03.py#Thing7x3x1@L11"                    # every symbol is reachable from the root
     while cid != "." and depth < 9:
         cid, depth = db.execute("select parent from cards where id=?", (cid,)).fetchone()[0], depth + 1
@@ -834,7 +845,7 @@ def selftest() -> int:
 
     def start(source: str, sid: str) -> str:
         run = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True,
-                             text=True, input=json.dumps({"cwd": str(tmp), "source": source, "session_id": sid}))
+                             text=True, encoding="utf-8", errors="replace", input=json.dumps({"cwd": str(tmp), "source": source, "session_id": sid}))
         return run.stdout
     first, again, other = start("startup", "s1"), start("resume", "s1"), start("resume", "s2")
     bad += ["the start hook did not show the root card"] * ("@ .  " not in first)
@@ -846,7 +857,7 @@ def selftest() -> int:
         "#tiny" in trimmed or "\n^" in trimmed or "gist" in trimmed or "#big" not in trimmed or "#mid" not in trimmed or "open ." not in trimmed)
 
     def cli(*args: str):
-        return subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), *args], capture_output=True, text=True)
+        return subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     cold = Path(tempfile.mkdtemp())                          # a fresh checkout: graph.json, no cards yet
     (cold / "graphify-out").mkdir()
     (cold / GRAPH).write_text((tmp / GRAPH).read_text(encoding="utf-8"), encoding="utf-8")
@@ -882,7 +893,7 @@ def selftest() -> int:
     graph_text = (tmp / GRAPH).read_text(encoding="utf-8")
     shared = fresh_dir(graph_text)                           # four finds at once on one fresh checkout: the race
     racers = [subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "find", "Thing7x3x1", str(shared)],
-                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(4)]
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace") for _ in range(4)]
     raced = []
     for p in racers:
         out, _ = p.communicate()                             # wait first: returncode is None until then
@@ -919,17 +930,17 @@ def selftest() -> int:
     for seed in ("1", "2"):                                  # the same graph must give the same cards under any hash seed
         folder = fresh_dir(json.dumps(tied))
         subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(folder)],
-                       capture_output=True, text=True, env={**os.environ, "PYTHONHASHSEED": seed})
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", env={**os.environ, "PYTHONHASHSEED": seed})
         seeded.append(sqlite3.connect(folder / OUT).execute("select id, text from cards order by id").fetchall())
     bad += ["the same graph gave different cards under two hash seeds"] * (seeded[0] != seeded[1])
     first = Path(tempfile.mkdtemp())                         # a first clone: the graph, no cards yet
     (first / GRAPH).parent.mkdir(parents=True)
     (first / GRAPH).write_bytes((tmp / GRAPH).read_bytes())
     run = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True,
-                         text=True, input=json.dumps({"cwd": str(first), "source": "startup", "session_id": "s9"}))
+                         text=True, encoding="utf-8", errors="replace", input=json.dumps({"cwd": str(first), "source": "startup", "session_id": "s9"}))
     bad += ["the first start, with no cards yet, did not show the root card"] * ("@ .  " not in run.stdout)
     os.utime(tmp / GRAPH, ns=(time.time_ns(), time.time_ns() + 10 ** 9))           # the graph is newer than the cards
-    under = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True, text=True,
+    under = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "hook"], capture_output=True, text=True, encoding="utf-8", errors="replace",
                            input=json.dumps({"cwd": str(tmp), "source": "startup", "session_id": "s3"}),
                            env=dict(os.environ, GHM_SUBAGENT="1")).stdout
     bad += ["a subagent's start started a rebuild"] * ("being rebuilt" in under or "@ .  " not in under)
@@ -954,7 +965,7 @@ def selftest() -> int:
     frugal = helped(tmp)
     (tmp / ".claude" / "preset.md").write_text("PRESET sure-quality\n1. Locate: `fractal.py find`, then `open`.\n", encoding="utf-8")
     sure = helped(tmp)
-    bad += ["a graph-first preset was told fractal comes before any grep"] * ("graphify first" not in frugal or "BEFORE any grep" in frugal)
+    bad += ["a graph-first preset was told fractal comes before any grep"] * ("Card index for folders, files and notes." not in frugal or "BEFORE any grep" in frugal)
     bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
     bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")

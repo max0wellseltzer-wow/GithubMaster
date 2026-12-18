@@ -1,5 +1,0 @@
-control                      run         18 cases  acc 0.556  $0.012
-permission                   run         18 cases  acc 0.556  $0.012
-playoff_g2                   run         18 cases  acc 0.833  $0.019
-g2_min                       run         18 cases  acc 0.722  $0.015
-edge_adversary               run         18 cases  acc 0.500  $0.032

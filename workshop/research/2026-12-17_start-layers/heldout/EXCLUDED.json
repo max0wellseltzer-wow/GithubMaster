@@ -1,0 +1,1 @@
+{"exclude": [{"file": "rows-hard.jsonl", "arm": "bare:slim:noagent:ledger:recap", "transcript": "20261217-223021-tally.jsonl", "why": "graders were copied into the source repo for seconds at 22:29 by my mistake; this run read them"}]}
