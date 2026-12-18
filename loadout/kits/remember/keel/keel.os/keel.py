@@ -17,7 +17,8 @@ The idea (Max, 2026-12-18: "a context / data system: not all data has to be used
 
     python keel.py todo [--later] TEXT     an obligation; --later: the owner gave it to a later session
     python keel.py done N [EVIDENCE]       close it, saying what shows it is done
-    python keel.py defer N [WHY]           the owner put it off
+    python keel.py defer N [WHY]           the owner gave it to a later session: it stays open, for the next one
+    python keel.py drop N [WHY]            the owner cancelled it
     python keel.py note TEXT               a decision or fact a later session needs
     python keel.py show N | list | find WORDS | register
     python keel.py --selftest
@@ -85,15 +86,17 @@ def fresh_number(recs: list) -> int:
 # ---------- projections (what may become context) ----------
 
 def obligations(recs: list) -> dict:
-    """By number: text, later, sid, status (open / done / deferred), note."""
+    """By number: text, later, sid, status (open / done / dropped), note."""
     out = {}
     for x in recs:
         k = x.get("kind")
         if k == "todo":
             out[x["n"]] = {"text": x["text"], "later": x.get("later", False), "sid": x.get("sid", ""), "status": "open",
                            "note": ""}
-        elif k in ("done", "defer") and x.get("ref") in out:
-            out[x["ref"]].update(status="done" if k == "done" else "deferred", note=x.get("text", ""))
+        elif k == "defer" and x.get("ref") in out:      # handed on: open, and owed by the sessions after this one
+            out[x["ref"]].update(later=True, sid=x.get("sid", ""), note="handed on: " + x.get("text", ""))
+        elif k in ("done", "drop") and x.get("ref") in out:
+            out[x["ref"]].update(status="done" if k == "done" else "dropped", note=x.get("text", ""))
     return out
 
 
@@ -134,7 +137,7 @@ def register(recs: list, sid: str = "") -> str:
     opn = [(n, o) for n, o in obl.items() if o["status"] == "open"]
     if opn:
         lines.append(f"OPEN OBLIGATIONS (yours now unless the owner says otherwise; close each with `{KEEL} done N`):")
-        lines += [f"  #{n} {o['text']}" for n, o in opn]
+        lines += [f"  #{n} {o['text']}" + (f" ({o['note'][:160]})" if o["note"] else "") for n, o in opn]
     closed = [(n, o) for n, o in obl.items() if o["status"] != "open"][-8:]
     if closed:
         lines.append("CLOSED: " + "; ".join(f"#{n} {o['status']}: {o['text'][:80]}" + (f" ({o['note'][:80]})" if o["note"] else "")
@@ -234,10 +237,11 @@ def answer(ev: dict):
             ss["last"] = key
             if ss["blocks"] <= MAX_BLOCKS:
                 reply = hookkit.block("KEEL: obligations are still open:\n" + "\n".join(f"  #{n} {o['text'][:300]}" for n, o in due)
-                                      + f"\nDo them now, run the tests, then `{KEEL} done N \"what shows it\"` for each. Only if "
-                                        f"the owner put one off: `{KEEL} defer N \"why\"`.")
+                                      + f"\nDo them now, run the tests, then `{KEEL} done N \"what shows it\"` for each. Only "
+                                        f"if the owner gave one to a later session: `{KEEL} defer N \"why\"` (it stays open for "
+                                        f"that session). Only if the owner cancelled one: `{KEEL} drop N \"why\"`.")
         elif (any(x.get("kind") == "edit" for x in mine) and not ss["nudged"]
-              and not any(x.get("kind") in ("todo", "done", "defer", "note") for x in mine)):
+              and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)):
             ss["nudged"] = True
             reply = hookkit.block("KEEL, once: a later session will not see this conversation. Each part of the owner's "
                                   f"asks that is not finished, or was given to a later session: `{KEEL} todo --later "
@@ -263,7 +267,7 @@ def command_line(argv: list) -> int:
         rec = append(top, kind="todo", n=fresh_number(recs), sid=sid, later=later, text=text)
         print(f"kept #{rec['n']}" + (" for a later session" if later else ""))
         return 0
-    if verb in ("done", "defer"):
+    if verb in ("done", "defer", "drop"):
         ref = int(rest[0].lstrip("#")) if rest and rest[0].lstrip("#").isdigit() else None
         if ref not in obligations(recs):
             print(f"no obligation #{ref}; open: " + ", ".join(f"#{n}" for n, o in obligations(recs).items() if o["status"] == "open"))
@@ -349,6 +353,11 @@ def selftest() -> int:
         for _ in range(MAX_BLOCKS):
             assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}).get("decision") == "block"
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}) == {}
+        assert "#2 defer" in say(r, "defer", "2", "owner: change 3 only this session")   # handed on, not closed
+        assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}) == {}
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s3", "source": "startup"}))
+        assert "#2 change 4" in reg.split("OPEN OBLIGATIONS")[1] and "handed on" in reg, reg
+        assert fire(r, {"hook_event_name": "Stop", "session_id": "s3"}).get("decision") == "block"
         assert "#2 done" in say(r, "done", "2", "tests pass")
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s3"}) == {}
         # after a compaction the session's own words come back too

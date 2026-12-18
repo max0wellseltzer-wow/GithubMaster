@@ -51,7 +51,6 @@ if __name__ == "__main__":
         code = selftest()
         print("keel.os install selftest " + ("OK" if code == 0 else "FAILED"))
         sys.exit(code)
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    install(Path(sys.argv[1]))
-    print(f"keel installed in {sys.argv[1]}")
+    target = settings_merge.repo_arg(sys.argv[1:], __doc__)
+    install(target)
+    print(f"keel installed in {target}")

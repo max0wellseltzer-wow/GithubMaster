@@ -442,12 +442,22 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+# A start hook a later piece takes over: the later hook runs the earlier one's check itself (graphify.base+map's
+# graph_map.py runs graph_fresh.py's, task 9), so the earlier hook leaving is a hand-over, not a drop.
+TAKEN_OVER = {"graph_fresh.py": "graph_map.py"}
+
+
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json (moved there, run from there)
+    and less start hooks a later piece's hook took over (TAKEN_OVER, while that hook is wired)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    wired = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
+
+    def taken(e: str) -> bool:
+        return any(old in e and new in wired for old, new in TAKEN_OVER.items())
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and (taken(e) or kept and all(
+        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", []))))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -4215,6 +4225,11 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        program = verdict[6:] if verdict.startswith("needs-") else ""
+        if program and program not in {short(p) for p in pieces()} and not shutil.which(program):
+            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ○ not run here: {short(at)} needs the "
+                         f"{program} program on PATH | | | | | | | | | |")
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
