@@ -130,6 +130,8 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `recheck` | check | one recorded claim's own command rerun today: HOLDS, BROKE, UNKNOWN |
 | `census` | check | every open PR sorted DONE, ONE MORE PASS, LIVE or STALE, one next step each (census.md) |
 | `refresh` | do | each STALE and ONE MORE PASS branch brought up to date in its own worktree; superseded duplicates closed |
+| `mine` | think | the repo's own signals mined into N bounded tasks, each with evidence and a proving command, grouped by file |
+| `integrate` | do | the wave's branches folded into the PR branch in an integration worktree; collisions checked, full check, push |
 | `merge-self` | carry | merge it yourself when Max asked: immediate (before CI) after Claude's check, else on READY |
 | `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
 | `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
@@ -157,6 +159,7 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `stale-claims` | gather PROOF.md and memory claims; loop until pick-next none: pick-next, recheck; receipts, seeds, handoff |
 | `whole-session` | use pickup; the bursts steps (its handoff left to the finale); claim release; use finale |
 | `fleet-sweep` | census, refresh, census, save-gate: every open PR sorted, stale ones brought up to date; no merging |
+| `fleet-wave` | ask-once, mine, work, integrate, no-bloat, save-gate: N bounded fixes the repo asks for, as one checked PR |
 | `preset-tournament`, `layer-evolution`, `memory-gauntlet`, `tool-rent`, `crown-default` | the bench flows: pre-register, price, race arms, paired verdict, promote |
 
 Which to reach for: a session opens, `pickup`. A new tool, guard or check, `forge`. Something broke or a session
