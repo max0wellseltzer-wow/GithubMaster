@@ -442,6 +442,24 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "PreToolUse:rtk_guard~2",
+      "event": "PreToolUse",
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:rtk_guard.start",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\" --start",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }
