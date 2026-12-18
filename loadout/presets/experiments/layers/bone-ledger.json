@@ -1,6 +1,6 @@
 {
  "name": "bone-ledger",
- "for": "bone-layers without the atlas and proof layers: lean-bone plus the ledger only (owner rulings word for word, about 80 start tokens instead of about 1.5k). Bench arm: does the ledger alone keep bone-layers' 9/9 memory at less cost?",
+ "for": "the default since 2026-12-18: lean-bone plus the ledger layer only (owner rulings word for word in .claude/LEDGER.md, shown at every start; about 80 start tokens). GHM proof (soupGHM.py proven bone-ledger): headroom-exam haiku 6/6 RIGHT at 0.53x bare (bone-layers: 0.61x). Three-session exam, paired with bone-layers (haiku, 3 rounds): 7, 9, 7 against 7, 9, 7, at $0.022 against $0.029 a task. See workshop/research/2026-12-17_start-layers/RESULTS.md.",
  "pieces": [
   "deny.base",
   "tools.lean",
