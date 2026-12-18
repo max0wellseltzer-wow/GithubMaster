@@ -177,7 +177,7 @@ def load(here=HERE):
 
 def undone(cards, states=None, said=None, meta=None):
     """Every 'Left undone' bullet -> {card, text, tag, group, key, held, answer}, cards in the order given.
-    group: max / claude / other / done? and, for a [max] bullet Max answered: answered / says done / dropped."""
+    group: max / claude / other / done? and, for a [max] bullet Max answered: answered / says done / forgotten."""
     states, said, meta = states or {}, said or {}, meta or {}
     out = []
     for c in cards:
@@ -200,8 +200,8 @@ def undone(cards, states=None, said=None, meta=None):
                 word = a["answer"].strip().lower() if a else "later"
                 if word != "later":                                  # "later" moves nothing
                     note = f"Max answered `{a['answer']}` on {a['at'][:10]} in session {a['via'].partition(':')[2] or a['via']}"
-                    if word in ("done", "drop"):
-                        key = "says done" if word == "done" else "dropped"
+                    if word in ("done", "forget"):
+                        key = "says done" if word == "done" else "forgotten"
                     elif row["held"]:                                # stays: a fresh session cannot do it
                         note += f"; only the asking session can act: {SESSION_URL}{c['id']}"
                     else:
@@ -221,7 +221,7 @@ def build(cards, states=None, said=None, meta=None, unread=()):
         start = c["dates"].split(" to ")[0]
         idx.append(f"| {start} | {cell(c['status'])} | {cell(c['repo'])} | {cell(c['title'])} | [card](cards/{c['file']}) |")
 
-    groups = {k: [] for k in ("answered", "max", "claude", "other", "done?", "says done", "dropped")}
+    groups = {k: [] for k in ("answered", "max", "claude", "other", "done?", "says done", "forgotten")}
     rows = undone(cards, states, said, meta)
     for r in rows:
         c = r["card"]
@@ -234,7 +234,7 @@ def build(cards, states=None, said=None, meta=None, unread=()):
     for key, head in (("answered", "Max answered: a session can do it now"),
                       ("max", "Waits on Max"), ("claude", "A session could do it"), ("other", "Not sorted"),
                       ("done?", "Probably done: every PR it names is merged or closed (check, then move to Done)"),
-                      ("says done", "Max says done"), ("dropped", "Dropped by Max")):
+                      ("says done", "Max says done"), ("forgotten", "Forgotten by Max")):
         if groups[key] or key in ("max", "claude", "other", "done?"):         # an answer group shows only when it holds one
             und += [f"## {head} ({len(groups[key])})", ""] + (groups[key] or ["- none"]) + [""]
     if lost:
@@ -271,12 +271,12 @@ def selftest():
                                     "[max] Reply `discard` so the stash is dropped", "[max] E"]
     row = {"by": "Max", "at": "2026-12-10T08:00:00Z", "via": "typed:s9"}
     said = {ask_key("t.md", "say yes to A"): {**row, "answer": "yes"}, ask_key("t.md", "B waits"): {**row, "answer": "later"},
-            ask_key("t.md", "C old"): {**row, "answer": "drop"}, ask_key("t.md", "remove D?"): {**row, "answer": "remove it"},
+            ask_key("t.md", "C old"): {**row, "answer": "forget"}, ask_key("t.md", "remove D?"): {**row, "answer": "remove it"},
             ask_key("t.md", "Reply `discard` so the stash is dropped"): {**row, "answer": "discard"},
             ask_key("t.md", "E"): {**row, "answer": "done"}, "gone.md:00000000": {**row, "answer": "yes"}}
     _, und = build([c], {}, said)
     assert "Max answered: a session can do it now (2)" in und and "Waits on Max (2)" in und, und     # later stays
-    assert "Dropped by Max (1)" in und and "Max says done (1)" in und, und
+    assert "Forgotten by Max (1)" in und and "Max says done (1)" in und, und
     assert "- say yes to A [Max answered `yes` on 2026-12-10 in session s9] (" in und, und
     assert "- remove D? [Max answered `remove it` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und
     held = [ln for ln in und.split("## Waits on Max")[1].split("## ")[0].splitlines() if "stash" in ln]

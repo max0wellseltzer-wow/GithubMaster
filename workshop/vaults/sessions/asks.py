@@ -27,7 +27,7 @@ The reply line:   ask-3fa2c1: 1 remove archived; 2 01 yes; 3 later
               every word after it is the answer, so "2 01 yes" answers item 2 with "01 yes". A reply where a comma,
               a menu number and a word follow an answer ("1 yes, 3 later") is refused whole. Items left out stay.
   later       ask me again: the bullet keeps waiting at the back of the list for 7 days, then returns to its place.
-  done / drop I did it / forget the bullet (nothing it names is done). Anything else is passed on as the answer.
+  done / forget I did it / forget the bullet (nothing it names is done). Anything else is passed on as the answer.
   ask-3fa2c1: undo   takes back every answer that the reply to that menu filed; those bullets wait again.
 """
 import datetime
@@ -51,7 +51,7 @@ LINT_AT = ("skill-library", "decision-menu", "menu_lint.py")
 OWNER = "max0wellseltzer-wow"                    # the GitHub account both repos sit under (as in SWEEP.md)
 TSV_HEAD = ("# key\tanswer\tby\tat\tvia\tmenu\t(rows added by asks.py answer; for one key the latest `at` wins; "
             "the answer `undo` takes the one before it back)\n")
-FIXED = ("later", "done", "drop")
+FIXED = ("later", "done", "forget")
 UNDO = "undo"                                    # `ask-xxxxxx: undo` takes a whole reply back
 LATER_DAYS = 7                                   # a `later` answer keeps its bullet at the back this many days
 QUOTES = "\"'\u201c\u201d"
@@ -212,7 +212,7 @@ def ask_menu(here=HERE, n=7, start=1, today=None):
         return f"No item at place {start}: {len(rows)} wait on Max.", None
     head = [f"# Waits on Max: {len(shown)} of {len(rows)} shown"
             + (f" (places {first + 1} to {first + len(shown)} of the list; answer with the numbers printed here)" if first else ""),
-            f"Each item also takes `N later` (ask me again in {LATER_DAYS} days), `N done` (you did it) or `N drop` "
+            f"Each item also takes `N later` (ask me again in {LATER_DAYS} days), `N done` (you did it) or `N forget` "
             "(forget the item; nothing it names is done). Leave an item out and nothing changes for it.",
             "An answer that holds discard, delete, remove or drop is re-confirmed with you by the session that acts.",
             "Session: give Max's line, as he typed it, to `asks.py answer \"<line>\" --transcript <this session's transcript>`.", ""]
@@ -362,7 +362,7 @@ def take_answer(line, transcript, here=HERE, session=None, today=None):
             risky = collect.NO_UNDO.search(word) or collect.NO_UNDO.search(r["text"])
             picks.append((r["key"], word, said, {
                 "later": f"stays in Waits on Max, at the back of the list; asked again after {LATER_DAYS} days",
-                "done": "Max says done", "drop": "Dropped by Max: the bullet is forgotten, nothing it names is done"}.get(
+                "done": "Max says done", "forget": "Forgotten by Max: the bullet is forgotten, nothing it names is done"}.get(
                     word.lower(), "Max answered: a session can do it now" + (" (it must re-confirm with Max before the act)" if risky else ""))))
     new, out = [], []
     for key, word, said, means in picks:
@@ -506,7 +506,7 @@ def selftest():
 
         # (4) the line is taken only as a whole typed message
         said = {"stash": "later", "remove archived": "remove archived", "Ticket 01": "01 yes", "Ticket 02": "later",
-                "brain#35": "done", "After merge": "drop", "uncommitted": "yes"}
+                "brain#35": "done", "After merge": "forget", "uncommitted": "yes"}
         line = f"{code}: " + "; ".join(f"{num[w]} {a}" for w, a in said.items())
         talk = Path(tmp) / "talk.jsonl"
         fixture_talk(talk, line, typed=False)
@@ -532,18 +532,18 @@ def selftest():
         und1 = und_now()
         g0, g1 = group_sizes(und0), group_sizes(und1)
         assert g0["Waits on Max"] == 7 and g1["Waits on Max"] == 3, (g0, g1)
-        assert g1["Max answered: a session can do it now"] == 2 and g1["Max says done"] == 1 and g1["Dropped by Max"] == 1
+        assert g1["Max answered: a session can do it now"] == 2 and g1["Max says done"] == 1 and g1["Forgotten by Max"] == 1
         assert "[Max answered `01 yes` on 2026-12-10 in session s9]" in und1, und1
         assert "[Max answered `remove archived` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und1
         assert {f.name: f.read_bytes() for f in (here / "cards").iterdir()} == cards_before
         written = (here / "ANSWERS.tsv").read_text(encoding="utf-8").splitlines()[1:]
         assert len(written) == 6 and all(w.split("\t")[2:] == ["Max", "2026-12-10T08:00:00.000Z", "typed:s9", code] for w in written)
-        gone = next(o for o in out if "`drop`" in o)                # `drop` forgets the bullet; it does not do what the bullet says
-        assert "Dropped by Max" in gone and "forgotten, nothing it names is done" in gone, gone
+        gone = next(o for o in out if "`forget`" in o)              # `forget` forgets the bullet; it does not do what the bullet says
+        assert "Forgotten by Max" in gone and "forgotten, nothing it names is done" in gone, gone
         assert f'"{code}: undo"' in out[-1], out[-1]
         assert any("answer it there" in o and "session_fixD" in o for o in out), out      # the act answer for a held item
         print(f"(2) one typed line: {g0['Waits on Max'] - g1['Waits on Max']} of 7 bullets left Waits on Max "
-              f"(2 answered, 1 done, 1 dropped; 2 `later` and 1 origin-only stayed), 0 card bytes changed")
+              f"(2 answered, 1 done, 1 forgotten; 2 `later` and 1 origin-only stayed), 0 card bytes changed")
 
         # (5) again: even a row put in ANSWERS.tsv by hand never lists a held bullet as doable by a fresh session
         stash = rows[num["stash"] - 1]
@@ -623,6 +623,18 @@ def selftest():
         assert rc == 0 and "[Max answered `01 no` on 2026-12-10 in session s9]" in und_now(nl), out
         print("(8) three answers typed one per line: 3 rows; a comma between items, a reply with no item and `N undo`: "
               "refused; `ask-xxxxxx: undo` took the 3 rows back and the menu could be answered again")
+
+        # (8b) `drop` is an answer to the bullet (an act), never the word that forgets it: the stash bullet says "dropped"
+        dr = Path(tmp) / "dr"
+        fixture(dr)
+        st, c = num["stash"], num["Ticket 02"]
+        rc, out = say(dr, f"{code}: {st} drop; {c} drop", "2026-12-10T09:00:00Z")
+        assert rc == 0 and "answer it there" in out[0] and "NOT written" in out[0], out      # the held stash: only its session
+        assert {r[0]: r[1] for r in filed(dr)} == {rows[c - 1]["key"]: "drop"}, filed(dr)
+        und_dr = und_now(dr)
+        assert group_sizes(und_dr).get("Forgotten by Max", 0) == 0, und_dr
+        assert "[Max answered `drop` on 2026-12-10 in session s9: re-confirm with Max before the act]" in und_dr, und_dr
+        print("(8b) `N drop` is filed as an answer to re-confirm, not as forget; on a held bullet it is not written")
 
         # (9) a transcript with no origin marks is refused whole; the session id is checked before it becomes part of a row
         solo = Path(tmp) / "solo"
