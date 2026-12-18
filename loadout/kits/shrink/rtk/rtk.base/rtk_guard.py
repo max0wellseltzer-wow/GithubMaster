@@ -193,12 +193,15 @@ def selftest_start() -> list:
         slots = [{"event": "PreToolUse", "mode": "on", "command": command} for command in ("rtk hook claude", "python rtk_guard.py")]
         (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": slots}), encoding="utf-8")
         SOURCES, os.environ["PATH"] = [Path(tmp) / "settings.json", Path(tmp) / "none.json"], tmp + os.pathsep + path
+        probe = globals()["pytest_raw"]       # wired, alive() goes on to probe the real rtk and its config: not a
+        globals()["pytest_raw"] = lambda: ""  # selftest's to touch, and the stand-in above is no rtk (CI has none)
         try:
             on_board = alive()
             (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [dict(slot, mode="off") for slot in slots]}), encoding="utf-8")
             board_off = alive()
         finally:
             SOURCES, os.environ["PATH"] = held, path
+            globals()["pytest_raw"] = probe
     bad += [f"rtk wired as switchboard slots was told off: {on_board[:80]!r}"] * ("RTK IS OFF" in on_board or "put back" in on_board)
     bad += ["rtk's switchboard slots switched off, and the start was not told"] * ("ghm context on" not in board_off)
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
