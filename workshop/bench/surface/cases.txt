@@ -35,6 +35,19 @@
 30-contract       | contract
 31-brief          | brief
 32-api-plan-bare | api plan
+33-api-unknown | api nosuch
+34-api-names   | api
+35-away          | away --help
+36-clinic        | clinic --help
+37-console       | console {ws}
+38-init          | init --help
+39-preset        | preset
+40-ready         | ready
+41-run           | run
+42-serve         | serve --help
+43-shell-integ   | shell-integration bogus
+44-spell         | spell
+45-fleet         | fleet leaks {ws}
 33-context-none  | context show {ws}
 34-bare-here     |
 35-fix-alive     | fix {ws}
@@ -43,3 +56,5 @@
 38-api-here      | api here {ws}
 39-help-command  | help fix
 40-json-wrap     | --json doctor {ws}
+53-agents        | agents {ws}
+54-tune          | tune {ws}

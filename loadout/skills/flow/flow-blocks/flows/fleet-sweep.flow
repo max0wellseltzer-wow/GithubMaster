@@ -1,0 +1,7 @@
+# fleet-sweep: census of open PRs, refresh the stale ones, judge, report to the owner. One pass, no merging.
+goal: every open PR sorted, and each stale one brought up to date or closed as superseded
+budget: steps=6
+census
+refresh
+census
+save-gate
