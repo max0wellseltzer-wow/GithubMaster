@@ -52,25 +52,20 @@ LIVE = re.compile(r"^(\.claude/settings(\.local)?\.json|\.mcp\.json|\.claude/(sk
 def start_scripts(repo: Path) -> set:
     """The repo-relative paths of the scripts the repo's SessionStart hooks run."""
     found = set()
-    for name in ("settings.json", "settings.local.json"):
-        try:
-            hooks = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks") or {}
-        except (OSError, ValueError, AttributeError):
-            continue
-        for group in hooks.get("SessionStart") or []:
-            for hook in (group or {}).get("hooks") or []:
-                command = str((hook or {}).get("command") or "")
-                # a quoted word is one path when that file is there (the repo's path may hold spaces), else its own
-                # words (`bash -c "python a.py"` names a.py); the variable is filled in after the split (2026-12-04)
-                fill = lambda text: text.replace("$CLAUDE_PROJECT_DIR", str(repo))   # noqa: E731
-                quoted = [w.strip("\"'") for w in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", command)]
-                for word in dict.fromkeys(fill(part) for w in quoted for part in ([w] if (repo / fill(w)).is_file() else w.split())):
-                    if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
-                        path = Path(word) if Path(word).is_absolute() else repo / word
-                        try:
-                            found.add(path.resolve().relative_to(repo.resolve()).as_posix())
-                        except ValueError:
-                            pass
+    # the settings files, switchboard slots and startpack.txt lines: a start hook only a slot or the list names
+    # was not frozen (2026-12-18). The line that runs them stays: its script shapes the start too
+    for command in [row["command"] for row in kit.hooks_in_force(repo) if row["event"] == "SessionStart"]:
+        # a quoted word is one path when that file is there (the repo's path may hold spaces), else its own
+        # words (`bash -c "python a.py"` names a.py); the variable is filled in after the split (2026-12-04)
+        fill = lambda text: text.replace("$CLAUDE_PROJECT_DIR", str(repo))   # noqa: E731
+        quoted = [w.strip("\"'") for w in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", command)]
+        for word in dict.fromkeys(fill(part) for w in quoted for part in ([w] if (repo / fill(w)).is_file() else w.split())):
+            if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
+                path = Path(word) if Path(word).is_absolute() else repo / word
+                try:
+                    found.add(path.resolve().relative_to(repo.resolve()).as_posix())
+                except ValueError:
+                    pass
     return found
 
 

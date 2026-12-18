@@ -512,7 +512,7 @@ def tracked(root: Path) -> set | None:
     return set(out.stdout.split("\0")) - {""} if out.returncode == 0 else None
 
 
-def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list:
+def hook_paths(settings: str, root: Path = GM, known: set | None = None, more: tuple = ()) -> list:
     """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
     ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
     UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
@@ -521,6 +521,7 @@ def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list
     except ValueError as err:
         return [f".claude/settings.json does not parse: {err}"]
     commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
+    commands += list(more)       # the commands switchboard slots and startpack.txt lines run: no part of settings.json
     # On disk is not enough: a hook file this clone has and git does not (a local apply's .git/info/exclude hides it)
     # is missing in every other clone. 2026-12-12: CI's checkup found 8 such hooks after the local one passed.
     return [f"a hook runs {command!r}, but {name} is no file" if not (root / name).is_file() else
@@ -529,9 +530,14 @@ def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list
             if not (root / name).is_file() or (known is not None and name not in known)]
 
 
-def hooks() -> list:
-    path = GM / ".claude" / "settings.json"
-    return hook_paths(path.read_text(encoding="utf-8"), GM, tracked(GM)) if path.is_file() else []
+def hooks(root: Path = GM) -> list:
+    """hook_paths over every hook the checkout runs: settings.json, and the switchboard slots and startpack.txt lines
+    its two runner lines run (2026-12-18: with the hooks in slots, a slot naming a missing file passed)."""
+    path = root / ".claude" / "settings.json"
+    sys.path[:0] = [p for p in [str(GM / "loadout" / "kits")] if p not in sys.path]
+    import hookkit
+    more = tuple(row["command"] for row in hookkit.hooks_in_force(root) if row["source"] in ("switchboard.json", "startpack.txt"))
+    return hook_paths(path.read_text(encoding="utf-8") if path.is_file() else "{}", root, tracked(root), more)
 
 
 def hooks_selftest() -> bool:

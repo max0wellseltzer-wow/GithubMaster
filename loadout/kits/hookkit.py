@@ -984,9 +984,11 @@ def hooks_in_force(top) -> list:
         try:
             events = json.loads((top / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks", {})
             for event, groups in events.items():
-                for group in groups:
-                    for hook in group.get("hooks", []):
-                        command = str(hook.get("command", ""))
+                for group in groups if isinstance(groups, list) else []:      # a malformed part is skipped, not the file
+                    for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
+                        if not isinstance(hook, dict) or not isinstance(hook.get("command"), str):
+                            continue
+                        command = hook["command"]
                         if hook.get("type", "command") == "command" and command:
                             runner = bool(re.search(r"switchboard\.py\W+run\b|cache_startpack\.py\W+--hook\b", command))
                             out.append({"event": event, "matcher": group.get("matcher") or "", "command": command,
@@ -1155,7 +1157,7 @@ def selftest() -> int:
     (top / ".claude").mkdir(exist_ok=True)
     line = lambda name: {"hooks": [{"type": "command", "command": f"python {name}"}]}  # noqa: E731
     (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
-        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [line("own.py")]}}), encoding="utf-8")
+        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [None, {"hooks": [None]}, line("own.py")], "Odd": None}}), encoding="utf-8")
     (top / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
     (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
         {"event": "PreToolUse", "matcher": "Bash", "command": "rtk hook claude", "mode": "quiet"},

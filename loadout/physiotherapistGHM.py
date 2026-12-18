@@ -96,6 +96,16 @@ def hooks_of(repo: Path) -> list[dict]:
                     if isinstance(hook, dict) and hook.get("type", "command") == "command" and hook.get("command"):
                         found.append({"event": event, "matcher": group.get("matcher"), "command": str(hook["command"]),
                                       "async": bool(hook.get("async")), "source": name})
+    # A switchboard or startpack line is not one hook: each slot and each list line is, so each is examined alone
+    # and the line that runs them is dropped (2026-12-18: the whole board was timed as one hook).
+    kits = str(Path(__file__).resolve().parent / "kits")
+    sys.path[:0] = [p for p in [kits] if p not in sys.path]
+    import hookkit
+    rows = hookkit.hooks_in_force(repo)
+    runners = {row["command"] for row in rows if row["runner"]}
+    found = [hook for hook in found if hook["command"] not in runners]
+    found += [{"event": row["event"], "matcher": row["matcher"] or None, "command": row["command"], "async": False,
+               "source": row["source"]} for row in rows if row["source"] in ("switchboard.json", "startpack.txt") and not row["runner"]]
     return found
 
 
