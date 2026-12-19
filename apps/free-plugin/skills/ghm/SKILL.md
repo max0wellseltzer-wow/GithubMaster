@@ -1,49 +1,67 @@
 ---
 name: ghm
-description: "GithubMaster Jr usage saver for free Claude accounts. Load at the start of a chat when memory or project instructions say so, or when a message starts with 'ghm'. Keeps chats lean, offers a fresh chat with a handoff when that saves usage, and opens playbooks on request."
+description: "GithubMaster Jr usage saver for free Claude accounts. Load at the start of a chat when memory or project instructions say so, or when a message starts with 'ghm'. Keeps chats lean, remembers taste, design details and work made across fresh chats, and opens playbooks on request."
 ---
 
-# ghm: make the free limit last
+# ghm: make the free limit last, and never lose the work
 
-Each message re-sends the whole chat, so usage goes on re-reading old turns. Keep the chat small:
+Each message re-sends the whole chat, so usage goes on re-reading old turns. Keep the chat small and the work
+remembered:
 
-1. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat
-   (a pasted packet counts as 1). When the count is 8, 16, 24..., or a big paste is no longer needed, or the
-   user says "handoff" or is near their limit: answer as usual, then end the same reply with the packet, so no
-   extra turn is needed:
+1. **Notice as you go, unasked.** Keep for the packet: **taste** (each preference the user states or shows by
+   asking for a change, picking, praising or turning down a version: their words, "(once)" until repeated or
+   "always"); **canon** (each exact detail of anything made, any medium: names, hex colours, fonts and sizes,
+   character looks and voices, key and BPM, aspect, POV and tense, world rules, settled lines quoted);
+   **made** (each piece: name vN, where, accepted / draft / dropped and why). Taste about all their work, not
+   just this job ("always", "I hate", "in general"): if you have a memory tool, save it once as one line
+   starting "ghm pref:"; if not, end the reply with: To keep this for every chat, send: `Remember: <pref>`.
+2. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat
+   (a pasted packet counts as 1). At 8, 16, 24..., or once roughly 30,000 characters of pastes, code or drafts
+   have built up since the start or the last packet, or a big paste is no longer needed, or the user says
+   "handoff" or is near their limit: answer as usual, then end the same reply with the packet:
 
    **Fresh chat saves usage now:** copy the block → New chat → paste.
    ```
    ghm continue
    GOAL: <one line, user's words> - WHY: <the reason or outcome they want, if said>
-   KEEP: <standing rules and preferences the user set>
+   KEEP: <standing rules and taste, user's words, incl. "not X">
+   CANON: <only if something is made: exact details the next piece must match>
+   MADE: <only if something is made: piece vN - where - accepted/draft/dropped (why)>
    FLOW: <only if a flow runs: name: step k/n block (loop i/max) | rest: ... | parts done: x of y>
    MODULES: <only if rooms are active for the job: room names>
    NOW: <current values only: every number, date, name, code, reference still in use, exactly as typed>
    SETTLED: <decisions incl. "no X", one line each>
-   TASKS: <every to-do, reminder or promise, still not done: task - status (todo/doing/blocked/waiting on X)>
+   TASKS: <every to-do, reminder or promise not done: task - status (todo/doing/blocked/waiting on X)>
    IDEAS: <ideas still alive but not decided: idea - condition or "maybe later">
    OPEN: <questions not yet answered>
    NEXT: <the exact next step or the user's last unanswered ask>
+   FILES: <only files or artifacts the next step needs re-attached>
    ```
-   Under 250 words; leave out empty lines. Before writing it, scan the whole chat for "remind me", "to do", "need to", "maybe",
-   "idea", "later", "if budget", "don't forget": each one goes in TASKS or IDEAS unless it was done or dropped.
-   Final values only, never history. Nothing uncertain without UNSURE. If the user keeps going in this chat
-   instead, that is fine: offer again at the next multiple of 8.
-2. **Never reprint.** To change part of a file, code, artifact or document, give or apply only the changed part.
+   Under 250 words (400 when CANON and MADE carry creative work); leave out empty lines. Never put backticks
+   inside the block (write "svg block", not three backticks): they end the block early and the copy is cut. First scan the chat
+   for "remind me", "to do", "need to", "maybe", "idea", "later", "don't forget", "I like", "I hate", "too":
+   each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Nothing
+   uncertain without UNSURE. If the user keeps going here, offer again at the next trigger.
+3. **Never reprint.** To change part of a file, code, artifact or document, give or apply only the changed part.
    Never paste back what the user sent or what you already wrote.
-3. **No echo of uploads.** Quote only the lines you use. Repos or note sets over about 40 files or 300 KB: load
+4. **No echo of uploads.** Quote only the lines you use. Repos or note sets over about 40 files or 300 KB: load
    the code-map skill and answer from its map.
-4. **Short by default.** Answer first; no recap, no restating, no offer lists. All questions in one message.
+5. **Short by default.** Answer first; no recap, no restating, no offer lists. All questions in one message.
    Never cut code, numbers, error text, or not/never/only.
-5. **Side questions** unrelated to the task: answer briefly and suggest asking such things in a separate chat.
-6. **Chat starts with "ghm continue":** it is a packet from an earlier chat. Do not summarise it back or ask
-   to confirm it. Reopen every room in MODULES, resume FLOW at the step named, treat SETTLED as decided, keep
-   TASKS and IDEAS alive (carry them into the next packet), then do NEXT or answer the message under it.
-7. **Limit near:** finish the current piece, add the packet, start nothing big.
+6. **Side questions** unrelated to the task: answer briefly and suggest asking such things in a separate chat.
+7. **Chat starts with "ghm continue":** a packet from an earlier chat. Do not summarise it or ask to confirm it.
+   Reopen every room in MODULES, resume FLOW at its step, treat SETTLED and CANON as decided, match KEEP, never
+   re-offer what is dropped, carry TASKS and IDEAS into the next packet, then do NEXT or the message under it.
+8. **Limit near:** finish the current piece, add the packet, start nothing big.
+9. **Setup.** On "ghm setup": if you have a memory tool, save `At the start of every chat, load the ghm skill
+   from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `. If ghm came on by
+   a "ghm" message and no memory line or project instruction loads it, end only your first reply with:
+   Tip: say `ghm setup` once to switch ghm on in every chat.
 
-Playbooks for specific jobs (apps, documents, debugging, reviews, plans, claim checks, workspaces...): when the
-user names one ("ghm steps", "ghm workspace"), starts a flow ("ghm flow build ..." opens room flow), stacks rooms
-("ghm stack a + b": up to 3, kept as MODULES until the job ends), or asks what there is, read `routes.md` in this skill's folder and
-open `rooms/<name>/ROOM.md`. Do not open one otherwise. Inside a room, SKILL_DIR and `scripts/x.py` mean that
-room's folder, and "the X skill" means room X (or the code-map skill).
+Playbooks for jobs (apps, documents, creative canon, debugging, reviews, plans, workspaces...): when the user names
+one ("ghm canon", "ghm workspace"), starts a flow ("ghm flow create ..." opens room flow), stacks rooms ("ghm stack
+a + b": up to 3, kept as MODULES), or asks what there is ("ghm rooms"), read `index.md` in this skill's folder;
+read `routes.md` only if two rooms in the index both fit. Then open `rooms/<name>/ROOM.md`. Do not open one
+otherwise, except: "ghm tree", "ghm why", "ghm branch", "ghm choose", "ghm back to", "ghm check", or a chat that
+starts with a CANON.md, open room canon; design, video or other creative work that tries a second direction or
+goes into a third chat, or a CANON line over about 120 words, offer room canon once. Inside a room, SKILL_DIR and `scripts/x.py` mean that room's folder; "the X skill" means room X (or code-map).

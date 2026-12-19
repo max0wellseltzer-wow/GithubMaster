@@ -1,10 +1,12 @@
-# GithubMaster Jr for free Claude accounts (ghm-free) 3.1
+# GithubMaster Jr for free Claude accounts (ghm-free) 3.2
 
 A usage saver for the free Claude plan, which runs on Sonnet. Each message re-sends the whole chat, so most of a
-free limit goes on re-reading old turns. GHM Jr keeps chats short. It also offers a fresh chat with a short
-handoff at the right moments, and keeps 73 job playbooks on hand that cost nothing until opened.
+free limit goes on re-reading old turns. GHM Jr keeps chats short and offers a fresh chat with a short handoff at
+the right moments. Along the way it notes, without being asked, your taste, the exact design details of anything
+you make together (stories, art, music, designs, slides, apps) and every version made, so a fresh chat picks up
+in the same style. It keeps 38 job playbooks on hand that cost nothing until opened.
 
-**Measured:** a 24-turn project cost 61% less (31% fewer tokens) with every fact kept (details below).
+**Measured (Sonnet in Claude Code, not the chat app):** a 24-turn project cost 61% less (31% fewer tokens) with every fact kept (details below).
 
 ## Install (free account, web or desktop app)
 
@@ -13,22 +15,26 @@ handoff at the right moments, and keeps 73 job playbooks on hand that cost nothi
    Or download [ghm-free.zip](https://github.com/max0wellseltzer-wow/GithubMaster/raw/master/apps/free-plugin/dist/ghm-free.zip)
    and use **Add**, then **Upload plugin**.
 2. Turn on **Code execution and file creation** (Settings, Capabilities). Skills need it.
-3. Switch it on for every chat by sending this once, in any chat:
-   `Remember: at the start of every chat, load the ghm skill from ghm-free`
+3. In any chat, send `ghm setup`. Claude saves the line that switches ghm on for every chat (or, if it cannot
+   save memory itself, gives you one line to send).
 
-Then just chat. Every 8 messages, Claude answers and then adds a short block headed **ghm continue**. To save
-usage: click the block's copy button, open a **New chat**, paste, and add your next question under it. That is the
-whole handoff. If you would rather keep going, ignore the block.
+Then just chat. Every 8 messages, or after big pastes, Claude answers and then adds a short block headed
+**ghm continue**. To save usage: click the block's copy button, open a **New chat**, paste, and add your next
+question under it. That is the whole handoff. If you would rather keep going, ignore the block.
+
+When you say something about your taste that holds for all your work ("I always hate exclamation marks"), ghm
+saves it to memory, or gives you a one-line `Remember:` to send, so every future chat knows it.
 
 ## What it does
 
 | Piece | What it does |
 |---|---|
-| `ghm` (always on, 2.6 KB) | Counts your messages. At 8, 16, 24, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words): goal and why, your rules, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, and the next step. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
+| `ghm` (always on, 5.5 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
 | `code-map` | Big uploaded repos or note sets (40+ files or 300 KB+) mapped with graphify, so Claude reads only the lines it needs. |
-| Flows and modules | `ghm flow build <goal>` runs a job as named steps (goal > split > plan > work > check > decide > save), looping where needed. Ready flows: build, decide, write, learn, fix, or compose your own (`ghm flow compose plan > work > check x3 > save`). `ghm stack artifact-build + stress-test` keeps up to 3 rooms active for the whole job. The flow step and modules ride in the packet, so a new chat resumes at the same step with the same rooms. |
+| Flows and modules | `ghm flow build <goal>` runs a job as named steps (goal > split > plan > work > check > decide > save), looping where needed. Ready flows: build, decide, write, learn, fix, create, or compose your own (`ghm flow compose plan > work > check x3 > save`). `ghm stack artifact-build + stress-test` keeps up to 3 rooms active for the whole job. The flow step and modules ride in the packet, so a new chat resumes at the same step with the same rooms. |
 | Tools from main GHM | Six checks ported from the Claude Code version, run in the chat sandbox: `tiers.py` (every claim tagged proved / estimated / guess, with its backing), `instr_lines.py` (which Project-instruction lines to cut, and the tokens saved per message), `flip.py` (which logic your tests miss), `same_tests.py` (duplicate tests), `provenance.py` (notes that say their source and expiry), `repeats.py` (upload your claude.ai export: what you keep pasting into new chats, to move into one Project file). |
-| 75 rooms | Playbooks opened only when you name one, so they cost nothing otherwise: `ghm workspace` (a Project that keeps a STATE.md across chats), `ghm artifact-build`, `ghm doc-build`, `ghm debug-root-cause`, `ghm steps`… Say `ghm rooms` for the list. |
+| Creative memory | `ghm canon` keeps a CANON.md for a project that runs over many chats, in any medium: your taste in your words, palette hex, type, characters' looks and voices, key and BPM, POV and tense, world rules, every piece made, and what was rejected and why. A script merges changes (old values kept as superseded, never silently lost), flags vague values ("warm" with no hex) and conflicts, and writes the CANON line for the packet. `ghm flow create <goal>` runs a creative job piece by piece against the canon. |
+| 38 rooms | Playbooks opened only when you name one, so they cost nothing otherwise: `ghm workspace` (a Project that keeps a STATE.md across chats), `ghm canon`, `ghm artifact-build`, `ghm doc-build`, `ghm debug-root-cause`, `ghm steps`… Say `ghm rooms` for the list (a 2.7 KB index; the long descriptions are read only on a tie). |
 
 ## Your habits that save the most (no plugin needed)
 
@@ -63,7 +69,9 @@ one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 
 "Cost" counts cached tokens at their discount, as Claude Code bills them; "tokens in" counts every token equally.
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
 
-**Standing cost** (sent with every message, used or not): about +200 tokens (2 skills). Earlier versions: v2 +338, v1 +2,633.
+**Standing cost** (sent with every message, used or not): about +200 tokens (2 skill descriptions). Earlier versions: v2 +338, v1 +2,633.
+The door itself (5.5 KB, about 1,400 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
+500 tokens there for taste, canon, branches and setup; the 3.0/3.1 measurements above used the 3.6 KB door.
 
 **Answer quality:** on everything tested, current Sonnet already matched the playbooks, and ghm-free neither
 raised nor lowered quality:
@@ -78,5 +86,11 @@ GHM Jr is for usage, not for smarter answers.
 ## Build
 
 `python -B apps/free-plugin/pack.py` rebuilds `dist/ghm-free.zip`. `--check` exits 1 when the zip is stale.
-`--selftest` fails if a room is missing from `routes.md`, a script a room names is missing, or a description is
-over 330 characters. Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).
+`--selftest` fails if a room is missing from `index.md` or `routes.md`, either names a room that is not shipped,
+a script a room names is missing, a room script's own `--selftest` fails, a description is over 330 characters,
+or a number these docs state (room count, door size, version, headline saving) no longer matches the plugin.
+
+Evals for `claude plugin eval` are in `evals/` (each prompt starts with `ghm`, standing in for the memory line).
+`python -B apps/free-plugin/bench_count.py` runs a 9-message chat headless and checks the packet comes at reply 8
+only, with every planted fact. Rooms taken out in 3.2 (unmeasured or overlapping) are in `shelf/`, not shipped.
+Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).

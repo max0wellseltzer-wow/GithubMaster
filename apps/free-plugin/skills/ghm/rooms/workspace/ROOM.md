@@ -18,7 +18,7 @@ Give the user these steps, filled in with their goal:
    When the user says "save state", write the full new STATE.md as a downloadable file.
    ```
 3. Run step "Save state" below once to make the first STATE.md, download it, and add it to the project's files.
-4. Put stable reference files there too (specs, a style guide, the code-map bundle from the code-map skill), never
+4. Put stable reference files there too (specs, CANON.md from the canon room for creative work, the code-map bundle from the code-map skill), never
    chat logs. Keep the total under about 30k tokens; ask the token-count-estimate room when unsure.
 
 ## STATE.md (keep it under about 1,500 tokens)
@@ -27,6 +27,8 @@ Give the user these steps, filled in with their goal:
 # STATE: <goal in one line>   updated <date>
 GOAL: <goal> - WHY: <reason>          DONE WHEN: <test>
 KEEP: <standing rules and preferences>
+CANON: <for made things: exact design details, or "see CANON.md" (room canon) once it is big>
+MADE: piece vN - what and where - accepted / draft / dropped (why)
 FLOW: <name: step k/n block (loop i/max) | rest | parts done>     MODULES: <active rooms>
 NOW: <current values: numbers, dates, names, references>
 SETTLED: decision - why - what would reopen it
@@ -40,7 +42,7 @@ WORDS: term - meaning
 
 ## Save state (user says "save state", or before the chat gets long, or at 85% usage)
 
-1. Merge this chat's new decisions, facts, tasks, ideas, flow position, modules and next step into the current STATE.md (same lines as the ghm continue packet, so either can restart the work). Drop what is done and no
+1. Merge this chat's new decisions, preferences, design details, pieces made, facts, tasks, ideas, flow position, modules and next step into the current STATE.md (same lines as the ghm continue packet, so either can restart the work). Drop what is done and no
    longer matters; keep Settled entries.
 2. Write the whole file to `/mnt/user-data/outputs/STATE.md` and tell the user: download it, delete the old
    STATE.md from the project files, upload the new one, then start a new chat in the project.
