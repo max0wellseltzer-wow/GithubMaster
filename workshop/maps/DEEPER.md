@@ -73,6 +73,7 @@ A session that wants one of these extends the file named, in place. A second one
 | which memory notes helped or hurt the sessions that saw them | `memory.py list` (+helpful -harmful of uses, ACE's counters from transcripts), `memory.py prune` (a report, never deletes) |
 | a start map for a prompt in a token budget (Aider's repo map) | `fractal.py rank "<prompt>" --budget TOKENS` (personalized PageRank over graphify's def-ref edges); `fractal.py exam ... --by rank` |
 | a session's start size, by repo | `loadout/kits/limit/cache/cache.probe/cache_probe.py --by-folder ~/.claude/projects` |
+| run a skill's eval cases with and without it, judged; WIN/LOSS/TIE or TOO FEW (under 6 cases) | `workshop/bench/benchGHM.py --skill-evals THEME\|FOLDER` (rows to `skillevals.txt`); `--skill-evals-report` ranks every skill's lift, NEVER CALLED, WORSE THAN NONE |
 | a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
 
 ## The doctor
@@ -178,15 +179,19 @@ session's edit to any file git tracks in the main folder, and answers with the c
 
 ## Proof
 
+Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is proven, what it found, what is open.
+
     python workshop/bench/benchGHM.py              # every pair of pieces, the named stacks, every selftest
     python workshop/bench/benchGHM.py --stacks     # the named stacks and what they cost (fast)
     python workshop/bench/benchGHM.py --incidents  # every real mistake in `incidents.txt`, typed into a real session
+    python workshop/bench/benchGHM.py --selftests --changed   # before a commit: only the selftests your change reaches,
+                                                   # on the gate's hostile machine (about 20 s; the gate's full pass 20+ min)
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
-                                                   # repo's memory; its own code grades them; a line in exams.txt
+                                                   # repo's memory; its own code grades them; a row file in exams.d/
     python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
                                                    # the usage harness: the same questions with no preset and with
-                                                   # each preset, hooks on; every measure per question in usage.txt
+                                                   # each preset, hooks on; every measure per question in usage.d/
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
     python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a

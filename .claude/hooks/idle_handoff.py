@@ -48,8 +48,9 @@ from pathlib import Path
 
 # The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
 # or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
-sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
-                                                         if p.name == "loadout"][:1]
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+if not (Path(__file__).resolve().parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
 try:
     from hookkit import block_writes as _writes
 except ImportError:
@@ -184,6 +185,15 @@ def note(session: str, **facts) -> dict:
     return have
 
 
+def contestants(repo: Path) -> list[str]:
+    """Every contestant the repo holds now: the preset names under loadout/presets/experiments/race and loadout/presets/use,
+    sorted, so a handoff names them all (Max, 2026-11-24: "I need the /handoff to contain all the contestants we have right now")."""
+    names = []
+    for folder in ("experiments/race", "use"):
+        names += sorted(f"{folder.split('/')[-1]}/{p.stem}" for p in (repo / "loadout" / "presets" / folder).glob("*.json"))
+    return names
+
+
 def start(told: dict, why: str) -> Path:
     """Start the note: the block by code, then every section empty. Returns its path."""
     repo = Path(told.get("cwd") or ".")
@@ -208,7 +218,9 @@ def start(told: dict, why: str) -> Path:
     lines += [f"- (+{len(commits) - 20} more: git log)"] * (len(commits) > 20)
     lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-12:])]
     lines += [f"- (+{len(edited) - 12} earlier: git log --stat)"] * (len(edited) > 12)
-    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:15]), "", END, ""]
+    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:15])]
+    held = contestants(repo)
+    lines += ["", f"### Contestants now ({len(held)})", "", *(f"- {c}" for c in held), "", END, ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     path.write_text(text, encoding="utf-8")

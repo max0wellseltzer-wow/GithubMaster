@@ -3,6 +3,7 @@
     python flow.py list                          every block and flow, one line each
     python flow.py show NAME                     one block or flow, whole
     python flow.py check [FLOW]                  blocks there, loops bounded, decide exits real, no use cycles; exit 1 names each fault
+                                                 (a decide step may end the run early: `search-first stop=exists`)
     python flow.py compose NAME a b ... [--loop "x y gate" --max 5 --until gate:pass] [--then "p q"] [--goal TEXT]
     python flow.py run FLOW [--goal TEXT] [--dry] start a run (or with --dry only show the plan); print the first block
     python flow.py next | status | log           the current block / where the run is / what was done
@@ -145,6 +146,12 @@ def faults(repo: Path, name: str) -> list[str]:
             if step[0] == "block":
                 b = block(repo, step[1])
                 bad.extend(block_faults(b) if b else [f"{step[3]}: no block named {step[1]}"])
+                stops = [e for e in step[2].get("stop", "").split("|") if e]
+                if b and stops and b.get("kind") != "decide":
+                    bad.append(f"{step[3]}: stop= is for decide blocks; {step[1]} is {b.get('kind')}")
+                elif b and stops:
+                    bad.extend(f"{step[3]}: {step[1]} has no exit {e} to stop on (it has: {', '.join(b['exits'])})"
+                               for e in stops if e not in b["exits"])
                 continue
             loop, where = step[1], step[1]["where"]
             if not loop["max"].isdigit() or int(loop["max"]) < 1:
@@ -317,6 +324,8 @@ def record(repo: Path, state: dict, exit: str, note: str, usd: float = 0.0) -> N
                 state["rounds"] = {k: v for k, v in state["rounds"].items() if not i <= int(k) < prog[i]["end"]}
             break
     settle(repo, state)
+    if exit in prog[pc]["args"].get("stop", "").split("|"):
+        state["status"] = f"ended: {b['file']} -> {exit} (stop={prog[pc]['args']['stop']})"
     cap = state["budget"]
     if state["status"] == "running" and "steps" in cap and state["steps"] >= float(cap["steps"]):
         state["status"] = f"stopped: budget steps={cap['steps']} used"
@@ -527,7 +536,9 @@ def selftest() -> int:
              "nomax": ("loop until=save-gate:pass\r\n  work\r\n  save-gate\r\n", "loop without max"),
              "cyc-a": ("use cyc-b\n", "use cycle"), "cyc-b": ("use cyc-a\n", "use cycle"),
              "noexits": ("loop max=2 until=judge:pass\n  work\n  judge\n", "needs exits"),
-             "outside": ("save-gate\nloop max=2 until=save-gate:pass\n  work\n", "not inside the loop")}
+             "outside": ("save-gate\nloop max=2 until=save-gate:pass\n  work\n", "not inside the loop"),
+             "stopdo": ("work stop=done\n", "stop= is for decide blocks"),
+             "stopexit": ("save-gate stop=maybe\n", "no exit maybe to stop on")}
     for name, (text, _) in cases.items():
         (own / "flows" / f"{name}.flow").write_text(text, encoding="utf-8")
     for name, (_, reason) in cases.items():
@@ -557,6 +568,15 @@ def selftest() -> int:
     state = load(repo)
     bad += [f"early pass: status {state['status']}, {len(history(repo, state))} lines (want done, 3)"] * (
         state["status"] != "done" or len(history(repo, state)) != 3)
+    (own / "flows" / "st.flow").write_text("save-gate stop=drop|fail\nwork\n", encoding="utf-8")
+    bad += ["check of a good stop= flow failed"] * (call("check", "st")[0] != 0)
+    call("run", "st", "--goal", "x")
+    call("done", "--exit", "drop")
+    state = load(repo)
+    bad += [f"stop=drop did not end the run: {state['status']}"] * (not state["status"].startswith("ended: save-gate -> drop"))
+    call("run", "st", "--goal", "x")
+    call("done", "--exit", "pass")
+    bad += [f"stop= ended a run on an exit it does not name: {load(repo)['status']}"] * (load(repo)["status"] != "running")
     (own / "blocks" / "inspire.md").write_text("---\nname: inspire\nkind: think\ndoes: mine\n---\nOWN {goal}\n", encoding="utf-8")
     call("run", "t", "--goal", "shadow")
     bad += ["the owner's block does not shadow the library's"] * ("OWN shadow" not in call("next")[1])

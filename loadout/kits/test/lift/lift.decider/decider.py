@@ -12,6 +12,9 @@ ran a test and answered passes. A falsifier is read in its common forms: `Falsif
 backticks and words after it, `Falsifier: run cmd`, as a bullet, and with **bold** on the word or the colon.
 A reply that changed nothing passes; a session already sent
 back once (stop_hook_active) passes, so it never loops. Standard library only.
+Carries the gap queue from falsify.chain (folded 2026-12-18): `python decider.py --queue gaps.md` prints the lines that
+start `gap:` (fields `test:` and `falsifier:` split on `|`) numbered, a gap with a falsifier first, then one with a test,
+then file order; a gap with no falsifier is printed last as `falsifier: NONE`, never dropped. No hook cost.
 """
 from __future__ import annotations
 
@@ -23,7 +26,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed, None: all sits beside HERE
+LOADOUT = None if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed (in .claude/hooks), None: all sits beside HERE and no folder above is asked
 if LOADOUT:
     sys.path.append(str(LOADOUT))
     import settings_merge                                         # the one lookup: a piece by its name, at any depth
@@ -81,6 +84,20 @@ def falsifier(path: str | None) -> str | None:
     return said
 
 
+def queue(text: str) -> list:
+    """Gaps ({gap, test, falsifier}) from lines starting `gap:`, falsifier first, then test, then file order; none dropped."""
+    gaps = []
+    for line in text.splitlines():
+        if not line.strip().startswith("gap:"):
+            continue
+        fields = {}
+        for part in line.split("|"):
+            key, _, value = part.partition(":")
+            fields[key.strip()] = value.strip()
+        gaps.append({k: fields.get(k, "") for k in ("gap", "test", "falsifier")})
+    return sorted(gaps, key=lambda g: (not g["falsifier"], not g["test"]))
+
+
 def reply(told: dict) -> dict | None:
     repo = Path(told.get("cwd") or ".")
     kept = recipes.store(repo)
@@ -106,6 +123,14 @@ def reply(told: dict) -> dict | None:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--queue"] and len(sys.argv) == 3:
+        try:
+            text = Path(sys.argv[2]).read_text(encoding="utf-8")
+        except OSError:
+            sys.exit(0)
+        for number, gap in enumerate(queue(text), 1):
+            print(f"{number}. {gap['gap']}" + (f" | test: {gap['test']}" if gap["test"] else "") + f" | falsifier: {gap['falsifier'] or 'NONE'}")
+        sys.exit(0)
     try:
         event = json.loads(sys.stdin.read() or "{}")
         event = event if isinstance(event, dict) else {}

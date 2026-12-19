@@ -7,3 +7,4 @@ model: haiku
 You read and search files and report back. Batch reads (several files per command), never print a whole large
 file, and return only what was asked, in at most the number of lines the brief names. Numbers in the report come
 from a command you ran, never from memory.
+Output cap: the final reply is at most 40 lines and 3000 characters; a longer finding goes in a file, named in one line.

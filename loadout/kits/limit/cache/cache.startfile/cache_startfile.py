@@ -10,6 +10,7 @@ price from `.claude/state/price.json` (budget.meter's file) when it exists. It w
 command is taken for a write when it names the file and holds `>`, tee, sed -i, mv, cp, rm, truncate or perl -i.
 Builds the core only: start files are CLAUDE.md, CLAUDE.local.md, .claude/rules/**.md and the .claude/hooks/
 scripts that settings.json names under SessionStart; a file only a skill or a command pulls in is not known.
+Carries the marker rule (a file holding `<!-- volatile below -->`: edits below it are not warned, only edits above it) from cache.fence (folded 2026-12-18).
 Cost every session: 0 at start; one hook run a write (a settings read), no tokens unless it speaks.
 Measured: not measured.
 """
@@ -23,9 +24,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
+MARK = "<!-- volatile below -->"
 WRITES = re.compile(r">|\btee\b|\bsed\s+-\S*i|\bmv\b|\bcp\b|\brm\b|\btruncate\b|\bperl\s+-\S*i")
 
 
@@ -54,6 +58,24 @@ def hit(ev: dict, top: Path) -> list[str]:
     return [f for f in files if (top / f).resolve() == full]
 
 
+def below_marker(ev: dict, top: Path, name: str) -> bool:
+    """True when the file holds the marker line and this Edit sits below it, or this Write keeps the text above it."""
+    ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+    try:
+        text = (top / name).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return False
+    cut = text.find(MARK)
+    if cut < 0 or ev.get("tool_name") not in ("Edit", "Write"):
+        return False
+    if ev["tool_name"] == "Edit":
+        old = str(ask.get("old_string") or "")
+        hit = text.find(old) if old else -1
+        return hit >= cut + len(MARK)
+    new = str(ask.get("content") or "")
+    return new.find(MARK) >= 0 and new[:new.find(MARK)] == text[:cut]
+
+
 def price(top: Path) -> str:
     try:
         got = json.loads((top / ".claude" / "state" / "price.json").read_text(encoding="utf-8"))
@@ -70,7 +92,7 @@ def reply(ev: dict) -> dict | None:
     seen = kit.load(top, "cache-startfile.json")
     sid = str(ev.get("session_id") or "")
     done = seen.get("files", []) if seen.get("session") == sid else []
-    new = [n for n in names if n not in done]
+    new = [n for n in names if n not in done and not below_marker(ev, top, n)]
     if not new:
         return None
     kit.save(top, "cache-startfile.json", {"session": sid, "files": done + new})
@@ -98,6 +120,14 @@ def selftest() -> int:
     bad += ["did not say the price is unknown"] * ("price is not known" not in str(reply(ev("Edit", "s9", file_path="CLAUDE.md"))))
     bad += ["spoke on a Stop event naming a start file"] * (reply({"hook_event_name": "Stop", "cwd": str(top), "session_id": "s7", "tool_name": "Edit",
                                                                    "tool_input": {"file_path": "CLAUDE.md"}}) is not None)
+    # marker rule folded in from cache.fence (2026-12-18): text below `<!-- volatile below -->` may be edited without a warning
+    (top / ".claude" / "rules").mkdir(parents=True, exist_ok=True)
+    fenced = top / ".claude" / "rules" / "f.md"
+    fenced.write_text(f"stable one\nstable two\n{MARK}\ntail line\n", encoding="utf-8")
+    bad += ["warned on an edit below the marker"] * (reply(ev("Edit", "f1", file_path=str(fenced), old_string="tail line")) is not None)
+    bad += ["no warning on an edit above the marker"] * (reply(ev("Edit", "f2", file_path=str(fenced), old_string="stable two")) is None)
+    bad += ["warned on a write that keeps the top"] * (reply(ev("Write", "f3", file_path=str(fenced), content=f"stable one\nstable two\n{MARK}\nnew\n")) is not None)
+    bad += ["no warning on a write that changes the top"] * (reply(ev("Write", "f4", file_path=str(fenced), content=f"CHANGED\n{MARK}\nv\n")) is None)
     inst = HERE / "install.py"                      # in GithubMaster only: an installed copy has no installer
     if inst.is_file():
         repo = kit.sandbox()

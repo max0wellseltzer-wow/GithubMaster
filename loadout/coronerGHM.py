@@ -54,6 +54,18 @@ def common(repo: Path) -> Path | None:
     return Path(out.strip()) if code == 0 and out.strip() else None
 
 
+def real(path: Path) -> str:
+    """The path as this system resolves it, the way git names the checkout: a transcript can name a file through a
+    link (macOS: /var is /private/var) or a Windows short name (RUNNER~1), and then no dirty file matched it. A name
+    on another machine's share is left as written: asking about it would be a network request."""
+    if str(path).startswith(("\\\\", "//")):
+        return path.as_posix()
+    try:
+        return path.resolve().as_posix()
+    except (OSError, ValueError, RuntimeError):
+        return path.as_posix()
+
+
 def one(text: str, n: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= n else text[: n - 1] + "…"
@@ -146,9 +158,7 @@ def autopsy(path: Path, repo: Path) -> list[str]:
             dirty.append((top / name).as_posix() + ("/" if name.endswith("/") else ""))
         hit = []
         for f in dict.fromkeys(files):
-            # resolved like top: on macOS the temp folder /var/... is /private/var/..., and an edit's path and git's
-            # toplevel then never matched (macOS CI, 2026-12-04: "edits left dirty are orphaned" failed there only)
-            full = (Path(f) if Path(f).is_absolute() else top / f).resolve().as_posix()  # also Windows short names (RUNNER~1)
+            full = real(Path(f) if Path(f).is_absolute() else top / f)
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
@@ -284,6 +294,13 @@ def selftest() -> int:
             os.utime(pd / f"{name}.jsonl", (when, when))
         cases.append(("the current session is skipped", previous(repo, skip="bbbb2222").stem == "aaaa1111"))
         cases.append(("a named session is found", previous(repo, session="aaaa").stem == "aaaa1111"))
+        def hook(source):
+            return subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True,
+                                  text=True, input=json.dumps({"cwd": str(repo), "source": source, "session_id": "bbbb2222"}),
+                                  timeout=120)
+        resumed, started = hook("resume"), hook("startup")
+        cases.append(("the SessionStart hook prints the last session's death at startup, not on resume",
+                      resumed.stdout == "" and started.returncode == 0 and "THE LAST SESSION HERE (aaaa1111" in started.stdout))
     problems = [label for label, held in cases if not held]
     for p in problems:
         print("  " + p, file=sys.stderr)

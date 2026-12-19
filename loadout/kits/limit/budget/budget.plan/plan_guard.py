@@ -46,7 +46,9 @@ def sources(top: Path) -> list[Path]:
     if given:
         return [Path(p) for p in given.split(os.pathsep) if p]
     home = Path.home() / ".claude"
-    return [home / "mods-data" / "limit_log.jsonl", home / "plan-readings.jsonl", top / "workshop" / "bench" / "usage.txt"]
+    bench = top / "workshop" / "bench"          # usage.d/: the bench's log, one file per row (rowsGHM); the newest 400
+    return [home / "mods-data" / "limit_log.jsonl", home / "plan-readings.jsonl", bench / "usage.txt",
+            *sorted(bench.glob("usage.d/*.txt"))[-400:]]
 
 
 def shares(row) -> dict:
@@ -140,6 +142,11 @@ def selftest() -> int:
         old = datetime.fromtimestamp(time.time() - 2 * READ_HOURS * 3600, timezone.utc).isoformat()
         log.write_text(json.dumps({"t": old, "rate_limits": {"seven_day": {"used_percentage": 99}}}) + "\n", encoding="utf-8")
         bad += ["a stale reading spoke"] * (reply(ev("c")) is not None)
+        log.write_text(json.dumps({"t": now, "rate_limits": {"seven_day": {"used_percentage": 87}}}) + "\n", encoding="utf-8")
+        start = subprocess.run([sys.executable, "-S", "-B", __file__], capture_output=True, text=True,
+                               input=json.dumps({**ev("e"), "hook_event_name": "SessionStart", "source": "startup"}))
+        bad += [f"the SessionStart hook did not print the 87% line: {start.stdout[:120]!r}"] * (
+            start.returncode != 0 or "87%" not in start.stdout or "SessionStart" not in start.stdout)
         log.write_text("not json\n", encoding="utf-8")
         hook = subprocess.run([sys.executable, "-S", "-B", __file__], input=json.dumps(ev("d")), capture_output=True, text=True)
         bad += ["the hook did not exit 0 on a bad log"] * bool(hook.returncode)

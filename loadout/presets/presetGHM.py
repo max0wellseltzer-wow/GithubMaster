@@ -12,7 +12,7 @@ one) that fixes the pieces, the limits (environment variables for Claude Code) a
 follows, chosen together and measured together. `apply` first finds every piece the preset names; if
 one is missing or two folders carry the name, it stops and nothing is changed. Then it runs each piece's
 installer in order, writes the steps to .claude/preset.md (fractal.base shows them at session start,
-at most 900 bytes), and sets the limits under `env` in .claude/settings.local.json, removing the limits
+at most 1,200 bytes: fractal.py prints that much), and sets the limits under `env` in .claude/settings.local.json, removing the limits
 the previous preset set. A workspace has one preset at a time: .claude/preset.txt names it.
 Before the first piece, the programs the pieces run are looked for (loadout/readyGHM.py): one that is missing
 is shown in a banner, and --install-tools installs it first. The workspace gets readyGHM's SessionStart hook,
@@ -164,6 +164,27 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     said += [f"kept yours {key}={env[key]} (the preset wanted {preset['env'][key]})" for key in kept]
     said.append(f"preset     {name}" + (f" (was {before[0]})" if before and before[0] != name else ""))
     return said
+
+
+def uncommitted(repo: Path) -> str | None:
+    """`git status --porcelain` of the folder; None where it is no git repo or git cannot say."""
+    import subprocess
+    try:
+        done = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def save_hint(name: str, repo: Path, dirty: str | None = "") -> list[str]:
+    """The line that ends `apply` in a git repo whose files are not all committed: how to commit them. Left
+    uncommitted, a preset's own files (29 files, 5,739 lines for spark-long) make the next session's start hook
+    say the folder may hold another session's work, and breath.ladder ask for a save point on every prompt
+    (measured 2026-12-18, workshop/research/2026-12-18_caveman-vs-raw: every reply of 10 sessions carried it)."""
+    if not (dirty or "").strip():
+        return []
+    return [f"next       commit what was installed, or the next session reads it as another session's unsaved work: "
+            f"`git add -A && git commit -m \"ghm preset {name}\"`"]
 
 
 def restore(repo: Path) -> str:
@@ -318,9 +339,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import hook_keys, prune                      # one key for a hook: event, matcher, script by name
-        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run
-        committed = hook_keys(json.loads(shared.read_text(encoding="utf-8-sig"))) if shared.is_file() else set()
+        from doctorGHM import hook_keys, prune, through_board        # one key for a hook: event, matcher, script by name
+        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run, and
+        # through its switchboard too: read alone, settings.json's `switchboard.py run <event>` lines hid 7 hooks its
+        # slots run, and every cloud session ran them twice (doctor "twice", 2026-12-18)
+        committed = hook_keys(through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
@@ -402,6 +425,10 @@ def selftest() -> int:
     (repo / ".claude").mkdir()
     (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}, "model": "mine"}', encoding="utf-8")
     apply("one", repo, root)
+    bad += ["a folder that is no git repo was told to commit"] * bool(save_hint("one", repo, None))
+    bad += ["a preset's files left uncommitted, and the person is not told how to commit them"] * (
+        'git commit -m "ghm preset one"' not in "".join(save_hint("one", repo, "?? .claude/\n")))
+    bad += ["a repo with nothing to commit was told to commit"] * bool(save_hint("one", repo, ""))
     local = lambda: json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))  # noqa: E731
     bad += ["a preset's setting was not set, or one Max set was overwritten"] * (
         local().get("promptCacheTtl") != "1h" or local().get("model") != "mine")
@@ -550,6 +577,16 @@ def selftest() -> int:
     apply_local("one", shared, root)
     wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
     bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
+    boarded = tmp / "boarded"                            # the same, but run through a switchboard slot (doctor "twice", 2026-12-18)
+    (boarded / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(boarded)], check=True)
+    (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+        "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+    (boarded / ".claude" / "switchboard.json").write_text(json.dumps({"version": 1, "slots": [{"event": "SessionStart",
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}), encoding="utf-8")
+    apply_local("one", boarded, root)
+    wired = json.dumps(json.loads((boarded / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+    bad += ["a local apply wired again a script the repo's switchboard already runs"] * ("readyGHM.py" in wired)
     stale = tmp / "stale"                                 # an older apply's settings.local.json already holds the twin
     shutil.copytree(shared, stale)
     (stale / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
@@ -579,7 +616,7 @@ def selftest() -> int:
         [line.split()[1] for line in checked] != ["ok", "MISSING", "BY"] or not checked[1].endswith("turn it on"))
     for name, preset in real.items():
         size = len("\n".join(preset["workflow"]).encode())
-        bad += [f"{name}: its steps are {size} bytes, over the 900 shown at start"] * (size > 900)
+        bad += [f"{name}: its steps are {size} bytes, over the 1,200 shown at start"] * (size > 1200)
         bad += [f"{name}: the file's name and its `name` differ"] * (preset.get("name") != name)
         bad += [f"{name}: `{key}` is missing" for key in ("for", "pieces", "env", "workflow", "leaves_out") if key not in preset]
         bad += [f"{name}: an `outside` entry is not plugin:/hand: with a how" for need in preset.get("outside", [])
@@ -666,7 +703,7 @@ if __name__ == "__main__":
             print("\n".join(ready.install(gaps)))
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
-        print("\n".join(apply(args[1], Path(args[2]))))
+        print("\n".join(apply(args[1], Path(args[2])) + save_hint(args[1], Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()))))
     elif args[:1] == ["restore"] and len(args) == 2:
         print(restore(Path(args[1])) or "nothing to put back")
     else:

@@ -16,6 +16,10 @@ files it had read, to learn what it knew. This keeps the knowing in a file, by c
   filled the context and brought the next compaction sooner; this gives back what the summary is likeliest to lose
   (the newest edits) in a few lines.
 
+  --claims (the hook's argument, on UserPromptSubmit): show the last failed claim in config/claims.jsonl whose words
+  match the prompt (3 shared words of 4+ letters, at most 200 bytes); silent otherwise.
+  Carries failed-claim surfacing from receipts.recall (folded 2026-12-18).
+
     --selftest
 """
 
@@ -30,7 +34,9 @@ import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
-sys.path[:0] = [str(HERE.parent)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE.parent)]
+if not (HERE.parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 ROOT = next((p for p in HERE.parents if (p / ".claude").is_dir()), HERE.parent)
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
@@ -129,6 +135,28 @@ def mark(root: Path, session: str) -> None:
             out.write(MARK + "\n")
 
 
+CLAIMS = Path("config") / "claims.jsonl"
+
+
+def failed_claim(root: Path, prompt: str) -> str:
+    """The last failed claim ({"id", "claim", "held": false} in config/claims.jsonl) sharing 3+ words (4+ letters) with the prompt,
+    as at most 200 bytes; "" when none."""
+    words = lambda t: set(re.findall(r"[a-z]{4,}", t.lower()))
+    want, found = words(prompt), ""
+    try:
+        lines = (root / CLAIMS).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    for text in lines:
+        try:
+            row = json.loads(text)
+            if row["held"] is False and len(want & words(str(row["claim"]))) >= 3:
+                found = f"[recall] failed before, {row.get('id', '?')}: {row['claim']}"
+        except (ValueError, KeyError, TypeError):
+            continue
+    return found.encode("utf-8")[:200].decode("utf-8", "ignore")
+
+
 def selftest() -> int:
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -173,6 +201,25 @@ def selftest() -> int:
         bad += [f"the ledger is not kept out of git: {status!r}"] * ("ledger" in status or not ledger(clone, "s1").is_file())
         excluded = (clone / ".git" / "info" / "exclude").read_text(encoding="utf-8")
         bad += ["the exclude line is there more than once"] * (excluded.count(LEDGERS) != 1)
+        def start(source):
+            return subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve())], capture_output=True, text=True,
+                                  input=json.dumps({"hook_event_name": "SessionStart", "source": source, "session_id": "s1"}),
+                                  env={**os.environ, "CLAUDE_PROJECT_DIR": str(clone)})
+        fresh, after = start("startup"), start("compact")
+        bad += [f"the SessionStart hook spoke at startup: {fresh.stdout[:80]!r}"] * bool(fresh.stdout.strip())
+        bad += [f"the SessionStart hook did not give the ledger back after a compaction: {after.stdout[:120]!r}"] * (
+            after.returncode != 0 or "a.py" not in after.stdout or "additionalContext" not in after.stdout)
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "config").mkdir()
+        rows = [{"id": "c1", "claim": "the warm prefix cache hit rate improves", "held": False},
+                {"id": "c2", "claim": "the warm prefix cache hit rate is stable", "held": False},
+                {"id": "c3", "claim": "warm prefix cache works everywhere " + "x" * 300, "held": True}]
+        (Path(tmp) / CLAIMS).write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n", encoding="utf-8")
+        said = failed_claim(Path(tmp), "does the warm prefix cache hit rate hold up")
+        bad += [f"failed claim not surfaced: {said!r}"] * (not said or "c2" not in said or len(said.encode()) > 200)
+        bad += ["spoke on 2 shared words"] * bool(failed_claim(Path(tmp), "warm cache please"))
+        bad += ["spoke on a held claim"] * bool(failed_claim(Path(tmp), "works everywhere cache"))
+        bad += ["spoke with no claims file"] * bool(failed_claim(Path(tmp) / "none", "warm prefix cache hit rate"))
     for line in bad:
         print("  " + line)
     print("READ LEDGER FAILED" if bad else "READ LEDGER OK")
@@ -195,5 +242,9 @@ if __name__ == "__main__":
             mark(ROOT, session)
         if said:
             print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": said}}))
+    elif event.get("hook_event_name") == "UserPromptSubmit":
+        said = failed_claim(ROOT, str(event.get("prompt") or "")) if "--claims" in sys.argv[1:] else ""
+        if said:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": said}}))
     else:
         record(ROOT, event)

@@ -13,7 +13,7 @@
   "workflow": [
     "PRESET race-recipes (a contest entry: follow these steps exactly)",
     "1. A [memory.recipes] note is a past route: check it, then use it.",
-    "2. End: three lines (RESULT / FILES / OPEN)."
+    "2. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "cards, packet"
 }

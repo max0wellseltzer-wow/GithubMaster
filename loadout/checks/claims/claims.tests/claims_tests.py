@@ -12,6 +12,9 @@ not a run. A claim with no run since the person spoke is unbacked, edit or not; 
 type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a
 row) or the transcript cannot be read. Not caught: the same send-back is not remembered across stops (only
 stop_hook_active stops the loop).
+Covers claims.ahead's claim-before-run check (folded 2026-12-18): a pass claim with no test run in the turn is blocked
+(the "claim, no run" style cases in --selftest); claims.ahead's bare outcome words (fixed, works, built, done) with no
+subject are left alone on purpose, so a plain "Done." never fires.
 """
 
 from __future__ import annotations
@@ -22,7 +25,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
 SUBJECT = r"(?:tests?|suite|pytest|specs?|checks?|ci|build)"

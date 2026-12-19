@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 271 `nap.gitgc`
+### 271 nap.gitgc
 - bred: `sleep.runner` x `idle-load-sweeper`, mediant (idle time plus idle memory: do repo upkeep only when both are free)
 - asks: can repo upkeep run now without slowing anything?
 - runs: SessionEnd hook: if free RAM from `/proc/meminfo` is above 30% and `git count-objects -v` shows over 500 loose objects, runs `git maintenance run --auto` detached.
@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: `git status` time on the repo no worse after (ms, 10 runs).
 - dies if: loose objects stay under 500 in every session.
 
-### 272 `nap.blur`
+### 272 nap.blur
 - bred: `watch.rhythm` x `bokeh`, far crossover (bokeh partials out other columns; the child partials out turn length before relating hour of day to errors)
 - asks: does the hour of day matter once turn length is held fixed?
 - runs: script `blur.py`: reads per-turn rows from transcripts (hour, tool count, errors), prints raw and partial correlation of hour with errors. Run by hand, or by SessionEnd to append to `scratch/nap/blur.csv`.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: fresh handoffs print unchanged (byte equal).
 - dies if: stale handoffs prove as useful as fresh ones on a resume task.
 
-### 274 `dawn.verify`
+### 274 dawn.verify
 - bred: `sleep.handoff` x `claims.tests`, conjugation (the handoff hands its claims to the checker; the checker returns which are dead)
 - asks: which claims in the handoff are no longer true?
 - runs: SessionStart hook: finds file paths and 7-40 hex shas in the handoff, tests each with `os.path.exists` and `git cat-file -e`, strikes dead ones with `[gone]`.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: newest file never deleted (0 in 100 runs).
 - dies if: the folders stay under 200 KB with no hook.
 
-### 277 `dusk.exitkind`
+### 277 dusk.exitkind
 - bred: `keep-going-latency` x `sleep.handoff`, crossover (the skill reads how a turn ended; the child reads how the session ended)
 - asks: was this a clear, a logout or a crash, and does a handoff matter?
 - runs: SessionEnd hook reads `reason` from stdin JSON; on `clear` writes a full handoff, on `logout` a short one, on other values only the dirty list. Appends the reason to `exits.csv`.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: handoff bytes written drop at least 30% over 20 sessions.
 - dies if: the next session reads long and short handoffs equally well.
 
-### 278 `nap.stale`
+### 278 nap.stale
 - bred: `sleep.cards` x `graveyard-open-item-idle-days`, grafting (the skill counts idle days of open items; the child counts them for cards)
 - asks: which cards have gone untouched?
 - runs: script `stale.py --days 30`: for each card file, runs `git log -1 --format=%ct -- path` and lists those older than N days with their days idle. SessionEnd may run it.

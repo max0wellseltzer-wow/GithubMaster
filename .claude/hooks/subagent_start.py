@@ -14,7 +14,9 @@ once; the preset's rules come first, then the card index, then the state packet,
 CAP takes the least of it; lines meant for the session that started (RTK savings, the doctor's report) are
 left out; a group whose matcher names another source (compact) is not run. Hooks run with GHM_SUBAGENT=1,
 so the ones that write state (the doctor's told stamp, a graph rebuild) can leave it alone. A lean-reader or
-Explore agent gets the card index only. What the hooks said is kept TTL seconds (GHM_SUBAGENT_CACHE,
+Explore agent gets the card index only. Any other part (kind "other": notices, fault lists, reminders) is
+given as its first line only, at most HEADLINE bytes: the subagent learns it exists, the owner's detail stays
+with the owner (idea #11, 2026-12-18: 4,058 B fed '{}' before, measured after in build-A.md). What the hooks said is kept TTL seconds (GHM_SUBAGENT_CACHE,
 default 60, 0 for none) per settings file and mtime, so a fan-out runs them once.
 
     --selftest
@@ -38,6 +40,7 @@ HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 CAP = 4_000
 EACH = 1_600
+HEADLINE = 300   # an "other" part is told as its first line, cut here
 
 
 def ttl() -> float:
@@ -57,8 +60,8 @@ ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cu
 # repo work those agents do not do.
 FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}, "apex-reader": {"cards"}, "apex-worker": {"cards"},
             "claude-code-guide": set(), "statusline-setup": set()}
-MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
-             "This worktree's code graph is being built")   # lines for the session that started, not a subagent
+MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
+             "This worktree's code graph is being built")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 
@@ -121,12 +124,48 @@ def split(text: str) -> list[str]:
     return [part for part in out if part]
 
 
+RUNNER = re.compile(r"switchboard\.py\W+run\s+SessionStart\b|cache_startpack\.py\W+--hook\b")
+
+
+def start_groups(settings: dict, top: Path | None = None) -> list:
+    """The workspace's SessionStart groups, each hook on its own. Where the settings run a switchboard or a start
+    list, that one line is replaced by the hooks it runs: the switchboard.json slots that are not off and the
+    .claude/startpack.txt lines (`@REGEX ` is the group's matcher, `first ` is dropped). Run as one hook, the whole
+    start came back as one part, so nothing was told apart, ordered or cut by kind (2026-12-18)."""
+    top = ROOT if top is None else top
+    groups = [g for g in settings.get("hooks", {}).get("SessionStart", []) if isinstance(g, dict)]
+    if not any(RUNNER.search(str(h.get("command") or "")) for g in groups for h in g.get("hooks", []) if isinstance(h, dict)):
+        return groups
+    out = [{**g, "hooks": [h for h in g.get("hooks", []) if isinstance(h, dict) and not RUNNER.search(str(h.get("command") or ""))]}
+           for g in groups]
+    try:
+        slots = json.loads((top / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        slots = []
+    for slot in slots:
+        if (isinstance(slot, dict) and slot.get("event") == "SessionStart" and slot.get("mode", "on") != "off"
+                and not RUNNER.search(str(slot.get("command") or ""))):
+            out.append({"matcher": slot.get("matcher") or "", "hooks": [{"command": str(slot.get("command") or "")}]})
+    try:
+        lines = (top / ".claude" / "startpack.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        line, matcher = line.strip(), ""
+        if line.startswith("@"):
+            matcher, _, line = line[1:].partition(" ")
+        line = line.strip().removeprefix("first ").strip()
+        if line and not line.startswith("#"):
+            out.append({"matcher": matcher, "hooks": [{"command": line}]})
+    return out
+
+
 def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     """(kind, text, command) for each thing the workspace's SessionStart hooks say, each hook run once."""
     payload = json.dumps(dict(event, hook_event_name="SessionStart", source="startup"))
     env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT.as_posix(), GHM_SUBAGENT="1")
     ran, jobs = set(), []
-    for group in settings.get("hooks", {}).get("SessionStart", []):
+    for group in start_groups(settings):
         if not matches(group):
             continue
         for hook in group.get("hooks", []):
@@ -198,6 +237,8 @@ def told(event: dict) -> str:
         if text in seen or (wanted is not None and kind not in wanted):
             continue                              # the same block printed by two hooks is told once
         seen.add(text)
+        if kind == "other":
+            text = clip(text.splitlines()[0], HEADLINE)
         kept.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
     return clip("\n\n".join(kept), CAP)
 
@@ -250,6 +291,7 @@ def selftest() -> int:
                                               "command": f'python -S -B "$CLAUDE_PROJECT_DIR/{where}/count_hook.py"' + "".join(" " + a for a in args)}]}
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
             say("OTHER FIRST"), run(".claude/hooks"), run("loadout"), say("OTHER FIRST"),
+            say("OTHER HEAD\nOTHER LINE TWO"),
             dict(say("ONLY AT COMPACT"), matcher="compact")]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
         ran = (hooks / "ran.txt").read_text() if (hooks / "ran.txt").is_file() else ""
@@ -261,6 +303,8 @@ def selftest() -> int:
             problems.append("the parts are not in order: preset rules, card index, then the rest")
         if any(f"{n}. " not in text for n in ("1", "2", "3", "4", "5")):
             problems.append("the preset's rules were cut")
+        if "OTHER LINE TWO" in told({"agent_type": "lean-worker"}) or "OTHER HEAD" not in text:
+            problems.append("an 'other' part was given whole, or lost its first line")
         if "RTK is on" in text or "ONLY AT COMPACT" in text:
             problems.append("a main-session line, or a hook matched to compact only, reached the subagent")
         lean = told({"agent_type": "lean-reader"})
@@ -286,6 +330,18 @@ def selftest() -> int:
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
+        board = {"hooks": {"SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}, {"command": "python own.py"}]}]}}
+        (ROOT / ".claude/switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "python slot.py"}, {"event": "SessionStart", "command": "python off.py", "mode": "off"},
+            {"event": "Stop", "command": "python stop.py"}, {"event": "SessionStart", "command": "python cache_startpack.py --hook"}]}),
+            encoding="utf-8")
+        (ROOT / ".claude/startpack.txt").write_text("# a note\n@compact python keep.py\nfirst python doctor.py\n", encoding="utf-8")
+        got = [(g.get("matcher") or "", h["command"]) for g in start_groups(board, ROOT) for h in g["hooks"]]
+        if got != [("", "python own.py"), ("", "python slot.py"), ("compact", "python keep.py"), ("", "python doctor.py")]:
+            problems.append(f"a switchboard's start was not its hooks one by one: {got}")
+        plain = {"hooks": {"SessionStart": [{"hooks": [{"command": "python own.py"}]}]}}
+        if start_groups(plain, ROOT) != plain["hooks"]["SessionStart"]:
+            problems.append("settings that run no switchboard were given its slots")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SUBAGENT START " + ("FAILED" if problems else "OK"))

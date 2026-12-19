@@ -97,8 +97,8 @@ def selftest() -> int:
     bad += ["install did not copy cite_check.py as it is"] * (
         not (repo / ".claude" / "hooks" / "cite_check.py").is_file() or (repo / ".claude" / "hooks" / "cite_check.py").read_bytes() != (HERE / "cite_check.py").read_bytes())
     run = lambda *w: subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "cite_check.py"), *w], cwd=repo, capture_output=True, text=True, timeout=60)  # noqa: E731
-    (repo / "workshop" / "bench").mkdir(parents=True)
-    (repo / "workshop" / "bench" / "usage.txt").write_text(json.dumps(ROW) + "\n", encoding="utf-8")   # the default usage file
+    (repo / "workshop" / "bench" / "usage.d").mkdir(parents=True)        # the default log: one file per row (rowsGHM)
+    (repo / "workshop" / "bench" / "usage.d" / "20261124T072637Z_a.txt").write_text(json.dumps(ROW) + "\n", encoding="utf-8")
     tag = "{row 2026-11-24T07:26:37 race-denytools cost_list_usd}"
     (repo / "ok.md").write_text(f"first\n0.356 {tag} dollars\n", encoding="utf-8")
     (repo / "wrong.md").write_text(f"first\nsecond\n0.999 {tag} dollars\n", encoding="utf-8")
@@ -114,6 +114,15 @@ def selftest() -> int:
     subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "add", "-A"], cwd=repo, capture_output=True)
     tracked = run()
     bad += [f"with no path the checked files are the tracked .md and .py ones: {tracked.stdout[:120]!r}"] * (tracked.returncode != 1 or "wrong.md line 3" not in tracked.stdout)
+    (repo / "claims.jsonl").write_text('{"id":"c1","claim":"fast on linux","limit":"only on linux"}\n{"id":"c2","claim":"works"}\n'
+                                       '{"id":"c3","source":"src.txt","date":"2020-01-01"}\n{"id":"c4","source":"old.txt","date":"2099-01-01"}\n', encoding="utf-8")
+    (repo / "src.txt").write_text("x", encoding="utf-8")
+    (repo / "old.txt").write_text("x", encoding="utf-8")
+    q1, q2 = run("--quote", "c1", "claims.jsonl"), run("--quote", "c2", "claims.jsonl")
+    bad += [f"--quote: {q1.stdout!r}"] * (q1.stdout.strip() != "c1: fast on linux | limit: only on linux")
+    bad += [f"--quote with no limit: {q2.stdout!r}"] * (q2.stdout.strip() != "c2: works | limit: NO LIMIT")
+    lin = run("--lineage", "claims.jsonl")
+    bad += [f"--lineage: {lin.returncode} {lin.stdout!r}"] * (lin.returncode != 1 or "c3: src.txt written" not in lin.stdout or "c4" in lin.stdout)
     for item in bad:
         print("  " + item)
     print("LEDGER CITE FAILED" if bad else f"LEDGER CITE OK (a real line tagged and passed, {len(wrong)} of {len(wrong)} planted wrong numbers caught)")

@@ -70,7 +70,8 @@ PROBE_TIMEOUT = 15          # seconds one probe run may take
 RUNS = 3
 STIFF_MS = 250              # per-tool-call hook median
 SLOW_MS = 1000              # any other hook median
-HEAVY_MS = 600              # all hooks one Bash call carries
+BASH_ADDS_MS = 100          # what one hook may add to a Bash call over a no-op hook (selftest case)
+HEAVY_MS = 600             # all hooks one Bash call carries
 PROBE_EVENTS = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Notification", "SubagentStart")
 PER_CALL = ("PreToolUse", "PostToolUse")
 CMD_SHOWN = 70
@@ -96,6 +97,16 @@ def hooks_of(repo: Path) -> list[dict]:
                     if isinstance(hook, dict) and hook.get("type", "command") == "command" and hook.get("command"):
                         found.append({"event": event, "matcher": group.get("matcher"), "command": str(hook["command"]),
                                       "async": bool(hook.get("async")), "source": name})
+    # A switchboard or startpack line is not one hook: each slot and each list line is, so each is examined alone
+    # and the line that runs them is dropped (2026-12-18: the whole board was timed as one hook).
+    kits = str(Path(__file__).resolve().parent / "kits")
+    sys.path[:0] = [p for p in [kits] if p not in sys.path]
+    import hookkit
+    rows = hookkit.hooks_in_force(repo)
+    runners = {row["command"] for row in rows if row["runner"]}
+    found = [hook for hook in found if hook["command"] not in runners]
+    found += [{"event": row["event"], "matcher": row["matcher"] or None, "command": row["command"], "async": False,
+               "source": row["source"]} for row in rows if row["source"] in ("switchboard.json", "startpack.txt") and not row["runner"]]
     return found
 
 
@@ -400,6 +411,11 @@ def selftest() -> int:
             cases.append(("a SessionStart hook is skipped and listed", len(skipped) == 1 and "SessionStart" in skipped[0]
                           and all(r["event"] != "SessionStart" for r in rows)))
             cases.append(("the table is slowest first", [r["ms"] for r in rows] == sorted((r["ms"] for r in rows), reverse=True)))
+            # What a Bash call pays beyond a no-op hook: over BASH_ADDS_MS fails (breath.ladder under every stack was 272 ms).
+            base = min(r["ms"] for r in rows if r["tool"] == "Bash" and "fast.py" in r["command"])
+            added = {r["command"].split("/")[-1].strip('"'): r["ms"] - base for r in rows if r["tool"] == "Bash"}
+            cases.append(("a Bash call fails when a hook adds over 100 ms to it, and passes the no-op one",
+                          added.get("slow.py", 0) > BASH_ADDS_MS and added.get("fast.py", 1e9) <= BASH_ADDS_MS))
             # The line is drawn at this machine's own measured total: a slow runner (macOS CI starts python in
             # 100+ ms) carries the same three hooks over a fixed 600 ms, and the case is about the rule, not the speed.
             total = sum(r["ms"] for r in rows if r["event"] in PER_CALL and r["tool"] == "Bash")

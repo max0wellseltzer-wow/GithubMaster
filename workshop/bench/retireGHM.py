@@ -7,6 +7,7 @@
     python -B workshop/bench/retireGHM.py simplify PRESET PIECE --gsprt [--delta 0.15] [--tie 0.10] [--model M] [--sheet WORDS]
                                                           the same question by Fishtest's GSPRT: ties counted, not
                                                           dropped (trinomial); --penta pairs two rounds of a question
+    python -B workshop/bench/retireGHM.py idle            pieces nothing uses and nothing measured (see retire_idle)
     python -B workshop/bench/retireGHM.py --selftest
 
 CONSTITUTION article 11 promised this: "a piece whose measured rent is a cost is not yet taken out by anything".
@@ -23,6 +24,11 @@ Taking a piece out is Max's decision (article 12); the lines are text. A cost is
 Coverage is printed first: rows read, piece rows, COSTS among them, whole-preset rows. A report with no COSTS piece
 says so with that coverage, and is not "clean".
 Cost to a session: nothing, it runs only when asked, reads files, writes none. Standard library only.
+
+    python -B workshop/bench/retireGHM.py unheard [--days 30] [--projects DIR]   (idea #56, `ghm prune`)
+usage input from real sessions: every piece a tracked workspace installs (its .claude/settings.json names the piece's
+folder or script) whose name no transcript of the last N days holds (hook output, a command, a skill). A silent hook
+that ran and said nothing is unheard too, so this is a proposal list beside `idle`, never a verdict.
 """
 
 from __future__ import annotations
@@ -37,6 +43,8 @@ sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 WHOLE = "(whole preset, against bare)"
 
 
@@ -79,6 +87,73 @@ def retire_named(repo: Path, piece: str) -> tuple:
                 stacks.append(path.stem)
                 break
     return presets, stacks
+
+
+IDLE_HOMES = ("loadout", ".claude", "install", "apps", "config", ".github", "workshop/bench", "workshop/build",
+              "cloud-environment")
+IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".yml", ".yaml", ""}
+
+
+def retire_idle(repo: Path, usage: str) -> list:
+    """Pieces with nothing for or against them: no preset, stack, installer or other piece's code names them (notes,
+    maps and the speed budget do not count), the bench has no row naming them, and their own install.py says
+    "Measured: not measured" (or "nothing"), or has no Measured line at all (2026-12-18: 97 pieces had none and were
+    missed). Not a verdict: an idle piece may be good and unused; it is the list a
+    person reads to keep (with a reason) or retire (renames.txt, Max's word). 2026-12-18: 198 of 543."""
+    import re
+    pieces = sorted(p.parent for p in repo.glob("loadout/**/install.py") if "archive" not in p.parts)
+    corpus = []
+    for home in IDLE_HOMES:
+        for f in (repo / home).rglob("*"):
+            if (f.is_file() and f.suffix in IDLE_KINDS and f.name != "budget.json"
+                    and not {"archive", "node_modules"} & set(f.parts)):
+                try:
+                    corpus.append((f, f.read_text(encoding="utf-8", errors="ignore")))
+                except OSError:
+                    pass
+    out = []
+    for p in pieces:
+        doc = (p / "install.py").read_text(encoding="utf-8", errors="ignore")[:3000]
+        if (p.name not in usage and (re.search(r"Measured: (not measured|nothing)", doc) or "Measured:" not in doc)
+                and not any(p.name in text and p not in f.parents for f, text in corpus)):
+            out.append(p.relative_to(repo).as_posix())
+    return out
+
+
+def retire_unheard(installed: dict, transcripts: list, days: float = 30, now: float | None = None) -> dict:
+    """{workspace: [piece names it installs that no transcript of the last `days` days names]}. `installed` is
+    {workspace: [piece names]}; `transcripts` is [(path, workspace)]. Bytes are searched as text: a piece is heard when
+    its name is anywhere in a session's rows (hook output, a Bash command, a Skill call)."""
+    import time
+    cut = (now or time.time()) - days * 86400
+    heard: dict = {}
+    for path, ws in transcripts:
+        try:
+            if path.stat().st_mtime < cut:
+                continue
+            heard[ws] = heard.get(ws, "") + path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            pass
+    return {ws: [p for p in pieces if p not in heard.get(ws, "")] for ws, pieces in installed.items()}
+
+
+def retire_unheard_inputs(projects: Path) -> tuple:
+    """The tracked workspaces (~/.githubmaster/workspaces.txt, else this repo) with the piece names their settings
+    name, and their transcripts (~/.claude/projects/<path with / as ->/*.jsonl)."""
+    import os
+    import re
+    data = Path(os.environ.get("GHM_DATA", Path.home() / ".githubmaster"))
+    listed = data / "workspaces.txt"
+    spaces = [Path(x) for x in listed.read_text(encoding="utf-8").split("\n") if x.strip()] if listed.is_file() else [GM]
+    names = {p.parent.name for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts}
+    installed, transcripts = {}, []
+    for ws in spaces:
+        settings = ws / ".claude/settings.json"
+        text = settings.read_text(encoding="utf-8", errors="ignore") if settings.is_file() else ""
+        installed[str(ws)] = sorted(n for n in names if n in text or n.replace(".", "_") in text)
+        folder = projects / re.sub(r"[^A-Za-z0-9]", "-", str(ws))
+        transcripts += [(f, str(ws)) for f in folder.glob("*.jsonl")]
+    return installed, transcripts
 
 
 def retire_called(lines: list) -> dict:
@@ -358,6 +433,25 @@ def simplify_sim(true_s: float, draw: float, delta: float = SIMPLIFY_DELTA, pent
 
 def retire_main() -> int:
     argv = sys.argv[1:]
+    if argv[:1] == ["idle"]:
+        usage = GM / "workshop/bench/usage.txt"
+        idle = retire_idle(GM, rowsGHM.text(usage, "ignore"))      # usage.d/: one file per row
+        total = sum(1 for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts)
+        print("\n".join(idle + [f"IDLE {len(idle)} of {total} pieces: nothing uses them, nothing measured them "
+                                  "(keep each with a reason, or retire it on Max's word)"]))
+        return 1 if idle else 0
+    if argv[:1] == ["unheard"]:
+        opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
+        days = float(opt("--days", 30))
+        installed, transcripts = retire_unheard_inputs(Path(opt("--projects", Path.home() / ".claude/projects")))
+        got = retire_unheard(installed, transcripts, days)
+        for ws, pieces in got.items():
+            n = sum(1 for _, w in transcripts if w == ws)
+            print(f"{ws}: {len(pieces)} of {len(installed[ws])} installed pieces unheard in {n} transcripts, {days:g} days"
+                  + ("" if n else " (no transcript: nothing can be said)"))
+            print("".join(f"  {p}\n" for p in pieces) if n else "", end="")
+        print("PROPOSAL only: a silent hook is unheard too; keep each with a reason or retire it on Max's word")
+        return 0
     if argv[:2] == ["simplify", "--all"]:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
         sys.path.insert(0, str(HERE))
@@ -467,6 +561,29 @@ def retire_selftest() -> int:
     prove = simplify_sim(0.5 - SIMPLIFY_DELTA / 2, 0.4, seed=10)[2]     # mirrored: the saving test on the other side
     print(f"  rounds to decide on a piece whose removal saves {SIMPLIFY_DELTA / 2}: SIMPLIFY {simp:.0f}; prove the saving {prove:.0f}")
     bad += ["simplifying was not faster than proving a saving"] * (simp >= prove)
+    # idle: in no preset, stack, installer or other piece's code, no bench row, and its doc says "Measured: not measured"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for name, doc in (("a.idle", "Measured: not measured."), ("a.used", "Measured: not measured."),
+                          ("a.rows", "Measured: not measured."), ("a.proven", "Measured: 3 of 3 RIGHT."),
+                          ("a.silent", "No line about measuring.")):
+            (root / "loadout/kits/a" / name).mkdir(parents=True)
+            (root / "loadout/kits/a" / name / "install.py").write_text(f'"""{name}: x.\n\n{doc}\n"""\n', encoding="utf-8")
+        (root / "loadout/presets/use").mkdir(parents=True)
+        (root / "loadout/presets/use/p.json").write_text('{"pieces": ["a.used"]}', encoding="utf-8")
+        (root / "workshop/maps").mkdir(parents=True)
+        (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
+        got = retire_idle(root, '{"arm": "x~a.rows"}')
+    bad += [f"idle found {got}, not a.idle and a.silent"] * (got != ["loadout/kits/a/a.idle", "loadout/kits/a/a.silent"])
+    # unheard: a piece named in a fresh transcript is heard; an old transcript does not count
+    with tempfile.TemporaryDirectory() as tmp:
+        import os
+        fresh, old = Path(tmp) / "a.jsonl", Path(tmp) / "b.jsonl"
+        fresh.write_text('{"attachment": {"content": "[compact.rejected: record it]"}}\n', encoding="utf-8")
+        old.write_text('{"x": "memory.base said hi"}\n', encoding="utf-8")
+        os.utime(old, (1, 1))
+        got = retire_unheard({"w": ["compact.rejected", "memory.base", "gate.base"]}, [(fresh, "w"), (old, "w")], 30)
+    bad += [f"unheard found {got}"] * (got != {"w": ["memory.base", "gate.base"]})
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 

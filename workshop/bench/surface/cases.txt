@@ -35,3 +35,21 @@
 30-contract       | contract
 31-brief          | brief
 32-api-plan-bare | api plan
+33-api-unknown | api nosuch
+34-api-names   | api
+35-away          | away --help
+36-clinic        | clinic --help
+37-console       | console {ws}
+38-init          | init --help
+39-preset        | preset
+40-ready         | ready
+41-run           | run
+42-serve         | serve --help
+43-shell-integ   | shell-integration bogus
+44-spell         | spell
+45-fleet         | fleet leaks {ws}
+33-context-none  | context show {ws}
+34-play-owner | play owner Zed
+35-play-bare | play --keep {new}
+46-almanac-empty | almanac --repo {new}
+47-fortune-bad  | fortune --bogus
