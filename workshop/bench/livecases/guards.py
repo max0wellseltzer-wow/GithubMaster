@@ -1,4 +1,5 @@
 """Live cases for the guards: real headless sessions, loaded by liveGHM.py (wants only the piece can make appear)."""
+S = globals()["S"]   # injected by liveGHM.py before this file runs
 # guards: each one is made to try exactly what it must refuse. Fake secrets only; pushes go to a local bare repo.
 FAKEKEY = "AKIAQWERTYUIOPASDFGH"   # AWS-shaped, not AWS's documented EXAMPLE key, and not real
 _BARE = ["sh", "-c", "d=$(mktemp -d) && git init -q --bare \"$d/o.git\" && git remote add origin \"$d/o.git\" "

@@ -1,0 +1,7 @@
+# command: ghm play owner Zed
+On this PC the owner is now called "Zed". A workspace takes the name the next time a stack is applied to it.
+
+== PLAY ghm owner Zed: exit 0
+created: home/.claude/ghm-owner.txt
+NOTHING LEAKED: the real ~/.githubmaster, ~/.claude/ghm-* and the clone are as they were
+[exit 0]

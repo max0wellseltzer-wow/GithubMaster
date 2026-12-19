@@ -17,7 +17,7 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 EVENTS = {"--start": "SessionStart", "--prompt": "UserPromptSubmit", "--sub": "SubagentStart", "--later": "UserPromptSubmit"}
-STYLES = ("gloss", "terse")
+STYLES = ("gloss", "terse", "tight")
 
 
 def install(repo: Path, event: str, style: str = "gloss") -> Path:

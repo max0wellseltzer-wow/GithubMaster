@@ -3,6 +3,7 @@
     PostToolUse and PostToolUseFailure hook for the Bash and PowerShell tools:  python -S -B .claude/hooks/trim_pointer.py
     python trim_pointer.py --selftest
     python trim_pointer.py --rate [<folder>] [<transcript.jsonl> ...]    how many cuts were read back
+    python trim_pointer.py --checks [checks file]    run config/checks.txt: one ok line per check, a failing one in full
 
 RTK shortens the commands it knows. This is the floor under it for every other command: when stdout or
 stderr is over LIMIT bytes the whole text is written to scratch/out/<tool_use_id>.txt (stderr: .err.txt)
@@ -32,6 +33,8 @@ scratch/out/last-test.txt (the state packet names it), and a failing run over TE
 evidence, never to head and tail, which can cut a failure in half. Every cut is a row in
 scratch/out/trim-ledger.txt, and so is every later shell command that names a cut's file (a read-back);
 --rate counts both, and Read or Grep calls in the transcripts it is given. Standard library only.
+
+Carries one ok line per check plus the full FAIL output (--checks) from tools.concise (folded 2026-12-18).
 
 PowerShell since 2026-11-23: in every transcript on Max's PC (2026-10-04 to 2026-11-23) reply() would have cut 2,903
 Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,646,807 (measured on the 40+40-line
@@ -96,8 +99,33 @@ def shorten(text: str, where: str) -> str:
     if not left:                                             # every line kept, but long ones cut (minified, base64)
         return "\n".join([f"[trim.pointer: {told}; long lines cut; the whole text is in {where}]", *head, *tail])
     gone = f"… {len(left)} lines, {size(chr(10).join(left))} bytes left out here …"
+    marks = signal(left, len(head))
+    if marks:
+        gone = "\n".join([gone, "[signal lines from the left-out middle, line number first:]", *marks])
     return "\n".join([f"[trim.pointer: {told}; the middle is left out; the whole text is in {where}. "
                       f"Read it with offset and limit, or grep it; do not print it whole.]", *head, gone, *tail])
+
+
+SIGNAL = 1500                                                # bytes of signal lines kept from the left-out middle
+SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
+                   r"|^\s*(?:=====|###|== )")
+FAILED = re.compile(r"\[exit -?[1-9]\d*\]|\bexit=-?[1-9]\d*|Exit code -?[1-9]\d*")
+
+
+def signal(left: list[str], before: int) -> list[str]:
+    """Lines of the left-out middle that carry signal (exit codes, errors, verdicts, section headers), deduped, each
+    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed."""
+    rows, seen, used = [], set(), 0
+    for i, line in enumerate(left):
+        if not SIGNS.search(line) or (line in seen and not FAILED.search(line)):
+            continue                                         # a repeated failure is kept: each one is news
+        seen.add(line)
+        row = f"{before + i + 1}: {line.strip()[:160]}"
+        used += size(row) + 1
+        if used > SIGNAL:
+            break
+        rows.append(row)
+    return rows
 
 
 COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
@@ -273,7 +301,7 @@ def failed(told: dict) -> dict | None:
         room = FAIL_CAP - size("\n".join(parts)) - size(tally) - 120
         kept = take(evidence[::-1], room)[::-1] if evidence and room > 0 else []    # the last failures, nearest the tally
         dropped = len(evidence) - len(kept)
-        parts.insert(0, "\n".join([f"[trim.pointer: the failing test run's evidence"
+        parts.insert(0, "\n".join(["[trim.pointer: the failing test run's evidence"
                                    + (f" ({dropped} earlier evidence lines left out)" if dropped else "") + ":]",
                                    *kept, tally]))
     if not parts:
@@ -308,6 +336,35 @@ def rate(folder: Path, transcripts: list[Path]) -> dict:
                     backs += [path for path in made if Path(path).name in named]
     kept_out = sum(int(row[3]) - int(row[4]) for row in made.values() if row[3].isdigit() and row[4].isdigit())
     return {"cuts": len(made), "back": len(set(backs) & set(made)), "reads": len(backs), "bytes_kept_out": kept_out}
+
+
+def checks_of(file: Path) -> list[str]:
+    """The commands of a checks file: one a line, blanks and # comments skipped; [] when it cannot be read."""
+    try:
+        raw = file.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [text for text in map(str.strip, raw.splitlines()) if text and text[0] != "#"]
+
+
+def run_check_list(commands: list[str], where: Path) -> tuple[list[str], int]:
+    """Each command run from here: a pass is one line `ok   <command>  (1.2s, N lines in <file>)` with its output in
+    <where>/NN.txt; a failure is `FAIL <command>  (exit N)` and its whole output, never cut. Returns (lines, failures)."""
+    import subprocess
+    out, failed = [], 0
+    where.mkdir(parents=True, exist_ok=True)
+    for n, command in enumerate(commands, 1):
+        began = time.time()
+        done = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        text = (done.stdout or "") + (done.stderr or "")
+        file = where / f"{n:02d}.txt"
+        file.write_text(text, encoding="utf-8")
+        if done.returncode == 0:
+            out.append(f"ok   {command}  ({time.time() - began:.1f}s, {len(text.splitlines())} lines in {file.as_posix()})")
+        else:
+            failed += 1
+            out.append(f"FAIL {command}  (exit {done.returncode})\n{text.rstrip()}")
+    return out, failed
 
 
 def selftest() -> int:
@@ -355,6 +412,12 @@ def selftest() -> int:
         not re.match(r"\[trim\.pointer: 3000 lines, \d+ bytes \(~\d+ tokens\)", short))
     bad += ["the marker does not count what was left out"] * (not re.search(r"… \d+ lines, \d+ bytes left out here …", short))
     bad += ["stderr or a flag was changed"] * (new.get("stderr") != "warn" or new.get("interrupted") is not False or new.get("isImage") is not False)
+    multi = "\n".join(f"===== cmd{n}\n" + "\n".join(f"row {n}.{i} " + "w" * 50 for i in range(60)) + f"\n[exit {2 if n in (7, 9) else 0}]" for n in range(12))
+    mid = ask(multi)
+    mids = mid["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if mid else ""
+    bad += ["the middle commands' header and exit line were lost in the cut"] * (
+        not re.search(r"^\d+: ===== cmd7$", mids, re.M) or len(re.findall(r"^\d+: \[exit 2\]$", mids, re.M)) != 2)
+    bad += ["signal lines are over their byte cap"] * (len(mids.encode()) > KEEP + SIGNAL + 4 * WIDE + 400)
     bad += ["short output was changed"] * (ask("ok\n" * 50) is not None)
     bad += ["an image was changed"] * (ask(long, isImage=True) is not None)
     bad += ["an interrupted command's output was changed"] * (ask(long, interrupted=True) is not None)
@@ -470,6 +533,17 @@ def selftest() -> int:
     chat.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Read", "input": {
         "file_path": str(lab / "scratch/out/toolu_02.txt"), "offset": 10}}]}}) + "\n", encoding="utf-8")
     bad += ["a Read in a transcript was not counted as a read-back"] * (rate(lab, [chat])["back"] != 2)
+    # --checks, folded in from tools.concise (2026-12-18): one ok line per check, a failing one in full
+    chk = lab / "checks.txt"
+    chk.write_text("# a comment\n" + f'"{sys.executable}" -c "print(1);print(2)"\n\n'
+                   f'"{sys.executable}" -c "print(\'the evidence\');raise SystemExit(3)"\n', encoding="utf-8")
+    lines, nfail = run_check_list(checks_of(chk), lab / "detail")
+    bad += [f"--checks gave {len(lines)} results, not 2"] * (len(lines) != 2)
+    bad += ["a passing check is not one ok line with its detail file"] * (
+        len(lines) < 2 or not lines[0].startswith("ok   ") or "2 lines in" not in lines[0] or "\n" in lines[0])
+    bad += ["a failing check cut its evidence"] * (len(lines) < 2 or not lines[1].startswith("FAIL ") or "the evidence" not in lines[1])
+    bad += [f"{nfail} checks failed, not 1"] * (nfail != 1)
+    bad += ["a missing checks file gave commands"] * bool(checks_of(lab / "none.txt"))
     for item in bad:
         print("  " + item)
     print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())}; "
@@ -482,6 +556,14 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--checks"]:
+        todo = checks_of(Path(sys.argv[2] if sys.argv[2:] else "config/checks.txt"))
+        if not todo:
+            print("trim.pointer --checks: no checks to run (config/checks.txt is missing or empty)")
+            sys.exit(1)
+        shown, bad_ones = run_check_list(todo, Path(".claude/state/checks"))
+        print("\n".join(shown) + f"\n{len(todo) - bad_ones} of {len(todo)} checks ok")
+        sys.exit(1 if bad_ones else 0)
     if sys.argv[1:2] == ["--rate"]:
         names = sys.argv[2:]
         place = Path(names.pop(0)) if names and Path(names[0]).is_dir() else Path(".")

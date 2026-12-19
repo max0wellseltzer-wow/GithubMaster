@@ -74,7 +74,7 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 | `templates/ops-spec.{bug-swarm,preset-parliament,preset-crossover,master-apprentice}.json` | specs of four plan-only workflows (ideas 31, 33, 11, 28); compiled in `.claude/workflows/` |
 | `templates/` | what makeGHM fills in (its README lists each) |
 | `forge/` | an idea's whole life: Max's wishes already said (`well`), a ramble's heat, the ramble-forge workflow's args, and where each forged idea is now (`forge/README.md`) |
-| `recipes/` | 19 ways of working, one page each: when, why, steps, a real example (its README is the index) |
+| `recipes/` | 21 ways of working, one page each: when, why, steps, a real example (its README is the index) |
 
 ## Rules that refuse you if you forget them
 
@@ -83,7 +83,9 @@ selftest until every TODO is filled, so the commit gate stops a half-made piece.
 - A new kit group or family is Max's decision (eight he agreed to in wayfinder ticket 19: index, recall, route, budget, lab,
   ledger, sleep, lift). makeGHM refuses a new family unless `--new-family` is given, after his yes.
 - Generated pages are never edited by hand: `workshop/maps/PIECES.md`, `workshop/bench/STACKS.md`,
-  `usage.txt`, `changes.txt`, `exams.txt`.
+  `usage.d/`, `changes.txt`, `exams.d/`. PIECES.md and pieces.canvas are not committed (they conflicted at
+  every merge): `benchGHM.py --map` writes them, the checkup does too. The logs are one file per row
+  (`workshop/bench/rowsGHM.py`), so branches that both add rows merge with no conflict.
 - A preset moves to `use/` only with a bench row that shows it pays; then a row in README.md's preset table.
 - Hooks are standard-library Python. A program a piece needs is not shipped; it gets a row in `loadout/README.md`.
 - Max's rulings on how to work: `loadout/practices/README.md`. Quote them; never reword them.

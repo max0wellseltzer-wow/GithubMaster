@@ -7,6 +7,10 @@ Counts the distinct files a session has read: Read's file_path, and the paths af
 command. N is GHM_READER_N, default 12. Past N it says once a session: hand the rest of the reading to a haiku
 helper through fractal_helper.py (brief, then fold) and read one card back. State: reader.json in the git folder
 (never tracked). Silent below N and after it has spoken.
+Carries the "already read" note from route.readonce (folded 2026-12-18): on PreToolUse (Task), files the brief names that this
+session already read (from reader.json, not the transcript) are listed in one line added to the brief through
+updatedInput. That makes reader a Task-prompt rewriter; see route's README, one prompt rewriter per stack.
+Cost: one more hook run per spawn.
 """
 
 from __future__ import annotations
@@ -38,7 +42,33 @@ def reader_files(ev: dict) -> list[str]:
     return []
 
 
+NOTE = "[route.reader] already read this session by the lead, no need to re-read: "
+
+
+def already_read(ev: dict) -> dict | None:
+    ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
+    if not isinstance(ask.get("prompt"), str):
+        return None
+    state = kit.load(kit.root(ev), NAME)
+    if state.get("sid") != str(ev.get("session_id") or ""):
+        return None
+    cwd, named = Path(ev.get("cwd") or os.getcwd()).resolve(), []
+    # from cwd, as the brief's words are: on Windows '/r/a.py' alone takes this process's drive
+    seen = {str((cwd / f).resolve()) for f in state.get("files", [])}
+    for word in ask["prompt"].split():
+        token = word.strip("`'\"(),:;[]")
+        found = str((cwd / token).resolve()) if "/" in token or "." in token else ""
+        if found in seen and found not in named:
+            named.append(found)
+    if not named:
+        return None
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+                                   "updatedInput": {**ask, "prompt": ask["prompt"] + "\n\n" + NOTE + ", ".join(named)}}}
+
+
 def reply(ev: dict) -> dict | None:
+    if ev.get("hook_event_name") == "PreToolUse" and ev.get("tool_name") == "Task":
+        return already_read(ev)
     files = reader_files(ev) if ev.get("hook_event_name") == "PostToolUse" else []
     if not files:
         return None
@@ -69,6 +99,19 @@ def selftest() -> int:
     bad += ["spoke twice"] * (reply(ev("Read", file_path="/r/f13.py")) is not None)
     bad += ["spoke on a non-read tool"] * (reply(ev("Edit", "s2", file_path="/r/x.py")) is not None)
     bad += ["grep counted as a read"] * (reply(ev("Bash", "s2", command="ls /r")) is not None)
+    task = lambda prompt: {"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": "s1", "tool_name": "Task",
+                           "tool_input": {"prompt": prompt, "description": "d"}}
+    said = reply(task("Check /r/f0.py and /r/zzz.py."))
+    text = said["hookSpecificOutput"]["updatedInput"]["prompt"] if said else ""
+    bad += ["an already-read file was not named in the brief"] * (NOTE not in text or str((top / "/r/f0.py").resolve()) not in text.split(NOTE)[-1])
+    bad += ["a file not read was named"] * ("zzz.py" in text.split(NOTE)[-1])
+    bad += ["spoke about a brief naming no read file"] * (reply(task("Check /r/zzz.py.")) is not None)
+    # Two prompt rewriters on one Task event: each is handed the ORIGINAL prompt and the host keeps one answer, so one
+    # rewrite is lost. Shown here with a second writer (as route.pastecap's abs mode) that makes a path absolute.
+    original = "Check /r/f0.py in src/a.py"
+    mine = reply(task(original))["hookSpecificOutput"]["updatedInput"]["prompt"]
+    other = original.replace("src/a.py", str(top / "src" / "a.py"))     # what the other writer answers from the same original
+    bad += ["the two rewriters' outputs were not independent"] * (NOTE not in mine or NOTE in other or str(top) in mine)
     return kit.report("route.reader", bad)
 
 

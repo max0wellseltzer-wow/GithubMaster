@@ -36,6 +36,7 @@ from pathlib import Path
 
 NAME = "wake_probe.py"
 LOGS = Path(".claude") / "wake-probe"
+PORTS = {"gives": ["log.lock"]}   # its own lock, taken and let go here (blocksGHM)
 BEAT = 10                   # seconds between two heartbeats
 GAP = 60                    # two looks further apart than this: the clock jumped (sleep or a frozen process)
 DEFAULT = "2m,20m,55m"
