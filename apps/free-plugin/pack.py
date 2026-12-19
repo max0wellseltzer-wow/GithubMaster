@@ -127,6 +127,8 @@ def selftest() -> int:
                                  capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             bad += [f"{n}: --help crashes"] * ("Traceback" in run.stdout + run.stderr)
     bad += ["build is not repeatable"] * (build(found) != build(files()))
+    bad += [f"STALE: dist/{ZIP.name} differs from the sources (run python -B apps/free-plugin/pack.py)"] * (
+        not ZIP.is_file() or ZIP.read_bytes() != build(found))
     print("\n".join(bad) or f"PACK OK ({len(skills)} skills, {len(rooms)} rooms, {chars} description characters, all routed from ghm)")
     return 1 if bad else 0
 
