@@ -25,7 +25,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm doctor [<ws>...]` | folders (default: here) | per folder `alive` or `N faults` + one line per fault; ends `ALIVE: 0 faults` or `NOT ALIVE: N faults` | 0 alive, 1 faults | 07-doctor-bare, 11-doctor-applied, 15-doctor-removed |
 | `ghm usage <ws> [--week]` | folder | what its sessions spent; none: `No Claude Code transcripts found ...` | 0 | 08-usage-none |
 | `ghm pulse [<ws>]` | folder | where the last session leaked usage vs the norm; none: `no session transcript` | 0 | 09-pulse-none |
-| `ghm fleet census <owner/repo>`, `fleet collisions <base> <branch>...`, `fleet leaks [<ws>]` | repo, branches or folder | census: one line per open PR (`DONE`, `ONE MORE PASS`, `LIVE`, `STALE`) and a scoreboard with moves since the last census; collisions: files 2+ branches touched, their selftests; leaks: caches in template folders, else `leaks: none in template folders` | 0, 1 found something, 2 usage | 45-fleet |
+| `ghm fleet census <owner/repo>`, `fleet collisions <base> <branch>...`, `fleet leaks [<ws>]` | repo, branches or folder | census: one line per open PR (DONE, ONE MORE PASS, LIVE or STALE; needs GitHub, so no surface case pins it) and a scoreboard with moves since the last census; collisions: files 2+ branches touched, their selftests; leaks: caches in template folders, else `leaks: none in template folders` | 0, 1 found something, 2 usage | 45-fleet |
 | `ghm context [show <ws>]` | folder (default: here) | every hook of the workspace as a slot: event, mode (on, quiet, off), cap, tokens it added and kept last run, ms; then the settings levers and what has no switch; none: `no switchboard here: ...` | 0, 1 none | 33-context-none |
 | `ghm context rent [<transcript>\|<sid>]` | session (default: the newest) | what the context holds by source (hooks, tool results, prompts, CLAUDE.md), tokens and rent (tokens x turns re-read) | 0 | |
 | `ghm clinic [<ws>] [--only a,b]` | folder | one line per clinician (`clear`, `findings` or `broke`, what it found under it); ends `CLINIC CLEAR`, `CLINIC FOUND SOMETHING` or `CLINIC A CLINICIAN BROKE` | 0 clear, 1 findings or `REFUSED:` (an unknown clinician, no such folder), 2 a clinician broke | not pinned (list of clinicians grows) |
@@ -67,7 +67,10 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm chain save ...` | button | done line | `~/.githubmaster/chains.txt` | 0 | not pinned |
 | `ghm owner <name>` | a name | `On this PC the owner is now called "<name>"` | `~/.claude/ghm-owner.txt` | 0 | 17-owner |
 | `ghm track <ws>` / `ghm untrack <ws>` | folder | `tracked <ws>` / `untracked <ws>` | `~/.githubmaster/workspaces.txt` | 0 | 20-track, 18-untrack |
-| `ghm preset apply ...` | preset, folder | like apply | like apply | 0 | not pinned |
+| `ghm play [--keep <dir>] <command> ...` | any ghm command (`{ws}` in an argument is the sandbox workspace); none: makes the folder and prints the `export` lines | the command's own output, then `created:`/`changed:`/`removed:` lines (paths inside the play folder) and `NOTHING LEAKED`, or `LEAKED: <path>` (the real `~/.githubmaster`, `~/.claude/ghm-*` or the clone changed) / `IGNORED GHM_DATA: <path>` (a tool wrote `~/.githubmaster` instead of `GHM_DATA`) | only a throwaway folder (temp, deleted after; `--keep` keeps it) | 0, the command's own code, 1 leaked | 34-play-owner, 35-play-bare |
+| `ghm almanac [--json] [--repo <folder>]` | a git folder (default the clone) | busiest day and hour, streaks, hot files from its git history (which changes with every commit); `GithubMaster almanac: no commits yet.` for a folder with none | nothing (a parse cache in the git dir) | 0 | 46-almanac-empty |
+| `ghm fortune [--seed N\|--today]` | none | one lesson from the repo's own notes, random by design (`--seed` repeats one); a bad flag prints usage | nothing | 0, 2 usage | 47-fortune-bad |
+| `ghm preset apply ...` | preset, folder | like apply; in a git repo with uncommitted files, a last line `next       commit what was installed, ...` with the commit command | like apply | 0 | not pinned |
 
 ## Not tested here (network, interactive, system-wide, or slow)
 
@@ -84,6 +87,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |
 | `ghm fit <repo> [--json]` | clone only; its answer depends on the repo read (files, tests, CI): the stacks that fit, one reason a line with the measured start bytes, then the apply line |
 | `ghm prune [--days N]` | clone only; reads this PC's transcripts: installed pieces no session named in N days, a PROPOSAL list that retires nothing |
+| `ghm law fit\|ask\|price\|bet ...` | clone only; its answers depend on workshop/bench/usage.txt: `fit` rewrites workshop/bench/laws.txt, `ask` and `price` answer with a range, `bet` writes forecasts.txt |
 | `ghm sync [--json\|--compare <file>]` | clone only; reads this PC's clones: GHM and Deck versions and branches, read-only |
 | `ghm mcp` | stays running (stdio MCP server: ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
 
