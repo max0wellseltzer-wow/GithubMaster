@@ -3,9 +3,11 @@
 Follows `wave1-A-self-judging.md` (82 bets open, 14 one-piece-out arms all MORE RUNS). Max authorized paid headless
 `claude` runs for this session with no spending cap. Branch `claude/jolly-franklin-uz2o69`, cloud container, `claude` 2.1.353.
 
-Short version: **$1.71 logged over 93 exam runs (425 whole sessions), all on haiku. 18 of 82 bets are settled now,
-up from 0. soupGHM predicts best. The simplify tests reached two verdicts: SIMPLIFY `lean-deep ~ reads.outline` and
-KEEP `x-defs-where ~ index.defs`. The other 12 arms are still MORE RUNS.** No piece was removed. That is Max's call.
+Short version, after both passes: **$8.80 logged in total ($1.71 in the first pass, $7.09 in the second, 07:30–13:00Z).
+28 of 82 bets are settled now (0 at the start of the day). soupGHM predicts best, and both soupGHM and itemsGHM are
+learning. Simplify: GSPRT says SIMPLIFY for 11 arms and KEEP for 1 (`x-defs-where ~ index.defs`). The pentanomial
+test agrees only on the 3 lean-deep arms. Every new round ran on recall/haiku, an easy where-is exam. See
+"Second pass" for why that matters.** No piece was removed. That is Max's call.
 
 ## How the runs were made
 - **Proof first.** `claude -p "Reply with the single word: ok" --model haiku` worked ($0.0056, auth through
@@ -121,3 +123,101 @@ cheaply (long-exam on `C:/Autotrade.3`, repay, compact, wide). `reads.once` unde
 Data committed: 93 `workshop/bench/exams.d/` files and 475 `workshop/bench/usage.d/` files written
 by these runs, the five tournament status blocks, and this note. `forecasts.txt` was not changed: `score` only reads
 it, and no new bets were placed.
+
+## Second pass (07:30–13:00Z, coordinator: continue, up to 6 more hours, one job at a time)
+Order by bets settled per run hour: hard2 (frugal, lean-long), then the recall simplify blocks, which are cheap and
+stop an arm at its verdict (the driver runs `retireGHM simplify P PC --gsprt` before each run of a `~` arm), then
+long-cloud t20-plug-claude-mem and t20-tokenopt, then cx-ceiling and race-short. Each background segment was capped
+at 2 h and resumed from counts.
+
+**Estimated before starting:** about $40 for the remaining sonnet and hard-cloud series, from the bench's rows.
+**Logged:** $7.09 over 356 whole sessions.
+
+| sheet | model | arm | sessions | RIGHT | $ |
+|---|---|---|---|---|---|
+| hard2-exam.toml | haiku | frugal | 5 | 5 | 0.252 |
+| hard2-exam.toml | haiku | lean-long | 5 | 5 | 0.233 |
+| long-cloud-exam.toml | sonnet | t20-plug-claude-mem | 3 | 3 | 2.796 |
+| long-cloud-exam.toml | sonnet | t20-tokenopt | 3 | 3 | 2.976 |
+| recall-exam.toml | haiku | cx-ceiling | 20 | 20 | 0.048 |
+| recall-exam.toml | haiku | cx-ceiling~cache.handoff | 15 | 15 | 0.036 |
+| recall-exam.toml | haiku | lean-deep | 50 | 50 | 0.139 |
+| recall-exam.toml | haiku | lean-deep~reads.fence | 50 | 50 | 0.141 |
+| recall-exam.toml | haiku | lean-deep~reads.once | 40 | 40 | 0.105 |
+| recall-exam.toml | haiku | lean-long | 50 | 50 | 0.113 |
+| recall-exam.toml | haiku | lean-long~compact.base | 15 | 15 | 0.032 |
+| recall-exam.toml | haiku | lean-long~compact.indra | 10 | 10 | 0.020 |
+| recall-exam.toml | haiku | lean-long~graphify.base | 15 | 15 | 0.033 |
+| recall-exam.toml | haiku | lean-long~packet.state | 15 | 15 | 0.033 |
+| recall-exam.toml | haiku | lean-long~rtk.base | 15 | 15 | 0.033 |
+| recall-exam.toml | haiku | lean-long~tools.lean | 15 | 15 | 0.033 |
+| recall-exam.toml | haiku | lean-long~trim.pointer | 10 | 10 | 0.021 |
+| recall-exam.toml | haiku | race-short | 10 | 10 | 0.025 |
+| recall-exam.toml | haiku | race-short~cache.keep | 10 | 10 | 0.023 |
+| **total** | | | **356** | | **7.090** |
+
+Sessions took longer than in the morning (shared machine): hard2 about 6.5 min, long-cloud sonnet 10–22 min (about
+$0.95 a run), lean-long on recall about 2.5 min. No run was made on resume/sonnet, hard-cloud/haiku, or long-cloud
+spark-long, frugal, bare, x-apex or soup-champion. At these speeds a hard-cloud bet needs about 105 min (3 runs) and a
+long-cloud or resume bet needs 50–80 min (5 runs). The last half hour went to recall simplify pairs, because a 5-run
+sonnet series could not have finished in time to settle anything.
+
+One fault in my driver: after all seven lean-long variants were decided, it ran the base 5 more times (about $0.06,
+13 min). This was fixed for the later blocks. The `lean-deep` pieces_sha changed between 06:30 and 09:00 (another agent
+edited a lean-deep piece), so `reads.once` and `reads.fence` were tested on sha c214dfa8c5b5. The earlier
+`reads.outline` SIMPLIFY stays on d439959447de.
+
+### Forecasts after the second pass
+28 bets are settled and 54 are still open. Newly settled: hard2 frugal (3) and lean-long (3), long-cloud
+t20-plug-claude-mem (2) and t20-tokenopt (2).
+
+| predictor | settled | Brier | log loss | cost guess v real | skill v no-change | `--curve` |
+|---|---|---|---|---|---|---|
+| **soupGHM** | 13 | **0.013** | **0.084** | x1.27 too high | **+0.91** (0.013 v 0.155) | **LEARNING** (0.025 → 0.003) |
+| itemsGHM | 10 | 0.052 | 0.205 | x1.27 too high | +0.59 (0.052 v 0.127) | **LEARNING** (0.091 → 0.013) |
+| nextGHM | 5 | 0.083 | 0.331 | x1.09 too high | **−19.37** (0.083 v 0.004) | NOT YET |
+
+- **Best predictor: soupGHM**, and it is calibrated: it said 0.95 and got 0.99. itemsGHM is under-confident (it put
+  P < 0.5 on a series that went 1.00). nextGHM is consistently under-confident (said 0.72, got 1.00) and does much
+  worse than simply guessing "no change".
+- **Still open (54):** hard-cloud/haiku 24, resume/sonnet 16, long-cloud/sonnet 11 (spark-long 3, frugal 3, bare 2,
+  x-apex 2, soup-champion 1), and hard2/haiku 3 (cx-plain, deep-read and solo-recall, 1 each). The hard2 three are the
+  cheapest to settle next, at about 30 min a bet.
+
+### Simplify after the second pass (`retireGHM simplify --all`, then `--gsprt` and `--penta` per arm)
+| arm | rounds | binomial | GSPRT (L/D/W) | penta | read |
+|---|---|---|---|---|---|
+| lean-deep ~ reads.outline | 25 | SIMPLIFY | SIMPLIFY +3.07 (3/8/6) | SIMPLIFY +3.15 | **SIMPLIFY (all three)** |
+| lean-deep ~ reads.once | 40 | SIMPLIFY | SIMPLIFY +3.29 (7/15/8) | SIMPLIFY +3.14 | **SIMPLIFY (all three)** |
+| lean-deep ~ reads.fence | 50 | SIMPLIFY | SIMPLIFY +3.05 (13/23/11) | SIMPLIFY +3.02 | **SIMPLIFY (all three)** (was −1.45 at 15 rounds) |
+| lean-long ~ compact.indra | 10 | SIMPLIFY | SIMPLIFY +3.21 (0/4/5) | +1.78 | SIMPLIFY by GSPRT; penta MORE RUNS |
+| lean-long ~ trim.pointer | 10 | SIMPLIFY | SIMPLIFY +3.21 (0/5/4) | +1.78 | SIMPLIFY by GSPRT; penta MORE RUNS |
+| lean-long ~ rtk.base | 15 | SIMPLIFY | SIMPLIFY +3.26 (1/6/5) | +1.78 | SIMPLIFY by GSPRT; penta MORE RUNS |
+| lean-long ~ tools.lean | 15 | SIMPLIFY | SIMPLIFY +3.13 (1/7/4) | +1.78 | SIMPLIFY by GSPRT; penta MORE RUNS (was leaning KEEP on long-exam) |
+| lean-long ~ packet.state | 15 | SIMPLIFY | SIMPLIFY +3.12 (2/6/6) | +1.72 | SIMPLIFY by GSPRT; penta MORE RUNS (was leaning KEEP on resume) |
+| lean-long ~ graphify.base | 15 | SIMPLIFY | SIMPLIFY +2.99 (3/4/8) | +1.03 | SIMPLIFY by GSPRT; penta MORE RUNS |
+| lean-long ~ compact.base | 15 | SIMPLIFY | SIMPLIFY +2.96 (1/5/5) | +1.78 | SIMPLIFY by GSPRT; penta MORE RUNS |
+| cx-ceiling ~ cache.handoff | 15 | SIMPLIFY | SIMPLIFY +3.13 (1/7/4) | +1.78 | SIMPLIFY by GSPRT; penta MORE RUNS |
+| race-short ~ cache.keep | 10 | SIMPLIFY | +2.55 (1/5/4) | +1.78 | MORE RUNS (GSPRT) |
+| x-defs-where ~ index.defs | 70 | +0.00 | **KEEP −3.10** (18/12/6) | **KEEP −3.29** | **KEEP** |
+| lean-long ~ reads.once | 5 (old) | +1.55 | +1.05 | +0.71 | moot: reads.once is no longer in lean-long |
+
+**Read these with care.** Every new round is recall-exam/haiku: five short where-is and what-calls questions, which
+almost every arm gets RIGHT. A round there is decided by cost. A piece wins only if it makes the session at least 10 %
+cheaper, and it loses if removing it makes the session cheaper. Compaction (`compact.*`), state packets
+(`packet.state`), the cache handoff and rtk cannot help on a 15-second, one-turn question, so on this exam they can
+only add start bytes. Their SIMPLIFY says "no use on short recall". It is not a finding about long or resumed
+sessions, where `packet.state` and `tools.lean` leaned KEEP before. `x-defs-where ~ index.defs` is the one case where
+removing a piece cost more on recall, so its KEEP is real for recall. The three lean-deep `reads.*` arms pass all
+three tests, which makes them the strongest SIMPLIFY candidates.
+
+**SIMPLIFY list for Max (none removed):** strong, all three tests: lean-deep's `reads.outline`, `reads.once` and
+`reads.fence`. Recall-only, GSPRT only: lean-long's `compact.indra`, `trim.pointer`, `rtk.base`, `tools.lean`,
+`packet.state`, `graphify.base` and `compact.base`, and cx-ceiling's `cache.handoff`.
+**KEEP:** x-defs-where's `index.defs`. **MORE RUNS:** race-short's `cache.keep`. **Moot:** lean-long's `reads.once`.
+
+### Tournaments
+`2026-12-13_outside.txt` is now **DONE** with the verdict "tie at the top: t20-plug-claude-mem, t20-tokenopt,
+spark-long (the sheet cannot rank them)". `2026-12-14_blind-twins.txt` is also DONE. Neither has its PROOF.md verdict
+block or its `git mv` to `done/` yet. Both are left for Max or a later session. Status blocks were refreshed in those
+two plans and in newcomer-stopwatch, outside-invaders, simulated-max and specialists.

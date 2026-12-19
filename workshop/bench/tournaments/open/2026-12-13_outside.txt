@@ -8,3 +8,13 @@ resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tourna
 status only: add --status. Runs resume from exams.txt; a worker restart costs only the run in flight.
 series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 3 --since 2026-12-13T07:00 --arm t20-plug-claude-mem --arm t20-tokenopt --arm spark-long
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-19T13:01Z
+long-cloud-exam.toml (sonnet, 3 runs an arm, since 2026-12-13T07:00):
+  t20-plug-claude-mem: 3/3 runs; checks 10/10, 10/10, 10/10; cost $0.97, $0.95, $0.88
+  t20-tokenopt: 3/3 runs; checks 10/10, 10/10, 10/10; cost $0.93, $1.17, $0.87
+  spark-long: 5/3 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.88, $0.92, $0.83, $1.22, $0.85
+  VERDICT: tie at the top: t20-plug-claude-mem, t20-tokenopt, spark-long (the sheet cannot rank them)
+DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/
+<!-- /status -->

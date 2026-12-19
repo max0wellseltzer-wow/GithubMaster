@@ -9,7 +9,7 @@ series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-19T07:00Z
+status at 2026-12-19T13:00Z
 recall-exam.toml (haiku, 8 runs an arm, since 2026-12-14T00:00):
   frugal: 8/8 runs; checks -; cost $0.02, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01
   frugal-twin: 8/8 runs; checks -; cost $0.02, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.02
