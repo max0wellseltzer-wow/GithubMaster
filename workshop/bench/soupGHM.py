@@ -735,8 +735,13 @@ def measure(live: bool = False) -> list[dict]:
                 continue
             refs += 1
             dead += not any((REPO / root / ref.rstrip("/")).exists() for root in ("", "loadout", "workshop", "workshop/build"))
-    settings = json.loads((REPO / ".claude" / "settings.json").read_text("utf-8"))
-    hooks = {k: sum(len(x.get("hooks", [])) for x in v) for k, v in (settings.get("hooks") or {}).items()}
+    sys.path[:0] = [p for p in [str(REPO / "loadout" / "kits")] if p not in sys.path]
+    import hookkit
+    from collections import Counter
+    # hooks that run, by event: slots and startpack lines counted, the line that runs them not (2026-12-18: the
+    # board's one line per event was the count). settings.local.json is out, as before
+    hooks = Counter(row["event"] for row in hookkit.hooks_in_force(REPO)
+                    if not row["runner"] and row["source"] != "settings.local.json")
     per_call = hooks.get("PreToolUse", 0) + hooks.get("PostToolUse", 0)
     start_bytes = sum((REPO / f).stat().st_size for f in ("CLAUDE.md",) if (REPO / f).exists())
     skills = len(receiptsGHM.load_bench().model_skills(REPO))

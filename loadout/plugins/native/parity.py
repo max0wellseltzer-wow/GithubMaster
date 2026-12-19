@@ -429,6 +429,9 @@ def same_place(value, top: Path):
               re.sub(r"[^A-Za-z0-9]", "-", str(top))]         # a transcript folder's slug
     for form in forms:
         text = text.replace(form, "<top>")
+    # a wall-clock stamp inside a hook's text (prompts.log's "2026-12-18 10:33") differs when the two runs straddle a
+    # minute: Windows CI failed on 10:33 vs 10:34 (2026-12-18). Like "time" fields, the clock is not what is compared.
+    text = re.sub(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?", "<when>", text)
     return json.loads(text)
 
 
@@ -863,6 +866,8 @@ def main() -> int:
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")
     print("\n".join(["", "MISMATCHES:", *bad]) if bad else "PARITY OK")
+    if "--exe" not in sys.argv:                              # the program built here goes with the run: a selftest leaves nothing
+        shutil.rmtree(exe.parent, ignore_errors=True)
     return 1 if bad else 0
 
 
