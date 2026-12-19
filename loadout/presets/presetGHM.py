@@ -336,11 +336,13 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import hook_keys, prune, through_board        # one key for a hook: event, matcher, script by name
+        from doctorGHM import hook_keys, prune, through_board, with_start_list   # one key for a hook: event, matcher, script by name
         shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run, and
         # through its switchboard too: read alone, settings.json's `switchboard.py run <event>` lines hid 7 hooks its
         # slots run, and every cloud session ran them twice (doctor "twice", 2026-12-18)
-        committed = hook_keys(through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()
+        # and through its start list (startpack.txt), as untwin() reads it: read without it, every --local apply wrote
+        # graph_map.py and read_ledger.py again beside the list that runs them (doctor "twice", 2026-12-19)
+        committed = hook_keys(with_start_list(repo, through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig"))))) if shared.is_file() else set()
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
