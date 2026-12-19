@@ -1445,10 +1445,16 @@ def escaped(inputs: list, repo: Path, home: Path = G.parent) -> dict:
 
 
 def escaped_selftest() -> bool:
-    home = Path("/srv/ghm")
-    calls = [{"command": "cd /srv/ghm && ls"}, {"file_path": "/tmp/exam-x/q/loadout/a.py"}, {"file_path": "/srv/ghm/loadout/a.py"}]
-    return (escaped(calls, Path("/tmp/exam-x/q"), home) == {"escaped": 2} and escaped(calls[1:2], Path("/tmp/exam-x/q"), home) == {}
-            and escaped(calls, home, home) == {})
+    # real folders, written the way escaped() resolves them: a made-up /srv path read as C:/srv on Windows and
+    # failed the Windows and macOS checks of PR 425 (2026-12-19)
+    with tempfile.TemporaryDirectory() as tmp:
+        home, copy = (Path(tmp) / "ghm").resolve(), (Path(tmp) / "exam-x" / "q").resolve()
+        home.mkdir()
+        copy.mkdir(parents=True)
+        calls = [{"command": f"cd {home.as_posix()} && ls"}, {"file_path": (copy / "loadout" / "a.py").as_posix()},
+                 {"file_path": (home / "loadout" / "a.py").as_posix()}]
+        return (escaped(calls, copy, home) == {"escaped": 2} and escaped(calls[1:2], copy, home) == {}
+                and escaped(calls, home, home) == {})
 
 
 def denied_selftest() -> bool:
