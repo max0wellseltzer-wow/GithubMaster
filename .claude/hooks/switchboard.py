@@ -199,29 +199,6 @@ def release(repo: Path) -> int:
     return len(board.get("slots", []))
 
 
-def effective(repo: Path) -> dict:
-    """The hooks table as it runs: settings.json's, with each board entry replaced by its event's slots that are not
-    off, in their order. Changes nothing. The one reader for whoever asks what a workspace has wired: settings.json
-    alone shows only the board (doctorGHM, rtk_guard, fulluseGHM, herdr_guard, hookd and doctor_cloud each read it
-    alone and saw 10 hooks where 39 ran, 2026-12-18). A slot whose event has no board entry runs nowhere and is
-    left out. Without a manifest this is settings.json's own table."""
-    slots, out = json_in(repo, MANIFEST).get("slots", []), {}
-    for event, groups in (json_in(repo, SETTINGS).get("hooks") or {}).items():
-        kept, boarded = [], False
-        for group in groups:
-            plain = [h for h in group.get("hooks", []) if not is_board(h.get("command", ""))]
-            boarded = boarded or len(plain) < len(group.get("hooks", []))
-            if plain:
-                kept.append({**group, "hooks": plain})
-        for s in slots if boarded else []:
-            if s.get("event") == event and s.get("mode", "on") != "off":
-                hook = {"hooks": [{"type": "command", "command": s["command"], "timeout": s.get("timeout", DEFAULT_TIMEOUT)}]}
-                kept.append({"matcher": s["matcher"], **hook} if s.get("matcher") else hook)
-        if kept:
-            out[event] = kept
-    return out
-
-
 def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
     """settings_merge.unhook's half for the manifest: a piece retiring its own hook removes its slot."""
     board = json_in(repo, MANIFEST)
@@ -690,15 +667,7 @@ def selftest() -> int:
         assert levers(repo)["env.MAX_THINKING_TOKENS"][0] == 8000
         assert levers(repo)["claudeMdExcludes"][0] == ["**/old/CLAUDE.md"]
 
-        ran, live = effective(repo), [s for s in json_in(repo, MANIFEST)["slots"] if s.get("mode", "on") != "off"]
-        assert live and not any(is_board(h["command"]) for groups in ran.values() for g in groups for h in g["hooks"]), ran
-        assert all(any(h["command"] == s["command"] and g.get("matcher", "") == s.get("matcher", "")
-                       for g in ran[s["event"]] for h in g["hooks"]) for s in live), "every live slot is in the table"
-        edit(repo, "off", [live[0]["id"]])
-        assert live[0]["command"] not in json.dumps(effective(repo)), "a slot switched off is not in the table"
-        edit(repo, "on", [live[0]["id"]])
         assert release(repo) == 6 and not (repo / MANIFEST).exists()
-        assert effective(repo) == json_in(repo, SETTINGS)["hooks"], "no manifest: settings.json's own table"
         back = json_in(repo, SETTINGS)["hooks"]
         assert not any(is_board(h["command"]) for gs in back.values() for g in gs for h in g["hooks"]), back
         assert len(back["SessionStart"]) == 3, "a.py was off: left out; b, c and the async one back"
