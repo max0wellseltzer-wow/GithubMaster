@@ -1,6 +1,7 @@
 # route: subagent hooks
 
 Hooks and tools that shape what a lead sends to helpers and what comes back. Each piece folder has its own docstring and `--selftest`.
+`route.reflex`, `route.nerve` and `route.dispatch` (answered by code, not the model) moved to `loadout/kits/reflex/route/`.
 
 ## One Task-prompt rewriter per stack
 

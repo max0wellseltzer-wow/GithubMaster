@@ -1,6 +1,6 @@
 """Names one preset for a task from a table of rules, before the first request. No model.
 
-    python <GithubMaster>/loadout/kits/find/route/route.dispatch/install.py <repo>
+    python <GithubMaster>/loadout/kits/reflex/route/route.dispatch/install.py <repo>
     python .claude/hooks/dispatch.py "<task>"      -> the preset and why
 
 Card 047. Rests on its bred child, the preset dispatcher (a later tool change breaks the cache, S2). Why: picking the

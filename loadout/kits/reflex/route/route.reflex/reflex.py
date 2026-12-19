@@ -16,7 +16,8 @@ this folder; the live run below is what settles it.)
      Never a substring, never a regex: "status of the tests?" goes to the model. `run` is an
      argv list, run without a shell in the repo root, 20 s timeout, output cut to 4,000 characters (head and tail
      kept). Only an allowlist of commands may run (an allowlist of SHAPES, not a sandbox; see "Limit" below): git
-     status / git diff --stat / git log / git branch with safe flags (git branch takes no names), ls with flags and
+     status / git diff --stat / git log / git branch / git stash list / git shortlog with safe flags (git branch and
+     git stash list take no names; git log's dates are three fixed --since values; shortlog never shows addresses), ls with flags and
      paths inside the repo (plain names joined by `/`, never `..`, a drive or a backslash; and still inside as the
      system resolves them, links first), and python -B (exactly that flag) <a .py inside the repo>
      with exactly one of --selftest, --help, list, catalog, frontier. Any other row is refused at load with one line
@@ -37,6 +38,8 @@ this folder; the live run below is what settles it.)
      all (hookkit.served). A worktree of the project's own repository is the project.
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
+     `shortcuts` (also `reflexes`, `what shortcuts are there`; SHORTCUTS) is answered by this file, not a row: the list
+     of every phrase the table answers and its command, nothing run. A row that holds one of those phrases wins.
      The answer ends with: [lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]
   2. Idle toll. When the transcript's LAST assistant line (main chain, not a sidechain) is over 60 minutes old and its
      message.usage shows a prompt
@@ -117,7 +120,23 @@ DEFAULT = [
     {"say": ["status", "what changed"], "run": ["git", "status", "--short"], "why": "working tree changes"},
     {"say": ["recent commits"], "run": ["git", "log", "--oneline", "-10"], "why": "the last ten commits"},
     {"say": ["which branch"], "run": ["git", "branch", "--show-current"], "why": "the current branch"},
+    {"say": ["branches", "list branches"], "run": ["git", "branch", "-vv"], "why": "local branches, their upstreams and tips"},
+    {"say": ["diff", "what did i change"], "run": ["git", "diff", "--stat"], "why": "unstaged changes, by file"},
+    {"say": ["staged", "what's staged", "what is staged"], "run": ["git", "diff", "--stat", "--cached"],
+     "why": "staged changes, by file"},
+    {"say": ["last commit"], "run": ["git", "log", "-1", "--stat"], "why": "the newest commit and its files"},
+    {"say": ["unpushed", "what's unpushed", "what is unpushed"], "run": ["git", "log", "--oneline", "@{u}..HEAD"],
+     "why": "commits the upstream lacks (git says so when there is no upstream)"},
+    {"say": ["history", "commit graph"], "run": ["git", "log", "--oneline", "--graph", "--decorate", "-20"],
+     "why": "the last twenty commits as a graph"},
+    {"say": ["today", "today's commits", "what did i do today"], "run": ["git", "log", "--oneline", "--since=midnight"],
+     "why": "commits since midnight"},
+    {"say": ["stashes", "stash list"], "run": ["git", "stash", "list"], "why": "the stash"},
+    {"say": ["authors", "who commits"], "run": ["git", "shortlog", "-sn", "--no-merges", "HEAD"],
+     "why": "commit counts by author"},
 ]
+# Answered by this file, never by a table row: the list of what the table answers. A row that says one of these wins.
+SHORTCUTS = ("shortcuts", "reflexes", "what shortcuts are there")
 FOOTER = '[lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]'
 TIMEOUT, CUT = 20, 4000
 IDLE_SECONDS, BIG_PROMPT, TAIL_BYTES = 60 * 60, 150_000, 256 * 1024
@@ -138,7 +157,11 @@ GIT = {
     ("diff", "--stat"): ({"--cached", "--staged", "--name-only", "--name-status", "--shortstat", "--numstat",
                           "--summary", "--"}, True),
     ("log",): ({"--oneline", "--graph", "--decorate", "--stat", "--shortstat", "--no-merges", "--first-parent",
-                "--name-only", "--name-status", "--reverse", "--", "-n"}, True),
+                "--name-only", "--name-status", "--reverse", "--", "-n",
+                "--since=midnight", "--since=yesterday", "--since=1.week.ago"}, True),   # fixed dates: no free-form value
+    ("stash", "list"): (set(), False),                                                 # list only: no push, pop, drop or show
+    ("shortlog",): ({"-s", "-n", "-sn", "--no-merges"}, True),     # names and counts; no -e (no addresses). With no
+                                                                   # revision it reads stdin, which is empty here
     ("branch",): ({"--show-current", "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--list"}, False),
 }
 LS_FLAGS = re.compile(r"-[1AaCFdhlrStp]+")
@@ -195,7 +218,7 @@ def allowed(top: Path, run) -> str:
                     # where a path is a pathspec and no link is followed.)
                     return f"git {' '.join(prefix)}: argument {arg!r} is not on the allowlist"
             return "" if not after_n else f"git {' '.join(prefix)}: -n needs a whole number after it"
-        return "git: only status, diff --stat, log and branch are allowed"
+        return "git: only status, diff --stat, log, branch, stash list and shortlog are allowed"
     if head == "ls":
         for arg in rest:
             if arg.startswith("-"):
@@ -554,11 +577,23 @@ def toll(ev: dict, top: Path) -> dict | None:
 
 def answers(rows: list, text: str):
     """The row of the table that answers this prompt in place of the model, or None. Asked by reply() and by a hook
-    that must not act on a prompt the model never sees (route.focus gives such a prompt no card)."""
+    that must not act on a prompt the model never sees (route.focus gives such a prompt no card). A SHORTCUTS phrase
+    no row holds is answered by a row with no `run`: the list itself."""
     want = squash(text)
     if not want or text.strip().lower().startswith("claude:"):
         return None
-    return next((row for row in rows if want in row["say"]), None)
+    return next((row for row in rows if want in row["say"]),
+                {"say": [want], "run": None} if want in SHORTCUTS else None)
+
+
+def listing(rows: list, refused: list) -> str:
+    """What `shortcuts` shows: every phrase that is answered by code, with its command. Nothing is run."""
+    lines = [f"{' | '.join(row['say'])}  ->  {' '.join(row['run'])}" for row in rows]
+    if not lines:
+        lines = [f"(no rows: {TABLE.as_posix()} is missing or empty; add {{\"say\": [...], \"run\": [...]}} rows)"]
+    if refused:
+        lines.append(f"({len(refused)} row(s) refused: see the stderr lines)")
+    return "\n".join(lines + [f"{' | '.join(SHORTCUTS)}  ->  this list"])
 
 
 def reply(ev: dict) -> dict | None:
@@ -583,7 +618,7 @@ def reply(ev: dict) -> dict | None:
         return None
     row = answers(rows, text)
     if row:
-        shown = f"$ {' '.join(row['run'])}\n{execute(top, row['run'])}\n{FOOTER}"
+        shown = (f"$ {' '.join(row['run'])}\n{execute(top, row['run'])}" if row["run"] else listing(rows, refused)) + f"\n{FOOTER}"
         ledger(top, squash(text), shown)
         return kit.block(shown)
     if text.lstrip().startswith("/"):                   # a slash command (/compact, /clear) is the toll's own remedy
@@ -689,7 +724,7 @@ def selftest() -> int:
     finally:
         for folder in _MADE:
             shutil.rmtree(folder, ignore_errors=True)
-    bad += ["refusal line not on stderr"] * ("row 3 ('wipe') refused: rm: not on the read-only allowlist" not in err.getvalue())
+    bad += ["refusal line not on stderr"] * (f"row {len(DEFAULT)} ('wipe') refused: rm: not on the read-only allowlist" not in err.getvalue())
     return kit.report("route.reflex", bad)
 
 
@@ -741,8 +776,22 @@ def checks() -> list:
     (top / TABLE).write_text(json.dumps(table), encoding="utf-8")
 
     good, refused = load_table(top)
-    bad += [f"loaded {[r['say'][0] for r in good]}"] * ([r["say"][0] for r in good] !=
-                                                         ["status", "recent commits", "which branch", "big", "slow", "claude: ping", "ranged", "status;", "badrev"])
+    bad += [f"loaded {[r['say'][0] for r in good]}"] * ([r["say"][0] for r in good] != [r["say"][0] for r in DEFAULT] +
+                                                         ["big", "slow", "claude: ping", "ranged", "status;", "badrev"])
+    every = [squash(x) for r in DEFAULT for x in r["say"]]       # every default phrase is on the allowlist and is its own
+    bad += [f"default row {r['say'][0]!r} refused: {allowed(top, r['run'])}" for r in DEFAULT if allowed(top, r["run"])]
+    bad += [f"default phrase {x!r} is said twice" for x in sorted(set(every)) if every.count(x) > 1]
+    bad += [f"default phrase {x!r} shadows a built-in" for x in every if x in SHORTCUTS]
+    shown = say(reply(ev("Shortcuts?")))
+    bad += [f"shortcuts did not list the table: {shown[:200]!r}"] * (not all(f"{' | '.join(r['say'])}  ->  {' '.join(r['run'])}" in shown
+                                                                              for r in good) or "refused" not in shown or FOOTER not in shown)
+    bad += ["shortcuts reached the model past claude:"] * (reply(ev("claude: shortcuts")) is not None)
+    for run, why in ((["git", "stash", "drop"], "stash drop"), (["git", "stash", "list", "-p"], "stash list -p"),
+                     (["git", "shortlog", "-e", "HEAD"], "shortlog -e"), (["git", "log", "--since=x"], "log --since=x")):
+        bad += [f"{why} was allowed"] * (allowed(top, run) == "")
+    for r in DEFAULT[3:]:                            # the rows past the first three fire and echo their command
+        got = say(reply(ev(r["say"][-1])))
+        bad += [f"default {r['say'][-1]!r} did not answer"] * (not got.startswith(f"$ {' '.join(r['run'])}\n") or FOOTER not in got)
     bad += [f"refused {len(refused)} rows, wanted 12"] * (len(refused) != 12)
     bad += ["a refusal is not one line"] * any("\n" in x or not x.startswith("route.reflex:") for x in refused)
 
@@ -799,7 +848,7 @@ def checks() -> list:
 
     # ledger: one line per fire, bytes are what was shown
     lines = [json.loads(x) for x in (kit.home(top) / LEDGER).read_text(encoding="utf-8").splitlines()]
-    bad += [f"ledger has {len(lines)} lines"] * (len(lines) != 11)
+    bad += [f"ledger has {len(lines)} lines"] * (len(lines) != 11 + len(DEFAULT) - 3 + 1)    # 11 from the cases above, one per default row past the first three, one shortcuts
     bad += ["ledger line malformed"] * any(set(x) != {"at", "reflex", "bytes"} or x["bytes"] <= 0 for x in lines)
     shown = say(reply(ev("which branch")))
     last = json.loads((kit.home(top) / LEDGER).read_text(encoding="utf-8").splitlines()[-1])
@@ -1485,7 +1534,22 @@ def checks() -> list:
     bad += [f"the default table is not the documented one: {DEFAULT}"] * (DEFAULT != [
         {"say": ["status", "what changed"], "run": ["git", "status", "--short"], "why": "working tree changes"},
         {"say": ["recent commits"], "run": ["git", "log", "--oneline", "-10"], "why": "the last ten commits"},
-        {"say": ["which branch"], "run": ["git", "branch", "--show-current"], "why": "the current branch"}])
+        {"say": ["which branch"], "run": ["git", "branch", "--show-current"], "why": "the current branch"},
+        {"say": ["branches", "list branches"], "run": ["git", "branch", "-vv"], "why": "local branches, their upstreams and tips"},
+        {"say": ["diff", "what did i change"], "run": ["git", "diff", "--stat"], "why": "unstaged changes, by file"},
+        {"say": ["staged", "what's staged", "what is staged"], "run": ["git", "diff", "--stat", "--cached"],
+         "why": "staged changes, by file"},
+        {"say": ["last commit"], "run": ["git", "log", "-1", "--stat"], "why": "the newest commit and its files"},
+        {"say": ["unpushed", "what's unpushed", "what is unpushed"], "run": ["git", "log", "--oneline", "@{u}..HEAD"],
+         "why": "commits the upstream lacks (git says so when there is no upstream)"},
+        {"say": ["history", "commit graph"], "run": ["git", "log", "--oneline", "--graph", "--decorate", "-20"],
+         "why": "the last twenty commits as a graph"},
+        {"say": ["today", "today's commits", "what did i do today"], "run": ["git", "log", "--oneline", "--since=midnight"],
+         "why": "commits since midnight"},
+        {"say": ["stashes", "stash list"], "run": ["git", "stash", "list"], "why": "the stash"},
+        {"say": ["authors", "who commits"], "run": ["git", "shortlog", "-sn", "--no-merges", "HEAD"],
+         "why": "commit counts by author"}])
+    bad += [f"SHORTCUTS changed: {SHORTCUTS}"] * (SHORTCUTS != ("shortcuts", "reflexes", "what shortcuts are there"))
     for run, fine in ((["git", "log", "--oneline"] + ["HEAD"] * 17, True), (["git", "log", "--oneline"] + ["HEAD"] * 18, False),   # 20 words
                       (["git", "log", "a" * 392], True), (["git", "log", "a" * 393], False)):                                    # 400 characters
         bad += [f"a run of {len(run)} words, {len(' '.join(run))} characters was {'refused' if fine else 'allowed'}"] * ((allowed(odd, run) == "") != fine)
@@ -1535,7 +1599,7 @@ def checks() -> list:
     for run in yes:
         bad += [f"allowed({run!r}) refused it: {allowed(top, run)!r}"] * (allowed(top, run) != "")
     no = {"run is not a list of non-empty strings": ([], "git status", ["git", ""], ["git", "status", 5], ["ls", ""], [""]),
-          "git: only status, diff --stat, log and branch are allowed": (["git"], ["git", "diff"], ["git", "diff", "--cached"], ["git", "commit"],
+          "git: only status, diff --stat, log, branch, stash list and shortlog are allowed": (["git"], ["git", "diff"], ["git", "diff", "--cached"], ["git", "commit"],
                                                                         ["git", "--stat"], ["git", "-C", "x", "status"]),
           "is not on the allowlist": (["git", "status", "--porcelain=v2"], ["git", "status", "/etc"], ["git", "log", "../x"],
                                       ["git", "diff", "--stat", "C:/Windows/win.ini", "C:/Windows/system.ini"], ["git", "log", "c:x"], ["git", "status", "Z:"],
