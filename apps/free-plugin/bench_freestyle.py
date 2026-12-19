@@ -1,0 +1,108 @@
+"""Free play: a simulated person, with a goal and habits of their own, chats unscripted with Claude running ghm-free.
+Nothing is scored here; the transcripts are read afterwards to find what went wrong or felt off.
+
+    python -B apps/free-plugin/bench_freestyle.py [--personas all|name,name] [--turns 14] [-j 3] [--out DIR]
+
+The person is Claude too (no plugin, no tools), told who they are, what they want and how they behave, and shown
+only what a chat-app user sees. When a reply ends with the "ghm continue" block, a person who copies blocks starts
+a new chat with it (the harness re-attaches files the block names); one who ignores blocks just carries on.
+Costs real usage: about $3-6 per person.
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import bench_design as bd
+
+PERSONAS = {
+    "novelist": ("Dana, writing a cosy mystery novel. You want help outlining chapters 1-3 and drafting the opening "
+                 "scene. You have firm taste: British spelling, no adverbs ending in -ly in dialogue tags, the "
+                 "detective (a retired beekeeper named Agnes Holloway) never swears. You change your mind once about "
+                 "the victim's name. You copy the handoff block into a new chat when Claude gives one.", True),
+    "shopowner": ("Raj, who runs a tiny online tea shop called Leaf & Lantern. You want a simple logo (ask for SVG), "
+                  "then three Instagram captions, then a price list. Colours: jade #2E7D5B and ivory #FFF8EC. You "
+                  "hate emoji in captions. Halfway you ask for a second logo idea, then go back to the first. You "
+                  "never use the handoff block; you just keep chatting.", False),
+    "youtuber": ("Mia, planning a 6-minute YouTube video on making sourdough. You want a hook, a shot list with "
+                 "timecodes, and a script for the intro. You like fast cuts and hate the phrase 'in this video'. You "
+                 "copy the handoff block into a new chat when offered, and later ask what you decided earlier.", True),
+    "student": ("Sam, revising for a biology exam on cell respiration. You paste a long block of messy lecture notes "
+                "early on (make them about 1,500 words, realistic, with some errors), ask for a summary, then "
+                "flashcards, then quiz yourself. You say you're on the free plan and keep running out. You ignore "
+                "the handoff block the first time, then use it the second time.", True),
+    "gamedev": ("Leo, a hobbyist making a small Python snake game with pygame. You paste your code (about 60 lines, "
+                "with a bug where the snake can reverse into itself), ask for the fix, then add a score display, "
+                "then a speed-up every 5 points. You prefer short answers and only the changed lines. You copy the "
+                "handoff block into a new chat when offered.", True),
+}
+SIM = """You are role-playing a real person using the Claude chat app. Stay in character.
+WHO YOU ARE AND WHAT YOU WANT: {persona}
+Write ONLY your next message to Claude: no labels, no quotes, no stage directions. Be natural: short or long as a
+real person would be; react to what Claude just said; pursue your goal; now and then state a preference, change
+your mind, ask something off to the side, or ask what was decided earlier. If your goal is done, write DONE.
+The chat so far (you are USER):
+{chat}"""
+
+
+def sim_next(persona: str, chat: list[tuple[str, str]], model: str) -> str:
+    shown = "\n\n".join(f"{who}: {text}" for who, text in chat[-12:]) or "(nothing yet: write your first message)"
+    room = tempfile.mkdtemp(prefix="free-sim-")  # its own empty folder: never /tmp itself
+    data = bd.claude_json(SIM.format(persona=persona, chat=shown[-24000:]), None, model, room, False)
+    shutil.rmtree(room, ignore_errors=True)
+    return data.get("result", "").strip()
+
+
+def play(name: str, turns: int, model: str, out: Path) -> str:
+    persona, copies = PERSONAS[name]
+    out.mkdir(parents=True, exist_ok=True)
+    cwd = Path(tempfile.mkdtemp(prefix=f"free-{name}-"))
+    session, chat, log, carry, chats, cost, ignored = None, [], [], "", 1, 0.0, 0
+    for t in range(1, turns + 1):
+        msg = sim_next(persona, chat, model)
+        if not msg or msg.strip().upper().startswith("DONE"):
+            break
+        text = ("ghm " + msg) if t == 1 else msg
+        if carry:
+            text, carry = carry + "\n\n" + msg, ""
+        data = bd.claude_json(text, session, model, str(cwd), True)
+        session, cost = data["session_id"], cost + data.get("total_cost_usd", 0.0)
+        reply = data.get("result", "")
+        chat += [("USER", text), ("CLAUDE", reply)]
+        log.append(f"### turn {t} (chat {chats})\nUSER:\n{text}\n\nCLAUDE:\n{reply}\n")
+        if "ghm continue" in reply:
+            use = copies and not (name == "student" and ignored == 0)
+            ignored += not use
+            log.append(f"[block offered: person {'copies it to a new chat' if use else 'ignores it'}]\n")
+            if use:
+                block = bd.handover(reply)
+                made = {q.name: q.read_bytes() for q in cwd.rglob("*") if q.is_file()}
+                shutil.rmtree(cwd, ignore_errors=True)
+                cwd = Path(tempfile.mkdtemp(prefix=f"free-{name}-"))
+                for fname, b in made.items():
+                    if fname in block:
+                        (cwd / fname).write_bytes(b)
+                session, chat, carry, chats = None, [], block, chats + 1
+    shutil.rmtree(cwd, ignore_errors=True)
+    head = f"# {name}: {len(log)} entries, {chats} chats, Claude side ${cost:.2f}\n{persona}\n\n"
+    (out / f"{name}.md").write_text(head + "\n".join(log), encoding="utf-8")
+    return f"{name}: {chats} chats, ${cost:.2f}"
+
+
+def main() -> int:
+    arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
+    names = list(PERSONAS) if arg("--personas", "all") == "all" else arg("--personas", "").split(",")
+    turns, jobs, model = int(arg("--turns", "14")), int(arg("-j", "3")), arg("--model", "sonnet")
+    root = Path(arg("--out", "") or tempfile.mkdtemp(prefix="freestyle-"))
+    with ThreadPoolExecutor(jobs) as pool:
+        for line in pool.map(lambda n: play(n, turns, model, root), names):
+            print(line, flush=True)
+    print(f"transcripts: {root}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

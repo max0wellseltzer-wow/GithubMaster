@@ -72,8 +72,12 @@ def claude_json(msg: str, session: str | None, model: str, cwd: str, plugin: boo
     cmd += ["--plugin-dir", str(HERE)] * plugin
     cmd += ["--resume", session] * bool(session)
     cmd += ["--append-system-prompt", "The user's saved memory:\n" + memory] * bool(memory)
+    cmd += ["--settings", '{"disableAllHooks": true}']  # the machine's own hooks are not part of what is measured
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=900)
-    return json.loads(out.stdout)
+    data = json.loads(out.stdout)
+    if not data.get("total_cost_usd") or "blocked by hook" in data.get("result", ""):
+        raise RuntimeError(f"turn did not reach the model: {data.get('result', '')[:200]!r}")
+    return data
 
 
 def svg_of(reply: str, cwd: Path, before: set[Path]) -> str:
