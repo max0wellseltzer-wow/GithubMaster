@@ -1314,7 +1314,7 @@ def _wiring(base: Path) -> list:
             continue                                     # what cannot start is another matter on Windows: only Linux and macOS are tried
         elif hide:
             (w / ".claude" / "hooks" / PROGRAM).unlink(missing_ok=True)
-            (w / ".claude" / "hooks" / PROGRAM).write_text(hide, encoding="latin-1")
+            (w / ".claude" / "hooks" / PROGRAM).write_text(hide, encoding="latin-1", newline="\n")
             (w / ".claude" / "hooks" / PROGRAM).chmod(0o755)
         done = subprocess.run(["sh", "-c", line], input=asked, capture_output=True, text=True, cwd=str(w), env=env, timeout=120)
         bad += [f"the wired line, {label}, ended {done.returncode}"] * (done.returncode != 0)
@@ -1332,7 +1332,7 @@ def _wiring(base: Path) -> list:
         away.rename(w / ".claude" / "hooks" / "nerve.py")
     for code in (126, 127, 2) if built and os.name != "nt" else ():   # an interpreter that itself ends 126, 127 or 2: the hook runs ONCE, and no prompt is blocked
         fake = w / f"fake-python-{code}"
-        fake.write_text(f"#!/bin/sh\ncat > /dev/null\necho FAKE\nexit {code}\n", encoding="utf-8")
+        fake.write_text(f"#!/bin/sh\ncat > /dev/null\necho FAKE\nexit {code}\n", encoding="utf-8", newline="\n")   # a shebang line ending \r\n starts nothing (the bench's --crlf run)
         fake.chmod(0o755)
         done = subprocess.run(["sh", "-c", line], input=asked.replace("what changed", "status"), capture_output=True, text=True, cwd=str(w),
                               env={**env, "LACE_NERVE_PYTHON": str(fake)}, timeout=120)
