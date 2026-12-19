@@ -85,7 +85,9 @@ def push_spans(repo, pushes):
         if ZERO.match(local):
             continue
         known = not ZERO.match(remote) and git(repo, "cat-file", "-t", remote).strip() == "commit"
-        yield [f"{remote}..{local}"] if known else [local, "--not", "--remotes"]
+        # A merge a remote branch already holds is not this push's to redo: a branch that merges master would
+        # else be refused for master's own old merges (2026-12-19: two of PR 420's stopped every such push).
+        yield [local, "--not", *([remote] if known else []), "--remotes"]
 
 
 def report_lossy(found) -> int:
@@ -120,8 +122,16 @@ def lossy_selftest() -> bool:
         run("merge", "-q", "--no-commit", "-s", "ours", "main")          # tree stays ours: the incident's shape
         run("commit", "-q", "--no-verify", "--no-edit")
         bad = git(repo, "rev-parse", "HEAD").strip()
+        spans = lambda local, remote: [x for span in push_spans(repo, [(local, remote)]) for x in lossy(repo, span)]  # noqa: E731
+        mine = spans(bad, f"{bad}~1") == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"]      # my own lossy merge: refused
+        run("update-ref", "refs/remotes/origin/main", bad)                               # ...now published on a remote branch
+        run("checkout", "-q", "-b", "other", f"{bad}~1"); write("c.py", "1\n"); run("add", "."); run("commit", "-q", "--no-verify", "-m", "c")
+        other = git(repo, "rev-parse", "HEAD").strip()
+        run("merge", "-q", "--no-verify", "--no-edit", bad)                              # a branch that merges it in
+        tip = git(repo, "rev-parse", "HEAD").strip()
+        theirs_old = spans(tip, other) == [] and spans(tip, "0" * 40) == []              # not this push's to redo
         return (lost_files(repo, good) == [] and lost_files(repo, bad) == ["a.py", "new.md"]
-                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"])
+                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"] and mine and theirs_old)
 
 
 def selftest() -> bool:
