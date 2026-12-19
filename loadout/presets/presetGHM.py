@@ -28,6 +28,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import json
@@ -238,6 +239,23 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     return said
 
 
+def this_shell_only(mine: dict, windows: bool | None = None) -> list[str]:
+    """settings.local.json is this machine's alone, so its shell rules need only this machine's shell. Off Windows
+    the PowerShell twin of every rule goes: no PowerShell runs there, and auto mode repeats every deny rule to the
+    session, so 119 rules were sent where 60 do the same (cloud /home/user, 2026-12-19). Committed settings.json
+    keeps both forms: the PC reads it too."""
+    windows = (os.name == "nt") if windows is None else windows
+    if windows:
+        return []
+    gone = 0
+    for part, items in mine.get("permissions", {}).items():
+        if isinstance(items, list):
+            kept = [item for item in items if not (isinstance(item, str) and item.startswith("PowerShell("))]
+            gone += len(items) - len(kept)
+            items[:] = kept
+    return [f"trimmed    {gone} PowerShell rules from settings.local.json (no PowerShell on this machine)"] if gone else []
+
+
 def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
     """Merge what the staged preset wants (its settings.json, then its settings.local.json) into `mine`, in place:
     hooks not run already (trimmed), permissions not there yet, env and other keys only where `mine` has none."""
@@ -337,6 +355,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             said += forget(mine, combined(before), combined(wanted), trimmed)
         merge_wanted(mine, wanted, trimmed)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
+        said += this_shell_only(mine)
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(wanted, indent=1) + "\n", encoding="utf-8")
         carried = [".claude/settings.local.json", RECORD]
@@ -386,6 +405,10 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
 
 
 def selftest() -> int:
+    shells = {"permissions": {"deny": ["Bash(rm -rf*)", "PowerShell(rm -rf*)", "Read(.env)"], "ask": ["PowerShell(git push*)"]}}
+    assert this_shell_only(dict(shells), windows=True) == [] and len(shells["permissions"]["deny"]) == 3, "Windows lost PowerShell rules"
+    told = this_shell_only(shells, windows=False)
+    assert shells["permissions"] == {"deny": ["Bash(rm -rf*)", "Read(.env)"], "ask": []} and told, "PowerShell rules not trimmed off Windows"
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"

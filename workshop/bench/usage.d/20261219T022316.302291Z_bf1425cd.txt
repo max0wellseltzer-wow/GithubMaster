@@ -1,0 +1,1 @@
+{"t": "2026-12-19T02:23:16", "repo": "/home/user/brain", "model": "haiku", "q": "startload", "part": "per-machine sections moved", "start_tokens": 11237, "cost_list_usd": 0.0012817, "tools": 7, "mcp_servers": 0, "skills": 68, "slash_commands": 94, "plugins": 17, "agents": 11}

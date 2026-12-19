@@ -491,6 +491,22 @@ def unhook_scripts(repo: Path, needle: str, matcher: str | None = None, script: 
     return removed
 
 
+def unpermit(repo: Path, kind: str, rules: list) -> int:
+    """Take rules out of permissions.<kind> in the repo's settings.json (a piece that stopped writing them).
+    Returns how many went; the file is not written when none did."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    have = settings.get("permissions", {}).get(kind, [])
+    kept = [rule for rule in have if rule not in rules]
+    if len(kept) == len(have):
+        return 0
+    settings["permissions"][kind] = kept
+    save(target, settings)
+    return len(have) - len(kept)
+
+
 def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
     when it is run on an older workspace; never for another piece's. Returns how many were removed.
