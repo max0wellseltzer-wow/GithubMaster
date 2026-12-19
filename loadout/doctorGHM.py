@@ -801,11 +801,30 @@ def selftest() -> int:
         only_twins = start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")
         pruned, dropped = prune(only_twins, hook_keys(json.loads((plain / ".claude" / "settings.json").read_text())))
         cases += [("a local file of twins only is left with no hooks key at all", "hooks" not in pruned and dropped == ["SessionStart fractal.py"])]
+        kept_settings = (plain / ".claude" / "settings.json").read_text(encoding="utf-8")
+        (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [   # 2026-12-18
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+        (plain / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py" --start x'}]}), encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py")), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is taken out too", untwin(plain) == ["SessionStart doctorGHM.py"]
+                   and twice(plain, through_board(plain, json.loads((plain / ".claude" / "settings.json").read_text())), home=Path(tmp)) == [])]
+        (plain / ".claude" / "switchboard.json").unlink()
+        (plain / ".claude" / "settings.json").write_text(kept_settings, encoding="utf-8")
         (repo / ".claude").mkdir(exist_ok=True)
         (repo / ".claude" / "settings.json").write_text((plain / ".claude" / "settings.json").read_text(), encoding="utf-8")
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        boarded = Path(tmp) / "boarded"                     # settings.json hands SessionStart to a switchboard slot
+        (boarded / ".claude").mkdir(parents=True)
+        (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+            "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+        (boarded / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [{"id": "SessionStart:fractal",
+            "event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py"', "mode": "on"}]}), encoding="utf-8")
+        (boarded / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is taken out of settings.local.json (2026-12-18: 7 ran twice)",
+                   untwin(boarded) == ["SessionStart fractal.py"])]
         cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
         (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
         cases += [("a hook that starts a program that is not there is broken, also behind an environment word",
