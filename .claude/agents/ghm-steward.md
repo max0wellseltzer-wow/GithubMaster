@@ -39,6 +39,9 @@ improve (one round; GHM gets better by itself)
    next round starts there.
 
 ## Rules
+- Everything generated gets used (Max, 2026-12-19). After any bench spend, `crownGHM.py orphans` must be clean:
+  each new row file is read by a panel or cited in a write-up, and a test fix that makes old rows incomparable
+  bumps the grader version and says so (crucible's DESIGN.md shows how).
 - Never edit config/checks.txt, config/twins-allowed.txt, CLAUDE.md, .claude/settings.json, .githooks/.
 - Edit in a worktree (`git worktree add .claude/worktrees/<name> -b <name>`), never GithubMaster's main folder.
 - Done means `python -B $GHM/workshop/bench/verifyGHM.py` prints VERIFY OK.

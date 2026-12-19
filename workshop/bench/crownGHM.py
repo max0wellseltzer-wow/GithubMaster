@@ -3,6 +3,7 @@
     python -B workshop/bench/crownGHM.py status [ARM ...]        every panel: runs, RIGHT, $ a run, for each arm
     python -B workshop/bench/crownGHM.py verdict ARM [--rivals A,B,...]   exit 0 only if ARM is CROWNED
     python -B workshop/bench/crownGHM.py missing ARM [--rivals ...]       the runs still to buy, as commands
+    python -B workshop/bench/crownGHM.py orphans                   row files no panel reads and no write-up cites
     python -B workshop/bench/crownGHM.py --selftest
 
 Why (Max, 2026-12-19): "build something so objectively awesome, combinations and testing/vetting wise, that you can
@@ -14,14 +15,17 @@ PANELS (each is one kind of work; a unit is one run, or one task of a benchmark)
   ghm:long-cloud   usage.txt, long-cloud-exam (sonnet): long, context-heavy sessions
   ghm:hard-cloud   usage.txt, hard-cloud-exam (haiku): harder edits
   ghm:recall       usage.txt, recall-exam (haiku): finding things in a repo
-  ghm:memory       workshop/research/*/rows-hard*.jsonl: the held-out three-session exam (memory across sessions),
+  ghm:memory       workshop/research/**/rows-hard*.jsonl: the held-out three-session exam (memory across sessions),
                    score = checks passed / checks
+  ghm:resume2      workshop/research/**/heldout/rows.jsonl: its two-session forerunner (8 checks)
+  ghm:crucible     workshop/research/*/crucible_rows.jsonl: generated, validated four-session exams (a fresh repo
+                   per seed, a correction between sessions, a memory probe), paired by seed; see its DESIGN.md
   ind:swe-verified workshop/research/*/swe*/rows.jsonl + reports/<arm>.json: SWE-bench Verified, official Docker grader
   ind:tbench       workshop/research/*/tbench_rows.jsonl: Terminal-Bench 2.0 via Harbor (its own tests)
 
 THE BAR (written before any verdict; change it only in a commit that says why):
   1. COVERAGE  ARM and every rival have >= MIN_UNITS units on every REQUIRED panel (all ghm:* with rows for bare, plus
-               ghm:memory always, and at least one ind:* panel). A panel nobody ran is reported MISSING, never skipped quietly.
+               ghm:memory and ghm:crucible always, and at least one ind:* panel). A panel nobody ran is reported MISSING, never skipped quietly.
   2. QUALITY   on every covered panel, against every rival: mean score no more than QUALITY_MARGIN points under
                (point estimate), and the bootstrap lower bound no more than WIDE_MARGIN points under.
   3. COST      pooled over the panels (geometric mean of per-panel cost ratios): cheaper than every rival, and the
@@ -55,6 +59,7 @@ USAGE_PANELS = {"ghm:headroom": ("headroom-exam.toml", "haiku"), "ghm:long-cloud
                 "ghm:hard-cloud": ("hard-cloud-exam.toml", "haiku"), "ghm:recall": ("recall-exam.toml", "haiku")}
 HOW = {"ghm": "python3 -B workshop/bench/benchGHM.py --exam . --questions <sheet of {panel}> --model {model} --arm {arm}",
        "ghm:memory": "the three-session exam: workshop/research/2026-12-18_keel/README or RESULTS (heldout/gen.py), arm {arm}",
+       "ghm:crucible": "python3 -B workshop/research/2026-12-19_crucible/crucible.py run 1 {arm} --seeds 1-6 --model haiku",
        "ind:swe-verified": "python3 -B workshop/research/2026-12-17_start-layers/swe/swe_arms.py run {arm}; then grade",
        "ind:tbench": "python3 -B workshop/research/2026-12-19_crown/tbench_arms.py run {arm}; then rows"}
 
@@ -74,18 +79,45 @@ def usage_units() -> list[tuple]:
     return out
 
 
+# Row files of the held-out multi-session exams, by panel. Recursive: until 2026-12-19 the glob was one folder deep
+# and missed start-layers/heldout/rows-hard.jsonl, so its runs were never judged (found by `orphans`).
+MEMORY_ROWS = {"ghm:memory": "**/rows-hard*.jsonl", "ghm:resume2": "**/heldout/rows.jsonl"}
+
+
 def memory_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
     out = []
-    for path in sorted(root.glob("*/rows-hard*.jsonl")):
-        for line in path.read_text(encoding="utf-8").splitlines():
-            try:
-                r = json.loads(line)
-                done, of = (int(x) for x in str(r["checks"]).split("/"))
-            except (ValueError, KeyError):
-                continue
-            if r.get("saw_key") or not r.get("cost"):
-                continue                       # a run that read the answer key grades nothing
-            out.append(("ghm:memory", r["arm"], f"round{r.get('round', '')}", done / of, float(r["cost"])))
+    for panel, pattern in MEMORY_ROWS.items():
+        for path in sorted(root.glob(pattern)):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                try:
+                    r = json.loads(line)
+                    done, of = (int(x) for x in str(r["checks"]).split("/"))
+                except (ValueError, KeyError):
+                    continue
+                if r.get("saw_key") or not r.get("cost"):
+                    continue                   # a run that read the answer key grades nothing
+                out.append((panel, r["arm"], f"round{r.get('round', '')}", done / of, float(r["cost"])))
+    return out
+
+
+def orphans(root: Path = REPO / "workshop" / "research") -> list[str]:
+    """Row files nothing uses (Max, 2026-12-19: "make sure everything we generate gets used"). A row file is used
+    when a panel here reads it, or when a write-up (.md) in its folder or the folder above names it. Anything
+    else is a bench spend that decides nothing: judge it, cite it, or say why not."""
+    read = {p.resolve() for pattern in [*MEMORY_ROWS.values(), "*/crucible_rows.jsonl", "*/swe*/rows.jsonl",
+                                        "*/tbench_rows.jsonl"] for p in root.glob(pattern)}
+    out = []
+    for path in sorted(root.glob("**/*.jsonl")):
+        if path.resolve() in read or "archived" in path.parts:
+            continue
+        # cited by name, or its folder cited (`measured/`, `runs/*.jsonl`) in a write-up up to two folders above
+        notes = [m for d in (path.parent, path.parent.parent, path.parent.parent.parent) for m in d.glob("*.md")]
+        names = (path.name, path.parent.name + "/")
+        readers = list(path.parent.glob("*.py"))            # or a script beside it reads it (odds.py, ...)
+        if not any(n in m.read_text(encoding="utf-8", errors="replace") for m in notes for n in names) and \
+                not any(path.stem in r.read_text(encoding="utf-8", errors="replace") and r.stem != path.stem
+                        for r in readers):
+            out.append(path.relative_to(REPO).as_posix())
     return out
 
 
@@ -120,8 +152,24 @@ def tbench_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
     return out
 
 
+def crucible_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
+    """crucible: generated, validated, four-session exams (workshop/research/2026-12-19_crucible). A unit is one run
+    on one seed; its score is checks passed / checks (code checks and the memory probe). Voided runs are left out."""
+    out = []
+    for path in sorted(root.glob("*/crucible_rows.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("saw_key") or not r.get("cost") or not r.get("of") or r.get("grader") != 2:
+                continue                       # grader 1 cut the probe to one line (pilot, 2026-12-19): not comparable
+            out.append(("ghm:crucible", r["arm"], f"{r['tier']}:{r['seed']}", r["passed"] / r["of"], float(r["cost"])))
+    return out
+
+
 def all_units() -> list[tuple]:
-    return usage_units() + memory_units() + swe_units() + tbench_units()
+    return usage_units() + memory_units() + crucible_units() + swe_units() + tbench_units()
 
 
 # ---- the math ------------------------------------------------------------------------------------------------
@@ -156,7 +204,8 @@ def verdict(arm: str, rivals: list[str], units: list[tuple], draws: int = DRAWS)
     rng = random.Random(SEED)
     panels = sorted({u[0] for u in units})
     by = {(p, x): [u for u in units if u[0] == p and u[1] == x] for p in panels for x in [arm, *rivals]}
-    required = [p for p in panels if p.startswith("ghm:") and (len(by[(p, "bare")]) >= MIN_UNITS or p == "ghm:memory")]
+    required = [p for p in panels if p.startswith("ghm:") and
+                (len(by[(p, "bare")]) >= MIN_UNITS or p in ("ghm:memory", "ghm:crucible"))]
     industry = [p for p in panels if p.startswith("ind:")]
     faults, missing, table = [], [], []
     for p in required + industry:
@@ -270,6 +319,10 @@ def main(argv: list[str]) -> int:
     if "--rivals" in argv:
         rivals = [r for r in argv[argv.index("--rivals") + 1].split(",") if r]
         argv = argv[:argv.index("--rivals")] + argv[argv.index("--rivals") + 2:]
+    if argv[0] == "orphans":
+        found = orphans()
+        print("\n".join(found) or "every row file is judged or cited")
+        return 1 if found else 0
     if argv[0] == "status":
         print("\n".join(status(argv[1:] or ["bare", *RIVALS[1:], "crown", "crown-map"], all_units())))
         return 0

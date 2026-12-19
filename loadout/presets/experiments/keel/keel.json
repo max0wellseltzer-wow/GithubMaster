@@ -36,5 +36,6 @@
   "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
   "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
  ],
- "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents."
+ "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents.",
+ "measured": "PROVEN 2026-12-19 by soupGHM.py proven keel: headroom-exam, haiku, 6 runs beside bare's 21, all RIGHT, cost 0.536x bare, RIGHT +28.6 points. Three-session exam (tally hard, haiku, 8 paired rounds) against bone-ledger: mean 8.75 v 8.12 of 9, $0.0229 v $0.0285 a task (workshop/research/2026-12-18_keel/RESULTS.md). Not yet on crownGHM's other panels: crownGHM.py missing keel."
 }
