@@ -254,6 +254,7 @@ A piece is `loadout/<path>/`, installed with `python loadout/<path>/install.py <
 | `kits/limit/subagents/subagents.lean` | subagents.lean: two helper types that start small, because a helper's start is mostly its tool list. |  |  |
 | `kits/limit/switchboard/switchboard.base` | switchboard.base: every hook of a workspace behind one dispatcher per event, each a slot with a switch. | not benched yet: run the full bench |  |
 | `kits/limit/timebox/timebox.minutes` | Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up. |  | reins |
+| `kits/limit/timebox/timebox.turns` | timebox.turns: Once a session passes N tool calls, says once: more turns do not make the answer more right; stop, name what blocks Done, re-brief or ask. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.allowmine` | tools.allowmine: derives a read-only permission allowlist (Bash prefixes, MCP read tools) from the Claude Code transcripts on this machine, ranked by how often each was asked. | not benched yet: run the full bench | meters |
 | `kits/limit/tools/tools.cloudcut` | Deny the four tools a cloud session loads that a coding job never calls: 8,473 characters of tool text at every start. | not benched yet: run the full bench |  |
 | `kits/limit/tools/tools.codemode` | tools.codemode: After N like tool calls in a row it says once: write one script. | not benched yet: run the full bench |  |

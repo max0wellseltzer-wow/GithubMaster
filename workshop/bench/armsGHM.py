@@ -27,6 +27,7 @@ import argparse
 import json
 import statistics
 import sys
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -80,7 +81,10 @@ def load(path=USAGE):
             r = json.loads(line)
         except ValueError:
             continue
-        if r.get("arm") and r.get("sheet") and r.get("cost_list_usd") is not None:
+        # a run the API killed (`stop: api_error`, 1,031 rows of the 2026-11-25 outage) is no verdict on the arm: read
+        # as WRONG it marked 87 long-cloud arms LOSES with no WRONG
+        # answer. nextGHM, powerGHM, creditGHM and lawGHM leave them out too.
+        if r.get("arm") and r.get("sheet") and r.get("cost_list_usd") is not None and r.get("stop") != "api_error":
             rows.append(r)
     return rows
 
@@ -367,6 +371,12 @@ def selftest():
     (_, lines), = table(rows)
     lead = next(d for d in lines if d["arm"] == "lead")
     assert abs(lead["mean"] - 1.2) < 1e-9 and lead["vs_bare"] > 0, lead  # its helpers' cost counts, so it is not cheap
+    with tempfile.TemporaryDirectory() as tmp:  # a run the API killed is no verdict on the arm (nextGHM's rule)
+        died = Path(tmp) / "usage.txt"
+        died.write_text("\n".join(json.dumps(r) for r in [
+            {"arm": "a", "sheet": "s", "cost_list_usd": 0.1, "verdict": "RIGHT"},
+            {"arm": "a", "sheet": "s", "cost_list_usd": 0.0, "verdict": "WRONG", "stop": "api_error"}]) + "\n", encoding="utf-8")
+        assert [r["verdict"] for r in load(died)] == ["RIGHT"], "an api_error run was loaded as a verdict"
 
     dig = [
         {"arm": "p", "sheet": "s1", "cost_list_usd": 0.2, "verdict": "RIGHT", "rereads": 2, "denials": 1,
