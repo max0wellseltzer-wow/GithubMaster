@@ -382,15 +382,31 @@ def exact(settings: dict) -> set:
 def twice(repo: Path, parsed: dict, home: Path | None = None) -> list[tuple]:
     """The hooks of the repo's settings.json that settings.local.json or the user's settings run again: the same
     script by another path. An identical command is run once (tested 2026-11-25, 22-mine.md), so it is not told."""
-    mine, out = hook_keys(parsed), []
+    mine, out = hook_keys(parsed) | already_run(repo), []
+    try:                                   # only two settings files' identical commands run once: a slot's or a
+        own = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))   # start-list line's runs again
+    except (OSError, ValueError):
+        own = {}
     for where, path in ((".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
                         ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
         try:
             other = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
         except ValueError:
             continue
-        out += [(*key, where) for key in sorted(mine & hook_keys(other, exact(parsed)))]
+        out += [(*key, where) for key in sorted(mine & hook_keys(other, exact(own)))]
     return out
+
+
+def already_run(repo: Path) -> set:
+    """hook_keys of every hook the repo runs without settings.local.json: settings.json's, the switchboard's slots
+    that are not off and the start list's lines (hookkit.hooks_in_force). settings.json alone names only the two
+    runners there: a cloud setup's --local apply wired 25 hooks a second time and untwin() took none out
+    (2026-12-18). The one copy of this set: twice(), untwin() and presetGHM's --local apply ask it."""
+    shared: dict = {}
+    for row in in_force(repo):
+        if row["source"] != "settings.local.json":
+            shared.setdefault(row["event"], []).append({"matcher": row["matcher"], "hooks": [{"command": row["command"]}]})
+    return hook_keys({"hooks": shared})
 
 
 def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
@@ -450,7 +466,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     # What settings.json runs is also what its switchboard and its start list run: a cloud setup wrote a preset's
     # hooks into settings.local.json beside the slots that already ran them, and each ran twice (2026-12-18).
-    pruned, dropped = prune(mine, hook_keys(with_start_list(Path(repo), through_board(Path(repo), theirs))))
+    pruned, dropped = prune(mine, already_run(Path(repo)))
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -874,6 +890,24 @@ def selftest() -> int:
         cases += [("an identical command in both files runs once, so is not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
         cases += [("two different scripts are not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        behind = Path(tmp) / "behind" / ".claude"        # settings.json names only the two runners (2026-12-18: 25 twins stayed)
+        behind.mkdir(parents=True)
+        run = lambda *lines: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": line}]} for line in lines]}}  # noqa: E731
+        (behind / "settings.json").write_text(json.dumps(run(
+            'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart',
+            'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook')), encoding="utf-8")
+        (behind / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/slot_twin.py"'},
+            {"event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/off_twin.py"', "mode": "off"}]}), encoding="utf-8")
+        (behind / "startpack.txt").write_text('first python -B "$CLAUDE_PROJECT_DIR/loadout/list_twin.py" --start\n', encoding="utf-8")
+        (behind / "settings.local.json").write_text(json.dumps(run(*(
+            f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}.py"' for name in ("slot_twin", "list_twin", "off_twin", "own")))), encoding="utf-8")
+        told = {key[2] for key in twice(behind.parent, json.loads((behind / "settings.json").read_text()), home=Path(tmp))}
+        gone_behind = untwin(behind.parent)
+        left = (behind / "settings.local.json").read_text(encoding="utf-8")
+        cases += [("a twin of a switchboard slot or a start-list line is told as twice", told == {"slot_twin.py", "list_twin.py"}),
+                  ("and a start takes those out, not a slot switched off or its own hook",
+                   len(gone_behind) == 2 and "slot_twin" not in left and "list_twin" not in left and "off_twin" in left and "own.py" in left)]
         cases += [("hooks left on: no fault says they are off", not any(f.startswith("off") for f in faults(plain)))]
         (plain / ".claude" / "settings.local.json").write_text('﻿{"disableAllHooks": true}\r\n', encoding="utf-8")
         cases += [("disableAllHooks in settings.local.json is a fault, so the doctor cannot say ALIVE",
@@ -956,9 +990,14 @@ def selftest() -> int:
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
                   ("a library another hook imports stays", library_stays)]
         (repo / ".claude" / "startpack.txt").write_text('# the start list\nfirst python -S -B "x/graph_map.py"\n', encoding="utf-8")
+        unrun = "graph_map.py" not in runners(repo)        # no hook runs cache_startpack.py --hook yet
+        local.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command":
+                         'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}]}}), encoding="utf-8")
         listed = "graph_map.py" in runners(repo) and "start list" not in startpack_commands(repo)
         (repo / ".claude" / "startpack.txt").unlink()
-        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed)]
+        local.unlink()
+        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed),
+                  ("a start list no hook runs wires nothing", unrun)]
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as twin_tmp:     # twins of a slot and of a list line
             twin = Path(twin_tmp)
             (twin / ".claude").mkdir()
