@@ -164,7 +164,7 @@ def crucible_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
                 continue
             if r.get("saw_key") or not r.get("cost") or not r.get("of") or r.get("grader") != 2:
                 continue                       # grader 1 cut the probe to one line (pilot, 2026-12-19): not comparable
-            out.append(("ghm:crucible", r["arm"], f"{r['tier']}:{r['seed']}", r["passed"] / r["of"], float(r["cost"])))
+            out.append(("ghm:crucible", r["arm"], f"{r.get('family', 'billing')}:{r['tier']}:{r['seed']}", r["passed"] / r["of"], float(r["cost"])))
     return out
 
 

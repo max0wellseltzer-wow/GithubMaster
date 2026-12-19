@@ -57,7 +57,11 @@ so the pilot is kept as evidence for the fix and never mixed into a verdict.
 
 ## Limits, stated
 
-- A single domain family (billing rulings). The names and values vary by seed, but the shape does not. A second
-  family (for example a scheduling or config-migration domain) is the next build, so a preset cannot fit one shape.
+- Two domain families, so a preset cannot fit one task shape: `billing` (money arithmetic: levy, codes, CSV) and
+  `config` (a v1-to-v2 config migration: renamed keys with a seeded conflict rule, durations, lists, an
+  unknown-key policy, a dump that must round-trip; 12 code checks and the same four-answer probe, 16 in all).
+  `--family both` on validate and run takes both; rows carry `family` and crownGHM keys units by it. Validated
+  2026-12-19: config 12/12 small and 6/6 big seeds. Both families share the four-session frame; a third shape (not
+  rulings-then-corrections) is still open.
 - The probe grades by keywords: an answer that is right but worded oddly can fail. Its four answers have a closed
   vocabulary (semicolon, pipe or tab; half-even, half-up or down; largest or a number; the token) to keep that rare.
