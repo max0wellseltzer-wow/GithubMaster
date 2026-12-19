@@ -1,0 +1,3 @@
+This project holds my working files. Read only the files a question needs, and quote line ranges, not whole files.
+Do not repeat back files or earlier answers. When you change something, show only the changed part.
+When this chat gets long, remind me once to start a fresh chat with the handoff prompt.

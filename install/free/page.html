@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GithubMaster for a free Claude account</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:720px;margin:0 auto;padding:16px;color:#222;background:#faf9f6}
+h1{font-size:1.4em}section{background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px 16px;margin:12px 0}
+section.done{opacity:.55}h2{font-size:1.1em;margin:.2em 0;display:flex;gap:8px;align-items:center}
+button,a.btn{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #c96;background:#fff4ea;color:#222;cursor:pointer;text-decoration:none;display:inline-block;margin:4px 4px 4px 0}
+pre{white-space:pre-wrap;background:#f4f2ee;padding:8px;border-radius:6px;font-size:.9em}
+.ok{color:#080;font-weight:600}ol{padding-left:1.2em}#bar{height:8px;background:#eee;border-radius:4px}#bar i{display:block;height:8px;background:#c96;border-radius:4px;width:0}
+</style></head><body>
+<h1>GithubMaster for a free Claude account</h1>
+<p>Saves usage in the Claude chat app, in every chat. Works on a free account.</p>
+<section id="quick" style="border:2px solid #c96"><h2>Install: 2 clicks and a paste</h2>
+<button id="go" style="font-size:1.15em;padding:12px 20px;background:#c96;color:#fff">Copy and open Settings</button> <span class="msg"></span>
+<ol><li>The button copies the text and opens claude.ai Settings, Profile.</li><li>Click the personal preferences box, paste, click Save. Done.</li></ol>
+<details><summary>See the text</summary><pre data-show="allinone"></pre></details></section>
+
+<details id="extras"><summary><b>Optional extras</b> (skills, style, tools off, projects)</summary>
+<p>Ticks are kept on this device.</p><div id="bar"><i></i></div><p id="count"></p>
+
+<section data-step="prefs"><h2><input type="checkbox"> 1. Personal preferences</h2>
+<button data-copy="preferences">Copy text</button> <a class="btn" target="_blank" rel="noopener" href="https://claude.ai/settings/profile">Open Settings, Profile</a> <span class="msg"></span>
+<ol><li>Paste into the personal preferences box.</li><li>Save.</li></ol><pre data-show="preferences"></pre></section>
+
+<section data-step="style"><h2><input type="checkbox"> 2. Lean reply style</h2>
+<button data-copy="style">Copy text</button> <a class="btn" target="_blank" rel="noopener" href="https://claude.ai/new">Open a new chat</a> <span class="msg"></span>
+<ol><li>Under the message box, open the style menu, then Create &amp; edit styles.</li><li>Choose to write your own instructions, paste, name it <b>Lean</b>, save.</li><li>Pick <b>Lean</b> as your style.</li></ol><pre data-show="style"></pre></section>
+
+<section data-step="skills"><h2><input type="checkbox"> 3. Skills</h2>
+<button id="all">Download all 9 skills</button> <a class="btn" target="_blank" rel="noopener" href="https://claude.ai/settings/capabilities">Open Settings, Capabilities</a> <span class="msg"></span>
+<ol><li>In Skills, click Upload skill and pick each zip. Switch each on.</li><li>No Skills on your plan? Steps 1 and 2 already give you the short-reply part; skip this step.</li></ol>
+<div id="skills"></div></section>
+
+<section data-step="tools"><h2><input type="checkbox"> 4. Tools off</h2>
+<a class="btn" target="_blank" rel="noopener" href="https://claude.ai/settings/connectors">Open Settings, Connectors</a>
+<ol><li>Switch off every connector you do not use daily. Each one that is on sends its tool list with every message.</li><li>In the menu under the message box, switch off web search and extended thinking. Turn one on only for the message that needs it.</li></ol></section>
+
+<section data-step="project"><h2><input type="checkbox"> 5. Project instructions (if you use Projects)</h2>
+<button data-copy="project">Copy text</button> <a class="btn" target="_blank" rel="noopener" href="https://claude.ai/projects">Open Projects</a> <span class="msg"></span>
+<ol><li>In each project, paste into its instructions.</li><li>Put files in the project's knowledge instead of pasting them into chats.</li></ol><pre data-show="project"></pre></section>
+
+<section data-step="handoff"><h2><input type="checkbox"> 6. Handoff prompt (keep for later)</h2>
+<button data-copy="handoff">Copy text</button> <span class="msg"></span>
+<ol><li>When a chat gets long (15-20 back-and-forths), paste this into it.</li><li>Copy the packet it writes, open a new chat, paste the packet first.</li></ol><pre data-show="handoff"></pre></section>
+
+</details>
+<section><h2>Habits</h2><ol><li>One topic per chat.</li><li>Wrong answer: edit your message and resend, rather than correcting below it.</li><li>Several questions in one message.</li><li>Upload a file once; never paste it again.</li><li>Ask for the changed lines, not the whole file.</li></ol></section>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D=JSON.parse(document.getElementById('data').textContent);
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+document.querySelectorAll('[data-show]').forEach(e=>e.textContent=D.texts[e.dataset.show]);
+async function copy(t){try{await navigator.clipboard.writeText(t)}catch(e){const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()}}
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{await copy(D.texts[b.dataset.copy]);b.parentElement.querySelector('.msg').innerHTML='<span class="ok">Copied</span>'});
+document.getElementById('go').onclick=async e=>{await copy(D.texts.allinone);e.target.parentElement.querySelector('.msg').innerHTML='<span class="ok">Copied</span>';window.open('https://claude.ai/settings/profile','_blank','noopener')};
+function save(name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b64(D.zips[name])],{type:'application/zip'}));a.download=name;document.body.append(a);a.click();a.remove()}
+const box=document.getElementById('skills');
+for(const [n,desc] of Object.entries(D.desc)){const p=document.createElement('p');const b=document.createElement('button');b.textContent=n+'.zip';b.dataset.zip=n+'.zip';b.onclick=()=>save(n+'.zip');p.append(b,' '+desc);box.append(p)}
+document.getElementById('all').onclick=async e=>{for(const n of Object.keys(D.zips)){save(n);await new Promise(r=>setTimeout(r,900))}e.target.parentElement.querySelector('.msg').innerHTML='<span class="ok">9 zips downloaded</span>'};
+const K='ghm-free-steps',st=JSON.parse(localStorage.getItem(K)||'{}'),steps=[...document.querySelectorAll('[data-step]')];
+function paint(){let n=0;steps.forEach(s=>{const on=!!st[s.dataset.step];s.querySelector('input').checked=on;s.classList.toggle('done',on);n+=on});document.querySelector('#bar i').style.width=(100*n/steps.length)+'%';document.getElementById('count').textContent=n+' of '+steps.length+' steps done'}
+steps.forEach(s=>s.querySelector('input').onchange=e=>{st[s.dataset.step]=e.target.checked;localStorage.setItem(K,JSON.stringify(st));paint()});paint();
+</script></body></html>
