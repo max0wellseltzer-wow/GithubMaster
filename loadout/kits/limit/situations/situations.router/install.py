@@ -86,4 +86,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    print("situations.router installed in", install(Path(sys.argv[1])))
+    print("situations.router installed in", install(settings_merge.repo_arg(sys.argv[1:], __doc__)))
