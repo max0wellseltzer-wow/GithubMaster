@@ -189,7 +189,8 @@ def selftest() -> int:
     child = subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(30)"])
     done = subprocess.Popen([sys.executable, "-S", "-c", ""])
     done.wait()
-    name = Path(sys.executable).name
+    # the child's name as this system's table shows it: macOS's framework Python runs as `Python`, never `python3.12`
+    name = proc_table().get(child.pid, (0, Path(sys.executable).name, ""))[1]
     name = name[:-4] if name.lower().endswith(".exe") else name
     try:
         bad += ["a kill of live work was allowed"] * (str(child.pid) not in judge(f"kill {child.pid}", os.getpid()))
