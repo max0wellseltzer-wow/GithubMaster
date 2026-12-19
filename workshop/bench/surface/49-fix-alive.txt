@@ -1,0 +1,4 @@
+# command: ghm fix {ws}
+{ws}: alive
+NOTHING TO FIX
+[exit 0]

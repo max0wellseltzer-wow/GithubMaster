@@ -1,5 +1,5 @@
 # command: ghm clinic --help
-usage: ghm clinic [-h] [--only ONLY] [--all] [folder]
+usage: ghm clinic [-h] [--only ONLY] [--all] [--names] [folder]
 
 positional arguments:
   folder
@@ -8,4 +8,5 @@ options:
   -h, --help   show this help message and exit
   --only ONLY
   --all        also what a clear clinician printed
+  --names      each clinician's plain name and what it checks; runs none
 [exit 0]

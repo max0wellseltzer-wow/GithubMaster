@@ -56,6 +56,7 @@ in the git folder; that is their memory, not a change to the workspace.)
 from __future__ import annotations
 
 import argparse
+import ast
 import difflib
 import json
 import re
@@ -84,6 +85,13 @@ CHAIN_WORDS = ("list", "run", "show", "save", "delete", "on", "off")            
 WORKSHOP = ("bench", "lab", "flow")             # the console's short names for `ghm run bench|lab|flow`
 CLINICIANS = ("acupuncturist", "pharmacist", "optometrist", "physiotherapist", "allergist", "coroner", "somnologist",
               "pulmonologist", "audiologist", "gastroenterologist", "orthopedist", "neurologist", "hospitalist")
+# A clinician's plain name: what it checks, for whoever does not know the ward (gastroenterologist = reads never used).
+# `ghm clinic --only` takes either name, and `ghm clinic --names` lists them.
+PLAIN = {"blocked": "acupuncturist", "deps": "pharmacist", "hard-reads": "optometrist", "hook-speed": "physiotherapist",
+         "repeat-errors": "allergist", "last-session": "coroner", "stale-branches": "somnologist", "context-fill": "pulmonologist",
+         "hooks-heard": "audiologist", "unused-reads": "gastroenterologist", "waste-map": "orthopedist",
+         "compaction": "neurologist", "handoffs": "hospitalist"}
+OF = {name: plain for plain, name in PLAIN.items()}
 LOOSE = {"merge": "mergeGHM.py", "score": "scoreGHM.py", "skills": "skillsGHM.py", "mirror": "mirrorGHM.py",
          "bless": "blessGHM.py", "rename": "renameGHM.py", "pushcheck": "pushcheckGHM.py", "cloud": "cloudGHM.py"}
 
@@ -388,11 +396,13 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
     runner = runner or (lambda name: subprocess.run(
         [sys.executable, "-B", str(LOADOUT / f"{name}GHM.py"), str(folder)], capture_output=True, text=True,
         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=STEP_TIMEOUT))
+    only = [PLAIN.get(name, name) for name in only]
     unknown = [name for name in only if name not in CLINICIANS]
     if not Path(folder).is_dir():
         raise SystemExit(f"REFUSED: the folder {folder} is not there")
     if unknown:
-        raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: {', '.join(CLINICIANS)}")
+        raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: "
+                         + ", ".join(f"{plain} ({name})" for plain, name in PLAIN.items()))
     worst = 0
     width = max(map(len, CLINICIANS)) + 2   # the longest name (gastroenterologist) still gets a gap
     for name in only or CLINICIANS:
@@ -401,7 +411,7 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
         failed = done.returncode not in (0, 1) or broke(text)
         said = "broke" if failed else "findings" if done.returncode else "clear"
         worst = max(worst, 2 if failed else done.returncode)
-        print(f"{name:<{width}}{said}")
+        print(f"{name:<{width}}{said:<10}({OF[name]})")
         if text and (said != "clear" or show_all):
             print("".join(f"    {line}\n" for line in text.splitlines()), end="")
     print("CLINIC " + ("CLEAR" if not worst else "FOUND SOMETHING" if worst == 1 else "A CLINICIAN BROKE"))
@@ -668,7 +678,15 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
         ap.add_argument("folder", nargs="?", default=".")
         ap.add_argument("--only", default="")
         ap.add_argument("--all", action="store_true", help="also what a clear clinician printed")
+        ap.add_argument("--names", action="store_true", help="each clinician's plain name and what it checks; runs none")
         given = ap.parse_args(rest)
+        if given.names:
+            width = max(map(len, PLAIN)) + 2
+            for plain, name in PLAIN.items():
+                told = " ".join((ast.get_docstring(ast.parse((LOADOUT / f"{name}GHM.py").read_text(encoding="utf-8"))) or "").split())
+                first = re.split(r"(?<=[.?:]) ", told.split('GithubMaster). ', 1)[-1])[0].rstrip(".:")
+                print(f"{plain:<{width}}{name:<20}{first}")
+            return 0
         if not given.folder.strip():
             raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
         return clinic(Path(given.folder).resolve(), [name for name in given.only.split(",") if name], given.all)
@@ -818,8 +836,14 @@ def selftest() -> int:
         with contextlib.redirect_stdout(out):
             clinic(ws, list(CLINICIANS), False, lambda name: argparse.Namespace(returncode=0, stdout="", stderr=""))
         heads = [line for line in out.getvalue().splitlines() if not line.startswith("CLINIC")]
-        if [line.split() for line in heads] != [[name, "clear"] for name in CLINICIANS]:
+        if [line.split() for line in heads] != [[name, "clear", f"({OF[name]})"] for name in CLINICIANS]:
             problems.append(f"a clinician's name ran into its verdict (no gap): {heads}")
+        if sorted(PLAIN.values()) != sorted(CLINICIANS):
+            problems.append("a clinician has no plain name, or a plain name has no clinician (PLAIN)")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            clinic(ws, ["unused-reads", "coroner"], False, lambda name: argparse.Namespace(returncode=0, stdout="", stderr=""))
+        if [line.split()[0] for line in out.getvalue().splitlines()[:2]] != ["gastroenterologist", "coroner"]:
+            problems.append(f"the clinic did not take a clinician by its plain name: {out.getvalue()!r}")
         if not refused(lambda: clinic(ws, ["dentist"], False, answer)):
             problems.append("the clinic took a clinician that does not exist")
         set_trigger(data, "mine", ws, True)
