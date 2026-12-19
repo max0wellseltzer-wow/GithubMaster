@@ -117,6 +117,15 @@ DEFAULT = [
     {"say": ["status", "what changed"], "run": ["git", "status", "--short"], "why": "working tree changes"},
     {"say": ["recent commits"], "run": ["git", "log", "--oneline", "-10"], "why": "the last ten commits"},
     {"say": ["which branch"], "run": ["git", "branch", "--show-current"], "why": "the current branch"},
+    {"say": ["branches", "list branches"], "run": ["git", "branch", "-vv"], "why": "local branches, their upstreams and tips"},
+    {"say": ["diff", "what did i change"], "run": ["git", "diff", "--stat"], "why": "unstaged changes, by file"},
+    {"say": ["staged", "what's staged", "what is staged"], "run": ["git", "diff", "--stat", "--cached"],
+     "why": "staged changes, by file"},
+    {"say": ["last commit"], "run": ["git", "log", "-1", "--stat"], "why": "the newest commit and its files"},
+    {"say": ["unpushed", "what's unpushed", "what is unpushed"], "run": ["git", "log", "--oneline", "@{u}..HEAD"],
+     "why": "commits the upstream lacks (git says so when there is no upstream)"},
+    {"say": ["history", "commit graph"], "run": ["git", "log", "--oneline", "--graph", "--decorate", "-20"],
+     "why": "the last twenty commits as a graph"},
 ]
 FOOTER = '[lace reflex: answered by code, 0 model tokens. Start with "claude:" to send it to the model.]'
 TIMEOUT, CUT = 20, 4000
@@ -689,7 +698,7 @@ def selftest() -> int:
     finally:
         for folder in _MADE:
             shutil.rmtree(folder, ignore_errors=True)
-    bad += ["refusal line not on stderr"] * ("row 3 ('wipe') refused: rm: not on the read-only allowlist" not in err.getvalue())
+    bad += ["refusal line not on stderr"] * (f"row {len(DEFAULT)} ('wipe') refused: rm: not on the read-only allowlist" not in err.getvalue())
     return kit.report("route.reflex", bad)
 
 
@@ -741,8 +750,14 @@ def checks() -> list:
     (top / TABLE).write_text(json.dumps(table), encoding="utf-8")
 
     good, refused = load_table(top)
-    bad += [f"loaded {[r['say'][0] for r in good]}"] * ([r["say"][0] for r in good] !=
-                                                         ["status", "recent commits", "which branch", "big", "slow", "claude: ping", "ranged", "status;", "badrev"])
+    bad += [f"loaded {[r['say'][0] for r in good]}"] * ([r["say"][0] for r in good] != [r["say"][0] for r in DEFAULT] +
+                                                         ["big", "slow", "claude: ping", "ranged", "status;", "badrev"])
+    every = [squash(x) for r in DEFAULT for x in r["say"]]       # every default phrase is on the allowlist and is its own
+    bad += [f"default row {r['say'][0]!r} refused: {allowed(top, r['run'])}" for r in DEFAULT if allowed(top, r["run"])]
+    bad += [f"default phrase {x!r} is said twice" for x in sorted(set(every)) if every.count(x) > 1]
+    for r in DEFAULT[3:]:                            # the rows past the first three fire and echo their command
+        got = say(reply(ev(r["say"][-1])))
+        bad += [f"default {r['say'][-1]!r} did not answer"] * (not got.startswith(f"$ {' '.join(r['run'])}\n") or FOOTER not in got)
     bad += [f"refused {len(refused)} rows, wanted 12"] * (len(refused) != 12)
     bad += ["a refusal is not one line"] * any("\n" in x or not x.startswith("route.reflex:") for x in refused)
 
@@ -799,7 +814,7 @@ def checks() -> list:
 
     # ledger: one line per fire, bytes are what was shown
     lines = [json.loads(x) for x in (kit.home(top) / LEDGER).read_text(encoding="utf-8").splitlines()]
-    bad += [f"ledger has {len(lines)} lines"] * (len(lines) != 11)
+    bad += [f"ledger has {len(lines)} lines"] * (len(lines) != 11 + len(DEFAULT) - 3)    # 11 from the cases above, one per default row past the first three
     bad += ["ledger line malformed"] * any(set(x) != {"at", "reflex", "bytes"} or x["bytes"] <= 0 for x in lines)
     shown = say(reply(ev("which branch")))
     last = json.loads((kit.home(top) / LEDGER).read_text(encoding="utf-8").splitlines()[-1])
@@ -1485,7 +1500,16 @@ def checks() -> list:
     bad += [f"the default table is not the documented one: {DEFAULT}"] * (DEFAULT != [
         {"say": ["status", "what changed"], "run": ["git", "status", "--short"], "why": "working tree changes"},
         {"say": ["recent commits"], "run": ["git", "log", "--oneline", "-10"], "why": "the last ten commits"},
-        {"say": ["which branch"], "run": ["git", "branch", "--show-current"], "why": "the current branch"}])
+        {"say": ["which branch"], "run": ["git", "branch", "--show-current"], "why": "the current branch"},
+        {"say": ["branches", "list branches"], "run": ["git", "branch", "-vv"], "why": "local branches, their upstreams and tips"},
+        {"say": ["diff", "what did i change"], "run": ["git", "diff", "--stat"], "why": "unstaged changes, by file"},
+        {"say": ["staged", "what's staged", "what is staged"], "run": ["git", "diff", "--stat", "--cached"],
+         "why": "staged changes, by file"},
+        {"say": ["last commit"], "run": ["git", "log", "-1", "--stat"], "why": "the newest commit and its files"},
+        {"say": ["unpushed", "what's unpushed", "what is unpushed"], "run": ["git", "log", "--oneline", "@{u}..HEAD"],
+         "why": "commits the upstream lacks (git says so when there is no upstream)"},
+        {"say": ["history", "commit graph"], "run": ["git", "log", "--oneline", "--graph", "--decorate", "-20"],
+         "why": "the last twenty commits as a graph"}])
     for run, fine in ((["git", "log", "--oneline"] + ["HEAD"] * 17, True), (["git", "log", "--oneline"] + ["HEAD"] * 18, False),   # 20 words
                       (["git", "log", "a" * 392], True), (["git", "log", "a" * 393], False)):                                    # 400 characters
         bad += [f"a run of {len(run)} words, {len(' '.join(run))} characters was {'refused' if fine else 'allowed'}"] * ((allowed(odd, run) == "") != fine)
