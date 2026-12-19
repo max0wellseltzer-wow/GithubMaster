@@ -38,6 +38,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 DATE = re.compile(r"20\d\d-\d\d-\d\d")
 
 
@@ -164,8 +166,8 @@ def lin_stale_lines(last: dict, notes: list, today: date, days: int) -> list:
 def lin_load(repo: Path) -> tuple:
     rows = []
     path = repo / "workshop" / "bench" / "usage.txt"
-    if path.is_file():
-        rows = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    if rowsGHM.exists(path):            # usage.d/: one file per row
+        rows = [json.loads(x) for x in rowsGHM.lines(path) if x.strip()]
     return rows
 
 

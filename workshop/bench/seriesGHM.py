@@ -34,6 +34,8 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 EXAMS = HERE / "exams.txt"
@@ -74,7 +76,7 @@ def count(exams: Path, sheet: str, arms: list[str], since: str) -> dict[str, int
     """Finished runs per arm: exams.txt lines after `since` that name the sheet's file and end `| arm <arm>`."""
     name, have = Path(sheet).name, {a: 0 for a in arms}
     try:
-        lines = exams.read_text(encoding="utf-8").splitlines()
+        lines = rowsGHM.lines(exams)
     except OSError:
         return have
     for line in lines:
@@ -109,7 +111,7 @@ def series_runs(usage: Path, sheet: str, arms: list[str], since: str) -> list[li
     rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm."""
     name, runs, prev = Path(sheet).name, [], None
     try:
-        lines = usage.read_text(encoding="utf-8").splitlines()
+        lines = rowsGHM.lines(usage)
     except OSError:
         return []
     for line in lines:
@@ -323,7 +325,7 @@ def run_checks(run: list) -> str:
 def costs(exams: Path, sheet: str, arm: str, since: str) -> list:
     name, out = Path(sheet).name, []
     try:
-        lines = exams.read_text(encoding="utf-8").splitlines()
+        lines = rowsGHM.lines(exams)
     except OSError:
         return out
     for line in lines:
@@ -406,7 +408,7 @@ def main() -> int:
     # the records of the checkout examined, not of the folder this file sits in: run from a worktree, --wait read the
     # worktree's own exams.txt and never saw the main checkout's runs finish (2026-12-04)
     bench = Path(a.repo).resolve() / "workshop" / "bench"
-    exams, usage = (bench / "exams.txt", bench / "usage.txt") if (bench / "exams.txt").is_file() else (EXAMS, USAGE)
+    exams, usage = (bench / "exams.txt", bench / "usage.txt") if rowsGHM.exists(bench / "exams.txt") else (EXAMS, USAGE)
     counts = lambda: count(exams, a.sheet, a.arm, a.since)
     if a.start:
         refused = dead_refusal(a.sheet, a.anyway, usage)

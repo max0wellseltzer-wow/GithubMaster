@@ -612,12 +612,23 @@ LIVE = {"look": record, "roles": templates, "homes": homes}       # what the gua
 
 
 def wired(folder: Path) -> bool:
-    """Whether a folder's settings run this very file before every Bash and every PowerShell call."""
+    """Whether a folder's settings run this very file before every Bash and every PowerShell call: named there, or
+    named by a switchboard slot that is not off while the settings run the switchboard before both tools (2026-12-18:
+    GithubMaster's own hooks are slots, the settings alone were read, and every helper start was refused)."""
+    both = lambda group: all(re.fullmatch(group.get("matcher") or ".*", tool) for tool in ("Bash", "PowerShell"))  # noqa: E731
     try:
-        groups = json.loads((folder / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"]
+        groups = list(json.loads((folder / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"])
         mine = HERE.read_bytes().replace(b"\r\n", b"\n")
+        if any(both(g) and re.search(r"switchboard\.py\W+run\s+PreToolUse\b", str(h.get("command", "")))
+               for g in groups for h in g.get("hooks", [])):
+            try:
+                slots = json.loads((folder / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))["slots"]
+                groups += [{"matcher": s.get("matcher"), "hooks": [{"type": "command", "command": s.get("command", "")}]}
+                           for s in slots if s.get("event") == "PreToolUse" and s.get("mode", "on") != "off"]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
         for group in groups:
-            if not all(re.fullmatch(group.get("matcher") or ".*", tool) for tool in ("Bash", "PowerShell")):
+            if not both(group):
                 continue
             for hook in group.get("hooks", []):
                 command = str(hook.get("command", "")).replace("$CLAUDE_PROJECT_DIR", folder.as_posix())
@@ -860,6 +871,23 @@ def selftest() -> int:
             problems.append("run claude while git cannot list the checkouts: was let through")
         if judge(usual, "Bash", "t5", str(home), live)[1]:
             problems.append("run claude at the workspace's own root: refused")
+        native = (home / ".claude" / "settings.json").read_text(encoding="utf-8")       # the guard as a switchboard slot
+        board = lambda matcher: (home / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{  # noqa: E731
+            "matcher": matcher, "hooks": [{"type": "command", "command": "python switchboard.py run PreToolUse"}]}]}}), encoding="utf-8")
+        slot = lambda mode: (home / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [{  # noqa: E731
+            "event": "PreToolUse", "matcher": "Bash|PowerShell", "mode": mode,
+            "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/herdr_guard.py"'}]}), encoding="utf-8")
+        board("Bash|Edit|PowerShell"), slot("on")
+        if not wired(home):
+            problems.append("the guard run by a switchboard slot: called not wired")
+        slot("off")
+        if wired(home):
+            problems.append("the guard in a slot that is off: called wired")
+        board("Edit"), slot("on")
+        if wired(home):
+            problems.append("the guard in a slot of a switchboard the settings do not run before Bash: called wired")
+        (home / ".claude" / "switchboard.json").unlink()
+        (home / ".claude" / "settings.json").write_text(native, encoding="utf-8")
         kept, ROOT = ROOT, home
         try:
             for raw in (b"", b"not json {", b"{}", b"[1, 2]", b"\xff\xfe\x81", b'{"tool_name": "Bash"}',

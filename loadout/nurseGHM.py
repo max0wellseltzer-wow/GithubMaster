@@ -161,7 +161,7 @@ def dead_share_days(bench: Path) -> list:
     import importlib
     sys.path.insert(0, str(bench))
     items, arms = importlib.import_module("itemsGHM"), importlib.import_module("armsGHM")
-    rows = arms.load(bench / "usage.txt") if (bench / "usage.txt").is_file() else []
+    rows = arms.load(bench / "usage.txt")     # armsGHM reads usage.d/ through rowsGHM; no rows: []
     out = []
     for day in sorted({str(r.get("t") or "")[:10] for r in rows if str(r.get("t") or "")[:4].isdigit()}):
         upto = [r for r in rows if str(r.get("t") or "")[:10] <= day]
