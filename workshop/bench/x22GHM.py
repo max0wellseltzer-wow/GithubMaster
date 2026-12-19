@@ -26,6 +26,8 @@ import statistics
 import sys
 import types
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -34,7 +36,7 @@ BASE = "lean-long"
 
 
 def usage_file_rows(path: Path = USAGE) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [json.loads(line) for line in rowsGHM.lines(path) if line.strip()]
 
 
 def runs_of(rows: list[dict]) -> list[list[dict]]:

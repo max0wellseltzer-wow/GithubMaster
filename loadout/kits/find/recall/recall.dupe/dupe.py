@@ -170,7 +170,8 @@ def dupe_links(root: Path, top: str = "") -> dict:
                 if hit not in seen:
                     seen.add(hit)
                     todo.append(hit)
-    orphans = [n.relative_to(root).as_posix() for n in notes if n not in seen and start.parent in (n.parent, *n.parents)]
+    # sorted as text: Windows orders paths without case, so MEMORY.md came after c.md there
+    orphans = sorted(n.relative_to(root).as_posix() for n in notes if n not in seen and start.parent in (n.parent, *n.parents))
     return {"orphans": orphans, "dead": dead, "noroot": False}
 
 

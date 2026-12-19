@@ -23,6 +23,10 @@ import re
 import sys
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: a neighbour once installed
+import hookkit as kit  # noqa: E402
+
 GHM = next((p.parent for p in Path(__file__).resolve().parents if p.name == "loadout"), None)
 SCRIPT = re.compile(r"([\w.-]+\.(?:py|sh|ps1|exe))")
 
@@ -38,13 +42,12 @@ def read(path: Path) -> dict:
 def items(repo: Path) -> list[tuple[str, str]]:
     """(kind, name) of every hook script, MCP server and statusline the workspace sets."""
     out = []
+    for row in kit.hooks_in_force(repo):       # switchboard slots and startpack lines too, not the line that runs them
+        if not row["runner"]:
+            found = SCRIPT.findall(row["command"])
+            out.append(("hook", f"{row['event']}:{found[-1] if found else row['command'][:40]}"))
     for name in ("settings.json", "settings.local.json"):
         settings = read(repo / ".claude" / name)
-        for event, groups in (settings.get("hooks") or {}).items():
-            for group in groups if isinstance(groups, list) else []:
-                for hook in group.get("hooks", []) if isinstance(group, dict) else []:
-                    found = SCRIPT.findall(str(hook.get("command", "")))
-                    out.append(("hook", f"{event}:{found[-1] if found else str(hook.get('command', ''))[:40]}"))
         if isinstance(settings.get("statusLine"), dict):
             found = SCRIPT.findall(str(settings["statusLine"].get("command", "")))
             out.append(("statusline", found[-1] if found else "statusLine"))
