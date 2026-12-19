@@ -19,7 +19,7 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 ## The parts
 
-1. **Door: `ghm` skill (5.9 KB), on in every chat via one memory line (`ghm setup` saves it).** Usage and
+1. **Door: `ghm` skill (6.1 KB), on in every chat via one memory line (`ghm setup` saves it).** Usage and
    memory rules only: note taste, canon and pieces made as they come up; count the user's messages and add the
    handoff packet at 8, 16, 24 or after about 30,000 characters of pastes; never reprint; never echo uploads;
    short by default. Quality rules were dropped: current Sonnet matched them in every test.
@@ -55,7 +55,7 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
   state (rooms, door KB, version, headline saving) match the plugin; one eval folder; the zip build is repeatable.
 - `evals/`: 20 `claude plugin eval` cases, incl. creative handoff, taste capture, canon and the size trigger.
 - `bench_count.py`: a 9-message headless chat; the packet must come at reply 8 only, with every planted fact.
-- `bench_design.py`: real designs over three fresh chats, plugin vs none, checked by code and rendered (last: 16/16 vs 14/16).
+- `bench_design.py`: real designs over three fresh chats, plugin vs none, checked by code and rendered (3 runs: 24/24 vs 22/24).
 - Routing bench: one realistic request per skill or room; counts how often the right playbook opens.
 - Hard quality bench: 20 tasks with exact answers checked by code (sums, loans, dates, counting, a needle in a
   2,500-line log, subtle bugs, false premises, strict formats), bare Sonnet vs ghm.

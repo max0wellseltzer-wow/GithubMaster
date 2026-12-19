@@ -149,7 +149,8 @@ def check(text: str, palette: list[str], fonts: list[str], size: tuple[float, fl
             if f.lower() not in allowed_f:
                 bad.append(f"FONT  '{f}' is not in the canon's type ({', '.join(fonts)})")
         used = {f.lower() for f in fonts_in(text)}
-        if not used:
+        outlined = "<svg" in text.lower() and "<text" not in text.lower()  # type turned to paths for print
+        if not used and not outlined:
             bad.append("FONT  no font-family set: the canon's fonts are not used")
     if size:
         got = canvas(text)
@@ -192,6 +193,8 @@ def selftest() -> int:
     f += ["rgb() not read"] * ("#b6ff3b" not in colours_in("color: rgb(182, 255, 59)"))
     f += ["font shorthand not read"] * (fonts_in('<text style="font: 700 48px &quot;Bebas Neue&quot;, sans-serif">') != {"Bebas Neue"})
     f += ["entity in font list"] * (fonts_in('style="font-family: &quot;Bebas Neue&quot;, Impact"') != {"Bebas Neue"})
+    f += ["outlined type flagged"] * bool(check('<svg><path d="M0 0h9v9z" fill="#111111"/></svg>', [], ["Inter"], None))
+    f += ["missing font not flagged"] * (not check('<svg><text>x</text></svg>', [], ["Inter"], None))
     f += ["fallback font flagged"] * bool(check('<text font-family="\'Bebas Neue\', Impact, sans-serif">x</text>', [], ["Bebas Neue"], None))
     f += ["css font-size before } missed"] * (font_sizes("<style>.t{font-size:9px}</style>") != [9.0])
     f += ["href read as a colour"] * bool(colours_in('<a href="#bad"><use xlink:href="#abc"/><rect fill="url(#fade)"/></a>'))
