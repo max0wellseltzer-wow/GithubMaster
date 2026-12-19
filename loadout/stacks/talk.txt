@@ -1,9 +1,9 @@
-# A lean workspace for long talks (many questions in one session): lean, plus GithubMaster's caveman plugin (apps/caveman-plugin) on in the repo.
-# Ticket 22-E2 (measured with the third-party caveman@caveman): 13% cheaper over 8 replies; ties on build work; 28% more on a one-question session.
-# The plugin's own prompt hook gives the steps line that caveman.steps gave, so caveman.steps is not stacked here.
-# The hook-only caveman pieces (kits/shrink/caveman/caveman.core, .gate, .sub, .later) stay stackable: each TIED.
+# A lean workspace for long talks (many questions in one session): lean, plus caveman.core --style tight (about 140 words of reply rules, once at session start).
+# Measured 2026-12-18 on spark-long, sonnet (workshop/research/2026-12-18_caveman-vs-raw): ten questions in one session 5% to 12% cheaper (the 12% with a first wording that thinned how-to replies; the kept wording TIES on cost), 30% fewer reply words, facts kept; 18% cheaper over 30 turns; a TIE on build work.
+# Until 2026-12-18 this stack switched on GithubMaster's caveman plugin (apps/caveman-plugin): it measured a LOSS twice (+22% on 2026-11-29, +30% to +40% on 2026-12-18). The 13% saving of ticket 22-E2 was the third-party caveman@caveman, which TIED with spark-long on 2026-12-18.
+# The other hook-only caveman pieces (caveman.gate, .sub, .later) stay stackable: each TIED.
 kits/limit/deny/deny.base
 kits/shrink/rtk/rtk.base
 kits/limit/plugins/plugins.lean
-kits/limit/plugins/plugins.on --on caveman@githubmaster
+kits/shrink/caveman/caveman.core --style tight
 guards/herdr/herdr.verbs
