@@ -27,3 +27,5 @@ memory that changes what GHM does or believes). Newest last.
 | 20 | trim.same installed as switchboard slots | 213 real Bash results: 215,719 -> 192,033 B (-11%) | KEPT | .claude/hooks/trim_same.py, switchboard.json |
 | 21 | max-turns cap / output cap / Bash,Edit-only tools on short edit bursts | +0% / -1.5% (noise) / +24% | DROPPED | bench/arms3.py |
 | 22 | rules-ledger brace trigger (bench only; brace already cut) | old: 3 fires, 1,203 B, 3/3 false -> proposal: 0 | FACT | rules-ledger-proposal.md |
+| 23 | `leanp --oneshot` on a second, different task (modify an existing file, tally.py, 14 hidden checks) | $0.0011 live (3 runs: .0014/.0011/.0008) -> $0.0005 oneshot (3 runs), 14/14 on all 6; the saving holds off dur.py (-55%) | KEPT (claim widened) | bench/mk3.py, hidden3.py, run3.sh |
+| 24 | trim_pointer LIMIT (6,000 B) vs real Bash output | this session's 34 Bash results (47 kB): none over 6,000 (max 3,916); a 3,000 limit would cut 8 results / 28 kB, but it is one session, so no change | NO CHANGE (needs more transcripts) | trim_pointer.py |

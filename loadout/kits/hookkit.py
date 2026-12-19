@@ -18,6 +18,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     code_of(command)                 the command as it runs: heredoc bodies written to a file (cat, tee) taken out,
                                      ones fed to an interpreter (python -, node, bash) kept
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
+    result_text(block)               the text of one tool_result block (a string, or its text parts joined); None if none
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
     one_line(text)                   True when a value written one record a line reads back whole: str.splitlines()
@@ -433,6 +434,14 @@ def transcript(ev: dict) -> list:
             continue
         rows += [row] if isinstance(row, dict) else []
     return rows
+
+
+def result_text(block: dict) -> str | None:
+    """The text of one tool_result block: its content when a string, its text parts joined when a list, else None."""
+    body = block.get("content")
+    if isinstance(body, list):
+        body = "".join(part.get("text", "") for part in body if isinstance(part, dict))
+    return body if isinstance(body, str) else None
 
 
 def tool_uses(rows: list):

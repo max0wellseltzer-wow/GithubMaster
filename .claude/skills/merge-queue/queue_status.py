@@ -277,6 +277,20 @@ def spent(base: str, items: list[tuple[int, str]], cwd: str | None = None) -> li
     return sorted(rows)
 
 
+def stacked(n: int, by: list[int], prs: list[dict], base: str) -> str:
+    """What an INSIDE row hides: a carrying PR that does not target the base. If it targets this PR's own branch,
+    this PR is the one that reaches the base and keeps its slot."""
+    head = {p["number"]: p["head"]["ref"] for p in prs}
+    to = {p["number"]: p["base"]["ref"] for p in prs}
+    notes = []
+    for b in by:
+        if to.get(b, base) == base:
+            continue
+        notes.append(f"#{b} targets this PR's branch: #{n} is the one that reaches {base}" if to[b] == head.get(n)
+                     else f"#{b} targets {to[b]}, not {base}")
+    return "; ".join(notes)
+
+
 def selftest() -> int:
     """Two PRs that each merge cleanly into the base but not after each other, plus one that is unrelated."""
     import os
@@ -353,6 +367,12 @@ def selftest() -> int:
     ok = ok and stalls
     ok = ok and tallies
     ok = ok and grace and gone_ok
+    # #448/#464, 2026-12-18: "#448 INSIDE #464" read as "448 needs no slot", but 464's base was 448's branch
+    pr_ = lambda n, head, to: {"number": n, "head": {"ref": head}, "base": {"ref": to}}  # noqa: E731
+    stack = [pr_(448, "fermi", "master"), pr_(464, "carson", "fermi"), pr_(9, "x", "release"), pr_(5, "y", "master")]
+    ok = ok and (stacked(448, [464], stack, "master") == "#464 targets this PR's branch: #448 is the one that reaches master"
+                 and stacked(448, [9], stack, "master") == "#9 targets release, not master"
+                 and stacked(448, [5], stack, "master") == "" and stacked(448, [77], stack, "master") == "")
     print("QUEUE_STATUS SELFTEST " + ("PASS" if ok else f"FAIL alone={alone} rows={rows} grace={grace} "
                                                         f"spent={gone} tallies={tallies} stalls={stalls}"))
     return 0 if ok else 1
@@ -492,9 +512,11 @@ def main() -> int:
         run("git", "fetch", "-q", "origin", a.base, *[p["head"]["ref"] for p in open_])
         rows_s = spent(f"origin/{a.base}", [(p["number"], f"origin/{p['head']['ref']}") for p in open_])
         for n, what, by in rows_s:
+            note = stacked(n, by, open_, a.base) if what == "inside" else ""
             print(f"#{n:<5} " + ("SPENT   merging it changes nothing: its work is already in " + a.base
                                  if what == "spent" else
                                  f"INSIDE  #{', #'.join(map(str, by))} carr{'ies' if len(by) == 1 else 'y'} all of it"
+                                 + (f" ({note})" if note else "")
                                  if what == "inside" else what.upper()))
         print(f"SPENT {len(rows_s)}/{len(open_)} open PRs have nothing left to merge")
         return 1 if rows_s else 0
