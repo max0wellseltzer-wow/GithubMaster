@@ -10,6 +10,7 @@ tasks. Any of it can be changed by a click nobody reads. If it is not in this re
 | `GithubMaster-research/` | the environment GithubMaster's cloud sessions run in (its setup script runs `loadout/cloudGHM.py`) |
 | `Default-unrestricted/`, `Default-limited/` | the two environments both named "Default" (ids in their `network.md`) |
 | `ScrapandnotesANDSPARE/` | the environment of that name |
+| `neural-lace-bracehybridbrain0/` | the multi-repo environment (GithubMaster, deck, assay, brain, ...); `DECK_REMOTE` puts its sessions on deck's shared memory |
 | `scheduled-tasks/` | the account's scheduled tasks, on and off, with full settings and prompts (`tasks.json`). One-time reminders a session set for itself (PR check-ins) are left out: they live hours |
 | `record.py` | writes a new version, only if something changed (below) |
 
