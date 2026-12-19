@@ -1,0 +1,289 @@
+"""crownGHM: the one bar a preset clears to be called the best default. GHM's own exams and industry benchmarks, judged together.
+
+    python -B workshop/bench/crownGHM.py status [ARM ...]        every panel: runs, RIGHT, $ a run, for each arm
+    python -B workshop/bench/crownGHM.py verdict ARM [--rivals A,B,...]   exit 0 only if ARM is CROWNED
+    python -B workshop/bench/crownGHM.py missing ARM [--rivals ...]       the runs still to buy, as commands
+    python -B workshop/bench/crownGHM.py --selftest
+
+Why (Max, 2026-12-19): "build something so objectively awesome, combinations and testing/vetting wise, that you can
+objectively call it the best", and "wins on the industry gold standard AI benchmarks as well". Before this, a default
+was crowned on one exam (soupGHM proven: headroom-exam, haiku) or by word. This reads every panel at once.
+
+PANELS (each is one kind of work; a unit is one run, or one task of a benchmark):
+  ghm:headroom     usage.txt, headroom-exam (haiku): cost of a working session, checked answers
+  ghm:long-cloud   usage.txt, long-cloud-exam (sonnet): long, context-heavy sessions
+  ghm:hard-cloud   usage.txt, hard-cloud-exam (haiku): harder edits
+  ghm:recall       usage.txt, recall-exam (haiku): finding things in a repo
+  ghm:memory       workshop/research/*/rows-hard*.jsonl: the held-out three-session exam (memory across sessions),
+                   score = checks passed / checks
+  ind:swe-verified workshop/research/*/swe*/rows.jsonl + reports/<arm>.json: SWE-bench Verified, official Docker grader
+  ind:tbench       workshop/research/*/tbench_rows.jsonl: Terminal-Bench 2.0 via Harbor (its own tests)
+
+THE BAR (written before any verdict; change it only in a commit that says why):
+  1. COVERAGE  ARM and every rival have >= MIN_UNITS units on every REQUIRED panel (all ghm:* with rows for bare, plus
+               ghm:memory always, and at least one ind:* panel). A panel nobody ran is reported MISSING, never skipped quietly.
+  2. QUALITY   on every covered panel, against every rival: mean score no more than QUALITY_MARGIN points under
+               (point estimate), and the bootstrap lower bound no more than WIDE_MARGIN points under.
+  3. COST      pooled over the panels (geometric mean of per-panel cost ratios): cheaper than every rival, and the
+               bootstrap upper bound of the ratio under 1.0 against bare. The bound's level is split over the rivals
+               (Bonferroni): alpha = ALPHA / rivals, so more rivals make the bar harder, not easier.
+  4. WINS      a panel is WON when ARM is at least level on quality and cheaper. ARM wins more panels than it loses
+               against each rival.
+Bootstrap: DRAWS resamples of units within each panel (paired by task when both arms ran the same tasks), seed fixed.
+"""
+from __future__ import annotations
+
+import json
+import math
+import random
+import statistics
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parent.parent
+sys.path.insert(0, str(HERE))
+
+MIN_UNITS = 6
+QUALITY_MARGIN = 1.0        # points of score (0..100)
+WIDE_MARGIN = 10.0          # points: the bootstrap's lower bound may not fall further
+ALPHA = 0.10
+DRAWS = 2000
+SEED = 20261219
+RIVALS = ("bare", "keel", "bone-ledger", "spark-long")
+USAGE_PANELS = {"ghm:headroom": ("headroom-exam.toml", "haiku"), "ghm:long-cloud": ("long-cloud-exam.toml", "sonnet"),
+                "ghm:hard-cloud": ("hard-cloud-exam.toml", "haiku"), "ghm:recall": ("recall-exam.toml", "haiku")}
+HOW = {"ghm": "python3 -B workshop/bench/benchGHM.py --exam . --questions <sheet of {panel}> --model {model} --arm {arm}",
+       "ghm:memory": "the three-session exam: workshop/research/2026-12-18_keel/README or RESULTS (heldout/gen.py), arm {arm}",
+       "ind:swe-verified": "python3 -B workshop/research/2026-12-17_start-layers/swe/swe_arms.py run {arm}; then grade",
+       "ind:tbench": "python3 -B workshop/research/2026-12-19_crown/tbench_arms.py run {arm}; then rows"}
+
+
+# ---- units: (panel, arm, task, score 0..1, cost $) -------------------------------------------------------------
+
+def usage_units() -> list[tuple]:
+    import x22GHM
+    out = []
+    rows = x22GHM.usage_file_rows()
+    for panel, (sheet, model) in USAGE_PANELS.items():
+        mine = [r for r in rows if str(r.get("sheet", "")).split(" ")[0] == sheet and r.get("model") == model]
+        for run in x22GHM.runs_of(mine):
+            cost = x22GHM.run_cost(run)
+            if cost > 0:
+                out.append((panel, run[0].get("arm"), "", float(x22GHM.run_right(run)), cost))
+    return out
+
+
+def memory_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
+    out = []
+    for path in sorted(root.glob("*/rows-hard*.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+                done, of = (int(x) for x in str(r["checks"]).split("/"))
+            except (ValueError, KeyError):
+                continue
+            if r.get("saw_key") or not r.get("cost"):
+                continue                       # a run that read the answer key grades nothing
+            out.append(("ghm:memory", r["arm"], f"round{r.get('round', '')}", done / of, float(r["cost"])))
+    return out
+
+
+def swe_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
+    out = []
+    for rows in sorted(root.glob("*/swe*/rows.jsonl")):
+        reports = rows.parent / "reports"
+        for line in rows.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            arm = r.get("arm", "")
+            report = reports / (arm.replace(":", "+") + ".json")
+            if not report.exists():
+                continue
+            resolved = set(json.loads(report.read_text(encoding="utf-8")).get("resolved_ids", []))
+            out.append(("ind:swe-verified", arm, r["instance_id"], float(r["instance_id"] in resolved), float(r["cost"])))
+    return out
+
+
+def tbench_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
+    out = []
+    for path in sorted(root.glob("*/tbench_rows.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("cost_usd"):
+                out.append(("ind:tbench", r["arm"], r["task"], float(r["reward"]), float(r["cost_usd"])))
+    return out
+
+
+def all_units() -> list[tuple]:
+    return usage_units() + memory_units() + swe_units() + tbench_units()
+
+
+# ---- the math ------------------------------------------------------------------------------------------------
+
+def compare(a: list[tuple], b: list[tuple], rng: random.Random, draws: int = DRAWS) -> dict:
+    """Arm a against arm b on one panel. Paired by task when they share 3+ tasks, else two independent samples.
+    Returns score points (a - b), cost ratio (a / b), and their bootstrap draws."""
+    def summary(xs, ys):
+        return (100 * (statistics.fmean(u[3] for u in xs) - statistics.fmean(u[3] for u in ys)),
+                statistics.fmean(u[4] for u in xs) / statistics.fmean(u[4] for u in ys))
+    shared = sorted({u[2] for u in a if u[2]} & {u[2] for u in b if u[2]})
+    pts, ratio = summary(a, b)
+    boot = []
+    if len(shared) >= 3:
+        ta = {t: [u for u in a if u[2] == t] for t in shared}
+        tb = {t: [u for u in b if u[2] == t] for t in shared}
+        for _ in range(draws):
+            pick = [rng.choice(shared) for _ in shared]
+            boot.append(summary([u for t in pick for u in ta[t]], [u for t in pick for u in tb[t]]))
+    else:
+        for _ in range(draws):
+            boot.append(summary([rng.choice(a) for _ in a], [rng.choice(b) for _ in b]))
+    return {"pts": pts, "ratio": ratio, "boot": boot, "paired": len(shared) >= 3, "n": (len(a), len(b))}
+
+
+def quantile(xs: list[float], q: float) -> float:
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, max(0, int(q * len(xs))))]
+
+
+def verdict(arm: str, rivals: list[str], units: list[tuple], draws: int = DRAWS) -> dict:
+    rng = random.Random(SEED)
+    panels = sorted({u[0] for u in units})
+    by = {(p, x): [u for u in units if u[0] == p and u[1] == x] for p in panels for x in [arm, *rivals]}
+    required = [p for p in panels if p.startswith("ghm:") and (len(by[(p, "bare")]) >= MIN_UNITS or p == "ghm:memory")]
+    industry = [p for p in panels if p.startswith("ind:")]
+    faults, missing, table = [], [], []
+    for p in required + industry:
+        for x in [arm, *rivals]:
+            if len(by[(p, x)]) < MIN_UNITS:
+                missing.append((p, x, MIN_UNITS - len(by[(p, x)])))
+    if not any(all(len(by[(p, x)]) >= MIN_UNITS for x in [arm, *rivals]) for p in industry):
+        faults.append("COVERAGE: no industry panel where every arm has %d+ units" % MIN_UNITS)
+    if missing:
+        faults.append(f"COVERAGE: {len(missing)} panel x arm cells short of {MIN_UNITS} units")
+    alpha = ALPHA / max(1, len(rivals))
+    for rival in rivals:
+        won = lost = 0
+        logs, boots = [], []
+        for p in required + industry:
+            a, b = by[(p, arm)], by[(p, rival)]
+            if len(a) < MIN_UNITS or len(b) < MIN_UNITS:
+                continue
+            c = compare(a, b, rng, draws)
+            low = quantile([d[0] for d in c["boot"]], alpha)
+            table.append((rival, p, c["n"], c["pts"], low, c["ratio"], c["paired"]))
+            if c["pts"] < -QUALITY_MARGIN or low < -WIDE_MARGIN:
+                faults.append(f"QUALITY: {p} v {rival}: {c['pts']:+.1f} pts (lower bound {low:+.1f})")
+            level, cheaper = c["pts"] >= -QUALITY_MARGIN, c["ratio"] < 1.0
+            won += level and cheaper
+            lost += not (level and cheaper)
+            logs.append(math.log(c["ratio"]))
+            boots.append([math.log(max(d[1], 1e-9)) for d in c["boot"]])
+        if not logs:
+            continue
+        pooled = math.exp(statistics.fmean(logs))
+        upper = math.exp(quantile([statistics.fmean(col) for col in zip(*boots)], 1 - alpha))
+        table.append((rival, "POOLED", (0, 0), 0.0, 0.0, pooled, upper))
+        if pooled >= 1.0:
+            faults.append(f"COST: pooled {pooled:.2f}x {rival}, not cheaper")
+        if rival == "bare" and upper >= 1.0:
+            faults.append(f"COST: against bare the upper bound is {upper:.2f}x (needs < 1.0)")
+        if won <= lost:
+            faults.append(f"WINS: {won} panels won, {lost} not, against {rival}")
+    return {"arm": arm, "rivals": rivals, "crowned": not faults, "faults": faults, "missing": missing, "table": table}
+
+
+def show(v: dict) -> list[str]:
+    out = [f"crownGHM verdict: {v['arm']} against {', '.join(v['rivals'])}"]
+    for rival, p, n, pts, low, ratio, extra in v["table"]:
+        if p == "POOLED":
+            out.append(f"  v {rival:12} POOLED cost {ratio:.2f}x (upper {extra:.2f})")
+        else:
+            out.append(f"  v {rival:12} {p:17} n={n[0]}/{n[1]:<4} RIGHT {pts:+6.1f} pts (low {low:+6.1f})  "
+                       f"cost {ratio:.2f}x{'  paired' if extra else ''}")
+    out += [f"  MISSING {p} {x}: {k} more" for p, x, k in v["missing"]]
+    out += ["  " + f for f in v["faults"]]
+    out.append("CROWNED" if v["crowned"] else "NOT CROWNED")
+    return out
+
+
+def status(arms: list[str], units: list[tuple]) -> list[str]:
+    out = [f"{'panel':17} {'arm':14} {'units':>5} {'RIGHT':>6} {'$ a unit':>9}"]
+    for p in sorted({u[0] for u in units}):
+        for x in arms:
+            us = [u for u in units if u[0] == p and u[1] == x]
+            if us:
+                out.append(f"{p:17} {x:14} {len(us):5} {statistics.fmean(u[3] for u in us):6.0%} "
+                           f"{statistics.fmean(u[4] for u in us):9.4f}")
+            else:
+                out.append(f"{p:17} {x:14} {0:5}      -         -")
+    return out
+
+
+def how(panel: str, arm: str) -> str:
+    if panel in HOW:
+        return HOW[panel].format(arm=arm)
+    sheet, model = USAGE_PANELS.get(panel, ("?", "?"))
+    return HOW["ghm"].format(panel=sheet, model=model, arm=arm)
+
+
+# ---- selftest ------------------------------------------------------------------------------------------------
+
+def selftest() -> bool:
+    rng = random.Random(1)
+    def fake(panel, arm, score, cost, n=8, tasks=False):
+        return [(panel, arm, f"t{i}" if tasks else "", float(rng.random() < score), cost * (0.9 + 0.2 * rng.random()))
+                for i in range(n)]
+    good = (fake("ghm:headroom", "x", 1.0, 0.5) + fake("ghm:headroom", "bare", 1.0, 1.0) +
+            fake("ind:tbench", "x", 1.0, 0.5, tasks=True) + fake("ind:tbench", "bare", 1.0, 1.0, tasks=True))
+    v = verdict("x", ["bare"], good, draws=300)
+    worse = [u if u[1] != "x" else (*u[:3], 0.0, u[4]) for u in good]
+    w = verdict("x", ["bare"], worse, draws=300)
+    no_ind = verdict("x", ["bare"], [u for u in good if u[0] != "ind:tbench"], draws=300)
+    dear = verdict("x", ["bare"], [u if u[1] != "x" else (*u[:4], 2.0) for u in good], draws=300)
+    short = verdict("x", ["bare"], good + fake("ghm:recall", "bare", 1.0, 1.0), draws=300)
+    checks = {"a cheaper, level arm is crowned": v["crowned"],
+              "a worse arm is not": not w["crowned"] and any(f.startswith("QUALITY") for f in w["faults"]),
+              "no industry panel, no crown": not no_ind["crowned"],
+              "a dearer arm is not": not dear["crowned"] and any(f.startswith("COST") for f in dear["faults"]),
+              "a panel bare ran but the arm did not is MISSING": not short["crowned"] and
+                  any(m[0] == "ghm:recall" for m in short["missing"]),
+              "paired by task when tasks are shared": any(t[6] is True for t in v["table"] if t[1] == "ind:tbench")}
+    bad = [k for k, ok in checks.items() if not ok]
+    print("crownGHM selftest:", "ok" if not bad else "FAIL " + "; ".join(bad))
+    return not bad
+
+
+def main(argv: list[str]) -> int:
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    if argv[0] == "--selftest":
+        return 0 if selftest() else 1
+    rivals = list(RIVALS)
+    if "--rivals" in argv:
+        rivals = [r for r in argv[argv.index("--rivals") + 1].split(",") if r]
+        argv = argv[:argv.index("--rivals")] + argv[argv.index("--rivals") + 2:]
+    if argv[0] == "status":
+        print("\n".join(status(argv[1:] or ["bare", *RIVALS[1:], "crown", "crown-map"], all_units())))
+        return 0
+    if argv[0] in ("verdict", "missing") and len(argv) > 1:
+        arm = argv[1]
+        v = verdict(arm, [r for r in rivals if r != arm], all_units())
+        if argv[0] == "missing":
+            print("\n".join(f"{k} more: {how(p, x)}" for p, x, k in v["missing"]) or "nothing missing")
+            return 0
+        print("\n".join(show(v)))
+        return 0 if v["crowned"] else 1
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
