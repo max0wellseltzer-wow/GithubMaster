@@ -1,6 +1,7 @@
 """triage.py <file>: every numeric claim in a file, listed by code, with the five-bin sheet for a second reader.
 
     python triage.py <file>           one row per number: line, column, number, the line's words
+    python triage.py --fails [--known scratch/known_fails.txt] [--save] < pytest.log     failures split novel vs known
     python triage.py --selftest
 
 Builds the core only: the extractor and the sheet. It starts no reader; the second reader is a session the owner
@@ -9,6 +10,8 @@ starts under the harness audit/corpus-triage-spark.md, handed this list. The ext
 inside a listed number. The bins: checked (a test or a tool shows it), known (a cited source), failed (shown
 wrong), uncheckable (nothing here can decide it), open (not sorted yet; the card names four, this fifth keeps the
 unsorted visible). Exit 0; the last line says how many numbers on how many lines.
+Carries the novel-vs-known split of a pytest log's failing tests (--fails; --save records the novel ones as known; the
+known file is the `node<TAB>label` table) from bins.five (folded 2026-12-18). Silent when the log has no failure.
 """
 
 from __future__ import annotations
@@ -35,6 +38,39 @@ def sheet(name: str, text: str) -> str:
     return "\n".join(out)
 
 
+def red_nodes(log: str) -> list:
+    """Node ids on `FAILED <node>` / `ERROR <node>` lines of a pytest log, each once, in order."""
+    return list(dict.fromkeys(m[1] for m in re.finditer(r"^(?:FAILED|ERROR)\s+(\S+)", log, re.M)))
+
+
+def known_nodes(path: Path) -> set:
+    """Nodes named in the known file (one `node<TAB>label` a line); a missing file is empty."""
+    try:
+        return {row.split("\t")[0] for row in path.read_text(encoding="utf-8").splitlines() if row.strip()}
+    except OSError:
+        return set()
+
+
+def split(nodes: list, known: set) -> tuple:
+    """(novel, known) failing nodes, each in log order."""
+    return [n for n in nodes if n not in known], [n for n in nodes if n in known]
+
+
+def fails_report(log: str, path: Path, save: bool = False) -> str:
+    """One counts line and up to five novel nodes; "" when the log has no failure. `save` records novel ones as known."""
+    nodes = red_nodes(log)
+    if not nodes:
+        return ""
+    fresh, old = split(nodes, known_nodes(path))
+    out = [f"failures {len(nodes)}: novel {len(fresh)} known {len(old)}"] + [f"  novel: {n}" for n in fresh[:5]]
+    out += [f"  ... {len(fresh) - 5} more novel"] * (len(fresh) > 5)
+    if save and fresh:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as fh:
+            fh.writelines(f"{n}\tknown\n" for n in fresh)
+    return "\n".join(out)
+
+
 def selftest() -> int:
     text = "It took 1,234 ms (3.5%), 1e-6 s, v2 at 0.5; 12:30 on 2026-11-30.\n\nNothing here.\nx = 40\n"
     rows = claims(text)
@@ -51,6 +87,17 @@ def selftest() -> int:
     out = sheet("t", text)
     bad += ["sheet lacks its bins or its count line"] * ("uncheckable" not in out or f"{len(rows)} numbers on 2 lines" not in out)
     bad += ["a text with no number was not empty"] * bool(claims("no digits at all"))
+    import tempfile
+    log = "FAILED t/a.py::one - boom\nERROR t/b.py::two\nFAILED t/a.py::one - boom\nFAILED t/c.py::three\n3 failed\n"
+    known_file = Path(tempfile.mkdtemp()) / "scratch" / "known_fails.txt"
+    known_file.parent.mkdir()
+    known_file.write_text("t/b.py::two\tknown\n", encoding="utf-8")
+    fresh, old = split(red_nodes(log), known_nodes(known_file))
+    bad += [f"novel/known split wrong: {fresh} {old}"] * (fresh != ["t/a.py::one", "t/c.py::three"] or old != ["t/b.py::two"])
+    bad += ["silent case: no failures gave a split"] * (red_nodes("3 passed\n") != [])
+    first = fails_report(log, known_file, save=True)
+    bad += [f"failure report wrong: {first!r}"] * ("failures 3: novel 2 known 1" not in first or "novel: t/a.py::one" not in first)
+    bad += ["after save a failure was still novel"] * ("novel 0 known 3" not in fails_report(log, known_file))
     print("\n".join("  " + b for b in bad) + ("\n" if bad else "") + ("triage FAILED" if bad else "triage OK"))
     return 1 if bad else 0
 
@@ -58,6 +105,12 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--fails"]:
+        arg = sys.argv[2:]
+        known = Path(arg[arg.index("--known") + 1]) if "--known" in arg else Path("scratch/known_fails.txt")
+        said = fails_report(sys.stdin.read(), known, "--save" in arg)
+        print(said) if said else None
+        sys.exit(0)
     if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():
         sys.exit("usage: python triage.py <file>")
     print(sheet(sys.argv[1], Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace")))

@@ -3,6 +3,7 @@
     SessionStart hook:  python -S -B .claude/hooks/cache_proof.py --hook     silent; appends start rows
     Stop hook:          python -S -B .claude/hooks/cache_proof.py --hook     silent; appends the cache-read row
     python cache_proof.py --why          the chunks whose sha differs between the last two starts
+    python cache_proof.py --knee [proof.tsv]   the start size past which the cache read falls under half its best (30+ sessions)
     python cache_proof.py --selftest
 
 Card 146, bred from cache.probe (measures the cache from the usage record) x prove-the-read. Rows of scratch/cache/proof.tsv,
@@ -10,6 +11,7 @@ tab separated: `start <time> <chunk> <sha256-12> <bytes>` for each start source 
 and `read <time> - <cache_read_input_tokens of the transcript's last usage line> -` at Stop. Prints nothing: 0 tokens at
 start, two hook runs per session. Core only: a chunk is a whole start file; --why names the changed chunks of the last
 two starts, it does not read the miss from the record. Measured: not measured.
+Carries the knee (start size where the cache read falls under half its best, on 30+ logged sessions) from cache.knee (folded 2026-12-18).
 Standard library only.
 """
 
@@ -75,6 +77,54 @@ def why(top: Path) -> list[str]:
     return sorted(k for k in old.keys() | new.keys() if old.get(k) != new.get(k))
 
 
+MIN, BINS = 30, 5
+
+
+def sessions(text: str) -> list:
+    """(start bytes summed since the previous read row, cache read) per session of a proof.tsv text."""
+    pairs, bytes_since = [], 0
+    for row in (line.split("\t") for line in text.splitlines()):
+        kind = row[0]
+        if kind == "start" and len(row) >= 5 and row[4].isdigit():
+            bytes_since += int(row[4])
+        elif kind == "read" and len(row) >= 4 and row[3].isdigit():
+            pairs.append((bytes_since, int(row[3])))
+            bytes_since = 0
+    return pairs
+
+
+def knee(pairs: list):
+    """The start size (bytes) of the first of five bins whose median cache read is under half the best bin's; None under 30 sessions."""
+    import statistics
+    if len(pairs) < MIN:
+        return None
+    pairs = sorted(pairs)
+    size = len(pairs) // BINS
+    bins = [pairs[i * size:(i + 1) * size] if i < BINS - 1 else pairs[i * size:] for i in range(BINS)]
+    stats = [(statistics.median(s for s, _ in b), statistics.median(r for _, r in b)) for b in bins]
+    best = max(r for _, r in stats)
+    for size_bytes, reads in stats:
+        if best and reads < best / 2:
+            return int(size_bytes)
+    return None
+
+
+def knee_report(path: Path) -> str:
+    """The knee line for a proof.tsv, '' when the log is missing."""
+    try:
+        pairs = sessions(Path(path).read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        return ""
+    if len(pairs) < MIN:
+        return f"{len(pairs)} logged sessions, under {MIN}: no knee"
+    whole, half = knee(pairs), len(pairs) // 2
+    first, second = knee(pairs[:half]), knee(pairs[half:])
+    line = f"knee {whole} bytes over {len(pairs)} sessions (halves: {first}, {second})"
+    if whole and first and second and abs(first - second) > 0.30 * whole:
+        line += "; the knee moves over 30 percent between halves: not trusted"
+    return line
+
+
 def selftest() -> int:
     top = kit.sandbox()
     ev = lambda name, **kw: {"hook_event_name": name, "cwd": str(top), **kw}
@@ -95,12 +145,29 @@ def selftest() -> int:
     (top / ".claude" / "CLAUDE.md").write_text("two changed\n")
     reply(ev("SessionStart"))
     bad += ["wrong chunk"] * (why(top) != [".claude/CLAUDE.md"])
+    # --knee folded in from cache.knee (2026-12-18)
+    rows = []
+    for n in range(40):
+        size = 1000 * (n + 1)
+        rows += [f"start\tt{n}\tCLAUDE.md\tabc\t{size}", f"read\tt{n}\t-\t{90000 if size < 20000 else 5000}\t-"]
+    pairs = sessions("\n".join(rows) + "\n")
+    got = knee(pairs)
+    bad += [f"{len(pairs)} sessions read, not 40"] * (len(pairs) != 40)
+    bad += [f"knee {got} is not in the 20000 to 24000 band"] * (got is None or not 20000 <= got <= 24000)
+    bad += ["under 30 sessions printed a knee"] * (knee(pairs[:29]) is not None)
+    bad += ["a log with no reads printed a knee"] * (knee(sessions("start\tt\tc\tx\t5000\n") * 40) is not None)
+    log = top / "knee.tsv"
+    log.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    bad += ["--knee printed no knee for a 40-session log"] * ("knee 2" not in knee_report(log))
+    bad += ["a missing log is not silent"] * (knee_report(top / "none.tsv") != "")
     return kit.report("cache.proof", bad)
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    elif sys.argv[1:2] == ["--knee"]:
+        print(knee_report(Path(sys.argv[2]) if sys.argv[2:] else Path.cwd() / TSV))
     elif sys.argv[1:2] == ["--why"]:
         print("\n".join(why(Path.cwd())) or "no chunk differs between the last two starts")
     else:

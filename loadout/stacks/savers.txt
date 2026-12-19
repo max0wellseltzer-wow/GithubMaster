@@ -7,3 +7,5 @@ kits/shrink/trim/trim.pointer
 kits/shrink/trim/trim.same
 kits/limit/cache/cache.keep
 guards/paidfuse/paidfuse.fuse
+kits/limit/deny/deny.junk
+kits/limit/deny/deny.widesearch
