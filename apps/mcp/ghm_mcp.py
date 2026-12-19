@@ -26,7 +26,7 @@ from pathlib import Path
 
 HOME = Path(__file__).resolve().parents[2]
 GHM = HOME / "loadout" / "ghmGHM.py"
-PIECES = HOME / "workshop" / "maps" / "PIECES.md"
+PIECES = Path(os.environ.get("GHM_PIECES_MAP") or HOME / "workshop" / "maps" / "PIECES.md")  # generated, not committed
 VERSION = "0.1.0"
 CAP = 6000
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -188,8 +188,18 @@ def selftest() -> int:
             {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "ghm_tool", "arguments": {"name": "sync"}}},
             "{not json"]
     feed = "\n".join(a if isinstance(a, str) else json.dumps(a) for a in asks) + "\n"
-    done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve())], input=feed, capture_output=True,
-                          text=True, encoding="utf-8", timeout=120)
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:  # the real map is generated: a fresh clone has none, so the test brings its own
+        own = Path(tmp) / "PIECES.md"
+        own.write_text("| piece | what | stacks |\n|---|---|---|\n"
+                       '| `kits/watch/meter/meter.glance` | meter.glance: a statusline that says "spent N / cap M, rising". | - |\n'
+                       "| `kits/find/route/route.door` | route.door: one MCP door to ghm. | - |\n", encoding="utf-8")
+        done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve())], input=feed, capture_output=True,
+                              text=True, encoding="utf-8", timeout=120, env={**os.environ, "GHM_PIECES_MAP": str(own)})
+        global PIECES
+        real, PIECES = PIECES, Path(tmp) / "none.md"
+        no_map = search_pieces("statusline")
+        PIECES = real
     got = {}
     for line in done.stdout.splitlines():
         reply = json.loads(line)
@@ -204,7 +214,8 @@ def selftest() -> int:
         "the door runs ghm_sync": "SYNC:" in text(9) or "no GithubMaster or Deck clone" in text(9),
         "seven tools listed": names == list(TOOLS) + ["ghm_tool"],
         "ghm_status is ghm api status JSON": '"home"' in text(3) and not error(3),
-        "search_pieces finds meter.glance": "meter.glance" in text(4),
+        "search_pieces finds meter.glance": "meter.glance" in text(4) and "route.door" not in text(4),
+        "no map says how to build one": "benchGHM.py --map" in no_map,
         "the door lists its commands": "contract" in text(5) and "chain_show" in text(5),
         "the door runs version": text(6).startswith("githubmaster"),
         "a missing argument is a tool error": error(7) and "missing stack" in text(7),

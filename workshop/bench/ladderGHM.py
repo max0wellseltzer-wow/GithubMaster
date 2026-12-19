@@ -28,6 +28,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 RUNGS = ("selftest", "pinned", "stacked", "rowed", "benched", "receipt")
 NEXT = {"selftest": "python -B workshop/build/makeGHM.py steps piece   (add a selftest())",
         "pinned": "python -B workshop/bench/speedGHM.py update",
@@ -49,7 +51,7 @@ def evidence(repo: Path) -> dict:
         pass
     pinned_names = {k.split("|")[-1].strip().split(" ")[0].split("/")[-1] for k in budget}
     stacks = {f.stem: f.read_text(encoding="utf-8") for f in (repo / "loadout/stacks").glob("*.txt")}
-    usage = (repo / "workshop/bench/usage.txt").read_text(encoding="utf-8", errors="ignore") if (repo / "workshop/bench/usage.txt").is_file() else ""
+    usage = rowsGHM.text(repo / "workshop/bench/usage.txt", "ignore")      # usage.d/: one file per row
     arms = set()
     for line in usage.splitlines():
         try:

@@ -43,6 +43,8 @@ sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
 GM = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 WHOLE = "(whole preset, against bare)"
 
 
@@ -433,7 +435,7 @@ def retire_main() -> int:
     argv = sys.argv[1:]
     if argv[:1] == ["idle"]:
         usage = GM / "workshop/bench/usage.txt"
-        idle = retire_idle(GM, usage.read_text(encoding="utf-8", errors="ignore") if usage.is_file() else "")
+        idle = retire_idle(GM, rowsGHM.text(usage, "ignore"))      # usage.d/: one file per row
         total = sum(1 for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts)
         print("\n".join(idle + [f"IDLE {len(idle)} of {total} pieces: nothing uses them, nothing measured them "
                                   "(keep each with a reason, or retire it on Max's word)"]))
