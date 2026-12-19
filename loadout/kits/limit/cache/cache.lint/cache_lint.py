@@ -33,6 +33,10 @@ import time
 import uuid
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: a neighbour once installed
+import hookkit as kit  # noqa: E402
+
 EVENT = "SessionStart"
 SOURCES = ("startup", "resume", "clear", "compact")
 TIMEOUT = 900                                       # seconds a hook may run, as Claude Code allows a command hook
@@ -42,21 +46,10 @@ CLOCK = re.compile(r"\b\d{1,2}:\d{2}(:\d{2})?\b|\b\d{4}-\d{2}-\d{2}\b")
 def start_hooks(repo: Path) -> list[tuple[str, str]]:
     """[(command, the source to run it as)] for each command hook under SessionStart. Malformed parts are skipped."""
     commands = []
-    for name in ("settings.json", "settings.local.json"):
-        path = repo / ".claude" / name
-        settings = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
-        hooks = settings.get("hooks") if isinstance(settings, dict) else None
-        groups = hooks.get(EVENT) if isinstance(hooks, dict) else None
-        for group in groups if isinstance(groups, list) else []:
-            if not isinstance(group, dict):
-                continue
-            source = source_for(group.get("matcher") or "")
-            items = group.get("hooks")
-            for hook in items if isinstance(items, list) else []:
-                if not isinstance(hook, dict) or hook.get("type", "command") != "command" or source is None:
-                    continue
-                if isinstance(hook.get("command"), str) and hook["command"]:
-                    commands.append((hook["command"], source))
+    for row in kit.hooks_in_force(repo):      # the settings files, switchboard slots, startpack.txt lines; each hook
+        source = source_for(row["matcher"])   # alone, so not the line that runs the slots or the list (2026-12-18)
+        if row["event"] == EVENT and not row["runner"] and source is not None:
+            commands.append((row["command"], source))
     return commands
 
 

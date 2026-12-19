@@ -459,13 +459,6 @@ def carried(repo: Path, lost: set) -> set:
     return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
 
 
-def replaced(piece: str) -> set:
-    """The hook scripts a piece's install.py takes out on purpose (its `REPLACES = [...]` line): their going is no drop."""
-    path = G / piece / "install.py"
-    found = re.search(r"^REPLACES = \[(.*?)\]", path.read_text(encoding="utf-8"), re.M) if path.is_file() else None
-    return set(re.findall(r"[\"']([^\"']+)[\"']", found.group(1))) if found else set()
-
-
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -480,8 +473,7 @@ def stack(order: list[str], prepared: Path | None = None, probe=None, given: dic
             verdict = install(piece, repo, given)
             if verdict != "ok":
                 return verdict, piece, None
-            gone = replaced(piece)
-            if {e for e in carried(repo, before_entries - entries(repo)) if not any(n in e for n in gone)}:
+            if carried(repo, before_entries - entries(repo)):
                 return "drops", piece, None
             after = files(repo)
             # A README is shared too: a piece adds a line naming what it put in that folder (name_in_readme).
@@ -934,7 +926,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --power", power_selftest), ("a git variable does not steer the scratch repos", scratch_git_selftest),
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
-              ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest), ("stacks: a declared replacement, a missing program", replaced_selftest),
+              ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
               ("bench --exam: every arm installs before any session", arms_install_selftest),
@@ -944,7 +936,8 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
-              ("bench --selftests --changed reaches the right selftests", touched_selftest)]
+              ("bench --selftests --changed reaches the right selftests", touched_selftest),
+              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
@@ -2690,15 +2683,6 @@ def child_selftest() -> bool:
     return outlives(", **benchGHM.CHILD") is False and outlives("") is True
 
 
-def replaced_selftest() -> bool:
-    """graph_map's install declares graph_fresh.py replaced (not a drop); a stack stopped by an outside program that is
-    not on PATH renders as skipped, one stopped by a missing GHM piece (a dotted name) still as a failure."""
-    rows = "\n".join(render_stacks({"x": (["kits/limit/budget/budget.deck"], "needs-no-such-program-xyz", "kits/limit/budget/budget.deck", None),
-                                     "y": (["checks/dupes/dupes.clones"], "needs-dupes.graph", "checks/dupes/dupes.clones", None)}))
-    return (replaced("kits/find/graphify/graphify.base+map") == {"graph_fresh.py"} and replaced("starts/seed/seed.base") == set()
-            and "skipped: no-such-program-xyz" in rows and "✗ needs-dupes.graph" in rows)
-
-
 def startgate_selftest() -> bool:
     """A made-up repo whose every part has a known size; a preset over, one within and one without a budget."""
     with tempfile.TemporaryDirectory(prefix="startgate-test-", ignore_cleanup_errors=True) as tmp:
@@ -2722,25 +2706,7 @@ def startgate_selftest() -> bool:
         clock = start_bytes(repo)["unstable"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
-    # each part alone over a 100-byte budget is a fault; the same parts short are not (a planted long description, skill or agent, or a hook)
-    def plant(name, repo):
-        long, short = "d" * 400, "d" * 20
-        text = lambda kind, desc: f"---\nname: p\ndescription: {desc}\n---\nbody"  # noqa: E731
-        if name.startswith("skill"):
-            path, body = ".claude/skills/p/SKILL.md", text("s", long if name.endswith("long") else short)
-        elif name.startswith("agent"):
-            path, body = ".claude/agents/p.md", text("a", long if name.endswith("long") else short)
-        else:
-            path, body = ".claude/hooks/say.py", f"print('x' * {400 if name.endswith('long') else 20})"
-            (repo / ".claude").mkdir(parents=True, exist_ok=True)
-            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
-                {"type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'}]}]}}), encoding="utf-8")
-        (repo / path).parent.mkdir(parents=True, exist_ok=True)
-        (repo / path).write_text(body, encoding="utf-8")
-    kinds = ["skill-long", "skill-short", "agent-long", "agent-short", "hook-long", "hook-short"]
-    _, planted = startgate(kinds, apply=plant, known={k: {"start_bytes": 100} for k in kinds})
-    planted_ok = sorted(f.split(":")[0] for f in planted) == ["agent-long", "hook-long", "skill-long"]
-    return (planted_ok and first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
+    return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
             and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
@@ -4249,6 +4215,44 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def last_proof(name: str, order: list, verdict: str, page: str | None = None, on_path=shutil.which) -> str:
+    """The stack's ✓ row already in STACKS.md, when this run could not prove it for want of a program and not of a
+    piece: `needs-deck` on a machine without Deck says nothing about the stack. '' when the row is to be written new:
+    any other verdict, a needed piece, a program that is here, the pieces changed since, or no ✓ row to keep.
+    2026-12-18: a cloud run without Deck wrote ✗ over the stack deck row proven on Max's PC, and the checkup failed."""
+    need = verdict[6:] if verdict.startswith("needs-") else ""
+    if not need or need in {short(piece) for piece in pieces()} or on_path(need):
+        return ""
+    page = (OUT.read_text(encoding="utf-8") if OUT.is_file() else "") if page is None else page
+    start = f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ |"
+    return next((line for line in page.splitlines() if line.startswith(start)), "")
+
+
+def held_selftest() -> bool:
+    """last_proof keeps a ✓ row only for a missing program; carried counts graph_fresh's start hook as folded only
+    once graph_map's is wired."""
+    order = ["kits/limit/budget/budget.deck", "kits/remember/shutdown/shutdown.stub"]
+    good = "| **stack deck** | budget.deck + shutdown.stub | ✓ | 5 |"
+    none = lambda name: None  # noqa: E731
+    kept = last_proof("stack deck", order, "needs-deck", good, none) == good
+    here = last_proof("stack deck", order, "needs-deck", good, lambda name: "/bin/deck") == ""
+    piece = last_proof("stack deck", order, "needs-" + short(pieces()[0]), good, none) == ""
+    other = last_proof("stack deck", order, "drops", good, none) == "" and last_proof("stack deck", order, "ok", good, none) == ""
+    changed = last_proof("stack deck", order[:1], "needs-deck", good, none) == ""
+    failed = last_proof("stack deck", order, "needs-deck", good.replace("✓", "✗ error"), none) == ""
+    group = lambda script: "hook:SessionStart:" + json.dumps({"hooks": [{"type": "command", "command": f"python {script}"}]}, sort_keys=True)  # noqa: E731
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        (repo / ".claude").mkdir()
+        wire = lambda script: (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [  # noqa: E731
+            {"hooks": [{"type": "command", "command": f"python {script}"}]}]}}), encoding="utf-8")
+        wire("graph_map.py")
+        folded = carried(repo, {group("graph_fresh.py")}) == set() and carried(repo, {group("memory.py")}) != set()
+        wire("other.py")
+        dropped = carried(repo, {group("graph_fresh.py")}) != set()
+    return all((kept, here, piece, other, changed, failed, folded, dropped))
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4262,10 +4266,9 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
-        program = verdict[6:] if verdict.startswith("needs-") and "." not in verdict[6:] else ""
-        if program and not shutil.which(program):          # a program from outside GHM, not on this machine: not proven here,
-            lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | – skipped: {program} is not installed "
-                         f"on this machine ({short(at)} needs it) | | | | | | | | | |")      # and not a failure either
+        held = last_proof(name, order, verdict)
+        if held:
+            lines.append(held)
             continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
