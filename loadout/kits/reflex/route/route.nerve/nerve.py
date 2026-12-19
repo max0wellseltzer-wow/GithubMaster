@@ -1832,7 +1832,7 @@ def _python_only(base: Path) -> list:
 def selftest(count: int = 330, only_differential: bool = False) -> int:
     import tempfile
     if not (HERE / "install.py").is_file() or not (HERE / "nerve.rs").is_file():
-        print("route.nerve: the selftest runs from the piece's folder in GithubMaster (loadout/kits/find/route/route.nerve/): "
+        print("route.nerve: the selftest runs from the piece's folder in GithubMaster (loadout/kits/reflex/route/route.nerve/): "
               "it needs install.py and nerve.rs, which an installed .claude/hooks/ does not have")
         return 2
     base, bad, note = Path(tempfile.mkdtemp(prefix="nerve-")).resolve(), [], []

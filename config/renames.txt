@@ -190,3 +190,6 @@ workshop/bench/soup.txt -> workshop/bench/soup.d/00000000_legacy.txt
 # 2026-12-13, Max: "Generated maps: stop committing them" (PR 325, ported 2026-12-18)
 workshop/maps/PIECES.md -> (deleted)
 workshop/vaults/pieces/pieces.canvas -> (deleted)
+# 2026-12-19, Max: "Yes" (make reflex a kind; move route.reflex and route.nerve into it)
+loadout/kits/find/route/route.reflex -> loadout/kits/reflex/route/route.reflex
+loadout/kits/find/route/route.nerve -> loadout/kits/reflex/route/route.nerve

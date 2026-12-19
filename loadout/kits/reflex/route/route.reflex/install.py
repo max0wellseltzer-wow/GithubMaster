@@ -1,7 +1,7 @@
 """route.reflex: answer an exact read-only phrase ("status", "staged", "unpushed", "today", ...; "shortcuts" lists them all) with
 a command's output, no model request; and warn once before a prompt that would rewrite an expired 150k+ cache.
 
-    python <GithubMaster>/loadout/kits/find/route/route.reflex/install.py <repo>
+    python <GithubMaster>/loadout/kits/reflex/route/route.reflex/install.py <repo>
 
 Copies reflex.py and kits/hookkit.py to .claude/hooks/ and wires one UserPromptSubmit hook. Writes the default
 table .claude/reflexes.json only when it is missing (tracked, the owner edits it; an existing one is never touched).

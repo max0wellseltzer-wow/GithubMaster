@@ -206,6 +206,7 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed, minutes of silence | watch |
 | `kits/guide/` | plain words for the owner: steps, coined words, why a file exists, why some lines exist | guide |
 | `kits/mirror/` | this workspace's rules shown to agents that are not Claude | mirror |
+| `kits/reflex/` | code answers a prompt in place of the model (0 model tokens); glue is not a reflex | route (reflex, nerve) |
 
 Most small kits share `loadout/kits/hookkit.py` (read the event, find the checkout, answer); `settings_merge.kit()` installs one.
 
