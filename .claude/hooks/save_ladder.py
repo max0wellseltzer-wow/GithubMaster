@@ -29,7 +29,7 @@ its parent's CLAUDE_CODE_ENTRYPOINT) can never save, so a hold would stall it fo
 A tool call that writes no file runs no git.
 Push rung skipped with no remote; merge rung skipped on the default branch, on a detached HEAD, or with no default found (origin/HEAD,
 origin/main, origin/master, main, master). No git: told once a day that nothing there can be got back.
-The default is fetched at most once an hour (10 s cap; a failed fetch also waits the hour). GHM_SAVE=soft never holds; GHM_SAVE=off is silent. State: save-ladder.json in the git folder (.claude/ without git).
+The default is fetched at most once an hour (10 s cap; a failed fetch also waits the hour). Unset (owner, since 2026-12-19): the Stop line to the owner only. GHM_SAVE=on: told and held as above; soft never holds; off is silent. State: save-ladder.json in the git folder (.claude/ without git).
 Cost to a session: 0 bytes under every soft line; ~3 lines when told. Not measured.
 """
 
@@ -316,8 +316,11 @@ def words(rungs: dict, held: bool) -> str:
 
 
 def reply(ev: dict) -> dict | None:
-    mode = (os.environ.get("GHM_SAVE") or "").lower()
-    if mode == "off":
+    # Unset means "owner" since 2026-12-19 (Max: "cut down on what claude can use automatically with no user
+    # command"): the Stop line to the owner only; no text for Claude, no held stop, no refused write.
+    # GHM_SAVE=on brings back telling Claude and holding; soft tells without holding; off is silent.
+    mode = (os.environ.get("GHM_SAVE") or "owner").lower()
+    if mode == "off" or (mode == "owner" and ev.get("hook_event_name") != "Stop"):
         return None
     name, ask = ev.get("hook_event_name") or "", ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
     paths = [p for p in kit.writes(ev.get("tool_name"), ask) if not p.startswith("(")] if ev.get("tool_name") in EDITS else []
@@ -345,7 +348,7 @@ def reply(ev: dict) -> dict | None:
     rungs = measure(top, mark["turns"])
     if "merge" in rungs and freshen(top, marks):
         rungs = measure(top, mark["turns"])
-    hard = mode != "soft" and head != "" and any(r["level"] == 2 for r in rungs.values()) and not midway(top) and not unsavable(top)
+    hard = mode not in ("soft", "owner") and head != "" and any(r["level"] == 2 for r in rungs.values()) and not midway(top) and not unsavable(top)
     answer = None
     if name == "PreToolUse" and hard:
         here, changed, new = Path(ev.get("cwd") or top), dirty(top), []
@@ -394,13 +397,17 @@ def status(top: Path) -> int:
 
 
 def selftest() -> int:
-    """Run with GHM_SAVE unset: one the shell set (=off for a bench exam, 2026-12-11) made every line fail."""
+    """Run with GHM_SAVE=on (the full ladder): one the shell set (=off for a bench exam, 2026-12-11) made every
+    line fail; unset is now owner-only, checked at the end of _selftest."""
     held = os.environ.pop("GHM_SAVE", None)
+    os.environ["GHM_SAVE"] = "on"
     try:
         return _selftest()
     finally:
         if held is not None:
             os.environ["GHM_SAVE"] = held
+        else:
+            os.environ.pop("GHM_SAVE", None)
 
 
 def _selftest() -> int:
@@ -466,6 +473,8 @@ def _selftest() -> int:
     os.environ["GHM_SAVE"] = "off"
     bad += ["GHM_SAVE=off spoke"] * bool(stop() or prompt())
     os.environ.pop("GHM_SAVE")
+    bad += ["unset GHM_SAVE told Claude or refused a write"] * bool(prompt() or write("newer.txt"))
+    os.environ["GHM_SAVE"] = "on"
     commit("save")
     bad += ["silent after a commit on the default branch (no remote)"] * bool(stop() or prompt())
     base = git(top, "rev-parse", "--abbrev-ref", "HEAD")
