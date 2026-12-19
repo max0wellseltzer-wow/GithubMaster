@@ -146,3 +146,22 @@ def test_real_jobs_find_items_and_fill_their_prompts(tmp_path):
     assert len(todo) == 7 and todo[-1][2].startswith("Here is one commit") and "diff" in todo[-1][2]
     assert all("{item}" not in t[2] and t[1] in t[2] for t in todo[:6])   # a commit's own diff may say {item}
     assert not any(t[1].startswith("workshop/archived/") for t in todo)
+
+
+def test_first_session_runs_alone_then_the_rest_together(fleet, monkeypatch):
+    """Cache warming: the first session ends before any other starts; after it the workers fill up."""
+    import time
+    run, _out, _calls = fleet
+    spans = []
+
+    def slow(*_a, **_k):
+        start = time.monotonic()
+        time.sleep(0.2)
+        spans.append((start, time.monotonic()))
+        return {"ok": True, "text": "an answer", "cost": 1.0, "turns": 1}
+
+    monkeypatch.setattr(fleetGHM, "ask", slow)
+    run("--go", "--cap", "100", "--judge-share", "0")
+    spans.sort()
+    assert len(spans) >= 6 and all(spans[0][1] <= start for start, _ in spans[1:])
+    assert spans[2][0] < spans[1][1]                 # the second and third overlap: two workers
