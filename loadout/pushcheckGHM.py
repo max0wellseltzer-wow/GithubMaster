@@ -10,9 +10,16 @@ guards. Every email-shaped string in each pushed commit's author, committer and 
 
     python loadout/pushcheckGHM.py <remote> <url> < (git's pre-push lines)   exit 1 when a pushed commit carries one
     python loadout/pushcheckGHM.py --hash <address>                          the hash to add to RETIRED
+    python loadout/pushcheckGHM.py --range origin/master..HEAD                exit 1 when a merge in the range is lossy
     python loadout/pushcheckGHM.py --selftest
+
+Also refuses a lossy merge (incident 2026-12-18: "Unable to write index" left a merge in progress, and the commit that
+followed kept the branch's OLD copies of files master had changed, silently reverting merged PRs). For a merge M with
+parents P1 (ours) and P2 (theirs): every file P2 changed since merge-base(P1, P2) that P1 did not change must be the
+same in M as in P2. Each file that is not is named.
 """
 import hashlib
+import os
 import re
 import subprocess
 import sys
@@ -28,9 +35,9 @@ def digest(address: str) -> str:
     return hashlib.sha256(address.strip().lower().encode("utf-8")).hexdigest()
 
 
-def git(repo, *args) -> str:
+def git(repo, *args, env=None) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8",
-                          errors="replace").stdout
+                          errors="replace", env=env).stdout
 
 
 def carriers(repo, pushes: list[tuple[str, str]], retired=RETIRED) -> list[str]:
@@ -46,6 +53,75 @@ def carriers(repo, pushes: list[tuple[str, str]], retired=RETIRED) -> list[str]:
             if any(digest(found) in retired for found in EMAIL.findall(text)):
                 bad.append(short)
     return bad
+
+
+def changed(repo, a, b) -> set[str]:
+    return {f for f in git(repo, "diff", "--no-renames", "--name-only", "-z", a, b).split("\0") if f}
+
+
+def lost_files(repo, merge) -> list[str]:
+    """Files theirs changed and ours did not, that the merge commit does not carry as theirs has them."""
+    parents = git(repo, "rev-list", "--parents", "-n", "1", merge).split()[1:]
+    if len(parents) < 2:
+        return []
+    ours, theirs = parents[0], parents[1]
+    base = git(repo, "merge-base", ours, theirs).strip()
+    if not base:
+        return []
+    only_theirs = changed(repo, base, theirs) - changed(repo, base, ours)
+    return sorted(only_theirs & changed(repo, theirs, merge))
+
+
+def lossy(repo, span: list[str]) -> list[str]:
+    """'<short sha>: <file>' for every file lost by a merge commit in the rev-list span."""
+    out = []
+    for merge in git(repo, "rev-list", "--merges", *span).split():
+        out += [f"{merge[:7]}: {f}" for f in lost_files(repo, merge)]
+    return out
+
+
+def push_spans(repo, pushes):
+    for local, remote in pushes:
+        if ZERO.match(local):
+            continue
+        known = not ZERO.match(remote) and git(repo, "cat-file", "-t", remote).strip() == "commit"
+        yield [f"{remote}..{local}"] if known else [local, "--not", "--remotes"]
+
+
+def report_lossy(found) -> int:
+    if not found:
+        return 0
+    print("push refused: lossy merge, these files lost the other side's changes (see loadout/pushcheckGHM.py):\n  "
+          + "\n  ".join(found) + "\nRedo the merge: git reset --hard <ours> && git merge <theirs>.", file=sys.stderr)
+    return 1
+
+
+def lossy_selftest() -> bool:
+    """A merge that keeps ours' old copy of a file only theirs changed (and drops a file theirs added) is red;
+    a real merge is green."""
+    with tempfile.TemporaryDirectory(prefix="lossy-test-") as tmp:
+        repo = Path(tmp)
+        def run(*a):
+            r = subprocess.run(["git", "-C", tmp, "-c", "user.email=t@t.t", "-c", "user.name=t", "-c", "commit.gpgsign=false",
+                            *a], capture_output=True, env=env, text=True)
+            if r.returncode: raise RuntimeError(" ".join(a) + ": " + r.stderr)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # a hook's lent index is not ours
+        def write(name, text):
+            (repo / name).write_text(text)
+        run("init", "-q", "-b", "main")
+        write("a.py", "1\n"); write("b.py", "1\n"); run("add", "."); run("commit", "-q", "--no-verify", "-m", "base")
+        run("checkout", "-q", "-b", "feat"); write("b.py", "2\n"); run("commit", "-qa", "--no-verify", "-m", "ours")
+        run("checkout", "-q", "main"); write("a.py", "master\n"); write("new.md", "x\n"); run("add", ".")
+        run("commit", "-q", "--no-verify", "-m", "theirs")
+        run("checkout", "-q", "feat")
+        run("merge", "-q", "--no-verify", "--no-edit", "main")
+        good = git(repo, "rev-parse", "HEAD").strip()
+        run("reset", "-q", "--hard", "HEAD~1")
+        run("merge", "-q", "--no-commit", "-s", "ours", "main")          # tree stays ours: the incident's shape
+        run("commit", "-q", "--no-verify", "--no-edit")
+        bad = git(repo, "rev-parse", "HEAD").strip()
+        return (lost_files(repo, good) == [] and lost_files(repo, bad) == ["a.py", "new.md"]
+                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"])
 
 
 def selftest() -> bool:
@@ -71,9 +147,11 @@ def selftest() -> bool:
 
 def main() -> int:
     if "--selftest" in sys.argv:
-        ok = selftest()
+        ok = selftest() and lossy_selftest()
         print("PUSHCHECK OK" if ok else "PUSHCHECK FAILED")
         return 0 if ok else 1
+    if "--range" in sys.argv:
+        return report_lossy(lossy(".", [sys.argv[sys.argv.index("--range") + 1]]))
     if "--hash" in sys.argv:
         print(digest(sys.argv[sys.argv.index("--hash") + 1]))
         return 0
@@ -88,7 +166,7 @@ def main() -> int:
               + " an email address retired from this repo's history on 2026-11-30 (old, pre-rewrite commits). "
               "Push only branches made after the rewrite; never push the old history.", file=sys.stderr)
         return 1
-    return 0
+    return report_lossy([x for span in push_spans(".", pushes) for x in lossy(".", span)])
 
 
 if __name__ == "__main__":

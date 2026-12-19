@@ -57,6 +57,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import cost, whole_sessions  # noqa: E402  the one definition of a run's whole cost (lead plus helpers), and of a run
 from evolveGHM import qname  # noqa: E402  a question with its phase, as the bets name it
 
@@ -72,7 +73,7 @@ LOG_SPREAD = 0.35                             # a run's cost spread (log scale) 
 
 def graded(path: Path = USAGE) -> list[dict]:
     """usage.txt's rows that carry a RIGHT or WRONG verdict, an arm, a sheet and a cost."""
-    return _graded_text(path.read_text(encoding="utf-8") if path.is_file() else "")
+    return _graded_text(rowsGHM.text(path))
 
 
 def _graded_text(text: str) -> list[dict]:

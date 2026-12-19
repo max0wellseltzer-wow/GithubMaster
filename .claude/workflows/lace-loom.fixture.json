@@ -1,0 +1,179 @@
+{
+ "args": {
+  "dir": "/tmp/lace-fixture",
+  "go": true,
+  "bench_go": true,
+  "sheet": "workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml",
+  "exam_repo": ".",
+  "runs": 3,
+  "max_strands": 2,
+  "notes": "keep it small"
+ },
+ "stubs": {
+  "census": {
+   "status": "DONE",
+   "head_sha": "abc123",
+   "dirty_files": 0,
+   "frontier": [
+    {
+     "ticket": "01-synapse",
+     "type": "spec"
+    },
+    {
+     "ticket": "02-reflex",
+     "type": "spec"
+    },
+    {
+     "ticket": "09-later",
+     "type": "spec"
+    },
+    {
+     "ticket": "04-preset-lace-one",
+     "type": "experiment"
+    }
+   ],
+   "pieces_line": "PIECES: 214",
+   "transcripts": 17,
+   "replay_line": "ABSENT"
+  },
+  "spin": {
+   "status": "DONE",
+   "strands": [
+    {
+     "ticket": "01-synapse",
+     "piece": "index.synapse",
+     "folder": "kits/find/index/index.synapse",
+     "verdict": "GAP",
+     "covered_by": "",
+     "selftest": "python -B loadout/kits/find/index/index.synapse/install.py --selftest",
+     "falsifier": "python -B loadout/kits/find/index/index.synapse/synapse.py replay",
+     "evidence": "lookGHM: nothing named index.synapse"
+    },
+    {
+     "ticket": "02-reflex",
+     "piece": "route.reflex",
+     "folder": "kits/find/route/route.reflex",
+     "verdict": "GAP",
+     "covered_by": "",
+     "selftest": "python -B loadout/kits/find/route/route.reflex/install.py --selftest",
+     "falsifier": "",
+     "evidence": "lookGHM: nothing named route.reflex"
+    }
+   ],
+   "probe_known": "COVERED",
+   "probe_nonsense": "GAP"
+  },
+  "weave:": {
+   "status": "BUILT",
+   "piece": "p",
+   "new_files": [
+    "loadout/kits/find/index/index.synapse/synapse.py"
+   ],
+   "modified_existing": [
+    "workshop/maps/PIECES.md"
+   ],
+   "selftest_line": "SYNAPSE OK",
+   "blanks_left": 0
+  },
+  "prove:": {
+   "verdict": "BROKEN",
+   "selftest_line": "OK",
+   "falsifier_line": "NOT RUN",
+   "checks": [
+    {
+     "command": "echo '' | python x.py",
+     "result": "traceback",
+     "passed": false
+    }
+   ],
+   "defects": [
+    {
+     "where": "x.py:10",
+     "problem": "crashes on empty input",
+     "severity": "blocks"
+    }
+   ]
+  },
+  "fix:": {
+   "status": "BUILT",
+   "piece": "p",
+   "new_files": [],
+   "modified_existing": [],
+   "selftest_line": "OK",
+   "blanks_left": 0
+  },
+  "reprove:": {
+   "verdict": "HOLDS",
+   "selftest_line": "OK",
+   "falsifier_line": "hit@3 0.61",
+   "checks": [
+    {
+     "command": "echo '' | python x.py",
+     "result": "silent, exit 0",
+     "passed": true
+    }
+   ],
+   "defects": [
+    {
+     "where": "x.py:3",
+     "problem": "name could be clearer",
+     "severity": "taste"
+    }
+   ]
+  },
+  "knit": {
+   "status": "DONE",
+   "preset_file": "loadout/presets/experiments/lace/lace-one.json",
+   "check_preset_line": "PRESET OK",
+   "checkup_line": "no fault",
+   "head_sha": "abc123",
+   "changed_files": [
+    "loadout/presets/experiments/lace/lace-one.json"
+   ]
+  },
+  "measure": {
+   "status": "DONE",
+   "lines": [
+    {
+     "command": "python -B loadout/kits/find/index/index.synapse/synapse.py replay",
+     "last_line": "hit@3 0.61 over 40 episodes",
+     "exit_code": 0
+    }
+   ]
+  },
+  "bench": {
+   "status": "DONE",
+   "sheet_path": "recall-exam.toml",
+   "arms": [
+    {
+     "arm": "bare",
+     "runs": 3,
+     "right": 3,
+     "mean_cost": 0.4,
+     "rank_line": "bare 3/3 0.40"
+    },
+    {
+     "arm": "x-apex",
+     "runs": 3,
+     "right": 3,
+     "mean_cost": 0.2,
+     "rank_line": "x-apex 3/3 0.20"
+    },
+    {
+     "arm": "lace-one",
+     "runs": 3,
+     "right": 3,
+     "mean_cost": 0.18,
+     "rank_line": "lace-one 3/3 0.18"
+    },
+    {
+     "arm": "lace-one~index.synapse",
+     "runs": 3,
+     "right": 3,
+     "mean_cost": 0.19,
+     "rank_line": "lace-one~index.synapse 3/3 0.19"
+    }
+   ]
+  }
+ }
+}
