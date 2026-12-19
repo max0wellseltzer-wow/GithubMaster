@@ -1,0 +1,26 @@
+{
+  "source": "Anthropic's first-party list prices as the claude-api reference bundled with Claude Code 2.1.331 gives them: input and output from its model table (marked cached 2026-11-03); the write rates and the cache-read prices of the 5.x Fable, Mythos, Opus 5.5 and Sonnet 5.5 models from its prompt-caching and models pages; every other cache-read price is 0.1 times input, the rule its prompt-caching and model-migration pages give for the remaining models. Which tokens count toward Haiku 5.5's 100,000-token tier is not defined there: bill.py takes input plus cache read plus cache written, which is this file's reading",
+  "read_on": "2026-11-24",
+  "unit": "US dollars per million tokens",
+  "write_5m_times_input": 1.25,
+  "write_1h_times_input": 2.0,
+  "models": {
+    "claude-fable-5-2": {"in": 8.0, "out": 40.0, "read": 0.20},
+    "claude-mythos-5-2": {"in": 8.0, "out": 40.0, "read": 0.20},
+    "claude-fable-5-1": {"in": 10.0, "out": 50.0, "read": 0.25},
+    "claude-mythos-5-1": {"in": 10.0, "out": 50.0, "read": 0.25},
+    "claude-fable-5": {"in": 10.0, "out": 50.0, "read": 1.0},
+    "claude-mythos-5": {"in": 10.0, "out": 50.0, "read": 1.0},
+    "claude-opus-5-5": {"in": 4.0, "out": 20.0, "read": 0.20},
+    "claude-opus-5": {"in": 5.0, "out": 25.0, "read": 0.50},
+    "claude-opus-4-8": {"in": 5.0, "out": 25.0, "read": 0.50},
+    "claude-opus-4-7": {"in": 5.0, "out": 25.0, "read": 0.50},
+    "claude-opus-4-6": {"in": 5.0, "out": 25.0, "read": 0.50},
+    "claude-sonnet-5-5": {"in": 2.0, "out": 10.0, "read": 0.10},
+    "claude-sonnet-5": {"in": 2.0, "out": 10.0, "read": 0.20},
+    "claude-sonnet-4-6": {"in": 3.0, "out": 15.0, "read": 0.30},
+    "claude-haiku-5-5": {"in": 0.10, "out": 0.50, "read": 0.01,
+                         "over": {"prompt_tokens": 100000, "in": 0.50, "out": 2.50, "read": 0.05}},
+    "claude-haiku-4-5": {"in": 1.0, "out": 5.0, "read": 0.10}
+  }
+}
