@@ -43,8 +43,9 @@ remembered:
    A chosen piece the work builds on (design, draft, code) goes in FILES: save it to /mnt/user-data/outputs/
    if you can and say "download it"; if you cannot, give it after the packet in its own block. First scan the chat
    for "remind me", "to do", "need to", "maybe", "idea", "later", "don't forget", "I like", "I hate", "too":
-   each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Nothing
-   uncertain without UNSURE. If the user keeps going here, offer again at the next trigger.
+   each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Each fact on one
+   line only (a value in CANON is not repeated in KEEP or SETTLED). No task, value or reason the user did not
+   state. Nothing uncertain without UNSURE. If the user keeps going here, offer again at the next trigger.
 3. **Never reprint.** To change part of a file, code, artifact or document, give or apply only the changed part.
    Never paste back what the user sent or what you already wrote.
 4. **No echo of uploads.** Quote only the lines you use. Repos or note sets over about 40 files or 300 KB: load

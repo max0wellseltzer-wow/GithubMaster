@@ -42,6 +42,10 @@ SKILL_DIR is the folder this ROOM.md was read from (rooms/canon/ inside the ghm 
 7. Tell the user once: download CANON.md and put it in the project's files (room workspace), replacing the old
    one. Never claim the project was updated. A Project file is in your context but maybe not in the sandbox: to
    run the scripts on it, write its text to /mnt/user-data/outputs/CANON.md first.
+8. No code tool or no file writing here: write the same file by hand, in one block titled CANON.md, with the
+   same `## ` sections `canon.py new` makes (Taste, Principles, Work, Look, Sound, Words, People, World, Shots,
+   Branches, Rejected, Refs, Superseded; leave out empty ones), branch lines as `- piece/branch#n: date | from: parent | change | why: ... | chosen/alive/dropped`, every value
+   exactly as the user gave it. Do the step 5 checks by eye.
 
 ## What to capture (exact values; "warm" is not canon, `#E8A33D, key light from the left` is)
 | Section | Holds |
