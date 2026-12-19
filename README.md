@@ -82,7 +82,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `orbit` | on top of any: pieces built beside 7 others (hook errors hookkit swallowed named at start, a session that keeps apologizing sent back, a claimed file that does not exist sent back, the way back said after a command that throws work away, why some lines exist; a question left unanswered sent back, 5 silent minutes broken, a slow command sent to the background, `__pycache__` swept, a plugin's rebuild named) |
 | `recall` | one session in one repo that should find its way by cards, not by reading: `lean`, plus the code graph, the fractal cards over it, a folder's card when a file there is first touched, long output cut to a pointer, and a warning before a warm prompt cache is thrown away |
 | `swarm` | a lead in herdr with helpers on subtrees: `recall`, plus the guard that keeps hc inside the rules, and the brief that sends one subtree out to a helper and folds its answer back into one card |
-| `talk` | long talks (many questions in one session): `lean`, plus GithubMaster's caveman plugin on in the repo. Ticket 22-E2: 13% cheaper over 8 replies, ties on build work, 28% more on a one-question session |
+| `talk` | long talks (many questions in one session): `lean`, plus `caveman.core --style tight` (reply rules once at session start). Measured 2026-12-18 on spark-long: 30% fewer reply words with facts and how-to steps kept, 5% cheaper over ten questions (a tie), 18% over 30 turns, ties on build work; the caveman plugin it replaced measured a loss |
 | `deck` | many Claude sessions at once, desktop and cloud, run by Max's Deck program (repo deck): one session holds the slot to write; bloated sessions are reborn from their card. Install Deck first; no saving measured as a stack yet |
 | `handoff` | on top of any: long work carried across a lost cache, a full context and a new session in place of automatic compaction (a state packet at every reply's end, a handoff written before the prompt cache is lost) |
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
@@ -145,7 +145,7 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/cloudGHM.py` | a cloud container's setup, kept in git (the environment's setup script is one line that runs it) |
 | `loadout/renameGHM.py` | changes a name in every place that knows it; shows every place first |
 | `loadout/mergeGHM.py` | says what merging two repos would take, before anything is moved; changes nothing |
-| `loadout/pushcheckGHM.py` | refuses a push that carries an email address retired from the history (run by `.githooks/pre-push`, on the pushed commits only) |
+| `loadout/pushcheckGHM.py` | refuses a push that carries an email address retired from the history, or a lossy merge that drops the other side's changes (`--range origin/master..HEAD` by hand; run by `.githooks/pre-push`, on the pushed commits only) |
 | `loadout/usageGHM.py` | what a workspace's sessions spent, read from Claude Code's transcripts: tokens, what a session cost at its start and at its largest, cold resumes, goals, stubs, helpers, and a scoreboard; `--anatomy` says where one session's context came from (which tools, which hooks, what a restart delivered again). On command; writes nothing |
 | `loadout/scoreGHM.py` | the scoreboard week by week, from usageGHM's counts: % of sessions with one goal, with a shutdown stub, whose last reply said what is left; cold resumes; the newest week against the last week before it that had sessions. On command; writes nothing |
 | `loadout/weeklyGHM.py` | one plain-words page for the owner (weekly.md): what landed this week, what waits on him (open pull requests, handoff asks), how sessions go (scoreGHM's own numbers). Works offline: a part it cannot read is named on the page. On command; writes only that page |
@@ -173,7 +173,8 @@ how sure, the risk of stopping now, which verdicts rest on pieces changed since,
 A piece is `loadout/<kind>/<thing>/<thing>.<variant>/` (a kit: `loadout/kits/<group>/<thing>/...`), installed with `python <piece>/install.py <repo>`.
 A start is the one exception: it has no `install.py`, and is run by its own script on a new folder (first table).
 Each file's docstring is its documentation; there is no second page per piece.
-Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench.
+Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench (`benchGHM.py --map`;
+not committed, so parallel branches never conflict on it).
 What Max asked for, in his exact words, and which piece answers it: `workshop/maps/ASKED.md`. Search it in his words.
 
 | Kind | What it does |

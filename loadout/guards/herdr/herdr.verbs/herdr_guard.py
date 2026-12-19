@@ -611,47 +611,24 @@ def homes() -> set[str]:
 LIVE = {"look": record, "roles": templates, "homes": homes}       # what the guard asks of herdr-core and of git
 
 
-def switchboard():
-    """The one reader of what a workspace has wired (switchboard.effective): the copy beside this file, where this
-    file is installed, else GithubMaster's source. Never the examined folder's own copy: that would run its code."""
-    import importlib.util
-    source = next(p for p in (HERE.parent / "switchboard.py", *(q / "kits" / "limit" / "switchboard" / "switchboard.base"
-                                                                / "switchboard.py" for q in HERE.parents)) if p.is_file())
-    spec = importlib.util.spec_from_file_location("ghm_switchboard", source)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-def boarded(folder: Path, groups: list) -> list:
-    """PreToolUse as it runs where a switchboard runs the hooks: the board's entry replaced by its slots that are not
-    off. Only when that entry covers Bash and PowerShell and the board file it runs is, byte for byte, the one this
-    guard knows: another file under that name could run no slot at all. Else the groups as given. Until 2026-12-18
-    wired() read settings.json alone, saw only the board, and no helper could start in a workspace with one."""
-    for group in groups:
-        if not all(re.fullmatch(group.get("matcher") or ".*", tool) for tool in ("Bash", "PowerShell")):
-            continue
-        for hook in group.get("hooks", []):
-            command = str(hook.get("command", "")).replace("$CLAUDE_PROJECT_DIR", folder.as_posix())
-            found = re.search(r"\"([^\"]*switchboard\.py)\" run PreToolUse|'([^']*switchboard\.py)' run PreToolUse|(\S*switchboard\.py) run PreToolUse", command)
-            path = next((part for part in found.groups() if part), "") if found else ""
-            if hook.get("type", "command") != "command" or not path:
-                continue
-            board = switchboard()
-            if Path(path).read_bytes().replace(b"\r\n", b"\n") == Path(board.__file__).read_bytes().replace(b"\r\n", b"\n"):
-                return board.effective(folder).get("PreToolUse", [])
-    return groups
-
-
 def wired(folder: Path) -> bool:
-    """Whether a folder's settings run this very file before every Bash and every PowerShell call: as a hook of its
-    own, or as a slot of the switchboard this guard knows (boarded())."""
+    """Whether a folder's settings run this very file before every Bash and every PowerShell call: named there, or
+    named by a switchboard slot that is not off while the settings run the switchboard before both tools (2026-12-18:
+    GithubMaster's own hooks are slots, the settings alone were read, and every helper start was refused)."""
+    both = lambda group: all(re.fullmatch(group.get("matcher") or ".*", tool) for tool in ("Bash", "PowerShell"))  # noqa: E731
     try:
-        groups = json.loads((folder / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"]
-        groups = boarded(folder, groups)
+        groups = list(json.loads((folder / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))["hooks"]["PreToolUse"])
         mine = HERE.read_bytes().replace(b"\r\n", b"\n")
+        if any(both(g) and re.search(r"switchboard\.py\W+run\s+PreToolUse\b", str(h.get("command", "")))
+               for g in groups for h in g.get("hooks", [])):
+            try:
+                slots = json.loads((folder / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))["slots"]
+                groups += [{"matcher": s.get("matcher"), "hooks": [{"type": "command", "command": s.get("command", "")}]}
+                           for s in slots if s.get("event") == "PreToolUse" and s.get("mode", "on") != "off"]
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
         for group in groups:
-            if not all(re.fullmatch(group.get("matcher") or ".*", tool) for tool in ("Bash", "PowerShell")):
+            if not both(group):
                 continue
             for hook in group.get("hooks", []):
                 command = str(hook.get("command", "")).replace("$CLAUDE_PROJECT_DIR", folder.as_posix())
@@ -659,7 +636,7 @@ def wired(folder: Path) -> bool:
                 path = next((part for part in found.groups() if part), "") if found else ""
                 if hook.get("type") == "command" and path and Path(path).read_bytes().replace(b"\r\n", b"\n") == mine:
                     return True
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, re.error, StopIteration, ImportError, SyntaxError):
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, re.error):
         pass
     return False
 
@@ -875,9 +852,7 @@ def selftest() -> int:
         (fake / ".claude" / "settings.json").write_text('{"note": "herdr_guard.py is named here and wired nowhere"}', encoding="utf-8")
         deck = Path(tmp) / "deck"                      # a workspace whose hooks a switchboard runs
         (deck / ".claude" / "hooks").mkdir(parents=True)
-        board = switchboard()
         shutil.copyfile(HERE, deck / ".claude" / "hooks" / "herdr_guard.py")
-        shutil.copyfile(board.__file__, deck / ".claude" / "hooks" / "switchboard.py")
         (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash|Edit|PowerShell", "hooks": [
             {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'}]}]}}), encoding="utf-8")
 
@@ -890,8 +865,6 @@ def selftest() -> int:
         problems += ["a guard run as a switchboard slot is called not wired"] * (not slot("on") or not slot("quiet"))
         problems += ["a guard whose slot is off is called wired"] * slot("off")
         problems += ["a guard whose slot covers Bash only is called wired"] * slot("on", "Bash")
-        (deck / ".claude" / "hooks" / "switchboard.py").write_text("# another file under the board's name\n", encoding="utf-8")
-        problems += ["a guard behind a board file that is not the switchboard is called wired"] * slot("on")
         ours = {os.path.normcase(os.path.realpath(folder)) for folder in (home, fake)}
         live = {"look": look, "roles": lambda: {"reviewer"}, "homes": lambda: ours}
         for label, tool, command, me, passes in CASES:
@@ -913,6 +886,23 @@ def selftest() -> int:
             problems.append("run claude while git cannot list the checkouts: was let through")
         if judge(usual, "Bash", "t5", str(home), live)[1]:
             problems.append("run claude at the workspace's own root: refused")
+        native = (home / ".claude" / "settings.json").read_text(encoding="utf-8")       # the guard as a switchboard slot
+        board = lambda matcher: (home / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{  # noqa: E731
+            "matcher": matcher, "hooks": [{"type": "command", "command": "python switchboard.py run PreToolUse"}]}]}}), encoding="utf-8")
+        slot = lambda mode: (home / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [{  # noqa: E731
+            "event": "PreToolUse", "matcher": "Bash|PowerShell", "mode": mode,
+            "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/herdr_guard.py"'}]}), encoding="utf-8")
+        board("Bash|Edit|PowerShell"), slot("on")
+        if not wired(home):
+            problems.append("the guard run by a switchboard slot: called not wired")
+        slot("off")
+        if wired(home):
+            problems.append("the guard in a slot that is off: called wired")
+        board("Edit"), slot("on")
+        if wired(home):
+            problems.append("the guard in a slot of a switchboard the settings do not run before Bash: called wired")
+        (home / ".claude" / "switchboard.json").unlink()
+        (home / ".claude" / "settings.json").write_text(native, encoding="utf-8")
         kept, ROOT = ROOT, home
         try:
             for raw in (b"", b"not json {", b"{}", b"[1, 2]", b"\xff\xfe\x81", b'{"tool_name": "Bash"}',

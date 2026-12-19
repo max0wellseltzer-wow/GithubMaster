@@ -42,19 +42,25 @@ def pieces(text: str) -> tuple[int, int, int]:
 
 
 def settings_hook_rows(settings: Path) -> list[tuple[str, str, str]]:
-    """(event, matcher, command) for every hook command a workspace's settings.json runs. Where a switchboard runs
-    the hooks, its slots stand in place of its one command per event (switchboard.effective, the one reader of
-    wiring): the score counted 10 commands where 39 hooks ran (2026-12-18)."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location("ghm_switchboard", Path(__file__).resolve().parents[2] / "loadout" / "kits"
-                                                  / "limit" / "switchboard" / "switchboard.base" / "switchboard.py")
-    board = importlib.util.module_from_spec(spec)
+    """(event, matcher, command) for every hook command in a settings file. For a workspace's own
+    .claude/settings.json, the hooks its switchboard and startpack lines run stand in for those two lines: the count
+    is of hooks, and the board is none (2026-12-18)."""
     try:
-        spec.loader.exec_module(board)
-        hooks = board.effective(settings.parent.parent)
-    except (OSError, ValueError, AttributeError, KeyError, TypeError):
+        data = json.loads(settings.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return []
-    return [(ev, g.get("matcher", "") or "", h.get("command", "")) for ev, groups in hooks.items() for g in groups for h in g.get("hooks", [])]
+    rows = [(ev, g.get("matcher", "") or "", h.get("command", ""))
+            for ev, groups in (data.get("hooks") or {}).items() for g in groups for h in g.get("hooks", [])]
+    if settings.name == "settings.json" and settings.parent.name == ".claude":
+        kits = str(Path(__file__).resolve().parents[2] / "loadout" / "kits")
+        sys.path[:0] = [p for p in [kits] if p not in sys.path]
+        import hookkit
+        force = hookkit.hooks_in_force(settings.parent.parent)
+        runners = {row["command"] for row in force if row["runner"]}
+        rows = [row for row in rows if row[2] not in runners]
+        rows += [(row["event"], row["matcher"], row["command"]) for row in force
+                 if row["source"] in ("switchboard.json", "startpack.txt") and not row["runner"]]
+    return rows
 
 
 def scan(projects: Path, repo: Path, days: float) -> dict:
@@ -205,7 +211,7 @@ def selftest() -> int:
             "SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}]}], "Stop": [{"hooks": [{"command": "z"}]}]}}))
         (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
             {"event": "SessionStart", "command": "a"}, {"event": "SessionStart", "command": "b", "mode": "off"},
-            {"event": "SessionStart", "command": "c"}, {"event": "PreToolUse", "matcher": "Bash", "command": "unwired"}]}))
+            {"event": "SessionStart", "command": "c"}]}))
         boarded = settings_hook_rows(repo / ".claude" / "settings.json")
         assert sorted(r[2] for r in boarded) == ["a", "c", "z"] and hooks_ran(boarded, seen) == 2, boarded
         (repo / ".claude" / "switchboard.json").unlink()

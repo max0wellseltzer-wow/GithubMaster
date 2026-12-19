@@ -23,6 +23,10 @@ import re
 import sys
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: a neighbour once installed
+import hookkit as kit  # noqa: E402
+
 GHM = next((p.parent for p in Path(__file__).resolve().parents if p.name == "loadout"), None)
 SCRIPT = re.compile(r"([\w.-]+\.(?:py|sh|ps1|exe))")
 
@@ -35,34 +39,16 @@ def read(path: Path) -> dict:
         return {}
 
 
-def switchboard():
-    """The one reader of what a workspace has wired (switchboard.effective): the copy beside this file, where this
-    file is installed, else GithubMaster's source. Never the examined folder's own copy: that would run its code."""
-    import importlib.util
-    here = Path(__file__).resolve()
-    source = next(p for p in (here.parent / "switchboard.py", *(q / "kits" / "limit" / "switchboard" / "switchboard.base"
-                                                                / "switchboard.py" for q in here.parents)) if p.is_file())
-    spec = importlib.util.spec_from_file_location("ghm_switchboard", source)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def items(repo: Path) -> list[tuple[str, str]]:
     """(kind, name) of every hook script, MCP server and statusline the workspace sets. Where a switchboard runs the
     hooks, its slots are the hook scripts: settings.json names only the board."""
     out = []
+    for row in kit.hooks_in_force(repo):       # switchboard slots and startpack lines too, not the line that runs them
+        if not row["runner"]:
+            found = SCRIPT.findall(row["command"])
+            out.append(("hook", f"{row['event']}:{found[-1] if found else row['command'][:40]}"))
     for name in ("settings.json", "settings.local.json"):
         settings = read(repo / ".claude" / name)
-        try:
-            hooks = switchboard().effective(repo) if name == "settings.json" and settings else settings.get("hooks")
-        except (OSError, ValueError, AttributeError, KeyError, TypeError, StopIteration):
-            hooks = settings.get("hooks")
-        for event, groups in (hooks or {}).items():
-            for group in groups if isinstance(groups, list) else []:
-                for hook in group.get("hooks", []) if isinstance(group, dict) else []:
-                    found = SCRIPT.findall(str(hook.get("command", "")))
-                    out.append(("hook", f"{event}:{found[-1] if found else str(hook.get('command', ''))[:40]}"))
         if isinstance(settings.get("statusLine"), dict):
             found = SCRIPT.findall(str(settings["statusLine"].get("command", "")))
             out.append(("statusline", found[-1] if found else "statusLine"))

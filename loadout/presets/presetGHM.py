@@ -166,6 +166,27 @@ def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
     return said
 
 
+def uncommitted(repo: Path) -> str | None:
+    """`git status --porcelain` of the folder; None where it is no git repo or git cannot say."""
+    import subprocess
+    try:
+        done = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def save_hint(name: str, repo: Path, dirty: str | None = "") -> list[str]:
+    """The line that ends `apply` in a git repo whose files are not all committed: how to commit them. Left
+    uncommitted, a preset's own files (29 files, 5,739 lines for spark-long) make the next session's start hook
+    say the folder may hold another session's work, and breath.ladder ask for a save point on every prompt
+    (measured 2026-12-18, workshop/research/2026-12-18_caveman-vs-raw: every reply of 10 sessions carried it)."""
+    if not (dirty or "").strip():
+        return []
+    return [f"next       commit what was installed, or the next session reads it as another session's unsaved work: "
+            f"`git add -A && git commit -m \"ghm preset {name}\"`"]
+
+
 def restore(repo: Path) -> str:
     """Put a recorded preset's limits back in a clone that has none. settings.local.json is not in git, so a fresh
     clone (another PC, a cloud session) had the preset's hooks from settings.json and none of its limits: a
@@ -318,9 +339,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import as_run, hook_keys, prune              # one key for a hook: event, matcher, script by name
-        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run
-        committed = hook_keys(as_run(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()   # a switchboard's slots too
+        from doctorGHM import hook_keys, prune, through_board        # one key for a hook: event, matcher, script by name
+        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run, and
+        # through its switchboard too: read alone, settings.json's `switchboard.py run <event>` lines hid 7 hooks its
+        # slots run, and every cloud session ran them twice (doctor "twice", 2026-12-18)
+        committed = hook_keys(through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
@@ -402,6 +425,10 @@ def selftest() -> int:
     (repo / ".claude").mkdir()
     (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}, "env": {"X": "mine"}, "model": "mine"}', encoding="utf-8")
     apply("one", repo, root)
+    bad += ["a folder that is no git repo was told to commit"] * bool(save_hint("one", repo, None))
+    bad += ["a preset's files left uncommitted, and the person is not told how to commit them"] * (
+        'git commit -m "ghm preset one"' not in "".join(save_hint("one", repo, "?? .claude/\n")))
+    bad += ["a repo with nothing to commit was told to commit"] * bool(save_hint("one", repo, ""))
     local = lambda: json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8"))  # noqa: E731
     bad += ["a preset's setting was not set, or one Max set was overwritten"] * (
         local().get("promptCacheTtl") != "1h" or local().get("model") != "mine")
@@ -550,6 +577,16 @@ def selftest() -> int:
     apply_local("one", shared, root)
     wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
     bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
+    boarded = tmp / "boarded"                            # the same, but run through a switchboard slot (doctor "twice", 2026-12-18)
+    (boarded / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(boarded)], check=True)
+    (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+        "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+    (boarded / ".claude" / "switchboard.json").write_text(json.dumps({"version": 1, "slots": [{"event": "SessionStart",
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}), encoding="utf-8")
+    apply_local("one", boarded, root)
+    wired = json.dumps(json.loads((boarded / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+    bad += ["a local apply wired again a script the repo's switchboard already runs"] * ("readyGHM.py" in wired)
     stale = tmp / "stale"                                 # an older apply's settings.local.json already holds the twin
     shutil.copytree(shared, stale)
     (stale / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
@@ -666,7 +703,7 @@ if __name__ == "__main__":
             print("\n".join(ready.install(gaps)))
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
         ready.shout(gaps, Path(args[2]).resolve().as_posix())
-        print("\n".join(apply(args[1], Path(args[2]))))
+        print("\n".join(apply(args[1], Path(args[2])) + save_hint(args[1], Path(args[2]).resolve(), uncommitted(Path(args[2]).resolve()))))
     elif args[:1] == ["restore"] and len(args) == 2:
         print(restore(Path(args[1])) or "nothing to put back")
     else:

@@ -44,16 +44,17 @@ def unbenched(pieces_md: Path) -> int:
     return sum("not benched yet" in line for line in pieces_md.read_text(encoding="utf-8").splitlines())
 
 
-def switchboard():
-    """The one reader of what a workspace has wired (switchboard.effective), through settings_merge."""
-    sys.path.insert(0, str(GM / "loadout"))
-    import settings_merge
-    return settings_merge.switchboard()
-
-
 def events(settings: Path) -> list[str]:
-    hooks = switchboard().effective(settings.parent.parent)      # a switchboard's slots, not its one entry per event
+    hooks = json.loads(settings.read_text(encoding="utf-8")).get("hooks", {})
     counts = {ev: sum(len(g.get("hooks", [])) for g in groups) for ev, groups in hooks.items()}
+    kits = next((p / "kits" for p in Path(__file__).resolve().parents if p.name == "loadout"), None)
+    if kits and settings.name == "settings.json" and settings.resolve().parent.name == ".claude":
+        # hooks that run, not lines in the file: slots and startpack.txt lines counted, the line that runs them not
+        sys.path[:0] = [p for p in [str(kits)] if p not in sys.path]
+        import hookkit
+        rows = [r for r in hookkit.hooks_in_force(settings.resolve().parent.parent)
+                if not r["runner"] and r["source"] != "settings.local.json"]
+        counts = {ev: sum(r["event"] == ev for r in rows) for ev in dict.fromkeys(r["event"] for r in rows)}
     return [f"{n} {ev}" for ev, n in sorted(counts.items(), key=lambda kv: -kv[1])]
 
 
