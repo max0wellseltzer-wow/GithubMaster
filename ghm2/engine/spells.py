@@ -313,21 +313,34 @@ def blind(book: Path, word: str):
     return guess, overlap, prove(book, word, "match" if overlap >= BLIND_MATCH else "miss", guess)
 
 
+BOILER_FILES, BOILER_TIMES = 3, 5     # a clause in this many files, this many times over, is a template line
+
+
 def propose(root: Path, top: int = 10, book: Path | None = None) -> list[dict]:
-    seen: dict = {}
+    """Paths, URLs, handles, words with digits and template lines (the same clause in many files) are left out."""
+    clauses = []
     for sub in ("handoffs", "memory", "workshop/vaults/sessions"):
         for path in sorted((root / sub).rglob("*")) if (root / sub).is_dir() else []:
             if not path.is_file() or "archived" in path.parts or path.suffix not in (".md", ".txt", ".tsv") \
                     or path.stat().st_size > 2_000_000:
                 continue
-            for sentence in re.split(r"[.!?;:,()\[\]{}|\"\n\t`*#>]+", path.read_text(encoding="utf-8", errors="replace").lower()):
-                words = re.findall(r"[a-z][a-z0-9']*", sentence)
-                for n in (2, 3, 4):
-                    for i in range(len(words) - n + 1):
-                        gram = words[i:i + n]
-                        if gram[0] in STOP or gram[-1] in STOP or sum(w not in STOP for w in gram) < 2:
-                            continue
-                        seen[" ".join(gram)] = seen.get(" ".join(gram), 0) + 1
+            text = re.sub(r"\S*[/@\\]\S*", " ", path.read_text(encoding="utf-8", errors="replace").lower())
+            clauses += [(path, c.strip()) for c in re.split(r"[.!?;:,()\[\]{}|\"\n\t`*#>]+", text) if c.strip()]
+    files: dict = {}
+    for path, c in clauses:
+        files.setdefault(c, []).append(path)
+    seen: dict = {}
+    for _, sentence in clauses:
+        if len(set(files[sentence])) >= BOILER_FILES and len(files[sentence]) >= BOILER_TIMES:
+            continue
+        words = re.findall(r"[a-z][a-z0-9']*", sentence)
+        for n in (2, 3, 4):
+            for i in range(len(words) - n + 1):
+                gram = words[i:i + n]
+                if gram[0] in STOP or gram[-1] in STOP or sum(w not in STOP for w in gram) < 2 \
+                        or any(ch.isdigit() for w in gram for ch in w):
+                    continue
+                seen[" ".join(gram)] = seen.get(" ".join(gram), 0) + 1
     rows = read(book) if book else []
     have, stands = {r["word"] for r in rows}, {r["stands"].lower() for r in rows}
     kept = {p: c for p, c in seen.items() if c >= 3 and p not in stands}
