@@ -1,7 +1,8 @@
 # command: ghm away --help
 usage: ghm away [-h] [--repo REPO] [--max-usd MAX_USD]
                 [--max-tokens MAX_TOKENS] [--max-minutes MAX_MINUTES]
-                [--plan-stop PLAN_STOP]
+                [--plan-stop PLAN_STOP] [--turns TURNS] [--model MODEL]
+                [--price]
                 task
 
 a capped overnight claude run on its own branch
@@ -12,8 +13,12 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --repo REPO
-  --max-usd MAX_USD
+  --max-usd MAX_USD     dollars, or auto: priced from the lawbook
   --max-tokens MAX_TOKENS
   --max-minutes MAX_MINUTES
   --plan-stop PLAN_STOP
+  --turns TURNS         turns the task is expected to take (for --max-usd
+                        auto)
+  --model MODEL         the model whose law prices it (for --max-usd auto)
+  --price               print the priced cap and run nothing
 [exit 0]

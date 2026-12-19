@@ -4,6 +4,7 @@
     python <GithubMaster>/loadout/fleetGHM.py census OWNER/REPO [--base master]          # every open PR: DONE, ONE MORE PASS, LIVE, STALE
     python <GithubMaster>/loadout/fleetGHM.py collisions <base> <branch> <branch> ...    # files 2+ branches touched: their selftests, twins
     python <GithubMaster>/loadout/fleetGHM.py leaks [<folder>]                           # caches inside template folders (they crashed the gate)
+    python <GithubMaster>/loadout/fleetGHM.py drift [<folder> ...] [--all]              # what each workspace lacks that most have
     python <GithubMaster>/loadout/fleetGHM.py --selftest
 
 census reads GitHub through `gh api` and keeps a board (scratch/fleet-board.json) so each census says what moved
@@ -15,6 +16,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import os
 import sys
 from pathlib import Path
 
@@ -29,7 +31,7 @@ LEAK_NAMES = {"__pycache__", "node_modules", ".DS_Store"}
 LEAK_SUFFIXES = {".pyc", ".pyo"}
 TEMPLATE_DIRS = ("skeleton", "templates", "template")
 UNION = ("workshop/bench/surface/cases.txt", "config/renames.txt")   # append-only lists two sessions add to at once
-USAGE = "usage: ghm fleet census OWNER/REPO | collisions <base> <branch> <branch> ... | leaks [<folder>]"
+USAGE = "usage: ghm fleet census OWNER/REPO | collisions <base> <branch> <branch> ... | leaks [<folder>] | drift [<folder> ...]"
 
 
 def census_module():
@@ -186,8 +188,35 @@ def main(argv: list[str]) -> int:
         print("\n".join(found) + f"\nleaks: {len(found)} cache(s) inside template folders: delete them; a copier should skip them"
               if found else "leaks: none in template folders")
         return 1 if found else 0
+    if word == "drift":
+        return drift(rest)
     print(USAGE, file=sys.stderr)
     return 2
+
+
+def fleet_of(given: list[str]) -> list[str]:
+    """The folders given; else the workspaces ghm tracks; else, with fewer than three, the git repos beside this one."""
+    if given:
+        return given
+    data = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "workspaces.txt"
+    lines = data.read_text(encoding="utf-8").splitlines() if data.is_file() else []
+    found = [line.strip() for line in dict.fromkeys(lines) if line.strip() and not line.startswith("#") and Path(line.strip()).is_dir()]
+    if len(found) < 3:
+        here = Path.cwd().resolve()
+        found = [p.as_posix() for p in sorted((here if not (here / ".git").exists() else here.parent).iterdir())
+                 if (p / ".git").exists()]
+    return found
+
+
+def drift(rest: list[str]) -> int:
+    """compareGHM's fleet mode over the fleet: per workspace, what most of the others have and it lacks, and what only it has."""
+    folders = fleet_of([r for r in rest if not r.startswith("--")])
+    if len(folders) < 3:
+        print(f"REFUSED: a fleet is three folders or more; found {len(folders)}: name them (ghm fleet drift <a> <b> <c>)")
+        return 2
+    sys.path.insert(0, str(HERE))
+    import compareGHM
+    return compareGHM.main(folders + [r for r in rest if r.startswith("--")])
 
 
 if __name__ == "__main__":
