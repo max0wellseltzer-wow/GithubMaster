@@ -1,0 +1,44 @@
+# 2026-12-19 keel-models: keel, the default preset, against bare on the models Max works on (sonnet, opus)
+why: keel is the default preset (PR 466), proven only on haiku: 36 usage rows, one sheet (headroom), all RIGHT. It has no row on sonnet or opus, and opus has 20 rows in all of usage.txt. The default should be proven where it is used.
+arms: keel against bare. Each sheet already has sonnet history to set the new rows beside: headroom (6 changes, ~$0.90 a sonnet run), long-cloud (10 checks, ~$0.80), compact-exam-hard (35 late answers after compaction, ~$3.70).
+score: questions right (usage.txt checks), then cost per RIGHT. keel stays the default on a model only if it is right as often as bare there and no dearer per RIGHT; else the default is named per model.
+bought with: Max's Claude Platform promotional credit (Max, 2026-12-19: "API credit (Ultra)", $200, renews monthly). Runs bill the API key (CONSOLE_API_KEY), never the plan, and stop before --cap. A cloud session cannot run it (the API refuses another organization's key from there): it runs on Max's PC.
+order: cheapest proof first, so the cap cuts the dearest series. Opus has no price on these sheets yet: seriesGHM guesses 5x the sheet's last runs until its first opus run sets one.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-19_keel-models.txt --cap 190
+status only: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-19_keel-models.txt --status
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model sonnet --runs 5 --since 2026-12-19T00:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model opus --runs 3 --since 2026-12-19T00:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-19T00:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model opus --runs 3 --since 2026-12-19T00:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/compact-exam-hard.toml --model sonnet --runs 5 --since 2026-12-19T00:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/compact-exam-hard.toml --model opus --runs 3 --since 2026-12-19T00:00 --arm keel --arm bare
+verdict: none yet. When status says DONE (or CAP REACHED with enough runs for rule 2): a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-19T16:21Z
+headroom-exam.toml (sonnet, 5 runs an arm, since 2026-12-19T00:00):
+  keel: 0/5 runs; checks -; cost -
+  bare: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for keel, bare (rule 2)
+headroom-exam.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
+  keel: 0/3 runs; checks -; cost -
+  bare: 0/3 runs; checks -; cost -
+  NO VERDICT YET: under 3 counted runs for keel, bare (rule 2)
+long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-19T00:00):
+  keel: 0/5 runs; checks -; cost -
+  bare: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for keel, bare (rule 2)
+long-cloud-exam.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
+  keel: 0/3 runs; checks -; cost -
+  bare: 0/3 runs; checks -; cost -
+  NO VERDICT YET: under 3 counted runs for keel, bare (rule 2)
+compact-exam-hard.toml (sonnet, 5 runs an arm, since 2026-12-19T00:00):
+  keel: 0/5 runs; checks -; cost -
+  bare: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for keel, bare (rule 2)
+compact-exam-hard.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
+  keel: 0/3 runs; checks -; cost -
+  bare: 0/3 runs; checks -; cost -
+  NO VERDICT YET: under 3 counted runs for keel, bare (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->
