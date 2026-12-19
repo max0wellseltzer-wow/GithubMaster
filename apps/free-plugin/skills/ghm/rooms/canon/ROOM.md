@@ -19,6 +19,7 @@ and get the answer from the file, not from memory.
 | `ghm canon` | start CANON.md, or load the uploaded one, and work from it |
 | `ghm branch <piece>/<direction>` | try a new direction; a new node from the current one (or `from <node>`) |
 | `ghm tree [piece]` | show every branch and version, oldest first: `*` chosen, `-` alive, `x` dropped |
+| `ghm graph [piece]` | the tree as a Mermaid diagram: give it as a Mermaid artifact so the user sees and clicks through it (`canon.py graph`) |
 | `ghm why <node or words>` | the path from the first version to it, each step's reason (`path`, or `recall`) |
 | `ghm back to <node>` | continue from that node: new node with `--from <node>`, its values become the working set |
 | `ghm choose <node>` | mark it chosen (one chosen per piece; the old choice goes back to alive) |

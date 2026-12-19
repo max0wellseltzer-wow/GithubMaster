@@ -8,6 +8,7 @@
                                                           add a version node; prints its id (piece/branch#n)
     python canon.py mark CANON.md <node> chosen|alive|dropped [--why "<reason>"]
     python canon.py tree CANON.md [piece]                 every branch as a tree, oldest first, with status and why
+    python canon.py graph CANON.md [piece]                the branches as a Mermaid diagram (render it as an artifact)
     python canon.py path CANON.md <node>                  the chain from the first version to <node>, each step's why
     python canon.py recall CANON.md <words...>            every line (any section, any date) that has all the words
     python canon.py packet CANON.md [--words 160]         CANON: and MADE: lines for the ghm continue packet
@@ -206,6 +207,35 @@ def path(text: str, node: str) -> str:
         k = ns[k]["from"]
     return "\n".join(f"{i + 1}. {k} {ns[k]['date']} [{ns[k]['status']}]: {ns[k]['change']}"
                      + (f" - why: {ns[k]['why']}" if ns[k]["why"] else "") for i, k in enumerate(reversed(chain)))
+
+
+def graph(text: str, piece: str = "") -> str:
+    """The branches as a Mermaid flowchart (a claude.ai artifact renders it): one box per version, arrows from the
+    version it came from, chosen green, dropped grey and struck, the why on hover-free short labels."""
+    ns = {k: v for k, v in nodes(parse(text)).items() if not piece or k.split("/", 1)[0] == piece}
+    if not ns:
+        return "flowchart LR\n  empty[\"no branches yet\"]"
+    ids = {k: f"n{i}" for i, k in enumerate(sorted(ns, key=lambda k: (ns[k]["date"], k)))}
+
+    def label(s: str, n: int = 38) -> str:
+        s = re.sub(r"[\"<>{}\[\]|]", "'", s)
+        return s if len(s) <= n else s[: n - 1] + "…"
+
+    lines = ["flowchart LR"]
+    for k, i in ids.items():
+        f = ns[k]
+        why = f"<br/><i>why: {label(f['why'], 70)}</i>" if f["why"] else ""
+        lines.append(f'  {i}["<b>{label(k)}</b><br/>{f["date"]} · {f["status"]}<br/>{label(f["change"])}{why}"]')
+    for k, i in ids.items():
+        if ns[k]["from"] in ids:
+            lines.append(f"  {ids[ns[k]['from']]} --> {i}")
+    lines += ["  classDef chosen fill:#d9f7be,stroke:#389e0d,stroke-width:3px",
+              "  classDef dropped fill:#f0f0f0,stroke:#999,color:#888,stroke-dasharray:4 3"]
+    for status in ("chosen", "dropped"):
+        hit = [i for k, i in ids.items() if ns[k]["status"] == status]
+        if hit:
+            lines.append(f"  class {','.join(hit)} {status}")
+    return "\n".join(lines)
 
 
 def recall(text: str, words: list[str]) -> str:
@@ -424,6 +454,9 @@ def selftest() -> int:
     f += ["check: loop missed"] * (not any("LOOP" in x for x in check(loop)))
     f += ["tree: loop nodes hidden"] * ("a/b#1" not in tree(loop))
     f += ["check: empty file passed"] * (not check(""))
+    g = graph(t)
+    f += ["graph: shape"] * (not (g.startswith("flowchart LR") and g.count("-->") == 2 and "class " in g and "chosen" in g))
+    f += ["graph: quotes not escaped"] * ('"x"y' in graph(branch(t, "a/b", 'say "hi"', "y")[0]))
     with contextlib.redirect_stdout(io.StringIO()):
         rc = main(["branch", "x.md", "a/b", "c", "--why"])
     f += ["args: flag without value accepted"] * (rc != 2)
@@ -516,6 +549,9 @@ def main(argv: list[str]) -> int:
             return 0
         if cmd == "tree":
             print(tree(text, args[2] if len(args) > 2 else ""))
+            return 0
+        if cmd == "graph":
+            print(graph(text, args[2] if len(args) > 2 else ""))
             return 0
         if cmd == "path" and len(args) > 2:
             print(path(text, args[2]))

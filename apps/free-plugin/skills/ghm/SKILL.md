@@ -17,7 +17,8 @@ remembered:
    starting "ghm pref:"; if not, end the reply with: To keep this for every chat, send: `Remember: <pref>`.
 2. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat
    (a pasted packet counts as 1). At 8, 16, 24..., or once roughly 30,000 characters of pastes, code or drafts
-   have built up since the start or the last packet, or a big paste is no longer needed, or the user says
+   have built up since the start or the last packet (even in message 1: one 30 KB log counts), or a big paste
+   is no longer needed ("won't need it again", "moving on"), or the user says
    "handoff" or is near their limit: answer as usual, then end the same reply with the packet:
 
    **Fresh chat saves usage now:** copy the block → New chat → paste.
@@ -35,10 +36,12 @@ remembered:
    IDEAS: <ideas still alive but not decided: idea - condition or "maybe later">
    OPEN: <questions not yet answered>
    NEXT: <the exact next step or the user's last unanswered ask>
-   FILES: <only files or artifacts the next step needs re-attached>
+   FILES: <the files the next step builds on, e.g. the chosen design, to re-attach>
    ```
    Under 250 words (400 when CANON and MADE carry creative work); leave out empty lines. Never put backticks
-   inside the block (write "svg block", not three backticks): they end the block early and the copy is cut. First scan the chat
+   inside the block (write "svg block", not three backticks): they end the block early and the copy is cut.
+   A chosen piece the work builds on (design, draft, code) goes in FILES: save it to /mnt/user-data/outputs/
+   if you can and say "download it"; if you cannot, give it after the packet in its own block. First scan the chat
    for "remind me", "to do", "need to", "maybe", "idea", "later", "don't forget", "I like", "I hate", "too":
    each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Nothing
    uncertain without UNSURE. If the user keeps going here, offer again at the next trigger.
@@ -62,6 +65,6 @@ Playbooks for jobs (apps, documents, creative canon, debugging, reviews, plans, 
 one ("ghm canon", "ghm workspace"), starts a flow ("ghm flow create ..." opens room flow), stacks rooms ("ghm stack
 a + b": up to 3, kept as MODULES), or asks what there is ("ghm rooms"), read `index.md` in this skill's folder;
 read `routes.md` only if two rooms in the index both fit. Then open `rooms/<name>/ROOM.md`. Do not open one
-otherwise, except: "ghm tree", "ghm why", "ghm branch", "ghm choose", "ghm back to", "ghm check", or a chat that
+otherwise, except: "ghm tree", "ghm graph", "ghm why", "ghm branch", "ghm choose", "ghm back to", "ghm check", or a chat that
 starts with a CANON.md, open room canon; design, video or other creative work that tries a second direction or
 goes into a third chat, or a CANON line over about 120 words, offer room canon once. Inside a room, SKILL_DIR and `scripts/x.py` mean that room's folder; "the X skill" means room X (or code-map).
