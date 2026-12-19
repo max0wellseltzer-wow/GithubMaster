@@ -36,7 +36,7 @@ def read_rows(path: Path) -> list[dict]:
                 r = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(r, dict):
+            if isinstance(r, dict) and r.get("stop") != "api_error":   # a run the API killed is no verdict (armsGHM.load)
                 rows.append(r)
     except OSError:
         pass
@@ -181,6 +181,10 @@ def selftest() -> bool:
         assert seen == [(True, True)] and [p.name for p in Path(d).iterdir()] == ["deep.json"], seen
     assert "--arm deep@GHM_SEAL_AT=150000" in "\n".join(plan(PRESETS))
     assert tune([], Path("/nonexistent-dir"), True) and read_rows(Path("/nonexistent-file")) == []
+    with tempfile.TemporaryDirectory() as d:                                 # an api_error row is no verdict
+        log = Path(d) / "usage.txt"
+        log.write_text(json.dumps({"arm": "a", "verdict": "RIGHT"}) + "\n" + json.dumps({"arm": "a", "verdict": "WRONG", "stop": "api_error"}) + "\n", encoding="utf-8")
+        assert [r["verdict"] for r in read_rows(log)] == ["RIGHT"]
     print("tuneGHM selftest OK")
     return True
 

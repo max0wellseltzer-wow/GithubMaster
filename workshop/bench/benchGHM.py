@@ -3094,6 +3094,7 @@ def paired(one: str, other: str, rows: list[dict] | None = None, model: str = ""
         return [f"{one} against itself is no comparison"]
     if rows is None:
         rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
+    rows = [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
     groups: dict = {}
     for row in rows:
         if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
@@ -3285,6 +3286,7 @@ def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
     from collections import defaultdict
     rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE)
                                           if line.strip().startswith("{")]
+    rows = [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
     runs, open_run = defaultdict(list), {}
     for row in rows:
         if model and row.get("model") != model:
@@ -3443,6 +3445,7 @@ def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
     listed after the ranked ones as "trades quality" (Max: never trade quality); one at -0.01 or above is a tie.
     The table loadout/presets/experiments/drafts/FAVOURITES.md was read from this. Reads only."""
     rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
+    rows = [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
     cell: dict = {}
     for r in rows:
         arm, verdict = r.get("arm"), r.get("verdict")
