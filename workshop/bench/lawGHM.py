@@ -177,7 +177,7 @@ def within(rows, s, rec, by):
             "slopes": dict(sorted(sl.items(), key=lambda kv: kv[0])[:40])}
 
 
-def read_laws(path=LAWS):
+def read_lawbook(path=LAWS):
     out = {}
     if Path(path).exists():
         for line in Path(path).read_text(encoding="utf-8").splitlines():
@@ -200,7 +200,7 @@ def measured(rows):
 
 def fit_all(rows, usage, path=LAWS, now=None):
     rows = measured(rows)
-    old = read_laws(path)
+    old = read_lawbook(path)
     sha, today = usage_sha(usage), (now or datetime.now().strftime("%Y-%m-%d"))
     new = dict(old)
     for s in seeds(rows):
@@ -421,9 +421,9 @@ def selftest():
         check("planted power law recovered within 5%", bool(h) and abs(h["b"] - 1.2) / 1.2 < 0.05 and h["skill"] > 0.8)
         pr = by.get("pright~turns")
         check("noise law retired", bool(pr) and pr["skill"] <= 0.05 and (pr["retired"] or pr["skill"] <= 0.05) and by["wall_s~turns"]["retired"])
-        L = read_laws(lp)
+        L = read_lawbook(lp)
         fit_all(loaded, u, lp, now="2026-01-03")
-        check("retired law kept, date sticky", read_laws(lp)["wall_s~turns"].get("retired_on") == "2026-01-02" and len(read_laws(lp)) == len(L))
+        check("retired law kept, date sticky", read_lawbook(lp)["wall_s~turns"].get("retired_on") == "2026-01-02" and len(read_lawbook(lp)) == len(L))
         a = ask("cost", L, loaded, "haiku", 20)
         check("ask under 100 tokens", len(a) / 3.5 < 100 and a.startswith("$"))
         s = ask("startcost", L, loaded, "haiku", 30, 8000)
@@ -460,7 +460,7 @@ def main(argv):
     if a.cmd == "fit":
         print("\n".join(table(fit_all(rows, armsGHM.USAGE), a.by)))
         return 0
-    laws = read_laws()
+    laws = read_lawbook()
     if a.cmd == "ask" and a.rest:
         print(ask(" ".join(a.rest), laws, rows, a.model, a.turns, a.bytes))
         return 0

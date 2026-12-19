@@ -456,7 +456,7 @@ def main(argv: list | None = None) -> int:
               or "NO RECURRING PHRASES\n", end="")
         print("Nothing written: the book says ask Max before adding.")
     elif act == "list":
-        print("".join(line(row) + "\n" for row in rows) or f"NO SPELLS YET in {book}\n", end="")
+        print("".join(line(row) + "\n" for row in rows) or f"NO SPELLS YET in {book.as_posix()}\n", end="")
     elif act == "laws":
         laws = sorted((r for r in rows if r["law"]), key=lambda r: LAWS.index(r["law"]) if r["law"] in LAWS else len(LAWS))
         print("".join(f"  {r['word']:<16}!{r['law']:<9}{r['holder'] or ('NEEDS HOLDER' if r['law'] != 'told' else 'told: Claude follows it')}"
