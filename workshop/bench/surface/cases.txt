@@ -49,3 +49,7 @@
 44-spell         | spell
 45-fleet         | fleet leaks {ws}
 33-context-none  | context show {ws}
+34-play-owner | play owner Zed
+35-play-bare | play --keep {new}
+46-almanac-empty | almanac --repo {new}
+47-fortune-bad  | fortune --bogus

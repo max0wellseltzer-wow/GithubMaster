@@ -24,6 +24,7 @@ import settings_merge  # noqa: E402
 
 def install(repo: Path) -> None:
     settings_merge.place(HERE, repo, "doctor_cloud.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")
 
 
 def selftest() -> int:

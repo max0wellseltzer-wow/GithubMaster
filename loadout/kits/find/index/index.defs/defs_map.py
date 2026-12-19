@@ -35,8 +35,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), HERE)
-sys.path[:0] = [str(HERE), str(LOADOUT / "guards" / "dupes" / "dupes.graph"), str(LOADOUT / "kits")]   # installed, then in GithubMaster
+LOADOUT = HERE if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), HERE)
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else   # installed: beside it, and no folder above it
+                              [str(LOADOUT / "guards" / "dupes" / "dupes.graph"), str(LOADOUT / "kits")])   # in GithubMaster
 import dupes_guard as guard  # noqa: E402
 
 COMMON = 3                # a name defined in this many files is in no line
