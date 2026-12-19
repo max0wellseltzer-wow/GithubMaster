@@ -806,6 +806,15 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        boarded = Path(tmp) / "boarded"                     # settings.json hands SessionStart to a switchboard slot
+        (boarded / ".claude").mkdir(parents=True)
+        (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+            "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+        (boarded / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [{"id": "SessionStart:fractal",
+            "event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py"', "mode": "on"}]}), encoding="utf-8")
+        (boarded / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is taken out of settings.local.json (2026-12-18: 7 ran twice)",
+                   untwin(boarded) == ["SessionStart fractal.py"])]
         cmd = lambda text: [{"type": "command", "command": text}]  # noqa: E731
         (Path(tmp) / "bad.py").write_text("def (:\n", encoding="utf-8")
         cases += [("a hook that starts a program that is not there is broken, also behind an environment word",
