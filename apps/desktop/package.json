@@ -1,0 +1,14 @@
+{
+  "name": "githubmaster-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GithubMaster desktop app: a Tauri v2 wrapper around apps/ui plus a tray, background checks, keys and updates.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

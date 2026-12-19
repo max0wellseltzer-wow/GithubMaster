@@ -1,5 +1,5 @@
 diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
-index 3805e0c..412f988 100644
+index 4a8ba0f..48e5455 100644
 --- a/loadout/usageGHM.py
 +++ b/loadout/usageGHM.py
 @@ -41,7 +41,8 @@ import os
@@ -11,8 +11,8 @@ index 3805e0c..412f988 100644
 +from decimal import ROUND_HALF_UP, Decimal
  from pathlib import Path
  
- sys.path.insert(0, str(Path(__file__).resolve().parent))
-@@ -51,6 +52,8 @@ FLOOR = 20_000          # a cold call smaller than this is not worth naming (cac
+ sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
+@@ -52,6 +53,8 @@ FLOOR = 20_000          # a cold call smaller than this is not worth naming (cac
  TTL_1H, TTL_5M = 3600, 300
  WRITE_5M, WRITE_1H = 1.25, 2.0
  GOAL = re.compile(r"\A\s*goal\s*:", re.I)
@@ -21,7 +21,7 @@ index 3805e0c..412f988 100644
  
  
  def project_dirs(repo: Path) -> list[Path]:
-@@ -114,29 +117,70 @@ def message_text(content) -> str:
+@@ -115,29 +118,70 @@ def message_text(content) -> str:
      return ""
  
  
@@ -104,7 +104,7 @@ index 3805e0c..412f988 100644
          row["began"] = row["began"] or at
      for item in lines:
          kind, message = item.get("type"), item.get("message") if isinstance(item.get("message"), dict) else {}
-@@ -157,11 +201,15 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
+@@ -158,11 +202,15 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
              said = item["attachment"]
              if str(said.get("type", "")).startswith("hook"):
                  row["hooks"] += len(str(said.get("content") or said.get("stdout") or ""))
@@ -123,7 +123,7 @@ index 3805e0c..412f988 100644
      return row
  
  
-@@ -181,7 +229,29 @@ def share(row: dict) -> str:
+@@ -182,7 +230,29 @@ def share(row: dict) -> str:
      return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
  
  
@@ -154,7 +154,7 @@ index 3805e0c..412f988 100644
             "stub", "back", "hooks", "results", "skills")
  
  
-@@ -190,25 +260,77 @@ def table(rows: list[dict], label: str) -> list[str]:
+@@ -191,25 +261,77 @@ def table(rows: list[dict], label: str) -> list[str]:
      for row in rows:
          cells = [row["began"].strftime("%Y-%m-%d %H:%M") if label == "session" and row["began"] else row.get("label", "?"),
                   row["session"], str(row["calls"]), k(row["in"]), k(row["write"]), k(row["read"]), k(row["out"]),
@@ -243,7 +243,7 @@ index 3805e0c..412f988 100644
  
  
  def scoreboard(rows: list[dict]) -> list[str]:
-@@ -220,6 +342,7 @@ def scoreboard(rows: list[dict]) -> list[str]:
+@@ -221,6 +343,7 @@ def scoreboard(rows: list[dict]) -> list[str]:
      many = sum(1 for row in rows if row["goals"] > 1)
      stubbed = sum(1 for row in rows if row["stub"])
      spent = total["weight_write"] + total["weight_read"]
@@ -251,7 +251,7 @@ index 3805e0c..412f988 100644
      return [f"Scoreboard over {len(rows)} sessions (lead measures; {settings_merge.owner()} sets any line to hold them to):",
              f"  one goal (a fenced block):       {100 * one // n}% of sessions; more than one goal: {100 * many // n}%",
              f"  ended with a shutdown stub:      {100 * stubbed // n}%",
-@@ -228,7 +351,9 @@ def scoreboard(rows: list[dict]) -> list[str]:
+@@ -229,7 +352,9 @@ def scoreboard(rows: list[dict]) -> list[str]:
              "  cache writes' share of cache:    -",
              f"  sent back by a Stop hook:        {total['back']}",
              f"  helpers:                         {total['helpers']}, {k(total['helper_tokens'])} tokens",
@@ -262,7 +262,7 @@ index 3805e0c..412f988 100644
  
  
  def selftest() -> int:
-@@ -262,7 +387,7 @@ def selftest() -> int:
+@@ -263,7 +388,7 @@ def selftest() -> int:
          if share(row) != "99%":          # writes 123,000 x2 against reads 30,000 x0.05 = 1,500
              problems.append(f"the cache writes' share came out {share(row)}, not 99%")
          rendered = "\n".join(table([row], "session") + table(by_week([row]), "week") + scoreboard([row]))
@@ -271,7 +271,7 @@ index 3805e0c..412f988 100644
              if want not in rendered:
                  problems.append(f"the report does not say {want!r}")
      for line in problems:
-@@ -279,18 +404,63 @@ def main() -> int:
+@@ -280,18 +405,63 @@ def main() -> int:
      ap.add_argument("repo")
      ap.add_argument("--last", type=int, default=15, help="sessions shown (default 15)")
      ap.add_argument("--week", action="store_true", help="one row per week")

@@ -1,0 +1,5 @@
+from src.checkout import checkout
+
+
+def test_checkout():
+    assert checkout(10.0) == 12.0

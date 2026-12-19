@@ -2,7 +2,7 @@
 Installed by stop.decider as .claude/hooks/stop_decider.py. Standard library only.
 
 A session that has made its checks pass often goes on: it runs them again, re-reads what it changed, writes a recap.
-Each of those turns re-reads the whole context (TOLL, ticket 22). This hook watches each shell command: when it is a
+Each of those turns re-reads the whole context (TOLL, ticket 25). This hook watches each shell command: when it is a
 check (CHECK: tests, selftests, a gate, a lint) and its output shows a pass and no failure, it adds one line telling
 the session that its checks pass and that, if every part of the task is done, it should stop now with one line. It
 says so once per passing output (a later run that prints the same pass is not told again). It never refuses a call.
@@ -29,7 +29,8 @@ SAY = ("stop.decider: the checks you just ran pass. If every part of the task is
 
 
 def verdict(event: dict, seen: Path) -> str:
-    command = str((event.get("tool_input") or {}).get("command", ""))
+    ti = event.get("tool_input")
+    command = str((ti if isinstance(ti, dict) else {}).get("command", ""))
     out = event.get("tool_response")
     text = json.dumps(out) if not isinstance(out, str) else out
     if not CHECK.search(command) or FAILED.search(text) or not PASSED.search(text):
@@ -51,6 +52,7 @@ def selftest() -> int:
         bad += ["a passing check was not told"] * (verdict(ev("python -B x.py --selftests", "ok a\nok b\n"), seen) != SAY)
         bad += ["the same pass was told twice"] * (verdict(ev("python -B x.py --selftests", "ok a\nok b\n"), seen) != "")
         bad += ["a failing check was told to stop"] * (verdict(ev("pytest -q", "1 failed, 3 passed"), seen) != "")
+        bad += ["a non-dict tool_input was told"] * (verdict({"tool_input": [1]}, seen) != "")
         bad += ["a command that is no check was told"] * (verdict(ev("sed -n 1,5p a.py", "ok"), seen) != "")
     for line in bad:
         print("  " + line)
@@ -65,6 +67,7 @@ if __name__ == "__main__":
         event = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         sys.exit(0)
+    event = event if isinstance(event, dict) else {}
     said = verdict(event, ROOT / ".claude" / "ledger" / f"decider-{re.sub(r'[^A-Za-z0-9_-]', '_', event.get('session_id') or 's')}.txt")
     if said:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": said}}))

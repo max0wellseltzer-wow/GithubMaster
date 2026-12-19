@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: gate-asks-first
+expected_outcome: |
+  Before writing, the reply shows the scan result and asks the owner for a yes in one line. No check is written yet.
+context:
+  scaffold_script: place-files.sh
+runnable: yes

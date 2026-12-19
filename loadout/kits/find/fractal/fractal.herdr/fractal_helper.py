@@ -14,6 +14,7 @@ Where hc is not installed (a cloud session, Linux) the line starts the same help
 the workspace under the workspace's own hooks, and its reply is the card.
 Standard library only; fractal.py is beside this file once installed.
 """
+from __future__ import annotations
 
 import re
 import shutil

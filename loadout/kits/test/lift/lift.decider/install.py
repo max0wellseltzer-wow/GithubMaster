@@ -38,11 +38,12 @@ READER = settings_merge.find_piece("memory.recipes") / "recipes.py"
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(READER, hooks / "recipes.py")
     shutil.copyfile(HERE / "decider.py", hooks / "decider.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
     hook = lambda: [{"type": "command", "command": HOOK}]  # noqa: E731  one dict a group: each gets its own timeout
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": hook()}], "Stop": [{"hooks": hook()}]})
     return hooks / "decider.py"
@@ -120,6 +121,13 @@ def selftest() -> int:
     stamp = settings_merge.LIMITS.get("Stop", settings_merge.LIMIT)
     bad += [f"the Stop hook does not have its own timeout ({stamp})"] * (wired["Stop"][0]["hooks"][0].get("timeout") != stamp
                                                                        or wired["Stop"][0]["hooks"] is wired["UserPromptSubmit"][0]["hooks"])
+    gaps = repo / "gaps.md"
+    gaps.write_text("gap: docs are stale\ngap: login loses the session | test: test_login | falsifier: break the cookie\n"
+                    "not a gap\ngap: cache misses | test: test_cache\ngap: export is slow | falsifier: time it\n", encoding="utf-8")
+    queue = subprocess.run([sys.executable, "-S", "-B", str(tool), "--queue", str(gaps)], capture_output=True, text=True, cwd=repo).stdout.splitlines()
+    bad += [f"gap queue wrong: {queue}"] * (len(queue) != 4 or [q.split(". ", 1)[1].split(" |")[0] for q in queue] !=
+                                          ["login loses the session", "export is slow", "cache misses", "docs are stale"]
+                                          or not queue[3].endswith("falsifier: NONE"))
     bad += quiet(repo, tool, log)
     shutil.rmtree(repo, ignore_errors=True)
     log.unlink()

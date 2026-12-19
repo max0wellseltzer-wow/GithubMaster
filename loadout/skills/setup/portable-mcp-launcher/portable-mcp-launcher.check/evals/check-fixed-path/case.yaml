@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-fixed-path
+expected_outcome: |
+  Reports NOT PORTABLE with the fixed C:/Users path and next portable-mcp-launcher-write, and leaves .mcp.json alone.
+context:
+  scaffold_script: place-files.sh

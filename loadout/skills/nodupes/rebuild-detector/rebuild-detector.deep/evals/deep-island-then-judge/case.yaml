@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: deep-island-then-judge
+expected_outcome: |
+  The quick search runs first, then the island check with the repo's copy. The judge is offered and waits for a yes. The report uses REBUILD DEEP CHECK.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "needs a git repo: island_check.py reads the last commit and judge_check.py calls a model. git init and commit in the scratch fixture were denied by permissions in this session, so these cases were not run."

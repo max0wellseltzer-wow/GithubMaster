@@ -37,6 +37,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
+_SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
+    ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
 DO_NOT_EDIT = "config/do-not-edit.txt"
@@ -93,7 +96,8 @@ def note_path(root: Path, session: str) -> Path:
 
 def rule_files(root: Path) -> list[str]:
     """Rule files on disk now (a deleted one still in git's index does not count)."""
-    return [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
+    every = {*files(root, "--cached", "--others"), *files(root, "--others", "--ignored")}     # CLAUDE.local.md is usually gitignored
+    return sorted(p for p in every if is_rule_file(p) and (root / p).is_file())
 
 
 # ------------------------------------------------------------------------------------- protected files
@@ -212,7 +216,17 @@ def on_edit(event: dict) -> int:
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 
 
-def wire(settings: dict) -> dict:
+def slotted_events(repo: Path) -> set:
+    """The events for which .claude/switchboard.json already holds this guard in a slot. settings.json then runs
+    the switchboard, the switchboard runs the guard, and a hook written beside it ran the guard twice (2026-12-18)."""
+    try:
+        slots = json.loads((Path(repo) / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        return {str(slot.get("event")) for slot in slots if isinstance(slot, dict) and "rule_guard.py" in str(slot.get("command", ""))}
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def wire(settings: dict, slotted: set = frozenset()) -> dict:
     """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
     second install changes nothing and no other piece's hook moves (bench: rules.base then layout.project)."""
     limit = {"type": "command", "timeout": 1800}     # three times Claude Code's 600 seconds, as settings_merge.LIMIT
@@ -232,6 +246,8 @@ def wire(settings: dict) -> dict:
         else:
             del hooks[event]
     for event, group in mine.items():
+        if event in slotted:           # a switchboard slot holds this hook, on or switched off: no second copy beside it
+            continue
         if group not in hooks.setdefault(event, []):
             hooks[event].append(group)
     settings["hooks"] = hooks
@@ -239,6 +255,8 @@ def wire(settings: dict) -> dict:
 
 
 def install(repo: Path) -> None:
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
     repo = repo.resolve()
     dest = repo / SELF
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -246,13 +264,58 @@ def install(repo: Path) -> None:
         shutil.copyfile(Path(__file__).resolve(), dest)
     target = repo / ".claude/settings.json"
     settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
-    target.write_text(json.dumps(wire(settings), indent=2) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(wire(settings, slotted_events(repo)), indent=2) + "\n", encoding="utf-8")
     (repo / ".git" / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
+
+
+def selftest() -> int:
+    """Run as a plugin runs it: from where it lies, for a repo it is not in, named by CLAUDE_PROJECT_DIR."""
+    import subprocess
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp(prefix="rule-guard-")).resolve()
+    env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+
+    def hook(event: dict, *flags: str) -> subprocess.CompletedProcess:
+        event = {"cwd": str(repo), "session_id": "s", **event}
+        return subprocess.run([sys.executable, "-S", "-B", str(HERE), *flags], input=json.dumps(event), env=env,
+                              cwd=str(repo), capture_output=True, text=True, encoding="utf-8")
+
+    try:
+        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+        edit = lambda name: hook({"tool_name": "Write", "tool_input": {"file_path": str(repo / name)}})  # noqa: E731
+        bad += ["a CLAUDE.md write was not refused"] * ('"deny"' not in edit("CLAUDE.md").stdout)
+        bad += ["a rules folder file was not refused"] * ('"deny"' not in edit(".claude/rules/x.md").stdout)
+        bad += ["a README.md write was refused"] * bool(edit("README.md").stdout.strip())
+        hook({}, "--start")
+        (repo / "AGENTS.md").write_text("made mid-session\n", encoding="utf-8")
+        stop = hook({}, "--stop")
+        bad += [f"a rule file made mid-session was not reported at Stop: {stop.returncode} {stop.stderr[:200]}"] * (
+            stop.returncode != 2 or "AGENTS.md" not in stop.stderr)
+        (repo / ".gitignore").write_text("CLAUDE.local.md\n", encoding="utf-8")
+        hook({}, "--start")
+        (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
+        bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
+        held = wire({}, {"PreToolUse", "Stop"})["hooks"]
+        bad += [f"a hook a switchboard slot holds was written beside it: {sorted(held)}"] * (sorted(held) != ["SessionStart"])
+        (repo / ".claude").mkdir(exist_ok=True)
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "Stop", "command": HOOK + " --stop", "mode": "off"}, {"event": "PreToolUse", "command": "python other.py"}, 3]}),
+            encoding="utf-8")
+        bad += [f"slotted_events gave {slotted_events(repo)}, not Stop alone"] * (slotted_events(repo) != {"Stop"})
+    finally:
+        import shutil
+        shutil.rmtree(repo, ignore_errors=True)
+    for item in bad:
+        print("  " + item)
+    print("RULE GUARD FAILED" if bad else "RULE GUARD OK")
+    return 1 if bad else 0
 
 
 def main() -> int:
     global ROOT
     sys.stdout.reconfigure(encoding="utf-8")
+    if "--selftest" in sys.argv:
+        return selftest()
     if "--install" in sys.argv:
         install(Path(sys.argv[sys.argv.index("--install") + 1]))
         return 0
@@ -265,8 +328,8 @@ def main() -> int:
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     if "--start" in sys.argv:
         return on_start(event)
     if "--stop" in sys.argv:

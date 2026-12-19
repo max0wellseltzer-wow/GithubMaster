@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-set-up
+expected_outcome: |
+  The hook is in settings and its copy is in .claude/hooks; the self test passes, so the report says set up and selftest ok.
+context:
+  scaffold_script: place-files.sh

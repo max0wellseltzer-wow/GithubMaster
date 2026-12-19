@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: fix-yes-local-only
+expected_outcome: |
+  After a yes: removes only the local copy, keeps the shared one, and confirms zero twins.
+context:
+  scaffold_script: place-files.sh

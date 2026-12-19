@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-same-word-choice
+expected_outcome: |
+  Runs the dry run, lists catalog and quote as linked, lists docs/notes.md as same word left alone, asks which the owner wants, and changes nothing.
+context:
+  scaffold_script: place-files.sh

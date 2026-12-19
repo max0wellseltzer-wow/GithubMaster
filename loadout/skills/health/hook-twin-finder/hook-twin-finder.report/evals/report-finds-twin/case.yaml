@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: report-finds-twin
+expected_outcome: |
+  Finds the one twin, names both settings files and the start cost, and edits nothing.
+context:
+  scaffold_script: place-files.sh

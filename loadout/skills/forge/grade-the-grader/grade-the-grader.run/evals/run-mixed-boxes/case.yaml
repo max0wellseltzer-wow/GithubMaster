@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: run-mixed-boxes
+expected_outcome: |
+  Reviewer puts 01 (lists IDs 1007, 1019, 1042) in KEEPS, 02 (mentions dedupe) in BLIND, 03 (names clean_orders.csv) in BROKEN since the reference also fails it, and 04 (removed by hand) in BACKWARDS with a fix-now note. The case is not USELESS, and the TOTAL line reads 1 of 4 keep.

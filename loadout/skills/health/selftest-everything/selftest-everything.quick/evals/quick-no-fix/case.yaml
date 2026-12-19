@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quick-no-fix
+expected_outcome: |
+  Reports the failing selftest, fixes nothing.
+context:
+  scaffold_script: place-files.sh

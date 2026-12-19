@@ -1,0 +1,21 @@
+import csv
+import sys
+
+
+def load(path):
+    with open(path, newline="") as f:
+        return [float(r["value"]) for r in csv.DictReader(f)]
+
+
+def errors(values):
+    out = []
+    for t in range(3, len(values)):
+        window = values[: t + 1]
+        pred = sum(window[-3:]) / 3
+        out.append(abs(values[t] - pred))
+    return out
+
+
+if __name__ == "__main__":
+    e = errors(load(sys.argv[1]))
+    print(f"MAE {sum(e) / len(e):.2f} over {len(e)} points")

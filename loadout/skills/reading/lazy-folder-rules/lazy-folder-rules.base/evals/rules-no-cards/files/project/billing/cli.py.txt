@@ -1,0 +1,12 @@
+"""Command line entry for the monthly report."""
+
+import sys
+
+from billing.report import monthly_report
+
+
+def main(argv):
+    """Print the report for the region named first on the command line."""
+    region = argv[1] if len(argv) > 1 else "EU"
+    print(monthly_report(sys.stdin.read().splitlines(), region))
+    return 0

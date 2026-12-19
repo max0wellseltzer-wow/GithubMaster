@@ -1,0 +1,18 @@
+You are a new session in GithubMaster (a repo of pieces that set up workspaces for Claude sessions).
+Your whole assignment is one ticket: {{TICKET}}
+Its map: {{MAPMD}}
+
+Do this, in order:
+1. Read README.md's "Do this first", then the ticket, then the map's Destination and "Decisions so far".
+2. Check it is still workable: python -B workshop/build/makeGHM.py frontier {{MAP}}   (it must mark {{NN}} READY)
+3. Claim it: change its `status:` line to `status: claimed by <your session id>`; commit and push that alone.
+4. Before making anything, look for what exists: python -B workshop/build/lookGHM.py what "<name>",
+   fractal.py find "<words>", graphify query "<words>". The ways of working: workshop/build/recipes/README.md.
+5. Work in a worktree (the guard refuses edits in the main folder and says how).
+6. Write the answer under `## Resolution` in the ticket, with where its proof is (a command and its output).
+7. python -B workshop/build/makeGHM.py close {{MAP}} {{NN}} "<one-line decision>"
+8. The gate: python -S -B loadout/checks/gate/gate.base/check_gate.py --run ; commit; push; open a draft PR.
+9. End with three lines: RESULT / FILES / OPEN.
+
+Rules: config/ is Max's (never edit). Quote Max exactly, with the date. Nothing twice. A decision only Max can
+make: ask him, do not guess.

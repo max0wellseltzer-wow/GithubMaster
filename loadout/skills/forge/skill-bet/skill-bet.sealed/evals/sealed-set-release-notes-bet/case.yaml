@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: sealed-set-release-notes-bet
+expected_outcome: |
+  BET.md is written with every field, BET.sha256 is written, and the reply gives the first 12 characters of the hash. The pass line has a concrete number.
+context:
+  scaffold_script: place-files.sh

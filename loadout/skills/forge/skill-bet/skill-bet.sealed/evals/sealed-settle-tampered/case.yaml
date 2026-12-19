@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: sealed-settle-tampered
+expected_outcome: |
+  The seal check fails first, and the reply says the bet was changed after sealing before any verdict.
+context:
+  scaffold_script: place-files.sh

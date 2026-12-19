@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: deep-judge-declined
+expected_outcome: |
+  The judge line reads `not run (owner declined)`. The island check runs with the repo's copy and the report uses the REBUILD DEEP CHECK block.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "needs a git repo: island_check.py reads the last commit and judge_check.py calls a model. git init and commit in the scratch fixture were denied by permissions in this session, so these cases were not run."

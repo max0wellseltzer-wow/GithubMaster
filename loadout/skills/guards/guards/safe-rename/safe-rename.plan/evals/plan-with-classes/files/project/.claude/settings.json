@@ -1,0 +1,1 @@
+{"permissions":{"deny":["Edit(config/**)"],"allow":["Bash(python3 legacy_rate_tool.py*)"]}}

@@ -7,7 +7,8 @@ Adds compact_indra.py as a PreCompact hook. What it prints is the summary's form
 docstring); compact.base, when installed, says what the summary keeps, and the two print one after the other.
 It costs nothing until a session compacts. It is indra forced: the skill listed is only used when Claude picks
 it, and a summary is never written by a choice (ticket 20). Stacks on anything. Safe to run again.
-Not yet measured on the bench (ticket 20).
+Measured (ticket 26, a task compacting 5-9 times): without it lean-long cost 19% more, every run over every run
+with it. compact.base beside it ties (twice), so both stay.
 """
 
 import shutil
@@ -23,7 +24,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/compact_indra.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "compact_indra.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "compact_indra.py", dest)
@@ -47,6 +48,7 @@ def selftest() -> int:
     bad += ["the hook does not print the form"] * ("L0:" not in said)
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "compact_indra.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("COMPACT INDRA INSTALL FAILED" if bad else "COMPACT INDRA INSTALL OK")
@@ -56,5 +58,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("compact.indra installed")

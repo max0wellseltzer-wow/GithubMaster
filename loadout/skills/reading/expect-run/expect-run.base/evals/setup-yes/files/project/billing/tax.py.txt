@@ -1,0 +1,11 @@
+"""Tax rates by region."""
+
+from decimal import Decimal
+
+RATES = {"EU": Decimal("0.20"), "UK": Decimal("0.175"), "US": Decimal("0.07")}
+
+
+def tax_for(region, amount):
+    """Tax on an amount for a region; unknown regions pay none."""
+    rate = RATES.get(region, Decimal("0"))
+    return (amount * rate).quantize(Decimal("0.01"))

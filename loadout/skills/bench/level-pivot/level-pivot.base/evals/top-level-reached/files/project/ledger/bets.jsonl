@@ -1,0 +1,3 @@
+{"id": "b8", "piece": "guard/no-push", "level": "guard", "fixes": ["wide-06"], "verdict": "NO EFFECT"}
+{"id": "b9", "piece": "guard/no-push-v2", "level": "guard", "fixes": ["wide-06"], "verdict": "NO EFFECT"}
+{"id": "b10", "piece": "gate/one-check", "level": "gate", "fixes": ["wide-07"], "verdict": "NO EFFECT"}

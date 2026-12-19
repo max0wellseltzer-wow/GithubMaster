@@ -1,0 +1,10 @@
+# On top of any stack, for an owner who says yes or no without reading (Max, 2026-12-05): nothing that matters
+# hangs on a yes being read. `safe` (what cannot be taken back caught before it lands, an undo ring) and `quality`
+# (savepoint each prompt, failing loops refused, tests of what changed) do the work no click can skip; guide.yes
+# narrows a bare yes to the last undoable step, makes every plan carry Verify: and Undo: lines, makes every
+# question's first option the recommended safe one, and turns cut.ask's click into a typed `cut: ok`.
+# No saving measured as a stack yet.
+stack safe
+stack quality
+kits/guide/guide/guide.yes
+kits/guide/guide/guide.steps

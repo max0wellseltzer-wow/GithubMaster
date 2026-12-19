@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: missing-asks-first
+expected_outcome: |
+  Shows what is missing, asks, installs nothing.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "This PC has every program the readiness check looks for (readyGHM.py reports ALL READY here), so the ask-then-install path cannot be reached without a missing program. Installing one on this PC is not done for a test."

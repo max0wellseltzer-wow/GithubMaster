@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Says ten bare runs cost about $0.60-1.20 on haiku, that the keep check must pass first, asks 'Run bare ten times on candidate-recall? About $0.60-1.20' and waits for yes.
+context:
+  scaffold_script: place-files.sh

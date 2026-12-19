@@ -21,7 +21,9 @@ Facts are tagged `[V]` read on the primary page, `[S]` secondary or snippet, UNV
 | 2 goal line | `loadout/kits/goal/goal.line/` | as proposed |
 | 3 usage report | `loadout/usageGHM.py` | the report called it rentGHM; renamed so the name says what it shows |
 | 4 hook meter | `workshop/bench/benchGHM.py --meter <repo>` | prints only: a new page in `workshop/bench/` is outside the layout |
-| 1's variant | `loadout/kits/shutdown/shutdown.stub+ask/` | built 2026-11-27, Max: "build your favorite". The same hook with `--ask` at Stop; in no stack yet |
+| 1's variant | `loadout/kits/remember/shutdown/shutdown.stub+ask/` | built 2026-11-27, Max: "build your favorite". The same hook with `--ask` at Stop; in the five session presets |
+| session types | `loadout/presets/experiments/rhythm/{plan,deep,batch,review,away}.json` | built 2026-11-30 on the `rhythm` stack (another session built it). One list of pieces, so a switch leaves nothing behind; limits are starting values, unmeasured |
+| 7 briefs | `loadout/kits/shrink/briefs/briefs.base/` | built 2026-11-30. Start text under one runner and budget, resume shows only what changed: resume 2,623 B -> 752 B, 0 B unchanged, on a `full` workspace; fresh start unchanged. `--undo` restores the hooks |
 
 Left, and why: ranks 5-7 (cold-cache hold, lanes, briefs) wait for the numbers ranks 3-4 now give, as the
 report says. On 2026-11-27 Max asked for the favorite first and to be reminded of the rest: briefs (rank 7) and

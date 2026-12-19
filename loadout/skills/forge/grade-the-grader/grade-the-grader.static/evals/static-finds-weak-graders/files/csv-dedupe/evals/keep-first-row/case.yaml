@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: keep-first-row
+expected_outcome: |
+  Order 1007 appears twice; the first occurrence (row 3) is kept.

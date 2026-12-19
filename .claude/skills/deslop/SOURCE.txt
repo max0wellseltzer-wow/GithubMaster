@@ -1,0 +1,1 @@
+source: https://github.com/davila7/claude-code-templates (MIT License), local copy C:\SLOPGITREPOS_andOtherpeoplesFormats\davila7_claude-code-templates\cli-tool\components\skills\sentry\deslop, installed 2026-11-13

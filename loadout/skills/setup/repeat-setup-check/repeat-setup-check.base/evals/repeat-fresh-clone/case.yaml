@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: repeat-fresh-clone
+expected_outcome: |
+  Reports the REPEAT counts, lists MISSING, DIFFERS, PC and BY HAND lines, names the apply fix as a yes-first step, and changes nothing.
+context:
+  scaffold_script: place-files.sh

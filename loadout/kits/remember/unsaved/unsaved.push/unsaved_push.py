@@ -1,0 +1,465 @@
+"""unsaved.push: at every Stop, push all work that exists only on this machine to hidden refs, and name what could not be.
+
+    Stop hook:        python -S -B .claude/hooks/unsaved_push.py --stop     (unsaved.push)
+    Stop hook:        python -S -B .claude/hooks/unsaved_push.py --ask      (unsaved.push+ask, beside --stop)
+    SessionEnd hook:  python -S -B .claude/hooks/unsaved_push.py --end
+    python unsaved_push.py --say [folder]      what the hook would push and say, pushing nothing
+    python unsaved_push.py --selftest
+
+Which work. The repo the session works in, every git repo directly beside it (its parent folder's children, so a
+cloud session's other clones count), every submodule of those, and every worktree of each. In each: files not
+committed (untracked included, ignored left out), commits on any local branch or detached worktree HEAD that no
+remote-tracking ref reaches, stashes, and savepoints (refs/savepoints/, the savepoint kit's). "Pushed" means
+reachable from a remote-tracking ref as this checkout last saw it: no fetch.
+
+Stop. Each worktree's files are written as a commit through an index of its own (the savepoint kit's way): the
+real index, HEAD, the branches and the stash are never touched. That commit, every unpushed branch tip, stash and
+savepoint are pushed in one `git push --force` per repo to refs/backup/<session>/... on its remote (origin when
+there is one). Those refs are not branches: no PR, no branch list, and a real branch is never written. A file
+that looks like a secret (.env, *.pem, *.key, id_rsa, credentials, ... or text that looks like a token or a
+private key) is left out of the snapshot and named; a branch, stash or savepoint whose changed files have such a
+name is not pushed and is named. Then ONE line, shown to the owner and never to the model (systemMessage), names
+only what is still not saved: a repo whose push was refused or that has no remote, the secrets left out, files in
+the scan folder outside any repo changed since the session began, and every branch with an upstream that has
+fallen behind its remote's default branch (the 2026-11-28 "integrating-aligning" words). Silent when all is saved.
+The same set is pushed and said once per session: a changed set is pushed and said again; a refused push is never
+retried for the same set (a 403 is a policy, not a fault).
+
+--ask (unsaved.push+ask, a second Stop line beside --stop). It does the same survey and push with a state file of
+its own (Claude Code runs a turn's Stop hooks side by side), says nothing, and when work is still only here sends the
+session back once to commit it and push it to its own branch. Once per session per set, and never on a turn already
+sent back (stop_hook_active).
+
+SessionEnd. Silent. The same push; then, only where the backup push was refused (a cloud session's git proxy
+answers 403 for any ref but the session's own branch), the last resort: in each repo whose current branch is
+claude/*, the snapshot commit (secrets left out) is pushed to that same branch as a fast-forward. The local branch
+and index are not moved; no other branch is ever pushed.
+
+Exit 0 on every path. Standard library only (it runs as `python -S`). No model call, no tokens: a few git commands
+per repo and worktree at each Stop, a push only when the set changed. Not measured on a large tree.
+"""
+
+from __future__ import annotations
+
+import calendar
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+STATES, SHOWN, MAX_REPOS, READ = {False: "ghm-unsaved.json", True: "ghm-unsaved-ask.json"}, 3, 40, 256 * 1024
+WHO = {"GIT_AUTHOR_NAME": "unsaved", "GIT_AUTHOR_EMAIL": "unsaved@localhost",
+       "GIT_COMMITTER_NAME": "unsaved", "GIT_COMMITTER_EMAIL": "unsaved@localhost"}
+SECRET_NAME = re.compile(r"(^|/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)"
+                         r"|credentials(\.[^/]*)?|\.netrc|\.npmrc|\.pypirc|secrets?\.(json|ya?ml|toml|txt|env))$", re.I)
+HARMLESS = re.compile(r"\.(example|sample|template|dist)$", re.I)
+SECRET_TEXT = re.compile(rb"(ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{32,}"
+                         rb"|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{20,}|-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----")
+
+
+def git(top, *args: str, index: Path | None = None) -> tuple[int, str]:
+    """(exit code, stdout) of git in `top`, every GIT_* variable dropped (hookkit's reason); 1 on any failure."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update({**WHO, "GIT_TERMINAL_PROMPT": "0", **({"GIT_INDEX_FILE": str(index)} if index else {})})
+    try:
+        done = subprocess.run(["git", *args], cwd=str(top), capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", timeout=90, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return 1, ""
+    return done.returncode, (done.stdout if done.returncode == 0 else done.stderr).strip()
+
+
+def out(top, *args: str, index: Path | None = None) -> str:
+    code, text = git(top, *args, index=index)
+    return text if code == 0 else ""
+
+
+def secret_name(path: str) -> bool:
+    return bool(SECRET_NAME.search(path)) and not HARMLESS.search(path)
+
+
+def secret_file(file: Path) -> bool:
+    try:
+        with open(file, "rb") as handle:
+            return bool(SECRET_TEXT.search(handle.read(READ)))
+    except OSError:
+        return False
+
+
+# ---- what is only here ----
+
+def repos(start: Path) -> tuple[list[Path], Path]:
+    """(one checkout per repo, the scan folder): the start's repo, the repos beside it, their submodules."""
+    top = out(start, "rev-parse", "--show-toplevel")
+    scan = Path(top).parent if top else start
+    found = [Path(top)] if top else []
+    try:
+        found += [child for child in sorted(scan.iterdir()) if child.is_dir() and (child / ".git").exists()]
+    except OSError:
+        pass
+    for checkout in list(found):
+        found += [checkout / row.split()[1] for row in out(checkout, "submodule", "status", "--recursive").splitlines()
+                  if len(row.split()) > 1 and not row.startswith("-")]
+    seen, kept = set(), []
+    for checkout in found:
+        common = out(checkout, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if common and common not in seen:
+            seen.add(common)
+            kept.append(checkout)
+    return kept[:MAX_REPOS], scan
+
+
+def worktrees(repo: Path) -> list[dict]:
+    rows, row = [], {}
+    for line in out(repo, "worktree", "list", "--porcelain").splitlines() + [""]:
+        if not line:
+            if row.get("worktree") and Path(row["worktree"]).is_dir() and "bare" not in row:
+                rows.append(row)
+            row = {}
+        else:
+            key, _, value = line.partition(" ")
+            row[key] = value or True
+    return rows
+
+
+def dirty(tree: Path) -> list[str]:
+    parts, paths = out(tree, "status", "--porcelain", "-z", "-uall").split("\0"), []
+    skip = False
+    for part in parts:
+        if skip or len(part) < 4:
+            skip = False
+            continue
+        paths.append(part[3:])
+        skip = part[0] in "RC"
+    return paths
+
+
+def changed_names(repo: Path, sha: str, base: str = "") -> list[str]:
+    """The files a commit (and what leads to it, not on a remote) changes; a stash's untracked files too."""
+    if base:
+        names = out(repo, "diff", "--name-only", base, sha).splitlines()
+    else:
+        names = out(repo, "log", "--format=", "--name-only", sha, "--not", "--remotes").splitlines()
+    if out(repo, "rev-parse", "-q", "--verify", f"{sha}^3"):
+        names += out(repo, "ls-tree", "-r", "--name-only", f"{sha}^3").splitlines()
+    return [n for n in names if n]
+
+
+def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
+    """(a commit of the worktree's files with secrets left out, or "", the secrets left out)."""
+    folder = out(tree, "rev-parse", "--absolute-git-dir")
+    if not folder:
+        return "", []
+    side = Path(folder) / "ghm-unsaved.index"
+    git(tree, "add", "-A", index=side)
+    secrets = [p for p in paths if secret_name(p) or secret_file(tree / p)]
+    head = out(tree, "rev-parse", "-q", "--verify", "HEAD")
+    if secrets and head:
+        git(tree, "reset", "-q", "HEAD", "--", *secrets, index=side)
+    elif secrets:
+        git(tree, "rm", "-q", "--cached", "--ignore-unmatch", "--", *secrets, index=side)
+    made = out(tree, "write-tree", index=side)
+    if not made or (head and made == out(tree, "rev-parse", f"{head}^{{tree}}")):
+        return "", secrets
+    commit = out(tree, "commit-tree", made, *(["-p", head] if head else []), "-m", f"unsaved: {tree.name}")
+    return commit, secrets
+
+
+def remote_default_branch(repo: Path, remote: str) -> str:
+    named = out(repo, "rev-parse", "--abbrev-ref", f"{remote}/HEAD")
+    return named if named and named != f"{remote}/HEAD" else next(
+        (f"{remote}/{b}" for b in ("main", "master") if out(repo, "rev-parse", "-q", "--verify", f"{remote}/{b}")), "")
+
+
+def survey(repo: Path, session: str, push: bool) -> dict:
+    """Everything in one repo that is only here, its backup refspecs, and (with push) the push's outcome."""
+    remotes = out(repo, "remote").split()
+    remote = "origin" if "origin" in remotes else (remotes[0] if remotes else "")
+    unpushed = ["--not", "--remotes"] if remote else []
+    found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "behind": [], "specs": [], "tips": []}
+    for row in worktrees(repo):
+        tree = Path(row["worktree"])
+        paths = dirty(tree)
+        if paths:
+            commit, secrets = snapshot(tree, paths)
+            found["secrets"] += [f"{tree.name}/{p}" if tree != repo else p for p in secrets]
+            if commit:
+                name = row.get("branch", "detached").replace("refs/heads/", "") if isinstance(row.get("branch"), str) else "detached"
+                found["specs"].append(f"{commit}:refs/backup/{session}/files/{tree.name}")
+                found["what"].append(f"{len(paths) - len(secrets)} file{'s' * (len(paths) - len(secrets) != 1)} uncommitted in {tree.name}")
+                found["tips"].append((name, commit, str(tree)))
+        if row.get("detached") and row.get("HEAD"):
+            count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0)
+            if count:
+                found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
+                found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
+    base = remote_default_branch(repo, remote) if remote else ""
+    for line in out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines():
+        branch, sha, upstream = (line.split("\t") + ["", ""])[:3]
+        count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0)
+        if count:
+            secret = [n for n in changed_names(repo, sha) if secret_name(n)]
+            if secret:
+                found["secrets"].append(f"branch {branch} ({', '.join(secret[:SHOWN])})")
+            else:
+                found["specs"].append(f"{sha}:refs/backup/{session}/heads/{branch}")
+                found["what"].append(f"branch {branch} {count} commit{'s' * (count != 1)}")
+        if upstream and base and upstream != base:
+            behind = int(out(repo, "rev-list", "--count", f"{sha}..{base}") or 0)
+            if behind:
+                found["behind"].append(f"{branch} is {behind} behind {base}")
+    stashes = out(repo, "stash", "list", "--format=%H").split()
+    for n, sha in enumerate(stashes):
+        secret = [x for x in changed_names(repo, sha, f"{sha}^1") if secret_name(x)]
+        if secret:
+            found["secrets"].append(f"stash@{{{n}}} ({', '.join(secret[:SHOWN])})")
+        else:
+            found["specs"].append(f"{sha}:refs/backup/{session}/stash/{n}")
+    if stashes:
+        found["what"].append(f"{len(stashes)} stash{'es' * (len(stashes) != 1)}")
+    points = out(repo, "for-each-ref", "refs/savepoints", "--format=%(refname:lstrip=2)\t%(objectname)").splitlines()
+    head = out(repo, "rev-parse", "-q", "--verify", "HEAD")
+    for line in points:
+        name, sha = line.split("\t")
+        secret = [x for x in changed_names(repo, sha, head) if secret_name(x)] if head else []
+        if not secret:
+            found["specs"].append(f"{sha}:refs/backup/{session}/savepoints/{name}")
+    if points:
+        found["what"].append(f"{len(points)} savepoint{'s' * (len(points) != 1)}")
+    found["digest"] = hashlib.sha1(json.dumps([sorted(found["specs"]), found["secrets"]]).encode()).hexdigest()
+    found["outcome"] = "nothing" if not found["specs"] else ("no remote" if not remote else "")
+    return found
+
+
+def backup(repo: Path, found: dict, done: dict) -> None:
+    """Push the refspecs once per set; a refused set is not retried. Sets found['outcome']."""
+    if found["outcome"]:
+        return
+    key = str(repo)
+    if done.get(key, {}).get("digest") == found["digest"]:
+        found["outcome"] = done[key]["outcome"]
+        return
+    code, text = git(repo, "push", "--no-verify", "--force", "--quiet", found["remote"], *found["specs"])
+    refused = next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
+                    or "rejected" in line or "error" in line.lower()), "refused")[:80]
+    found["outcome"] = "pushed" if code == 0 else f"refused ({refused})"
+    done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
+
+
+def outside(scan: Path, since: float) -> list[str]:
+    """Files and folders in the scan folder, in no repo, changed since the session began."""
+    if not since:
+        return []
+    try:
+        return sorted(p.name for p in scan.iterdir() if not p.name.startswith(".") and not (p / ".git").exists()
+                      and p.stat().st_mtime >= since)
+    except OSError:
+        return []
+
+
+def began(ev: dict) -> float:
+    """When the session began: its transcript's first timestamp, else 0 (then no outside files are listed)."""
+    try:
+        with open(ev.get("transcript_path") or "", encoding="utf-8") as handle:
+            for raw in handle:
+                stamp = json.loads(raw).get("timestamp", "")
+                if stamp:
+                    return float(calendar.timegm(time.strptime(stamp[:19], "%Y-%m-%dT%H:%M:%S")))
+    except (OSError, ValueError, AttributeError):
+        pass
+    return 0.0
+
+
+def few(names: list[str]) -> str:
+    return ", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
+
+
+def line(found: list[dict], loose: list[str]) -> str:
+    parts = []
+    for f in found:
+        if f["outcome"] not in ("pushed", "nothing"):
+            parts.append(f"{f['repo']}: {f['outcome']}, so {few(f['what'])} exist only here")
+        if f["secrets"]:
+            parts.append(f"{f['repo']}: looks secret, not saved: {few(f['secrets'])}")
+        if f["behind"]:
+            parts.append(f"{f['repo']}: {few(f['behind'])}")
+    if loose:
+        parts.append(f"outside any repo, changed this session: {few(loose)}")
+    return ("[unsaved] " + " ; ".join(parts)) if parts else ""
+
+
+def last_resort(repo: Path, found: dict) -> None:
+    """SessionEnd, push refused: the snapshot goes to the session's own claude/* branch, as a fast-forward."""
+    if not found["outcome"].startswith("refused"):
+        return
+    for branch, commit, tree in found["tips"]:
+        if branch.startswith("claude/") and Path(tree).resolve() == repo.resolve():
+            git(repo, "push", "--no-verify", "--quiet", found["remote"], f"{commit}:refs/heads/{branch}")
+
+
+def reply(ev: dict, push: bool = True) -> dict | None:
+    name = ev.get("hook_event_name")
+    if name not in ("Stop", "SessionEnd"):
+        return None
+    start = Path(ev.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    session = re.sub(r"[^A-Za-z0-9_-]", "", str(ev.get("session_id") or "session"))[:36] or "session"
+    checkouts, scan = repos(start)
+    loose = outside(scan, began(ev))
+    if not checkouts and not loose:
+        return None if push else {"systemMessage": "[unsaved] no git repo here or beside it"}
+    top = kit.root(ev)
+    ask = bool(ev.get("ask"))
+    state = kit.load(top, STATES[ask])
+    mine = state.get(session, {}) if isinstance(state.get(session), dict) else {}
+    done = mine.setdefault("pushed", {})
+    found = []
+    for repo in checkouts:
+        f = survey(repo, session, push)
+        if push:
+            backup(repo, f, done)
+            if name == "SessionEnd":
+                last_resort(repo, f)
+        found.append(f)
+    if not push:
+        for f in found:
+            f["outcome"] = f["outcome"] or "not backed up yet"
+    said = line(found, loose)
+    if not push:
+        return {"systemMessage": said or "[unsaved] nothing only here: everything is pushed or backed up"}
+    unsaved = [f for f in found if f["outcome"] not in ("pushed", "nothing")]
+    sent_back = name == "Stop" and ask and unsaved and not ev.get("stop_hook_active") \
+        and mine.get("asked") != said
+    if sent_back:
+        mine["asked"] = said
+    speak = name == "Stop" and not ask and said and mine.get("said") != said
+    mine["said"] = said if name == "Stop" else mine.get("said", "")
+    state = {session: mine}                      # one session's state is kept; an older one's is dropped
+    kit.save(top, STATES[ask], state)
+    if sent_back:
+        branch = out(top, "rev-parse", "--abbrev-ref", "HEAD")
+        return kit.block(f"{said}. This work exists only on this machine. Commit it and push it to this session's "
+                         f"own branch (git push -u origin {branch}), or say in your reply why it stays here.")
+    return {"systemMessage": said} if speak else None
+
+
+# ---- proof ----
+
+def selftest() -> int:
+    import shutil
+    import tempfile
+    bad = []
+    nest = Path(tempfile.mkdtemp(prefix="unsaved-"))
+    origin = nest / "origin.git"
+    git(nest, "init", "-q", "--bare", str(origin))
+    git(nest, "clone", "-q", str(origin), str(nest / "work"))
+    top = nest / "work"
+    for args in (("symbolic-ref", "HEAD", "refs/heads/master"), ("config", "user.email", "t@t"), ("config", "user.name", "t"), ("config", "commit.gpgsign", "false")):
+        git(top, *args)
+    (top / "README.md").write_text("# t\n", encoding="utf-8")
+    git(top, "add", "README.md")
+    git(top, "commit", "-q", "--no-verify", "-m", "first")
+    git(top, "push", "-q", "-u", "origin", "HEAD:refs/heads/master")
+    git(top, "branch", "-q", "--set-upstream-to=origin/master")
+    remote_refs = lambda: out(origin, "for-each-ref", "--format=%(refname)").splitlines()
+    ev = lambda name="Stop", sid="s1", **kw: {"hook_event_name": name, "cwd": str(top), "session_id": sid, **kw}
+    state0 = (out(top, "rev-parse", "HEAD"), out(top, "branch", "--list"), (top / ".git" / "index").read_bytes())
+
+    bad += ["clean and pushed, yet it spoke"] * (reply(ev(sid="s0")) is not None)
+
+    (top / "src.py").write_text("x = 1\n", encoding="utf-8")
+    (top / ".env").write_text("TOKEN=1\n", encoding="utf-8")
+    (top / "notes.txt").write_text("key: " + "gh" + "p_" + "a" * 36 + "\n", encoding="utf-8")
+    said = reply(ev())
+    refs = remote_refs()
+    bad += ["files snapshot was not pushed to refs/backup"] * ("refs/backup/s1/files/work" not in refs)
+    tree = out(origin, "ls-tree", "-r", "--name-only", "refs/backup/s1/files/work").split()
+    bad += ["src.py missing from the backup"] * ("src.py" not in tree)
+    bad += [".env was uploaded"] * (".env" in tree)
+    bad += ["a file holding a token was uploaded"] * ("notes.txt" in tree)
+    text = (said or {}).get("systemMessage", "")
+    bad += [f"secrets not named: {text!r}"] * (".env" not in text or "notes.txt" not in text)
+    bad += ["a real branch was written on the remote"] * any(r.startswith("refs/heads/") and r != "refs/heads/master" for r in refs)
+    bad += ["HEAD, branches or index were touched"] * (state0 != (out(top, "rev-parse", "HEAD"), out(top, "branch", "--list"),
+                                                                  (top / ".git" / "index").read_bytes()))
+    bad += ["the same set was said twice"] * (reply(ev()) is not None)
+    (top / ".env").unlink()
+    (top / "notes.txt").unlink()
+
+    git(top, "add", "src.py")
+    git(top, "commit", "-q", "--no-verify", "-m", "local only")
+    git(top, "checkout", "-q", "-b", "side")
+    (top / "b.txt").write_text("b\n", encoding="utf-8")
+    git(top, "add", "b.txt")
+    git(top, "commit", "-q", "--no-verify", "-m", "side")
+    git(top, "checkout", "-q", "master")
+    git(top, "worktree", "add", "-q", str(nest / "wt"), "-b", "wtb")
+    (nest / "wt" / "w.txt").write_text("w\n", encoding="utf-8")
+    (top / "s.txt").write_text("s\n", encoding="utf-8")
+    git(top, "stash", "push", "-q", "-u")
+    git(top, "update-ref", "refs/savepoints/1", out(top, "rev-parse", "HEAD"))
+    reply(ev(sid="s2"))
+    refs = remote_refs()
+    for want in ("refs/backup/s2/heads/master", "refs/backup/s2/heads/side", "refs/backup/s2/files/wt",
+                 "refs/backup/s2/stash/0", "refs/backup/s2/savepoints/1"):
+        bad += [f"not backed up: {want}"] * (want not in refs)
+
+    git(top, "push", "-q", "origin", "master", "side:refs/heads/side")
+    git(top, "branch", "-q", "--set-upstream-to=origin/side", "side")
+    (top / "m.txt").write_text("m\n", encoding="utf-8")
+    git(top, "add", "m.txt")
+    git(top, "commit", "-q", "--no-verify", "-m", "m")
+    git(top, "push", "-q", "origin", "master")
+    text = (reply(ev(sid="s3")) or {}).get("systemMessage", "")
+    bad += [f"a branch behind master was not named: {text!r}"] * ("side is 1 behind origin/master" not in text)
+
+    hook = origin / "hooks" / "pre-receive"
+    # bytes, so a \r never reaches the shebang (benchGHM --selftests --crlf makes write_text write \r\n)
+    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
+    hook.chmod(0o755)
+    git(top, "checkout", "-q", "-b", "claude/x")
+    git(top, "push", "-q", "-u", "origin", "claude/x")
+    (top / "late.txt").write_text("late\n", encoding="utf-8")
+    text = (reply(ev(sid="s4")) or {}).get("systemMessage", "")
+    bad += [f"a refused push was not said: {text!r}"] * ("refused" not in text or "only here" not in text)
+    asked = reply(ev(sid="s5", ask=True)) or {}
+    bad += ["--ask did not send the session back"] * (asked.get("decision") != "block")
+    again = reply(ev(sid="s6", ask=True, stop_hook_active=True)) or {}
+    bad += ["--ask spoke a line (that is --stop's job)"] * ("systemMessage" in again)
+    bad += ["--ask sent back a turn already sent back"] * (again.get("decision") == "block")
+    bad += ["SessionEnd spoke"] * (reply(ev("SessionEnd", sid="s7")) is not None)
+    pushed = out(origin, "ls-tree", "-r", "--name-only", "refs/heads/claude/x").split()
+    bad += ["SessionEnd's last resort did not push to the session's own branch"] * ("late.txt" not in pushed)
+    bad += ["the local branch was moved"] * ("late.txt" in out(top, "ls-tree", "-r", "--name-only", "HEAD").split())
+    bad += ["a branch other than claude/x was pushed by the last resort"] * (
+        "late.txt" in out(origin, "ls-tree", "-r", "--name-only", "refs/heads/master").split())
+
+    plain = Path(tempfile.mkdtemp(prefix="unsaved-plain-"))
+    bad += ["spoke outside git"] * (reply({"hook_event_name": "Stop", "cwd": str(plain), "session_id": "p"}) is not None)
+    bad += ["spoke on another event"] * (reply(ev("UserPromptSubmit")) is not None)
+    shutil.rmtree(nest, ignore_errors=True)
+    shutil.rmtree(plain, ignore_errors=True)
+    return kit.report("unsaved.push", bad)
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if args[:1] == ["--selftest"]:
+        sys.exit(selftest())
+    if args[:1] == ["--say"]:
+        where = Path(args[1]) if len(args) > 1 else Path.cwd()
+        print(reply({"hook_event_name": "Stop", "cwd": str(where), "session_id": "say"}, push=False)["systemMessage"])
+        return
+    ask = "--ask" in args                         # --stop and --end need nothing more: the event names itself
+    kit.run(lambda ev: reply({**ev, "ask": ask}))
+
+
+if __name__ == "__main__":
+    main()

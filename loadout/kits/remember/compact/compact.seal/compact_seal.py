@@ -10,6 +10,7 @@ budget.cap's own once-a-session file (.claude/budget-cap.said, as `compact.seal:
 session is new, so is the count). The context of a request is bill.py's held(): input, cache read and cache write,
 each request once, a helper's (sidechain) not the session's. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -17,7 +18,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed, None: all sits beside HERE
+LOADOUT = None if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed (in .claude/hooks), None: all sits beside HERE and no folder above is asked
 if LOADOUT:
     sys.path.append(str(LOADOUT))
     import settings_merge                                         # the one lookup: a piece by its name, at any depth
@@ -81,6 +82,7 @@ if __name__ == "__main__":
         sys.exit(selftest())
     try:
         told = json.loads(sys.stdin.read() or "{}")
+        told = told if isinstance(told, dict) else {}
         said = line(told, int(os.environ.get("GHM_SEAL_AT") or 0), os.environ.get("CLAUDE_PROJECT_DIR", ""))
         if said:
             print(json.dumps({"systemMessage": said}))

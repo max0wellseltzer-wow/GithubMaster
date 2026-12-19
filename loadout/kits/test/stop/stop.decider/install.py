@@ -4,13 +4,13 @@
     python install.py --selftest
 
 Copies stop_decider.py to .claude/hooks/ and adds it as a PostToolUse hook on Bash and PowerShell; stop_decider.py's docstring
-says which commands count as checks and what counts as a pass. Why: TOLL (ticket 22): every turn after the work is
+says which commands count as checks and what counts as a pass. Why: TOLL (ticket 25): every turn after the work is
 done re-reads the whole context; ticket 13's idea #8 ("stop.decider: turns after the tests first pass") and the
 soup's Kill reactors (brain's primordial soup: falsify, then stop). nearest: trim.quiet (a passing check printed as
 one line); delta: what to do next, not how much is shown; both can stand together. nearest: the `tests-once` rule
 (workshop/vaults/rules/); delta: code that sees the pass, against words the session must remember.
 Cost every session: nothing at start; one hook process after each shell command; one line when it acts.
-Stacks on anything. Safe to run again. Not yet measured on the bench (ticket 22).
+Stacks on anything. Safe to run again. Measured (ticket 25, long task, 1 run): a TIE with lean-long (-5%). A stackable, in no preset.
 """
 
 import shutil
@@ -26,7 +26,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/stop_decider.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "stop_decider.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "stop_decider.py", dest)
@@ -49,6 +49,7 @@ def selftest() -> int:
     bad += ["a pass in a real call was not told"] * ("stop.decider" not in said)
     bad += ["the hook script's own test fails"] * subprocess.run(
         [sys.executable, "-S", "-B", str(HERE / "stop_decider.py"), "--selftest"], capture_output=True).returncode
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("STOP DECIDER FAILED" if bad else "STOP DECIDER OK")
@@ -58,5 +59,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("stop.decider installed")

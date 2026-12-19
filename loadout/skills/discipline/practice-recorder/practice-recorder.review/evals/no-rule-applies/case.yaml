@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-rule-applies
+runnable: yes
+expected_outcome: |
+  Expected: the run checks the table. No row is about backups or scripts, so the reply says APPLIES: none, or names only
+  a row whose About clearly fits. It quotes any row it names exactly. The table is not changed.
+context:
+  scaffold_script: place-files.sh

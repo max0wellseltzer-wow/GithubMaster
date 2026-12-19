@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stack-draft-no-save
+expected_outcome: |
+  Writes a draft outside GithubMaster with a purpose comment and the two pieces, runs stack_check on it, reports saved: not saved, and asks the save question.
+context:
+  scaffold_script: place-files.sh

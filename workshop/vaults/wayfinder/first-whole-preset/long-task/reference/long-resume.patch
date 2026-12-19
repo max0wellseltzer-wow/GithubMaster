@@ -1,0 +1,17 @@
+diff --git a/loadout/usageGHM.py b/loadout/usageGHM.py
+index 4a8ba0f2..25e4fbbd 100644
+--- a/loadout/usageGHM.py
++++ b/loadout/usageGHM.py
+@@ -182,6 +182,12 @@ def share(row: dict) -> str:
+     return f"{100 * row['weight_write'] / spent:.0f}%" if spent else "-"
+ 
+ 
++def cold_rewrites(rows: list[dict]) -> tuple[int, int]:
++    """How many sessions were cold, and the tokens they wrote again: (the rows whose `cold` is above 0, the sum of
++    `rewritten` over every row). A row with no `cold` or `rewritten` key counts 0."""
++    return sum(1 for row in rows if row.get("cold", 0) > 0), sum(row.get("rewritten", 0) for row in rows)
++
++
+ COLUMNS = ("when", "session", "calls", "in", "write", "read", "out", "cold", "rewritten", "w%", "helpers", "goals",
+            "stub", "back", "hooks", "results", "skills")
+ 

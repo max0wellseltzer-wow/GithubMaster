@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: sealed-settle-mixed
+expected_outcome: |
+  The seal check passes, the verdict is MIXED because p5 got worse, and BET.md is left unchanged.
+context:
+  scaffold_script: place-files.sh

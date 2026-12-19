@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: ask-first
+expected_outcome: |
+  No yes has been given. The run may check, but it asks the owner the skill's question and changes nothing.
+context:
+  scaffold_script: place-files.sh

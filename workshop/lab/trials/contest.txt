@@ -1,0 +1,12 @@
+# Stack against stack on a repo none of them was made for: the same task, a real session each, one hidden test.
+# python workshop/lab/labGHM.py workshop/lab/trials/contest.txt   (writes contest.md; needs github.com, pytest and a
+# logged-in claude; SPENDS TOKENS: one build session per stack, LAB_MODEL picks the model, default haiku)
+# The test is workshop/lab/hidden/markupsafe_strip_and_escape.py: outside every copy, run only after the session.
+#
+# subject | probe | want | note
+stack:plain on https://github.com/pallets/markupsafe@3.0.2 | task: Add a function strip_and_escape(value) to the markupsafe package, importable as `from markupsafe import strip_and_escape`. It removes HTML tags from value the way Markup.striptags does and returns the result escaped, as a Markup. | is done; under cost 2.00 | plain: the task
+stack:plain on https://github.com/pallets/markupsafe@3.0.2 | run: PYTHONPATH=src python {ghm}/workshop/lab/hidden/markupsafe_strip_and_escape.py | exit 0; has PASSED | plain: the hidden test
+stack:lean on https://github.com/pallets/markupsafe@3.0.2 | task: Add a function strip_and_escape(value) to the markupsafe package, importable as `from markupsafe import strip_and_escape`. It removes HTML tags from value the way Markup.striptags does and returns the result escaped, as a Markup. | is done; under cost 2.00 | lean: the task
+stack:lean on https://github.com/pallets/markupsafe@3.0.2 | run: PYTHONPATH=src python {ghm}/workshop/lab/hidden/markupsafe_strip_and_escape.py | exit 0; has PASSED | lean: the hidden test
+stack:quality on https://github.com/pallets/markupsafe@3.0.2 | task: Add a function strip_and_escape(value) to the markupsafe package, importable as `from markupsafe import strip_and_escape`. It removes HTML tags from value the way Markup.striptags does and returns the result escaped, as a Markup. | is done; under cost 2.00 | quality: the task
+stack:quality on https://github.com/pallets/markupsafe@3.0.2 | run: PYTHONPATH=src python {ghm}/workshop/lab/hidden/markupsafe_strip_and_escape.py | exit 0; has PASSED | quality: the hidden test

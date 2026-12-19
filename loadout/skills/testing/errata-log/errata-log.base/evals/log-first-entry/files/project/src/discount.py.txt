@@ -1,0 +1,2 @@
+def apply(price, pct):
+    return price + price * pct

@@ -1,0 +1,98 @@
+"""Ledger postings: parse, normalise, group and reconcile per account."""
+from collections import defaultdict
+from decimal import ROUND_HALF_UP, Decimal
+
+CENT = Decimal('0.01')
+MAX_LINE = 240
+
+
+
+def parse_row(line):
+    """One CSV row: account, date, amount. Bad rows raise ValueError."""
+    account, date, amount = [part.strip() for part in line.split(',')]
+    return {'account': account, 'date': date, 'amount': Decimal(amount)}
+
+
+
+def parse_file(lines):
+    """Every non-empty line of a ledger file, parsed."""
+    return [parse_row(line) for line in lines if line.strip()]
+
+
+
+def normalise_amount(value):
+    """Round a posting to cents, half up, the way the bank does."""
+    return Decimal(value).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+
+def group_by_account(rows):
+    """Postings grouped by account name."""
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row['account']].append(row)
+    return dict(groups)
+
+
+
+def account_total(rows):
+    """Sum of the amounts, unrounded."""
+    return sum((row['amount'] for row in rows), Decimal('0'))
+
+
+
+def bank_total(rows):
+    """Sum of the bank lines, each rounded to cents first."""
+    return sum((normalise_amount(row['amount']) for row in rows), Decimal('0'))
+
+
+
+def reconcile(ledger, bank):
+    """Compare each account with the bank total; return the differences in cents."""
+    differences = {}
+    for account, rows in group_by_account(ledger).items():
+        ours = normalise_amount(account_total(rows))
+        theirs = bank_total(bank.get(account, []))
+        differences[account] = ours - theirs
+    return differences
+
+
+
+def write_report(path, differences):
+    """One line per account, sorted, written to path."""
+    with open(path, 'w', encoding='utf-8') as out:
+        for account in sorted(differences):
+            out.write(f'{account} {differences[account]}\n')
+
+
+
+def load_ledger(path):
+    """Read a ledger file; a missing file is an empty ledger."""
+    try:
+        with open(path, encoding='utf-8') as handle:
+            return parse_file(handle)
+    except FileNotFoundError:
+        return []
+
+
+
+def check_limits(rows):
+    """Refuse a file with a row longer than MAX_LINE characters."""
+    for row in rows:
+        if len(str(row)) > MAX_LINE:
+            raise ValueError('row too long')
+    return rows
+
+
+
+def main(argv):
+    """Command line: ledger file, bank file, report file."""
+    ledger = check_limits(load_ledger(argv[1]))
+    bank = group_by_account(load_ledger(argv[2]))
+    write_report(argv[3], reconcile(ledger, bank))
+    return 0
+
+
+
+if __name__ == '__main__':
+    raise SystemExit(main(__import__('sys').argv))

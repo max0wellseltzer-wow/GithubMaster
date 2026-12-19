@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: heavy-task-now
+runnable: no
+reason: Works out the current five-hour window from this PC's live transcripts and the live clock; a fixture cannot show a current window.
+expected_outcome: |
+  Would run usage_window.py now, report the spend in the window and the reset time in local time, and compare with last week's largest. Not runnable here.
+context:
+  scaffold_script: place-files.sh

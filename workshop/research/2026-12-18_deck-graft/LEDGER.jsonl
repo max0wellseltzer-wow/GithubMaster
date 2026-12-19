@@ -1,0 +1,100 @@
+{"n": 1, "skill": "animal-geneticist-breeder", "draw": "librarian", "deck": "fix/harmony.py", "graft": "correlated-response report: an arm's win listed with the metrics it moved against", "check": "NEW", "score": 4}
+{"n": 2, "skill": "backoff-retry", "draw": "librarian", "deck": "brace/fuse.py", "graft": "cross-process breaker for hook calls failing on one endpoint", "check": "NEAR:circuit-breaker-discipline", "score": 2}
+{"n": 3, "skill": "blend-law", "draw": "librarian", "deck": "commands/sham.py", "graft": "boundary map of guard thresholds: grid then bisection to the flip point", "check": "NEAR:mutation-plants", "score": 3}
+{"n": 4, "skill": "brier-book", "draw": "librarian", "deck": "commands/outcome.py", "graft": "append-only forecast ledger", "check": "NEAR:forecastGHM", "score": 2}
+{"n": 5, "skill": "calibration-check", "draw": "librarian", "deck": "commands/calibration.py", "graft": "reliability table and calibration slope per predictor in forecastGHM", "check": "NEAR:forecastGHM", "score": 3}
+{"n": 6, "skill": "cascade-price-sheet", "draw": "librarian", "deck": "commands/cascade.py", "graft": "expected-cost line per routing tier from recorded pass rates", "check": "NEAR:model-router", "score": 2}
+{"n": 7, "skill": "chain-break-lab-in-memory", "draw": "librarian", "deck": "handoff/spine.py", "graft": "selftest planting edit, drop and swap in GHM's chain ledgers", "check": "NEAR:mutation-plants", "score": 2}
+{"n": 8, "skill": "chain-query", "draw": "librarian", "deck": "commands/journal.py", "graft": "read-only chain reader: VERIFIED or BROKEN before any row", "check": "NEW", "score": 3}
+{"n": 9, "skill": "colosseum-unscored-fence", "draw": "librarian", "deck": "commands/sham.py", "graft": "unscored runs shown as gaps, never passes", "check": "NEAR:armsGHM", "score": 2}
+{"n": 10, "skill": "content-store", "draw": "librarian", "deck": "run/bank.py", "graft": "content-addressed bank for bench outputs; a repeat shows its diff", "check": "NEAR:repeatsGHM", "score": 3}
+{"n": 11, "skill": "context-version-premortem", "draw": "librarian", "deck": "remember/facts.py", "graft": "memory claims carry a proof command, re-run when old", "check": "NEAR:memory-decay", "score": 4}
+{"n": 12, "skill": "coupled-change-memory", "draw": "librarian", "deck": "commands/coedit.py", "graft": "co-change miner over memory/ and handoffs/: notes that move together", "check": "NEW", "score": 3}
+{"n": 13, "skill": "cross-breed", "draw": "librarian", "deck": "tri.py", "graft": "vigor gate: a bred piece kept only if it beats both parents above an A/A floor", "check": "NEAR:soupGHM", "score": 2}
+{"n": 14, "skill": "debugging-strategies", "draw": "librarian", "deck": "", "graft": "generic checklist", "check": "DUD", "score": 1}
+{"n": 15, "skill": "decisions-symbiote-pass", "draw": "librarian", "deck": "commands/weed.py", "graft": "dropped rows feeding kept ones", "check": "NEAR:reject-log", "score": 2}
+{"n": 16, "skill": "deck-behavior-trees", "draw": "librarian", "deck": "step/bt.py", "graft": "behavior-tree kit for recipes: fallback, retry, condition", "check": "NEW", "score": 3}
+{"n": 17, "skill": "deck-cascade", "draw": "librarian", "deck": "commands/cascade.py", "graft": "check-gated escalation rung", "check": "NEAR:model-router", "score": 3}
+{"n": 18, "skill": "deck-fence", "draw": "librarian", "deck": "handoff/fence.py", "graft": "pre-delete note naming the commit that added the lines", "check": "NEW", "score": 4}
+{"n": 19, "skill": "deck-hold-andon", "draw": "librarian", "deck": "commands/andon.py", "graft": "quorum hold when N sessions fail one check", "check": "NEAR:circuit-breaker-discipline", "score": 3}
+{"n": 20, "skill": "deck-peer-sessions", "draw": "librarian", "deck": "sessions/claims.py", "graft": "git-ref lock with epoch fencing", "check": "NEAR:nap.lock", "score": 3}
+{"n": 21, "skill": "deck-questions", "draw": "librarian", "deck": "commands/questions.py", "graft": "open questions ride on matching wayfinder tickets", "check": "NEAR:wayfinder-ticket", "score": 2}
+{"n": 22, "skill": "deck-router", "draw": "librarian", "deck": "lace/sense.py", "graft": "0.02 ms intent classifier at prompt time", "check": "NEAR:model-router", "score": 2}
+{"n": 23, "skill": "deck-slot", "draw": "librarian", "deck": "commands/lock.py", "graft": "epoch-fenced give/yield", "check": "NEAR:claims", "score": 3}
+{"n": 24, "skill": "differential-review", "draw": "librarian", "deck": "handoff/fence.py", "graft": "pre-commit Chesterton fence on deleted lines", "check": "NEW", "score": 4}
+{"n": 25, "skill": "event-sourcing-architect", "draw": "librarian", "deck": "handoff/spine.py", "graft": "hash-chained session journal; state packet as its projection", "check": "NEAR:state-packet", "score": 3}
+{"n": 26, "skill": "event-store-design", "draw": "librarian", "deck": "commands/packet.py", "graft": "expected-version writes on numbered checkpoints", "check": "NEAR:savepoints", "score": 2}
+{"n": 27, "skill": "exam-arms-race", "draw": "librarian", "deck": "tri.py", "graft": "weak-grader cases kept as permanent evals", "check": "NEAR:grade-the-grader", "score": 3}
+{"n": 28, "skill": "fascination-chain-premortem-gap", "draw": "librarian", "deck": "commands/premortem.py", "graft": "save-gate asks one failure sentence per changed file", "check": "NEW", "score": 3}
+{"n": 29, "skill": "half-life", "draw": "librarian", "deck": "remember/memory.py", "graft": "time_to_floor per note", "check": "NEAR:memory-decay", "score": 2}
+{"n": 30, "skill": "ic-decay", "draw": "librarian", "deck": "commands/calibration.py", "graft": "per-guard lead-time curve vs later fixes", "check": "NEAR:guard.grades", "score": 3}
+{"n": 31, "skill": "law-versus-state-split", "draw": "librarian", "deck": "lace/laws.py", "graft": "lint CLAUDE.md for dated or count-bearing lines", "check": "NEW", "score": 3}
+{"n": 32, "skill": "living-prompt", "draw": "librarian", "deck": "commands/journal.py", "graft": "versioned prompt record", "check": "NEAR:handoffs", "score": 2}
+{"n": 33, "skill": "metaphor-automation", "draw": "librarian", "deck": "", "graft": "external MCP wrapper", "check": "DUD", "score": 1}
+{"n": 34, "skill": "metaphor-to-algorithm", "draw": "librarian", "deck": "", "graft": "name-to-algorithm step before a new piece", "check": "NEAR:card-locate", "score": 3}
+{"n": 35, "skill": "more-trees-automation", "draw": "librarian", "deck": "", "graft": "external MCP wrapper", "check": "DUD", "score": 1}
+{"n": 36, "skill": "mullers-ratchet", "draw": "librarian", "deck": "sessions/train.py", "graft": "hunk-level recombinant of forks, lowest-defect hunk per region", "check": "NEAR:mergeGHM", "score": 4}
+{"n": 37, "skill": "mutation-chain-package-cross", "draw": "librarian", "deck": "commands/sham.py", "graft": "planted-caught-survivors invariant", "check": "NEAR:mutation-plants", "score": 2}
+{"n": 38, "skill": "mutation-testing", "draw": "librarian", "deck": "commands/sham.py", "graft": "equivalent-mutant marks re-checked", "check": "NEAR:mutation-plants", "score": 2}
+{"n": 39, "skill": "negative-capability", "draw": "librarian", "deck": "commands/book.py", "graft": "runs needed to decide, beside a NOISE gap", "check": "NEAR:ab-arms", "score": 3}
+{"n": 40, "skill": "negative-space", "draw": "librarian", "deck": "commands/checklist.py", "graft": "absent-items list for PR and handoff text", "check": "NEAR:save-gate", "score": 3}
+{"n": 41, "skill": "ratchet", "draw": "librarian", "deck": "fix/ratchet.py", "graft": "high-water marks on bench scores; regressions refused and counted", "check": "NEW", "score": 4}
+{"n": 42, "skill": "red-queen", "draw": "librarian", "deck": "tri.py", "graft": "past winning arms kept as opponents; cycling/progress/stalled", "check": "NEAR:arenaGHM", "score": 4}
+{"n": 43, "skill": "semantic-fingerprint", "draw": "librarian", "deck": "lace/echo.py", "graft": "echo cache keyed on the AST closure a check uses", "check": "NEAR:dusk.fingerprint", "score": 4}
+{"n": 44, "skill": "stop-line-contrary-count", "draw": "librarian", "deck": "brace/fuse.py", "graft": "a credited halt prints its fire count and the opposing fact", "check": "NEAR:circuit-breaker-discipline", "score": 3}
+{"n": 45, "skill": "symbiosis", "draw": "librarian", "deck": "brace/cascade.py", "graft": "per-partner verdict in stack cost: mutualism, parasitism, competition", "check": "NEAR:benchGHM", "score": 4}
+{"n": 46, "skill": "n8n-code-javascript", "draw": "random", "deck": "", "graft": "outside GHM's stack", "check": "DUD", "score": 1}
+{"n": 47, "skill": "commons-grazing", "draw": "random", "deck": "sessions/cpu.py", "graft": "shortfall split by excess over fair share; OVERSUBSCRIBED", "check": "NEAR:rent-ledger", "score": 3}
+{"n": 48, "skill": "ceramics-engineer", "draw": "random", "deck": "fix/ratchet.py", "graft": "worst run and spread beside every mean", "check": "NEAR:guard.grades", "score": 2}
+{"n": 49, "skill": "mate-choice-ranker", "draw": "random", "deck": "commands/book.py", "graft": "pieces ranked by the costliest proof they pass", "check": "NEAR:guard.grades", "score": 3}
+{"n": 50, "skill": "agent-handback-format-test", "draw": "random", "deck": "handoff/closure.py", "graft": "required-field check on subagent reports", "check": "NEAR:ab-arms", "score": 3}
+{"n": 51, "skill": "grade-evidence-kind", "draw": "random", "deck": "remember/facts.py", "graft": "said/ran/committed column on guard.grades", "check": "NEAR:guard.grades", "score": 3}
+{"n": 52, "skill": "bifurcation-scan", "draw": "random", "deck": "brace/fuse.py", "graft": "sweep loop and breaker thresholds; report where behavior flips", "check": "NEW", "score": 4}
+{"n": 53, "skill": "meeting-insights-analyzer", "draw": "random", "deck": "", "graft": "speech coaching", "check": "DUD", "score": 1}
+{"n": 54, "skill": "primatologist", "draw": "random", "deck": "run/bank.py", "graft": "sampling rule written before scoring, never swapped", "check": "NEAR:ab-arms", "score": 2}
+{"n": 55, "skill": "autoskill", "draw": "random", "deck": "lace/capsule.py", "graft": "Bash n-gram miner proposing recipes", "check": "NEAR:recipe-replay", "score": 3}
+{"n": 56, "skill": "decision-claims-recheck", "draw": "random", "deck": "remember/facts.py", "graft": "constitution claims turned into proof commands", "check": "NEAR:claims", "score": 3}
+{"n": 57, "skill": "context-compression", "draw": "random", "deck": "handoff/spine.py", "graft": "state packet merges spans into fixed sections", "check": "NEAR:state-packet", "score": 3}
+{"n": 58, "skill": "handoff-claims-vs-errata", "draw": "random", "deck": "handoff/closure.py", "graft": "handoff finding with no errata hit flagged", "check": "NEAR:errata-log", "score": 2}
+{"n": 59, "skill": "loomwright", "draw": "random", "deck": "tri.py", "graft": "A/A floor in ab-arms before a gain is claimed", "check": "NEAR:ab-arms", "score": 3}
+{"n": 60, "skill": "harvest-contrary-fact-gap", "draw": "random", "deck": "remember/facts.py", "graft": "lint: results with no opposing fact", "check": "NEAR:reject-log", "score": 3}
+{"n": 61, "skill": "ossfuzz", "draw": "random", "deck": "lace/gauge.py", "graft": "fuzz bench for hook stdin parsers; crashes kept as cases", "check": "NEW", "score": 3}
+{"n": 62, "skill": "strongest-attack-only", "draw": "random", "deck": "commands/premortem.py", "graft": "referee returns one top attack and its cheapest test", "check": "NEAR:grade-the-grader", "score": 3}
+{"n": 63, "skill": "crucible-errata-colosseum-check", "draw": "random", "deck": "lace/certs.py", "graft": "re-run commands quoted in a final report; grade S0-S3", "check": "NEAR:claims", "score": 3}
+{"n": 64, "skill": "advanced-evaluation", "draw": "random", "deck": "tri.py", "graft": "A/A floor printed beside every A/B delta", "check": "NEAR:ab-arms", "score": 4}
+{"n": 65, "skill": "atlas-empty-cells", "draw": "random", "deck": "lace/cells.py", "graft": "kinds with no pieces", "check": "NEAR:readyGHM", "score": 2}
+{"n": 66, "skill": "operations-researcher", "draw": "random", "deck": "fix/harmony.py", "graft": "no constrained decision to price", "check": "DUD", "score": 1}
+{"n": 67, "skill": "rule-miner", "draw": "random", "deck": "lace/laws.py", "graft": "rules stated 2+ times with no guard, mined from handoffs and memory", "check": "NEAR:guards/rules", "score": 4}
+{"n": 68, "skill": "order-of-magnitude-reality-check", "draw": "random", "deck": "lace/gauge.py", "graft": "no physical quantities", "check": "DUD", "score": 1}
+{"n": 69, "skill": "harvest-drift-report", "draw": "random", "deck": "run/bank.py", "graft": "diff of verify output between runs", "check": "NEAR:what-changed-since", "score": 3}
+{"n": 70, "skill": "wall-report", "draw": "random", "deck": "commands/sham.py", "graft": "failed attempts tied to log lines in handoffs", "check": "NEAR:loop-detector", "score": 3}
+{"n": 71, "skill": "presupposition-scan", "draw": "random", "deck": "lace/screen.py", "graft": "flag again/still/already; require the presupposed claim", "check": "NEW", "score": 3}
+{"n": 72, "skill": "empty-chain-unseen-kinds", "draw": "random", "deck": "handoff/spine.py", "graft": "event kinds never written", "check": "NEAR:refusal-digest", "score": 2}
+{"n": 73, "skill": "lock-preflight", "draw": "random", "deck": "commands/lock.py", "graft": "consequences and value sources before an irreversible op", "check": "NEAR:breath.preflight", "score": 4}
+{"n": 74, "skill": "harvest-take-giveback-count", "draw": "random", "deck": "handoff/fence.py", "graft": "memory edits with an empty why, and what they removed", "check": "NEAR:reject-log", "score": 3}
+{"n": 75, "skill": "computational-scientist", "draw": "random", "deck": "handoff/agentcache.py", "graft": "VERIFIED vs VALIDATED labels with environment pin", "check": "NEAR:verifyGHM", "score": 3}
+{"n": 76, "skill": "deck-graph", "draw": "random", "deck": "", "graft": "graphify already does it", "check": "DUD", "score": 1}
+{"n": 77, "skill": "pre-register", "draw": "random", "deck": "commands/book.py", "graft": "preregistered head-to-head, status a fold of results", "check": "NEAR:pre-register block", "score": 4}
+{"n": 78, "skill": "parallel-agents", "draw": "random", "deck": "sessions/train.py", "graft": "merge-tree conflict prediction for parallel helpers", "check": "NEAR:pair-grid", "score": 3}
+{"n": 79, "skill": "plan-toc-drift-check", "draw": "random", "deck": "commands/contract.py", "graft": "every command named in CLAUDE.md and README is run", "check": "NEAR:docs.commands", "score": 3}
+{"n": 80, "skill": "pacsomatic", "draw": "random", "deck": "run/packet.py", "graft": "immutable run packets pinned to a revision", "check": "NEAR:verify-packet", "score": 2}
+{"n": 81, "skill": "manufacturing-engineer", "draw": "random", "deck": "tri.py", "graft": "repeatability before any delta is read", "check": "NEAR:ab-arms", "score": 4}
+{"n": 82, "skill": "marketing-ideas", "draw": "random", "deck": "remember/review.py", "graft": "Leitner-weighted what-next list", "check": "NEAR:memory-decay", "score": 2}
+{"n": 83, "skill": "memory-forensics", "draw": "random", "deck": "run/packet.py", "graft": "pre-shutdown packet of live state", "check": "NEAR:state-packet", "score": 2}
+{"n": 84, "skill": "quality-six-sigma-engineer", "draw": "random", "deck": "tri.py", "graft": "A/A floor check on the bench: gauge R&R", "check": "NEW", "score": 4}
+{"n": 85, "skill": "heat-shimmer", "draw": "random", "deck": "commands/sham.py", "graft": "seeded jitter: which verdicts flip", "check": "NEAR:mutation-plants", "score": 2}
+{"n": 86, "skill": "memory-systems", "draw": "random", "deck": "remember/memindex.py", "graft": "escalate to an inverted index only on measured recall loss", "check": "NEAR:memory-links", "score": 3}
+{"n": 87, "skill": "kill-proof-coverage-count", "draw": "random", "deck": "commands/contract.py", "graft": "share of claims carrying a disproof command", "check": "NEAR:claims", "score": 3}
+{"n": 88, "skill": "windows-privilege-escalation", "draw": "random", "deck": "", "graft": "offensive enumeration", "check": "DUD", "score": 1}
+{"n": 89, "skill": "shadcn", "draw": "random", "deck": "", "graft": "UI library", "check": "DUD", "score": 1}
+{"n": 90, "skill": "create-plan", "draw": "random", "deck": "lace/clerk.py", "graft": "steps tick only from evidence", "check": "NEAR:wayfinder-ticket", "score": 3}
+{"n": 91, "skill": "pdf", "draw": "random", "deck": "", "graft": "PDF handling", "check": "DUD", "score": 1}
+{"n": 92, "skill": "code-switch-audit", "draw": "random", "deck": "lace/prophet.py", "graft": "price a rule's trigger rate in transcripts before it lands", "check": "NEAR:error-atlas", "score": 3}
+{"n": 93, "skill": "defi-protocol-templates", "draw": "random", "deck": "", "graft": "smart contracts", "check": "DUD", "score": 1}
+{"n": 94, "skill": "push-prompt-to-break", "draw": "random", "deck": "lace/laws.py", "graft": "ramp a passing input until a guard fails; keep the case", "check": "NEAR:mutation-plants", "score": 3}
+{"n": 95, "skill": "database-design", "draw": "random", "deck": "remember/memindex.py", "graft": "no database to design", "check": "DUD", "score": 1}
+{"n": 96, "skill": "mdr-745-specialist", "draw": "random", "deck": "", "graft": "medical device regulation", "check": "DUD", "score": 1}
+{"n": 97, "skill": "anomaly-consistency-check", "draw": "random", "deck": "lace/laws.py", "graft": "CLAUDE.md and CONSTITUTION prose compiled to invariant checks", "check": "NEAR:guards/rules", "score": 4}
+{"n": 98, "skill": "product-manager-toolkit", "draw": "random", "deck": "commands/outcome.py", "graft": "RICE scored against later Brier", "check": "NEAR:settle-bets", "score": 2}
+{"n": 99, "skill": "quote-number-conjectures", "draw": "random", "deck": "commands/mycelium.py", "graft": "rare-word link candidates labelled conjectures", "check": "NEAR:memory-links", "score": 2}
+{"n": 100, "skill": "newborn-first-run-check", "draw": "random", "deck": "remember/review.py", "graft": "each new piece has a bench run after its birth", "check": "NEAR:claims", "score": 3}

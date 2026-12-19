@@ -1,0 +1,16 @@
+{
+ "name": "spark-build",
+ "description": "Build a many-part change under house rules that must hold to the end: rules pinned, each part proven red first, then a sweep over every part",
+ "intent": "every asked part done and every rule true on every part, earliest included, with fewer rounds than a redo",
+ "task": "the change to build, with its house rules (pass the rules as args.rules, one string each)",
+ "steps": [
+  {"op": "ledger", "rules": []},
+  {"op": "scout", "title": "Parts", "model": "sonnet", "job": "split the task into its parts, one item a part, in the order asked; evidence is the file each part names"},
+  {"op": "prove", "title": "Prove"},
+  {"op": "gate"},
+  {"op": "act", "title": "Build", "job": "make every part, one at a time in the order given, each within the ledger's rules"},
+  {"op": "sweep", "title": "Sweep"},
+  {"op": "report"}
+ ],
+ "vary": {"prove": [true, false], "sweep": [true, false]}
+}

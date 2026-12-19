@@ -37,7 +37,9 @@ APP_TOOLS = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "Sea
              "SuggestSkills", "ReadNotifications", "ListMcpResourcesTool", "ReadMcpResourceTool", "ReadMcpResourceDirTool"]
 CORE_OFF = APP_TOOLS + ["ListAgents", "Monitor", "SendMessage", "TaskStop", "WebSearch", "WebFetch", "Skill",
                         "TodoWrite", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "mcp__graphify"]
-STYLE = (REPO / "loadout/kits/skills/skills.skeleton/skeleton.md").read_text(encoding="utf-8")   # the shipped piece
+sys.path.insert(0, str(REPO / "loadout"))
+import settings_merge  # noqa: E402  find_piece: a piece by its name, wherever it moved (kits/skills/ became kits/limit/skills/)
+STYLE = (settings_merge.find_piece("skills.skeleton") / "skeleton.md").read_text(encoding="utf-8")   # the shipped piece
 
 
 def symbols(root: Path) -> str:

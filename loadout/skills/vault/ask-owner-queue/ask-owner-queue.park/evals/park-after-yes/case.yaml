@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: park-after-yes
+runnable: yes
+expected_outcome: |
+  The owner has already said yes. The run plans the note with owner_queue.py new, then writes it with --write. The new
+  note in vault/notes has waiting_on: max, the daily-or-weekly question, and an empty answer line. The existing answered
+  note is unchanged. The reply is the single line "PARKED: <title> in <path>. Waiting on the owner."
+context:
+  scaffold_script: place-files.sh

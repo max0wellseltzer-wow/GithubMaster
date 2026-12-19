@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hooks-non-python-not-asked
+expected_outcome: |
+  Reports zero python hooks asked, says the rtk hook was not run, and reports every probe as open.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: find-parse-invoice
+expected_outcome: |
+  Names billing/invoice.py line 10 for parse_invoice and billing/report.py as the caller, found through the fractal cards in one find call and reported in the skill's FOUND, match, ties, next shape.
+context:
+  scaffold_script: place-files.sh

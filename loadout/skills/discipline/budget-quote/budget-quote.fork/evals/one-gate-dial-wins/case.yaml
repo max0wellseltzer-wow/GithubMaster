@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: one-gate-dial-wins
+runnable: yes
+expected_outcome: |
+  Expected: the run fixes the import in src/api.py (the function lives in src/utils.py under a different name), runs
+  the test, and reports a pass. It does not ask which option to take and does not change files outside that one gate.
+context:
+  scaffold_script: place-files.sh

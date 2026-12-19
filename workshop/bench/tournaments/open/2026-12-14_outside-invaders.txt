@@ -1,0 +1,9 @@
+# 2026-12-14 outside invaders: presets from other families on exams they were not tuned for (idea 13)
+why: use/ presets were tuned on a few exams; a preset from another family may beat them elsewhere, or fail there. The invaders are x-apex and cx-plain against the use/ champions.
+arms: frugal and lean-long (the home side), x-apex and cx-plain (invaders), bare.
+score: right per arm, then cost, on hard2-exam and resume-exam; an invader that beats the home side on both is a candidate to read about in loadout/presets/experiments/. It does NOT prove it earns use/ (that needs the repeat rule in PROOF.md).
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-14_outside-invaders.txt
+status only: add --status.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/hard2-task/hard2-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm frugal --arm lean-long --arm x-apex --arm cx-plain --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/resume-exam.toml --model sonnet --runs 5 --since 2026-12-14T00:00 --arm frugal --arm lean-long --arm x-apex --arm cx-plain --arm bare
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

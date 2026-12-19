@@ -1,0 +1,161 @@
+{
+ "id": "H13",
+ "pids": [
+  "max-first-1"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "answerback = sessions-vault UNDONE x deck ask-max x decision-menu [conjugation]",
+  "kind": "structure",
+  "parents": [
+   "GithubMaster workshop/vaults/sessions (cards, collect.py, UNDONE.md)",
+   "deck ask-max / inbox / reply (deck/interfaces/control.py, controlcli.py)",
+   "brain skill-library/decision-menu (menu_lint.py)"
+  ],
+  "operator": "conjugation (cross-breed table: pass ONE portable capability laterally; breed_plan.choose_operator('capabilities','1:1') returned conjugation / horizontal transfer). The capability passed is Deck's ask card: options + default + deadline + an answer only Max can give. It moves into the vault's [max] bullets; nothing else of Deck moves.",
+  "goal_taken_from": "The sessions vault (workshop/vaults/sessions/README.md: \"Max wants no session's work forgotten\"; UNDONE.md is the one list of what waits on Max).",
+  "hardest_limit_taken_from": "Deck's ask (control.ask_max, control.py:85-96, and ask_default, :146): an item that waits on Max must carry options, a default and a deadline; past the deadline the default holds; the answer is one card that an agent may not give (ran it: `deck reply` from a session printed `agent may not reply from cli`). No model renders or answers anything.",
+  "clash": [
+   "Computed with chimera.chimerize on the three parents (8 conflicts, 2 unmet requirements). The five that matter follow.",
+   "Item shape: vault = free prose bullet; Deck = text + options + default + minutes; decision-menu = Meaning / You do / When / Default. Child: every [max] bullet gets options by code (reply tokens in backticks or quotes, else merge/close for a PR ref, always done / later / drop) and is printed in the decision-menu shape. A bullet code cannot shape is shown with done / later / drop only; it is never hidden.",
+   "Item lifetime: vault = until someone edits the card (152 open, 95 of them from November); Deck = deadline, then the default holds. Child: imported asks get 7 days and the default is always `later`, which acts on nothing. A default never merges, deletes or approves. Three laters in a row puts the bullet in one batch ask (\"drop these N stale items?\").",
+   "Where Max answers: vault = in the session that asked (often archived, or cold and large); Deck = any screen, never through an agent; decision-menu = one reply line in chat. Child: both doors write the same row. On a PC or phone, Deck's reply card. In a cloud chat, a reply line that is accepted only if sweep.asks() finds it word for word in a turn Max typed.",
+   "Who remembers: vault = the page (a session reads 85 KB to say what waits); Deck = computed state. Child: the cards stay the record and are never edited by code; answers live in a sidecar ANSWERS.tsv that collect.py joins, the way it already joins PR-STATE.tsv.",
+   "Unmet requirements chimerize named: 'asks that exist in Deck state' and 'items gathered by someone'. The vault supplies both, which is why it is the goal parent."
+  ],
+  "what_it_does": "Today `deck inbox` on this machine prints `nothing waits on you` while UNDONE.md lists 152 bullets under Waits on Max. 19 of them already say \"Reply `discard`\" or \"Reply `01 yes` or `01 no`\", addressed to sessions that are gone. Max has to find the right session or edit a card by hand (README: \"edit its card, move the bullet\").\n\nAfter the build, Max (or any session he asks \"what waits on me\") runs `python -B workshop/vaults/sessions/asks.py menu`. It prints the top 7 as a decision menu that passes menu_lint, ending in one line such as `Reply now: \"1 discard, 2 yes, 3 later, 4 done\"`. Max types that line once, in chat. The session runs `python -B workshop/vaults/sessions/asks.py answer \"1 discard, 2 yes, 3 later, 4 done\"`; code checks the line is in Max's own typed words, then writes the answers. `collect.py` moves those bullets to a new top group, \"Max answered: a session can do it now\", so any fresh small session does the work.\n\nOn his PC or phone the same items appear in `deck inbox` with buttons after `asks.py push`. One batch ask clears the 57 \"Probably done\" bullets.\n\nWeekly act removed: Max re-asking \"what do I still have to do\" and hunting for the session that asked. Weekly cost removed: a session reading UNDONE.md (85,246 bytes, about 21k tokens) to answer him, and waking an old large session to type one word into it.",
+  "data_flow": [
+   "GithubMaster/workshop/vaults/sessions/collect.py `load()` and `parse(text)['sections']['left undone']`, plus `pr_states()` / `pr_refs(text)` -> [max] bullet text, card file name, session id, PR states -> new asks.py `items()`",
+   "asks.py `menu [-n 7]` -> text in the template shape of `menu_lint.py template N` (## N. title / Meaning / You do / When / Default / Reply now: \"...\") -> /home/user/brain/skill-library/decision-menu/menu_lint.py `lint(text)` (line 72) must return verdict PASS before it prints; the numbered keys are saved in the git dir (as obsidian.inbox keeps .git/obsidian_inbox.json)",
+   "Max's typed line -> asks.py `answer \"1 discard, 2 yes\"` -> /home/user/brain/skill-library/open-steps-sweep/sweep.py `find()` and `asks(transcript)` (line 43: user-typed and mid-turn messages only) must hold the line word for word -> rows key / answer / by / at / via appended to workshop/vaults/sessions/ANSWERS.tsv",
+   "asks.py `push` -> `python -m deck ask-max TEXT --option O ... --default later --minutes 10080` (deck/interfaces/controlcli.py ask_max; ran it, prints `A1: asked Max`) -> Deck state asks{}; Max answers on any Deck screen (`deck inbox`, `DECK_HUMAN=1 deck reply A1 discard`, phone card verb `reply`)",
+   "asks.py `pull` -> `python -m deck asks --all --json` (ran it: rows {id, status answered|defaulted, answer, by, at, options, default, text}) -> the same ANSWERS.tsv rows; a defaulted ask is written as `later`",
+   "workshop/vaults/sessions/ANSWERS.tsv -> collect.py `build(cards, states)` (line 109), read like PR-STATE.tsv -> UNDONE.md groups \"Max answered: a session can do it now\", \"Dropped by Max\", \"Max says done\"; answered bullets leave Waits on Max"
+  ],
+  "new_code": [
+   "GithubMaster/workshop/vaults/sessions/asks.py, about 260 lines, standard library, with --selftest: items(), options by regex, menu, answer (transcript check), plus a 7-bullet fixture taken from real cards. Smallest slice: menu + answer only.",
+   "GithubMaster/workshop/vaults/sessions/collect.py, about +30 lines: read ANSWERS.tsv, three new groups, two selftest asserts",
+   "GithubMaster/workshop/vaults/sessions/ANSWERS.tsv, header line only",
+   "Same asks.py, about +70 lines: push / pull through the `deck` command line (second slice; skipped with one printed line when no deck is found)",
+   "GithubMaster/workshop/vaults/sessions/SWEEP.md step 7 and README.md table: 2 to 4 lines (the sweep ends with `asks.py menu`, not a hand-written top 5)",
+   "deck/docs/CONTRACT.md: rows pinning `ask-max`, `asks --all --json`, `reply`, `inbox` (they are not pinned today; grep found none)"
+  ],
+  "vigor_metric": "Waits-on-Max items closed per line Max types, on a fixture of 7 real UNDONE bullets.\n\nVault alone: 0. No command exists; the README says to edit the card. Also `python3 /home/user/brain/skill-library/decision-menu/menu_lint.py <the Waits section>` printed `0 items ... VERDICT FAIL` today.\n\nDeck alone: 1. `DECK_HUMAN=1 python -m deck reply A1 discard` printed `A1 answered: discard`, one ask per line, and 0 of the 152 are in `deck inbox`; its text also lints at 0 items.\n\nChild: target 7, printed by `python -B workshop/vaults/sessions/asks.py --selftest`. KEEP only if above 1.",
+  "expression_site": "GithubMaster/workshop/vaults/sessions/UNDONE.md, group \"Waits on Max (152)\". First the 19 bullets that already carry a reply token (for example \"Reply `discard`\" from cards/2026-12-04_wfqtkYSX.md and \"Reply `01 yes` or `01 no`\" from cards/2026-12-04_nUS8AtJ4.md), then the 57 \"Probably done\" bullets as one batch ask. The receipt is the count of rows in ANSWERS.tsv that Max typed.",
+  "why_not_average_or_copy": "An average would show UNDONE.md's list inside `deck brief` or sync the two lists: Max still reads 152 prose bullets and his answer still has nowhere to land. A copy would import bullets as Deck notes, or rebuild Deck's inbox inside the vault. The child takes only the vault's goal (nothing that waits on Max is forgotten) and applies Deck's hardest limit to it: no bullet may wait on Max without options, a default and a deadline, and only Max's own words or his Deck card can answer it. Deck's inbox already exists and is not rebuilt. What is new is the return path from Max's answer back to work a later session can pick up.",
+  "risks": [
+   "Options are parsed from prose by regex and cards can be wrong (README says so). A wrong option list is possible; done / later / drop and a free-text answer are always offered.",
+   "A card that the weekly sweep rewrites changes the bullet text, so an answer keyed by its hash is orphaned. asks.py must print orphans; it must not drop them.",
+   "The transcript check is an environment check, not a lock: a session with a shell can write its own transcript file. It stops accidents and injected text in tool results, not a determined session.",
+   "Deck's ask-max / asks / reply / inbox are not in deck/docs/CONTRACT.md, so the push / pull half wires to an unpinned surface until rows are added.",
+   "Deck state is not shared in cloud containers (`deck remote` printed `no remote` here). The Deck door only helps on Max's PC or phone; the chat door is the one that works in the cloud.",
+   "ANSWERS.tsv is in git, so an answer reaches other sessions only after a commit and a merged PR.",
+   "Only 7 of 152 are shown at a time, so a bad ranking can hide an urgent item. The menu must print how many are not shown.",
+   "Unmeasured: how many tokens are spent today waking old sessions to answer them. The cards hold no token counts."
+  ],
+  "skills_used": [
+   "cross-breed (operator table; breed_plan.choose_operator, vigor)",
+   "chimera (chimerize for the clash table)",
+   "decision-menu (menu_lint.py run on both parents' lists; template)",
+   "max-inbox (read: harvest sources, the no-repeat-questions rule, one batched ask)",
+   "open-steps-sweep (sweep.asks as the check that a line is Max's own)",
+   "librarian (find.py --name)"
+  ],
+  "angle": "max-first",
+  "pid": "max-first-1"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "Harvest of the same bullets exists twice. /home/user/GithubMaster/workshop/vaults/sessions/collect.py:118-139 groups every [max] bullet into 'Waits on Max'. /home/user/brain/skill-library/max-inbox/max_inbox.py:25 has `\\[MAX\\]` in its CUE regex; I ran it on workshop/vaults/sessions/cards and it printed a numbered list ending `193 item(s) waiting on Max`.",
+   "The menu shape and the one reply line exist: /home/user/brain/skill-library/decision-menu/menu_lint.py (template at :128, lint at :72). Its docstring and the decision-menu skill description already chain it after max-inbox ('after max-inbox harvests them'). Today a session renders that menu by hand.",
+   "The ask card with options, default and deadline exists in Deck: /home/user/deck/deck/interfaces/control.py:85-96 (ask_max), :145-151 (ask_default), :221-232 (ask_status), :253-260 (inbox items with reply buttons); CLI in /home/user/deck/deck/interfaces/controlcli.py:40-74.",
+   "The 'probably done' join that ANSWERS.tsv would copy exists: collect.py:47-56 (pr_states reads PR-STATE.tsv) and :125-131.",
+   "Not built: grep for `ANSWERS.tsv`, `asks.py` and `Max answered` over GithubMaster (not archived), deck and brain/brain returned no hit. Grep for `UNDONE.md` in deck, forge, ember and brain returned none outside the vault's own README and collect.py. No code carries an answer from Max back into the vault."
+  ],
+  "what_is_left_new": "Three things are new. (1) A sidecar answer ledger (ANSWERS.tsv) that collect.py joins, so a bullet leaves 'Waits on Max' without anyone editing a card. (2) A menu rendered by code from the vault that passes menu_lint, replacing a session reading 85,246 bytes and writing the menu by hand. (3) An optional push/pull bridge to Deck's ask card. Harvesting, the menu shape, the ask card and the transcript reader all exist already; the new part is the return path and the join.",
+  "interfaces_checked": [
+   {
+    "claim": "collect.py load(), parse(text)['sections']['left undone'], pr_states(), pr_refs(text), build(cards, states) at line 109",
+    "verdict": "real",
+    "evidence": "/home/user/GithubMaster/workshop/vaults/sessions/collect.py:15 parse, :47 pr_states, :59 pr_refs, :100 load, :109 build. Note that build() strips the [max] tag (line 123-124), so UNDONE.md itself holds no `[max]` text; items() must read the cards, not UNDONE.md."
+   },
+   {
+    "claim": "UNDONE.md is 85,246 bytes with 152 under Waits on Max, 95 from November, 57 Probably done",
+    "verdict": "real",
+    "evidence": "`wc -c UNDONE.md` printed 85246. Headings at UNDONE.md:7 `Waits on Max (152)` and :396 `Probably done ... (57)`. My count of Waits bullets dated 2026-11 was 95."
+   },
+   {
+    "claim": "19 Waits-on-Max bullets already carry a reply token",
+    "verdict": "wrong",
+    "evidence": "My regex over the Waits section found 7 bullets with Reply `token` and 17 matching reply/say/type plus a quoted token, one of them a false hit ('after no reply'). So about 16, not 19. 39 bullets have any backtick at all."
+   },
+   {
+    "claim": "menu_lint.lint(text) at line 72 returns verdict PASS for a code-rendered menu in the template shape",
+    "verdict": "real",
+    "evidence": "/home/user/brain/skill-library/decision-menu/menu_lint.py:72 lint, :128 template. I linted a 2-item sample built from real bullets (/tmp/claude-0/s/384849942045/scratchpad/h13/menu.md): `2 items (NOW 2 ...) VERDICT PASS`, exit 0. `--selftest` printed `SELFTEST 10/10 PASS`. The lint checks shape only: raw bullet prose pasted after `Meaning:` passes while it has at most 2 sentence ends."
+   },
+   {
+    "claim": "sweep.find() and sweep.asks(transcript) (line 43) return only user-typed and mid-turn messages, so a reply line is accepted only if Max typed it",
+    "verdict": "wrong",
+    "evidence": "/home/user/brain/skill-library/open-steps-sweep/sweep.py:37 find, :43 asks exist, but three things fail here. (a) find() is keyed on cwd: from /home/user/GithubMaster it printed `NO_TRANSCRIPT under /root/.claude/projects/-home-user-GithubMaster`; the live transcript is under `-home-user`. (b) From /home/user/deck it returned a 2026-12-10 transcript whose only 'ask' is a machine-written prompt, 'Pick settings for one Claude Code task...'. (c) On the live transcript asks() returned 3 rows, one of them '# Workflow authoring reference ...', a skill load Max did not type."
+   },
+   {
+    "claim": "python -m deck ask-max TEXT --option O ... --default later --minutes 10080 creates an ask (prints `A1: asked Max`)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/interfaces/controlcli.py:40-54 and control.py:85-96, :486-490. Not run by me (it writes state). Limits read in code: text is cut at 400 characters (control.py:93; one Waits bullet is 432), the default must be one of the options (:90), and the ask has no key or ref field for the vault bullet, so asks.py must keep its own ask-id to bullet map. `which deck` printed nothing here; only `python -m deck` from /home/user/deck works."
+   },
+   {
+    "claim": "python -m deck asks --all --json gives rows {id, status answered|defaulted, answer, by, at, options, default, text}",
+    "verdict": "real",
+    "evidence": "controlcli.py:57-65 and control.py:221-232. I ran it: it printed `[]` (no asks in this container's state). A defaulted row has `answer` but no `by`."
+   },
+   {
+    "claim": "`deck reply` from a session prints `agent may not reply from cli`; Max answers with DECK_HUMAN=1 or the phone card verb `reply`",
+    "verdict": "real",
+    "evidence": "control.py:43-46 role(), :572-574 CAPS check, :36 PHONE_VERBS holds `reply`; /home/user/deck/deck/run/runner.py:106-109 is_agent() is `CLAUDECODE == '1' and DECK_HUMAN != '1'`. The lock is one environment variable that any session can set."
+   },
+   {
+    "claim": "`deck inbox` prints `nothing waits on you`; `deck remote` prints `no remote`",
+    "verdict": "real",
+    "evidence": "Ran both from /home/user/deck: exactly those two lines. control.py:257 marks an ask `urgent` when 15 minutes or less remain, so every imported 7-day ask turns urgent just before it defaults to `later`."
+   },
+   {
+    "claim": "ask-max, asks, reply and inbox are not pinned in deck/docs/CONTRACT.md and rows can be added",
+    "verdict": "real",
+    "evidence": "grep for them in /home/user/deck/docs/CONTRACT.md returned nothing. /home/user/deck/deck/fix/contract.py:89-90 runs each row with CLAUDECODE=\"\" in a throwaway DECK_HOME, so a `reply` row would run as Max and can pass."
+   },
+   {
+    "claim": "Numbered keys saved in the git dir the way obsidian.inbox keeps .git/obsidian_inbox.json",
+    "verdict": "real",
+    "evidence": "/home/user/GithubMaster/loadout/kits/remember/obsidian/obsidian.inbox/obsidian_inbox.py:7 and :36 (STATE = 'obsidian_inbox.json', through hookkit's state folder)."
+   },
+   {
+    "claim": "A fresh small session can do the work once the bullet sits in 'Max answered: a session can do it now'",
+    "verdict": "wrong",
+    "evidence": "About half of the reply-token bullets act on state that exists only in the asking session's machine: UNDONE.md:14 (drop a stash), :65 (commit three uncommitted .claude files), 'Reply \"commit it\"' (auto mode blocked the commit), 'Say \"delete it\" for the 7.7 GB folder ... on the cloud machine', 'say \"proceed\" ... Session is BLOCKED'. A fresh container has none of that state."
+   },
+   {
+    "claim": "checkupGHM prints `0 faults` before finishing",
+    "verdict": "wrong",
+    "evidence": "Ran `python -B workshop/bench/checkupGHM.py` on the untouched tree: `35 checks, 1 faults` (`git runs its hooks from .git/hooks, and there is no pre-commit there`). The fault is this container's git config, not the build, but 0 faults cannot be shown here without `git config core.hooksPath .githooks`. `git status --short` was empty after my runs."
+   }
+  ],
+  "repo_rules_broken": [
+   "GithubMaster CONSTITUTION article 12 (what cannot be taken back is asked first): answers such as `discard`, `delete it` and `remove archived` would be acted on by a later session from a TSV row that any session with a shell can append. The row is not Max's consent to that later session. The build must make irreversible answers re-confirm, or it breaks the article in spirit.",
+   "GithubMaster CONSTITUTION article 13 (one folder, one writer) and .gitattributes: ANSWERS.tsv is an append-only file written by many sessions on many branches. Without a `merge=union` line like the ones for workshop/bench/usage.txt and shared/skill-maestro/ledger.jsonl, it will conflict.",
+   "GithubMaster CONSTITUTION article 10 and config/checks.txt (dupes_check --all: no two-word name defined in two files): asks.py must import pr_refs, pr_states, load and parse from collect.py, never copy them. I did not run dupes_check against a draft, so this is a risk, not a proven break.",
+   "GithubMaster CLAUDE.md 'checkupGHM.py must print 0 faults': it prints 1 fault in this container before any change (hooksPath). The builder must say so and not claim 0 faults.",
+   "No forge, ember or assay law applies: the build touches none of those repos. `config/checks.txt` is not edited by the proposal."
+  ],
+  "feasibility": 8,
+  "smallest_slice": "Menu plus answer plus the join, with no Deck code. Add /home/user/GithubMaster/workshop/vaults/sessions/asks.py (standard library; imports collect.load, parse, pr_refs, pr_states), ANSWERS.tsv (header only), about 30 lines in collect.py (build(cards, states, answers) with three new groups) and one `merge=union` line in .gitattributes. menu_lint is loaded by path from a located brain checkout and skipped with one printed line when absent. Test: `python -B workshop/vaults/sessions/asks.py --selftest` on a 7-bullet fixture in a temp folder must show four things: (1) the rendered menu gets `verdict == 'PASS'` from menu_lint.lint; (2) after one reply line, collect.build moves N bullets out of 'Waits on Max' with zero card bytes changed, against 0 for the vault alone; (3) menu bytes against 85,246; (4) a planted reply line that sits only in a tool result or a skill-load record of a fixture transcript is refused, and the same line as a whole typed message is accepted. Then `python -B workshop/vaults/sessions/collect.py --selftest` must still print `collect selftest ok`. All of this runs here today; push/pull to Deck is a second slice.",
+  "corrections": "1. Transcript check: do not call sweep.find() bare. It is keyed on cwd (NO_TRANSCRIPT from GithubMaster here), it picked a Deck router prompt in /home/user/deck, and asks() returned a skill body as a user message. Take the transcript path explicitly or search every project folder for the newest; require the reply line to equal a whole short message, not a substring of any 'user' record; refuse when no transcript is found, never skip. Say plainly that it stops accidents only.\n2. Drop 'any fresh small session does the work' for container-bound items. Tag each bullet `anywhere` or `origin session only` (SESSION-META.tsv has the unpushed flag) and, for the second kind, print the session link Max must type into. About half of the reply-token bullets are of that kind.\n3. The count is about 16 reply-token bullets, not 19.\n4. Replace the vigor metric. 'Items closed per line Max types' is the fixture size by construction, an answer of `later` closes nothing, and the third parent (decision-menu) already gives N answers per line. Measure instead: bullets that change group in UNDONE.md after one typed line with no card edit (vault 0, Deck 0, hand-written menu 0, child N), and bytes a session must read to answer 'what waits on me' (85,246 against the menu's size).\n5. Count Max's second act: ANSWERS.tsv reaches other sessions only after he merges a PR. Add `merge=union` for it.\n6. Deck slice: keep an ask-id to bullet-key map (asks have no key field); cut text to 400; locate Deck as `python -m deck` from a checkout, since `deck` is not on PATH here; expect every imported 7-day ask to flash urgent in its last 15 minutes (control.py:257); note that DECK_HUMAN=1 is the whole lock.\n7. Irreversible answers (discard, delete, remove) must be shown to the acting session as 'Max answered on DATE in session S', with a re-confirm before the act.\n8. Menu numbers collide with tokens already in bullets (`01 yes`). Define the parse.\n9. checkupGHM shows 1 fault here before any change; report it as the baseline.",
+  "average_or_copy": false,
+  "vigor_measurable": true,
+  "symbiosis": "commensalism",
+  "value": 5,
+  "boldness": 5,
+  "strongest_objection": "The return path does not reach the work for the items the proposal names first. Bullets like 'Reply `discard` so the stash is dropped' (UNDONE.md:14) and 'Reply `yes` to commit three `.claude` files' (:65) act on state held only in the asking session's container. Recording Max's answer in ANSWERS.tsv and moving the bullet to 'a session can do it now' makes the list look cleared while nothing can be done, unless Max still opens that old session, which is the weekly act the hybrid claims to remove. For the remaining items the answer is a TSV row that any session can write, used later as approval for acts such as deleting or dropping, and its one guard is weaker than stated: the transcript check found no transcript from the GithubMaster folder, and elsewhere accepted a machine-written prompt and a skill body as Max's typed words. The stated vigor number (7 against 1) is the fixture size and ties with the decision-menu parent, so as written the child shows no vigor; it shows it only on the corrected metric (bullets that change state with no card edit)."
+ }
+}

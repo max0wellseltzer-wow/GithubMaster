@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: changed-after-record
+expected_outcome: |
+  Against the baseline: billing/fees.py is new, billing/tax.py is changed, tests/test_invoice.py is gone. Nothing is marked.
+context:
+  scaffold_script: place-files.sh

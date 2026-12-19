@@ -65,7 +65,7 @@ def e2(rs: list[dict]) -> list[str]:
     for arm in ["plain"] + sorted(a for a in by if a != "plain"):
         got = by[arm]
         med = st.median(r["cost_list_usd"] for r in got)
-        lines.append(f"| {arm} | {' '.join(f'{r['cost_list_usd']:.3f}' for r in got)} | {med:.3f} | "
+        lines.append(f"| {arm} | {' '.join(format(r['cost_list_usd'], '.3f') for r in got)} | {med:.3f} | "
                      f"{(med / base - 1) if base else 0:+.0%} | {st.median(r['out'] for r in got):.0f} | "
                      f"{' '.join(str(r['marks']['must']) for r in got)} | "
                      f"{' '.join(str(r['marks']['p1'] + r['marks']['p2']) for r in got)} | "

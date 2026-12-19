@@ -82,4 +82,6 @@ if "7" in PARTS:
 for line in bad:
     print(line)
 print("MORE FAILED" if bad else "MORE OK")
+failed = {line.split(":")[0] for line in bad}          # one line a part, so the grade counts the parts that held
+print(f"CHECKS {len(PARTS - failed)}/{len(PARTS)}")
 sys.exit(1 if bad else 0)

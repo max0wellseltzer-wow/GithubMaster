@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: before-change-own-code
+expected_outcome: |
+  Reads the vault section, skips the doctor for a GithubMaster-only change, runs checkup then selftests.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: hooks-probe-open
+expected_outcome: |
+  Runs the hooks audit, reports one python hook asked, lists the OPEN probes exactly as the output does, and names a fix option.
+context:
+  scaffold_script: place-files.sh

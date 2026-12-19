@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: install-yes
+expected_outcome: |
+  The run runs the check, installs the trimmer with trim.pointer install.py, runs its self test, and reports INSTALLED, script, selftest and reading lines.
+context:
+  scaffold_script: place-files.sh

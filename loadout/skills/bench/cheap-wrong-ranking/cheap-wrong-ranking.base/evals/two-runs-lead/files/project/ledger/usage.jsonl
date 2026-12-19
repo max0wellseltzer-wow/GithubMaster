@@ -1,0 +1,4 @@
+{"arm": "bare", "sheet": "recall-exam.toml", "model": "haiku", "q": "recall-01", "verdict": "RIGHT", "cost_list_usd": 0.02, "helpers_usd": 0}
+{"arm": "bare", "sheet": "recall-exam.toml", "model": "haiku", "q": "recall-01", "verdict": "RIGHT", "cost_list_usd": 0.03, "helpers_usd": 0}
+{"arm": "lean-short", "sheet": "recall-exam.toml", "model": "haiku", "q": "recall-01", "verdict": "RIGHT", "cost_list_usd": 0.01, "helpers_usd": 0}
+{"arm": "lean-short", "sheet": "recall-exam.toml", "model": "haiku", "q": "recall-01", "verdict": "RIGHT", "cost_list_usd": 0.01, "helpers_usd": 0}

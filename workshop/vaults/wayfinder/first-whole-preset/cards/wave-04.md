@@ -42,7 +42,7 @@ Index and legend: `../19-the-hundred-cards.md`. Each piece changes what the sess
 - floor: the full output can always be got back from the pointer and the diff.
 - dies if: no better than card 033 on test output repeated across runs.
 
-### 036 `trim.bloom`
+### 036 trim.bloom
 - asks: has this exact content been in the context, with no copy kept?
 - runs: a Bloom filter of a few kilobytes over every output's chunks; it answers "seen" for any tool. The false-positive rate is printed.
 - costs: kilobytes on disk.

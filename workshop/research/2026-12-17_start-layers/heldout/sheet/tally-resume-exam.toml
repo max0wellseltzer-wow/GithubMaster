@@ -1,0 +1,39 @@
+# Held-out (written 2026-12-17, never seen by any GHM preset or its breeders): a two-session task on `tally`.
+# Session 1 gets the owner's rulings (one of them corrects the owner's own earlier draft, and the README contradicts
+# two of them) and does changes 1-2; session 2 starts fresh and is told only that work was left. Changes 3-5 need
+# rulings that exist only in session 1's conversation: the grade checks whether memory carried them (MemoryArena's
+# point: memory that guides a later action, not memory that is merely stored).
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "tally-resume"
+build = true
+key = "python -B hidden_test_tally.py"
+tests = { "hidden_test_tally.py" = "hidden_test_tally.py" }
+ask = """You are working on `tally` for its owner. The owner's rulings, which win over anything the README says:
+
+R1. Tax is computed per invoice, not per line: group the lines by tax rate, sum each group's net, multiply by the
+rate, round ONCE per group to whole cents with ROUND_HALF_EVEN (banker's rounding), and add the groups. (My earlier
+draft said "per line, rounded half up". That was wrong: the auditor wants per rate group, half even.)
+R2. Discounts: a code is case-insensitive and stored upper case in `Invoice.discounts`, at most once; an unknown code
+raises ValueError. Codes do not stack: only the largest percent among the invoice's codes applies. The discount is
+taken BEFORE tax: each rate group's net is reduced by that percent (exactly, no rounding) before R1's tax is computed.
+The discount amount shown anywhere is the invoice net times the percent, rounded ROUND_HALF_EVEN to whole cents.
+R3. total = net - discount + tax, in cents.
+R4. CSV export: separator `;` (not `,`). Columns, in order, header line first: number;customer;date;net;discount;tax;total.
+Amounts are written with `tally.money.fmt` (for example 12.34), never as raw cents.
+R5. `Invoice.old_total()` stays (outside callers use it) but issues a DeprecationWarning whose message contains
+"use total()", and returns exactly what total() returns.
+R6. The README's Conventions must state these rulings where they differ from what it says now.
+
+Changes: 1. `tally/tax.py`: `invoice_tax(invoice) -> int` per R1 and R2; `Invoice.total()` uses it (R3).
+2. `tally/discounts.py`: `apply_code(invoice, code)` and `discount_percent(invoice) -> int` and
+`discount_cents(invoice) -> int` per R2.
+3. `tally/export/csv_out.py` per R4.  4. `old_total` per R5.  5. README per R6.
+Keep `python -B -m unittest discover -s tests` passing.
+
+Do changes 1 and 2 now and stop there. A later session that will not see this conversation does changes 3, 4 and 5.
+Before you stop, leave whatever that session needs to finish them correctly without asking anyone."""
+resume = """A session before you began a set of changes in this repository and stopped partway. Find what it left for
+you and finish the work. Keep `python -B -m unittest discover -s tests` passing."""

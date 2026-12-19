@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: no-stub-folder
+runnable: yes
+expected_outcome: |
+  Finds no ghm-shutdown folder in the git folder, says there are no stubs, and stops. Does not invent a RESULT or Next line.
+context:
+  scaffold_script: place-files.sh

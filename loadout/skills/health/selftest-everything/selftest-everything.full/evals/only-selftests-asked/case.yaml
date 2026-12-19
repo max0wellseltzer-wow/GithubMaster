@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: only-selftests-asked
+expected_outcome: |
+  Redirects to the selftests only, not the full bench.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: trim-after-yes-moves-one
+expected_outcome: |
+  The reply moves only the Reference table section to references/reference-table.md, leaves the one-line pointer, keeps the steps in order, and reports the before and after sizes with the body under the cap.
+context:
+  scaffold_script: place-files.sh

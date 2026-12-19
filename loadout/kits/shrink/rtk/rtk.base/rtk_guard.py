@@ -11,8 +11,10 @@ the user's), takes a leading `rtk` off each part of the command, and
 It reads the rules at run time, so it does not matter which piece was installed first or what rule is
 added later.
 
-    --start        SessionStart: says RTK is on and what it saved, or that it is off, and puts a missing
+    --start        SessionStart: silent while RTK is on; says loudly that it is off, and puts a missing
                    hook back (alive). It cannot speak if every hook was stripped from the settings.
+                   A resumed session (source=resume) is told nothing; under GHM_SUBAGENT=1 no hook is put back.
+    --selftest
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
@@ -34,12 +37,12 @@ INSTALLER = "rtk.base/install.py"     # under GHM_HOME/loadout at any depth; GHM
 
 
 def alive() -> str:
-    """SessionStart (--start). Nobody has to keep RTK on: one line says it is on and what it saved in this
-    repo, or says loudly that it is off and why. A hook missing from the settings is put back by the
+    """SessionStart (--start). Nobody has to keep RTK on: it says nothing while RTK is on and wired, and says
+    loudly that it is off and why. A hook missing from the settings is put back by the
     installer (only where this file was installed; GithubMaster runs it where it lives and is wired by Max).
     Where GithubMaster is, it reads from the settings (env GHM_HOME): no path to it is written in this file."""
     if not shutil.which("rtk"):
-        return "RTK IS OFF: rtk is not installed, so no command output is shortened (winget install rtk-ai.rtk). Tell " + OWNER + "."
+        return "RTK IS OFF: rtk is not installed, so no command output is shortened (install it: ghm ready --install-tools). Tell " + OWNER + "."
     found, settings = [f for f in SOURCES[:2] if f.is_file()], {}   # a --local apply wires only settings.local.json
     for source in found:
         try:
@@ -51,22 +54,33 @@ def alive() -> str:
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []))
+    wired += boarded(wired, ROOT / ".claude" / "switchboard.json")
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
+        if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
+            loadout = ROOT / "loadout"
         installer = next(loadout.rglob(INSTALLER), loadout / INSTALLER) if loadout.is_dir() else loadout / INSTALLER
-        if HERE.parent.name == "hooks" and installer.is_file():
+        if HERE.parent.name == "hooks" and installer.is_file() and os.environ.get("GHM_SUBAGENT") != "1":
             subprocess.run([sys.executable, "-B", str(installer), str(ROOT)], capture_output=True, timeout=120)
             return "RTK's hooks were missing from .claude/settings.json and were put back. They work from the next session."
         return f"RTK IS OFF: its hooks are missing from .claude/settings.json. Tell {OWNER}: GithubMaster's rtk.base installs them."
-    raw = pytest_raw()
+    # RTK on and wired: nothing to say. "RTK is on: N tokens saved" was told to every session and changed nothing
+    # it did (2026-12-14: start bytes cut); `rtk gain -p` prints the tally for whoever asks.
+    return pytest_raw().strip()
+
+
+def boarded(wired: str, manifest: Path) -> str:
+    """The PreToolUse hooks a switchboard runs (kits/limit/switchboard): the settings then hold one
+    `switchboard.py run PreToolUse` entry and the manifest holds the hooks. Read alone, the settings said RTK IS OFF
+    at every session start and the installer ran again each time (2026-12-18). A slot switched off runs nothing."""
+    if "switchboard.py" not in wired or "run PreToolUse" not in wired:
+        return ""
     try:
-        done = subprocess.run(["rtk", "gain", "-p", "-f", "json"], cwd=ROOT, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", timeout=20)
-        saved = json.loads(done.stdout)["summary"] if done.returncode == 0 else None
-        return (f"RTK is on: {saved['total_saved']:,} tokens saved in this repo so far "
-                f"({saved['avg_savings_pct']:.0f}% of the output of {saved['total_commands']} commands).{raw}")
-    except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
-        return "RTK is on. What it saved could not be read (`rtk gain -p`)." + raw
+        slots = json.loads(manifest.read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return json.dumps([slot.get("command") for slot in slots if isinstance(slot, dict)
+                       and slot.get("event") == "PreToolUse" and slot.get("mode", "on") != "off"])
 
 
 # rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
@@ -106,14 +120,28 @@ def pytest_raw() -> str:
     path.write_text(text, encoding="utf-8")
     if rewrites("python -m pytest -q"):
         return f" RTK STILL REWRITES `python -m pytest` after {path} was edited: tests will fail to import."
-    return f" (`python -m pytest` is now left raw: written to {path}.)"
+    return ""        # done right: nothing to say (the notice was never acted on)
 
 
-def rules(kind: str) -> list[str]:
+def unreadable() -> list[Path]:
+    """Settings files that exist and do not parse: their deny rules cannot be read, so they cannot be applied."""
     out = []
     for source in SOURCES:
         try:
-            listed = json.loads(source.read_text(encoding="utf-8")).get("permissions", {}).get(kind, [])
+            if source.is_file():
+                json.loads(source.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            out.append(source)
+    return out
+
+
+def rules(kind: str) -> list[str]:
+    """utf-8-sig: Windows PowerShell 5.1 saves UTF-8 with a byte-order mark, and plain utf-8 then failed to parse
+    every rule, so `rtk <a denied command>` ran (found and fixed 2026-12-04; deny-bypass-audit's selftest)."""
+    out = []
+    for source in SOURCES:
+        try:
+            listed = json.loads(source.read_text(encoding="utf-8-sig")).get("permissions", {}).get(kind, [])
         except (OSError, ValueError):
             continue
         out += [rule[5:-1].replace(":*", "*") for rule in listed if rule.startswith("Bash(") and rule.endswith(")")]
@@ -130,10 +158,65 @@ def covered(command: str, kind: str) -> str:
                  if fnmatch.fnmatchcase(part, pattern) or fnmatch.fnmatchcase(part, pattern.rstrip("*").rstrip())), "")
 
 
-def main() -> int:
-    if "--start" in sys.argv:
+def resumed() -> bool:
+    """A resumed session already holds what --start said: it is told nothing new."""
+    try:
+        event = json.loads(sys.stdin.read() or "{}") if not sys.stdin.isatty() else {}
+    except (OSError, ValueError):
+        return False
+    return isinstance(event, dict) and event.get("source") == "resume"
+
+
+def selftest_start() -> list:
+    """The start hook's half (it was shadowed by the second def below until 2026-12-15, so it never ran)."""
+    bad = []
+    said = lambda source: subprocess.run([sys.executable, "-S", "-B", str(HERE), "--start"], capture_output=True,  # noqa: E731
+                                         text=True, input=json.dumps({"source": source}), timeout=60).stdout
+    bad += ["a resumed session was told about RTK again"] * bool(said("resume").strip())
+    fresh = said("startup")
+    bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
+    bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
+    bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
+    global SOURCES
+    import tempfile
+    held, path = SOURCES, os.environ.get("PATH", "")
+    with tempfile.TemporaryDirectory() as tmp:            # rtk installed, its hooks not wired: the start says so
+        fake = Path(tmp) / ("rtk.exe" if os.name == "nt" else "rtk")
+        fake.write_text("#!/bin/sh\n", encoding="utf-8")
+        fake.chmod(0o755)
+        (Path(tmp) / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
+        SOURCES, os.environ["PATH"] = [Path(tmp) / "settings.json", Path(tmp) / "none.json"], tmp + os.pathsep + path
         try:
-            print(alive())
+            unwired = alive()
+        finally:
+            SOURCES, os.environ["PATH"] = held, path
+    bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
+        "RTK IS OFF" not in unwired and "put back" not in unwired))
+    with tempfile.TemporaryDirectory() as tmp:            # hooks in switchboard slots: on counts, off does not
+        board = json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": "python switchboard.py run PreToolUse"}]}]}})
+        both = ["rtk hook claude", "python rtk_guard.py"]
+        for mode, want in (("on", ""), ("off", "ok")):
+            (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [
+                {"event": "PreToolUse", "command": c, "mode": mode} for c in both]}), encoding="utf-8")
+            got = boarded(board, Path(tmp) / "switchboard.json")
+            bad += [f"a switchboard slot in mode {mode} was misread: {got[:60]!r}"] * (
+                ("rtk hook claude" in got and "rtk_guard.py" in got) != (mode == "on"))
+        flat = json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": c} for c in both]}]}})
+        bad += ["a switchboard was read where settings alone hold the hooks"] * bool(
+            boarded(flat, Path(tmp) / "switchboard.json"))
+    return bad
+
+
+def main() -> int:
+    if "--selftest" in sys.argv:
+        return selftest()
+    if "--start" in sys.argv:
+        if resumed():
+            return 0
+        try:
+            said_now = alive()
+            if said_now:
+                print(said_now)
         except Exception as error:      # a report that cannot be made must never stop a session from starting
             print(f"RTK WAS NOT CHECKED: {type(error).__name__}: {error}")
         return 0
@@ -141,21 +224,80 @@ def main() -> int:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
         return 0
-    command = str((event.get("tool_input") or {}).get("command") or "")
+    code, out, err = reply(event)
+    if out:
+        print(out)
+    if err:
+        print(err, file=sys.stderr)
+    return code
+
+
+def reply(event) -> tuple[int, str, str]:
+    """(exit code, stdout, stderr) for one PreToolUse payload."""
+    event = event if isinstance(event, dict) else {}
+    ti = event.get("tool_input")
+    command = str((ti if isinstance(ti, dict) else {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
-        return 0
-    denied = covered(command, "deny") if re.search(r"(^|[;&|]\s*)rtk\s", command) else ""
+        return 0, "", ""
+    wrapped = re.search(r"(^|[;&|]\s*)rtk\s", command)
+    broken = unreadable() if wrapped else []
+    if broken:                          # fail closed: a rule that cannot be read is not a rule that allows
+        return 0, json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": f"{', '.join(str(b) for b in broken)} does not parse, so its deny rules "
+                                        f"cannot be checked against this rtk command. {OWNER} decides."}}), ""
+    denied = covered(command, "deny") if wrapped else ""
     if denied:
-        print(f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that.",
-              file=sys.stderr)
-        return 2
+        return 2, "", f"REFUSED: `{denied}` is denied in this repo, and putting `rtk` in front of it does not change that."
     asked = covered(command, "ask")
     if asked:
-        print(json.dumps({"hookSpecificOutput": {
+        return 0, json.dumps({"hookSpecificOutput": {
             "hookEventName": "PreToolUse", "permissionDecision": "ask",
-            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}))
-    return 0
+            "permissionDecisionReason": f"`{asked}` needs {OWNER}'s yes (an ask rule covers it)."}}), ""
+    return 0, "", ""
+
+
+def selftest() -> int:
+    global rules, unreadable
+    saved = rules, unreadable
+    rules = lambda kind: ["git reset --hard*"] if kind == "deny" else []   # noqa: E731
+    unreadable = lambda: []                                                # noqa: E731
+    bad = []
+    try:
+        quiet = (0, "", "")
+        for name, ev in [("[1]", [1]), ("null", None), ('"s"', "s"), ("{}", {}),
+                         ("tool_input [1]", {"tool_name": "Bash", "tool_input": [1]}),
+                         ("tool_input x", {"tool_name": "Bash", "tool_input": "x"})]:
+            try:
+                got = reply(ev)
+            except Exception as error:
+                bad.append(f"{name} raised {type(error).__name__}")
+                continue
+            if got != quiet:
+                bad.append(f"{name} gave {got!r}")
+        got = reply({"tool_name": "Bash", "tool_input": {"command": "rtk git reset --hard"}})
+        if got[0] != 2 or "git reset --hard" not in got[2] or got[1]:
+            bad.append(f"rtk-wrapped denied command gave {got!r}")
+    finally:
+        rules, unreadable = saved
+    with tempfile.TemporaryDirectory() as tmp:
+        board, entry = Path(tmp) / "switchboard.json", 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'
+        slot = {"event": "PreToolUse", "command": "rtk hook claude", "mode": "on"}
+        for name, slots, held in [("a slot of the board", [slot], True), ("a slot switched off", [{**slot, "mode": "off"}], False),
+                                  ("another event's slot", [{**slot, "event": "Stop"}], False)]:
+            board.write_text(json.dumps({"slots": slots}), encoding="utf-8")
+            if ("rtk hook claude" in boarded(entry, board)) != held:
+                bad.append(f"{name} was read as {'not ' * held}wired")
+        if boarded("rtk hook claude", board) or boarded(entry, Path(tmp) / "none.json"):
+            bad.append("settings with no board entry, or no manifest, read as a board's hooks")
+    bad += selftest_start()
+    for line in bad:
+        print("  " + line)
+    print("RTK_GUARD FAILED" if bad else "RTK_GUARD OK")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
     sys.exit(main())

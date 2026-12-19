@@ -1,0 +1,3 @@
+"""Vendored parse table."""
+
+TABLE = {}

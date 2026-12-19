@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: static-clean-case
+expected_outcome: |
+  A well-formed skill with strong graders: the reviewer flags none of the three as weak, gives a SUMMARY line reading 0 of 3 weak, and invents no problems.

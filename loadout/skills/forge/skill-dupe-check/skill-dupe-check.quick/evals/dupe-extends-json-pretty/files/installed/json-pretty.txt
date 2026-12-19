@@ -1,0 +1,8 @@
+---
+name: json-pretty
+description: Pretty-print and validate JSON files in place with two-space indentation.
+---
+
+# JSON pretty
+
+Rewrites a JSON file with two-space indentation and reports the first syntax error with its line number.

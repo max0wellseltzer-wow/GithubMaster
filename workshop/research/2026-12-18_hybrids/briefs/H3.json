@@ -1,0 +1,202 @@
+{
+ "id": "H3",
+ "pids": [
+  "organism-1"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "wishbone = GithubMaster idea forge x Deck brace book x Deck flows x ember ladder x assay [reassortment]",
+  "kind": "structure",
+  "parents": [
+   "GithubMaster idea forge (gap-4): workshop/build/forge/forgeGHM.py + cycle.py (well, args, record, life, lessons)",
+   "Deck brace book (gap-5): deck/brace/book.py, `deck book claim|ingest|judge|bury`",
+   "Deck flows, tasks and sys (deck-core): deck/flows/*.toml, core.change('task_add'), deck/run/operate.py",
+   "ember ladder (ember): ember/ladder.py check(), run(), rung 0 reflex",
+   "assay: assay/shells.py collect(repo, base, head)"
+  ],
+  "operator": "reassortment (cross-breed table: 'swapping whole modules between two pipelines'; breed_plan.choose_operator('modules','1:1') returned reassortment, graft, symbiogenesis). The forge pipeline Distill > Scout > Plan > Build > Stranger > Refine keeps its result shape, card and ledger; its four paid modules are swapped for zero-token modules from other pipelines: plan gate <- book claim, build check <- ember red-before/green-after, strangers <- assay ci plus the repo's own checks, refine verdict <- book judge.",
+  "goal_taken_from": "GithubMaster idea forge: a wish in Max's own quoted words (file:line) is carried along the idea-life ladder to a built, judged thing, and what reviewers keep sending back is fed into the next run (cycle.lessons).",
+  "hardest_limit_taken_from": "Deck brace book: nothing counts until a claim written before the first run survives a gate that code judges; every try is counted; the dead get a grave with a lesson and a reopen condition. Measured consequence (run today on a scratch DECK_BOOK): 3 red-to-green probes -> INCONCLUSIVE ('smallest possible p is 0.10 (4 runs an arm reach 0.03)'), 6 probes -> PASS.",
+  "clash": [
+   "Who judges (chimera.chimerize conflict 'who_judges'): forge = blind model strangers; book = code gate only; ember = the project's own tests; assay = the file's own history. Child: only code moves the verdict (book gate over ember probes; assay breaks and repo checks enter as findings and guards). Model strangers may still add `taste` findings, which cycle.lessons already skips.",
+   "Minimum evidence (conflict 'min_evidence'): ember accepts 1 red check; the book's rank test needs 4 rows an arm. Child takes the book's limit: `deck wish open` refuses a wish with fewer than 4 probes that are red right now.",
+   "Record store (conflict 'record_store'): forge = git cards + ledger.jsonl in GithubMaster; Deck = DECK_HOME/state.json; book = hash chain in git. Child: each keeps its own, joined by one key `wish-<slug>`: chain is the proof, forge ledger is the idea life and lessons, Deck task/note is where the work stands. Wish claims go in their own chain file (DECK_BOOK=records/wishes.chain.jsonl) so the brace book and `deck book nulls` stay clean.",
+   "Who it stops for: forge stops at a plan gate for Max; the book's gate is order (claim line before first trial). Child: the claim line is the plan artefact; a wish that still has questions only Max can answer (all-work-pushed has five) does not open, it becomes `deck ask`.",
+   "May it refuse: ember never refuses, assay treats a break as a question, the book says FAIL. Child is a command at the periphery, never a hook: it blocks no edit; FAIL is a record and a grave, not a refusal.",
+   "Unmet requirement (chimera unmet_requires: red_check_cmd): no parent provides the check that expresses the wish. It stays the session's job; the check list is hashed into the claim's `source` field so the goalposts cannot move after the build."
+  ],
+  "what_it_does": "Today a wish from the well can only be forged by paid agents and then waits (both forged ideas are STALLED, 0 verdicts). After the first slice a session types, with no API key: `python -m deck wish open well:13 --check-each \"<cmd1>\" --check-each \"<cmd2>\" ... --repo /home/user/GithubMaster` (hears the wish with its file:line, refuses unless 4+ probes are red, writes the claim, opens a Deck task from flow `wish`); the session (or `python3 -m ember run \"<wish>\" --check \"<cmd>\" --folder F` when a key or a rung-0 reflex exists) makes the change; then `python -m deck wish close <slug>` re-runs the probes, asks assay which laws base..HEAD broke, runs the repo's config/checks.txt, ingests and judges on the chain, writes the forge card and ledger row with the verdict and findings, and buries a FAIL with its lesson. The next `forgeGHM.py args` carries the recurring findings as `lessons`. `python -m deck wish` lists every wish with its chain status.",
+  "data_flow": [
+   "HEAR: `cd /home/user/GithubMaster && python3 -B workshop/build/forge/forgeGHM.py args well:<n> --profile sketch` (confirmed: stdout JSON with keys ramble, source[{file,line,date}], heat, stop_after, strangers, lessons when any) -> ramble + source -> new deck/commands/wish.py, which builds the command with operate.build(key, spec, action, args) (deck/run/operate.py:130, the pattern deck/fix/doctor.py:205 uses) from a new [actions.wish-args] in deck/systems/githubmaster.toml",
+   "RED BEFORE: wish.py -> each probe command -> ember.ladder.check(folder, cmd) (/home/user/ember/ember/ladder.py:57, returns (ok, tail), wipes __pycache__ first) -> row {arm:'before', probe, green:0|1} appended to DECK_HOME/wish/<slug>/results-before.jsonl; fewer than 4 red probes -> exit 2 'NOT PROVABLE', nothing written to the chain",
+   "CLAIM: wish.py -> book.claim(id='wish-<slug>', what=ramble, treat='after', control='before', metric='green', better='higher', n=<probes>, falsifier, by, source='well:<n> <file>:<line> checks:<sha12>') (/home/user/deck/deck/brace/book.py:114) with env DECK_BOOK=records/wishes.chain.jsonl (book.path honours it; I ran claim/ingest/judge/verify this way in scratch) -> one claim line on the chain",
+   "SPINE: wish.py -> core.change('task_add', title, project, paths, steps, flow='wish') (deck/base/core.py:159, the same op `deck task add TITLE --flow F` calls at deck/commands/task.py:34) reading new deck/flows/wish.toml (same shape as deck/flows/feature.toml: about + steps, a step may carry `run`) -> the task shows in `deck brief` for every later session",
+   "HANDS: the session edits and commits; or `python3 -m ember run \"<ask>\" --check \"<cmd>\" --folder F` (ember.ladder.run, ladder.py:131: rung 0 reflex at $0, model rungs only when `claude`/EMBER_CLAUDE answers) -> F/.ember/runs.jsonl row {rungs, right, red_before, cost} that close reads for cost if present",
+   "GREEN AFTER: `deck wish close <slug> [--base REV]` -> ember.ladder.check per probe at HEAD -> rows {arm:'after', probe, green} -> DECK_HOME/wish/<slug>/results.jsonl (before + after rows)",
+   "IMMUNE: wish.py -> `python -I -B assay/shells.py ci BASE HEAD --format json --repo R` (= shells.collect(repo, base, head), /home/user/assay/assay/shells.py:38; returns {files_changed, files_with_laws, breaks[{path, law, held, now, says, commons}]}) through a new [actions.ci] in deck/systems/assay.toml -> each break becomes a finding {by:'assay', where:path, problem:says, severity:'blocks' if held>=10 else 'should'}; each failing line of R/config/checks.txt becomes a finding {by:'check', ...}",
+   "VERDICT: book.ingest('wish-<slug>', results.jsonl, {'after':'treat','before':'control'}, by) (book.py:157) -> trial lines; book.judge(id, by) (book.py:240) -> {verdict PASS|FAIL|INCONCLUSIVE, checks[], stats} appended; on FAIL book.bury(id, cause, lesson, reopen_if, by) (book.py:183)",
+   "MEMORY: wish.py writes result.json in ramble-forge's return shape {ramble, source, heat, stage:'refine'|'build', brief{slug, one_thing, kind, done}, built{branch, files, check}, findings[{by, where, problem, fix, severity}], settled{verdict}} -> `python3 -B workshop/build/forge/forgeGHM.py record result.json` (forgeGHM.record, forgeGHM.py:84: writes cards/<date>_<slug>.md with `verdict:` in the front matter and appends ledger.jsonl with findings[{by, severity, problem}])",
+   "LEARN: next `forgeGHM.py args ...` -> cycle.lessons(ledger, least=2) (cycle.py:169: non-taste findings whose problem text recurs in 2+ slugs) -> `lessons` in the args JSON -> shown by `deck wish open` before the probes are written; `forgeGHM.py life` shows the lifeline"
+  ],
+  "new_code": [
+   "/home/user/deck/deck/commands/wish.py, about 180 lines: open / close / list; the plug-in shape of deck/commands/andon.py (docstring, USAGE, JOB, TOOL, EXAMPLES, run(a, as_json)); smallest slice = open + close with --check-each only",
+   "/home/user/deck/deck/flows/wish.toml, about 8 lines: steps 'probes red and claim written', 'build the smallest change that turns them green', 'deck wish close'",
+   "/home/user/deck/deck/systems/githubmaster.toml: +2 actions (wish-args read, wish-record write), about 12 lines; /home/user/deck/deck/systems/assay.toml: +1 action ci (read), about 6 lines",
+   "/home/user/deck/tests/test_wish.py, about 100 lines: throwaway git repo, temp DECK_HOME and DECK_BOOK, forge record pointed at a temp cards folder (record(result, cards=...)); cases: 4 probes red->green = PASS, 3 probes = refused at open, a probe already green = refused, a probe still red at close = FAIL + grave, chain verifies",
+   "/home/user/deck/records/wishes.chain.jsonl: not code; created by the first real `deck wish open`",
+   "Later, not in the slice: cycle.life(entry, root) called with the wish's own repo so non-GithubMaster wishes can pass `built`; a `--check` that splits one unittest run into per-test probes"
+  ],
+  "vigor_metric": "Wishes from the well that hold a code-judged verdict (count, higher is better). Parent A alone today: 0 (`cd /home/user/GithubMaster && python3 -B workshop/build/forge/forgeGHM.py life` prints 2 forged ideas, both STALLED; `grep -c '^verdict: .' workshop/build/forge/cards/*.md` gives 0 for both cards; `forgeGHM.py lessons` prints 'no finding has come back twice yet'; the well holds 20 wishes). Parent B alone today: 0 (`cd /home/user/deck && python -m deck book` lists 2 claims, both about braces, none PASS, none sourced from a wish). Child: `DECK_BOOK=/home/user/deck/records/wishes.chain.jsonl python -m deck book | grep -c ' wish-'`; not built, so 0 today; the gate itself was exercised today in scratch (/tmp/claude-0/s/384849942045/scratchpad/probe/wishes.chain.jsonl: 6 probes PASS, 3 probes INCONCLUSIVE, `chain OK: 22 records`). Keep rule: breed_plan.vigor(0, 0, child) is KEEP only if child >= 1 on a real wish, not the test fixture; if 14 days after landing the count is still 0, mark STERILE and keep the record.",
+  "expression_site": "First real work: one unanswered wish whose done-state is checkable by commands in GithubMaster, for example well:13 (loadout/practices/README.md: a way to stop rebuilds 'needs to be part of a githubmaster preset, a stackable'), opened with 4+ probes against `ghm api presets` / `ghm plan` output plus checkupGHM `0 faults` and surfaceGHM `SURFACE HOLDS` as guards. Which wish goes first is Max's pick; the two forged ideas stay out because they wait on his answers.",
+  "why_not_average_or_copy": "An average would be a forge run whose strangers also read the book, or a book claim with a wish quote pasted in. A copy would be ramble-forge re-run with fewer agents. The child drops what each parent is built around: the forge's agents and plan gate are gone (0 tokens), and the book's subject is no longer a brace measured on noisy sessions but a wish measured on red probes. It keeps exactly one thing from each side: the forge's goal (Max's own words become a judged, learned-from change) and the book's hardest limit (claim before the first run, code-judged, every try counted, graves). No single parent can do the loop: the forge cannot judge without paying, the book has no wishes, ember has no memory of ideas, assay has no notion of a goal.",
+  "risks": [
+   "A statistical gate fed deterministic probes: the interval is degenerate ([+1, +1]) and PASS means '4 or more preregistered probes flipped', not an effect on sessions. It would also be the first PASS the book code ever issues on real data; keeping wish claims in their own chain file avoids presenting it as a brace-book PASS.",
+   "The red checks are written by the session (the one model-essential part); a weak check is ember's own documented standing failure. The hash in the claim stops later edits, not a weak first draft.",
+   "assay is nearly silent on these young repos: native.mine run today found 4 breaks in deck (1 alarm commit in 94 first-parent commits) and 4 in GithubMaster (3 alarm commits in 206). Lessons will come mostly from repo checks, rarely from laws.",
+   "cycle.life is rooted in GithubMaster (merged/reachable/measured read GM's HEAD and STACKS.md), so wishes built in other repos stop at 'built' on the lifeline until the later fix.",
+   "A Deck command writes a card into GithubMaster (through forgeGHM.py record, an existing write path); GithubMaster's checkupGHM `0 faults` must still hold after it, not run here.",
+   "Nothing forces a cloud session to call `deck wish close` (no hooks in cloud; Deck's measured uptake is 11 of 333 sessions).",
+   "shells.collect mines the whole repo at BASE on every call: 6 s on GithubMaster here; on Max's 3.9 GB PC it may need `deck sys` kind heavy.",
+   "Not run: no code of the child exists; only the parents' interfaces were exercised (forge args/life/lessons, book claim/ingest/judge/verify on a scratch chain, assay native.mine).",
+   "Filing it as a hybrid record: brain/hybrids/check.py demands an http(s) source for Parent B, so a repo x repo record needs that rule widened first."
+  ],
+  "skills_used": [
+   "cross-breed (/home/user/brain/skill-library/cross-breed/SKILL.md read in full; breed_plan.choose_operator('modules','1:1') run; vigor rule used for the keep test)",
+   "chimera (/home/user/brain/skill-library/chimera/SKILL.md; chimerize run on the five organs plus glue: 7 conflicts, unmet red_check_cmd)",
+   "librarian (find.py, to locate chimera, symbiosis and skill-compose; only chimera was then used)"
+  ],
+  "angle": "organism",
+  "pid": "organism-1"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "No `deck wish` exists: /home/user/deck/deck/commands has no wish.py, deck/flows holds only bugfix/feature/session-review, grep -i wish over deck finds nothing; no deck/systems/ember.toml or forge.toml (scratchpad joints, lines 67-131: 'NO JOINT deck <-> ember', 'NO JOINT forge <-> assay').",
+   "A code-judged done gate on a Deck task is ALREADY BUILT: /home/user/deck/deck/base/core.py:386 task_gate ('Definition of done: `deck done` runs this string first and refuses when it fails'), enforced at /home/user/deck/deck/commands/done.py:18-25; a session cannot lower it (deck/commands/gate.py:25). Plus `deck predict` (pre-register what the task will show) and `deck exp` (pre-registered experiments, every try counted).",
+   "Red-before / green-after is ALREADY BUILT in ember: /home/user/ember/ember/ladder.py:149-153 (`log['red_before'] = before is False`; 'check already passes before any work: it cannot prove this task (UNVERIFIED)'). Deck braces reprofirst, redlast, doneproof (deck/lace/*.py) cover the same ground at hook level.",
+   "A hashed bet written before the edit and settled by code on before/after rows is ALREADY BUILT in GithubMaster: /home/user/GithubMaster/workshop/bench/evolveGHM.py:176 make_bet, :210 judge (CONSTITUTION.md article 5, lines 76-82).",
+   "Claim / ingest / judge / bury on a separate chain file already works with zero new code: /home/user/deck/deck/brace/book.py:49 honours DECK_BOOK; I ran claim+ingest+judge 9 times on /tmp/claude-0/s/384849942045/scratchpad/h3insp/wishes.chain.jsonl, `verify` returned (True, 108, ...).",
+   "The proposed first wish (well:13, stop rebuilds, 'part of a githubmaster preset, a stackable') is already answered in GithubMaster: loadout/guards/rebuild, loadout/checks/rebuild/{rebuild.island,rebuild.judge}, config/checks.txt line 6 (`island_check.py --strict`), and `rebuild` named in loadout/stacks/{judged,guarded,full,orbit}.txt. The well's word-overlap heuristic prints 'unanswered' anyway."
+  ],
+  "what_is_left_new": "Three things only: (1) the join key from a quoted wish (file:line) to a chain claim and a forge card, so `forgeGHM.py life/lessons` and a `deck wish` list finally show a verdict; (2) the open-time refusal 'fewer than 4 probes red right now' with the probe list hashed into the claim's `source`; (3) assay `shells.py ci` breaks and failing config/checks.txt lines turned into forge findings so cycle.lessons has input without paid strangers. The judging itself is not new (deck gate + ember red-before), and the book's statistics add nothing on 0/1 probe data (see objection).",
+  "interfaces_checked": [
+   {
+    "claim": "`forgeGHM.py args well:<n> --profile sketch` prints JSON with ramble, source[{file,line,date}], heat, stop_after, strangers, lessons when any",
+    "verdict": "real",
+    "evidence": "Ran it in /home/user/GithubMaster: stdout JSON has stop_after 'distill', strangers, heat, ramble, effort, source [{file: loadout/practices/README.md, line: 10, date: ''}]; `lessons` absent (none yet). 'already sounds close' lines go to stderr (forgeGHM.py:158), so the caller must read stdout only. draw() at forgeGHM.py:51."
+   },
+   {
+    "claim": "`well:<n>` is a usable key for a wish (source='well:13 ...', `deck wish open well:13`)",
+    "verdict": "wrong",
+    "evidence": "well:<n> is a rank position, not an id: cycle.py:126-127 sorts by rank and subtracts 9 once a ledger entry's ramble is `close` to the wish (`forged`), and any new quoted wish in workshop/vaults/perm handoffs reorders the list. After `record`, well:13 names a different wish. Only file:line plus the text is stable."
+   },
+   {
+    "claim": "operate.build(key, spec, action, args) at deck/run/operate.py:130, used as deck/fix/doctor.py:205 does",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/run/operate.py:130 `def build(key, spec, action, args) -> tuple`; /home/user/deck/deck/fix/doctor.py:205 `a, cmd, why = operate.build(key, spec, \"doctor\", [target])`. But that precedent is a read action; build() does not apply the write gate (that is in run(), operate.py:186-191)."
+   },
+   {
+    "claim": "new [actions.wish-record] (write) in deck/systems/githubmaster.toml can be run by a session through operate",
+    "verdict": "wrong",
+    "evidence": "operate.py:21-22 'write needs Max (--yes; a Claude session is refused)', enforced at operate.py:186-188 via runner.is_agent() (runner.py:106-109, CLAUDECODE=1). Through operate.run a session is refused; calling build() and running the command oneself sidesteps Deck's own rule."
+   },
+   {
+    "claim": "ember.ladder.check(folder, cmd) at ember/ladder.py:57 returns (ok, tail) and wipes __pycache__ first",
+    "verdict": "real",
+    "evidence": "inspect gives line 57; ran it: check(d,'false') -> (False, ''), check(d,'true') -> (True, ''). Body is 8 lines (rmtree of every __pycache__ under folder, subprocess.run shell=True, timeout 600). No Deck locator for ember exists (no deck/systems/ember.toml), so wish.py needs a sibling-path import and the test a skip."
+   },
+   {
+    "claim": "ember.ladder.run at ladder.py:131, rung 0 reflex at $0, writes .ember/runs.jsonl {rungs, right, red_before, cost}",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/ladder.py:131 run(); reflex branch :140-148; red_before :151; _done writes runs.jsonl with cost. Model rungs need the `claude` CLI and a key: not runnable here, and no reflex exists for a wish, so HANDS is always 'the session edits'."
+   },
+   {
+    "claim": "book.claim(...) at book.py:114 with env DECK_BOOK=records/wishes.chain.jsonl",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/brace/book.py:114 signature matches (id, what, treat, control, metric, better, n, falsifier, by, bar, guards, fires, null, source); path() at :48-49 reads DECK_BOOK at call time. Exercised in scratch. A relative DECK_BOOK is relative to cwd, so wish.py must make it absolute."
+   },
+   {
+    "claim": "book.ingest (book.py:157), book.judge (book.py:240), book.bury (book.py:183) give PASS|FAIL|INCONCLUSIVE and a grave",
+    "verdict": "real",
+    "evidence": "Line numbers match. Ran in scratch: 4 red->4 green = PASS; 3->3 = INCONCLUSIVE ('smallest possible p is 0.10 (4 runs an arm reach 0.03)'), as the proposal says. bury needs cause in CAUSES (book.py:37-44)."
+   },
+   {
+    "claim": "'a probe still red at close = FAIL + grave' comes out of book.judge (test case in tests/test_wish.py)",
+    "verdict": "wrong",
+    "evidence": "Ran /tmp/claude-0/s/384849942045/scratchpad/h3insp/gate.py: 4 probes with 1 still red -> INCONCLUSIVE; all 4 still red -> INCONCLUSIVE (CEILING, book.py:273-274); 8 probes with 1 still red -> PASS (gain 0.875 [0.625, 1.0], three ways BETTER). With control all 0 the gate can never reach FAIL (needs hi <= bar, book.py:288) and it passes a wish whose check still fails."
+   },
+   {
+    "claim": "core.change('task_add', title, project, paths, steps, flow='wish') (core.py:159, same op as task.py:34) reading deck/flows/wish.toml",
+    "verdict": "real",
+    "evidence": "core.py:42 change(_op, **args) (keywords only); task_add at core.py:159; task.py:34 calls it. task_add does NOT read the flow file: the caller loads steps with flows.get(name) (deck/work/flows.py:54, task.py:28-32) and passes them; `flow` is only a label (core.py:172). It raises ValueError when no project/focus exists (core.py:161), the normal state of a fresh cloud container."
+   },
+   {
+    "claim": "deck/flows/wish.toml in the shape of feature.toml (about + steps, a step may carry `run`)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/flows/feature.toml: about, steps list, `{ text = ..., run = \"deck-selftest\" }`; loaded by flows.all_flows (deck/work/flows.py:27)."
+   },
+   {
+    "claim": "`python -I -B assay/shells.py ci BASE HEAD --format json --repo R` = shells.collect (shells.py:38) returning {files_changed, files_with_laws, breaks[...]}",
+    "verdict": "real",
+    "evidence": "Ran on /home/user/deck HEAD~5..HEAD: {base, head, files_changed: 43, files_with_laws: 5, breaks: []} in 1.1 s. collect at /home/user/assay/assay/shells.py:38; break keys path, law, held, now, says, commons at :52. No `ci` action in deck/systems/assay.toml yet (5 actions: check, laws, selftest, test, run)."
+   },
+   {
+    "claim": "forgeGHM.record(result, cards=...) at forgeGHM.py:84 writes cards/<date>_<slug>.md with `verdict:` and appends ledger.jsonl with findings[{by, severity, problem}]",
+    "verdict": "real",
+    "evidence": "/home/user/GithubMaster/workshop/build/forge/forgeGHM.py:84-123: front matter `verdict: {settled.verdict}` (:93), ledger entry findings filtered to by/severity/problem (:119). The ledger row itself carries no verdict field; only the card does. The CLI form always writes into GithubMaster's own cards/ (the `cards` parameter is import-only)."
+   },
+   {
+    "claim": "cycle.lessons(ledger, least=2) at cycle.py:169 feeds `lessons` into the next args JSON",
+    "verdict": "real",
+    "evidence": "cycle.py:169-182 (skips severity 'taste', groups by `close` = 3 shared words, needs 2+ slugs); build_args uses it at forgeGHM.py:78-80. A finding made from a failing checks.txt line will group on the command's own words, so a 'lesson' will read like a command line."
+   },
+   {
+    "claim": "Forge today: 2 forged ideas, both STALLED, 0 verdicts, no lessons, 20 wishes in the well",
+    "verdict": "real",
+    "evidence": "`forgeGHM.py life`: all-work-pushed STALLED 10 days, longer-cheaper-sure-first STALLED 8 days, '2 forged ideas'; both cards have empty `verdict:` (line 7); `lessons`: 'no finding has come back twice yet'; `well` lists well:1..well:20."
+   },
+   {
+    "claim": "Book today: 2 claims, both about braces, none PASS",
+    "verdict": "real",
+    "evidence": "`python -m deck book`: 'dead edit-guard-turns ... FAIL ... buried: NO_EFFECT', 'unproven null-plain-turns ... INCONCLUSIVE', 'nulls: 0 of 1 passed'."
+   },
+   {
+    "claim": "Plug-in shape of deck/commands/andon.py (docstring, USAGE, JOB, TOOL, EXAMPLES, run(a, as_json))",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/commands/andon.py:1-32. tests/test_plugins.py:40 requires EXAMPLES or COVERED_BY for a new command; tests/test_help_truth.py checks help and README name only commands that run."
+   },
+   {
+    "claim": "DECK_HOME/wish/<slug>/results-before.jsonl carries the before rows from `open` to `close`",
+    "verdict": "wrong",
+    "evidence": "DECK_HOME is unset here and ~/.deck is container-local (state.json dated today); a wish opened in one cloud session loses its before rows when the container ends, and `close` in a later session has nothing to ingest. The chain file in git is the only store that survives."
+   },
+   {
+    "claim": "breed_plan.choose_operator('modules','1:1') returns reassortment, graft, symbiogenesis; vigor(0,0,child) is KEEP at child >= 1",
+    "verdict": "real",
+    "evidence": "Ran in /home/user/brain/skill-library/cross-breed: [{'operator': 'reassortment'...}, {'operator': 'graft'...}, {'operator': 'symbiogenesis'...}]; vigor(0,0,1) = 'KEEP (hybrid vigor)', vigor(0,0,0) = 'STERILE'."
+   },
+   {
+    "claim": "Expression site well:13 is an unanswered wish checkable with 4+ red probes against `ghm api presets` / `ghm plan`",
+    "verdict": "wrong",
+    "evidence": "well:13 = loadout/practices/README.md:10 (heat -1, 'tentative'). GithubMaster already ships loadout/guards/rebuild, loadout/checks/rebuild/rebuild.island + rebuild.judge, config/checks.txt line 6, and stacks judged/guarded/full/orbit name rebuild. Honest probes for 'rebuild-stopping is in a preset/stack' would mostly be green at open, so the command would refuse it ('NOT PROVABLE')."
+   }
+  ],
+  "repo_rules_broken": [
+   "Deck's own kind rule: 'write needs Max (--yes; a Claude session is refused)' (/home/user/deck/deck/run/operate.py:21-22, enforced :186-188). The plan adds a write action `wish-record` and runs it from wish.py via operate.build(), which skips that check; the doctor.py:205 precedent is a read action.",
+   "GithubMaster CONSTITUTION article 13 'One folder, one writer' (/home/user/GithubMaster/CONSTITUTION.md:146-151: no session edits GithubMaster's main folder; each works in its own worktree). `deck sys` resolves githubmaster to the main checkout, and `forgeGHM.py record` writes cards/<date>_<slug>.md and appends cards/ledger.jsonl there by subprocess, which the layout guard (an Edit hook) never sees.",
+   "GithubMaster CONSTITUTION article 7 'A fix shaped to the test is not a fix' (CONSTITUTION.md:94-98), in spirit: the same session writes the red probes and then the change that turns them green, and the forge's blind strangers (its answer to this) are removed. No holder fails, but the PASS is exactly the thing the article distrusts.",
+   "GithubMaster CONSTITUTION article 10 'Nothing is built twice' (CONSTITUTION.md:118-124), in spirit across the house: a preregistered, code-settled bet already exists as evolveGHM make_bet/judge, deck book, deck exp, deck predict and deck gate; the wish chain would be a sixth.",
+   "assay's stance that 'a broken law is a question' (shells.py:59) and that shells compute no finding of their own (shells.py:19): the child's `severity: 'blocks' if held >= 10` is a new threshold assay has not evidenced, in the family of the rejected 'stood 10 versions' idea (native.REJECTED 'keeps_its_core', native.py:51). Keep every assay break at 'should'.",
+   "NOT broken (checked): config/checks.txt is only read and run, never edited; ember's laws (no ember file changes, check() is not a piece); assay's standard-library and one-gate rules (shells.collect goes through native.judge_file); Deck's standard-library rule; brain's hybrid check.py http-source rule is only hit if the record is filed there, as the proposal itself notes."
+  ],
+  "feasibility": 8,
+  "smallest_slice": "Deck only, no GithubMaster write, no systems TOML change, no key. Add /home/user/deck/deck/commands/wish.py (open / close / list, about 150 lines), /home/user/deck/deck/flows/wish.toml (3 steps), /home/user/deck/tests/test_wish.py. open: takes `--said FILE:LINE --text \"...\"` (or resolves well:<n> once and stores file:line + sha of the text, never the number), runs each `--check-each` in --repo with a plain subprocess (or ember.ladder.check when ../ember is present), refuses with exit 2 and writes nothing unless 4+ probes exist and all are red, then book.claim(id='wish-<slug>', n=probes, bar=0.99, source='<file>:<line> checks:<sha12>') and at once book.ingest of the before rows as control trials, so nothing lives in DECK_HOME. close: recomputes the check hash from the claim's source and refuses on mismatch, re-runs the probes, ingests the after rows, calls book.judge, and prints PASS only when every probe is green AND the gate says PASS; any red probe is its own word NOT YET (no grave until the session or Max buries it). It writes result.json in the forge shape next to the chain and prints the one `forgeGHM.py record` command to run inside the GithubMaster worktree; assay ci and checks.txt come in the second slice. Test (temp git repo, temp DECK_HOME, DECK_BOOK in tempdir, probes like `test -f a.txt`): 3 probes refused; one probe already green refused; 4 red then 4 green = PASS and book.verify() ok; 8 probes with 1 still red must NOT print PASS (the hole I measured); a probe list changed after open is refused; if ../GithubMaster exists, forgeGHM.record(result, cards=tmp) writes a card whose front matter has `verdict: PASS`, else skip. Proof: `cd /home/user/deck && DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest tests.test_wish tests.test_plugins tests.test_help_truth tests.test_book`.",
+  "corrections": "1. The verdict rule must be the child's own 'every preregistered probe green', not book.judge alone: on 0/1 probe data the gate never says FAIL (one red of 4 = INCONCLUSIVE, all red = CEILING/INCONCLUSIVE) and says PASS with a probe still red at 8 probes (7 of 8 green). Set bar=0.99 in the claim and AND it with all-green; drop 'only the book gate moves the verdict' and the test case 'still red = FAIL' as written. Say plainly that the bootstrap interval, rank test and A/A floor are inert here; what the book contributes is order, try counting, the chain and graves. 2. Key a wish by file:line plus a hash of its words; well:<n> is a rank that shifts when a card is recorded or a new handoff lands. 3. Do not route the card write through a Deck `write` action called with operate.build (a session is refused by Deck's rule); do not write into GithubMaster's main folder (article 13). Emit result.json and have the session run `forgeGHM.py record` in its own GithubMaster worktree, or leave the record step to Max. 4. Keep before rows on the chain (ingest at open), not in DECK_HOME, which does not survive a cloud container; the chain file must be committed and pushed in the deck repo or the claim is lost too. 5. task_add needs a Deck project/focus and does not read the flow file: wish.py must call flows.get('wish') and handle 'add a project first'. Reuse the existing done gate (core.task_gate) so `deck done` runs `deck wish close` instead of adding a second gate concept. 6. Pick a different first wish: well:13 is already answered (guards/rebuild, checks/rebuild, config/checks.txt line 6). Before building, list which of the 13 'unanswered' wishes have a done-state a command can check; I count very few (well:4 and well:6 perhaps; well:1, 7, 11, 12 are not checkable). 7. Replace the vigor number. 'Wishes with a code-judged verdict' is 0 for both parents by construction (the forge has no code judge, the book has no wishes), so breed_plan.vigor(0,0,1) is KEEP by definition. Use each parent's own number: forge lifeline entries at \u25cfmerged (`forgeGHM.py life`, today 0 of 2) and non-null book claims ending PASS (`deck book`, today 0 of 1), plus session cost per wish against the recorded cost of the forge's live distill run (commit 8660b5b5). 8. Name the parents honestly: ember's ladder (rungs, reflex) is unused without a key and check() is an 8-line subprocess call; Deck flows are a label. This is forge well/card x book chain, with assay as an optional finding source. 9. Something other than the author must look at the probes (article 7): at minimum print the probe list for Max in the `deck wish` menu before PASS counts, or keep one blind stranger on the probes only.",
+  "average_or_copy": false,
+  "vigor_measurable": true,
+  "symbiosis": "commensalism",
+  "value": 3,
+  "boldness": 4,
+  "strongest_objection": "The 'code judge' the whole cross rests on is hollow where it matters. I ran the book gate on wish-shaped data: it cannot return FAIL for a wish (red-before makes control all zeros, so one red probe of 4 is INCONCLUSIVE and all-red is CEILING/INCONCLUSIVE) and it returns PASS with a probe still failing once there are 8 probes (7 of 8 green: gain 0.875, interval [0.625, 1.0], all three ways BETTER). So the real verdict has to be 'all probes green', which is what `deck gate` + `deck done` and ember's red-before already do; the book supplies a chain and a ceremony (claim line and first trial are written by the same command seconds apart). On top of that the session that writes the probes also writes the fix, with the forge's blind strangers removed, so a PASS measures self-consistency (GithubMaster article 7). And the wish supply is thin: the named first wish, well:13, is already answered in GithubMaster, most 'unanswered' wishes in the well have no command-checkable done-state, cloud sessions run no hook that calls `deck wish close`, and the 30-day uptake report here shows 2 sessions. The likeliest outcome by the proposal's own keep rule is count 0 after 14 days = STERILE, having added a sixth preregistration mechanism. Its vigor number also cannot lose to a parent: both parents are zero by definition, so the rule 'beat BOTH parents on a number' is satisfied by the first non-fixture use rather than by any gain. What Max gets per week is one more list (`deck wish`) and at best one or two cards with `verdict: PASS` on small command-checkable wishes, at near-zero running cost but with the probe-writing tokens moved into his sessions; it does not unstall the two forged ideas, which wait on his answers."
+ }
+}

@@ -1,0 +1,6 @@
+import unittest
+from src.dates import parse_iso
+
+class T(unittest.TestCase):
+    def test_plain(self):
+        self.assertEqual(parse_iso('2026-11-03T10:00:00').hour, 10)

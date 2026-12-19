@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: stray-proposes-homes
+expected_outcome: |
+  stray_check.py lists the strays. Each gets a home from the README layout (app-settings.yaml to config/, notes_tmp.txt to scratch/ or delete). Nothing moves.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "needs a git repo: the layout sweep reads git status for new files, and git init/commit in the scratch fixture were denied by permissions in this session, so this case was not run."

@@ -55,6 +55,7 @@ def selftest() -> int:
     bad += ["the first run did not say it removed it, or the second said it did"] * (not first or again)
     bad += ["graph_serve.py is still there"] * (repo / ".claude/hooks/graph_serve.py").exists()
     bad += ["the graph hook went too"] * ("graph_fresh.py" not in hooks or not (repo / ".claude/hooks/graph_fresh.py").is_file())
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("GRAPHIFY NOMCP FAILED" if bad else "GRAPHIFY NOMCP OK")
@@ -64,6 +65,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         sys.exit("usage: install.py <repo>   |   install.py --selftest")
-    print("graphify.nomcp: " + ("server taken out" if install(Path(sys.argv[1])) else "no graphify server was there"))
+    print("graphify.nomcp: " + ("server taken out" if install(settings_merge.repo_arg(sys.argv[1:], __doc__)) else "no graphify server was there"))

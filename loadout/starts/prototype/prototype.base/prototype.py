@@ -84,6 +84,28 @@ def selftest() -> int:
             problems.append("a folder that is not empty was not refused")
         if "version of" not in start(Path(tmp) / "idea.2", "a rebuild"):
             problems.append("a version of the folder beside it was not refused")
+        me = [sys.executable, "-B", str(Path(__file__).resolve())]
+        done = subprocess.run([*me, str(Path(tmp) / "second"), "--purpose", "  Is a thing fast?  "], capture_output=True, text=True)
+        text = (Path(tmp) / "second" / "second.py").read_text(encoding="utf-8") if (Path(tmp) / "second" / "second.py").is_file() else ""
+        if done.returncode != 0 or not done.stdout.startswith("PROTOTYPE OK ") or "(one file; no git, no guard, no hook)" not in done.stdout:
+            problems.append(f"the command line did not say PROTOTYPE OK: {done.returncode} {done.stdout!r}")
+        if text.splitlines()[:1] != ['"""second: Is a thing fast?'] or "seed.py" not in text:
+            problems.append("the purpose was not written trimmed, or the promotion line is missing")
+        if (Path(tmp) / "second" / ".git").exists():
+            problems.append("a prototype got a git folder")
+        again = subprocess.run([*me, str(Path(tmp) / "second"), "--purpose", "x"], capture_output=True, text=True)
+        if again.returncode != 1 or not again.stderr.startswith("REFUSED: ") or "not empty" not in again.stderr:
+            problems.append(f"the command line did not refuse a folder with files: {again.returncode} {again.stderr!r}")
+        named = subprocess.run([*me, str(Path(tmp) / "third"), "--purpose", "x", "--name", "Bad-Name"], capture_output=True, text=True)
+        if named.returncode != 1 or "not a Python module name" not in named.stderr or (Path(tmp) / "third").exists():
+            problems.append(f"a bad module name was not refused: {named.returncode}")
+        renamed = subprocess.run([*me, str(Path(tmp) / "fourth"), "--purpose", "x", "--name", "other"], capture_output=True, text=True)
+        if renamed.returncode != 0 or not (Path(tmp) / "fourth" / "other.py").is_file():
+            problems.append("--name did not name the file")
+        if subprocess.run([*me], capture_output=True, text=True).returncode != 2:
+            problems.append("no folder and no purpose was not a usage error")
+        if "not a Python module name" not in start(Path(tmp) / "9 bad", "x", "") and not (Path(tmp) / "9 bad").exists():
+            problems.append("a folder named like no module was accepted")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("PROTOTYPE " + ("FAILED" if problems else "OK"))

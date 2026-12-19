@@ -1,0 +1,82 @@
+export const meta = {
+  name: '{{name}}',
+  description: '{{says}}',
+  whenToUse: 'TODO: the situation. Pass {task, notes?, go?}: it stops at a judged plan unless go is true.',
+  phases: [
+    { title: 'Design', detail: 'three designers, three angles, blind to each other' },
+    { title: 'Judge', detail: 'score, pick, graft; human notes land here' },
+    { title: 'Build', detail: 'only with go: the final plan, nothing more' },
+  ],
+}
+
+// {{name}}: {{says}}
+// Made {{date}} by makeGHM.py flow --pattern judge-panel. Design rules: workshop/build/recipes/design-a-workflow.md
+// args: { task: string, notes?: string, go?: boolean }   TODO: every arg, its default, what it means
+//   notes  your comments on the last plan; only the Judge reads them, so a resume reuses the designs
+//   go     false (default) = stop at the plan; true = build it
+// Agents: 4 to the plan (3 Design, 1 Judge); 5 with go. It never commits or pushes: the main session does.
+// Check before running: python -B workshop/build/flowGHM.py check {{name}}   (uses {{name}}.fixture.json)
+
+const A = typeof args === 'string' ? { task: args } : (args || {})
+if (!A.task) throw new Error('{{name}} needs args.task')
+
+const RULES = `Locate with \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then read
+line ranges only. Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
+Do not jump to conclusions. Never commit, push, install or send anything.`
+
+const ANGLES = [
+  { key: 'lean', lens: 'LEAN: the fewest steps and reads that meet the task. TODO: say what lean means here' },
+  { key: 'rigorous', lens: 'RIGOROUS: a result that holds, proven by a check someone can run. TODO' },
+  { key: 'inventive', lens: 'INVENTIVE: the most interesting way that still fits. TODO' },
+]
+const PLAN = {
+  type: 'object',
+  properties: {
+    summary: { type: 'string', description: 'the plan in two sentences' },
+    steps: { type: 'array', items: { type: 'string' }, description: 'TODO: what one step holds' },
+    check: { type: 'string', description: 'the command that proves it worked' },
+    risks: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['summary', 'steps', 'check', 'risks'],
+}
+const JUDGED = {
+  type: 'object',
+  properties: {
+    winner: { type: 'string', description: 'the angle that won' },
+    why: { type: 'string' },
+    final: PLAN,
+  },
+  required: ['winner', 'why', 'final'],
+}
+
+phase('Design')
+const plans = (await parallel(ANGLES.map(angle => () => agent(`${RULES}
+
+Plan this task. Plan only: change nothing. TODO: what a good plan for this job must cover.
+Your angle: ${angle.lens}
+Task: ${A.task}`, { label: `design:${angle.key}`, phase: 'Design', schema: PLAN, effort: 'high' })
+  .then(p => p && { angle: angle.key, ...p })))).filter(Boolean)
+if (!plans.length) throw new Error('no designer returned a plan')
+
+phase('Judge')
+const judged = await agent(`${RULES}
+
+Judge these plans for the task. Pick the winner, graft the others' best ideas onto it only where they cost less
+than they give, and write the final plan whole.
+Task: ${A.task}
+Plans: ${JSON.stringify(plans)}
+${A.notes ? `The human's notes on the last plan (apply every one):\n"""${A.notes}"""` : 'No human notes yet.'}`,
+  { label: 'judge', phase: 'Judge', schema: JUDGED, effort: 'high' })
+if (!judged) throw new Error('judge returned nothing')
+log(`winner: ${judged.winner}`)
+
+if (!A.go) return { stage: 'plan_for_review', winner: judged.winner, why: judged.why, plan: judged.final }
+
+phase('Build')
+const built = await agent(`${RULES}
+
+Carry out exactly this plan, nothing more. TODO: where the work goes (a worktree?) and what to report.
+Then run its check and report the result lines.
+Plan: ${JSON.stringify(judged.final)}`, { label: 'build', phase: 'Build', effort: 'high' })
+
+return { stage: 'built', plan: judged.final, built }

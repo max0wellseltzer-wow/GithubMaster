@@ -21,6 +21,12 @@ and two processes cannot lose each other's line. `check` fails a file a hand edi
 appears twice, a date that is no date, a change log whose last value for a fact is not the one L1 shows, or
 whose rows for one fact do not follow each other. `asof` undoes, newest first, every change dated after DATE.
 
+    python changelog.py lost <note>           # lines an earlier git commit removed that the note no longer has
+
+Carries the lost-fact search from recall.palimpsest (folded 2026-12-18): `lost` reads `git log -p --follow` of any
+note (no codebook form needed) and prints each line some commit removed that the current text lacks, with the commit
+date and subject; a line removed and later put back is not listed. Read only; same cost, no new hook.
+
 What the file cannot know, and neither command pretends to: a fact that had a value before its first row in the
 log reads the same at every earlier date; an L1 value with no row in the log at all is taken as it stands.
 
@@ -255,6 +261,23 @@ def change(path: Path, changes, because: str, date: str = "") -> int:
     return done
 
 
+def lost(note: Path) -> list:
+    """(date, subject, line) for each line a commit removed that the note's current text lacks, newest first."""
+    import subprocess
+    sep = "COMMIT\x1f"
+    done = subprocess.run(["git", "-c", "diff.noprefix=false", "-c", "color.ui=never", "-c", "log.showSignature=false", "log", "-p", "--follow", "--date=short", f"--format={sep}%ad\x1f%s", "--", note.name],
+                          cwd=note.parent, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if done.returncode != 0:
+        return []
+    now = set(note.read_text(encoding="utf-8", errors="replace").splitlines())
+    out = []
+    for chunk in done.stdout.split(sep)[1:]:
+        head, _, body = chunk.partition("\n")
+        date, _, subject = head.partition("\x1f")
+        out += [(date, subject, l[1:]) for l in body.splitlines() if l.startswith("-") and not l.startswith("---") and l[1:] not in now]
+    return out
+
+
 def main(argv: list) -> int:
     import argparse
     ap = argparse.ArgumentParser(description="a memory file in indra's codebook form, kept by code")
@@ -276,6 +299,8 @@ def main(argv: list) -> int:
     ask.add_argument("item", nargs="?")
     look = sub.add_parser("check")
     look.add_argument("file", type=Path)
+    gone = sub.add_parser("lost")
+    gone.add_argument("file", type=Path)
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):           # a value outside the console's code page is shown as ?, not a crash
         if hasattr(stream, "reconfigure"):
@@ -285,6 +310,15 @@ def main(argv: list) -> int:
         return 0
     if a.verb == "set":
         print("changed" if change(a.file, [(a.item, a.field, a.value)], a.because, a.date) else "unchanged: it already says that")
+        return 0
+    if a.verb == "lost":
+        if not a.file.is_file():
+            raise Refused(f"{a.file} does not exist")
+        found = lost(a.file.resolve())
+        for date, subject, line in found:
+            print(f"{date}  {subject}  LOST: {line}")
+        if not found:
+            print(f"lost: git has no history of a dropped line for {a.file} (no history, or nothing lost)")
         return 0
     if not a.file.is_file():
         raise Refused(f"{a.file} does not exist")

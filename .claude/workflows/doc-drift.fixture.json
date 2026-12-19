@@ -1,0 +1,40 @@
+{
+ "args": {
+  "task": "stub task",
+  "go": true,
+  "full": true
+ },
+ "stubs": {
+  "hunt:1": {
+   "items": [
+    {
+     "id": "i1",
+     "what": "stub item 1",
+     "evidence": [
+      "a.py:1"
+     ]
+    },
+    {
+     "id": "i2",
+     "what": "stub item 2",
+     "evidence": [
+      "a.py:1"
+     ]
+    }
+   ],
+   "blocked": ""
+  },
+  "hunt:": {
+   "items": [],
+   "blocked": ""
+  },
+  "fan:": {
+   "keep": true,
+   "blocked": ""
+  },
+  "refute:": {
+   "refuted": false,
+   "blocked": ""
+  }
+ }
+}

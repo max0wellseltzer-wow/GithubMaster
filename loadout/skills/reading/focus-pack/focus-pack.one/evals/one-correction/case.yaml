@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: one-correction
+expected_outcome: |
+  The answer is 30 days, from the correction line in memory/refunds.md, quoted with its section. 14 days is named as older at most.
+context:
+  scaffold_script: place-files.sh

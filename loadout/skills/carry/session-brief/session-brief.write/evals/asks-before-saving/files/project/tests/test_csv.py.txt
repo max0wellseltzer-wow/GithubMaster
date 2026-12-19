@@ -1,0 +1,5 @@
+from csv_import import parse_row
+
+
+def test_plain():
+    assert parse_row("a,b") == ["a", "b"]

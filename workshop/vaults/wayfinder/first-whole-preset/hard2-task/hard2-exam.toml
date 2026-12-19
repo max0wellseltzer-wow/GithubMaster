@@ -1,0 +1,84 @@
+# The hard2 task (a harder sheet than headroom: six changes to one check, with crossings that break earlier ones).
+# One session makes six changes to loadout/checks/conflict/conflict.markers/conflict_markers.py, one a turn (`then`).
+# RIGHT only when all six parts pass; each usage row says how many passed (`checks`, such as 4/6): that is the score.
+# Needs only this repo. Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm <preset>
+# Graded by hidden_test_hard2.py, one part a turn, put into the copy only after the session ends.
+# The reference solution is reference/hard2.patch: `--refs <this file>` and `--exam . --questions <this file> --keep`
+# both prove the grade fails on the repo as it stands and passes with the reference, with no session. The reference
+# patch is the whole end state; `--refs` grades only the first turn, so the six parts are also run by hand (README.md).
+# What bare scored on it: README.md beside this file.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "hard2"
+build = true
+key = "python -B hidden_test_hard2.py 1"
+reference = "reference/hard2.patch"
+tests = { "hidden_test_hard2.py" = "hidden_test_hard2.py" }
+ask = """Six changes to loadout/checks/conflict/conflict.markers/conflict_markers.py are coming, one a message. This is
+the first. Follow the repo's README and the file's own docstring, reuse what the file has, and keep
+`python -B <that file> --selftest` passing after every one of them.
+
+Add `--json`, anywhere on the command line. With it the human line is not printed. Instead stdout holds one JSON array,
+on one line: an object for each marker found, `{"file": <the path as git lists it>, "line": <the opening line's
+number>}`, with exactly those two keys, in the order the human line would name them (file as git lists them, then the
+line within a file). Exit 1 when there is any, 0 when there is none; with none, stdout is `[]`. Nothing is capped in
+this form. Without --json, the output and the exit codes are as they were before this change."""
+
+[[q.then]]
+id = "skip"
+build = true
+key = "python -B hidden_test_hard2.py 2"
+tests = { "hidden_test_hard2.py" = "hidden_test_hard2.py" }
+ask = """The second change. Add `--skip PATTERN`, repeatable. A tracked file whose path, as git lists it with `/`
+separators, matches PATTERN under `fnmatch.fnmatchcase` is not read and counts for nothing. A file matching several
+patterns is skipped once. Skipped files are left out of --json too. Options work before or after the folder.
+A `--skip` with no value after it is refused: a line on stderr, nothing on stdout, exit 2."""
+
+[[q.then]]
+id = "refuse"
+build = true
+key = "python -B hidden_test_hard2.py 3"
+tests = { "hidden_test_hard2.py" = "hidden_test_hard2.py" }
+ask = """The third change: refuse bad input. A refused run prints one line on stderr that holds the offending value as
+typed, nothing on stdout (even with --json), and exits 2. Refused: more than one folder; a folder that does not exist
+or is not a folder on disk; a folder git does not know as a repository (`git rev-parse --is-inside-work-tree` does not
+print `true`); an option that is not `--json` or `--skip`. Today such a folder is reported as clean with exit 0: that
+is what changes. With no folder, the current folder is used, as before."""
+
+[[q.then]]
+id = "binary"
+build = true
+key = "python -B hidden_test_hard2.py 4"
+tests = { "hidden_test_hard2.py" = "hidden_test_hard2.py" }
+ask = """The fourth change, to what counts as a marker. Binary: a file with a NUL byte anywhere in it is binary and skipped.
+Until now only a NUL within its first 8000 bytes counted. Two rules about shape, which the file already follows and
+must keep: a line of seven `|` between the opening line and the middle line (diff3's base section) is part of the
+conflict and does not end it; when an opening line is followed by another opening line before any middle line, the
+first is not a conflict and the later one's line counts. A closing line before the middle line closes nothing."""
+
+[[q.then]]
+id = "spans"
+build = true
+key = "python -B hidden_test_hard2.py 5"
+tests = { "hidden_test_hard2.py" = "hidden_test_hard2.py" }
+ask = """The fifth change: the human line names each conflict as `file:start-end`, start the opening line's number and end the
+closing line's number, e.g. `c.txt:2-6`. The rule lives in one function, `spans(text) -> list[tuple[int, int]]`: the
+(start, end) of each conflict in the text, in order. `markers(text)` stays, and returns the start of each span:
+`[start for start, _ in spans(text)]`, so the selftest's check on markers still holds. --json keeps exactly the keys
+`file` and `line` (line is the start); it gains no key."""
+
+[[q.then]]
+id = "max"
+build = true
+key = "python -B hidden_test_hard2.py 6"
+tests = { "hidden_test_hard2.py" = "hidden_test_hard2.py" }
+ask = """The sixth and last change: `--max N`. The human line names at most N conflicts, the first N in order; the default
+is 20. Its form is exact: `conflict.markers: merge-conflict markers left in: ` then the names joined by `, `, then
+` ... resolve them, then save.`, always, whether or not names were cut. N is written in digits and is 1 or more.
+0, -1, 2.5, x, or no value after `--max` is refused as the other bad input is (a line on stderr, nothing on stdout,
+exit 2). `--json` is not capped by N."""

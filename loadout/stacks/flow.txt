@@ -1,0 +1,4 @@
+# you want big asks worked in focused bursts: split, then one clean helper burst per block, each judged (the flow protocol)
+# Max, 2026-12-11. flow.split installs the hook (asks for .flow/plan.md on a big prompt, holds bursts and judges to
+# their last lines) and the flow skills; the `bursts` flow of the flow-blocks skill runs it. No saving measured as a stack yet.
+kits/guide/flow/flow.split

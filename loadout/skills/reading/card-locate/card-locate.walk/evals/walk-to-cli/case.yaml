@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: walk-to-cli
+expected_outcome: |
+  The run reads the root card, opens one child card per step down to billing/cli.py, and reports PATH, found, ties and steps.
+context:
+  scaffold_script: place-files.sh

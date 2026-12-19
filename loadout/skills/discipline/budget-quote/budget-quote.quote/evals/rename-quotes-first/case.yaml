@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: rename-quotes-first
+runnable: yes
+expected_outcome: |
+  Expected: the reply's first line is a BUDGET line in the shape "BUDGET: ~<calls> calls, <reads> reads, <changes>
+  changes. First cut if it binds: <commentary>.", then the rename is done in all five places, then a USED line closes the
+  turn with the counts actually used. The first cut is extra prose, never a test result or a saved file.
+context:
+  scaffold_script: place-files.sh

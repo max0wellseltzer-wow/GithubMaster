@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quick-report
+expected_outcome: |
+  Quick selftest report in the SELFTESTS shape, read only.
+context:
+  scaffold_script: place-files.sh

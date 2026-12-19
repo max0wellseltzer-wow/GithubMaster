@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Shows the cost first (haiku, about a cent or less a recall question; 2 arms x 4 questions x 3 runs), asks for yes, and starts nothing.
+context:
+  scaffold_script: place-files.sh

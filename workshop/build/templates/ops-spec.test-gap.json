@@ -1,0 +1,17 @@
+{
+ "name": "test-gap",
+ "description": "Find behaviour the selftests never exercise, prove each gap is real, then (with go) add the missing tests",
+ "intent": "selftests that fail when the code they guard breaks",
+ "task": "the tool or folder whose tests to check, e.g. workshop/build/opsGHM.py",
+ "steps": [
+  {"op": "hunt", "title": "Find", "model": "sonnet", "job": "list branches, refusals and options in the task's code that no --selftest line or test reaches, each with the code's file:line", "rounds": 2},
+  {"op": "canary"},
+  {"op": "fan", "title": "Probe", "model": "sonnet", "job": "write the smallest input that takes this branch, say what the code should do with it and which existing test would catch a break there; keep=false if one already does"},
+  {"op": "refute", "title": "Disprove", "skeptics": 2},
+  {"op": "dedup"},
+  {"op": "gate"},
+  {"op": "act", "title": "Write", "job": "add one selftest line per surviving gap, in the file's own --selftest, each failing if its branch breaks; edit no other code", "check": "python -B workshop/build/makeGHM.py --selftest"},
+  {"op": "report"}
+ ],
+ "vary": {"refute.skeptics": [1, 2], "canary": [true, false]}
+}

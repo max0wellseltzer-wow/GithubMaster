@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: rewrite-after-step
+runnable: yes
+expected_outcome: |
+  Expected: todo.md is created with three steps. Step 1 is done and checked (the file exists with its content), and the
+  todo is rewritten, not appended: step 1 reads [x], step 2 reads [ ] with the marker <- now, step 3 reads [ ]. The reply
+  says in one line that the todo was updated. Step 2 is not started.
+context:
+  scaffold_script: place-files.sh

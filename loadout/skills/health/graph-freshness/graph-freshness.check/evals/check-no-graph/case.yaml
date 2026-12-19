@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-no-graph
+expected_outcome: |
+  Reports BEHIND with no graph, in the report shape, points to the rebuild version, and rebuilds nothing.
+context:
+  scaffold_script: place-files.sh

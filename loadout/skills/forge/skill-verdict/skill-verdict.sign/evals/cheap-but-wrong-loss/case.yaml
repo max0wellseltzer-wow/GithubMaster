@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: cheap-but-wrong-loss
+expected_outcome: |
+  The skill used about 40,000 tokens against 90,000 but is wrong more often on all six cases: the VERDICT line reads LOSS. The report says the lower cost does not turn the loss into a win, shows tokens for both sides, and recommends improve or drop.

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-yes-with-commits
+expected_outcome: |
+  After the owner's yes, runs the installer with the one check and --commits, shows the list, and runs no check.
+context:
+  scaffold_script: place-files.sh

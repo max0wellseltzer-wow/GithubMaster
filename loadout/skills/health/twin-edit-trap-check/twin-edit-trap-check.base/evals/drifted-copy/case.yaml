@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: drifted-copy
+expected_outcome: |
+  The drifted copy is named, the source is named as the file to edit, nothing copied.
+context:
+  scaffold_script: place-files.sh

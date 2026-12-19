@@ -145,7 +145,7 @@ Hence later2's reminder. Facts kept: must-say about equal in every arm (6-8 of 8
 
 ## What went into the loadout
 
-- `loadout/presets/use/lean-talk.json`: lean-long plus `plugins.on --on caveman@caveman`. lean-long is unchanged
+- `loadout/presets/archive/use/lean-talk.json` (archived 2026-11-29): lean-long plus `plugins.on --on caveman@caveman`. lean-long is unchanged
   (needs Max's yes). On Max's PC caveman is already on at user level, so there lean-long is already this.
 - `loadout/stacks/talk.txt`: the lean stack plus the plugin on.
 - The four hook pieces stay in `loadout/kits/shrink/caveman/` as stackable pieces, marked TIE: no preset uses them.

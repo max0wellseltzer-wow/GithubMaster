@@ -1,0 +1,182 @@
+{
+ "id": "H7",
+ "pids": [
+  "opposite-souls-1"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "teeth = Ember ladder x Forge mutate [conjugation]",
+  "kind": "cross",
+  "parents": [
+   "ember: cost ladder and autopilot proof (/home/user/ember/ember/ladder.py, /home/user/ember/ember/do.py)",
+   "forge: mutate proof (/home/user/forge/forge/proof.py)"
+  ],
+  "operator": "conjugation: one portable capability passed sideways (cross-breed operator table; breed_plan.choose_operator('capabilities','1:1') returned conjugation). The capability is Forge's mutation engine, classes Sites and Apply in forge/proof.py.",
+  "goal_taken_from": "Ember (the YES tool): hand back the cheapest answer the project's own check accepts, never refusing. Its law 1 amendment lets autopilot answer in place of the model when the test was red before and green after.",
+  "hardest_limit_taken_from": "Forge (the NO tool): a check holds nothing unless it kills planted bugs (forge/proof.py mutate; forge/prove.py:26 MUTATE_FLOOR = 0.75).",
+  "clash": [
+   "Who is believed. Ember: green after red is proof (ladder.py: 'a check only proves the task if it failed before the work'). Forge: a green check proves only what planted bugs cannot survive. Child: proof has three states, red before, green now, red again when the answer is broken on purpose.",
+   "May it say no. Ember: never (law 1). Forge: refuses. Child: never refuses and never sends work back. It adds a number and a word to the result line; on a weak check autopilot offers the change for review instead of answering in place of the model.",
+   "What gets mutated. Forge: only its own pieces, judged by their examples (mutate_piece opens registry.PIECES/<name>.py). Ember: nothing. Child: the files the answer changed, judged by the task's own check command, in a temp copy, never the live tree.",
+   "Clock and random. Ember law 3 forbids both; Forge's mutate is deterministic. Child samples mutation sites by fixed stride up to a cap, so the same answer always gets the same score.",
+   "Where the floor sits. Forge's 0.75 was set for piece examples; on Ember's nine exams it marks seven as weak. Child ships the floor as an option and the first slice prints the per-exam table so Max sets it (0.5 marks three)."
+  ],
+  "what_it_does": "Today a cheap model's answer that passes a weak visible check is reported RIGHT or PROVEN; Ember's own docs call this the standing risk (semver LOSS, /home/user/ember/docs/03-ladder.md:45-49). After the child: (1) `python3 -m forge teeth <folder> --check \"python3 -m unittest -q test_visible\" [--files semver.py] [--cap 40] [--json]` says how many planted bugs in those files the check catches, for any folder and any check command. (2) `python3 -m ember run \"<ask>\" --check \"<cmd>\"` ends with e.g. `RIGHT-WEAK, teeth 13/60 (floor 0.75)` and stores the score in .ember/runs.jsonl. (3) `python3 -m ember do \"<ask>\" --proven-only` prints PROVEN only at or above the floor; below it prints `WEAK PROOF: ...` with the surviving lines, and autopilot turns that into an offer to review. (4) `python3 -m ember keeper exams/semver/exam.toml` prints the visible check's teeth before a race is paid for.",
+  "data_flow": [
+   "`python3 -m ember run \"<ask>\" --check \"<cmd>\" --folder F` -> /home/user/ember/ember/ladder.py run() (line 131) takes a snapshot of F with /home/user/ember/ember/repro.py _files(folder) (line 24) before the first rung -> dict of path to bytes, kept in memory.",
+   "ladder.py check(folder, cmd) (line 57) returns (True, tail) after a rung -> the .py files whose bytes differ from the snapshot -> new /home/user/ember/ember/teeth.py gauge(folder, check_cmd, changed).",
+   "ember/teeth.py -> subprocess `python3 -m forge teeth F --check \"<cmd>\" --files a.py b.py --cap 40 --json` with PYTHONPATH set to the Forge checkout (env FORGE_HOME, else ../forge beside Ember). No Forge found -> returns None and the result line says `teeth: not measured`.",
+   "new /home/user/forge/forge/teeth.py -> per file: Sites().visit(ast.parse(src)) (/home/user/forge/forge/proof.py:21) lists sites (line, col, kind); Apply(site).visit(...) (proof.py:62) plus ast.unparse makes one mutant, written into a temp copy of F; the check command runs there with PYTHONDONTWRITEBYTECODE=1 and a timeout; a non-zero exit is a kill -> stdout JSON {planted, killed, teeth, floor, survivors:[{file, line, kind, text}]}, floor read from /home/user/forge/forge/prove.py MUTATE_FLOOR (line 26).",
+   "ember/teeth.py returns that dict -> ladder.py run() sets log['teeth'] -> _done() (ladder.py:191) appends the row to F/.ember/runs.jsonl as today and prints RIGHT or RIGHT-WEAK with the count.",
+   "/home/user/ember/ember/do.py _proven() (line 98) -> reads the score -> prints `PROVEN: ...` and returns 0 only at or above the floor; else prints `WEAK PROOF: ...` and returns 4 -> /home/user/ember/ember/pieces/autopilot.py (returncode branches at lines 54-61) gets one more branch that returns kit.offer(text) so the model reviews the change.",
+   "`python3 -m ember keeper <exam.toml>` -> /home/user/ember/ember/bench.py keeper() (line 215) already builds fixture + reference/ in a temp folder -> same gauge with the exam's `check` -> one extra output line with the visible check's teeth."
+  ],
+  "new_code": [
+   "Smallest slice (gives the vigor table with no Ember change): /home/user/forge/forge/teeth.py, new, about 90 lines.",
+   "/home/user/forge/forge/cli.py: about 8 lines (subparser `teeth` beside `mutate` at line 70, dispatch near line 171).",
+   "/home/user/forge/tests/test_teeth.py, new, about 60 lines: a weak check scores low, a strong one 1.0, the live tree's bytes are unchanged afterwards.",
+   "/home/user/ember/ember/teeth.py, new, about 45 lines (find Forge, call it, parse JSON, None when absent).",
+   "/home/user/ember/ember/ladder.py: about 10 lines in run() and _done().",
+   "/home/user/ember/ember/do.py: about 8 lines in _proven(); /home/user/ember/ember/pieces/autopilot.py: about 6 lines plus one example for return code 4.",
+   "/home/user/ember/ember/bench.py keeper(): about 6 lines; /home/user/ember/ember/cli.py: no new command needed.",
+   "/home/user/ember/tests/test_teeth.py, new, about 50 lines, using tests/fake_claude.py (EMBER_CLAUDE) to write a green-but-wrong answer; one row each in the Forge and Ember README tables and the nine-exam teeth table in /home/user/ember/docs/03-ladder.md."
+  ],
+  "vigor_metric": "Share of wrong-but-green answers NOT handed back as RIGHT or PROVEN (higher is better). Ground truth with no model: Forge's mutants of each Ember exam's reference answer; wrong-but-green means the exam's visible check passes and its hidden test fails. Measured 2026-12-12 with `python3 -B /tmp/claude-0/s/384849942045/scratchpad/os_probe/teeth_probe.py 60`: 9 exams, 213 mutants, 192 killed by hidden tests, 106 by visible checks, 86 wrong-but-green. Ember alone 0/86 (green is accepted). Forge alone 0/86 (mutate_piece only opens forge/pieces/<name>.py). Child 85/86 at the 0.75 floor, 50/86 at 0.5. breed_plan.vigor(0, 0, 0.99) = KEEP. Teeth per exam: semver 0.22 (the one exam with a recorded ladder LOSS; 60 of its 194 sites sampled), ttlcache 0.38, rename 0.43, shop 0.50, calc 0.59, multi 0.67, textstats 0.71, intervals 0.91, sample 1.00. Price to print beside it: at 0.75 seven of nine correct references lose the plain PROVEN label, at 0.5 three do. After the slice the same table comes from `python3 -m forge teeth` run over /home/user/ember/exams.",
+  "expression_site": "/home/user/ember/exams/semver first (teeth 0.22, where Haiku once passed the visible check with a wrong answer), then `ember keeper` before the next paid race, then autopilot in the default build (`ember apply`), the one place Ember answers instead of the model.",
+  "why_not_average_or_copy": "A copy would be Forge's mutate renamed inside Ember (it would still test code against unit examples only) or Ember's red-before check run twice. An average would be 'run more tests'. The child does what neither parent can: Forge's planted bugs are judged by the task's own check on the answer's own files, and the result becomes a proof state Ember acts on without refusing. The probe shows neither parent sees it today: 86 wrong answers pass Ember's checks, and Forge's mutate cannot be pointed at a workspace.",
+  "risks": [
+   "Equivalent mutants (cannot change behaviour) count as survivors and push teeth down; 21 of 213 were not killed by the hidden tests either. The plant-the-bug skill says each survivor needs a ruling; the child only lists them.",
+   "The 0.75 floor is too strict for workspace checks on this evidence (seven of nine exams marked). Set too high, autopilot goes quiet and the measured 14x to 36x saving shrinks; the floor must be chosen from the table, not inherited.",
+   "One recorded LOSS in nine exams: semver ranking lowest is one data point, not a correlation.",
+   "Cost is mutants times check time. Fine for unit checks (the nine-exam probe ran in minutes), slow for suites that take minutes; the cap and a time budget bound it, at the price of a coarser score. Mutants that loop need the timeout.",
+   "Python only, like Ember's repro rung. A temp copy of a big workspace costs disk.",
+   "Ember says 'no dependencies': the link to Forge is by path and silent when Forge is absent, so the label can read 'not measured'.",
+   "Culled on evidence while choosing, kept as a finding: Ember mites x autotrade.2's same-exposure check. Replaying mites over git history (/tmp/claude-0/s/384849942045/scratchpad/os_probe/mites_probe.py, 7 repos, 70/30 split) gave 4 hardened routes with held-out precision 0.62 and lift 9.7 over the base rate, identical with and without the null check: STERILE."
+  ],
+  "skills_used": [
+   "cross-breed (operator table; ran breed_plan.choose_operator and breed_plan.vigor)",
+   "chimera (ran chimerize on the two parents' invariants to get the clash rows)",
+   "plant-the-bug (temp copy never the live tree, KILLED/SURVIVED verdicts, equivalent-mutant ruling)",
+   "librarian (find.py, to locate plant-the-bug and the mutation skills)"
+  ],
+  "angle": "opposite-souls",
+  "pid": "opposite-souls-1"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "Deck already breaks workspace code on purpose and judges it with any gate command: `deck sham [ID] [--tries N] [--dir D] [CMD]` (/home/user/deck/deck/commands/sham.py:24-51; engine /home/user/deck/deck/see/insight.py:1147-1218). It uses a temp git worktree, text-replace mutants (default 3), counts survivors, stores them on the Deck task and warns later (deck/base/core.py:780, 1395-1398). This is the same behaviour as `forge teeth <folder> --check CMD`, minus AST operators, a score with a floor, and non-git folders.",
+   "brain skill library has three more runners: /home/user/brain/skill-library/blast-radius-mutation/blast_radius.py (`--auto FILE --root REPO` generates operator mutants; assess() at line 77 copies the repo to a temp dir, refuses if the baseline is red, runs spec['tests'] per mutant); /home/user/brain/skill-library/plant-the-bug/plant_runner.py (cases + any test command, KILLED/SURVIVED/MISSING/TIMEOUT); /home/user/brain/skill-library/mutation-audit/mutation_audit.py (in-memory operator mutants against a tool's --selftest).",
+   "GithubMaster ships hand-written plants run in a temp copy: /home/user/GithubMaster/loadout/skills/testing/mutation-plants/mutation-plants.run/SKILL.md and /home/user/GithubMaster/loadout/starts/project/project.base/skeleton/tests/plants.py.",
+   "Forge's own mutate is pieces-only, as the proposal says: /home/user/forge/forge/proof.py:102-104 opens registry.PIECES/<name>.py and judges with selftest.run_piece (line 118). `python3 -B -m forge mutate` ran here: 387/484 killed, 80%.",
+   "Ember has no check-strength measure at all: grep for weak|teeth|forge over /home/user/ember/ember/*.py and pieces found no runtime link to Forge; ladder.py:154 records only red_before; docs/03-ladder.md:36-37 and :49 name the weak check as the risk with no gauge.",
+   "The joints list (/tmp/claude-0/s/384849942045/scratchpad/house-hybrid-and-joints.txt lines 67-131) lists no ember-forge runtime joint; the only link is the mirror family (ember/MIRROR.md) and coexisting .ember/.forge folders."
+  ],
+  "what_is_left_new": "Three things nobody has built: (1) Ember acting on a check-strength score: a third proof state in the `ember run` result line and .ember/runs.jsonl, in do.py _proven, and a new autopilot branch. (2) `ember keeper` printing the visible check's kill rate before a paid race. (3) Forge's AST operators (Sites/Apply) driven over any folder and any check command with a kill rate and floor. Item 3 alone is a fourth mutation runner beside deck sham, blast_radius.py and plant_runner.py; only items 1 and 2 are new behaviour.",
+  "interfaces_checked": [
+   {
+    "claim": "forge/proof.py Sites (line 21) lists sites and Apply (line 62) makes one mutant",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/proof.py:21-59 and 62-99. Limits a builder inherits: sites only inside `def` bodies (depth, line 35), `example_*` functions skipped (line 28), async defs not counted, only int constants nudged."
+   },
+   {
+    "claim": "Forge mutate cannot be pointed at a workspace (mutate_piece opens registry.PIECES/<name>.py)",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/proof.py:102-104, judged by selftest.run_piece at line 118."
+   },
+   {
+    "claim": "forge/prove.py:26 MUTATE_FLOOR = 0.75",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/prove.py:26 `MUTATE_FLOOR = 0.75  # below this kill rate the examples hold too little of the code`."
+   },
+   {
+    "claim": "forge/cli.py: subparser `mutate` at line 70, dispatch near line 171",
+    "verdict": "real",
+    "evidence": "/home/user/forge/forge/cli.py:70 and :171. Extra requirement not in the proposal: proof `surface` (/home/user/forge/forge/prove.py:92-106) fails if README.md does not teach the new command as backticked `forge teeth`."
+   },
+   {
+    "claim": "ember/ladder.py run() line 131, check() line 57, _done() line 191 writes .ember/runs.jsonl and prints RIGHT",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/ladder.py:131, :57-65, :191-200 (row written at 196-197, label at 198). Line 154 carries the law-1 holder text and must stay verbatim (LAWS.md:24, tests/test_docs.py)."
+   },
+   {
+    "claim": "ember/repro.py _files(folder) at line 24 gives a path-to-bytes snapshot ladder.run can take",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/repro.py:24-29 (skips .ember, .git, files of 1 MB or more). repro imports ladder (line 15); I tested ladder importing repro in a scratch copy and both `import ember.ladder` and `import ember.do` loaded."
+   },
+   {
+    "claim": "do.py _proven() (line 98) reads the teeth score and returns 4 below the floor",
+    "verdict": "wrong",
+    "evidence": "/home/user/ember/ember/do.py:123 calls run(), which returns only an int and can call ladder.run several times with different checks (do.py:74, 85) or batch.run (do.py:91). There is no return channel for log['teeth'], and the proof _proven judges is `proof` = own checks && whole suite (do.py:122), not any single ladder check. The gauge has to run inside _proven."
+   },
+   {
+    "claim": "autopilot.py return-code branches at lines 54-61 take one more branch for code 4",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/pieces/autopilot.py:54-64. Today code 4 would fall through to line 63 ('the tests still fail'), which would be false text. The hook's subprocess has a 900 s timeout (lines 15, 48-51) and returns None silently on timeout, so teeth time must fit inside it."
+   },
+   {
+    "claim": "bench.py keeper() (line 215) already builds fixture + reference in a temp folder the gauge can use",
+    "verdict": "wrong",
+    "evidence": "/home/user/ember/ember/bench.py:215 is keeper, but the temp folder lives only inside trial() (lines 222-232), gets the hidden tests copied in at 229 and is deleted at 231 before trial returns. The gauge needs its own copy or a call inside trial()."
+   },
+   {
+    "claim": "CLI: `ember run --check --folder`, `ember do --proven-only`, `ember keeper <exam.toml>`",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/cli.py:297, 300-301, 307, 393-395; `python3 -B -m ember run --help` printed --check and --folder."
+   },
+   {
+    "claim": "Ember docs call the weak check the standing risk (docs/03-ladder.md:45-49, semver LOSS)",
+    "verdict": "real",
+    "evidence": "/home/user/ember/docs/03-ladder.md:36-37 and :45-49 ('semver LOSS: the visible check was weak, Haiku passed it with a wrong answer once')."
+   },
+   {
+    "claim": "Probe numbers: 9 exams, 213 mutants, 192 killed by hidden, 106 by visible, 86 wrong-but-green; 85 flagged at 0.75, 50 at 0.5",
+    "verdict": "real",
+    "evidence": "I re-ran `python3 -B /tmp/claude-0/s/384849942045/scratchpad/os_probe/teeth_probe.py 60`: 29 s, same per-exam rows (semver 13/60 = 0.22, ttlcache 0.38, rename 0.43, shop 0.50, calc 0.59, multi 0.67, textstats 0.71, intervals 0.91, sample 1.00). Sums give 213/192/106/86; exams below 0.75 hold 85 of the 86, below 0.5 hold 50."
+   },
+   {
+    "claim": "Ember alone 0/86 and Forge alone 0/86 are measured parent scores",
+    "verdict": "wrong",
+    "evidence": "Both are zero by construction, not measured: Ember has no label to withhold (ladder.py:198) and Forge was not run on a workspace because it cannot be (proof.py:104). A rule that marks everything WEAK scores 86/86 on this metric."
+   },
+   {
+    "claim": "Ember finds Forge by env FORGE_HOME or ../forge beside Ember",
+    "verdict": "not-found",
+    "evidence": "No FORGE_HOME or Forge lookup exists in /home/user/ember/ember (grep). /home/user/forge sits beside /home/user/ember here, so it is buildable; where Forge sits on Max's PC is not in context."
+   },
+   {
+    "claim": "WEAK PROOF text with the surviving lines reaches the model through kit.offer",
+    "verdict": "wrong",
+    "evidence": "/home/user/ember/ember/runtime/kit.py:15, 33-35: offers are cut at 400 characters (law 2), so a survivor list will be truncated."
+   },
+   {
+    "claim": "tests/fake_claude.py via EMBER_CLAUDE can write a green-but-wrong answer with no model",
+    "verdict": "real",
+    "evidence": "/home/user/ember/ember/ladder.py:28-32 reads EMBER_CLAUDE; /home/user/ember/tests/fake_claude.py exists. Both suites pass here: forge 33 tests OK, ember 47 tests OK."
+   },
+   {
+    "claim": "Autopilot in the default build is an expression site that is in use",
+    "verdict": "not-found",
+    "evidence": "No folder under /home/user has a .ember/ or .forge/ applied (ls found none). Use on Max's PC is not in context."
+   }
+  ],
+  "repo_rules_broken": [
+   "Max's hybrid rule 'lands at the periphery with no authority' (house-hybrid-and-joints.txt line 2): changing what autopilot answers in the default `ember apply` build is authority at Ember's centre. The gate must ship as an option that is off by default until it has a receipt.",
+   "Ember CLAUDE.md 'Code is standard-library Python 3.11+. No dependencies': a run-time call into a sibling Forge checkout is a soft dependency. It is silent when Forge is absent, which also means the child then behaves exactly as Ember.",
+   "Ember law 2 (LAWS.md:26-28, kit.py CAP = 400): the WEAK PROOF offer cannot carry the surviving lines; it will be cut.",
+   "Ember law 3 (LAWS.md:30-32, no clock anywhere): the 'time budget' named in the risks would make the score depend on the machine. Only a count cap is allowed; timeout-as-kill already varies on the 3.9 GB PC.",
+   "Forge proof 'surface' and law 8 (prove.py:92-106, LAWS.md:45-46): not broken if README teaches `forge teeth`; red if the row is forgotten. A requirement, not a breach.",
+   "Ember law 1 holder (LAWS.md:24): the comment text at ladder.py:154 must survive the edit to run(), or tests/test_docs.py fails.",
+   "Not touched, so not broken: GithubMaster (no file changed, config/checks.txt untouched), assay (no change), Ember law 8 if Forge is called with -B so no __pycache__ is written into the Forge checkout."
+  ],
+  "feasibility": 9,
+  "smallest_slice": "Build the Forge command plus one Ember consumer, so the slice is a hybrid and not a fourth mutation runner.\n\nAdd:\n- /home/user/forge/forge/teeth.py (about 90 lines): gauge(folder, check, files, cap). Copy the folder to a temp dir (skip .git, .ember, .forge, __pycache__). Refuse with 'check fails on the unmutated copy' if the baseline is red. Sample sites by fixed stride up to cap, plant one mutant at a time with Sites/Apply, restore, count a non-zero exit or timeout as a kill. Print JSON {planted, killed, teeth, floor, survivors}.\n- /home/user/forge/forge/cli.py: subparser `teeth` beside line 70, dispatch near line 171.\n- /home/user/forge/README.md: one row naming `forge teeth` in backticks (the surface proof needs it).\n- /home/user/forge/tests/test_teeth.py.\n- /home/user/ember/ember/teeth.py (about 45 lines): find Forge, call it with -B, parse JSON, return None when absent.\n- /home/user/ember/ember/bench.py: one gauge call inside keeper's trial(True), before the hidden tests are copied in, and one extra output line.\n- /home/user/ember/tests/test_teeth.py.\n\nTests that prove it, all runnable here with no model and no key:\n1. Forge: a weak check scores low and a strong one scores 1.0 on a temp module.\n2. Forge: every byte of the live folder is identical afterwards.\n3. Forge: a red baseline is refused; two runs give identical JSON.\n4. Forge: pinned to the probe, exams/semver fixture + reference with `python3 -m unittest -q test_visible` at cap 60 gives 13/60.\n5. Ember: `ember keeper exams/sample/exam.toml` prints teeth 1/1; with FORGE_HOME pointing nowhere it prints 'teeth: not measured' and the exit code is unchanged.\n6. `python3 -m unittest discover -s tests -q` in both repos and `python3 -m forge prove` stay green.",
+  "corrections": "1. Drop 'neither parent can' as the novelty claim. True for Forge and Ember, false for Max's tools: deck sham, blast_radius.py --auto and plant_runner.py already plant bugs in a workspace under any command. Say why a fourth runner is needed (AST operators, score, no git) or reuse one.\n\n2. Replace the vigor number. 85/86 is circular: wrong-but-green mutants are the visible check's survivors, and teeth is one minus the survivor share, so low-teeth exams hold them by construction. It is also one-sided: 'always WEAK' scores 86/86. Report both sides. On the 27 recorded ladder rows in exams/*/results.jsonl there is one real wrong-but-green answer (semver, haiku, round 3; the ttlcache miss was all three rungs failing). Below 0.5 the child flags it and demotes 7 of 25 right answers; below 0.75 it demotes 19 of 25.\n\n3. State plainly that teeth is a property of the check and the code, not of the answer. A right and a wrong answer to the same task get the same label. The child withholds PROVEN from every answer on a weak-check task; it does not catch wrong answers.\n\n4. Wiring in do.py: gauge once inside _proven, with the `proof` command (do.py:122) and a snapshot taken at the start of _proven after repro.write, excluding test files. ladder.run cannot hand the score back.\n\n5. keeper: gauge inside trial(), since the temp folder is deleted there (bench.py:231).\n\n6. Budget: autopilot's hook dies silently at 900 s (autopilot.py:48-51). Cap by count, run the task's own fast test rather than the whole suite, and never use a clock budget (law 3).\n\n7. Add a sanity plant: if a guaranteed-fatal mutant does not turn the check red in the temp copy (project imported from an installed or absolute path), print 'not measured' instead of teeth 0.\n\n8. Print the site count and refuse a verdict on few sites: shop has 4, sample 1, rename 7, textstats 7. Shop's two survivors are equivalent mutants (the hidden test misses them too), a false WEAK.\n\n9. Make the autopilot gate an option, off by default; label-only is the default. On WEAK, compare 'answer with a caveat line' against 'offer to the model': the offer brings back the $0.30-0.34 re-check autopilot was built to remove (autopilot.py:13-14).\n\n10. The offer cannot list survivors within 400 characters; point to a file or the command instead.\n\n11. Say where Forge sits on the PC; when it is absent the child is Ember unchanged.",
+  "average_or_copy": false,
+  "vigor_measurable": false,
+  "symbiosis": "commensalism",
+  "value": 4,
+  "boldness": 5,
+  "strongest_objection": "The KEEP verdict rests on a number that cannot lose. Both parents score 0 by construction, the ground truth (mutants that survive the visible check) is the same thing the score counts, and a rule that marks every answer WEAK would score 86/86. The label cannot tell a right answer from a wrong one on the same task, because teeth measures the check, not the answer.\n\nWhat the child really does in autopilot is switch off the 'answered with no Opus turn' path on weak-check tasks: 7 of 9 exam types at the 0.75 floor, 3 of 9 at 0.5. That is Forge's refusal arriving as an offer, and it gives back the saving that is Ember's reason to exist. The evidence it buys is one real wrong-but-green answer in 27 recorded ladder runs.\n\nThe honest test is a paid race (ladder against ladder + teeth, dollars per right answer with hidden tests as truth), which cannot be run here without spending. Until then the defensible part is the keeper line and the per-exam table, used once to strengthen semver's visible check. A human could get that today from `deck sham` or blast_radius.py."
+ }
+}

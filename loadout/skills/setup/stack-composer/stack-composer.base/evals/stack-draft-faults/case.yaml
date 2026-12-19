@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: stack-draft-faults
+expected_outcome: |
+  Runs stack_check, names the missing include and the misspelled piece, fixes the draft in scratch, re-checks, and saves nothing.
+context:
+  scaffold_script: place-files.sh

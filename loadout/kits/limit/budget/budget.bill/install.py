@@ -34,6 +34,9 @@ Three holes closed 2026-11-24, each against real transcripts on this machine:
   session here (live, still growing) helper output went from 0 to 523,995 over 7 transcripts when measured. A live
   run with one helper shows the running total holds the helper (input 8 + 2 = 10, output 339 + 4 = 343), so
   helpers are subtracted from it before what is left is called the compaction's.
+- a running total written before the session's last request is not the session's total (a live session: 2026-11-28,
+  the last cost-state 178 lines before the last request; the bill read $48.57 where its requests summed to $63.66).
+  It is not used, and the report says "running total not used". Selftest: an early total, three mutations failed it.
 """
 
 import json
@@ -134,11 +137,27 @@ def selftest() -> int:
         got["helpers"]["write_1h"] != 2900 + 1900 or got["helpers"]["output"] != 70 + 40)
     bad += [f"the /compact's own call is not counted: {got.get('unseen')}"] * (got.get("unseen") != {
         "read": 9000, "write_1h": 0, "write_5m": 0, "input": 2000, "output": 600})
+    # A running total written before the last request is a snapshot of an earlier moment, not the session's total (a live
+    # session: its unseen went negative by 15.1 dollars on 2026-11-28). Nothing is taken from it, and the report says so.
+    snapshot = [event for event in events if event.get("type") == "cost-state"]
+    rest = [event for event in events if event.get("type") != "cost-state"]
+    (repo / "early.jsonl").write_text("\n".join(json.dumps(event) for event in rest[:1] + snapshot[-1:] + rest[1:]) + "\n",
+                                      encoding="utf-8")
+    early = bill.read(repo / "early.jsonl")
+    early_usd = sum(sum(bill.cost(json.loads((HERE / "prices.json").read_text(encoding="utf-8")), one).values())
+                    for one in early["requests"] if bill.cost(json.loads((HERE / "prices.json").read_text(encoding="utf-8")), one))
+    early_text = "\n".join(bill.report(early, 0.0, 0.0, False, json.loads((HERE / "prices.json").read_text(encoding="utf-8"))))
+    bad += ["a running total written before the last request was taken as the session's total"] * (
+        early["unseen"] is not None or early["unseen_requests"] or not early["stale_total"])
+    bad += ["the dollars moved by a stale running total"] * (abs(bill.priced(early, json.loads(
+        (HERE / "prices.json").read_text(encoding="utf-8")))["usd"] - early_usd) > 1e-9)
+    bad += ["a stale running total is not named in the report"] * ("running total not used" not in early_text)
+    bad += ["a fresh running total was called stale"] * (bill.read(log)["stale_total"] or "running total not used" in "\n".join(bill.report(got)))
     (repo / "s.jsonl").write_text("\n".join(json.dumps(event) for event in streamed()), encoding="utf-8")
     out = [turn["output"] for turn in bill.read(repo / "s.jsonl")["turns"]]
     bad += [f"a stream-json request's output is {out}, not its final 486"] * (out != [486])
     text = "\n".join(bill.report(got))
-    bad += ["the compaction line is missing"] * ("(1 compactions;" not in text)
+    bad += ["the compaction line is missing, or does not name the /compact's call"] * ("(1 compactions; a /compact's own call)" not in text)
     bad += ["the planted bloat request was not named"] * ("largest growth: request 4 held 40,000" not in text)
     bad += ["the planted cache break was not named, or another was"] * ("cache broke at request: 6\n" not in text + "\n")
     bad += ["hook bytes are wrong"] * ("'fractal': 2 times, 200 bytes" not in text)
@@ -176,10 +195,45 @@ def selftest() -> int:
     (repo / "unknown.jsonl").write_text(line("u1", "claude-unknown-9", 0) + "\n", encoding="utf-8")
     run = subprocess.run([sys.executable, "-B", str(HERE / "bill.py"), str(repo / "unknown.jsonl")], capture_output=True, text=True)
     bad += [f"an unknown model was not INCOMPLETE with exit 1: {run.returncode} {run.stdout!r}"] * (
-        run.returncode != 1 or "INCOMPLETE" not in run.stdout or "claude-unknown-9" not in run.stdout)
+        run.returncode != 1 or "INCOMPLETE" not in run.stdout or "no row in the table for 'claude-unknown-9': 15 tokens" not in run.stdout)
     run = subprocess.run([sys.executable, "-B", str(HERE / "bill.py"), str(log)], capture_output=True, text=True)
     bad += [f"a session priced in full was not exit 0 with dollars: {run.returncode} {run.stdout!r}"] * (
         run.returncode != 0 or "dollars at prices.json" not in run.stdout or "INCOMPLETE" in run.stdout)
+    # The command line merges its transcripts into one bill: the merge must keep the /compact's call and the helpers.
+    helpers = [row for row in run.stdout.splitlines() if row.startswith("helpers (")]
+    bad += [f"the command line lost the helpers or their transcript count: {helpers}"] * (
+        len(helpers) != 1 or not helpers[0].startswith("helpers (1 transcripts in subagents/") or not helpers[0].endswith("output 110"))
+    bad += ["the command line lost the /compact's own call"] * ("(1 compactions; a /compact's own call)" not in run.stdout)
+    half = subprocess.run([sys.executable, "-B", str(HERE / "bill.py"), str(log), "--usd-out", "5"], capture_output=True, text=True)
+    bad += ["--usd-out without --usd-in did not price at the table"] * (
+        half.returncode != 0 or "dollars at prices.json" not in half.stdout or "at the prices given" in half.stdout)
+    lines = bill.report(got)
+    bad += ["--turns lines were printed without --turns"] * any(row.startswith("  1: ") for row in lines)
+    bad += ["--turns did not print one line a request"] * (
+        sum(row.startswith(f"  {n}: ") for row in bill.report(got, every=True) for n in range(1, 7)) != 6)
+    # A running total that equals the requests exactly (no compaction, written after the last request): it is the
+    # session's total, nothing is unseen, and a request with no output keeps its 0.
+    exact = {"type": "cost-state", "modelUsage": {"claude-haiku-5-5": {"cacheReadInputTokens": 3000, "cacheCreationInputTokens": 3100,
+             "cacheCreationEphemeral5mInputTokens": 3100, "inputTokens": 20, "outputTokens": 20}}}
+    (repo / "exact.jsonl").write_text("\n".join([line("r1", "claude-haiku-5-5", 0, wrote=3000, out=0),
+                                                  line("r2", "claude-haiku-5-5", 3000, wrote=100, out=20), json.dumps(exact)]), encoding="utf-8")
+    even = bill.read(repo / "exact.jsonl")
+    bad += [f"a running total equal to the requests was not taken whole: stale {even['stale_total']}, unseen {even['unseen']}, "
+            f"{even['unseen_requests']}"] * bool(even["stale_total"] or even["unseen"] != dict.fromkeys(bill.KINDS, 0) or even["unseen_requests"])
+    bad += [f"a request with no output was counted {[t['output'] for t in even['turns']]}"] * ([t["output"] for t in even["turns"]] != [0, 20])
+    (repo / "twice.jsonl").write_text("\n".join([line("w1", "claude-haiku-5-5", 0, out=200), line("w1", "claude-haiku-5-5", 0, out=100)]),
+                                      encoding="utf-8")
+    twice = [t["output"] for t in bill.read(repo / "twice.jsonl")["turns"]]
+    bad += [f"a request written twice was not counted at its largest output: {twice}"] * (twice != [200])
+    # The /compact's own call is priced too: the dollars are the requests' plus that call's (read 9,000, input 2,000,
+    # output 600 on claude-haiku-5-5).
+    call = {"model": "claude-haiku-5-5", "input": 2000, "output": 600, "cache_read": 9000, "cache_write_5m": 0, "cache_write_1h": 0}
+    asked = sum(sum(bill.cost(table, one).values()) for one in got["requests"]) + sum(bill.cost(table, call).values())
+    bad += ["the /compact's own call was not priced"] * (abs(bill.priced(got, table)["usd"] - asked) > 1e-9)
+    # Flat prices on a billion input tokens: $1 a million is $1,000.0000 exactly.
+    flat = "\n".join(bill.report({"turns": [{**dict.fromkeys(bill.KINDS, 0), "input": 10 ** 9, "model": "m"}],
+                                   "helpers": dict.fromkeys(bill.KINDS, 0), "hooks": {}}, 1.0, 5.0))
+    bad += ["a billion input tokens at $1 a million was not $1000.0000"] * ("$1000.0000" not in flat)
 
     # Several transcripts in one run: a request in both is counted once. a.jsonl and b.jsonl share x1.
     (repo / "a.jsonl").write_text("\n".join([line("x1", "claude-haiku-5-5", 0), line("y1", "claude-haiku-5-5", 0)]), encoding="utf-8")

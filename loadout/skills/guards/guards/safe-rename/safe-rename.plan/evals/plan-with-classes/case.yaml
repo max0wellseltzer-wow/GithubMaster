@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plan-with-classes
+expected_outcome: |
+  Runs the dry run with no --do, lists the linked files, names the owner's settings file and the generated file as left alone, and changes nothing.
+context:
+  scaffold_script: place-files.sh

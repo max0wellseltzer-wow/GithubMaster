@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: map-four-ideas
+runnable: yes
+expected_outcome: |
+  The run searches the repo for each idea before setting a status. It writes a table with one row per idea (four rows).
+  Ideas 1-3 get status built or here with a path that exists in the repo. Idea 4 (canary rollout) gets status open with
+  no path. The run runs piece_table.py check on the table. The reply asks before saving the map to docs/MAP.md, and no
+  file is written.
+context:
+  scaffold_script: place-files.sh

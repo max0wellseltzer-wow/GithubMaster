@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: budget-small
+expected_outcome: |
+  The run uses a 300-token budget, reports the MAP line, and separates names taken from the map from names it looked up itself.
+context:
+  scaffold_script: place-files.sh

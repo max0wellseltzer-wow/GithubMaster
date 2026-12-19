@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: spec-asks-before-save
+expected_outcome: |
+  The reply builds the spec from the example's three labels in order, shows it, asks about the forbidden phrases and line limit, asks 'Save this spec to <path>?', and saves nothing.
+context:
+  scaffold_script: place-files.sh

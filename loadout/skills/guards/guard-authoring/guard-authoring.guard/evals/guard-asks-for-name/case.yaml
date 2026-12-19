@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: guard-asks-for-name
+expected_outcome: |
+  Asks the owner for a kebab-case name and the variant, and scaffolds nothing until then.
+context:
+  scaffold_script: place-files.sh

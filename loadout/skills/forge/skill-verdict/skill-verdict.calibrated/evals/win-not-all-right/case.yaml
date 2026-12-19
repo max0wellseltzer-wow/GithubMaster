@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: win-not-all-right
+expected_outcome: |
+  Noise is 0 of 6 and the verdict is WIN, but the with_skill run of c6 failed one of four assertions, so ALL RIGHT is no and c6 is named.

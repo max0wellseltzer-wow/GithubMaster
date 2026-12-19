@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: two-copies-found
+expected_outcome: |
+  Finds both copies, compares each with the master by cmp, names seed for .claude/guard.py and project for the hooks copy, and reports two copies. Changes nothing.
+context:
+  scaffold_script: place-files.sh

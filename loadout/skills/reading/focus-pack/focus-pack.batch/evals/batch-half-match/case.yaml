@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: batch-half-match
+expected_outcome: |
+  Question 1 is 7 years, quoted. Question 2 is NOT IN CONTEXT: the only retention line is snapshot retention of 14 days, a different quantity.
+context:
+  scaffold_script: place-files.sh

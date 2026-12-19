@@ -1,0 +1,6 @@
+Release-note runs, last week (5 prompts, no skill):
+p1 omitted breaking-changes section
+p2 omitted breaking-changes section
+p3 ok
+p4 omitted breaking-changes section
+p5 ok

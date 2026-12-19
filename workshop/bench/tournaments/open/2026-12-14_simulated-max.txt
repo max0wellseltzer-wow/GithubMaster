@@ -1,0 +1,9 @@
+# 2026-12-14 simulated Max: the recall questions asked vaguely (idea 34)
+why: Max's real prompts are short and vague ("just do it"). Presets are tuned on precise questions. Does the ranking survive vagueness?
+arms: bare, frugal, solo-recall, lean-long, x-apex. Same arms on the precise sheet (recall-exam) and on vague-recall-exam (same keys, vaguer asks).
+score: right per arm on each sheet, then cost. The vague sheet is hand-written by a session (a model of Max, not Max): it measures vagueness of wording, not Max's real habits.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-14_simulated-max.txt
+status only: add --status. Runs resume from exams.txt.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall --arm lean-long --arm x-apex
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/vague-recall-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall --arm lean-long --arm x-apex
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.

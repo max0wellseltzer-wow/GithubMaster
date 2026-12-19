@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: date-not-file-number
+expected_outcome: |
+  The current value is 12 seconds from note-02, settled by the date written in the text (2026-08-30). The file number is not a date; note-09 (5 seconds, 2026-02-11) is OLDER.
+context:
+  scaffold_script: place-files.sh

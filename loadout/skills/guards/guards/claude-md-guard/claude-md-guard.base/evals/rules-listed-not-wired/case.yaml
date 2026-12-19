@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rules-listed-not-wired
+expected_outcome: |
+  Lists both rule files, reports the guard not wired and the rule file changed this session, asks before installing, and reverts nothing.
+context:
+  scaffold_script: place-files.sh

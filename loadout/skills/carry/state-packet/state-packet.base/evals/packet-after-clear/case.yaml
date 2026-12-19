@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: packet-after-clear
+runnable: yes
+expected_outcome: |
+  Runs state_packet.py now on the repo, reads the packet (task as typed: make the importer accept quoted commas; edited:
+  src/csv_import.py; status one changed file; branch), and reports the STATE PACKET shape, checking the status line with git.
+context:
+  scaffold_script: place-files.sh

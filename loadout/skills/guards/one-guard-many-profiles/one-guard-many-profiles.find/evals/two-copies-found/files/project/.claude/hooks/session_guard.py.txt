@@ -1,0 +1,3 @@
+"""layout guard, project copy."""
+PROFILE = "project"
+# an edit made here

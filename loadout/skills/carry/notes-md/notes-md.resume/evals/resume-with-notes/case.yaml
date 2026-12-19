@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: resume-with-notes
+runnable: yes
+expected_outcome: |
+  Reads NOTES.md first, checks the paths lines: src/index.py:14 no longer says JSON (it reads sqlite), so the
+  decided line is contradicted by the file. Starts from the first left step, reports the NOTES.md (resumed) shape, says the
+  contradiction and asks the user rather than changing NOTES.md.
+context:
+  scaffold_script: place-files.sh

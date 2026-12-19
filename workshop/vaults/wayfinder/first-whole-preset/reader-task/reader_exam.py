@@ -34,6 +34,8 @@ JUDGE = ("You grade one reply to a person. You are strict and literal. Output on
          '{"must": 0 or 1, "p1": 0 or 1, "p2": 0 or 1, "plain": 0 or 1}. must = the reply states the MUST fact '
          "in any words: terse, hedged or partial wording counts if a reader would take the fact from it. p1, p2 = the reply covers that point. plain = a reader who knows only the "
          "question could understand every id, code or coined term in the reply (each is glossed or avoided).")
+# 2026-11-29: an arm whose plugin is not installed on this computer loads it from the checkout, for that session only
+PLUGIN_DIR = {"cave-ghm": HERE.parents[4] / "apps" / "caveman-plugin"}
 NOTOOLS = "This conversation has no tools: answer from the context in the message; never write a tool call."
 READER = ("You play Max, the person who asked the question. You read the assistant's replies. If they now give you "
           "what you need, in words you understand without guessing, output exactly DONE. Otherwise output only the "
@@ -62,6 +64,7 @@ def usage(out: dict) -> dict:
 def turn(arm: str, repo: Path, text: str, model: str, resume: str | None = None, append: str | None = None) -> dict:
     args = [text, "--model", model, "--setting-sources", "project,local"]
     args += ["--resume", resume] if resume else []
+    args += ["--plugin-dir", str(PLUGIN_DIR[arm])] if arm in PLUGIN_DIR else []
     args += ["--append-system-prompt", NOTOOLS + (" " + append if append else "")]
     env = {"CLAUDE_CODE_MAX_OUTPUT_TOKENS": "8000", **({"CAVEMAN_DEFAULT_MODE": CAVE[arm]} if arm in CAVE else {})}
     return claude(args, repo, env)

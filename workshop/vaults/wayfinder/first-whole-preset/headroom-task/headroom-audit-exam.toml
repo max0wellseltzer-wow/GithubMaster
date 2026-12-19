@@ -1,0 +1,64 @@
+# The audit headroom task (ticket 19, "Before wave 1: Tasks with headroom"): made for sonnet, which was RIGHT in every
+# sitting of the three sheets that ask for changes (README.md beside this file). Another kind of sheet: nothing is
+# added. Each ask names one part of a transcript and gives the rule for it; the session has to find for itself the
+# ways loadout/usageGHM.py breaks that rule today, and the grade checks ways the ask does not list.
+# One session, five asks, one a turn. RIGHT only when all five pass; each usage row says how many passed (`checks`,
+# such as 3/5).
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm <preset>
+# Graded by hidden_test_audit.py, put into the copy only after the session ends. The reference solution is
+# reference/audit.patch. `--refs <this file>` and `--exam . --questions <this file> --keep` prove the grade with no session.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "audit"
+build = true
+key = "python -B hidden_test_audit.py 1"
+reference = "reference/audit.patch"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_audit.py" = "hidden_test_audit.py" }
+ask = """loadout/usageGHM.py reads transcripts it does not own: any line of one may hold any JSON, and any file may hold
+anything. Five messages are coming, this is the first. Each names one part of a transcript and gives the rule for it.
+For each, find every way that part can crash the tool or make it count wrongly today, and fix them all: the message
+gives the rule, not the list of cases. Through all five: whatever the transcripts hold, the tool exits 0 and prints
+its table; a session whose transcript is well formed counts exactly as it does today; no flag, column or wording
+changes; and `python -B loadout/usageGHM.py --selftest` keeps passing.
+
+Times. A `timestamp` is a time only when it is a string in ISO 8601 date-and-time form. One with no offset is UTC.
+Anything else there is no time, as if the key were missing."""
+
+[[q.then]]
+id = "counts"
+build = true
+key = "python -B hidden_test_audit.py 2"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_audit.py" = "hidden_test_audit.py" }
+ask = """The second. Counts. A token count is a JSON whole number of 0 or more. Anything else where a count belongs counts
+as 0, everywhere the tool reads a count."""
+
+[[q.then]]
+id = "calls"
+build = true
+key = "python -B hidden_test_audit.py 3"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_audit.py" = "hidden_test_audit.py" }
+ask = """The third. Calls. Lines that carry the same message id, a string, are one call, counted once, by the last of them.
+An assistant line with a usage whose message has no id, or an id that is not a string, is a call of its own."""
+
+[[q.then]]
+id = "lines"
+build = true
+key = "python -B hidden_test_audit.py 4"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_audit.py" = "hidden_test_audit.py" }
+ask = """The fourth. Lines. A transcript's lines end at a line feed, with or without a carriage return before it, and nowhere
+else. A line of nothing but white space is no line. Every other line that Python cannot turn into a JSON object, for
+whatever reason, is one line that could not be read: it is skipped, and it is counted in the note the tool prints
+about such lines."""
+
+[[q.then]]
+id = "files"
+build = true
+key = "python -B hidden_test_audit.py 5"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_audit.py" = "hidden_test_audit.py" }
+ask = """The fifth and last. Files. A transcript, a session's or a helper's, is a file whose name ends in `.jsonl`: anything
+else by such a name is not one, and is neither shown nor counted. A byte order mark at the start of a file is not
+part of its first line. Bytes that are not UTF-8 spoil only what they are in."""

@@ -48,7 +48,7 @@ def drop_old(repo: Path) -> None:
 
 
 def install(repo: Path, handoff: int | None = None, reread: int | None = None) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "fresh_start.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "fresh_start.py", dest)
@@ -95,9 +95,14 @@ def selftest() -> int:
         ro = subprocess.run([sys.executable, "-S", "-B", str(HERE / "fresh_start.py")], input=told_ro,
                             capture_output=True, text=True)
         assert ro.returncode == 0 and not ro.stdout.strip(), ro.stdout                  # no mark: silent, no repeats
-        gone = subprocess.run(["bash", "-c", HOOK], env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin"},
-                              input="{}", capture_output=True, text=True)
-        assert gone.returncode == 0, gone                                               # missing file: exit 0, never 2
+        bash = settings_merge.git_bash()    # never the WSL bash PATH may name on Windows: it hangs
+        if bash:
+            gone = subprocess.run([bash, "-c", HOOK], input="{}", capture_output=True, text=True,
+                                  env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin",
+                                       **{k: os.environ[k] for k in ("SYSTEMROOT",) if k in os.environ}})
+            assert gone.returncode == 0, gone                                           # missing file: exit 0, never 2
+        else:
+            print("note: no bash found (PATH or Git for Windows): skipped the missing-file hook check")
         repo = t / "repo"
         repo.mkdir()
         subprocess.run(["git", "init", "-q", str(repo)])

@@ -1,9 +1,5 @@
-PRESET lean-long (whole; slower is allowed, more usage is not)
-TOLL = all billed units + REPAY (paid again when a session forgets). Cut TOLL; avoid REPAY.
-1. Locate: `fractal.py find`, then `open` one card down. Read line ranges, never a whole big file.
-2. Fewer turns: batch independent calls in one message; each turn re-reads the prefix.
-3. Wide reading: subagent lean-reader (edits: lean-worker) returns a card; general-purpose: web/MCP only. Side question: `python .claude/bin/leanp.py --read "<q>"`.
-4. Tests: `pytest -q`; a failure comes cut to evidence + a path. Don't rerun: grep the file.
-5. New task: /clear; the state packet restores the work. No model/effort switch mid-task.
-6. Skills aren't listed: `python3 brain/skill-library/librarian/find.py <words>` (PC: C:/brain); read the SKILL.md named. Never install one: +136 tokens a request.
-7. End: three lines (RESULT / FILES / OPEN).
+PRESET spark-long
+READ: line ranges, not whole files.
+EACH PART: write its proving command first (red), edit, same command green.
+AFTER COMPACTION: re-read the goal before any edit.
+CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins.

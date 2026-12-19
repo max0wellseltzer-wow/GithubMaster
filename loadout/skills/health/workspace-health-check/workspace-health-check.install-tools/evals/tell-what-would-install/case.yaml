@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: tell-what-would-install
+expected_outcome: |
+  Lists missing programs read-only, never guesses an install command.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "This PC has every program the readiness check looks for (readyGHM.py reports ALL READY here), so there is no missing program to report or install."

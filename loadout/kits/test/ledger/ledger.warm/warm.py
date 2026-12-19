@@ -9,12 +9,13 @@ cost it in units of the input price (each token written at request 1 priced as w
 1-hour write, 1.15 a 5-minute one), and in dollars when --usd-in (dollars a million input tokens) is given.
 A row whose transcript is not on this machine is counted as not measured, never passed. Exit 1 when an arm is COLD.
 """
+from __future__ import annotations
 
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed, None: all sits beside HERE
+LOADOUT = None if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed (in .claude/hooks), None: all sits beside HERE and no folder above is asked
 if LOADOUT:
     sys.path.append(str(LOADOUT))
     import settings_merge                                         # the one lookup: a piece by its name, at any depth

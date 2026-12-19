@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: install-yes-default-count
+expected_outcome: |
+  After the owner's yes, runs the installer with the default count, runs the selftest, and reports the install shape.
+context:
+  scaffold_script: place-files.sh

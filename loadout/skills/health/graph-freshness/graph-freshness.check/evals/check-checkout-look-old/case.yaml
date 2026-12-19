@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-checkout-look-old
+expected_outcome: |
+  Checks the GithubMaster checkout read-only and reports FRESH or BEHIND with the shape.
+context:
+  scaffold_script: place-files.sh

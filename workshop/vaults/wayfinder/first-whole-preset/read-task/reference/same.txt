@@ -2,3 +2,4 @@
 wide-resume = wide-four
 race-long = wide-four
 race-fresh = wide-four
+stub-resume = wide-four

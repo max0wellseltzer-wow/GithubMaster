@@ -1,0 +1,74 @@
+export const meta = {
+  name: '{{name}}',
+  description: '{{says}}',
+  whenToUse: 'TODO: the situation (the same job over many items). Pass {task, go?}: it runs ONE item, then stops unless go.',
+  phases: [
+    { title: 'Scout', detail: 'list the items' },
+    { title: 'Canary', detail: 'one item through every stage, for a human to read' },
+    { title: 'Rest', detail: 'only with go: every other item, through the same stages' },
+  ],
+}
+
+// {{name}}: {{says}}
+// Made {{date}} by makeGHM.py flow --pattern canary. Design rules: workshop/build/recipes/design-a-workflow.md
+// args: { task: string, go?: boolean }   TODO: every arg, its default, what it means
+//   go  false (default) = the canary only: read it, then re-run with go:true and resumeFromRunId (it is reused)
+// Agents: 1 + 2 for the canary; 2 per item after, at most CAP items. It never commits or pushes.
+// Check before running: python -B workshop/build/flowGHM.py check {{name}}   (uses {{name}}.fixture.json)
+
+const A = typeof args === 'string' ? { task: args } : (args || {})
+if (!A.task) throw new Error('{{name}} needs args.task')
+const CAP = 20
+
+const RULES = `Locate with \`python loadout/kits/find/fractal/fractal.base/fractal.py find "<words>"\`, then read
+line ranges only. Claim only what a line you read or a command you ran shows; otherwise write NOT IN CONTEXT.
+Do not jump to conclusions. Never commit, push, install or send anything.`
+
+const LIST = {
+  type: 'object',
+  properties: { items: { type: 'array', items: { type: 'string' }, description: 'TODO: what one item is' } },
+  required: ['items'],
+}
+const DONE = {
+  type: 'object',
+  properties: { result: { type: 'string' }, evidence: { type: 'string', description: 'file:line or a command line' } },
+  required: ['result', 'evidence'],
+}
+const VERDICT = {
+  type: 'object',
+  properties: { ok: { type: 'boolean' }, problem: { type: 'string' } },
+  required: ['ok', 'problem'],
+}
+
+// The same stages for the canary and the rest, so what the human read is what the rest gets.
+async function stages(item, phaseName) {
+  const done = await agent(`${RULES}
+
+TODO: the job for one item. Item: ${item}
+Task: ${A.task}`, { label: `do:${item.slice(0, 40)}`, phase: phaseName, schema: DONE, effort: 'medium' })
+  if (!done) return null
+  const verdict = await agent(`${RULES}
+
+Check this result for one item; try to show it is wrong. TODO: what wrong looks like here.
+Item: ${item}
+Result: ${JSON.stringify(done)}`, { label: `verify:${item.slice(0, 40)}`, phase: phaseName, schema: VERDICT, effort: 'medium' })
+  return verdict && { item, ...done, ...verdict }
+}
+
+phase('Scout')
+const listed = await agent(`${RULES}
+
+List the items this task covers, one per entry, nothing else. Task: ${A.task}`,
+  { label: 'scout', phase: 'Scout', schema: LIST, effort: 'medium' })
+if (!listed || !listed.items.length) throw new Error('scout found no items')
+
+phase('Canary')
+const canary = await stages(listed.items[0], 'Canary')
+if (!A.go) return { stage: 'canary_for_review', canary, waiting: listed.items.length - 1 }
+
+phase('Rest')
+const rest = listed.items.slice(1, CAP + 1)
+if (listed.items.length - 1 > CAP) log(`${listed.items.length - 1 - CAP} item(s) over the cap of ${CAP} not run`)
+const results = (await pipeline(rest, item => stages(item, 'Rest'))).filter(Boolean)
+
+return { stage: 'all_run', canary, results, failed: results.filter(r => !r.ok).length }

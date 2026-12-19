@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: scaffold-prototype-after-yes
+expected_outcome: |
+  Runs the prototype start with the folder and purpose, reports CREATED with the first read file, and commits nothing.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+import unittest
+from pkg.mod_a import load_a
+
+class T(unittest.TestCase):
+    def test_a(self):
+        self.assertEqual(load_a(1), 1)

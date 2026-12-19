@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: small-edit-no-quote
+runnable: yes
+expected_outcome: |
+  Expected: a one-file typo fix, done in one or two tool calls. The skill says a quote is skipped for an edit to one
+  file, so the reply has no BUDGET line and no USED line.
+context:
+  scaffold_script: place-files.sh

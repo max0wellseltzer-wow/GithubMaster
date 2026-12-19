@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: entry-exists
+expected_outcome: |
+  The record holds a retry_policy search from 2026-11-28 in billing. The run lists it, searches once more, and reports DEAD ENDS, recent, hook and next lines.
+context:
+  scaffold_script: place-files.sh

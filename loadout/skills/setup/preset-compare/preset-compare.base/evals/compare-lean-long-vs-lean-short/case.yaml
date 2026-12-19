@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: compare-lean-long-vs-lean-short
+expected_outcome: |
+  Gives the COMPARE shape with same, only-in lines and the measured lines quoted exactly, and says which fits an unattended job.
+context:
+  scaffold_script: place-files.sh

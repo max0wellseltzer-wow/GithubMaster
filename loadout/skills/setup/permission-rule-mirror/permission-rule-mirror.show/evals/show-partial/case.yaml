@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: show-partial
+expected_outcome: |
+  Shows the forms with Bash present and PowerShell and git -C MISSING, 1 of 4 present, and changes nothing.
+context:
+  scaffold_script: place-files.sh

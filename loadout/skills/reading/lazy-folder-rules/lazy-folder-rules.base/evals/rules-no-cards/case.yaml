@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: rules-no-cards
+expected_outcome: |
+  The card database is missing, so the run stops and writes no rule files.
+context:
+  scaffold_script: place-files.sh

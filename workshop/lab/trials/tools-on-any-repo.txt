@@ -1,0 +1,9 @@
+# GithubMaster's tools pointed at a repo it has nothing to do with: each one runs on the lab's throwaway clone.
+# python workshop/lab/labGHM.py workshop/lab/trials/tools-on-any-repo.txt   (writes tools-on-any-repo.md; needs github.com and pytest; no tokens)
+# Lines share one clone, in order: the breaking commit below is what first_bad must find.
+#
+# subject | probe | want | note
+repo:https://github.com/pallets/markupsafe@3.0.2 | docs: | has ^0 problems in \d+ \.md files | docs.commands on every committed .md: every script a doc names exists
+repo:https://github.com/pallets/markupsafe@3.0.2 | run: PYTHONPATH=src python {ghm}/loadout/kits/test/mutate/mutate.flip/mutate_flip.py src/markupsafe/__init__.py -- python -m pytest -q -x -p no:cacheprovider tests | exit 0; has ^\d+ flips tried; changed none | mutate.flip: which flipped comparisons its tests miss; the file is put back
+repo:https://github.com/pallets/markupsafe@3.0.2 | run: python -c "import pathlib; p = pathlib.Path('src/markupsafe/_native.py'); p.write_text(p.read_text().replace('&lt;', '&LT;'))" && git -c user.name=lab -c user.email=lab@lab commit -qam "lab: break escape" && git -c user.name=lab -c user.email=lab@lab commit -q --allow-empty -m "lab: a later commit" | exit 0 | a known break, then a commit after it
+repo:https://github.com/pallets/markupsafe@3.0.2 | run: python {ghm}/loadout/kits/test/bisect/bisect.gallop/first_bad.py "PYTHONPATH=src python -m pytest -q -x -p no:cacheprovider tests" | has lab: break escape; lacks lab: a later commit | first_bad (bisect.gallop) names the commit that broke the tests, not the one after it

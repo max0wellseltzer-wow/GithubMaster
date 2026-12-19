@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: run-yes-times-hooks
+expected_outcome: |
+  Runs each hook of the repo once, times them, and reports in the HOOKS RUN shape.
+context:
+  scaffold_script: place-files.sh
+runnable: no
+reason: "hook_run.py runs each hook through Windows Git Bash at C:\Program Files\Git\bin\bash.exe, which this Linux PC does not have, so the timed run cannot happen here."

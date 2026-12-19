@@ -36,7 +36,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/trim_diff.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_diff.py", hooks / "trim_diff.py")
@@ -49,11 +49,18 @@ def install(repo: Path) -> None:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:                      # the hook's own selftest, run where it is installed
+        import json
         import subprocess
         import tempfile
         repo = Path(tempfile.mkdtemp())
         install(repo)
         install(repo)
+        made = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        said = [(event, group.get("matcher"), h["command"].count("trim_diff.py")) for event, groups in made.items() for group in groups for h in group["hooks"]]
+        want = [("PostToolUse", "Read", 1), ("SessionStart", "compact|clear", 1), ("PreCompact", None, 1)]
+        if sorted(said, key=str) != sorted(want, key=str) or not all((repo / ".claude" / "hooks" / f).is_file() for f in ("trim_diff.py", "read_once.py")):
+            print(f"TRIM DIFF INSTALL FAILED: hooks {said}, files {sorted(x.name for x in (repo / '.claude' / 'hooks').iterdir())}")
+            sys.exit(1)
         sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "trim_diff.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("trim.diff installed")

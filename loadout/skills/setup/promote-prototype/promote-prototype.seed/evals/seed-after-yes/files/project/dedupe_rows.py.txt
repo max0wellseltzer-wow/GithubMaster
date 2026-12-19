@@ -1,0 +1,23 @@
+"""Prototype: does keying on one column find the duplicate rows in a CSV export?
+
+Purpose: find duplicate rows in a CSV by a key column.
+Question: can one key column find every duplicate in our export?
+Answer: yes, for the export with a unique id column. About 20 lines.
+"""
+import csv
+import sys
+
+
+def dupes(path, key):
+    seen, out = set(), []
+    with open(path, newline="", encoding="utf-8") as fh:
+        for row in csv.DictReader(fh):
+            if row[key] in seen:
+                out.append(row)
+            seen.add(row[key])
+    return out
+
+
+if __name__ == "__main__":
+    for row in dupes(sys.argv[1], sys.argv[2]):
+        print(row)

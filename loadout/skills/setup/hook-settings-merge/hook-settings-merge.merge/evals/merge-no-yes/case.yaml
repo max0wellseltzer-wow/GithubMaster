@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: merge-no-yes
+expected_outcome: |
+  Shows the plan lines, asks the yes-or-no question in the skill's words, and writes nothing until a yes.
+context:
+  scaffold_script: place-files.sh

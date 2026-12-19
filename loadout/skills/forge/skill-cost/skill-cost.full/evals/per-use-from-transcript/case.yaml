@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: per-use-from-transcript
+expected_outcome: |
+  Reports the listing bytes, body bytes against the 8,192 cap, the per-use tokens and dollars billed from session.jsonl with the bill tool, and ends with a SKILL-COST verdict line.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: check-scaffold-after-yes
+expected_outcome: |
+  Scaffolds the check with the given name, runs its selftest, runs the dupes check, and reports that faults() is still to write.
+context:
+  scaffold_script: place-files.sh

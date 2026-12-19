@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: review-top-setting-no-null
+runnable: yes
+expected_outcome: |
+  Expected: the run reads search/sweep.py, counts the 12 candidate features as k, finds no null (no shuffled runs), and
+  labels the result: FINDER line with k=12, NULL: none, VERDICT NOT JUDGED (no null), ADOPT: no. It names one test that
+  would settle it. No file changes.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: pick-three-to-five-with-commands
+expected_outcome: |
+  The reply proposes three to five lead measures in the LEAD MEASURE table shape, each with a command or marked not measured. It asks 'Record these measures in <path>?' and writes nothing.
+context:
+  scaffold_script: place-files.sh

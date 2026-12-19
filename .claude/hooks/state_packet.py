@@ -2,6 +2,7 @@
 
     Stop and SessionStart hook:  python -S -B .claude/hooks/state_packet.py
     python state_packet.py now [repo]          print the packet as it would be given
+    python state_packet.py expire FILE --days N    move lines dated @YYYY-MM-DD older than N days under `expired:`
     python state_packet.py --selftest
 
 Max's STATE_PACKET rule, made a hook: "AUTO-REGENERATED, never hand-append". No model writes or reads a summary to
@@ -21,7 +22,11 @@ Open, Files, Do not redo. Each part has its own byte allowance, so the last part
 whole stays under 1,470 bytes: 600 tokens at 2.45 bytes a token, the densest this repo has measured. "Do not
 redo" is the commits made since the session began, worded "closed" and "never": in Max's fresh-reader test those
 words were read right 14 times of 14 where "seal" and "refuse" were read right 12 of 14.
+
+Carries the open questions (the assistant's last lines ending in "?" with no user turn after, up to 3 of 60 characters,
+about 200 bytes inside the same CAP) from handoff.ask, and the age-out of @dated lines from packet.expiry (folded 2026-12-18).
 """
+from __future__ import annotations
 
 import json
 import os
@@ -30,7 +35,19 @@ import shutil
 import subprocess
 import sys
 import time
+from datetime import date
 from pathlib import Path
+
+# The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
+# or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+if not (Path(__file__).resolve().parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
+try:
+    from hookkit import block_writes as _writes
+except ImportError:
+    _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
+        block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
 
 FRESH, CAP, WEEK = 2 * 3600, 2000, 7 * 86400
 HANDOFFS = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")     # where cache.handoff writes and layout.project reads
@@ -81,10 +98,10 @@ def transcript(path: str | None) -> tuple[str, str, list[str]]:
                     continue
                 if block.get("type") == "text" and block.get("text", "").strip():
                     said = block["text"]
-                if block.get("type") == "tool_use" and block.get("name") in ("Edit", "Write", "NotebookEdit"):
-                    name = str((block.get("input") or {}).get("file_path") or "")
-                    if name and name not in edited:
-                        edited.append(name)
+                if block.get("type") == "tool_use":
+                    for name in _writes(block):
+                        if name and name not in edited:
+                            edited.append(name)
     return asked, said, edited
 
 
@@ -112,7 +129,7 @@ def state(repo: Path, since: str = "") -> dict:
     out = {"at": [], "open": [], "diff": [], "done": []}
     for one in repos(repo):
         name = f"{one.name}: " if one != repo else ""
-        status = git(one, "status", "--short").splitlines()
+        status = git(one, "status", "--porcelain").splitlines()
         out["at"].append(f"{name}{git(one, 'branch', '--show-current') or '?'} at {git(one, 'log', '-1', '--format=%h %s')[:90]}")
         out["open"].append(f"{name}uncommitted ({len(status)}): {'; '.join(status[:15])}{' …' if len(status) > 15 else ''}")
         out["diff"].append(f"{name}{git(one, 'diff', '--shortstat') or 'none'}")
@@ -148,17 +165,90 @@ def short(text: str, size: int) -> str:
     return text if len(text) <= size else text[:size] + " …"
 
 
+def ends(text: str, size: int, where: str | None = None) -> str:
+    """`text` in `size` characters, its start and its end: a long task's last lines are most often what to do now
+    and where to leave the rest ("Do 1 and 2 now; leave a handoff in scratch/"), and a cut at the start alone lost
+    them (the wide-resume task, 3,000 characters, kept its first change only). Says where the whole text is."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= size:
+        return text
+    tail = size * 2 // 5
+    return (f"{text[:size - tail]} … [{len(text) - size} characters left out"
+            f"{f'; the whole task is in {where}' if where else ''}] … {text[-tail:]}")
+
+
+def handoff(repo: Path) -> Path | None:
+    """The newest handoff note under a week old: a dated note in the handoff folder (GHM_HANDOFF_DIR, else the
+    first of HANDOFFS that has one), else any *handoff*.md a session left in scratch/, where tasks often ask for
+    it. Before 2026-11-30 a note in scratch/ was never named, so a resumed session had to find it by itself."""
+    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
+    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
+    if not notes and (repo / "scratch").is_dir():
+        notes = sorted((n for n in (repo / "scratch").rglob("*.md") if "handoff" in n.name.lower()),
+                       key=lambda n: n.stat().st_mtime)
+    return notes[-1] if notes and time.time() - notes[-1].stat().st_mtime < WEEK else None
+
+
+def open_questions(path: str | None, window: int = 40, keep: int = 3) -> list[str]:
+    """Lines of the assistant's last turns ending in "?" with no user turn after them (from handoff.ask)."""
+    turns = []
+    try:
+        lines = Path(path).read_text(encoding="utf-8", errors="replace").splitlines() if path else []
+    except OSError:
+        lines = []
+    for line in lines:
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        message = event.get("message") if isinstance(event, dict) and isinstance(event.get("message"), dict) else {}
+        content = message.get("content")
+        if isinstance(content, list):
+            content = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+        role = message.get("role") or event.get("type") if isinstance(event, dict) else None
+        if role in ("user", "assistant") and isinstance(content, str) and content.strip() and not event.get("isCompactSummary"):
+            turns.append((role, content))
+    found = []
+    for i, (role, text) in enumerate(turns[-window:]):
+        if role == "assistant" and not any(r == "user" for r, _ in turns[-window:][i + 1:]):
+            found += [x.strip() for x in text.splitlines() if x.strip().endswith("?")]
+    return found[-keep:]
+
+
+DATED = re.compile(r"@(\d{4})-(\d{2})-(\d{2})")
+
+
+def expire(text: str, days: int, today: date) -> str:
+    """Lines carrying @YYYY-MM-DD more than `days` before today move below a line `expired:` at the end; undated lines never
+    move and a second run moves nothing twice (from packet.expiry). `python state_packet.py expire FILE --days N`."""
+    def age(line: str):
+        found = DATED.search(line)
+        try:
+            return (today - date(*map(int, found.groups()))).days if found else None
+        except ValueError:
+            return None
+    rows = text.splitlines()
+    cut = rows.index("expired:") if "expired:" in rows else len(rows)
+    live, old = rows[:cut], rows[cut + 1:]
+    moved = [x for x in live if (age(x) or -1) > days]
+    tail = old + moved
+    return "\n".join([x for x in live if x not in moved] + (["expired:"] + tail if tail else [])) + "\n"
+
+
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
-    saved = saved_at(repo)
     now = state(repo)
     root = repo.resolve()
     rel = lambda p: Path(p).resolve().relative_to(root).as_posix() if Path(p).resolve().is_relative_to(root) else p  # noqa: E731
     lines = [f"# State packet (by code, {time.strftime('%Y-%m-%d %H:%M')}; not a summary, nothing in it is a model's claim)",
-             f"task, as last typed: {short(asked, 1200) or '(none found)'}",  # 500 lost the task's later half (ticket 21-e1)
+             # 500 lost the task's later half (ticket 21-e1); 1200 from the start alone lost its end (2026-11-30)
+             f"task, as last typed: {ends(asked, 1200, transcript_path) or '(none found)'}",
              f"last said: {short(said, 400) or '(none)'}",
              f"edited this session: {', '.join(rel(p) for p in edited[-15:]) or 'nothing'}",
              *[f"git: {line}" for line in now["at"]], *now["open"], *[f"diff: {line}" for line in now["diff"]]]
+    questions = open_questions(transcript_path)
+    if questions:
+        lines.append("open questions: " + " | ".join(short(q, 60) for q in questions))
     test = repo / "scratch" / "out" / "last-test.txt"
     if test and test.is_file():
         lines.append("last test run: " + short(test.read_text(encoding="utf-8", errors="replace"), 300))
@@ -168,10 +258,9 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
-    places = [repo / os.environ["GHM_HANDOFF_DIR"]] if os.environ.get("GHM_HANDOFF_DIR") else [repo / known for known in HANDOFFS]
-    notes = next((found for found in (sorted(n for n in place.glob("*.md") if n.name[:1].isdigit()) for place in places if place.is_dir()) if found), [])
-    if notes and time.time() - notes[-1].stat().st_mtime < WEEK:      # second line, so the cap never cuts it
-        lines.insert(1, f"newest handoff ({int((time.time() - notes[-1].stat().st_mtime) // 3600)} h old): {notes[-1].as_posix()} ; read it first.")
+    note = handoff(repo)
+    if note:      # second line, so the cap never cuts it
+        lines.insert(1, f"newest handoff ({int((time.time() - note.stat().st_mtime) // 3600)} h old): {note.as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
@@ -189,7 +278,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
     if told.get("hook_event_name") != "SessionStart" or not saved.is_file():
         return None
     source = told.get("source")
-    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--short") for one in repos(repo))
+    fresh = time.time() - saved.stat().st_mtime < FRESH and any(git(one, "status", "--porcelain") for one in repos(repo))
     if source in ("clear", "compact") or (source == "startup" and fresh):
         return {"hookSpecificOutput": {"hookEventName": "SessionStart",
                                        "additionalContext": saved.read_text(encoding="utf-8", errors="replace")}}
@@ -200,29 +289,45 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    run = lambda *a: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                      "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=repo, capture_output=True)  # noqa: E731  (2026-12-04: nothing from the machine's git config)
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py"); run("commit", "-q", "-m", "start")
     (repo / "a.py").write_text("x = 2\n", encoding="utf-8")
     log = repo.parent / (repo.name + ".jsonl")
+    outside = Path(tempfile.gettempdir()) / "zz-packet-outside.py"       # not in the repo: kept as given
     events = [{"type": "user", "message": {"content": "Add rsi to bars.py and make the tests pass"}},
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
                                                             "input": {"file_path": str(repo / "a.py")}}]}},
               {"type": "user", "message": {"content": [{"type": "tool_result", "content": "ok"}]}},
-              {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}}]
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}},
+              {"type": "assistant", "message": {"content": [{"type": "text", "text": "  "}]}},      # a blank text never replaces what was said
+              {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
+                                                            "input": {"command": f"echo hi > '{repo / 'shellwrote.py'}'"}}]}},
+              {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
+                                                            "input": {"file_path": str(outside)}}]}},
+              {"type": "system", "message": {"content": [{"type": "tool_use", "name": "Edit",      # only an assistant's tool calls count
+                                                         "input": {"file_path": str(repo / "ghost.py")}}]}}]
     log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
     reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)})
     saved = saved_at(repo)
     text = saved.read_text(encoding="utf-8") if saved and saved.is_file() else ""
-    for want in ("Add rsi to bars.py", "streak next", "a.py", "M a.py", "1 file changed"):
+    for want in ("Add rsi to bars.py", "streak next", "a.py", "M a.py", "1 file changed", "Go on from here",
+                 f"edited this session: a.py, shellwrote.py, {outside}"):
         bad += [f"the packet lacks {want!r}"] * (want not in text)
+    bad += ["a non-assistant row's tool call was counted as an edit"] * ("ghost.py" in text)
+    bad += ["the parts no longer add up to 1,470 bytes"] * (sum(PARTS.values()) != 1470)
+    cut = ends("a" * 500 + "b" * 500, 100)
+    bad += ["ends() did not keep 2/5 of its size from the end"] * (not cut.endswith(" … " + "b" * 40) or "a" * 60 not in cut)
     bad += ["the packet is in the tree"] * (any(p.name == "ghm-packet.md" for p in repo.iterdir()))
     bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
     given = lambda source: reply({"hook_event_name": "SessionStart", "cwd": str(repo), "source": source})  # noqa: E731
     bad += ["a /clear did not get the packet"] * (not given("clear"))
     bad += ["a fresh start with work in flight did not get it"] * (not given("startup"))
     bad += ["a resume was given it (its context is whole)"] * (given("resume") is not None)
+    bad += ["an event that is not SessionStart or Stop got the packet"] * (
+        reply({"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "source": "clear"}) is not None)
     run("commit", "-q", "-am", "done")
     bad += ["a fresh start on a clean tree was given an old packet"] * (given("startup") is not None)
     bad += ["outside git it did something"] * (reply({"hook_event_name": "Stop", "cwd": tempfile.mkdtemp()}) is not None)
@@ -238,10 +343,36 @@ def selftest() -> int:
     summary = {"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"}}
     log.write_text("\n".join(json.dumps(e) for e in events + [summary]), encoding="utf-8")
     bad += ["after a compaction the task as typed was the summary"] * (not transcript(str(log))[0].startswith("Add rsi"))
+    events[0]["message"]["content"] = "Do change 1 first. " + "then more " * 300 + "Leave a handoff in scratch/ now."
+    log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+    reply({"hook_event_name": "Stop", "cwd": str(repo), "transcript_path": str(log)})
+    text = saved.read_text(encoding="utf-8")
+    bad += ["a long task lost its end in the packet"] * ("Leave a handoff in scratch/ now." not in text)
+    bad += ["a long task lost its start in the packet"] * ("Do change 1 first." not in text)
+    bad += ["a cut task did not say where the whole is"] * (str(log) not in text)
+    bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
+    told_dir = os.environ.pop("GHM_HANDOFF_DIR", None)
+    (repo / "scratch").mkdir(exist_ok=True)
+    (repo / "scratch" / "handoff.md").write_text("left: change 3\n", encoding="utf-8")
+    bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
+    if told_dir is not None:
+        os.environ["GHM_HANDOFF_DIR"] = told_dir
+    qlog = repo.parent / (repo.name + "-q.jsonl")
+    ask = lambda role, text: {"type": role, "message": {"role": role, "content": [{"type": "text", "text": text}]}}  # noqa: E731
+    qlog.write_text("\n".join(json.dumps(e) for e in [ask("user", "go"), ask("assistant", "Done.\nShip it?")]), encoding="utf-8")
+    bad += ["an unanswered question was not in the packet (from handoff.ask)"] * ("open questions: Ship it?" not in packet(repo, str(qlog)))
+    qlog.write_text("\n".join(json.dumps(e) for e in [ask("user", "go"), ask("assistant", "Which branch?"), ask("user", "main"),
+                                                    ask("assistant", "Done.")]), encoding="utf-8")
+    bad += ["an answered question was listed as open"] * ("open questions" in packet(repo, str(qlog)))
+    aged = "- keep @2026-12-03 a\n- old @2026-10-01 b\n- undated\n"
+    gone = expire(aged, 10, date(2026, 12, 4))
+    bad += ["expire: an old dated line stayed live (from packet.expiry)"] * ("old @2026-10-01" in gone.split("expired:")[0])
+    bad += ["expire: a fresh or undated line moved"] * ("keep @2026-12-03" not in gone.split("expired:")[0] or "undated" not in gone.split("expired:")[0])
+    bad += ["expire: a second run moved a line again"] * (expire(gone, 10, date(2026, 12, 4)) != gone)
     for item in bad:
         print("  " + item)
     top = Path(tempfile.mkdtemp())                        # a folder of repos (a multi-repo session's folder)
-    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(top)], capture_output=True)
     shutil.move(str(repo), str(top / "one"))
     many = packet(top)
     bad += [f"a folder of repos did not name the repo inside: {many!r}"] * (
@@ -255,11 +386,17 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["expire"] and len(sys.argv) >= 5 and sys.argv[3] == "--days":
+        target = Path(sys.argv[2])
+        target.write_text(expire(target.read_text(encoding="utf-8"), int(sys.argv[4]), date.today()), encoding="utf-8")
+        sys.exit(0)
     if sys.argv[1:2] == ["now"]:
         print(packet(Path(sys.argv[2] if len(sys.argv) > 2 else ".")))
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"), as_brief=os.environ.get("GHM_PACKET") == "brief")
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event, as_brief=os.environ.get("GHM_PACKET") == "brief")
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))
