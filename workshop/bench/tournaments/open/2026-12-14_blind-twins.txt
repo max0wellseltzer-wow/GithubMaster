@@ -7,3 +7,13 @@ resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tourna
 status only: add --status. Runs resume from exams.txt.
 series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 8 --since 2026-12-14T00:00 --arm frugal --arm frugal-twin --arm bare
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-19T07:00Z
+recall-exam.toml (haiku, 8 runs an arm, since 2026-12-14T00:00):
+  frugal: 8/8 runs; checks -; cost $0.02, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01
+  frugal-twin: 8/8 runs; checks -; cost $0.02, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.02
+  bare: 8/8 runs; checks -; cost $0.02, $0.02, $0.02, $0.02, $0.02, $0.02, $0.02, $0.02
+  NO VERDICT YET: under 8 counted runs for frugal, frugal-twin, bare (rule 2)
+DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/
+<!-- /status -->
