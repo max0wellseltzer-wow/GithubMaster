@@ -1,5 +1,5 @@
 type: experiment
-status: closed 2026-12-05
+status: open
 blocked-by: none
 
 ## Question
@@ -20,3 +20,12 @@ refusal already stops the call.
 ## Resolution
 
 Dropped with 03, Max 2026-12-05. The recording half (benchGHM denied()) is built and selftested; no bench run counted it.
+
+## Reopened 2026-12-19 (Max: "Do what you would")
+
+Reopened as a count only. Its reason for closing ("dropped with 03") lapsed: 03 itself was reopened, measured and
+decided on 2026-12-06. No new runs and no new code: the recording half above runs on every bench run, so rows from
+runs made for other reasons fill `denied_again`. As of today no stored row carries `denied` or `denied_again`
+(searched `workshop/`). A gate is designed only if `denied_again` is often above 0; otherwise this closes as
+NO_STRAND with the count. Hint, not a measurement: one cloud session (2026-12-19) saw the same `git add` refused
+several times in auto mode.
