@@ -23,6 +23,10 @@ import sys
 import time
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: a neighbour once installed
+import hookkit as kit  # noqa: E402
+
 RUNS = 5
 CAP_SECONDS = 20
 
@@ -53,13 +57,11 @@ def time_one(command: str, repo: Path, event: str) -> tuple:
 
 def report(repo: Path) -> list:
     """One printed line per hook command, or [] when there are none."""
-    path = repo / ".claude" / "settings.json"
-    try:
-        settings = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return []
     lines = []
-    for event, command in settings_hooks(settings):
+    # every hook that runs, each timed alone: a switchboard or startpack line was timed as one hook (2026-12-18).
+    # settings.local.json is left out, as before: a preset's local copy of a hook would be timed twice
+    for event, command in [(row["event"], row["command"]) for row in kit.hooks_in_force(repo)
+                           if not row["runner"] and row["source"] != "settings.local.json"]:
         runs = [time_one(command, repo, event) for _ in range(RUNS)]
         if runs[0][0] < 0:
             lines.append(f"{event}: TIMEOUT after {CAP_SECONDS} s  {command}")

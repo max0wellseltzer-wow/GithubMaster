@@ -24,6 +24,10 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
+    ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
+    ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
+    ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
@@ -594,14 +598,15 @@ def read_json(path: Path) -> dict:
 
 
 def unwire(settings: dict, written: dict) -> tuple[dict, int]:
-    """settings less what the rehearsal wrote: its hook groups (one script is one hook: settings_merge.script), its
-    permission rules, its env values and plugin switches where they still hold the value it wrote."""
+    """settings less what the rehearsal wrote: its hook groups (one hook spelled two ways is one hook, and a script of
+    the same name in a folder of a person's own is another: settings_merge.respells), its permission rules, its env
+    values and plugin switches where they still hold the value it wrote."""
     sys.path.insert(0, str(home() / "loadout"))
-    from settings_merge import script
+    from settings_merge import respells
     taken = 0
-    theirs = {script(group) for groups in written.get("hooks", {}).values() for group in groups}
+    theirs = [group for groups in written.get("hooks", {}).values() for group in groups]
     for event, groups in list(settings.get("hooks", {}).items()):
-        kept = [group for group in groups if script(group) not in theirs]
+        kept = [group for group in groups if not any(respells(group, one) for one in theirs)]
         taken += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
@@ -1261,7 +1266,8 @@ def main(argv: list | None = None) -> int:
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
-               "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py",
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
@@ -1279,7 +1285,7 @@ def main(argv: list | None = None) -> int:
         if measured:
             print(measured)
         return code
-    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
+    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
                   "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", [])}
     if word in clone_only:
         program = home() / clone_only[word][0]
@@ -1568,6 +1574,13 @@ def selftest() -> int:
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)
+    # unwire takes out the hook a rehearsal wrote, however it is spelled now, and never a person's script of the same
+    # name in a folder of their own (read by the name alone, that one went too: the lace's attack round 16)
+    group = lambda line: {"hooks": [{"type": "command", "command": line}]}                       # noqa: E731
+    wrote_line, theirs = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "python tools/a.py"
+    left, taken = unwire({"hooks": {"Stop": [group(theirs), group("python -B .claude/hooks/a.py"), group(wrote_line)]}}, {"hooks": {"Stop": [group(wrote_line)]}})
+    if taken != 2 or left.get("hooks") != {"Stop": [group(theirs)]}:
+        problems.append(f"unwire took {taken} hook groups and left {left.get('hooks')}: a person's tools/a.py is not the rehearsal's a.py")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))
