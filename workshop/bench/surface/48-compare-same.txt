@@ -1,0 +1,5 @@
+# command: ghm compare {ws} {ws}
+compare  A {ws}
+         B {ws}
+SAME: a session is handed the same in both
+[exit 0]
