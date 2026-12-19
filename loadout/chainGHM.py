@@ -684,7 +684,8 @@ def main(argv: list | None = None, data: Path | None = None) -> int:
             width = max(map(len, PLAIN)) + 2
             for plain, name in PLAIN.items():
                 told = " ".join((ast.get_docstring(ast.parse((LOADOUT / f"{name}GHM.py").read_text(encoding="utf-8"))) or "").split())
-                print(f"{plain:<{width}}{name:<20}{re.split(r"(?<=[.?:]) ", told.split('GithubMaster). ', 1)[-1])[0].rstrip(".:")}")
+                first = re.split(r"(?<=[.?:]) ", told.split('GithubMaster). ', 1)[-1])[0].rstrip(".:")
+                print(f"{plain:<{width}}{name:<20}{first}")
             return 0
         if not given.folder.strip():
             raise SystemExit("REFUSED: no workspace was named. Choose one, or track a folder first.")
