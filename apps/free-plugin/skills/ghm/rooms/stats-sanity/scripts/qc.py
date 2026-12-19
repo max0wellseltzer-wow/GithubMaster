@@ -73,4 +73,9 @@ def main(a):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
+    try:
+        sys.exit(main(sys.argv))
+    except OSError as e:
+        sys.exit(f"qc: {e.strerror}: {e.filename}\nusage: python3 -I qc.py FILE.csv [--key COL] [--qty COL --price COL --total COL]")

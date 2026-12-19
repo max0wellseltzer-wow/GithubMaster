@@ -122,6 +122,10 @@ def selftest() -> int:
             run = subprocess.run([sys.executable, "-B", str(HERE / n.split("/", 1)[1]), "--selftest"],
                                  capture_output=True, text=True, timeout=60)
             bad += [f"{n}: --selftest failed: {(run.stdout + run.stderr).strip()[-200:]}"] * (run.returncode != 0)
+        if n.endswith(".py") and "/scripts/" in n:  # a user or Claude asking for help never sees a traceback
+            run = subprocess.run([sys.executable, "-I", "-B", str(HERE / n.split("/", 1)[1]), "--help"],
+                                 capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+            bad += [f"{n}: --help crashes"] * ("Traceback" in run.stdout + run.stderr)
     bad += ["build is not repeatable"] * (build(found) != build(files()))
     print("\n".join(bad) or f"PACK OK ({len(skills)} skills, {len(rooms)} rooms, {chars} description characters, all routed from ghm)")
     return 1 if bad else 0
