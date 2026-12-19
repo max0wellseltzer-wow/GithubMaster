@@ -84,6 +84,31 @@ Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a
    "final". Close a replaced PR only on COVERED: on 2026-12-04, #146 was said to be covered and was 250 lines short.
    `--selftest` proves the gate, replay and coverage on a scratch repo.
 
+## When the coordinator is a cloud session (2026-12-18)
+
+A cloud session has no `send_message`, and `list_sessions` shows only sessions it started. That day: 23 open PRs,
+3 merged themselves against the order, 8 sessions sat on permission cards. What still works:
+
+- **Find the sessions.** The id is in the PR body or in a commit trailer (`Claude-Session:`):
+  `gh api repos/OWNER/REPO/pulls/N/commits --jq '.[].commit.message'`. `get_session <id>` reads any of Max's
+  sessions: its status, "Waiting on permission", and `checkout_commits` (a first commit that is not the PR head is
+  unpushed work). Uncommitted edits are not visible.
+- **Reach them.** A comment on the session's PR; it is read only if that session watches its PR. Keep one board
+  issue (order, rules, the failure every PR shares, who finishes which PR) and rewrite it each check-in.
+- **Cards.** A permission card cannot be cleared from here. Give Max the session titles, most blocking first, and
+  the commands to deny: a self-merge, a force-push, a rebase, a push to the base.
+- **Split the work.** Max drives the sessions that are live; the coordinator finishes the PRs whose session is
+  idle or archived (one helper per PR, each in its own worktree, merging the base in) and does every merge.
+- **A stacked PR is not spare.** `--spent` says "#448 INSIDE #464"; when #464's base is #448's branch, #448 is the
+  PR that reaches master. The row now says so. Read every PR's base before giving out slots.
+- **The base is red.** A check that is red on the base is red on every PR. Read the base's check runs first, name
+  the failure on the board so no session fixes it twice, and merge its fix before anything else. A fix may already
+  sit on a branch whose PR was closed (#455 that day).
+- **Branches with no PR.** They can hold work nobody merged (85 that day, 32 with real work). List them:
+  branches not in the open PRs whose merge into the base changes the tree.
+- **Subscribing costs.** Each `subscribe_pr_activity` returns its rules again (about 1,500 tokens): subscribe to
+  the PRs the coordinator finishes, not to all.
+
 ## When it goes wrong anyway
 
 - **A merge vanished** (the base was force-pushed): compare every branch tip before and after by commit subject

@@ -36,3 +36,8 @@ Max says yes.
 
 ## Decisions so far
 
+- [01-law-record](01-law-record.md): Record = name, form, x/y, stratum, train a/b, b_test, resid_sd, x_range, n, skill, kill, usage_sha, date, retired: workshop/bench/lawGHM.py, laws.txt
+- [02-seed-laws](02-seed-laws.md): 15 seed laws on a held-out half, strata by arm/sheet/model; sonnet cost law skill +0.38 breaks within arms: workshop/bench/laws.txt
+- [03-standing-bets](03-standing-bets.md): lawGHM bet writes the cost law's bet in forecastGHM format, no bench run so no score yet: workshop/bench/lawGHM.py
+- [04-session-ask](04-session-ask.md): lawGHM ask: under 100 tokens with 68% range, cost~turns[haiku] 20 turns $0.023: workshop/bench/lawGHM.py
+- [05-price-sheet](05-price-sheet.md): lawGHM price: dollars a month with range plus arms paying back vs bare; install-hours row missing: workshop/bench/lawGHM.py
