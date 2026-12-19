@@ -94,7 +94,9 @@ def install(folder: Path, py: str, home: Path, do_build: bool = False, build=bui
     left = " (the tracked .mcp.json is left as it is)" if tracked(folder, ".mcp.json") else ""
     said.append(f"local      {', '.join(servers)} in {conf}{left}")
     end = time.monotonic() + BUILD_SECONDS
-    return said + [f"graph      {repo.name}: {build(repo, seconds=end - time.monotonic())}" for repo in repos if do_build]
+    return said + [f"graph      {repo.name}: {build(repo, seconds=min(BUILD_SECONDS, end - time.monotonic()))}" for repo in repos if do_build]
+    # min: (now + 120) - now is not always 120 in floats. Where the clock had not moved yet (Windows moves it every 16 ms) the
+    # first build was given 120.00000000000006 s, and this file's own selftest failed on that in CI (2026-12-05).
 
 
 def selftest() -> int:

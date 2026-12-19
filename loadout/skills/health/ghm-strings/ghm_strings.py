@@ -45,15 +45,17 @@ def unbenched(pieces_md: Path) -> int:
 
 
 def events(settings: Path) -> list[str]:
-    """Hook commands per event, from hookkit.hooks_in_force: the settings, the switchboard's slots that are not off
-    and the start list. The lines that only run those two are not counted: counting settings.json alone gave one
-    hook an event where a switchboard ran a dozen (2026-12-18)."""
-    sys.path.insert(0, str(GM / "loadout" / "kits"))
-    import hookkit
-    counts: dict = {}
-    for row in hookkit.hooks_in_force(settings.parent.parent):
-        counts[row["event"]] = counts.get(row["event"], 0) + (not row["runner"])
-    return [f"{n} {ev}" for ev, n in sorted(counts.items(), key=lambda kv: -kv[1]) if n]
+    hooks = json.loads(settings.read_text(encoding="utf-8")).get("hooks", {})
+    counts = {ev: sum(len(g.get("hooks", [])) for g in groups) for ev, groups in hooks.items()}
+    kits = next((p / "kits" for p in Path(__file__).resolve().parents if p.name == "loadout"), None)
+    if kits and settings.name == "settings.json" and settings.resolve().parent.name == ".claude":
+        # hooks that run, not lines in the file: slots and startpack.txt lines counted, the line that runs them not
+        sys.path[:0] = [p for p in [str(kits)] if p not in sys.path]
+        import hookkit
+        rows = [r for r in hookkit.hooks_in_force(settings.resolve().parent.parent)
+                if not r["runner"] and r["source"] != "settings.local.json"]
+        counts = {ev: sum(r["event"] == ev for r in rows) for ev in dict.fromkeys(r["event"] for r in rows)}
+    return [f"{n} {ev}" for ev, n in sorted(counts.items(), key=lambda kv: -kv[1])]
 
 
 def decknever(days: str) -> list[str]:

@@ -69,6 +69,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
@@ -99,7 +100,7 @@ def _dies_with_bench() -> None:
 # fires when the thread that started the child ends, not the process, and preexec_fn is unsafe with threads.
 CHILD = {"preexec_fn": _dies_with_bench} if sys.platform.startswith("linux") else {}
 
-EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
+EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited: exams.d/ (rowsGHM)
 # 2026-12-04: a commit in a throwaway repo must not ask the machine's signer or line-ending choices (a missing signer
 # crashed the exam copy); hooks are shut out by --no-verify on the commit, templates by `init --template=`.
 NOMACHINE = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
@@ -110,7 +111,8 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
 PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
-USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
+SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
+USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
            ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
@@ -441,12 +443,21 @@ def check(start: str, repo: Path) -> bool:
     return done.returncode == 0
 
 
+FOLDED_INTO = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check the other one now runs (228985ab, task 9)
+
+
 def carried(repo: Path, lost: set) -> set:
-    """The lost entries, less start hooks briefs.base folded into .claude/briefs.json: moved there, run from there."""
+    """The lost entries, less start hooks folded on purpose: into .claude/briefs.json by briefs.base (moved there, run
+    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed)."""
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
-    return {e for e in lost if not (e.startswith("hook:SessionStart:") and kept and all(
-        json.dumps(h.get("command", "")) in kept for h in json.loads(e.split(":", 2)[2]).get("hooks", [])))}
+    now = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
+
+    def moved(e: str) -> bool:
+        commands = [h.get("command", "") for h in json.loads(e.split(":", 2)[2]).get("hooks", [])]
+        return (kept and all(json.dumps(c) in kept for c in commands)) or all(
+            any(old in c and new in now for old, new in FOLDED_INTO.items()) for c in commands)
+    return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -896,7 +907,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
                                    ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
-                                   ("speedGHM", "bench speed (speedGHM)"))),
+                                   ("speedGHM", "bench speed (speedGHM)"), ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
                                    ("constitution_selftest", "checkup constitution"))),
@@ -926,7 +937,8 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
-              ("bench --selftests --changed reaches the right selftests", touched_selftest)]
+              ("bench --selftests --changed reaches the right selftests", touched_selftest),
+              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
@@ -1419,7 +1431,7 @@ def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> st
     The newest row with a reading decides, whichever process wrote it: rows are shared by every bench run at once."""
     usage = usage or USAGE
     newest = None
-    for line in usage.read_text(encoding="utf-8").splitlines()[-400:] if usage.is_file() else []:
+    for line in rowsGHM.lines(usage)[-400:]:
         try:
             row = json.loads(line)
         except ValueError:
@@ -1512,7 +1524,7 @@ def checks_selftest() -> bool:
         USAGE = Path(tmp) / "usage.txt"
         try:
             exam(repo, sheet, "none", record, ask=work, quiet=True, arm="bare")
-            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+            rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
     return (said == (7, 9) and grade_checks("CHECKS 3/9\nnoise\n") is None and grade_checks("CHECKS 10/9") is None
@@ -1853,7 +1865,7 @@ def setup_selftest() -> bool:
             bad = exam(repo, {"_dir": str(side), "q": [{"id": "f", "build": True, "ask": "x", "key": key,
                                                          "setup": "python -c \"raise SystemExit(3)\""}]},
                        "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")
-            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+            rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
     return good == 0 and bad == 2 and asked == [True] and [r.get("verdict") for r in rows] == ["RIGHT"]
@@ -2107,8 +2119,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **grade, **phase.get("usage", {})}
                 if "key_fail" in row:        # what the rest of the row leaves of 1900: Read cuts a line at 2000
                     row["key_fail"] = key_fail(failed, 1900 - len(json.dumps({**row, "key_fail": {}})))
-                with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
-                    rows_file.write(json.dumps(row) + "\n")
+                rowsGHM.append(USAGE, json.dumps(row))
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
     proven = len(verdicts) - verdicts.count("NO KEY")
@@ -2124,7 +2135,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                    and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
         if waiting and record is not None:
             print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
-    if record is not None:
+    if record is not None and rowsGHM.folder(record).is_dir():
+        rowsGHM.append(record, line)
+    elif record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
         record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
@@ -2726,6 +2739,9 @@ def case_verdict(wins: int, losses: int, ties: int = 0, alpha: float = ALPHA) ->
 
 def case_verdict_selftest() -> bool:
     return (case_verdict(5, 0).startswith("TOO FEW") and case_verdict(2, 0, 3).startswith("TOO FEW")
+            and case_verdict(0, 0, 0).startswith("TOO FEW")      # 0 cases: never TIE, WIN or LOSS
+            and not case_verdict(3, 3).startswith("TOO FEW")     # exactly MIN_CASES (6): a verdict
+            and case_verdict(5, 1).startswith("TIE") and case_verdict(0, 0, 5).startswith("TOO FEW")
             and case_verdict(6, 0) == "WIN" and case_verdict(0, 6) == "LOSS" and case_verdict(6, 0, 1) == "WIN"
             and case_verdict(3, 3).startswith("TIE") and case_verdict(0, 0, 6).startswith("TIE"))
 
@@ -2887,6 +2903,40 @@ def skill_evals(targets: list[str], model: str, workers: int = 6) -> tuple[list[
     return rows, eval_verdicts(rows)
 
 
+def skill_report(rows: list[dict]) -> list[str]:
+    """What every skill-eval run so far says, per skill (its newest run of each case and arm): the lift (mean pass rate
+    with the skill minus without), how often the Skill tool was called, and two lists to act on. NEVER CALLED: the
+    skill was installed and no with-run called it, so its description does not match the asks it is for (fix the
+    description, not the body). WORSE THAN NONE: with the skill the runs passed less. Lifts are one run an arm on a
+    few cases each: they rank where to look, not verdicts (case_verdict gives those)."""
+    newest: dict = {}
+    for row in rows:
+        newest[(row["skill"], row["case"], row["arm"])] = row
+    by: dict = {}
+    for (skill, _, arm), row in newest.items():
+        if row.get("rate") is not None:
+            got = by.setdefault(skill, {"with": [], "without": [], "called": 0})
+            got[arm].append(row["rate"])
+            got["called"] += arm == "with" and bool(row.get("skill_called"))
+    ranked = sorted(((sum(v["with"]) / len(v["with"]) - sum(v["without"]) / len(v["without"]), k, len(v["with"]), v["called"])
+                     for k, v in by.items() if v["with"] and v["without"]), key=lambda x: (-x[0], x[1]))
+    lines = [f"{len(ranked)} skills, {len(newest)} newest runs. Lift = pass rate with the skill minus without (one run an arm).",
+             "| lift | skill | cases | Skill called |", "|---|---|---|---|"]
+    lines += [f"| {lift:+.2f} | {skill} | {n} | {called} of {n} |" for lift, skill, n, called in ranked]
+    never = [skill for _, skill, _, called in ranked if called == 0]
+    worse = [f"{skill} ({lift:+.2f})" for lift, skill, _, _ in ranked if lift < 0]
+    return lines + ["", "NEVER CALLED (fix the description): " + (", ".join(never) or "none"),
+                    "WORSE THAN NONE (read its with-runs): " + (", ".join(worse) or "none")]
+
+
+def skill_report_selftest() -> bool:
+    row = lambda skill, case, arm, rate, called=True: {"skill": skill, "case": case, "arm": arm, "rate": rate, "skill_called": called}
+    lines = skill_report([row("a", "c", "with", 0.0), row("a", "c", "with", 1.0), row("a", "c", "without", 0.5),
+                          row("b", "c", "with", 0.2, False), row("b", "c", "without", 0.5)])
+    return (lines[3] == "| +0.50 | a | 1 | 1 of 1 |" and lines[4] == "| -0.30 | b | 1 | 0 of 1 |"
+            and lines[-2].endswith(": b") and lines[-1].endswith(": b (-0.30)"))
+
+
 def skill_evals_selftest() -> bool:
     head, body = front("---\nmax_turns: 5\nallowed_tools: [Read, Skill]\n---\n\nDo it.\n")
     facts = stream_facts("\n".join(json.dumps(e) for e in (
@@ -2988,7 +3038,7 @@ def paired(one: str, other: str, rows: list[dict] | None = None, model: str = ""
     if one == other:
         return [f"{one} against itself is no comparison"]
     if rows is None:
-        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+        rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     groups: dict = {}
     for row in rows:
         if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
@@ -3070,7 +3120,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together,
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
-        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+        rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     rows = [r for r in rows if r.get("stop") != "api_error"]      # a crashed API call is no run (rent_crash_selftest)
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
@@ -3178,7 +3228,7 @@ def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
     plus 1 (a simulation of this bench's noise needed one more run than the formula at small n). Reads only."""
     import math
     from collections import defaultdict
-    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
+    rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE)
                                           if line.strip().startswith("{")]
     runs, open_run = defaultdict(list), {}
     for row in rows:
@@ -3337,8 +3387,7 @@ def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
     cost a run over bare's in the same cells. Score = quality + 0.1 x (1 - cost). An arm whose quality is below 0 is
     listed after the ranked ones as "trades quality" (Max: never trade quality); one at -0.01 or above is a tie.
     The table loadout/presets/experiments/drafts/FAVOURITES.md was read from this. Reads only."""
-    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
-                                          if line.strip()] if USAGE.is_file() else []
+    rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     cell: dict = {}
     for r in rows:
         arm, verdict = r.get("arm"), r.get("verdict")
@@ -3488,9 +3537,8 @@ def startload(repo: Path, model: str, record: Path | None = USAGE, run=None) -> 
         lines.append(f"{part:28} {got['start_tokens']:>7,} tokens  ({got['start_tokens'] - full:+,})  "
                      f"{got['skills']} skills, {got['mcp_servers']} MCP, {got['tools']} tools, {got['plugins']} plugins")
         if record is not None:
-            with record.open("a", encoding="utf-8", newline="\n") as rows_file:
-                rows_file.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "model": model,
-                                            "q": "startload", "part": part, **got}) + "\n")
+            rowsGHM.append(record, json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(),
+                                               "model": model, "q": "startload", "part": part, **got}))
     return lines
 
 
@@ -4167,6 +4215,44 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def last_proof(name: str, order: list, verdict: str, page: str | None = None, on_path=shutil.which) -> str:
+    """The stack's ✓ row already in STACKS.md, when this run could not prove it for want of a program and not of a
+    piece: `needs-deck` on a machine without Deck says nothing about the stack. '' when the row is to be written new:
+    any other verdict, a needed piece, a program that is here, the pieces changed since, or no ✓ row to keep.
+    2026-12-18: a cloud run without Deck wrote ✗ over the stack deck row proven on Max's PC, and the checkup failed."""
+    need = verdict[6:] if verdict.startswith("needs-") else ""
+    if not need or need in {short(piece) for piece in pieces()} or on_path(need):
+        return ""
+    page = (OUT.read_text(encoding="utf-8") if OUT.is_file() else "") if page is None else page
+    start = f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ |"
+    return next((line for line in page.splitlines() if line.startswith(start)), "")
+
+
+def held_selftest() -> bool:
+    """last_proof keeps a ✓ row only for a missing program; carried counts graph_fresh's start hook as folded only
+    once graph_map's is wired."""
+    order = ["kits/limit/budget/budget.deck", "kits/remember/shutdown/shutdown.stub"]
+    good = "| **stack deck** | budget.deck + shutdown.stub | ✓ | 5 |"
+    none = lambda name: None  # noqa: E731
+    kept = last_proof("stack deck", order, "needs-deck", good, none) == good
+    here = last_proof("stack deck", order, "needs-deck", good, lambda name: "/bin/deck") == ""
+    piece = last_proof("stack deck", order, "needs-" + short(pieces()[0]), good, none) == ""
+    other = last_proof("stack deck", order, "drops", good, none) == "" and last_proof("stack deck", order, "ok", good, none) == ""
+    changed = last_proof("stack deck", order[:1], "needs-deck", good, none) == ""
+    failed = last_proof("stack deck", order, "needs-deck", good.replace("✓", "✗ error"), none) == ""
+    group = lambda script: "hook:SessionStart:" + json.dumps({"hooks": [{"type": "command", "command": f"python {script}"}]}, sort_keys=True)  # noqa: E731
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        (repo / ".claude").mkdir()
+        wire = lambda script: (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [  # noqa: E731
+            {"hooks": [{"type": "command", "command": f"python {script}"}]}]}}), encoding="utf-8")
+        wire("graph_map.py")
+        folded = carried(repo, {group("graph_fresh.py")}) == set() and carried(repo, {group("memory.py")}) != set()
+        wire("other.py")
+        dropped = carried(repo, {group("graph_fresh.py")}) != set()
+    return all((kept, here, piece, other, changed, failed, folded, dropped))
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4180,6 +4266,10 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        held = last_proof(name, order, verdict)
+        if held:
+            lines.append(held)
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue
@@ -4458,6 +4548,8 @@ def build_parser() -> argparse.ArgumentParser:
                     "loadout/skills themes, ideas or variants, once with the skill installed and once without (the Skill "
                     "tool on in both), graded by a haiku judge; verdict per skill and pooled (TOO FEW under 6 cases). Costs tokens")
     ap.add_argument("--workers", type=int, default=6, help="with --skill-evals: runs at once")
+    ap.add_argument("--skill-evals-report", action="store_true", help="every skill ranked by its lift over no skill, from "
+                    "skillevals.txt (each case's newest runs), and the skills NEVER CALLED or WORSE THAN NONE. Reads only")
     return ap
 
 
@@ -4608,10 +4700,17 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = build_parser()
     a = ap.parse_args()
+    if a.skill_evals_report:
+        rows = [json.loads(line) for line in SKILLEVALS.read_text(encoding="utf-8").splitlines() if line.strip()] \
+            if SKILLEVALS.is_file() else []
+        print("\n".join(skill_report(rows)))
+        return 0
     if a.skill_evals:
         rows, lines = skill_evals(a.skill_evals, a.model, a.workers)
-        kept = Path(tempfile.gettempdir()) / f"skill-evals-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
-        kept.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        kept = SKILLEVALS
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S")
+        with kept.open("a", encoding="utf-8") as record:
+            record.write("".join(json.dumps({"t": stamp, **row}) + "\n" for row in rows))
         cost = sum(row["cost"] + row["judge_cost"] for row in rows)
         print("\n".join(lines) + f"\n{len(rows)} runs, ${cost:.2f} (runs ${sum(r['cost'] for r in rows):.2f}, judge "
               f"${sum(r['judge_cost'] for r in rows):.2f}); Skill called in {sum(r['skill_called'] for r in rows if r['arm'] == 'with')} "

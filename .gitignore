@@ -12,7 +12,14 @@ scratch/
 
 # added by budget.fresh: the sessions already told, this clone's own
 .claude/fresh-start.said
+.claude/error-atlas.jsonl
 
+# generated maps: written by workshop/bench/benchGHM.py (--map: under a second; the checkup writes it first), never
+# committed. Committed, they conflicted at every merge of parallel branches (session cards 2026-11-27_zrRFsAQT,
+# 2026-11-27_remYmZy1). workshop/bench/STACKS.md stays committed: it is the bench's own run (--stacks, 7 min), and
+# the map's "needs first" column is read from it, so a clone without it would write a poorer map.
+workshop/maps/PIECES.md
+workshop/vaults/pieces/pieces.canvas
 # pictures GHM draws of itself (workshop/maps/HOMES.txt): rebuilt on demand, never committed
 workshop/maps/pictures/*.html
 workshop/maps/pictures/*.svg

@@ -60,8 +60,8 @@ ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cu
 # repo work those agents do not do.
 FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}, "apex-reader": {"cards"}, "apex-worker": {"cards"},
             "claude-code-guide": set(), "statusline-setup": set()}
-MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
-             "This worktree's code graph is being built")   # lines for the session that started, not a subagent
+MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
+             "This worktree's code graph is being built")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 
@@ -331,6 +331,20 @@ def selftest() -> int:
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
+        board = {"hooks": {"SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}, {"command": "python own.py"}]}]}}
+        (ROOT / ".claude/switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "python slot.py"}, {"event": "SessionStart", "command": "python off.py", "mode": "off"},
+            {"event": "Stop", "command": "python stop.py"}, {"event": "SessionStart", "command": "python cache_startpack.py --hook"}]}),
+            encoding="utf-8")
+        (ROOT / ".claude/startpack.txt").write_text("# a note\n@compact python keep.py\nfirst python doctor.py\n", encoding="utf-8")
+        (ROOT / ".claude/settings.json").write_text(json.dumps(board), encoding="utf-8")
+        got = [(row.get("matcher") or "", row["command"]) for row in start_commands(board)]
+        if got != [("", "python own.py"), ("", "python slot.py"), ("compact", "python keep.py"), ("", "python doctor.py")]:
+            problems.append(f"a switchboard's start was not its hooks one by one: {got}")
+        plain = {"hooks": {"SessionStart": [{"hooks": [{"command": "python own.py"}]}]}}
+        (ROOT / ".claude/settings.json").write_text(json.dumps(plain), encoding="utf-8")
+        if [(row.get("matcher") or "", row["command"]) for row in start_commands(plain)] != [("", "python own.py")]:
+            problems.append("settings that run no switchboard were given its slots")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SUBAGENT START " + ("FAILED" if problems else "OK"))

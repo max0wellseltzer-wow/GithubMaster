@@ -13,3 +13,16 @@ Verdict for every case: TIE by construction (1 run per arm).
 
 - no-rule-applies: the with arm was not loaded. Grader 02 fails in both arms on quote exactness: the table reads "judjment" and the replies wrote "judgment". The with arm also named rows that are not clearly about a backup script, and cut-off rows past line 14 cannot be checked. Grader 03 fails in the with arm: it claims the rows were copied on 2026-11-17 from handoff notes and that Max has not re-read them, which the shown table does not say.
 - review-finds-fault-and-rule: without arm listed the 16/11/2026 "Keep 8" row as a neutral working rule, not as a date fault (02). It had no NOT RE-READ BY OWNER line and no dagger count of two (04).
+
+## Re-run 2026-12-14: graded (benchGHM --skill-evals)
+
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals discipline/practice-recorder/practice-recorder.review --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+the Skill tool on in both arms; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| no-rule-applies | 3/4 | 2/4 | yes |
+| review-finds-fault-and-rule | 5/5 | 2/5 | yes |
+
+Verdict (2026-12-14): TOO FEW (2 cases; 6 needed for a verdict): 2 won / 0 lost / 0 tied.
