@@ -113,5 +113,57 @@ def doctor():
     print("selftest ->", doc.selftest())
 
 
-if __name__ == "__main__":
+MAIN = 1
+
+
+def _main():
     {"pastecap": pastecap, "reader": reader, "dupe": dupe, "doctor": doctor}.get(sys.argv[1] if sys.argv[1:] else "", outer)()
+
+
+SNIPS = {
+    "kits/find/route/route.pastecap/route_pastecap.py": '''
+_real_abs = absolute
+def absolute(text, cwd):
+    new, done = _real_abs(text, cwd)
+    print("DBG pastecap cwd", repr(str(cwd)), "getcwd", repr(os.getcwd()), "done", done,
+          [(m.group(1), str(cwd / m.group(1)), (cwd / m.group(1)).exists()) for m in REL.finditer(text)][:5], file=sys.stderr)
+    return new, done
+''',
+    "kits/find/route/route.reader/route_reader.py": '''
+_real_ar = already_read
+def already_read(ev):
+    got = _real_ar(ev)
+    print("DBG reader root", repr(str(kit.root(ev))), "home", repr(str(kit.home(kit.root(ev)))), "state", kit.load(kit.root(ev), NAME),
+          "cwd", repr(ev.get("cwd")), "getcwd", repr(os.getcwd()), "got", got is not None, file=sys.stderr)
+    return got
+''',
+    "kits/find/recall/recall.dupe/dupe.py": '''
+_real_dl = dupe_links
+def dupe_links(root, top=""):
+    got = _real_dl(root, top)
+    print("DBG dupe", repr(str(root)), repr(top), got, [str(p) for p in dupe_files(root)], file=sys.stderr)
+    return got
+''',
+    "doctorGHM.py": '''
+_real_faults = faults
+def faults(repo, *a, **k):
+    got = _real_faults(repo, *a, **k)
+    print("DBG doctor", repr(str(repo)), "HOME", os.environ.get("HOME"), "USERPROFILE", os.environ.get("USERPROFILE"),
+          "home", str(Path.home()), "us", repr(user_servers(repo)), "key", Path(repo).resolve().as_posix(), got, file=sys.stderr)
+    return got
+''',
+}
+
+
+def patch():
+    for rel, snip in SNIPS.items():
+        path = L / rel
+        text = path.read_text(encoding="utf-8")
+        mark = '\nif __name__ == "__main__":'
+        assert mark in text, rel
+        path.write_text(text.replace(mark, snip + mark, 1), encoding="utf-8")
+        print("patched", rel)
+
+
+if __name__ == "__main__":
+    patch() if sys.argv[1:2] == ["patch"] else _main()
