@@ -1,6 +1,7 @@
 """Stop hook: per session, which notes it read were then cited in its final reply. Written to the git folder.
 
     Stop hook:  python -S -B .claude/hooks/recall_cited.py --hook     writes scratch/cited.jsonl; says nothing
+    python recall_cited.py --recency <index.tsv>      three lines: share of new notes in the top 20, cited 3+, whole index
     python recall_cited.py --selftest
 
 Card 213 (recall.cited), bred from recall.ledger (what the session read, in .claude/ledger/<session>.tsv) x
@@ -8,6 +9,8 @@ memory.boxes (sorting): counting citations shows what was used. Core only: "show
 (the ledger's note files), since no injection log is read; and cited.py, which demotes a note unused five sessions
 running, is NOT built. A note counts as cited when its file stem or its path appears in the final assistant text.
 One JSON line per session goes to <git folder>/scratch/cited.jsonl, only when the session read a note.
+Carries the new-note share report (--recency <index.tsv>: top 20, cited 3+, whole index, from "date<TAB>cites<TAB>text"
+rows) from recall.recency (folded 2026-12-18).
 Cost every session: no output, one ledger read and one transcript read at Stop. Measured: not measured.
 """
 
@@ -61,6 +64,30 @@ def cited_record(top: Path, ev: dict) -> dict | None:
     return line
 
 
+def recency_rows(path: Path) -> list:
+    """[(date, cites, text)] of an index TSV in rank order; malformed lines are skipped."""
+    out = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        parts = line.split("\t")
+        try:
+            out.append((datetime.date.fromisoformat(parts[0].strip()), int(parts[1]), parts[2]))
+        except (ValueError, IndexError):
+            continue
+    return out
+
+
+def recency_report(index: list, today: datetime.date, new_days: int = 7, top: int = 20, cites: int = 3) -> list:
+    """Three lines: the share of notes dated in the last new_days among the top 20, the cited 3+ times, the whole index."""
+    if not index:
+        return []
+    cutoff = today - datetime.timedelta(days=new_days)
+
+    def share(label: str, group: list) -> str:
+        new = sum(1 for day, _c, _t in group if day >= cutoff)
+        return f"{label}: {new}/{len(group)} = {new / len(group) if group else 0:.2f} from the last {new_days} days"
+    return [share(f"top {top}", index[:top]), share(f"cited {cites}+", [r for r in index if r[1] >= cites]), share("whole index", index)]
+
+
 def reply(ev: dict) -> dict | None:
     cited_record(kit.root(ev), ev)
     return None
@@ -81,9 +108,22 @@ def selftest() -> int:
     bad += ["a non-note file was recorded"] * bool(line and "src/app.py" in line["notes"])
     written = (kit.home(top) / FILE).read_text(encoding="utf-8").splitlines()
     bad += ["the record was not written once"] * (len(written) != 1)
+    today = datetime.date.today()
+    fresh, old = (today - datetime.timedelta(days=1)).isoformat(), (today - datetime.timedelta(days=100)).isoformat()
+    tsv = top / "index.tsv"
+    tsv.write_text("\n".join([f"{fresh}\t0\tnew {i}" for i in range(16)] + [f"{old}\t4\told {i}" for i in range(4)]
+                             + [f"{fresh}\t0\trest {i}" for i in range(20)]) + "\n", encoding="utf-8")
+    got = recency_report(recency_rows(tsv), today)
+    bad += [f"recency report wrong: {got}"] * (len(got) != 3 or not got[0].startswith("top 20: 16/20 ")
+                                               or not got[1].startswith("cited 3+: 0/4 ") or not got[2].startswith("whole index: 36/40 "))
+    tsv.write_text("", encoding="utf-8")
+    bad += ["an empty index printed lines"] * bool(recency_report(recency_rows(tsv), today))
     bad += ["a session with no notes was recorded"] * (cited_record(top, {"session_id": "none"}) is not None)
     return kit.report("RECALL.CITED", bad)
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--recency"] and len(sys.argv) > 2:
+        print("\n".join(recency_report(recency_rows(Path(sys.argv[2])), datetime.date.today())))
+        sys.exit(0)
     sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

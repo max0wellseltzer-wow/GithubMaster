@@ -231,6 +231,17 @@
             "timeout": 3600
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py\" --wait",
+            "async": true,
+            "asyncRewake": true,
+            "timeout": 3600
+          }
+        ]
       }
     ],
     "PreModelSwitch": [
@@ -246,7 +257,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Bash|Edit|MultiEdit|PowerShell|Read|Write",
+        "matcher": "Bash|Edit|MultiEdit|NotebookEdit|PowerShell|Read|Write",
         "hooks": [
           {
             "type": "command",

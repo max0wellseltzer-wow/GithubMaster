@@ -1,0 +1,14 @@
+# whole-session: a session from first minute to last. Pick up where the last one stopped, work the goal in
+# bursts (the bursts flow without its own handoff, so the finale's is the only one), close with the finale.
+goal: (give one with --goal)
+budget: steps=120
+use pickup
+split
+loop max=21 until=more-blocks:none|stuck
+  dream
+  burst
+  blind-judge
+  more-blocks
+evolve
+claim act=release
+use finale

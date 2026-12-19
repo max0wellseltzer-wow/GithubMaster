@@ -3,6 +3,7 @@ Installed by budget.count as .claude/hooks/budget_count.py. Standard library onl
 
     python budget_count.py <file> [<file> ...] [--model <model id>] [--cache <file>]
     python budget_count.py --text "<text>" [--model <model id>]
+    python budget_count.py --split <skill-folder | SKILL.md | file | folder of skills>
 
 A count comes from POST https://api.anthropic.com/v1/messages/count_tokens (the text as one user message, so the
 number includes the few tokens that frame a message) and from nowhere else. It needs ANTHROPIC_API_KEY and a
@@ -18,9 +19,16 @@ A file is counted as its exact bytes read as UTF-8: CRLF line ends are not turne
 With no key, or when the counter cannot be reached, a text that was never counted is "not counted": the line says
 why, the exit code is 3, and no number is printed. This tool never estimates. A proxy tokenizer read 43% saved where
 the real counter read 38% (Max's cowork tests, ticket 18, finding 11): an estimate here would be that mistake again.
+
+--split (no key, no network, no estimate of tokens): the bytes that load at start versus on call. A skill's name and
+description lines load at start; the rest of SKILL.md and every other file in its folder load on call. A folder of
+skills is split skill by skill (it once read 0 bytes on call); any other file or folder loads all at start.
+Carries start-versus-call bytes from spend.myth (folded 2026-12-18); fixes its 0 bytes on call for a folder of skills.
 """
 
 from __future__ import annotations
+
+import re
 
 import hashlib
 import json
@@ -38,6 +46,31 @@ API_VERSION = "2026-10-21"
 
 class NotCounted(Exception):
     pass
+
+
+def split(target: Path) -> tuple[int, int]:
+    """(bytes at start, bytes on call). Skill folders anywhere under `target` (or the SKILL.md itself) are split by
+    skill: only the frontmatter's name and description lines load at start. Everything else is at start."""
+    target = Path(target)
+    if target.is_file() and target.name != "SKILL.md":
+        return target.stat().st_size, 0
+    skills = [target] if target.is_file() else [p for p in sorted(target.rglob("SKILL.md")) if p.is_file()]
+    skills = [p.parent for p in skills]
+    start = call = 0
+    for folder in skills:
+        text = (folder / "SKILL.md").read_bytes()
+        head = re.match(rb"---\r?\n(.*?)\r?\n---\r?\n?", text, re.S)
+        front = 0
+        if head:
+            block = text[head.start(1):head.end(1)] + re.match(rb"\r?\n", text[head.end(1):]).group()
+            front = sum(len(l) for l in block.splitlines(keepends=True)
+                        if re.match(rb"(name|description):", l) or l.startswith((b" ", b"\t")))
+        whole = sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+        start, call = start + front, call + whole - front
+    if target.is_dir():
+        inside = [f for f in target.rglob("*") if f.is_file() and not any(s in f.parents for s in skills)]
+        start += sum(f.stat().st_size for f in inside)
+    return start, call
 
 
 def default_cache() -> Path:
@@ -96,7 +129,15 @@ def main(argv: list) -> int:
     ap.add_argument("--text")
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--cache", type=Path, default=None)
+    ap.add_argument("--split", type=Path, help="bytes at start versus on call of a skill or folder (no counter asked)")
     a = ap.parse_args(argv)
+    if a.split is not None:
+        if not a.split.exists():
+            print(f"REFUSED: not found: {a.split}")
+            return 2
+        start, call = split(a.split)
+        print(f"at start: {start} bytes\non call: {call} bytes")
+        return 0
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")

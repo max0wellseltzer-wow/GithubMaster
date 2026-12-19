@@ -365,6 +365,9 @@ def record(repo: Path, event: str, stats: list) -> None:
 def hook(event: str) -> int:
     try:
         repo = project()
+        if not os.environ.get("CLAUDE_PROJECT_DIR"):  # a hand run: every slot names "$CLAUDE_PROJECT_DIR/..." and would run "/..."
+            os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+            sys.stderr.write(f"switchboard: CLAUDE_PROJECT_DIR is not set; the slots run from {repo}\n")
         raw = sys.stdin.read()
         data = json.loads(raw) if raw.strip() else {}
         code, answer, err, stats = dispatch(event, data, json_in(repo, MANIFEST))

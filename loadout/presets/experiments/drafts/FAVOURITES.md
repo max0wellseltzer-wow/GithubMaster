@@ -56,9 +56,11 @@ What the list says about itself:
 - The top 3 (race-*) and most of 6-20 stand on 7-10 runs and one or two sheets: the next runs to buy, not settled.
   The arms with breadth (5+ sheets: lean-bone, z-fuse, x-apex, lean-long) sit lower because breadth pulls a lift
   toward its true size. The memory note "Open disagreements between bench tools (no best preset yet)" still holds.
-- `lean-deep~reads.fence` and `~reads.once` beat lean-deep on the same rows: the two read savers may cost quality.
-  9 runs; `--rent` before any cut.
+- `lean-deep~reads.fence` and `~reads.once` score above lean-deep against bare, but the controlled instrument says
+  no: `benchGHM.py --rent` (each leave-one-out arm against lean-deep, same question and phase) gives right 44/44 with
+  reads.fence and 44/44 without, 50/50 with reads.once and 49/49 without (2026-12-18). The gap is which sheets each
+  arm ran, not the pieces. Neither costs quality.
 - Rows pool repo copies (memory facts: the copy is a hidden variable); only `--paired` rows control for it.
 
-Rebuild: the quality-and-cost table comes from usage.txt rows grouped by (arm, sheet, model), phase 1, each arm
-against bare's cell with 2+ runs on each side; `benchGHM.py --odds` and `--rent` are the cost cross-checks.
+Rebuild: `python -B workshop/bench/benchGHM.py --favourites` prints the arm table from usage.txt as it stands
+(selftest: `bench --favourites`); `--odds` and `--rent` are the cross-checks.

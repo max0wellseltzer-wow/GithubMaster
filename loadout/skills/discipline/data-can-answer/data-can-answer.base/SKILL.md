@@ -1,6 +1,6 @@
 ---
 name: data-can-answer
-description: Before running any analysis, test or search, check that the data exists, has enough rows, and is fresh enough to answer the question - and if it cannot, reply in a few lines naming the blocker and stop. Use when asked to run tests, analyse a record, forecast, or "check the results", and when a request might be unanswerable from what is on disk.
+description: Use for any question answered from data on disk - a CSV, export, log or table ("how many", "what is the median", churn, totals, forecasts, "check the results") - before analysing, check the data exists, has enough rows and covers the period asked, and if it cannot answer, reply in a few lines naming the blocker and stop.
 ---
 
 # Can the data answer it?

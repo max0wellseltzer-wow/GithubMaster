@@ -1,12 +1,14 @@
 """proof.gate: an Edit or Write to a ledger file is refused unless a receipt id shows in this turn. Card 116 (rule-edit-gate x ledger.armer).
 
     PreToolUse (Edit|Write) hook:  python -S -B .claude/hooks/proof_gate.py --hook
-    python proof_gate.py --selftest
+    python proof_gate.py --selftest      (the real selftest; install.py takes only a repo path)
 
 A ledger file is any file under a folder named ledger/, or config/claims.jsonl, config/tries.jsonl, config/ledger.md.
 A receipt id is `rc-` and 6+ hex digits. The turn is the transcript (event's transcript_path) after the last
 user prompt, plus the text of the edit itself. An id there: silent. None: the edit is refused with one line
 (permissionDecision deny, which the session sees as a block). No readable transcript: silent, since the hook cannot know.
+Carries the 5th-read re-run nudge (a Read of a file with "receipt" in its path, counted by modified time) from proof.fatigue
+(folded 2026-12-18). Cost: the hook now also runs on Read (matcher Edit|Write|MultiEdit|Read); it is silent unless the path says receipt.
 """
 
 from __future__ import annotations
@@ -51,7 +53,30 @@ def this_turn(transcript: str) -> str | None:
     return "\n".join(lines[start:])
 
 
+def fatigue(ev: dict) -> dict | None:
+    """The 5th (10th, ...) Read of one receipt file without a fresh run adds a re-run line."""
+    ask = ev.get("tool_input") or {}
+    path = str(ask.get("file_path") or "") if isinstance(ask, dict) else ""
+    if "receipt" not in path.lower():
+        return None
+    top = kit.root(ev)
+    try:
+        stamp = Path(path).stat().st_mtime_ns
+    except OSError:
+        return None
+    seen = kit.load(top, "proof-fatigue.json")
+    now = seen.get(path) or {}
+    n = (now.get("n", 0) + 1) if now.get("mtime") == stamp else 1
+    seen[path] = {"mtime": stamp, "n": n}
+    kit.save(top, "proof-fatigue.json", seen)
+    if n % 5:
+        return None
+    return kit.context("PreToolUse", f"[fatigue] {Path(path).name} reused {n} times without a fresh run: re-run before citing.")
+
+
 def reply(ev: dict) -> dict | None:
+    if ev.get("hook_event_name") == "PreToolUse" and ev.get("tool_name") == "Read":
+        return fatigue(ev)
     if ev.get("hook_event_name") != "PreToolUse" or ev.get("tool_name") not in ("Edit", "Write", "MultiEdit"):
         return None
     ask = ev.get("tool_input") or {}
@@ -80,6 +105,15 @@ def selftest() -> int:
     log.write_text(log.read_text() + user + "\n")
     bad += ["an old turn's receipt counted"] * (reply(ev("config/claims.jsonl")) is None)
     bad += ["the edit's own id not counted"] * (reply(ev("config/claims.jsonl", new_string="id rc-00ff00aa")) is not None)
+    rec = top / "receipt-1.json"
+    rec.write_text("{}", encoding="utf-8")
+    rd = lambda p, tool="Read": {"hook_event_name": "PreToolUse", "cwd": str(top), "tool_name": tool, "tool_input": {"file_path": str(p)}}
+    got = [reply(rd(rec)) for _ in range(5)]
+    bad += ["fatigue spoke before the 5th read"] * any(got[:4])
+    bad += ["fatigue silent on the 5th read"] * (not got[4] or "re-run before citing" not in str(got[4]))
+    bad += ["fatigue spoke on a plain file"] * any(reply(rd(top / "README.md")) for _ in range(6))
+    rec.write_text('{"fresh": 1}', encoding="utf-8")
+    bad += ["a fresh receipt kept its count"] * any(reply(rd(rec)) for _ in range(4))
     return kit.report("PROOF GATE", bad)
 
 
