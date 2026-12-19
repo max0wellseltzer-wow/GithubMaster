@@ -34,10 +34,10 @@ Done, each with its proof (all on the PR's branch; `VERIFY OK (5 proofs)`, surfa
 | What | Proof |
 |---|---|
 | the doctor ends at a command: `MEND`, `remedy()`, `next:` (the switchboard reading is master's, see below) | `doctorGHM.py --selftest` 65 cases; `ghm doctor .` ALIVE; surface 07 |
-| bare `ghm`: state, faults, `next:` | surface 34-bare-here; `ghmGHM.py --selftest` |
+| bare `ghm`: state, faults, `next:` | surface 48-bare-here; `ghmGHM.py --selftest` |
 | `ghm fix [--plan]` | surface 35, 36; selftest deletes a hook file and fix puts it back |
 | `ghm go [--plan]` (fit, then apply, no question) | surface 37; run by hand in a throwaway folder: `STACK OK knowing`, then the undo line |
-| `ghm api here`, `ghm api commands` | surface 38-api-here; selftest |
+| `ghm api here`, `ghm api commands` | surface 52-api-here; selftest |
 | MCP `ghm_here` first, read-only doors to the new commands | `apps/mcp/ghm_mcp.py --selftest` |
 | `ghm clinic` plain names, `--names`, `--only` takes either | `chainGHM.py --selftest` |
 | `ghm tune [--json]` (hook rent joined to slots; ranks only) | selftest of `tuned()`; run by hand here |

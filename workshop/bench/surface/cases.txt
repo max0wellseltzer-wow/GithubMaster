@@ -49,13 +49,13 @@
 44-spell         | spell
 45-fleet         | fleet leaks {ws}
 33-context-none  | context show {ws}
-34-bare-here     |
-35-fix-alive     | fix {ws}
-36-fix-plan      | fix {ws} --plan
-37-go-again      | go {ws}
-38-api-here      | api here {ws}
-39-help-command  | help fix
-40-json-wrap     | --json doctor {ws}
+48-bare-here     |
+49-fix-alive     | fix {ws}
+50-fix-plan      | fix {ws} --plan
+51-go-again      | go {ws}
+52-api-here      | api here {ws}
+55-help-command  | help fix
+56-json-wrap     | --json doctor {ws}
 53-agents        | agents {ws}
 54-tune          | tune {ws}
 34-play-owner | play owner Zed
