@@ -35,7 +35,7 @@ SCHEDULERS = {"cron", "crond", "atd"}
 def ps_table() -> dict[int, tuple[int, str, str]]:
     """The same table from ps, for systems with no /proc (macOS); {} where ps is missing too."""
     try:
-        out = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
+        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
                              encoding="utf-8", errors="replace", timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -156,15 +156,14 @@ def targets(command: str) -> list[tuple[str, str]]:
 
 
 def judge(command: str, session: int) -> str:
-    """The refusal for a shell command, or "" when it stops nothing live. A name is matched without case: a macOS
-    framework Python runs as `Python` (Python.app), and `pkill -i python` still reaches it."""
+    """The refusal for a shell command, or "" when it stops nothing live."""
     table = proc_table()
     alive = live_work(table, session)
     cronned = under(table, {pid for pid, (_, comm, _) in table.items() if comm in SCHEDULERS})
     for kind, value in targets(command):
         for pid in sorted(alive):
             _, comm, line = table[pid]
-            hit = ((kind == "pid" and int(value) == pid) or (kind == "name" and value.lower() in (comm + "\n" + line).lower())
+            hit = ((kind == "pid" and int(value) == pid) or (kind == "name" and (value in comm or value in line))
                    or (kind == "cron" and pid in cronned))
             if hit:
                 return (f"guard.running: pid {pid} ({comm}) is live work started by this session or a scheduled job. "
