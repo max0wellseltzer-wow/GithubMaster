@@ -203,10 +203,10 @@ Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is pro
                                                    # on the gate's hostile machine (about 20 s; the gate's full pass 20+ min)
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
-                                                   # repo's memory; its own code grades them; a line in exams.txt
+                                                   # repo's memory; its own code grades them; a row file in exams.d/
     python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
                                                    # the usage harness: the same questions with no preset and with
-                                                   # each preset, hooks on; every measure per question in usage.txt
+                                                   # each preset, hooks on; every measure per question in usage.d/
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
     python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a
