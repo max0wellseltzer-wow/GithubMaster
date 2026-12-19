@@ -214,7 +214,7 @@ class Oracle:
         p = self.shims / name
         if not p.exists():
             p.write_text('#!/bin/sh\nline="CALL ${0##*/}"\nfor a in "$@"; do line="$line [$a]"; done\n'
-                         'printf \'%s\\n\' "$line" >> "$LOG"\n')     # one write a call: a pipeline's calls cannot interleave
+                         'printf \'%s\\n\' "$line" >> "$LOG"\n', newline="\n")  # one write a call: a pipeline's calls cannot interleave; \n always: sh cannot run "#!/bin/sh\r"
             p.chmod(0o755)
 
     def trace(self, cmd: str):
