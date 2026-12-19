@@ -496,6 +496,15 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "Stop:claims_laws",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_laws.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }

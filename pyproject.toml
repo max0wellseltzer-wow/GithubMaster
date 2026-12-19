@@ -25,6 +25,11 @@ classifiers = [
     "Environment :: Console",
 ]
 
+# What two plugin room scripts import, never installed with `ghm`: `pip install "githubmaster[rooms]"` when you use them.
+# apps/free-plugin/skills/ghm/rooms/sutra-glyph/scripts/glyph.py (pillow), .../doc-build/scripts/check_xlsx.py (openpyxl).
+[project.optional-dependencies]
+rooms = ["pillow", "openpyxl"]
+
 # What the tests need, never installed with `ghm`: `uv run --group dev pytest -q`.
 [dependency-groups]
 dev = ["pytest"]
