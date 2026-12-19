@@ -26,8 +26,8 @@
     {
       "name": "ghm-free",
       "source": "./apps/free-plugin",
-      "version": "3.1.0",
-      "description": "GithubMaster Jr for free Claude accounts: a usage saver. Every 8 messages the reply ends with a short handoff block you paste into a new chat (measured: a 24-turn project cost 61% less, 31% fewer tokens, every fact kept). 2 skills installed, 74 playbooks opened only on request.",
+      "version": "3.2.0",
+      "description": "GithubMaster Jr for free Claude accounts: a usage saver that also remembers your taste, design details and every version made, as branches. Every 8 messages, or after big pastes, the reply ends with a short handoff block you paste into a new chat (measured in Claude Code: a 24-turn project cost 61% less, 31% fewer tokens, every fact kept). 2 skills installed, 38 playbooks opened only on request.",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },
