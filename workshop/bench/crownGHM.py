@@ -16,12 +16,14 @@ PANELS (each is one kind of work; a unit is one run, or one task of a benchmark)
   ghm:recall       usage.txt, recall-exam (haiku): finding things in a repo
   ghm:memory       workshop/research/*/rows-hard*.jsonl: the held-out three-session exam (memory across sessions),
                    score = checks passed / checks
+  ghm:crucible     workshop/research/*/crucible_rows.jsonl: generated, validated four-session exams (a fresh repo
+                   per seed, a correction between sessions, a memory probe), paired by seed; see its DESIGN.md
   ind:swe-verified workshop/research/*/swe*/rows.jsonl + reports/<arm>.json: SWE-bench Verified, official Docker grader
   ind:tbench       workshop/research/*/tbench_rows.jsonl: Terminal-Bench 2.0 via Harbor (its own tests)
 
 THE BAR (written before any verdict; change it only in a commit that says why):
   1. COVERAGE  ARM and every rival have >= MIN_UNITS units on every REQUIRED panel (all ghm:* with rows for bare, plus
-               ghm:memory always, and at least one ind:* panel). A panel nobody ran is reported MISSING, never skipped quietly.
+               ghm:memory and ghm:crucible always, and at least one ind:* panel). A panel nobody ran is reported MISSING, never skipped quietly.
   2. QUALITY   on every covered panel, against every rival: mean score no more than QUALITY_MARGIN points under
                (point estimate), and the bootstrap lower bound no more than WIDE_MARGIN points under.
   3. COST      pooled over the panels (geometric mean of per-panel cost ratios): cheaper than every rival, and the
@@ -55,6 +57,7 @@ USAGE_PANELS = {"ghm:headroom": ("headroom-exam.toml", "haiku"), "ghm:long-cloud
                 "ghm:hard-cloud": ("hard-cloud-exam.toml", "haiku"), "ghm:recall": ("recall-exam.toml", "haiku")}
 HOW = {"ghm": "python3 -B workshop/bench/benchGHM.py --exam . --questions <sheet of {panel}> --model {model} --arm {arm}",
        "ghm:memory": "the three-session exam: workshop/research/2026-12-18_keel/README or RESULTS (heldout/gen.py), arm {arm}",
+       "ghm:crucible": "python3 -B workshop/research/2026-12-19_crucible/crucible.py run 1 {arm} --seeds 1-6 --model haiku",
        "ind:swe-verified": "python3 -B workshop/research/2026-12-17_start-layers/swe/swe_arms.py run {arm}; then grade",
        "ind:tbench": "python3 -B workshop/research/2026-12-19_crown/tbench_arms.py run {arm}; then rows"}
 
@@ -120,8 +123,24 @@ def tbench_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
     return out
 
 
+def crucible_units(root: Path = REPO / "workshop" / "research") -> list[tuple]:
+    """crucible: generated, validated, four-session exams (workshop/research/2026-12-19_crucible). A unit is one run
+    on one seed; its score is checks passed / checks (code checks and the memory probe). Voided runs are left out."""
+    out = []
+    for path in sorted(root.glob("*/crucible_rows.jsonl")):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if r.get("saw_key") or not r.get("cost") or not r.get("of"):
+                continue
+            out.append(("ghm:crucible", r["arm"], f"{r['tier']}:{r['seed']}", r["passed"] / r["of"], float(r["cost"])))
+    return out
+
+
 def all_units() -> list[tuple]:
-    return usage_units() + memory_units() + swe_units() + tbench_units()
+    return usage_units() + memory_units() + crucible_units() + swe_units() + tbench_units()
 
 
 # ---- the math ------------------------------------------------------------------------------------------------
@@ -156,7 +175,8 @@ def verdict(arm: str, rivals: list[str], units: list[tuple], draws: int = DRAWS)
     rng = random.Random(SEED)
     panels = sorted({u[0] for u in units})
     by = {(p, x): [u for u in units if u[0] == p and u[1] == x] for p in panels for x in [arm, *rivals]}
-    required = [p for p in panels if p.startswith("ghm:") and (len(by[(p, "bare")]) >= MIN_UNITS or p == "ghm:memory")]
+    required = [p for p in panels if p.startswith("ghm:") and
+                (len(by[(p, "bare")]) >= MIN_UNITS or p in ("ghm:memory", "ghm:crucible"))]
     industry = [p for p in panels if p.startswith("ind:")]
     faults, missing, table = [], [], []
     for p in required + industry:
