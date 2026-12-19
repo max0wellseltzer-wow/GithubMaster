@@ -12,6 +12,7 @@
     python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
                                                     "exit", "last", "next", "tail"}]}
 
+It runs at a lower CPU priority (nice 10; GHM_VERIFY_NICE=0 for none), so a commit's gate beside it is served first.
 Each proof that failed gets the tail of its output and a `next:` line, what to do about it. Exit 0 all held, 1 not.
 """
 
@@ -58,6 +59,13 @@ def main() -> int:
     # speed reads the selftest times the gate's `benchGHM --selftests` writes during this run, and stops waiting for
     # them once the gate is done (a gate that never ran them leaves speed a note, not a hang)
     since = time.time() - 1
+    # yield the CPU, never skip: a commit's gate that a session waits on runs at full priority beside a verify (the two
+    # slowed each other into a timeout on 2026-12-18); every proof still runs whole. GHM_VERIFY_NICE=0 turns it off
+    if hasattr(os, "nice"):                             # no os.nice on Windows
+        try:
+            os.nice(int(os.environ.get("GHM_VERIFY_NICE") or "10"))
+        except (OSError, ValueError):
+            pass
     with tempfile.TemporaryDirectory(prefix="verify-") as tmp:
         done = Path(tmp) / "gate-done"
 

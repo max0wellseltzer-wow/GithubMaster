@@ -318,9 +318,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import hook_keys, prune, through_board       # one key for a hook: event, matcher, script by name
-        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run,
-        committed = hook_keys(through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()   # its switchboard's slots too
+        from doctorGHM import hook_keys, prune, through_board        # one key for a hook: event, matcher, script by name
+        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run, and
+        # through its switchboard too: read alone, settings.json's `switchboard.py run <event>` lines hid 7 hooks its
+        # slots run, and every cloud session ran them twice (doctor "twice", 2026-12-18)
+        committed = hook_keys(through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
@@ -550,6 +552,16 @@ def selftest() -> int:
     apply_local("one", shared, root)
     wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
     bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
+    boarded = tmp / "boarded"                            # the same, but run through a switchboard slot (doctor "twice", 2026-12-18)
+    (boarded / ".claude").mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", "--template=", str(boarded)], check=True)
+    (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",
+        "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart'}]}]}}), encoding="utf-8")
+    (boarded / ".claude" / "switchboard.json").write_text(json.dumps({"version": 1, "slots": [{"event": "SessionStart",
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]}), encoding="utf-8")
+    apply_local("one", boarded, root)
+    wired = json.dumps(json.loads((boarded / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+    bad += ["a local apply wired again a script the repo's switchboard already runs"] * ("readyGHM.py" in wired)
     stale = tmp / "stale"                                 # an older apply's settings.local.json already holds the twin
     shutil.copytree(shared, stale)
     (stale / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",

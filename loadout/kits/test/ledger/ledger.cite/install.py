@@ -97,8 +97,8 @@ def selftest() -> int:
     bad += ["install did not copy cite_check.py as it is"] * (
         not (repo / ".claude" / "hooks" / "cite_check.py").is_file() or (repo / ".claude" / "hooks" / "cite_check.py").read_bytes() != (HERE / "cite_check.py").read_bytes())
     run = lambda *w: subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "cite_check.py"), *w], cwd=repo, capture_output=True, text=True, timeout=60)  # noqa: E731
-    (repo / "workshop" / "bench").mkdir(parents=True)
-    (repo / "workshop" / "bench" / "usage.txt").write_text(json.dumps(ROW) + "\n", encoding="utf-8")   # the default usage file
+    (repo / "workshop" / "bench" / "usage.d").mkdir(parents=True)        # the default log: one file per row (rowsGHM)
+    (repo / "workshop" / "bench" / "usage.d" / "20261124T072637Z_a.txt").write_text(json.dumps(ROW) + "\n", encoding="utf-8")
     tag = "{row 2026-11-24T07:26:37 race-denytools cost_list_usd}"
     (repo / "ok.md").write_text(f"first\n0.356 {tag} dollars\n", encoding="utf-8")
     (repo / "wrong.md").write_text(f"first\nsecond\n0.999 {tag} dollars\n", encoding="utf-8")
