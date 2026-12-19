@@ -52,7 +52,7 @@ empty.
 - [01-defs-where-hook](01-defs-where-hook.md): Max 2026-12-06: keep the defs-where hook (-31% tokens, p 0.029).
 - [02-stop-recommit-settle](02-stop-recommit-settle.md): Max 2026-12-06: patch merged into check_gate.py, live in the repo's Stop hook; the launcher's script is outside reach.
 - [03-measure-strands](03-measure-strands.md): Max 2026-12-06: usage-digest cut, watch-ci on trial, defs-where kept.
-- [05-denial-causes](05-denial-causes.md): reopened 2026-12-19 as a count only (dropped with 03 on 2026-12-05; 03 itself was then measured): bench rows fill `denied_again`, no new runs
+- [05-denial-causes](05-denial-causes.md): NO_STRAND 2026-12-19: 155 exam rows, 142 denials, 0 repeated (`denied_again` 0 everywhere): no gate
 
 
 ## Lace-one series (from the jolly-gates branch, PR 188)
