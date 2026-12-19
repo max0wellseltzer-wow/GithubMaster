@@ -7,7 +7,7 @@ needs, to a file, while reading its own conversation is still cheap.
     python idle_handoff.py start <transcript.jsonl> [repo]                  start a note by hand from any transcript
     python idle_handoff.py --selftest
 
-Idle: a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
+Idle (only with GHM_HANDOFF_WAKE=1 since 2026-12-19; off, the timer exits at once): a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
 message has arrived by then and the conversation is FLOOR tokens or more, it wakes the session with one instruction:
 finish the handoff. That leaves ten minutes of cheap reads to write it in. A timer whose session moved on ends in
 silence, so only the last stop's timer can speak. Measured on Max's transcripts 2026-11-23: 294 returns after an hour
@@ -410,6 +410,10 @@ if __name__ == "__main__":
     if not isinstance(told, dict):
         sys.exit(0)
     if sys.argv[1:2] == ["--wait"]:
+        # Off unless asked: a wake is a model turn nobody typed (Max, 2026-12-19: "cut down on what claude can use
+        # automatically with no user command"). GHM_HANDOFF_WAKE=1 brings the idle timer back.
+        if os.environ.get("GHM_HANDOFF_WAKE") != "1":
+            sys.exit(0)
         text = when_idle(told)
         if text:
             sys.stderr.write(text)
