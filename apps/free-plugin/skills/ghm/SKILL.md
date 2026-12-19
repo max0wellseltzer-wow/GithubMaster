@@ -31,7 +31,7 @@ remembered:
    FLOW: <only if a flow runs: name: step k/n block (loop i/max) | rest: ... | parts done: x of y>
    MODULES: <only if rooms are active for the job: room names>
    NOW: <values in use not already in CANON or MADE: numbers, dates, names, codes, exactly as typed>
-   SETTLED: <decisions incl. "no X", one line each>
+   SETTLED: <one decision per "; ", a dropped idea as "X: dropped, do not reopen">
    TASKS: <every to-do, reminder or promise not done: task - status (todo/doing/blocked/waiting on X)>
    IDEAS: <ideas still alive but not decided: idea - condition or "maybe later">
    OPEN: <questions not yet answered>
@@ -61,9 +61,7 @@ remembered:
    re-offer what is dropped, carry TASKS and IDEAS into the next packet, then do NEXT or the message under it.
 8. **Limit near:** finish the current piece, add the packet, start nothing big.
 9. **Setup.** On "ghm setup": if you have a memory tool, save `At the start of every chat, load the ghm skill
-   from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `. If ghm came on by
-   a "ghm" message and no memory line or project instruction loads it, end only your first reply with:
-   Tip: say `ghm setup` once to switch ghm on in every chat.
+   from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `.
 
 Playbooks for jobs (apps, documents, creative canon, debugging, reviews, plans, workspaces...): when the user names
 one ("ghm canon", "ghm workspace"), starts a flow ("ghm flow create ..." opens room flow), stacks rooms ("ghm stack

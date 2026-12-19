@@ -29,7 +29,7 @@ saves it to memory, or gives you a one-line `Remember:` to send, so every future
 
 | Piece | What it does |
 |---|---|
-| `ghm` (always on, 6.2 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
+| `ghm` (always on, 6.1 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
 | `code-map` | Big uploaded repos or note sets (40+ files or 300 KB+) mapped with graphify, so Claude reads only the lines it needs. |
 | Flows and modules | `ghm flow build <goal>` runs a job as named steps (goal > split > plan > work > check > decide > save), looping where needed. Ready flows: build, decide, write, learn, fix, create, or compose your own (`ghm flow compose plan > work > check x3 > save`). `ghm stack artifact-build + stress-test` keeps up to 3 rooms active for the whole job. The flow step and modules ride in the packet, so a new chat resumes at the same step with the same rooms. |
 | Tools from main GHM | Six checks ported from the Claude Code version, run in the chat sandbox: `tiers.py` (every claim tagged proved / estimated / guess, with its backing), `instr_lines.py` (which Project-instruction lines to cut, and the tokens saved per message), `flip.py` (which logic your tests miss), `same_tests.py` (duplicate tests), `provenance.py` (notes that say their source and expiry), `repeats.py` (upload your claude.ai export: what you keep pasting into new chats, to move into one Project file). |
@@ -70,8 +70,8 @@ one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
 
 **Standing cost** (sent with every message, used or not): about +200 tokens (2 skill descriptions). Earlier versions: v2 +338, v1 +2,633.
-The door itself (6.2 KB, about 1,590 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
-680 tokens there for taste, canon, branches, files and setup; the 3.0/3.1 measurements above used the 3.6 KB door.
+The door itself (6.1 KB, about 1,570 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
+650 tokens there for taste, canon, branches, files and setup; the 3.0/3.1 measurements above used the 3.6 KB door.
 
 **Answer quality:** on everything tested, current Sonnet already matched the playbooks, and ghm-free neither
 raised nor lowered quality:
