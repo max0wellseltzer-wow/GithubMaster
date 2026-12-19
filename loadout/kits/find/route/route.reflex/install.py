@@ -1,4 +1,4 @@
-"""route.reflex: answer an exact read-only phrase ("status", "which branch", "staged", "unpushed", "last commit", ...) with
+"""route.reflex: answer an exact read-only phrase ("status", "staged", "unpushed", "today", ...; "shortcuts" lists them all) with
 a command's output, no model request; and warn once before a prompt that would rewrite an expired 150k+ cache.
 
     python <GithubMaster>/loadout/kits/find/route/route.reflex/install.py <repo>
