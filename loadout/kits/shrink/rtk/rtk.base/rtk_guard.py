@@ -192,6 +192,18 @@ def selftest_start() -> list:
             SOURCES, os.environ["PATH"] = held, path
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
         "RTK IS OFF" not in unwired and "put back" not in unwired))
+    with tempfile.TemporaryDirectory() as tmp:            # hooks in switchboard slots: on counts, off does not
+        board = json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": "python switchboard.py run PreToolUse"}]}]}})
+        both = ["rtk hook claude", "python rtk_guard.py"]
+        for mode, want in (("on", ""), ("off", "ok")):
+            (Path(tmp) / "switchboard.json").write_text(json.dumps({"slots": [
+                {"event": "PreToolUse", "command": c, "mode": mode} for c in both]}), encoding="utf-8")
+            got = boarded(board, Path(tmp) / "switchboard.json")
+            bad += [f"a switchboard slot in mode {mode} was misread: {got[:60]!r}"] * (
+                ("rtk hook claude" in got and "rtk_guard.py" in got) != (mode == "on"))
+        flat = json.dumps({"hooks": {"PreToolUse": [{"hooks": [{"command": c} for c in both]}]}})
+        bad += ["a switchboard was read where settings alone hold the hooks"] * bool(
+            boarded(flat, Path(tmp) / "switchboard.json"))
     return bad
 
 

@@ -24,7 +24,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 MARK = "<!-- volatile below -->"
@@ -35,7 +37,7 @@ def start_files(top: Path) -> list[str]:
     found = [n for n in ("CLAUDE.md", "CLAUDE.local.md") if (top / n).is_file()]
     found += [p.relative_to(top).as_posix() for p in sorted((top / ".claude" / "rules").glob("**/*.md"))]
     try:
-        hooks = json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
+        hooks = kit.wired(top, json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")))
         text = json.dumps(hooks.get("SessionStart", []))
     except (OSError, ValueError, AttributeError):
         text = ""

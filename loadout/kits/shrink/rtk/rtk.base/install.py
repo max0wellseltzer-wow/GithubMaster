@@ -15,6 +15,7 @@ And one SessionStart hook, `rtk_guard.py --start`: silent while RTK is on; every
 when it is off and why, and a hook that went missing is put back. Nobody has to keep RTK on by hand.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -23,6 +24,22 @@ HERE = Path(__file__).resolve().parent
 G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+
+def main_checkout(root: Path) -> Path:
+    """The main checkout of the git repo `root` is in. A linked worktree (.claude/worktrees/<name>) is never
+    GHM_HOME: writing its path there was committed and blocked merges (2026-12-18). Not a git repo: `root`."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=10,
+                             env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+    except (OSError, subprocess.SubprocessError):
+        return root
+    common = Path(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else None
+    if common is None or common.name != ".git" or not (common.parent / "loadout").is_dir():
+        return root
+    return common.parent
+
 
 GUARD = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py"'
 
@@ -42,22 +59,7 @@ def install(repo: Path) -> None:
     # rtk looks for its hook in the user's settings only, finds none, and says so on the commands it shortens.
     settings_merge.env(repo, {"RTK_SUPPRESS_HOOK_WARNING": "1"})
     # where this GithubMaster is, for the hook that puts a missing hook back; written again on every install
-    settings_merge.env(repo, {"GHM_HOME": ghm_home(G.parent).as_posix()}, replace=True)
-
-
-def ghm_home(ghm: Path) -> Path:
-    """The GithubMaster checkout that outlives this run: a linked worktree (.git is a file naming
-    <main>/.git/worktrees/<name>) gives its main checkout. Written from a worktree, GHM_HOME named a folder deleted
-    with the worktree, and the next session's put-back found no installer (2026-12-18)."""
-    marker = ghm / ".git"
-    if marker.is_file():
-        line = marker.read_text(encoding="utf-8", errors="replace").strip()
-        if line.startswith("gitdir:"):
-            gitdir = Path(line[len("gitdir:"):].strip())
-            gitdir = gitdir if gitdir.is_absolute() else (ghm / gitdir).resolve()
-            if gitdir.parent.name == "worktrees" and (gitdir.parent.parent.parent / "loadout").is_dir():
-                return gitdir.parent.parent.parent
-    return ghm
+    settings_merge.env(repo, {"GHM_HOME": main_checkout(G.parent).as_posix()}, replace=True)
 
 
 def selftest() -> int:
@@ -99,7 +101,7 @@ def selftest() -> int:
             bad += [f"the Bash hooks are {bash}"] * (bash != [GUARD, "rtk hook claude"])
             bad += ["the --start hook is missing"] * (GUARD + " --start" not in [h["command"] for g in settings["hooks"].get("SessionStart", []) for h in g["hooks"]])
             bad += ["`rtk run` or `rtk bypass` is not denied"] * (not {"Bash(rtk run*)", "Bash(rtk bypass*)"} <= set(settings.get("permissions", {}).get("deny", [])))
-            bad += ["GHM_HOME does not name this GithubMaster"] * (settings.get("env", {}).get("GHM_HOME") != ghm_home(G.parent).as_posix())
+            bad += ["GHM_HOME does not name this GithubMaster"] * (settings.get("env", {}).get("GHM_HOME") != main_checkout(G.parent).as_posix())
             before = tree(repo)
             install(repo)
             bad += ["a second install changed the workspace"] * (tree(repo) != before)
@@ -116,17 +118,31 @@ def selftest() -> int:
             bad += ["the installed guard spoke on `rtk git status`"] * (calm.returncode != 0 or bool((calm.stdout + calm.stderr).strip()))
         finally:
             os.environ["PATH"] = held
-        main, wt = Path(tmp) / "main", Path(tmp) / "main" / ".claude" / "worktrees" / "w"
-        (main / ".git" / "worktrees" / "w").mkdir(parents=True)
-        (main / "loadout").mkdir()
-        wt.mkdir(parents=True)
-        (wt / ".git").write_text(f"gitdir: {(main / '.git' / 'worktrees' / 'w').as_posix()}\n", encoding="utf-8")
-        bad += ["GHM_HOME from a linked worktree did not name the main checkout"] * (ghm_home(wt) != main)
-        bad += ["GHM_HOME from a main checkout was not itself"] * (ghm_home(main) != main)
+    bad += home_in_worktree_selftest()
     for item in bad:
         print("  " + item)
     print("RTK.BASE FAILED" if bad else "RTK.BASE OK")
     return 1 if bad else 0
+
+
+def home_in_worktree_selftest() -> list:
+    """A GithubMaster in /tmp with a linked worktree: main_checkout() from the worktree names the main checkout."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        main = Path(tmp).resolve() / "GithubMaster"
+        (main / "loadout").mkdir(parents=True)
+        (main / "loadout" / "x").write_text("x")
+        git = lambda *a, cwd=main: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,
+                                                  capture_output=True, text=True, env=clean)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # a hook's GIT_DIR is not this repo's
+        git("init", "-q"); git("add", "-A"); git("commit", "-qm", "x")
+        wt = main / ".claude" / "worktrees" / "w"
+        git("worktree", "add", "-q", str(wt))
+        if not (wt / "loadout").is_dir():
+            return ["the worktree selftest could not make a linked worktree: " + git("worktree", "list").stderr.strip()]
+        got = [main_checkout(wt), main_checkout(main)]
+        return [f"GHM_HOME from a linked worktree named {g}, not the main checkout" for g in got if g != main]
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@ Installers keep working: settings_merge hands any hook it writes to a workspace 
     python -B switchboard.py move SLOT N           put a slot at place N among its event's slots
     python -B switchboard.py lever [KEY [VALUE]]   the parts of the context no hook reaches, set in settings.json
     python -B switchboard.py rent [TRANSCRIPT|SID] what the session's context holds, by source, and what it re-reads
+    python -B switchboard.py tune [--apply]       cap the slots that made more than HEAVY tokens last run; name the failing
     python -B switchboard.py --selftest
 """
 from __future__ import annotations
@@ -555,6 +556,30 @@ def show_rent(arg: str, as_json: bool) -> int:
 
 # ---------------------------------------------------------------- selftest
 
+HEAVY = 800                                           # tokens one slot may make before `tune` caps it
+
+
+def tune(repo: Path, apply: bool) -> int:
+    """Close the loop: read what each slot made in its last run and move its switches to match. A slot that made more
+    than HEAVY tokens with no cap gets a cap of HEAVY; a slot that timed out or crashed is named, never switched off
+    (its guard or block may matter). Without --apply it only says what it would do."""
+    board, state, changes = json_in(repo, MANIFEST), hookkit.load(repo, STATE), []
+    if not board:
+        raise SystemExit("no switchboard here: `ghm context adopt` first")
+    for slot in board["slots"]:
+        last = state.get(slot["id"], {})
+        if int(last.get("made", 0)) > HEAVY and not int(slot.get("cap", 0) or 0) and slot.get("mode", "on") == "on":
+            changes.append(f"cap {HEAVY}  {slot['id']} (made {last['made']} tokens last run)")
+            if apply:
+                slot["cap"] = HEAVY
+        if last.get("code") == -1:
+            changes.append(f"check      {slot['id']} timed out or crashed last run")
+    if apply and any(c.startswith("cap") for c in changes):
+        write_whole(repo / MANIFEST, board)
+    print("\n".join(changes) if changes else "nothing to tune: no slot is heavy or failing")
+    return 0
+
+
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
@@ -677,6 +702,15 @@ def selftest() -> int:
             {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}]), encoding="utf-8")
         got = rent(t)["sources"]
         assert got["result:Read"]["rent"] == 200 and got["hook_success:SessionStart:startup"]["rent"] == 200, got
+        board = {"slots": [{"id": "S:big", "event": "S", "command": "x", "mode": "on", "cap": 0},
+                           {"id": "S:bad", "event": "S", "command": "x", "mode": "on", "cap": 0}]}
+        write_whole(repo / MANIFEST, board)
+        hookkit.save(repo, STATE, {"S:big": {"made": HEAVY + 1, "code": 0}, "S:bad": {"made": 1, "code": -1}})
+        os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+        assert tune(repo, False) == 0 and json_in(repo, MANIFEST)["slots"][0]["cap"] == 0, "no --apply, no change"
+        tune(repo, True)
+        capped = json_in(repo, MANIFEST)["slots"]
+        assert capped[0]["cap"] == HEAVY and capped[1]["cap"] == 0 and capped[1]["mode"] == "on", capped
     print("switchboard selftest: ok")
     return 0
 
@@ -698,6 +732,8 @@ def main(argv: list) -> int:
         return 0
     if verb == "show":
         return show(project(rest[0] if rest else None), as_json)
+    if verb == "tune":
+        return tune(project(), "--apply" in rest)
     if verb == "rent":
         return show_rent(rest[0] if rest else "", as_json)
     if verb == "lever":

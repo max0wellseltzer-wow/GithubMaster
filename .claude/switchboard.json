@@ -336,6 +336,15 @@
       "cap": 0
     },
     {
+      "id": "SessionEnd:switchboard.tune",
+      "event": "SessionEnd",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py\" tune --apply",
+      "timeout": 30,
+      "mode": "quiet",
+      "cap": 0
+    },
+    {
       "id": "SessionStart:cache_startpack.hook",
       "event": "SessionStart",
       "matcher": "",
@@ -502,6 +511,24 @@
       "event": "PostToolUse",
       "matcher": "Edit|Write|MultiEdit|Bash",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/law_edge.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_laws",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_laws.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:bill.receipt",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py\" --receipt workshop/bench/sessions.csv",
       "timeout": 1800,
       "mode": "on",
       "cap": 0

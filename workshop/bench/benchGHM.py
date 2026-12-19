@@ -69,6 +69,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
@@ -99,7 +100,7 @@ def _dies_with_bench() -> None:
 # fires when the thread that started the child ends, not the process, and preexec_fn is unsafe with threads.
 CHILD = {"preexec_fn": _dies_with_bench} if sys.platform.startswith("linux") else {}
 
-EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited
+EXAMS = Path(__file__).resolve().parent / "exams.txt"       # one line per exam run, appended, never edited: exams.d/ (rowsGHM)
 # 2026-12-04: a commit in a throwaway repo must not ask the machine's signer or line-ending choices (a missing signer
 # crashed the exam copy); hooks are shut out by --no-verify on the commit, templates by `init --template=`.
 NOMACHINE = ["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
@@ -111,7 +112,7 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
 PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
 SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
-USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, appended, never edited
+USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
            ("haven't granted it yet", "asked"), ("has been denied", "refused"), ("hook error", "refused"),
@@ -156,6 +157,22 @@ PLANT = {
 # run with it (2026-11-28) left 247 /tmp/bench-* projects in the real ~/.claude.json, and two runs at once raced on
 # its temp file. They are installed with HOME set to a folder beside the throwaway repo.
 OWN_HOME = {"kits/find/graphify/graphify.cloud"}
+# A piece that only hands a repo to a program GithubMaster does not ship (budget.deck: `deck install <repo>`). Where
+# that program is not on PATH (CI, a cloud container) the bench puts a stand-in there that does nothing and exits
+# 0: what is proven is the piece beside the others (nothing dropped or overwritten), never the program. Without
+# it `stack deck` read `needs-deck` on every machine but Max's and held master's checkup red (2026-12-18).
+OUTSIDE = {"kits/limit/budget/budget.deck": "deck"}
+
+
+def outside_stand_in(program: str, folder: Path) -> Path:
+    """A do-nothing `program` in `folder` (a shell script, and a .cmd for Windows); returns the folder for PATH."""
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / program
+    script.write_text("#!/bin/sh\necho stand-in " + program + "\n", encoding="utf-8", newline="\n")
+    script.chmod(0o755)
+    (folder / (program + ".cmd")).write_text("@echo stand-in " + program + "\r\n", encoding="utf-8", newline="")
+    return folder
+
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
@@ -389,6 +406,9 @@ def install(piece: str, repo: Path, given: dict | None = None) -> str:
     if piece in OWN_HOME:      # it writes the user's own files: give it a home of its own beside the repo
         (repo.parent / "home").mkdir(exist_ok=True)
         env = dict(os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
+    if piece in OUTSIDE and not shutil.which(OUTSIDE[piece]):
+        env = dict(env or os.environ)
+        env["PATH"] = str(outside_stand_in(OUTSIDE[piece], repo.parent / "outside")) + os.pathsep + env.get("PATH", "")
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)
     if done.returncode == 0:
@@ -457,6 +477,39 @@ def carried(repo: Path, lost: set) -> set:
         return (kept and all(json.dumps(c) in kept for c in commands)) or all(
             any(old in c and new in now for old, new in FOLDED_INTO.items()) for c in commands)
     return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
+
+
+def carried_selftest() -> bool:
+    """graph_fresh's start hook is carried once graph_map is a wired start hook (FOLDED_INTO); any other lost hook,
+    and graph_fresh's own with no graph_map, stay lost."""
+    def entry(command: str) -> str:
+        return "hook:SessionStart:" + json.dumps({"hooks": [{"command": command, "type": "command"}]}, sort_keys=True)
+    fresh, other = entry('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'), entry("python other.py")
+    with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+        repo = Path(tmp)
+        (repo / ".claude" / "hooks").mkdir(parents=True)
+        bare = carried(repo, {fresh, other}) == {fresh, other}
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionStart": [{"hooks": [{"command": "graph_map.py"}]}]}}', encoding="utf-8")
+        for name in ("graph_map.py", "graph_fresh.py"):
+            (repo / ".claude" / "hooks" / name).write_text("", encoding="utf-8")
+        return bare and carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
+
+
+def folded_selftest() -> bool:
+    """carried() excuses graph_fresh.py's start hook only where graph_map.py's is installed (full and max recorded
+    `drops at graphify.base+map` without it, 2026-12-18), and excuses no other lost start hook there."""
+    def group(script: str) -> dict:
+        return {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}
+
+    def lost(script: str, left: list[str]) -> set:
+        with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+            repo = Path(tmp)
+            (repo / ".claude").mkdir()
+            (repo / ".claude" / "settings.json").write_text(
+                json.dumps({"hooks": {"SessionStart": [group(s) for s in left]}}), encoding="utf-8")
+            return carried(repo, {"hook:SessionStart:" + json.dumps(group(script), sort_keys=True)})
+    return (not lost("graph_fresh.py", ["graph_map.py"]) and bool(lost("graph_fresh.py", ["other.py"]))
+            and bool(lost("graph_fresh.py", [])) and bool(lost("other.py", ["graph_map.py"])))
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -906,7 +959,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
                                    ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
-                                   ("speedGHM", "bench speed (speedGHM)"))),
+                                   ("speedGHM", "bench speed (speedGHM)"), ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
                                    ("constitution_selftest", "checkup constitution"))),
@@ -927,6 +980,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
+              ("bench stack: a start hook another hook now runs is not dropped", carried_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
               ("bench --exam: every arm installs before any session", arms_install_selftest),
@@ -936,7 +990,9 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
-              ("bench --selftests --changed reaches the right selftests", touched_selftest)]
+              ("bench --selftests --changed reaches the right selftests", touched_selftest),
+              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest),
+              ("bench: a start hook folded into another is no drop", folded_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
@@ -1429,7 +1485,7 @@ def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> st
     The newest row with a reading decides, whichever process wrote it: rows are shared by every bench run at once."""
     usage = usage or USAGE
     newest = None
-    for line in usage.read_text(encoding="utf-8").splitlines()[-400:] if usage.is_file() else []:
+    for line in rowsGHM.lines(usage)[-400:]:
         try:
             row = json.loads(line)
         except ValueError:
@@ -1522,7 +1578,7 @@ def checks_selftest() -> bool:
         USAGE = Path(tmp) / "usage.txt"
         try:
             exam(repo, sheet, "none", record, ask=work, quiet=True, arm="bare")
-            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+            rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
     return (said == (7, 9) and grade_checks("CHECKS 3/9\nnoise\n") is None and grade_checks("CHECKS 10/9") is None
@@ -1863,7 +1919,7 @@ def setup_selftest() -> bool:
             bad = exam(repo, {"_dir": str(side), "q": [{"id": "f", "build": True, "ask": "x", "key": key,
                                                          "setup": "python -c \"raise SystemExit(3)\""}]},
                        "none", Path(tmp) / "exams.txt", ask=work, quiet=True, arm="bare")
-            rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()]
+            rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
         finally:
             USAGE = kept
     return good == 0 and bad == 2 and asked == [True] and [r.get("verdict") for r in rows] == ["RIGHT"]
@@ -2117,8 +2173,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                        **grade, **phase.get("usage", {})}
                 if "key_fail" in row:        # what the rest of the row leaves of 1900: Read cuts a line at 2000
                     row["key_fail"] = key_fail(failed, 1900 - len(json.dumps({**row, "key_fail": {}})))
-                with USAGE.open("a", encoding="utf-8", newline="\n") as rows_file:
-                    rows_file.write(json.dumps(row) + "\n")
+                rowsGHM.append(USAGE, json.dumps(row))
             rows.append(f"{verdict:9} {q['id']:18} truth {truth!r}  said {got['answer'][:80]!r}  "
                         f"{got['tokens']:,} tokens  {got['seconds']} s")
     proven = len(verdicts) - verdicts.count("NO KEY")
@@ -2134,7 +2189,9 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                    and not any(s["id"] == b["id"] for s in bets if s["type"] == "settled")]
         if waiting and record is not None:
             print(f"open bets on {arm} here: {', '.join(waiting)}. Run: python -B workshop/bench/evolveGHM.py settle")
-    if record is not None:
+    if record is not None and rowsGHM.folder(record).is_dir():
+        rowsGHM.append(record, line)
+    elif record is not None:
         old = record.read_text(encoding="utf-8") if record.is_file() else (
             "# Every memory exam, one line a run, appended by benchGHM.py --exam. Never edited by hand.\n")
         record.write_text(old + line + "\n", encoding="utf-8", newline="\n")
@@ -3035,7 +3092,7 @@ def paired(one: str, other: str, rows: list[dict] | None = None, model: str = ""
     if one == other:
         return [f"{one} against itself is no comparison"]
     if rows is None:
-        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+        rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     groups: dict = {}
     for row in rows:
         if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
@@ -3117,7 +3174,7 @@ def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[t
     pieces_sha; a whole preset stands against `bare`. rent() judges each comparison alone; odds() judges them together,
     and asks for `sessions`: each session's turns as one run (whole_sessions), with no phase in the key."""
     if rows is None:
-        rows = [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines() if line.strip()] if USAGE.is_file() else []
+        rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     rows = [r for r in rows if r.get("stop") != "api_error"]      # a crashed API call is no run (rent_crash_selftest)
     rows = whole_sessions(rows) if sessions else rows
     groups: dict = {}
@@ -3225,7 +3282,7 @@ def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
     plus 1 (a simulation of this bench's noise needed one more run than the formula at small n). Reads only."""
     import math
     from collections import defaultdict
-    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
+    rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE)
                                           if line.strip().startswith("{")]
     runs, open_run = defaultdict(list), {}
     for row in rows:
@@ -3384,8 +3441,7 @@ def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
     cost a run over bare's in the same cells. Score = quality + 0.1 x (1 - cost). An arm whose quality is below 0 is
     listed after the ranked ones as "trades quality" (Max: never trade quality); one at -0.01 or above is a tie.
     The table loadout/presets/experiments/drafts/FAVOURITES.md was read from this. Reads only."""
-    rows = rows if rows is not None else [json.loads(line) for line in USAGE.read_text(encoding="utf-8").splitlines()
-                                          if line.strip()] if USAGE.is_file() else []
+    rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
     cell: dict = {}
     for r in rows:
         arm, verdict = r.get("arm"), r.get("verdict")
@@ -3535,9 +3591,8 @@ def startload(repo: Path, model: str, record: Path | None = USAGE, run=None) -> 
         lines.append(f"{part:28} {got['start_tokens']:>7,} tokens  ({got['start_tokens'] - full:+,})  "
                      f"{got['skills']} skills, {got['mcp_servers']} MCP, {got['tools']} tools, {got['plugins']} plugins")
         if record is not None:
-            with record.open("a", encoding="utf-8", newline="\n") as rows_file:
-                rows_file.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "model": model,
-                                            "q": "startload", "part": part, **got}) + "\n")
+            rowsGHM.append(record, json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(),
+                                               "model": model, "q": "startload", "part": part, **got}))
     return lines
 
 
@@ -4214,6 +4269,44 @@ def render_grid(names: list[str], cells: dict[tuple[str, str], str]) -> list[str
     return lines + ["", *packed("No `install.py`, so not in the grid:", [f"`{p}`" for p in no_installer] or ["none"])]
 
 
+def last_proof(name: str, order: list, verdict: str, page: str | None = None, on_path=shutil.which) -> str:
+    """The stack's ✓ row already in STACKS.md, when this run could not prove it for want of a program and not of a
+    piece: `needs-deck` on a machine without Deck says nothing about the stack. '' when the row is to be written new:
+    any other verdict, a needed piece, a program that is here, the pieces changed since, or no ✓ row to keep.
+    2026-12-18: a cloud run without Deck wrote ✗ over the stack deck row proven on Max's PC, and the checkup failed."""
+    need = verdict[6:] if verdict.startswith("needs-") else ""
+    if not need or need in {short(piece) for piece in pieces()} or on_path(need):
+        return ""
+    page = (OUT.read_text(encoding="utf-8") if OUT.is_file() else "") if page is None else page
+    start = f"| **{name}** | {' + '.join(short(p) for p in order)} | ✓ |"
+    return next((line for line in page.splitlines() if line.startswith(start)), "")
+
+
+def held_selftest() -> bool:
+    """last_proof keeps a ✓ row only for a missing program; carried counts graph_fresh's start hook as folded only
+    once graph_map's is wired."""
+    order = ["kits/limit/budget/budget.deck", "kits/remember/shutdown/shutdown.stub"]
+    good = "| **stack deck** | budget.deck + shutdown.stub | ✓ | 5 |"
+    none = lambda name: None  # noqa: E731
+    kept = last_proof("stack deck", order, "needs-deck", good, none) == good
+    here = last_proof("stack deck", order, "needs-deck", good, lambda name: "/bin/deck") == ""
+    piece = last_proof("stack deck", order, "needs-" + short(pieces()[0]), good, none) == ""
+    other = last_proof("stack deck", order, "drops", good, none) == "" and last_proof("stack deck", order, "ok", good, none) == ""
+    changed = last_proof("stack deck", order[:1], "needs-deck", good, none) == ""
+    failed = last_proof("stack deck", order, "needs-deck", good.replace("✓", "✗ error"), none) == ""
+    group = lambda script: "hook:SessionStart:" + json.dumps({"hooks": [{"type": "command", "command": f"python {script}"}]}, sort_keys=True)  # noqa: E731
+    with tempfile.TemporaryDirectory(prefix="bench-", ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        (repo / ".claude").mkdir()
+        wire = lambda script: (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [  # noqa: E731
+            {"hooks": [{"type": "command", "command": f"python {script}"}]}]}}), encoding="utf-8")
+        wire("graph_map.py")
+        folded = carried(repo, {group("graph_fresh.py")}) == set() and carried(repo, {group("memory.py")}) != set()
+        wire("other.py")
+        dropped = carried(repo, {group("graph_fresh.py")}) != set()
+    return all((kept, here, piece, other, changed, failed, folded, dropped))
+
+
 def render_stacks(results: dict) -> list[str]:
     lines = ["## Stacks proven and measured", "",
              "Read at start = bytes every session in that workspace is made to read before anyone types "
@@ -4227,6 +4320,10 @@ def render_stacks(results: dict) -> list[str]:
              "| fresh Stop | long output | per subagent |",
              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for name, (order, verdict, at, m) in results.items():
+        held = last_proof(name, order, verdict)
+        if held:
+            lines.append(held)
+            continue
         if verdict != "ok":
             lines.append(f"| **{name}** | {' + '.join(short(p) for p in order)} | ✗ {verdict} at {short(at)} | | | | | | | | | |")
             continue

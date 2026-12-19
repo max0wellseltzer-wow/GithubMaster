@@ -1183,6 +1183,27 @@ HOLES_OK = ("git commit -m 'fix'", "make test 2>&1 | tail -5", "make &> scratch/
             "echo $((1 + 2)) > scratch/n.txt", 'deck note "a; vars/\\$()/python -c x" 2>&1')
 
 
+# ---- carried from the neural-lace branch (PR 188): names master did not have; NAME_lace is the branch's own
+# ---- version of a name both had, used only by the code below
+
+
+WORD_BREAK = " \t\r\n;&|()<>"                    # what may come before a # that starts a comment
+
+
+# where a scan of a heredoc stops, by the innermost open construct (see strip_heredocs)
+HEREDOC_STOPS = {"": re.compile(r"[\\'\"`$()<#\n]"), "(": re.compile(r"[\\'\"`$()<#\n]"),
+                 '"': re.compile(r"[\\\"`$]"), "((": re.compile(r"[()'\"`\\]"), "a(": re.compile(r"[()'\"`\\]"),
+                 "{": re.compile(r"[{}()'\"`\\]")}
+
+
+SAME_LINE_WORD = re.compile(r"[^\S\n]*(\w+)[^\S\n]*(?=\n|\Z)")   # the rest of a line that is one word (attack round 10)
+
+
+# A piece of a word (a quoted string, an escaped character, a run of plain characters) with a redirect sign right after
+# it. The sign is an operator there too: `echo hi>out.txt` makes the file (attack round 11).
+GLUED = re.compile(r"""(?:(?<=\s)|^)#[^\n]*|('[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s>&'"\\]+)(&?>)?""", re.S)
+
+
 # Items 16-21 (2026-12-15). Each command is refused (MORE_REFUSED) or must pass (MORE_FREE) by guard_bash's own checks.
 MORE_REFUSED = (
     ("__import__ os.system", "python3 -c \"__import__('os').system('touch config/checks.txt')\""),

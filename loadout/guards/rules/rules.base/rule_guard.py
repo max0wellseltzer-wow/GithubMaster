@@ -216,7 +216,17 @@ def on_edit(event: dict) -> int:
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 
 
-def wire(settings: dict) -> dict:
+def slotted_events(repo: Path) -> set:
+    """The events for which .claude/switchboard.json already holds this guard in a slot. settings.json then runs
+    the switchboard, the switchboard runs the guard, and a hook written beside it ran the guard twice (2026-12-18)."""
+    try:
+        slots = json.loads((Path(repo) / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        return {str(slot.get("event")) for slot in slots if isinstance(slot, dict) and "rule_guard.py" in str(slot.get("command", ""))}
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def wire(settings: dict, slotted: set = frozenset()) -> dict:
     """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
     second install changes nothing and no other piece's hook moves (bench: rules.base then layout.project)."""
     limit = {"type": "command", "timeout": 1800}     # three times Claude Code's 600 seconds, as settings_merge.LIMIT
@@ -236,6 +246,8 @@ def wire(settings: dict) -> dict:
         else:
             del hooks[event]
     for event, group in mine.items():
+        if event in slotted:           # a switchboard slot holds this hook, on or switched off: no second copy beside it
+            continue
         if group not in hooks.setdefault(event, []):
             hooks[event].append(group)
     settings["hooks"] = hooks
@@ -252,7 +264,7 @@ def install(repo: Path) -> None:
         shutil.copyfile(Path(__file__).resolve(), dest)
     target = repo / ".claude/settings.json"
     settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
-    target.write_text(json.dumps(wire(settings), indent=2) + "\n", encoding="utf-8")
+    target.write_text(json.dumps(wire(settings, slotted_events(repo)), indent=2) + "\n", encoding="utf-8")
     (repo / ".git" / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
 
 
@@ -283,6 +295,13 @@ def selftest() -> int:
         hook({}, "--start")
         (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
         bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
+        held = wire({}, {"PreToolUse", "Stop"})["hooks"]
+        bad += [f"a hook a switchboard slot holds was written beside it: {sorted(held)}"] * (sorted(held) != ["SessionStart"])
+        (repo / ".claude").mkdir(exist_ok=True)
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "Stop", "command": HOOK + " --stop", "mode": "off"}, {"event": "PreToolUse", "command": "python other.py"}, 3]}),
+            encoding="utf-8")
+        bad += [f"slotted_events gave {slotted_events(repo)}, not Stop alone"] * (slotted_events(repo) != {"Stop"})
     finally:
         import shutil
         shutil.rmtree(repo, ignore_errors=True)

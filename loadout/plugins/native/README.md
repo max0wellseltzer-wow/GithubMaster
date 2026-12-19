@@ -62,4 +62,8 @@ Turn it off: `GHM_NATIVE=0` in the environment.
   surrogate, where Python reads three U+FFFD. On Windows a path with one is not checked as Python's ValueError.
 - `GHM_BREAKER_AFTER` of digits that are not decimal (`²`): Python's hook fails (silent), the port uses 3. On
   Windows, env text outside the ANSI code page is not read as Python reads it.
+- read_once: the path key is `os.path.realpath`'s but for a chain of links that loops (Python keeps the path as
+  far as it got), and on Windows a path with a NUL or one `ntpath.realpath` reads its own way (a device name,
+  a `\\?\` prefix). Its diff is `difflib.unified_diff` line for line (SequenceMatcher's blocks, autojunk at
+  200 lines), with no known difference.
 - `save_point list|diff|restore` and `undo_edit list|restore` stay in Python: only the hook is ported.

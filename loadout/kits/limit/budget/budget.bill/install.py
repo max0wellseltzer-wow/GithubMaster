@@ -2,7 +2,11 @@
 what each hook put in, and what each model cost.
 
     python <GithubMaster>/loadout/kits/limit/budget/budget.bill/install.py <repo>
+    python <GithubMaster>/loadout/kits/limit/budget/budget.bill/install.py <repo> --receipt <tracked/file.csv>
     python install.py --selftest
+
+--receipt also wires one Stop hook, `bill.py --receipt <file>`: one row a session into that file (relative to the
+repo, no spaces, kept by git; mark it merge=union in .gitattributes). Without it this piece wires no setting.
 
 Copies bill.py and prices.json to <repo>/.claude/hooks/. `python .claude/hooks/bill.py <transcript.jsonl> [more.jsonl]`
 answers, with no model: what was read from cache, written to it (1-hour and 5-minute apart), sent fresh and written out;
@@ -50,9 +54,25 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402  (every installer resolves the one library; this piece wires no setting)
 
 
-def install(repo: Path) -> Path:
-    """bill.py and prices.json into <repo>/.claude/hooks/ (settings_merge.place); returns bill.py's copy."""
-    return settings_merge.place(HERE, Path(repo), "bill.py", "prices.json")
+def install(repo: Path, receipt: str | None = None) -> Path:
+    """bill.py and prices.json into <repo>/.claude/hooks/ (settings_merge.place); returns bill.py's copy. With
+    `receipt` (a path inside the repo), also the Stop hook that writes one row a session there."""
+    copied = settings_merge.place(HERE, Path(repo), "bill.py", "prices.json")
+    if receipt:
+        line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py" --receipt {receipt}'
+        settings_merge.rewire(Path(repo).resolve(), line, {"Stop": ""})
+        settings_merge.merge(Path(repo).resolve(), {"Stop": [{"hooks": [{"type": "command", "command": line}]}]})
+        settings_merge.allow_new(Path(repo), [receipt], "budget.bill")
+    return copied
+
+
+def receipt_path(to: str) -> str:
+    """The --receipt file, refused unless it is relative, inside the repo and free of spaces."""
+    from pathlib import PurePosixPath
+    path = PurePosixPath(to)
+    if not to or to.startswith("-") or path.is_absolute() or ".." in path.parts or " " in to or ":" in to:
+        raise SystemExit(f"REFUSED: --receipt needs a relative path inside the repo with no spaces, not {to!r}. Nothing was written.")
+    return to
 
 
 def planted(plain: bool = False) -> list[dict]:
@@ -270,10 +290,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", nargs="?", type=Path)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--receipt", help="also wire the Stop hook that writes one row a session into this tracked file")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    install(a.repo)
-    print("budget.bill installed (bill.py and prices.json)")
+    to = receipt_path(a.receipt) if a.receipt is not None else None
+    install(a.repo, to)
+    print("budget.bill installed (bill.py and prices.json)" + (f"; session rows to {to}" if to else ""))
