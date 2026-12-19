@@ -47,7 +47,7 @@ def tagged(path: Path) -> list[dict]:
             r = json.loads(text)
         except ValueError:
             continue
-        if isinstance(r, dict) and r.get("arm"):
+        if isinstance(r, dict) and r.get("arm") and r.get("stop") != "api_error":   # a run the API killed is no verdict (armsGHM.load)
             r["cell"] = f"{r.get('model')}|{r.get('sheet')}|{r.get('q')}"
             r["right"] = r.get("verdict") == "RIGHT"
             out.append(r)
@@ -125,6 +125,8 @@ def selftest() -> int:
                              "cost_list_usd": 1.0 + (i % 3) * 0.01, "turns": 10 + i % 2})
                 fake.append({"arm": "lean", "model": "m", "sheet": "s", "q": q, "verdict": "RIGHT",
                              "cost_list_usd": 0.5 + (i % 3) * 0.01, "turns": 5 + i % 2})
+        fake.append({"arm": "bare", "model": "m", "sheet": "s", "q": "a", "verdict": "WRONG", "cost_list_usd": 0.0,
+                     "stop": "api_error"})      # an api_error row must not be counted (48 below)
         usage.write_text("\n".join(json.dumps(r) for r in fake) + "\nnot json\n", encoding="utf-8")
         rows = tagged(usage)
         bad += [f"rows {len(rows)}"] * (len(rows) != 48)
