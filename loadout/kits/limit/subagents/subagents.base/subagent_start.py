@@ -127,45 +127,40 @@ def split(text: str) -> list[str]:
     return [part for part in out if part]
 
 
-def listed(path: Path) -> list[str]:
-    """The commands of a cache.startpack list (.claude/startpack.txt) that run at a startup: `#` lines and
-    `@REGEX ` lines for another source are left out, the `first ` mark is taken off."""
-    out = []
+RUNNER = re.compile(r"switchboard\.py\W+run\s+SessionStart\b|cache_startpack\.py\W+--hook\b")
+
+
+def start_groups(settings: dict, top: Path | None = None) -> list:
+    """The workspace's SessionStart groups, each hook on its own. Where the settings run a switchboard or a start
+    list, that one line is replaced by the hooks it runs: the switchboard.json slots that are not off and the
+    .claude/startpack.txt lines (`@REGEX ` is the group's matcher, `first ` is dropped). Run as one hook, the whole
+    start came back as one part, so nothing was told apart, ordered or cut by kind (2026-12-18)."""
+    top = ROOT if top is None else top
+    groups = [g for g in settings.get("hooks", {}).get("SessionStart", []) if isinstance(g, dict)]
+    if not any(RUNNER.search(str(h.get("command") or "")) for g in groups for h in g.get("hooks", []) if isinstance(h, dict)):
+        return groups
+    out = [{**g, "hooks": [h for h in g.get("hooks", []) if isinstance(h, dict) and not RUNNER.search(str(h.get("command") or ""))]}
+           for g in groups]
     try:
-        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        slots = json.loads((top / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+    except (OSError, ValueError, AttributeError):
+        slots = []
+    for slot in slots:
+        if (isinstance(slot, dict) and slot.get("event") == "SessionStart" and slot.get("mode", "on") != "off"
+                and not RUNNER.search(str(slot.get("command") or ""))):
+            out.append({"matcher": slot.get("matcher") or "", "hooks": [{"command": str(slot.get("command") or "")}]})
+    try:
+        lines = (top / ".claude" / "startpack.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines()
     except OSError:
-        return out
-    for line in map(str.strip, lines):
+        lines = []
+    for line in lines:
+        line, matcher = line.strip(), ""
         if line.startswith("@"):
-            regex, _, line = line[1:].partition(" ")
-            if not matches({"matcher": regex}):
-                continue
-        line = line[6:].strip() if line.startswith("first ") else line
+            matcher, _, line = line[1:].partition(" ")
+        line = line.strip().removeprefix("first ").strip()
         if line and not line.startswith("#"):
-            out.append(line)
+            out.append({"matcher": matcher, "hooks": [{"command": line}]})
     return out
-
-
-def start_commands(settings: dict) -> list[str]:
-    """Every command the workspace runs at a session's start, through the two runners that stand in for them:
-    `switchboard.py run SessionStart` (its slots in .claude/switchboard.json that are not off) and
-    `cache_startpack.py --hook` (its list). Until 2026-12-18 only settings.json was read: once those runners held
-    the hooks, a subagent here was told one line (0 to 326 bytes), no card index and no memory."""
-    first = [str(hook.get("command") or "").strip() for group in settings.get("hooks", {}).get("SessionStart", [])
-             if matches(group) for hook in group.get("hooks", [])]
-    out = []
-    for command in first:
-        if "switchboard.py" in command and "run SessionStart" in command:
-            try:
-                slots = json.loads((ROOT / ".claude/switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
-            except (OSError, ValueError, AttributeError):
-                slots = []
-            out += [str(slot.get("command") or "").strip() for slot in slots if isinstance(slot, dict)
-                    and slot.get("event") == "SessionStart" and slot.get("mode", "on") != "off" and matches(slot)]
-        else:
-            out.append(command)
-    return [each for command in out for each in
-            (listed(ROOT / ".claude/startpack.txt") if "cache_startpack.py" in command and "--hook" in command else [command])]
 
 
 def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
@@ -173,8 +168,11 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     payload = json.dumps(dict(event, hook_event_name="SessionStart", source="startup"))
     env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT.as_posix(), GHM_SUBAGENT="1")
     ran, jobs = set(), []
-    for command in start_commands(settings):
-        if True:
+    for group in start_groups(settings):
+        if not matches(group):
+            continue
+        for hook in group.get("hooks", []):
+            command = str(hook.get("command") or "").strip()
             key = sub_key(command)
             if not command or not key or "subagent_start.py" in command or key in ran:
                 continue                          # a hook registered twice (two copies of one script) runs once
@@ -349,6 +347,18 @@ def selftest() -> int:
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
+        board = {"hooks": {"SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}, {"command": "python own.py"}]}]}}
+        (ROOT / ".claude/switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "python slot.py"}, {"event": "SessionStart", "command": "python off.py", "mode": "off"},
+            {"event": "Stop", "command": "python stop.py"}, {"event": "SessionStart", "command": "python cache_startpack.py --hook"}]}),
+            encoding="utf-8")
+        (ROOT / ".claude/startpack.txt").write_text("# a note\n@compact python keep.py\nfirst python doctor.py\n", encoding="utf-8")
+        got = [(g.get("matcher") or "", h["command"]) for g in start_groups(board, ROOT) for h in g["hooks"]]
+        if got != [("", "python own.py"), ("", "python slot.py"), ("compact", "python keep.py"), ("", "python doctor.py")]:
+            problems.append(f"a switchboard's start was not its hooks one by one: {got}")
+        plain = {"hooks": {"SessionStart": [{"hooks": [{"command": "python own.py"}]}]}}
+        if start_groups(plain, ROOT) != plain["hooks"]["SessionStart"]:
+            problems.append("settings that run no switchboard were given its slots")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SUBAGENT START " + ("FAILED" if problems else "OK"))
