@@ -147,6 +147,26 @@ def run_one(argv: list[str], event: dict, tmp: str, project: Path, timeout: floa
     return r.returncode, (msg[0][:160] if msg else "")
 
 
+def boarded(settings: Path, hooks: dict) -> dict:
+    """For a workspace's own .claude/settings.json: its events with the hooks its switchboard slots and startpack.txt
+    lines run added as groups, so each is preflighted like a hook written in the file (2026-12-18: with the hooks in
+    slots, only the `switchboard.py run` lines were checked). {} for any other file, or when hookkit is not found."""
+    if settings.name != "settings.json" or settings.resolve().parent.name != ".claude":
+        return {}
+    kit_home = next((p for p in (Path(__file__).resolve().parents[2] / "hooks", settings.resolve().parent / "hooks")
+                     if (p / "hookkit.py").is_file()), None)
+    if kit_home is None:
+        return {}
+    sys.path[:0] = [p for p in [str(kit_home)] if p not in sys.path]
+    import hookkit
+    out = {event: list(groups) for event, groups in hooks.items()}
+    for row in hookkit.hooks_in_force(settings.resolve().parent.parent):
+        if row["source"] in ("switchboard.json", "startpack.txt") and not row["runner"]:
+            group = {"hooks": [{"type": "command", "command": row["command"]}]}
+            out.setdefault(row["event"], []).append({"matcher": row["matcher"], **group} if row["matcher"] else group)
+    return out
+
+
 def preflight(settings: Path, project: Path | None = None, cases: list | None = None,
               run: bool = True) -> list[tuple[str, str]]:
     findings: list[tuple[str, str]] = []
@@ -155,7 +175,8 @@ def preflight(settings: Path, project: Path | None = None, cases: list | None = 
     except (OSError, ValueError) as exc:
         return [("FAIL", f"{settings}: cannot read as JSON ({exc})")]
     project = project or settings.resolve().parent.parent
-    hooks = cfg.get("hooks") or {}
+    hooks = {event: list(groups or []) for event, groups in (cfg.get("hooks") or {}).items()}
+    hooks.update(boarded(settings, hooks))
     if not hooks:
         return [("WARN", f"{settings}: no hooks")]
     cases = cases or []
@@ -167,6 +188,9 @@ def preflight(settings: Path, project: Path | None = None, cases: list | None = 
         for g in groups or []:
             mf, tools = check_matcher(g.get("matcher"))
             for level, msg in mf:
+                # only a tool event's matcher names tools: SessionStart's is a source (startup, compact), others a kind
+                if "not a known tool name" in msg and event_name not in ("PreToolUse", "PostToolUse", "PermissionRequest"):
+                    continue
                 findings.append((level, f"{event_name} matcher: {msg}"))
             for h in g.get("hooks") or []:
                 if h.get("type") != "command":

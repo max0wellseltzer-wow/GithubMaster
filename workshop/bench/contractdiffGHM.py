@@ -123,6 +123,7 @@ def findings(contract: str, cases_text: str, surface: Path, door_text: str) -> l
         shots = [snapshot_of(surface / f"{n}.txt") for n in r["cases"]]
         shots = [s[0] for s in shots if s]
         for lit in re.findall(r"`([^`<>{}]{4,})`", r["get"]):
+            lit = lit.replace("\\|", "|")        # a table cell escapes its pipes; the output does not
             if shots and not any(literal_in(lit, t) for t in shots):
                 out.append(f"row `{r['cmd']}` says it prints `{lit}`; no output of {', '.join(r['cases'])} holds it")
     prefixes = [row_words(r["cmd"]) for r in rows]
@@ -140,14 +141,14 @@ def findings(contract: str, cases_text: str, surface: Path, door_text: str) -> l
 
 def selftest() -> int:
     contract = ("| Command | You give | You get | Exit | Case |\n|---|---|---|---|---|\n"
-                "| `ghm one` | x | `HELLO there` | 0 | 01-one |\n"
+                "| `ghm one` | x | `HELLO there [a\\|b]` | 0 | 01-one |\n"
                 "| `ghm two <ws>` | x | `MISSING words` | 0 | 02-two, 09-gone |\n"
                 "| `ghm four` | x | plain | 0 | not pinned |\n")
     cases = "01-one | one\n02-two | two {ws}\n03-three | three\n05-four | four --x\n"
     door = '"""door\n\n    ghm one   a\n    ghm five  b\n"""\n'
     with tempfile.TemporaryDirectory() as tmp:
         s = Path(tmp)
-        (s / "01-one.txt").write_text("# command: ghm one\nHELLO there\n[exit 1]\n", encoding="utf-8")
+        (s / "01-one.txt").write_text("# command: ghm one\nHELLO there [a|b]\n[exit 1]\n", encoding="utf-8")
         (s / "02-two.txt").write_text("# command: ghm two\nok\n[exit 0]\n", encoding="utf-8")
         got = findings(contract, cases, s, door)
     want = ["says exit 0; case 01-one exits 1", "09-gone, which is not in cases.txt", "says it prints `MISSING words`",
