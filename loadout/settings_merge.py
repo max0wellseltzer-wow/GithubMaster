@@ -117,7 +117,8 @@ def save(target: Path, settings: dict) -> None:
     slots = None
     if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
         slots = json.loads(board.read_text(encoding="utf-8-sig"))
-        settings = switchboard().absorb(settings, slots)
+        board_code = switchboard()                            # a start hook cache.startpack lists is not slotted twice
+        settings = board_code.absorb(settings, slots, board_code.packed(target.parent.parent))
     text = jsontext(target, settings)
     if on_disk(text) > MAX_TEXT:                         # counted as the reader counts: bytes of the file
         raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
@@ -188,6 +189,11 @@ def forms(rules: list) -> list:
         spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
         out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
     return out
+
+
+def protect(paths: list) -> list:
+    """One path or glob per entry -> its Edit and Write deny rules (the pair every protected file needs)."""
+    return [f"{tool}({path})" for path in paths for tool in ("Edit", "Write")]
 
 
 def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
