@@ -1,6 +1,6 @@
 {
  "name": "forge-quorum",
- "for": "forge-ledger plus the price signals budget.meter, budget.thermostat and budget.tide, put behind a quorum: the session hears a fresh-start nudge only when thermostat and tide agree. Settles open item (3) of the 2026-12-18 bench plan from the other side: not which nudge, but whether two agreeing beat one. Not benched.",
+ "for": "forge-ledger plus the price signals budget.meter, budget.thermostat and budget.tide,\nput behind a quorum: the session hears a fresh-start nudge only when thermostat and tide agree. Settles open item (3) of the 2026-12-18 bench plan from the other side: not which nudge, but whether two agreeing beat one. Not benched.",
  "pieces": [
   "deny.base",
   "tools.lean",

@@ -514,6 +514,15 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "Stop:bill.receipt",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py\" --receipt workshop/bench/sessions.csv",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }

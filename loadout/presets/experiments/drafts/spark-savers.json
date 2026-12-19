@@ -1,0 +1,57 @@
+{
+  "name": "spark-savers",
+  "start_bytes": 2800,
+  "for": "Draft (Max, 2026-12-18: save cost on long, context-heavy sessions). spark-long, the everywhere default, kept whole (its memory, goal, recall and shutdown pieces), plus the cost pieces of lean-long it lacks. On long-cloud-exam (sonnet) lean-long cost -16% against bare with 340/380 right (bare 166/196); spark-long -7% with 50/60. Earns presets/use/ only if the bench row in workshop/bench/tournaments/open/2026-12-18_spark-savers.txt says so.",
+  "pieces": [
+    "deny.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "tools.unused",
+    "graphify.base+map",
+    "graphify.nomcp",
+    "memory.base",
+    "goal.line",
+    "budget.fresh",
+    "compact.window",
+    "compact.base",
+    "compact.rejected",
+    "recall.ledger",
+    "packet.state",
+    "cache.keep",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "cache.handoff",
+    "compact.indra",
+    "subagents.base",
+    "subagents.lean",
+    "run.lean",
+    "guide.brace",
+    "shutdown.stub"
+  ],
+  "env": {
+    "GHM_START": "lean",
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "1h",
+    "outputStyle": "Concise",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET spark-savers",
+    "READ: line ranges, not whole files.",
+    "EACH PART: write its proving command first (red), edit, same command green.",
+    "AFTER COMPACTION: re-read the goal before any edit.",
+    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins."
+  ],
+  "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported). From lean-long, left out: rtk.base (spark-long's measured reason above); tools.lean and tools.core (spark-long's tools.unused already trims tools; two tool trimmers do not stack untested); budget.plan; CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS.",
+  "measured": "Not measured. Its parts: spark-long (whole) and 8 pieces from lean-long, each benched inside lean-long, not alone. Tournament: workshop/bench/tournaments/open/2026-12-18_spark-savers.txt. Start: 2,731 bytes against spark-long's 1,443 (fractal.base's card index and subagents' agent text, 2026-12-18): ~320 tokens more a call, read from cache at a tenth of the price; budget 2,800 set on purpose, and the bench row decides whether it pays."
+}
