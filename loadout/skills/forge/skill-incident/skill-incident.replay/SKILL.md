@@ -6,7 +6,7 @@ description: Replay every logged misfire of a skill against its current version 
 # Skill incident (replay)
 
 A fix is only real when the mistake that caused it cannot happen again. This replays every logged incident
-(`skill-incident-log`) and says which still happen.
+(`skill-incident.log`) and says which still happen.
 
 ## Steps
 

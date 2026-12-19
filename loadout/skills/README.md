@@ -64,4 +64,4 @@ Every idea not built yet, and its theme: `BACKLOG.md`.
 5. `skill-verdict-sign` / `-calibrated`: WIN, LOSS or TIE; TOO FEW under 6 cases (checkup warns on one reported anyway).
 6. `skill-cost-listing` / `-full`: what it costs on every request and per use.
 7. `skill-rent-report` / `-shelve`: is it used; hide what is not.
-8. `skill-incident-log` / `-replay`: every misfire becomes a test; back to step 2.
+8. `skill-incident.log` / `skill-incident.replay`: every misfire becomes a test; back to step 2.
