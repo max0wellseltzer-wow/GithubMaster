@@ -1534,10 +1534,10 @@ def guard_bash(command: str, cwd=None, session: str = "") -> int:
         relative = target_relative(target)
         if relative is None:              # outside this checkout: not ours to police, unless a worktree's session
             try:                          # reaches back into the main folder by a path that leaves its own copy
-                reached = (ROOT / target).resolve().relative_to(main_checkout().resolve()).as_posix()
+                reached = (ROOT / target).resolve().relative_to(main_folder().resolve()).as_posix()
             except (ValueError, OSError):
                 continue
-            if reason := main_refusal(reached, session, (main_checkout() / reached).exists(), main_checkout()):
+            if reason := main_refusal(reached, session, (main_folder() / reached).exists(), main_folder()):
                 return deny(reason)
             continue
         if (ROOT / ".git").is_dir() and (reason := main_refusal(relative, session, (ROOT / relative).exists())):
@@ -1764,7 +1764,7 @@ def homes_check() -> int:
     return 1 if found else 0
 
 
-def main_checkout() -> Path:
+def main_folder() -> Path:
     """The main checkout of the checkout judged: itself, or for a git worktree (its .git is a file that names
     <main>/.git/worktrees/<name>) the folder that holds that .git."""
     try:
