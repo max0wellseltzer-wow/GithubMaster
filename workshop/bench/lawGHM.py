@@ -58,7 +58,9 @@ def ols(xs, ys):
 
 
 def usage_sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
+    """The log's rows hashed: usage.txt is the folder usage.d/ since the row split, so read it through rowsGHM."""
+    import rowsGHM
+    return hashlib.sha256(rowsGHM.text(Path(path), errors="replace").encode("utf-8")).hexdigest()[:12]
 
 
 def _num(r, k):
