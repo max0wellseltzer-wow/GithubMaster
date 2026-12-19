@@ -37,10 +37,10 @@ def handler(ui: Path, key: str):
         def __init__(self, *args, **kwargs):
             super().__init__(*args, directory=str(ui), **kwargs)
 
-        def end_headers(self):
+        def seal_headers(self):
             if self.path.split("?")[0] in ("/", "/index.html", "/sw.js"):
                 self.send_header("Cache-Control", "no-cache")
-            super().end_headers()
+            http.server.SimpleHTTPRequestHandler.end_headers(self)
 
         def reply(self, code: int, body: object) -> None:
             payload = json.dumps(body, default=str).encode("utf-8")
@@ -57,7 +57,7 @@ def handler(ui: Path, key: str):
                 given = (query.get("token") or [""])[0]
             return hmac.compare_digest(given.encode("utf-8", "replace"), key.encode("utf-8"))
 
-        def do_GET(self):
+        def fetch(self):
             url = urllib.parse.urlparse(self.path)
             if not url.path.startswith("/api/"):
                 return super().do_GET()
@@ -69,7 +69,7 @@ def handler(ui: Path, key: str):
             except (Exception, SystemExit) as error:
                 self.reply(400, {"error": str(error)})
 
-        def do_POST(self):
+        def submit(self):
             url = urllib.parse.urlparse(self.path)
             if url.path != "/api/run":
                 return self.reply(404, {"error": "not found"})
@@ -88,6 +88,8 @@ def handler(ui: Path, key: str):
                                   encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=3600)
             self.reply(200, {"code": done.returncode, "output": done.stdout + done.stderr})
 
+    for wire, own in (("do_GET", Door.fetch), ("do_POST", Door.submit), ("end_headers", Door.seal_headers)):
+        setattr(Door, wire, own)      # http.server's fixed names, bound here: the methods keep ghm2's own
     return Door
 
 
