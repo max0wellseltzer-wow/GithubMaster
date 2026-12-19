@@ -18,6 +18,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     code_of(command)                 the command as it runs: heredoc bodies written to a file (cat, tee) taken out,
                                      ones fed to an interpreter (python -, node, bash) kept
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
+    result_text(block)               the text of one tool_result block (a string, or its text parts joined); None if none
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
     one_line(text)                   True when a value written one record a line reads back whole: str.splitlines()
@@ -25,6 +26,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     ask(text, system)                one call to a small model (haiku) with nothing loaded but `system`: no tools,
                                      project, settings or session kept. None when it cannot be made, so the
                                      caller fails open. GHM_ASK_STUB=<answer> stands in for the model (selftests)
+    hooks_in_force(top)              every hook command the checkout runs: settings.json, settings.local.json,
+                                     switchboard.json slots that are not off, startpack.txt lines. Ask this, never
+                                     settings.json alone, whether a hook is wired
     sandbox()                        a throwaway git repo for a selftest, with one commit
     report(name, bad)                prints each problem and "<NAME> OK" or "<NAME> FAILED"; the exit code
 
@@ -430,6 +434,14 @@ def transcript(ev: dict) -> list:
             continue
         rows += [row] if isinstance(row, dict) else []
     return rows
+
+
+def result_text(block: dict) -> str | None:
+    """The text of one tool_result block: its content when a string, its text parts joined when a list, else None."""
+    body = block.get("content")
+    if isinstance(body, list):
+        body = "".join(part.get("text", "") for part in body if isinstance(part, dict))
+    return body if isinstance(body, str) else None
 
 
 def tool_uses(rows: list):
@@ -1027,6 +1039,57 @@ def one_line(text: str) -> bool:
     """A value a line-based file can hold: splitlines() gives it back whole ("" too). Judge it as given, before
     Path.resolve(), which an ASCII locale cannot encode for \u2028. Refuse or escape what fails (chainGHM set_trigger)."""
     return text == "" or text.splitlines() == [text]
+
+
+def hooks_in_force(top) -> list:
+    """Every hook command a checkout runs, wherever it is listed: [{event, matcher, command, source, runner}].
+    Three files hold them, and a reader of settings.json alone sees one line per event (2026-12-18: the doctor and
+    rtk_guard called RTK and the graph off; herdr_guard refused every helper): .claude/settings.json and
+    settings.local.json (`source` is the file's name); .claude/switchboard.json's slots that are not off, which
+    `switchboard.py run <event>` runs; .claude/startpack.txt's lines, which `cache_startpack.py --hook` runs at
+    SessionStart, less the ones demoted in <git folder>/ghm-startpack-off.txt. `runner` is True for those two lines
+    themselves: they run, and what they run is in the rows after them. A file that is missing or does not parse
+    gives no rows; never raises."""
+    top, out = Path(top), []
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            events = json.loads((top / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks", {})
+            for event, groups in events.items():
+                for group in groups if isinstance(groups, list) else []:      # a malformed part is skipped, not the file
+                    for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
+                        if not isinstance(hook, dict) or not isinstance(hook.get("command"), str):
+                            continue
+                        command = hook["command"]
+                        if hook.get("type", "command") == "command" and command:
+                            runner = bool(re.search(r"switchboard\.py\W+run\b|cache_startpack\.py\W+--hook\b", command))
+                            out.append({"event": event, "matcher": group.get("matcher") or "", "command": command,
+                                        "source": name, "runner": runner})
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+    try:
+        slots = json.loads((top / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        out += [{"event": str(s.get("event", "")), "matcher": s.get("matcher") or "", "command": str(s["command"]),
+                 "source": "switchboard.json", "runner": "cache_startpack.py" in str(s["command"])}
+                for s in slots if isinstance(s, dict) and s.get("command") and s.get("mode", "on") != "off"]
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    try:
+        lines = (top / ".claude" / "startpack.txt").read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    except OSError:
+        lines = []
+    try:
+        off = {n.strip() for n in (home(top) / "ghm-startpack-off.txt").read_text(encoding="utf-8").splitlines()}
+    except OSError:
+        off = set()
+    for line in lines:
+        line = line.strip()
+        if line.startswith("@"):                      # `@REGEX `: only when the start's source matches
+            line = line.partition(" ")[2].strip()
+        if line.startswith("first "):
+            line = line[6:].strip()
+        if line and not line.startswith("#") and not any(n and n in line for n in off):
+            out.append({"event": "SessionStart", "matcher": "", "command": line, "source": "startpack.txt", "runner": False})
+    return out
 
 
 def sandbox() -> Path:
@@ -2351,6 +2414,23 @@ def selftest() -> int:
     pasted = "Please fix the CI.\n\n" + "\n".join(f"{i}. merge every session" for i in range(60)) + "\n\n| a |\n\nDo it now."
     bad += ["own_words kept a pasted list"] * (own_words(pasted) != "Please fix the CI.\n\nDo it now.")
     bad += ["own_words cut a short prompt"] * (own_words("merge all sessions") != "merge all sessions")
+    (top / ".claude").mkdir(exist_ok=True)
+    line = lambda name: {"hooks": [{"type": "command", "command": f"python {name}"}]}  # noqa: E731
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [None, {"hooks": [None]}, line("own.py")], "Odd": None}}), encoding="utf-8")
+    (top / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
+    (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "PreToolUse", "matcher": "Bash", "command": "rtk hook claude", "mode": "quiet"},
+        {"event": "PreToolUse", "matcher": "Bash", "command": "python gone.py", "mode": "off"}, "junk"]}), encoding="utf-8")
+    (top / ".claude" / "startpack.txt").write_text("# a comment\n@compact first python keep.py --start\npython demoted.py\n", encoding="utf-8")
+    (home(top) / "ghm-startpack-off.txt").write_text("demoted.py\n", encoding="utf-8")
+    got = {(r["event"], r["matcher"], r["command"], r["source"], r["runner"]) for r in hooks_in_force(top)}
+    want = {("PreToolUse", "Bash", "python switchboard.py run PreToolUse", "settings.json", True),
+            ("Stop", "", "python own.py", "settings.json", False),
+            ("PreToolUse", "Bash", "rtk hook claude", "switchboard.json", False),
+            ("SessionStart", "", "python keep.py --start", "startpack.txt", False)}
+    bad += [f"hooks_in_force gave {sorted(got ^ want)} more or less than the hooks that run"] * (got != want)
+    bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
     return report("HOOKKIT", bad)
 
 

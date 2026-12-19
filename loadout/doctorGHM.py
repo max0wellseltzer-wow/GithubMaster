@@ -208,18 +208,29 @@ def runners(repo: Path, servers: bool = True) -> str:
     settings = repo / ".claude" / "settings.json"
     return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
-        repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo)
+        repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo) + startpack_commands(repo)
+
+
+def startpack_commands(repo: Path) -> str:
+    """The start hooks .claude/startpack.txt lists: cache.startpack is then the one SessionStart entry and runs each
+    line, so a hook only that list names is wired (2026-12-18: graph_map.py and rtk_guard.py ran from the list, the
+    doctor read settings.json only, called the graph a fault at every stale start and skipped the RTK check).
+    hookkit.hooks_in_force() is the one reader of where hooks are listed."""
+    return "\n" + "\n".join(row["command"] for row in in_force(repo) if row["source"] == "startpack.txt")
 
 
 def switchboard_commands(repo: Path) -> str:
     """The commands of .claude/switchboard.json's slots that are not off. settings.json then holds one line,
     `switchboard.py run <event>`, and the switchboard runs each slot, so a hook only a slot names is wired
-    (11 pieces were called unrun in this repo on 2026-12-18 while every one of them ran)."""
-    try:
-        slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
-    except (OSError, ValueError, AttributeError):
-        return ""
-    return "\n".join(str(s.get("command", "")) for s in slots if isinstance(s, dict) and s.get("mode", "on") != "off")
+    (2026-12-18: 11 hooks were called 'not run' on GithubMaster)."""
+    return "\n".join(row["command"] for row in in_force(repo) if row["source"] == "switchboard.json")
+
+
+def in_force(repo: Path) -> list:
+    if str(G / "kits") not in sys.path:
+        sys.path.insert(0, str(G / "kits"))
+    import hookkit
+    return hookkit.hooks_in_force(repo)
 
 
 def not_run(path: Path, runs: str) -> bool:
@@ -250,9 +261,9 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     if not isinstance(parsed, dict) or not isinstance(parsed.get("hooks", {}), dict):
         return ["broken      .claude/settings.json does not parse as settings, so no hook in it runs"]
     out += settings_shape(wired)
+    wired += "\n" + switchboard_commands(repo) + startpack_commands(repo)   # hooks a slot or the start list runs are wired too
     out += hooks_off(repo)
     parsed = through_board(repo, parsed)       # a switchboard's slots are hooks too; the shape above is the file's own
-    wired += switchboard_commands(repo)
     # GithubMaster itself, or a git worktree of it, also gets its own checkup (checkupGHM.CHECKS). The checkup run
     # is the examined checkout's own, because a checkup examines the files beside it.
     itself = repo == G.parent or all((repo / name).is_file() for name in ("workshop/bench/checkupGHM.py", "loadout/doctorGHM.py"))
@@ -301,7 +312,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += dead_hooks(entries, [path for path in sorted(hooks.glob("*.py")) if re.search(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])", runs)]
                       if hooks.is_dir() else [])
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
-            for event, matcher, name, where in twice(repo, parsed)]
+            for event, matcher, name, where in twice(repo, with_start_list(repo, parsed))]
     out += preset_fault(repo)
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
@@ -394,6 +405,17 @@ def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
     return ({**out, "hooks": hooks} if hooks else out), dropped
 
 
+def with_start_list(repo: Path, parsed: dict) -> dict:
+    """The settings with .claude/startpack.txt's lines read as the SessionStart hooks they are, when a hook in them
+    runs the list (cache_startpack.py --hook). through_board() does the same for switchboard slots."""
+    hooks = parsed.get("hooks") if isinstance(parsed, dict) else None
+    lines = [row["command"] for row in in_force(repo) if row["source"] == "startpack.txt"]
+    if not isinstance(hooks, dict) or not lines or "cache_startpack.py" not in json.dumps(hooks.get("SessionStart", [])):
+        return parsed
+    listed = [{"hooks": [{"type": "command", "command": line, "timeout": 1800}]} for line in lines]
+    return {**parsed, "hooks": {**hooks, "SessionStart": list(hooks.get("SessionStart", [])) + listed}}
+
+
 def untwin(repo: Path) -> list[str]:
     """Take out of .claude/settings.local.json each hook .claude/settings.json already runs (prune()), keeping the
     old file as settings.local.json.bak. Run at every session start (--start), so a twin is gone by the next start,
@@ -410,7 +432,9 @@ def untwin(repo: Path) -> list[str]:
         return []
     if not isinstance(mine, dict) or not isinstance(theirs, dict):
         return []
-    pruned, dropped = prune(mine, hook_keys(through_board(Path(repo), theirs)))   # a slot's hook is run as surely
+    # What settings.json runs is also what its switchboard and its start list run: a cloud setup wrote a preset's
+    # hooks into settings.local.json beside the slots that already ran them, and each ran twice (2026-12-18).
+    pruned, dropped = prune(mine, hook_keys(with_start_list(Path(repo), through_board(Path(repo), theirs))))
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -850,6 +874,7 @@ def selftest() -> int:
         taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
         serve.write_bytes(SHIPPED["graph_serve.py"].read_bytes())          # a graph server ~/.claude.json starts for
         home, os.environ["HOME"] = os.environ.get("HOME"), str(Path(tmp) / "home")   # the folder runs graphify.serve,
+        profile, os.environ["USERPROFILE"] = os.environ.get("USERPROFILE"), str(Path(tmp) / "home")   # Windows' home
         (Path(tmp) / "home").mkdir(exist_ok=True)                           # not this file
         (Path(tmp) / "home" / ".claude.json").write_text(json.dumps(served), encoding="utf-8")
         try:
@@ -857,6 +882,7 @@ def selftest() -> int:
             idle_taken = unserved(repo) == ["graph_serve.py"] and not serve.exists()
         finally:
             os.environ.pop("HOME") if home is None else os.environ.__setitem__("HOME", home)
+            os.environ.pop("USERPROFILE") if profile is None else os.environ.__setitem__("USERPROFILE", profile)
         cases += [("a graph_serve.py whose job a ~/.claude.json graph server does is not told unrun", told_run),
                   ("and the idle copy is taken out: the server never runs the file", idle_taken)]
         inbox, kit = hooks / "obsidian_inbox.py", hooks / "memory_links.py"     # another preset's hook, and one a hook imports
@@ -875,6 +901,28 @@ def selftest() -> int:
         cases += [("a hook another preset left, which a hook here runs, stays", wired_stays),
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
                   ("a library another hook imports stays", library_stays)]
+        (repo / ".claude" / "startpack.txt").write_text('# the start list\nfirst python -S -B "x/graph_map.py"\n', encoding="utf-8")
+        listed = "graph_map.py" in runners(repo) and "start list" not in startpack_commands(repo)
+        (repo / ".claude" / "startpack.txt").unlink()
+        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed)]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as twin_tmp:     # twins of a slot and of a list line
+            twin = Path(twin_tmp)
+            (twin / ".claude").mkdir()
+            subprocess.run(["git", "init", "-q"], cwd=twin, capture_output=True)
+            run_board = lambda event: {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run {event}'}]}  # noqa: E731
+            own = lambda script: {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}  # noqa: E731
+            (twin / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+                "UserPromptSubmit": [run_board("UserPromptSubmit")], "SessionStart": [run_board("SessionStart")]}}), encoding="utf-8")
+            (twin / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+                {"event": "UserPromptSubmit", "command": own("goal_line.py")["hooks"][0]["command"]},
+                {"event": "SessionStart", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}), encoding="utf-8")
+            (twin / ".claude" / "startpack.txt").write_text(own("memory.py")["hooks"][0]["command"] + " --start\n", encoding="utf-8")
+            (twin / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {
+                "UserPromptSubmit": [own("goal_line.py"), own("mine_only.py")], "SessionStart": [own("memory.py")]}}), encoding="utf-8")
+            untwin(twin)
+            left = (twin / ".claude" / "settings.local.json").read_text(encoding="utf-8")
+            cases += [("a local twin of a switchboard slot and of a start-list line is taken out, a hook of its own stays",
+                       "goal_line.py" not in left and "memory.py" not in left and "mine_only.py" in left)]
         cases += [("a graph_serve.py .mcp.json runs stays", run_by_mcp),
                   ("an edited graph_serve.py stays", edited),
                   ("a tracked graph_serve.py stays", tracked_stays),
