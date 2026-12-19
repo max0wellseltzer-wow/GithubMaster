@@ -346,13 +346,63 @@ bool b64decode(const Str& text, Str& out) {            // base64.b64decode(text)
     return true;
 }
 
+Str tr_set(const Str& spec) {                          // _tr_set: 'a-cx' -> 'abcx'
+    Str out;
+    for (size_t i = 0; i < spec.size();) {
+        if (i + 2 < spec.size() && spec[i + 1] == U'-' && spec[i] <= spec[i + 2]) {
+            for (char32_t c = spec[i]; c <= spec[i + 2]; ++c) out += c;
+            i += 3;
+        } else out += spec[i++];
+    }
+    return out;
+}
+
 Printed stdout_of(const Words& argv, const Printed& given) {   // _stdout_of
     const Str name = argv.empty() ? Str() : argv[0];
-    if (name == U"echo") {
+    if (name == U"echo") {                             // bash's echo reads \x escapes only after -e
         Words said;
-        for (size_t i = 1; i < argv.size(); ++i)
+        bool e = false;
+        for (size_t i = 1; i < argv.size(); ++i) {
+            e = e || argv[i] == U"-e";
             if (argv[i] != U"-n" && argv[i] != U"-e" && argv[i] != U"-E") said.push_back(argv[i]);
-        return unescape(join(said, U" ")) + U"\n";
+        }
+        return (e ? unescape(join(said, U" ")) : join(said, U" ")) + U"\n";
+    }
+    if (name == U"rev" && argv.size() == 1 && given) {  // rev <<< '~ fr- mr' prints rm -rf ~
+        Str in_ = *given, out;
+        if (in_.empty() || in_.back() != U'\n') in_ += U'\n';
+        Words lines = split(in_, U'\n');
+        lines.pop_back();
+        for (auto& line : lines) out += Str(line.rbegin(), line.rend()) + U"\n";
+        return out;
+    }
+    if (name == U"tr" && given) {                        // tr 'A-Za-z' 'N-ZA-Mn-za-m': rot13
+        Words sets;
+        Str flags;
+        for (size_t i = 1; i < argv.size(); ++i)
+            if (starts(argv[i], U"-")) flags += argv[i].substr(1); else sets.push_back(tr_set(argv[i]));
+        if (flags == U"d" && sets.size() == 1) {
+            Str out;
+            for (char32_t c : *given) if (sets[0].find(c) == Str::npos) out += c;
+            return out;
+        }
+        if (flags.empty() && sets.size() == 2 && !sets[1].empty()) {
+            Str to = sets[1];
+            while (to.size() < sets[0].size()) to += sets[1].back();
+            std::vector<std::pair<char32_t, char32_t>> map;     // str.maketrans: a later pair of one char wins
+            for (size_t k = 0; k < sets[0].size(); ++k) {
+                bool seen = false;
+                for (auto& kv : map) if (kv.first == sets[0][k]) { kv.second = to[k]; seen = true; }
+                if (!seen) map.emplace_back(sets[0][k], to[k]);
+            }
+            Str out;
+            for (char32_t c : *given) {
+                char32_t put = c;
+                for (auto& kv : map) if (kv.first == c) put = kv.second;
+                out += put;
+            }
+            return out;
+        }
     }
     if (name == U"printf" && argv.size() > 1) {
         Str fmt;                                                           // %b prints its argument with escapes read
@@ -678,9 +728,73 @@ Words unwrap(Words argv) {                             // _unwrap: VAR=x, keywor
     return argv;
 }
 
+using Pairs = std::vector<std::pair<Str, Str>>;
+
+Str vars_in(const Str& w, const Pairs& values) {       // re.sub(r"\$\{(\w+)\}|\$(\w+)", values.get(name, as written), w)
+    Str out;
+    for (size_t i = 0; i < w.size();) {
+        size_t a = 0, b = 0, end = 0;
+        if (w[i] == U'$' && i + 1 < w.size() && w[i + 1] == U'{') {
+            a = b = i + 2;
+            while (b < w.size() && word(w[b])) ++b;
+            end = b > a && b < w.size() && w[b] == U'}' ? b + 1 : 0;
+        }
+        if (w[i] == U'$' && !end) {
+            a = b = i + 1;
+            while (b < w.size() && word(w[b])) ++b;
+            end = b > a ? b : 0;
+        }
+        if (!end) { out += w[i++]; continue; }
+        const Str name = w.substr(a, b - a);
+        const Str* value = nullptr;
+        for (auto& kv : values) if (kv.first == name) value = &kv.second;
+        out += value ? *value : w.substr(i, end - i);
+        i = end;
+    }
+    return out;
+}
+
+Pairs set_before(const Str& t) {   // dict(re.findall(r"(?:^|[;&|\n]\s*)([A-Za-z_]\w*)=([^\s;&|()<>'\"`$\\]*)(?=\s*[;&|\n])", t))
+    Pairs out;
+    const Str seps = U";&|\n", stops = U";&|()<>'\"`$\\";
+    for (size_t p = 0; p <= t.size(); ++p) {
+        size_t i = p;
+        if (p > 0) {
+            if (!in(seps, t[p - 1])) continue;
+            while (i < t.size() && space(t[i])) ++i;
+            if (i > p && i < t.size() && !(t[i] == U'_' || (t[i] < 128 && std::isalpha(int(t[i]))))) continue;
+        }
+        size_t j = i;
+        if (j >= t.size() || !(t[j] == U'_' || (t[j] < 128 && std::isalpha(int(t[j]))))) continue;
+        while (j < t.size() && word(t[j])) ++j;
+        if (j >= t.size() || t[j] != U'=') continue;
+        size_t v = j + 1, e = v;
+        while (e < t.size() && !space(t[e]) && !in(stops, t[e])) ++e;
+        size_t k = e;
+        bool ok = false;
+        while (k < t.size() && space(t[k])) { ok = ok || t[k] == U'\n'; ++k; }
+        ok = ok || (k < t.size() && in(seps, t[k]));
+        if (!ok) continue;
+        const Str name = t.substr(i, j - i), value = t.substr(v, e - v);
+        bool seen = false;
+        for (auto& kv : out) if (kv.first == name) { kv.second = value; seen = true; }
+        if (!seen) out.emplace_back(name, value);
+    }
+    return out;
+}
+
 struct State {
     std::vector<std::pair<Str, Str>> assigned;         // c=rm; for d in ~
     std::vector<std::pair<Str, Printed>> procs;        // <(...) and what it prints
+    std::vector<std::pair<Str, Str>> subs;             // $(...) whose output is known, and that output
+    Str known(Str code) const {                        // _known: each such $(...) put in as its output
+        for (auto& kv : subs) {
+            Str out = kv.second;
+            while (!out.empty() && out.back() == U'\n') out.pop_back();
+            code = replaced(code, kv.first, out);
+        }
+        return code;
+    }
     void set(const Str& name, const Str& value) {
         for (auto& kv : assigned) if (kv.first == name) { kv.second = value; return; }
         assigned.emplace_back(name, value);
@@ -715,6 +829,8 @@ Printed finish(Words raw, std::vector<Words>& found, State& state, Printed given
         Str name = w.substr(a, b - a);
         for (auto& kv : state.assigned) if (kv.first == name) { w = kv.second; break; }
     }
+    if (!raw.empty() && raw[0].find(U'$') != Str::npos)   // a=r; ${a}m, $a$b: known pieces of the command word put in
+        raw[0] = vars_in(raw[0], state.assigned);
     size_t at = Str::npos;
     for (size_t k = 0; k < raw.size() && at == Str::npos; ++k)
         if (base(raw[k]) == U"xargs" && std::all_of(raw.begin(), raw.begin() + k, [](const Str& w) { return wrapperish(base(w)); })) at = k;
@@ -792,7 +908,7 @@ Printed finish(Words raw, std::vector<Words>& found, State& state, Printed given
             ++j;
         }
         Words files = code ? Words() : tail(rest, j);
-        if (code) run(*code, slashes, depth + 1, feed, found);
+        if (code) run(state.known(*code), slashes, depth + 1, feed, found);
         else if (!files.empty() && starts(files[0], U"<(") && !reads_stdin) proc(files[0]);
         else if (files.empty() || reads_stdin || (files.size() == 1 && files[0] == U"-")) {
             if (feed) run(*feed, slashes, depth + 1, Printed(), found);
@@ -800,7 +916,7 @@ Printed finish(Words raw, std::vector<Words>& found, State& state, Printed given
         }
         return Printed();
     }
-    if (name == U"eval") { run(join(rest, U" "), slashes, depth + 1, feed, found); return Printed(); }
+    if (name == U"eval") { run(state.known(join(rest, U" ")), slashes, depth + 1, feed, found); return Printed(); }
     if ((name == U"source" || name == U".") && !rest.empty()) {            // source <(echo ...)
         if (starts(rest[0], U"<(")) proc(rest[0]);
         found.push_back(argv);
@@ -850,9 +966,14 @@ Printed run(const Str& command, bool slashes, int depth, const Printed& given, s
     if (slashes) std::replace(text.begin(), text.end(), U'\\', U'/');
     text = substitutions(text, subs);
     State state;
-    for (auto& inner : subs) {                         // $(...) and <(...) run too
-        Printed printed = run(inner, slashes, depth + 1, Printed(), found);
+    const Pairs before = set_before(text);
+    for (auto& inner : subs) {                         // $(...) and <(...) run too, seeing c=echo set before them
+        Printed printed = run(vars_in(inner, before), slashes, depth + 1, Printed(), found);
         state.procs.emplace_back(U"<(" + inner + U")", printed);
+        if (!printed) continue;
+        bool seen = false;                             // a dict: the last output of one text wins
+        for (auto& kv : state.subs) if (kv.first == U"$(" + inner + U")") { kv.second = *printed; seen = true; }
+        if (!seen) state.subs.emplace_back(U"$(" + inner + U")", *printed);
     }
     std::vector<Tok> toks = tokens(text);
     for (auto& t : toks) {                             // keep: a marker back to the $(...) or <(...) it stands for
