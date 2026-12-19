@@ -183,6 +183,8 @@ loadout/kits/guide/guide/guide.brace/braces/resume-long.brace -> (deleted)
 # 2026-12-18, Max ("delete any rule you find that might improve the whole of the operation"): the RULES.md ritual, never re-read in session 276c7ae1
 .claude/braces/rules-ledger.brace -> (deleted)
 loadout/kits/guide/guide/guide.brace/braces/rules-ledger.brace -> (deleted)
+# 2026-12-18, Max ("yes and yes"): spend.receipt folded into budget.bill (bill.py --receipt); its installed hook copy is dead
+.claude/hooks/spend_receipt.py -> (deleted)
 # 2026-12-13, Max: "Append-only logs: one file per row ... Move the existing rows over." (PR 325, ported 2026-12-18)
 workshop/bench/usage.txt -> workshop/bench/usage.d/00000000_legacy.txt
 workshop/bench/exams.txt -> workshop/bench/exams.d/00000000_legacy.txt

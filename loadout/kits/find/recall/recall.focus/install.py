@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+PORTS = {"gives": [".claude/recall.json"]}   # the paths it searches, written through a variable (blocksGHM)
 
 PAGE = G.parent / "workshop" / "vaults" / "languages" / "longrun.md"
 SAMPLE = Path(__file__).resolve().parent / "readme.sample"     # the selftest's memory: README frozen, see selftest()

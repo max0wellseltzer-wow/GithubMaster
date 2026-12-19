@@ -36,6 +36,9 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
     kits = ["run/run.long"]
     join = "long: "                                      # ALL the messages as one, blocks split by --- lines: one
                                                          # long: job for one leanp session (no pause with join)
+    [arms.fresh]
+    leanp = "edit"
+    fresh = 4                                            # a new session every 4 messages; the repo carries the state
     [arms.chat]
     preset = "lean-chat"                                 # a whole preset applied over the clone first (before kits)
     stack = "e"                                          # one of leanp's --stacks
@@ -364,6 +367,10 @@ def clones() -> Path:
     return mine
 
 
+FRESH = ("This goes on with a job in this repo. The earlier steps are done and are in the working tree, uncommitted: "
+         "read what you need of them (git status shows the files) before you change anything. Next step: ")
+
+
 def run_job_arm(job: Path, spec: dict, arm: dict, name: str, i: int, model: str, top: Path, out: Path) -> dict:
     held = out.with_suffix(".paused.json")
     msgs, cut = [arm.get("prefix", "") + m for m in spec["messages"]], spec.get("pause_after") or len(spec["messages"])
@@ -372,6 +379,7 @@ def run_job_arm(job: Path, spec: dict, arm: dict, name: str, i: int, model: str,
         cut = 1
     ledger = top / "leanp.jsonl"
     env = {**os.environ, **ENV, **arm.get("env", {}), "LEANP_LOG": str(ledger)}
+    before = 0.0                          # fresh = N: what the sessions before the last one cost
     if held.is_file():      # a worker restart killed this run in its pause: carry on from the checkpoint
         k = json.loads(held.read_text(encoding="utf-8"))
         wt, t0, turns, err, compactions, sid, note = (Path(k["wt"]), k["t0"], k["turns"], k["err"], k["compactions"],
@@ -388,7 +396,17 @@ def run_job_arm(job: Path, spec: dict, arm: dict, name: str, i: int, model: str,
         asked = []
         first = msgs[:cut] + ([lambda sid: asked.append(handoff_ask(wt, sid)) or asked[0]]
                               if cut < len(msgs) and arm.get("after_pause") == "handoff" else [])
-        turns, err, compactions, sid = chat(cmd, wt, env, first)
+        step = int(arm.get("fresh") or 0) or len(first) or 1
+        turns, err, compactions, sid = [], None, 0, None
+        for a in range(0, max(len(first), 1), step):       # fresh = N: a new session every N messages
+            before += (turns[-1]["usd"] or 0) if turns else 0
+            part = first[a:a + step]
+            if a and isinstance(part[0], str):
+                part = [FRESH + part[0]] + part[1:]
+            more, err, c, sid = chat(cmd, wt, env, part)
+            turns, compactions = turns + more, compactions + c
+            if err:
+                break
         note = asked[0].split(" at ", 1)[1].split(", before", 1)[0] if asked else None
         if cut < len(msgs) and not err:
             held.write_text(json.dumps({"wt": str(wt), "t0": t0, "turns": turns, "err": err, "compactions": compactions,
@@ -412,7 +430,7 @@ def run_job_arm(job: Path, spec: dict, arm: dict, name: str, i: int, model: str,
     graded = grade(job, wt)
     child = sum(json.loads(x).get("usd") or 0 for x in ledger.read_text().splitlines()) if ledger.is_file() else 0
     row = {"job": job.name, "arm": name, "i": i, "model": model,
-           "usd": carried + ((turns[-1]["usd"] or 0) if turns else 0), "note": note,
+           "usd": carried + before + ((turns[-1]["usd"] or 0) if turns else 0), "note": note,
            "child_usd": child, "secs": round(time.time() - t0), "grade": (graded.splitlines() or ["?"])[-1],
            "detail": graded[-800:], "turns": turns, "err": err, "compactions": compactions, "sent_back": sent_back,
            "sid": sid, "rev": rev}
