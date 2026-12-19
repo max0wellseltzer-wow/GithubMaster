@@ -1,0 +1,1 @@
+{"t": "2026-12-19T08:09:58", "repo": "/home/user", "model": "haiku", "q": "startload", "part": "six core tools", "start_tokens": 10056, "cost_list_usd": 0.0010076000000000002, "tools": 6, "mcp_servers": 0, "skills": 50, "slash_commands": 76, "plugins": 17, "agents": 7}
