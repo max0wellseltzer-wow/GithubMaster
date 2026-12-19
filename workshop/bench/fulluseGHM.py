@@ -42,13 +42,25 @@ def pieces(text: str) -> tuple[int, int, int]:
 
 
 def settings_hook_rows(settings: Path) -> list[tuple[str, str, str]]:
-    """(event, matcher, command) for every hook command in a settings file."""
+    """(event, matcher, command) for every hook command in a settings file. For a workspace's own
+    .claude/settings.json, the hooks its switchboard and startpack lines run stand in for those two lines: the count
+    is of hooks, and the board is none (2026-12-18)."""
     try:
         data = json.loads(settings.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    return [(ev, g.get("matcher", "") or "", h.get("command", ""))
+    rows = [(ev, g.get("matcher", "") or "", h.get("command", ""))
             for ev, groups in (data.get("hooks") or {}).items() for g in groups for h in g.get("hooks", [])]
+    if settings.name == "settings.json" and settings.parent.name == ".claude":
+        kits = str(Path(__file__).resolve().parents[2] / "loadout" / "kits")
+        sys.path[:0] = [p for p in [kits] if p not in sys.path]
+        import hookkit
+        force = hookkit.hooks_in_force(settings.parent.parent)
+        runners = {row["command"] for row in force if row["runner"]}
+        rows = [row for row in rows if row[2] not in runners]
+        rows += [(row["event"], row["matcher"], row["command"]) for row in force
+                 if row["source"] in ("switchboard.json", "startpack.txt") and not row["runner"]]
+    return rows
 
 
 def scan(projects: Path, repo: Path, days: float) -> dict:
