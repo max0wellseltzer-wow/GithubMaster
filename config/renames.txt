@@ -193,3 +193,5 @@ workshop/vaults/pieces/pieces.canvas -> (deleted)
 # 2026-12-19, Max: "Yes" (make reflex a kind; move route.reflex and route.nerve into it)
 loadout/kits/find/route/route.reflex -> loadout/kits/reflex/route/route.reflex
 loadout/kits/find/route/route.nerve -> loadout/kits/reflex/route/route.nerve
+# 2026-12-19, Max: "yes" (move route.dispatch into kits/reflex too)
+loadout/kits/find/route/route.dispatch -> loadout/kits/reflex/route/route.dispatch

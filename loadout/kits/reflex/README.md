@@ -20,6 +20,7 @@ Glue serves reflexes, but it is not one: put it here and this folder means "ever
 | Piece | What it answers |
 |---|---|
 | `route/route.reflex` | an exact read-only phrase (`status`, `staged`, `unpushed`, `today`, ...; `shortcuts` lists them) with a command's output; the prompt never reaches the model. Table: `.claude/reflexes.json` |
+| `route/route.dispatch` | which preset a task needs, from a table of rules, and why: no model, no network (`dispatch.py "<task>"`) |
 | `route/route.nerve` | the same hook behind a native first layer (Rust): about 1 ms to show a prompt is not a reflex. Saves milliseconds, not tokens. Installed INSTEAD of `route.reflex` |
 
 Pieces keep their names (`route.reflex`, `route.nerve`): a piece is found by name alone, so stacks and presets are unchanged.
@@ -27,7 +28,6 @@ The design notes are the neural lace: `workshop/vaults/wayfinder/neural-lace/`.
 
 ## Candidates still elsewhere (judged against the test, not moved)
 
-- `kits/find/route/route.dispatch`: names a preset for a task from a rule table, no model. Passes the test.
 - `kits/find/route/route.dupspawn`: refuses a Task whose brief was already sent. A guard that saves a whole helper run; borderline.
 
 To add a reflex: say what model turn it replaces and how often that turn happens, keep it read-only and exact-match,
