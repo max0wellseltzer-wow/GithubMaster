@@ -19,7 +19,7 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 ## The parts
 
-1. **Door: `ghm` skill (6.1 KB), on in every chat via one memory line (`ghm setup` saves it).** Usage and
+1. **Door: `ghm` skill (6.2 KB), on in every chat via one memory line (`ghm setup` saves it).** Usage and
    memory rules only: note taste, canon and pieces made as they come up; count the user's messages and add the
    handoff packet at 8, 16, 24 or after about 30,000 characters of pastes; never reprint; never echo uploads;
    short by default. Quality rules were dropped: current Sonnet matched them in every test.
