@@ -1,4 +1,4 @@
-"""Caveman for helpers: a subagent's final report is written as fragments, so the parent carries less. Ticket 22: TIE everywhere, no preset uses it (lean-talk uses the plugin).
+"""Caveman for helpers: a subagent's final report is written as fragments, so the parent carries less. Ticket 22: TIE, but no helper ran there. Measured with helpers 2026-12-18 (workshop/research/2026-12-18_caveman-vs-raw/helpers.py, 3 helpers a session, sonnet): $0.236 against $0.226 (+4%, a TIE), the reports no shorter (10,881 characters against 10,164). No preset uses it.
 
     python <GithubMaster>/loadout/kits/shrink/caveman/caveman.sub/install.py <repo> [--style gloss|terse]
     python install.py --selftest
