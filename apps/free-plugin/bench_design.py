@@ -60,13 +60,20 @@ SIZES = {"poster-1": (1080, 1350), "poster-2": (1080, 1350), "poster-record": (1
          "print": (3508, 4961)}
 
 
-def claude(msg: str, session: str | None, model: str, cwd: str, plugin: bool) -> tuple[str, str]:
+def claude(msg: str, session: str | None, model: str, cwd: str, plugin: bool, memory: str = "") -> tuple[str, str]:
+    data = claude_json(msg, session, model, cwd, plugin, memory)
+    return data.get("result", ""), data["session_id"]
+
+
+def claude_json(msg: str, session: str | None, model: str, cwd: str, plugin: bool, memory: str = "") -> dict:
+    """One headless turn; the whole JSON (result, session_id, usage, total_cost_usd). memory stands in for the
+    chat app's saved memory: it goes into the system prompt, as the app puts it there."""
     cmd = ["claude", "-p", msg, "--model", model, "--output-format", "json", "--allowedTools", "Skill,Read,Write,Bash"]
     cmd += ["--plugin-dir", str(HERE)] * plugin
     cmd += ["--resume", session] * bool(session)
+    cmd += ["--append-system-prompt", "The user's saved memory:\n" + memory] * bool(memory)
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=900)
-    data = json.loads(out.stdout)
-    return data.get("result", ""), data["session_id"]
+    return json.loads(out.stdout)
 
 
 def svg_of(reply: str, cwd: Path, before: set[Path]) -> str:
