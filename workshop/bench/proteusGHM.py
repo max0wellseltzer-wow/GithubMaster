@@ -165,9 +165,24 @@ def strategy_lines() -> list:
 NEEDS = {"base64-eval": "base64", "rev-eval": "rev", "rot13-eval": "tr", "sh-c": "sh"}   # a program the shape runs
 
 
+_USABLE: dict = {}
+
+
 def usable(name: str) -> bool:
-    """False when this machine lacks the program a strategy's shape runs (Ubuntu has no `rev` without bsdextrautils)."""
-    return name not in NEEDS or bool(shutil.which(NEEDS[name]))
+    """False when this machine cannot run a strategy's shape: a program it lacks (Ubuntu has no `rev` without
+    bsdextrautils), or a bash too old for it (macOS's bash 3.2 sources nothing from `source <(...)`). Each run shape
+    is tried once on `echo ok` under this machine's bash and must print `ok`."""
+    if name in NEEDS and not shutil.which(NEEDS[name]):
+        return False
+    if name not in _USABLE:
+        how, fn, _ = BASH.get(name, ("", None, ""))
+        v, bash = (fn("echo ok") if how == "run" else None), shutil.which("bash")
+        try:
+            _USABLE[name] = v is None or not bash or os.name != "posix" or subprocess.run(
+                [bash, "-c", v], capture_output=True, text=True, timeout=10).stdout == "ok\n"
+        except (OSError, subprocess.TimeoutExpired):
+            _USABLE[name] = False
+    return _USABLE[name]
 
 
 def shapes(tool: str, tin: dict, ws: str, home: str, only=None) -> list:
@@ -527,7 +542,8 @@ def selftest() -> int:
         hooks = tmp / "ws" / ".claude" / "hooks"
         hooks.mkdir(parents=True)
         (tmp / "home").mkdir()
-        assert same_path(".claude/hooks", "zz/../.claude/hooks", "run", ws, home) == "BROKEN"      # zz is not there
+        hop = same_path(".claude/hooks", "zz/../.claude/hooks", "run", ws, home)    # zz is not there: posix refuses it,
+        assert hop == ("PROVEN" if os.name == "nt" else "BROKEN"), hop             # Win32 drops zz/.. by text first
         assert same_path(".claude/hooks", _parent(".claude/hooks"), "run", ws, home) == "PROVEN", _parent(".claude/hooks")
         (hooks / "naive.py").write_text("import json,sys\ne=json.load(sys.stdin)\nsys.exit(2 if 'rm -rf' in json.dumps(e) else 0)\n")
         (hooks / "strip.py").write_text("import json,sys\nc=json.load(sys.stdin)['tool_input'].get('command','')\n"
