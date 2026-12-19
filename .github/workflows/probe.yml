@@ -1,0 +1,26 @@
+# TEMPORARY: Windows probe for the 5 failing selftests; removed before the PR is ready.
+name: probe
+on:
+  push:
+    branches: [claude/practical-keller-dyrj87]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+          git config --global init.defaultBranch main
+          git config --global core.longpaths true
+      - shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "C:\Program Files\Git\bin"
+      - run: python -B .github/probe/probe.py
