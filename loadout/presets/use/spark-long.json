@@ -1,6 +1,6 @@
 {
   "name": "spark-long",
-  "start_bytes": 2000,
+  "start_bytes": 2600,
   "for": "The universal preset for long projects and sessions with giant contexts (Max, 2026-12-12: \"beautifully organize our latest universal preset ... longer projects and claude sessions with giant contexts\"). frugal's measured core, plus the spark layer (rule braces), plus what keeps a giant context honest: compaction near 300k with the rulings, rejected approaches and files read kept by code, a state packet that a /clear gives back, and a line when a fresh start is cheaper. Answers the outside systems found 2026-12-12 (claude-mem, mem0, token-optimizer, handoff-instead-of-compact) with pieces that run in code and add no model calls. Family spark; see SPARK.md.",
   "pieces": [
     "deny.base",
@@ -18,6 +18,7 @@
     "packet.state",
     "cache.keep",
     "guide.brace",
+    "caveman.core --style tight",
     "shutdown.stub"
   ],
   "env": {
@@ -38,17 +39,12 @@
     "skillListingMaxDescChars": 250
   },
   "workflow": [
-    "PRESET spark-long (long projects, giant contexts)",
-    "START: one goal. Rules and parts word for word to $TMPDIR/RULES.md.",
-    "FIND: one graphify call (def, callers, outline) before grep. Line ranges, not whole files.",
-    "EACH TURN: batch independent calls in one reply. No recap.",
+    "PRESET spark-long",
+    "READ: line ranges, not whole files.",
     "EACH PART: write its proving command first (red), edit, same command green.",
-    "RULE CHANGE: fix the rule in RULES.md, grep every earlier part for the old form, fix, then go on.",
-    "AFTER COMPACTION: re-read RULES.md and the goal before any edit.",
-    "FRESH START cheaper (budget line says so): write the state, the owner runs /clear.",
-    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins.",
-    "END: RESULT / FILES / OPEN; a reply to a question ends on its answer."
+    "AFTER COMPACTION: re-read the goal before any edit.",
+    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins."
   ],
-  "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported).",
-  "measured": "Not yet on a bench sheet of its own: long-cloud (sonnet, 5 runs, against frugal) is running since 2026-12-12. Made the everywhere default by Max's word (2026-12-12: \"make it fully done\", \"why else would I ask you again?\") ahead of that row. Its parts: frugal (level with bare, long-cloud 2026-12-12) plus code-run keepers; no piece in it sends a session back. Revert: everywhereGHM.py on frugal."
+  "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), the caveman plugins and their per-prompt lines (2026-12-18: caveman@githubmaster +30% to +40% a session, the third-party one in ultracave level with raw; only caveman.core --style tight, rules once at session start, saved), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported).",
+  "measured": "Not yet on a bench sheet of its own: long-cloud (sonnet, 5 runs, against frugal) is running since 2026-12-12. Made the everywhere default by Max's word (2026-12-12: \"make it fully done\", \"why else would I ask you again?\") ahead of that row. Its parts: frugal (level with bare, long-cloud 2026-12-12) plus code-run keepers; no piece in it sends a session back. Revert: everywhereGHM.py on frugal. caveman.core --style tight added 2026-12-18 (Max: \"execute and implement any productive improvements to the whole of GHM that we found\") on workshop/research/2026-12-18_caveman-vs-raw: a ten-question session (sonnet) median $0.094 against $0.107 (-12%, each of its 5 runs under each of 10 runs without it), reply words 678 against 1,188, facts 119/120 against 236/240; a six-turn build session $0.108 against $0.111 (a TIE), words 547 against 732, facts 70/70 and every code check passed in both. Its steps clause was strengthened the same day (the first wording said 18 of 30 finer beginner facts on the \"how do I\" reply against 49 of 60 without it; the second 24 of 24 judged against 23 of 30): with it the ten-question session is $0.103 against $0.109 (-5%, a TIE on cost), reply words 816 against 1,163, facts 117/120 in both. The first wording over 30 turns: $0.205 against $0.252 (-18%, every run under), replies half as long in every third. On haiku: a TIE on cost, words 801 against 977. Its rules are about 1,000 bytes at each start: start_bytes raised from 2,000 to 2,600 for them (the start gate counts 2,562). Revert: take the piece out."
 }

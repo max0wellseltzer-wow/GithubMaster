@@ -4,6 +4,9 @@
     python -S -B cache_hookbytes.py --rent <transcript.jsonl> ...    what each hook's text cost while it stayed in context
     python -S -B cache_hookbytes.py --breed <transcript.jsonl> ...   each hook replayed under flow.mod's mutations; the
                                                                      cheapest mild one per hook, as a flow.mod recipe
+    python -S -B cache_hookbytes.py --ledger <transcript.jsonl> ...   also appends one row per hook per transcript to the
+        start-text ledger ~/.githubmaster/startbytes.tsv (GHM_STARTBYTES overrides): date, transcript, hook, bytes,
+        changing bytes; a transcript already in the ledger is not added twice (idea #2, 2026-12-18)
     python cache_hookbytes.py --selftest
 
 --rent and --breed (2026-12-18, the stackable forge): a hook's text is billed once when it lands (a cache write,
@@ -188,6 +191,33 @@ def tally(rows: list) -> dict:
     return out
 
 
+def ledger_path() -> Path:
+    import os
+    return Path(os.environ.get("GHM_STARTBYTES") or Path.home() / ".githubmaster" / "startbytes.tsv")
+
+
+def to_ledger(names: list) -> int:
+    """Append each transcript's per-hook totals to the ledger once; returns rows added."""
+    import time
+    path, added = ledger_path(), []
+    try:
+        known = {line.split("\t")[1] for line in path.read_text(encoding="utf-8").splitlines() if "\t" in line}
+    except OSError:
+        known = set()
+    for name in names:
+        key = Path(name).name
+        if key in known:
+            continue
+        day = time.strftime("%Y-%m-%d", time.localtime(Path(name).stat().st_mtime)) if Path(name).is_file() else ""
+        for hook, (total, changing) in sorted(tally(injections(Path(name))).items()):
+            added.append(f"{day}\t{key}\t{hook}\t{total}\t{changing}\n")
+    if added:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("a", encoding="utf-8") as out:
+            out.writelines(added)
+    return len(added)
+
+
 def main(argv: list) -> int:
     if argv[:1] in (["--rent"], ["--breed"]):
         report, recipe = breed_recipe(argv[1:])
@@ -197,6 +227,9 @@ def main(argv: list) -> int:
         if argv[0] == "--breed":
             print("flow.mod recipe (save as flow.mod/recipes/<name>.json):\n" + json.dumps(recipe))
         return 0
+    if argv[:1] == ["--ledger"]:
+        argv = argv[1:]
+        print(f"startbytes ledger: {to_ledger(argv)} rows added to {ledger_path()}")
     rows = []
     for name in argv:
         rows += injections(Path(name))
@@ -248,6 +281,12 @@ def selftest() -> int:
     bad += ["a refusal's reason not counted"] * ("no rm" not in context_text(json.dumps(
         {"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "no rm"}})))
     bad += ["a missing transcript was not silent"] * (main([str(work / "none.jsonl")]) != 0)
+    import os
+    os.environ["GHM_STARTBYTES"] = str(work / "ledger.tsv")
+    first, again = to_ledger([str(session)]), to_ledger([str(session)])
+    text = (work / "ledger.tsv").read_text(encoding="utf-8") if (work / "ledger.tsv").is_file() else ""
+    bad += [f"ledger added {first} then {again}, not 2 then 0"] * ((first, again) != (2, 0))
+    bad += ["ledger row for brain wrong"] * ("\ts.jsonl\tbrain\t125\t65" not in text)
     print("cache.hookbytes " + ("FAILED" if bad else "OK"))
     for item in bad:
         print("  " + item)

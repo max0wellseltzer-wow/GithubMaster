@@ -168,8 +168,12 @@ def status(target: Path | None = None) -> str:
 
 def is_repo(folder: Path) -> bool:
     import subprocess
-    inside = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True).returncode == 0
-    return inside or any((child / ".git").exists() for child in folder.iterdir() if child.is_dir())
+    # A repo's own top, or a folder of repos that no checkout holds. A folder inside a checkout is neither: on
+    # 2026-12-18 GithubMaster's .claude/worktrees/ (inside the checkout, its children worktrees) got a preset.
+    top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode == 0:
+        return Path(top.stdout.strip()).resolve() == folder.resolve()
+    return any((child / ".git").exists() for child in folder.iterdir() if child.is_dir())
 
 
 class quiet:
@@ -508,6 +512,12 @@ def selftest() -> int:
         bad += ["no git: a file was written"] * any(plain.iterdir())
         repo = tmp / "repo"
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        nested = repo / ".claude" / "worktrees"         # 2026-12-18: a checkout's worktree folder got a preset of its own
+        (nested / "tree").mkdir(parents=True)
+        (nested / "tree" / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+        bad += ["a folder of worktrees inside a checkout: applied"] * (
+            "not a git repository" not in start("sure-quality", [], nested, home, none))
+        bad += ["a folder inside a checkout: a file was written"] * (sorted(p.name for p in nested.iterdir()) != ["tree"])
         import hashlib
         busy = DATA / (hashlib.sha1(str(repo.resolve()).encode("utf-8")).hexdigest()[:12] + ".lock")
         busy.parent.mkdir(parents=True, exist_ok=True)

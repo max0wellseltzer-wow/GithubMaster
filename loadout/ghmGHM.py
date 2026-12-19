@@ -7,11 +7,22 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
-    ghm plan <repo> <stack> [...]    what a stack would install; installs nothing
+    ghm plan <repo> <stack> [...]    what a stack would install; installs nothing (--measured: its bench row)
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
+    ghm fleet census|collisions|leaks  many sessions' pull requests at once: a scoreboard, merge risks, template caches (fleetGHM)
+    ghm context [show [<repo>]|adopt|on|quiet|off|cap|budget|move|lever|rent|release ...]   every hook a slot with a switch:
+                                     what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
+    ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
+    ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
+    ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
+    ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
+    ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
+    ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
+    ghm mcp                          the GHM MCP server over stdio: 6 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
@@ -240,7 +251,43 @@ def workspace_state(repo: Path) -> dict:
     except (Exception, SystemExit) as error:          # a record it cannot read is a fault to show, not a crash
         state["faults"].append(f"could not examine: {type(error).__name__}: {error}")
     state["alive"] = not state["faults"] and not state["missing"]
+    state["clinic_findings"] = clinic_count(repo)
     return state
+
+
+CLINIC_QUICK = "acupuncturist,coroner,somnologist"     # the start clinicians: well under a second on this repo (2026-12-18)
+CLINIC_WAIT = 20                                       # seconds; slower than that, the count is None, not a wait
+
+
+def clinic_count(repo: Path, runner=None) -> int | None:
+    """How many findings the start clinicians have on a workspace (lines with `needle:`, the clinic's finding format);
+    None when they could not say in CLINIC_WAIT seconds. For `ghm api status`: a number on each workspace's card."""
+    runner = runner or (lambda: subprocess.run([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK],
+                                               capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                               stdin=subprocess.DEVNULL, timeout=CLINIC_WAIT).stdout)
+    try:
+        return sum("needle:" in line for line in runner().splitlines())
+    except (Exception, SystemExit):
+        return None
+
+
+def stack_measured(stack: str, table: Path | None = None) -> str:
+    """The bench's measured row for a stack (workshop/bench/STACKS.md, written by benchGHM), as one line for `ghm plan`
+    (IDEAS.md #21); '' when the stack has no row or the table is not here (the package carries no workshop)."""
+    table = table or home() / "workshop" / "bench" / "STACKS.md"
+    try:
+        lines = table.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    head = next((line for line in lines if line.startswith("| stack |")), "")
+    row = next((line for line in lines if line.startswith(f"| **stack {stack}** |")), "") or \
+          next((line for line in lines if line.startswith(f"| **{stack}** |")), "")    # the stack file's own row first
+    if not head or not row:
+        return ""
+    names, cells = [c.strip() for c in head.strip("|").split("|")], [c.strip() for c in row.strip("|").split("|")]
+    got = dict(zip(names, cells))
+    keep = [f"{key} {got[key]}" for key in ("holds", "read at start", "per shell command", "per edit", "per reply end") if got.get(key)]
+    return f"measured ({table.name}, benchGHM): " + "; ".join(keep) if keep else ""
 
 
 API_NAMES = "status, stacks, presets, pieces, programs, plan, usage, chains"
@@ -538,14 +585,15 @@ def read_json(path: Path) -> dict:
 
 
 def unwire(settings: dict, written: dict) -> tuple[dict, int]:
-    """settings less what the rehearsal wrote: its hook groups (one script is one hook: settings_merge.script), its
-    permission rules, its env values and plugin switches where they still hold the value it wrote."""
+    """settings less what the rehearsal wrote: its hook groups (one hook spelled two ways is one hook, and a script of
+    the same name in a folder of a person's own is another: settings_merge.respells), its permission rules, its env
+    values and plugin switches where they still hold the value it wrote."""
     sys.path.insert(0, str(home() / "loadout"))
-    from settings_merge import script
+    from settings_merge import respells
     taken = 0
-    theirs = {script(group) for groups in written.get("hooks", {}).values() for group in groups}
+    theirs = [group for groups in written.get("hooks", {}).values() for group in groups]
     for event, groups in list(settings.get("hooks", {}).items()):
-        kept = [group for group in groups if script(group) not in theirs]
+        kept = [group for group in groups if not any(respells(group, one) for one in theirs)]
         taken += len(groups) - len(kept)
         if kept:
             settings["hooks"][event] = kept
@@ -889,6 +937,7 @@ Done when: <the check that proves it: a test, a command and its output, a file>
 Where: <the files or folder, if you know them; else "find it with the graph">
 Don't: <what not to touch, change or try>
 Then: <commit and push | open a draft PR | only tell me>
+Stuck: <name the one thing that blocks the Done check, then stop and ask; never guess past it>
 """
 
 
@@ -936,16 +985,32 @@ def main(argv: list | None = None) -> int:
     if word in ("chain", "clinic", "compile", "console"):
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
-               "spell": "spellGHM.py", "pulse": "pulseGHM.py"}
+               "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py",
+               "context": "kits/limit/switchboard/switchboard.base/switchboard.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
-        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else [])))
+        code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse") else
+                                             ["show"] if word == "context" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
         return code
     if word == "plan":
-        return run_tool("applyGHM.py", *rest, "--plan")
+        want = "--measured" in rest                  # opt-in: the bench's row changes each time STACKS.md is rebuilt
+        rest = [r for r in rest if r != "--measured"]
+        code = run_tool("applyGHM.py", *rest, "--plan")
+        measured = stack_measured(rest[1]) if want and len(rest) > 1 and not rest[1].startswith("-") else ""
+        if measured:
+            print(measured)
+        return code
+    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
+                  "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", [])}
+    if word in clone_only:
+        program = home() / clone_only[word][0]
+        if not program.is_file():
+            raise SystemExit(f"REFUSED: ghm {word} comes with a clone of GithubMaster, not with the package.")
+        return subprocess.run([sys.executable, "-B", str(program), *clone_only[word][1], *rest]).returncode
     if word == "ready":
         if "--all" in rest:
             ready = ready_tool()
@@ -1153,9 +1218,26 @@ def selftest() -> int:
                 problems.append("update --after-package updated the package again, or handed off again")
             os.environ.pop("GHM_HOME", None)
             problems.extend(serve_problems(Path(tmp)))
+            table = Path(tmp) / "STACKS.md"          # ghm plan's measured line (#21): the stack file's row, not a namesake
+            table.write_text("| stack | pieces | holds | read at start | per edit |\n|---|---|---|---|---|\n"
+                             "| **lean** | seed.base | ✓ | 9 bytes | 1 hooks |\n| **stack lean** | deny.base | ✓ | 80 bytes | 0 hooks |\n",
+                             encoding="utf-8")
+            said = stack_measured("lean", table)
+            if "80 bytes" not in said or "9 bytes" in said or stack_measured("nope", table) or stack_measured("lean", Path(tmp) / "none.md"):
+                problems.append(f"plan's measured line is wrong: {said!r}")
+            if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
+                    or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
+                problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)
+    # unwire takes out the hook a rehearsal wrote, however it is spelled now, and never a person's script of the same
+    # name in a folder of their own (read by the name alone, that one went too: the lace's attack round 16)
+    group = lambda line: {"hooks": [{"type": "command", "command": line}]}                       # noqa: E731
+    wrote_line, theirs = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py"', "python tools/a.py"
+    left, taken = unwire({"hooks": {"Stop": [group(theirs), group("python -B .claude/hooks/a.py"), group(wrote_line)]}}, {"hooks": {"Stop": [group(wrote_line)]}})
+    if taken != 2 or left.get("hooks") != {"Stop": [group(theirs)]}:
+        problems.append(f"unwire took {taken} hook groups and left {left.get('hooks')}: a person's tools/a.py is not the rehearsal's a.py")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))

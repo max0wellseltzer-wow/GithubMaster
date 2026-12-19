@@ -1,16 +1,36 @@
 """Does each piece of a preset pay for itself, and is the whole no worse than bare?
 
     python books.py <preset> [--file config/books.md]     exit 1 when the sum is worse than bare
+    python books.py --catch LEDGER     tokens per catch by kind from JSON lines {kind, tokens, caught}; kinds that caught nothing
     python books.py --selftest
 
 File rows: `preset|piece|round|cost|bought|unit`, two entries a piece a round in one row: what it cost and what it bought,
 in one unit (usd, tokens, right answers). A piece pays when bought >= cost summed over its rounds; the whole is balanced
 when bought >= cost per unit. No rows for a preset: NOT JUDGED (exit 0), never "balanced". Core only: no commit-time
 check is wired; run it by hand or add it to a check list. Standard library only.
+Carries tokens per catch from ledger.payoff (folded 2026-12-18).
 """
 
+import json
 import sys
 from pathlib import Path
+
+
+def catch_report(lines: list) -> list:
+    """Tokens per catch by kind from JSON lines {kind, tokens, caught}; then the kinds that caught nothing."""
+    kinds: dict = {}
+    for line in lines:
+        try:
+            row = json.loads(line)
+            kind, tokens, caught = str(row["kind"]), float(row["tokens"]), float(row.get("caught", 0))
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        n = kinds.setdefault(kind, [0, 0.0, 0.0])
+        n[0], n[1], n[2] = n[0] + 1, n[1] + tokens, n[2] + caught
+    out = [f"{k}: {n[0]} runs, {n[1]:.0f} tokens, {n[2]:.0f} caught, " +
+           (f"{n[1] / n[2]:.0f} tokens per catch" if n[2] else "no catch") for k, n in sorted(kinds.items())]
+    dead = sorted(k for k, n in kinds.items() if not n[2])
+    return out + ([f"caught nothing: {', '.join(dead)}"] if dead else [])
 
 
 def judge(text: str, preset: str) -> tuple:
@@ -47,6 +67,12 @@ def selftest() -> int:
     bad += ["a losing q passed"] * (code != 1)
     code, out = judge(good, "none")
     bad += ["empty preset judged, not 'NOT JUDGED'"] * (code != 0 or not out[0].startswith("NOT JUDGED"))
+    rows = ['{"kind": "edit", "tokens": 1000, "caught": 1}', '{"kind": "edit", "tokens": 500, "caught": 1}',
+            '{"kind": "doc", "tokens": 300, "caught": 0}', '{"kind": "cut']
+    said = catch_report(rows)
+    bad += ["edit cost per catch is not 750"] * ("edit: 2 runs, 1500 tokens, 2 caught, 750 tokens per catch" not in said)
+    bad += ["a catch-less kind was not named"] * ("caught nothing: doc" not in said)
+    bad += ["a cut line was counted"] * (any(x.startswith("cut") for x in said))
     bad += ["units were mixed"] * (judge("p|a|1|10|1|usd\np|b|1|1|10|tokens\n", "p")[0] != 1)
     for item in bad:
         print("  " + item)
@@ -57,6 +83,13 @@ def selftest() -> int:
 def main(argv: list) -> int:
     if argv[:1] == ["--selftest"]:
         return selftest()
+    if argv[:1] == ["--catch"] and len(argv) == 2:
+        try:
+            print("\n".join(catch_report(Path(argv[1]).read_text(encoding="utf-8-sig").splitlines())))
+        except OSError as err:
+            print(f"books: {err}")
+            return 2
+        return 0
     path = Path(argv[argv.index("--file") + 1] if "--file" in argv else "config/books.md")
     words = [a for a in argv if a not in ("--file", str(path))]
     if not words or not path.is_file():

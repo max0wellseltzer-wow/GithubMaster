@@ -5,6 +5,31 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-18 (session_012R3Cndbdj9SiBqCKBFC8Gg): flow blocks for GHM's own loops; three old claims rerun
+
+Asked by Max: build the flow blocks GHM most needs. 13 blocks and 7 flows (pickup, forge, fix, undone-sweep,
+land-prs, stale-claims, whole-session); the runner learns `stop=` (a decide step ends the run).
+`python -B loadout/skills/flow/flow-blocks/flow.py --selftest` -> `FLOW OK (48 blocks, 18 flows)` (it was red
+before: 10 bench blocks were missing from the SKILL.md index). First real run, `stale-claims`, three claims:
+- skillsGHM selftest (its `loadout/skillsGHM.py` line further down): HOLDS, `selftest: ok (282 skills)` (was 268).
+- compact_keep word for word: HOLDS, `COMPACT KEEP OK`.
+- speed budget: HOLDS, `SPEED OK (883 selftests, 36 hooks; machine 0.66x)`; 34 hooks and selftests have no budget yet.
+Open: 46 more PROOF.md command lines never rerun; `run stale-claims` takes the next ones.
+
+Same day, second batch (12 claims rerun):
+- HOLD (10): hookd `HOOKD OK`; warmrun `WARMRUN OK`; opsGHM `OPSGHM OK`; settings_merge `SETTINGS MERGE OK`; layout
+  guard `guard selftest: ok`; mainpush.refuse `MAINPUSH.REFUSE OK`; doctorGHM `DOCTOR OK (67 cases)`; itemsGHM
+  `20 judged ... 197 (11%) on neither` (was 12%, 197 runs); fractal held exam `9/14 right` (claimed 8/14).
+- BROKE, fixed (1): contractdiffGHM said `5 differences` (claimed 0). One was the tool's misreading (a table cell's
+  `\|` compared unescaped; fixed, selftest case red on the old code); four were the fleet census statuses, which
+  no surface case can pin (census needs GitHub): CONTRACT.md now names them as plain words. Now `0 differences`.
+- Windows CI (red on master): cache.twins split paths on `/`; cache.startpack killed only cmd.exe on a timeout;
+  graph_fresh's selftest planted a post-checkout hook with an open quote into the runner's shared hooksPath, so
+  every later `git clone` failed. All three fixed in PR #429; Windows `checks` green there.
+- Speed: `speedGHM.py update --missing` (new) adds a budget only where none is, scaled to the old machine; every
+  old budget kept. 57 pieces budgeted.
+Open: 34 more PROOF.md command lines never rerun.
+
 ## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
 
 Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
@@ -81,12 +106,20 @@ Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
   `spark-long` against `spark-long@GHM_START=full` (GHM_START now declared in spark-long; the arm dry-run sets it).
 - Favourites: `loadout/presets/experiments/drafts/FAVOURITES.md`, 30 ranked from usage.txt and `--odds`.
 
+Task 7's start cuts, paired (2026-12-18, Max's yes; haiku, 3 runs a side; bench stop now 99.5% of the window):
+- headroom-exam: `--paired lean-deep lean-deep@GHM_START=full`: **WIN for the cut start**, better on 6 of 6
+  questions, right 18/18 against 12/18, sign test p = 0.031. Cost a run $0.18-0.19 against $0.14-0.18. The cut stays.
+  One cut-arm run (2026-12-16) predates exam_told, so it started with the louder doctor list; it still went 6/6.
+- memory-exam: `--paired spark-long spark-long@GHM_START=full`: **TIE**, right 13/18 against 14/18, one question
+  parted (copy-cells, 1/3 against 2/3: a note neither start shows, so not the cut). memory.py's cut stays.
+- effort-price was WRONG in all 6 runs, both arms: every session ran `soupGHM genes` and answered the live price,
+  -26.4, saying the 2026-12-14 note's -30 is stale. The sessions were right about the repo; the question asked the
+  note's number without saying so. Both arms alike, so the verdict stands; the next version of the sheet should ask
+  for the note's figure by date. Found on the way: the soupGHM gene-prices memory note has drifted from the tool.
+- Spent (exams.txt lines): $1.09 list, headroom 5 runs $0.85 and memory 6 runs $0.24, plus a partial memory round lost to a restart.
+
 Open:
-- headroom-exam, lean-deep pair: only 1 run of `lean-deep` landed (6/6 checks, $0.19) and none of
-  `lean-deep@GHM_START=full`. Needs 3 of the full arm and 2 more of the cut arm (~$0.95 haiku). A LOSS for
-  `lean-deep` puts the old start back (`GHM_START=full` is the old text).
-- memory-exam, `--paired spark-long spark-long@GHM_START=full --model haiku`, 3 runs a side: 36 haiku questions,
-  not bought.
+- memory-exam's effort-price asks for a number the repo now gives two ways: reword (a new sheet label) before reuse.
 
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
@@ -478,7 +511,9 @@ Open: the bench round (job 1); graph.json (26.9 MB) is still the biggest thing t
 - Minimum cases: `benchGHM.MIN_CASES = 6`, `case_verdict()`: under 6 cases a skill-eval verdict is TOO FEW, never
   TIE or WIN. `verdict.py` (skill-verdict) uses it (`--selftest`: 5 cases -> TOO FEW). `checkupGHM.py` prints a WARN
   line (not a fault) for each RESULTS.md whose newest verdict is TIE, WIN or LOSS on under 6 cases: 20 now, all in
-  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`).
+  discipline (`small_verdicts_selftest`, in `benchGHM.py --selftests`). Then cleared: discipline re-run the same way
+  (2026-12-14, `--skill-evals discipline --model haiku`): 40 cases, 80 runs, **$0.30**; Skill called in 25 of 40
+  with-runs; pass rate with 0.61, without 0.36; pooled WIN 21/4/15 (p=0.001); every skill TOO FEW. Checkup: 0 WARN.
 
 ### Found: where sure-quality's stop time goes (Open item of 2026-12-11)
 Profiled on a GithubMaster copy made as the exam makes it (own `.claude/` removed, `sure-quality` applied, one file
@@ -488,12 +523,19 @@ edited), each Stop hook timed on its own: **check_gate.py 88.3 s of 89.4 s**; th
   copy has no hooks, so it pays none of this.
 - Inside the gate (one run each): `benchGHM.py --selftests` 77.4 s, makeGHM selftest 7.0 s, dupes_check 5.0 s,
   lookGHM 0.6 s, changed_tests.py (lift.changed's own line) 0.4 s, island 0.1 s.
-- It never passes in an exam copy: `git config --get core.hooksPath` exits 1 (a copy has no hooksPath), so every stop
-  with a dirty tree is sent back ("sent back 1 of 8"), up to 8 times, each a new turn and another ~90 s gate.
-  usage.txt agrees (long-cloud, sonnet, 50 rows an arm): sure-quality 314 s wall and 269 s API a row, bare 75 s and
-  143 s; ~240 s more a row is about 2.7 gate runs, and the extra turns are the extra cost.
-- Not changed (Max's call): run only lift.changed's own line in a preset that leaves the gate out, or set
-  core.hooksPath in exam copies. Either makes the long-sheet comparison fair; rerun the tournament after.
+- The gate runs at every stop with a dirty tree or unpushed commits, which is every stop of a build phase.
+  usage.txt (long-cloud, sonnet, 50 rows an arm, all after 0632cd90 set core.hooksPath in gate arms' copies):
+  sure-quality 314 s wall and 269 s API a row, bare 75 s and 143 s; ~240 s more a row is about 2.7 gate runs. The
+  API time is higher too: a check that fails after the session's edits sends it back for more turns (the transcripts
+  of those runs were on another machine, so how many send-backs each had is not known).
+- Corrected the same day: a first draft said core.hooksPath fails in every exam copy; the profile copy here lacked
+  it, but the bench sets it for gate arms since 2026-12-11 13:19, before every sure-quality row.
+- Decision (Max, 2026-12-14: "you decide, for the good of Githubmaster"): NO change to sure-quality or lift.changed.
+  The 88 s is GithubMaster's OWN checks.txt, which every real GithubMaster checkout already runs at each stop
+  (.claude/settings.json); bare escapes it only because the exam strips the copy's `.claude/`. In any other repo
+  lift.changed's gate runs only its own line (0.4 s). So the long sheet charges sure-quality for GithubMaster's own
+  gate: read its time and cost there as "GithubMaster's gate, on", not as the preset's price. The real lever is
+  `benchGHM.py --selftests` (77 s of every GithubMaster stop): Max's checks.txt, which sessions cannot edit.
 
 ### Explained: PIECES.md "491 rows -> 240" (card 2026-11-30_aYZVbS53)
 Master never had 491. The 491 rows (515 now) are on branch `claude/sweet-mayer-zdmuzr-pieces` (cd829b35, last
@@ -503,9 +545,25 @@ workshop/maps/PIECES.md goes 197 -> 242 and never drops by more than 5 (renames,
 `python -B workshop/bench/benchGHM.py --map-check`: "map is true to the pieces" (241 rows = 238 + 3 starts).
 To get the rows back: merge PR #266 after a master merge and a review.
 
+### Fixed
+- verify failed on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost had `:` (one also a
+  `/`) in their names, which a Windows checkout cannot write (checkup `text`). Renamed on master by session hdtESZis
+  (config/renames.txt, 2026-12-13). `python -B workshop/bench/verifyGHM.py`: VERIFY OK.
+
 ### Open
-- verify fails on master since PR #189 (2026-12-13): 4 grader files under loadout/skills/cost have `:` (one also a `/`)
-  in their names, which a Windows checkout cannot write (checkup `text`). Renaming them needs Max's yes (renames.txt).
+- `benchGHM.py --selftests` is 77 s of every GithubMaster stop (section above): worth a profile-first pass.
+- Skill evals, ranked (`python -B workshop/bench/benchGHM.py --skill-evals-report`, from `skillevals.txt`: all 222
+  runs above, 52 skills). NEVER CALLED, the skill was installed and no run loaded it, so its description misses the
+  asks it is for: assumption-ledger-file/-list, budget-quote-fork/-quote, claude-md-diet-cut, data-can-answer,
+  plan-then-batch-edit, skill-size-lint-trim. WORSE THAN NONE: grade-the-grader-run -0.22, skill-rent-report -0.17,
+  stray-file-sweep -0.12, skill-size-lint-trim -0.12, confidence-tiers -0.10, budget-quote-fork -0.10. Biggest lift:
+  goal-anchor-watch +0.80, skill-dupe-check-quick +0.75.
+  DONE 2026-12-16: the 8 descriptions rewritten to open with the asks they are for ("Use for any ... "); the default
+  preset cuts a description to 250 characters (skillListingMaxDescChars), and each put its "Use when" past the cut.
+  Re-run (`--skill-evals` on those 8, haiku, 32 runs, $0.13): the Skill tool loaded in 12 of 16 with-runs (was 0 of
+  16); 7 of 8 now load. Lifts now: assumption-ledger-file +0.50, -list +0.40, skill-size-lint-trim +0.38 (was -0.12),
+  data-can-answer +0.20, plan-then-batch-edit +0.10, budget-quote-quote +0.10. Still open: budget-quote-fork (never
+  loads, -0.20) and claude-md-diet-cut (-0.12); then add cases (to 6) for the skills worth keeping.
 
 ## Round 2026-12-13 (session_012R3CndYwzsx4RpLp65gFBp, PR 307): the default earns its name; 24 recorded changes
 
@@ -817,7 +875,7 @@ gives lines only to a piece odds() calls COSTS; reads.fence and reads.once are n
 
 ### Open (for the next session)
 - sure-quality is 4x slower and about 25% dearer on the long sheet (section 3): FOUND 2026-12-13 (round above): the
-  gate lift.changed brings runs all of checks.txt (88 s) and fails core.hooksPath in every exam copy. Fix is Max's call.
+  gate lift.changed brings runs GithubMaster's own checks.txt (88 s a stop), which bare's stripped copy skips. Kept.
 - Decide: stack the pieces nobody uses (73 orphans) or retire them; tell sessions about the on-demand tools.
 - breath.ladder: FIXED. A Bash call that writes nothing runs no git (128 -> 58 ms). A repo with no commit yet is told, never held: proven by a real headless build (redteam). Still open: an inherited-entrypoint headless run in a repo WITH commits and an ask rule on `git commit` can be held.
 - Retirement (`proofmap retire`, wired + proven + pays over time): 0 RETIRE, 19 WATCH, 221 KEEP. The 19 wait on long-session evidence (Max's PC: `longhaul scan` then `proofmap retire`).

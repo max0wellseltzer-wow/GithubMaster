@@ -2,6 +2,8 @@
 
     python .claude/hooks/defs_map.py [--tokens N] [--repo R]
     python .claude/hooks/defs_map.py --where NAME [--repo R]    "NAME: file" if one live file defines NAME, else nothing
+    python .claude/hooks/defs_map.py --read FILE [--repo R]     adds FILE to the read log (.claude/defs_reads.json)
+    python .claude/hooks/defs_map.py --order FILE [--budget N] [--repo R]   FILE's definitions, those the read log names first
     python .claude/hooks/defs_map.py --hook                     UserPromptSubmit (install.py wires it)
 
 --where answers "which live file defines NAME": dupes_guard's index first (def, class, function at a line start),
@@ -9,6 +11,8 @@ then a module-level `NAME = ` or `NAME: T = ` line in a live .py file (the index
 when exactly one file matches: zero or several is silent. --hook reads the prompt; when it asks where a name is
 defined (`where is NAME`, `defines NAME`, or a name in backticks after those) and that name has one live file, it
 adds one line of context. Any other prompt gets nothing. Nothing else in this file runs at a session's start.
+Carries the read-log ordering from index.rank (folded 2026-12-18): --order scores a definition one point per logged
+file naming it as a whole word, plus one when public; a file with a syntax error prints one line, no traceback.
 
 The definitions are dupes_guard's (dupes.graph): graphify's graph where there is one, then a scan of every code file
 it does not hold or that changed since. A name defined in COMMON files or more says nothing about any one of them
@@ -31,8 +35,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), HERE)
-sys.path[:0] = [str(HERE), str(LOADOUT / "guards" / "dupes" / "dupes.graph"), str(LOADOUT / "kits")]   # installed, then in GithubMaster
+LOADOUT = HERE if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), HERE)
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else   # installed: beside it, and no folder above it
+                              [str(LOADOUT / "guards" / "dupes" / "dupes.graph"), str(LOADOUT / "kits")])   # in GithubMaster
 import dupes_guard as guard  # noqa: E402
 
 COMMON = 3                # a name defined in this many files is in no line
@@ -207,6 +212,46 @@ def lone(root: Path, name: str) -> str:
     return files[0] if len(files) == 1 else ""
 
 
+def read_hits(root: Path, path: Path) -> None:
+    store = Path(root) / ".claude" / "defs_reads.json"
+    try:
+        log = json.loads(store.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log = []
+    rel = os.path.relpath(Path(path).resolve(), Path(root).resolve()).replace("\\", "/")
+    if rel not in log:
+        log.append(rel)
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(json.dumps(log), encoding="utf-8")
+
+
+def order_file(root: Path, path: Path, budget: int = 400) -> list:
+    """From index.rank: "line  head" for each definition of PATH, best-read first, cut at BUDGET tokens (4 characters each)."""
+    import ast
+    root, path = Path(root).resolve(), Path(path).resolve()
+    text = path.read_text(encoding="utf-8", errors="replace")
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return [f"unparseable: {path.name} has a syntax error; no definitions listed"]
+    rows = sorted((n.lineno, n.name, text.splitlines()[n.lineno - 1].strip()) for n in ast.walk(tree)
+                  if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
+    try:
+        log = json.loads((root / ".claude" / "defs_reads.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        log = []
+    logged = [(root / r).read_text(encoding="utf-8", errors="replace") for r in log if (root / r).is_file()]
+    score = lambda name: sum(bool(re.search(rf"\b{re.escape(name)}\b", t)) for t in logged) + (not name.startswith("_"))  # noqa: E731
+    out, used = [], 0
+    for line, name, head in sorted(rows, key=lambda r: (-score(r[1]), r[0])):
+        cost = max(1, len(head) // 4)
+        if used + cost > budget:
+            break
+        out.append(f"{line}  {head}")
+        used += cost
+    return out
+
+
 def hook_main() -> None:
     """UserPromptSubmit: a prompt that asks where a name is defined gets one line naming its one live file."""
     import hookkit
@@ -227,10 +272,17 @@ if __name__ == "__main__":
     ap.add_argument("--tokens", type=int, default=2000)
     ap.add_argument("--repo", type=Path, default=Path("."))
     ap.add_argument("--where", metavar="NAME", help="which live file defines NAME; prints nothing unless exactly one")
+    ap.add_argument("--read", metavar="FILE", type=Path, help="add FILE to the read log")
+    ap.add_argument("--order", metavar="FILE", type=Path, help="FILE's definitions, read-log order")
+    ap.add_argument("--budget", type=int, default=400)
     ap.add_argument("--hook", action="store_true", help="the UserPromptSubmit hook (reads the event from stdin)")
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    if a.hook:
+    if a.read is not None:
+        read_hits(a.repo, a.read)
+    elif a.order is not None:
+        print("\n".join(order_file(a.repo, a.order, a.budget)))
+    elif a.hook:
         hook_main()
     elif a.where is not None:
         file = lone(a.repo, a.where)

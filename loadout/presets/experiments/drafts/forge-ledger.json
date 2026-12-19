@@ -1,6 +1,6 @@
 {
  "name": "forge-ledger",
- "for": "bone-ledger (the fittest default) with two situational steps moved out of the start text (transposon: said once, when a test command runs or a prompt is about a library) and lessons imprinted from each session's waste (a command rerun 3+ times, a file read 3+ times). Logical bet: same answers, a smaller prefix on every request, fewer repeated reads in later sessions. Not benched.",
+ "for": "bone-ledger (the fittest default) with two situational steps moved out of the start text.\n(transposon: said once, when a test command runs or a prompt is about a library) and lessons imprinted from each session's waste (a command rerun 3+ times, a file read 3+ times). Logical bet: same answers, a smaller prefix on every request, fewer repeated reads in later sessions. Not benched.",
  "pieces": [
   "deny.base",
   "tools.lean",

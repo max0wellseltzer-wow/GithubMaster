@@ -73,6 +73,7 @@ A session that wants one of these extends the file named, in place. A second one
 | which memory notes helped or hurt the sessions that saw them | `memory.py list` (+helpful -harmful of uses, ACE's counters from transcripts), `memory.py prune` (a report, never deletes) |
 | a start map for a prompt in a token budget (Aider's repo map) | `fractal.py rank "<prompt>" --budget TOKENS` (personalized PageRank over graphify's def-ref edges); `fractal.py exam ... --by rank` |
 | a session's start size, by repo | `loadout/kits/limit/cache/cache.probe/cache_probe.py --by-folder ~/.claude/projects` |
+| run a skill's eval cases with and without it, judged; WIN/LOSS/TIE or TOO FEW (under 6 cases) | `workshop/bench/benchGHM.py --skill-evals THEME\|FOLDER` (rows to `skillevals.txt`); `--skill-evals-report` ranks every skill's lift, NEVER CALLED, WORSE THAN NONE |
 | a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
 
 ## The doctor
@@ -92,6 +93,21 @@ runs (a twin: both run, every time) is taken out, the old file kept as `settings
 GithubMaster is not independent of the PC it is on: `--ties` reads the code and lists every program it runs
 and every outside path it names. A workspace it set up keeps working without it; only updating one, and
 the doctor itself, need GithubMaster.
+
+## Blocks and wires: how the pieces feed each other (Max, 2026-12-18)
+
+Pieces talk through files: one saves `plan-guard.json`, another loads it. `workshop/bench/blocksGHM.py` reads
+every piece's code and draws that network. A port is a file name; a block is a domain (`guards/dupes`,
+`kits/find`, `.claude/hooks`); a wire joins a piece that gives a port to one that needs it.
+
+    python -B workshop/bench/blocksGHM.py             the blocks, and the wires across blocks
+    python -B workshop/bench/blocksGHM.py wires PORT  who gives and who needs one port
+    python -B workshop/bench/blocksGHM.py loose       ports needed that nothing gives; given that nothing reads
+    python -B workshop/bench/blocksGHM.py discover    near-miss names (a likely cut wire) and the cross-block wires
+
+`verifyGHM` runs `check`: an installed hook that reads a name no piece writes, while a close name is written.
+A name built at run time is invisible to it; state it in the piece: `PORTS = {"gives": [...], "needs": [...]}`.
+Why: on 2026-12-18 the doctor did not read `.claude/switchboard.json` and called eleven running hooks dead.
 
 ## The clinic
 
@@ -187,10 +203,10 @@ Testing or measuring anything? Read `workshop/bench/PROOF.md` first: what is pro
                                                    # on the gate's hostile machine (about 20 s; the gate's full pass 20+ min)
     python workshop/bench/benchGHM.py --worktree   # every hook asked the same things in a checkout and in a worktree of it
     python workshop/bench/benchGHM.py --exam <repo> --questions <file>   # fresh sessions answer questions about the
-                                                   # repo's memory; its own code grades them; a line in exams.txt
+                                                   # repo's memory; its own code grades them; a row file in exams.d/
     python workshop/bench/benchGHM.py --exam <repo> --questions <file> --arm bare --arm <preset>
                                                    # the usage harness: the same questions with no preset and with
-                                                   # each preset, hooks on; every measure per question in usage.txt
+                                                   # each preset, hooks on; every measure per question in usage.d/
                                                    # `--arm <preset>~<piece>`: the preset without that piece
     python workshop/bench/benchGHM.py --rent       # what each piece bought: its leave-one-out arms against the preset
     python workshop/bench/benchGHM.py --odds       # how likely each saving in usage.txt is to be chance: all the questions a

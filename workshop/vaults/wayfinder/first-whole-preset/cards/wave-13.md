@@ -23,13 +23,13 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 123 `spend.myth`
 - bred: `cost-myth-test` x `budget.count`, conjugation (passes the myth test's measure-before-claiming into the counter, so a cost claim comes with a count)
 - asks: is this cost claim true, in bytes?
-- runs: `myth.py <path-or-skill-dir>` prints bytes and tokens (bytes/4) of what loads at start versus on call
+- runs: myth.py <path-or-skill-dir> prints bytes and tokens (bytes/4) of what loads at start versus on call
 - costs: 0 at start
 - rests on: brain `cost-myth-test`; budget.count
 - floor: agrees with budget.count on 20 files, within 1 token
 - dies if: budget.count already prints the same split
 
-### 124 `spend.split`
+### 124 spend.split
 - bred: `prompt-portfolio-budget` x `budget.cap`, crossover (the cap alone is one number; the split fixes how much is for the hard question and how much for cheap probes)
 - asks: how is the budget split between the main task and probes?
 - runs: a SessionStart hook reads `split.json` (Max sets it, default 80/20) and prints two caps; a PreToolUse hook on Task counts probe spend against the probe cap
@@ -38,10 +38,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the main cap is never cut below 80% of the total
 - dies if: probes stay under their cap on 10 sessions without the hook
 
-### 125 `spend.bank`
+### 125 spend.bank
 - bred: `token-bank-balance-check` x `budget.bill`, reassortment (swaps the bill's sum for the skill's line count, so a log shows which entries record budget)
 - asks: which progress lines record a budget and which only record work?
-- runs: `bank.py <log>` counts lines with a token figure against lines without; prints the two counts
+- runs: bank.py <log> counts lines with a token figure against lines without; prints the two counts
 - costs: 0 at start
 - rests on: brain `token-bank-balance-check`; budget.bill
 - floor: counts match a hand count on 3 logs

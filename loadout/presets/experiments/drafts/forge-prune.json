@@ -1,6 +1,6 @@
 {
  "name": "forge-prune",
- "for": "bone-ledger whose start checkers (graphify freshness, doctor, ready) stop running after 4 sessions in a row of saying nothing (apoptosis); `flow_mod.py census` names what died. Bet: a workspace sheds what it does not use. Not benched.",
+ "for": "bone-ledger whose start checkers (graphify freshness, doctor, ready)\nstop running after 4 sessions in a row of saying nothing (apoptosis); `flow_mod.py census` names what died. Bet: a workspace sheds what it does not use. Not benched.",
  "pieces": [
   "deny.base",
   "tools.lean",
