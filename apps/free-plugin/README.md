@@ -22,6 +22,8 @@ Then just chat. Every 8 messages, or after big pastes, Claude answers and then a
 **ghm continue**. To save usage: click the block's copy button, open a **New chat**, paste, and add your next
 question under it. That is the whole handoff. If you would rather keep going, ignore the block.
 
+In Claude Code instead: `/plugin install ghm-free --marketplace max0wellseltzer-wow/GithubMaster`.
+
 When you say something about your taste that holds for all your work ("I always hate exclamation marks"), ghm
 saves it to memory, or gives you a one-line `Remember:` to send, so every future chat knows it.
 

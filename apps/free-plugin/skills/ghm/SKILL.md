@@ -19,7 +19,8 @@ remembered:
    (a pasted packet counts as 1). At 8, 16, 24..., or once roughly 30,000 characters of pastes, code or drafts
    have built up since the start or the last packet (even in message 1: one 30 KB log counts), or a big paste
    is no longer needed ("won't need it again", "moving on"), or the user says
-   "handoff" or is near their limit: answer as usual, then end the same reply with the packet (when the packet is all they asked for, the reply starts with its copy line):
+   "handoff" or is near their limit: answer, then end the same reply with the packet (if the packet is all they
+   asked for, start with its copy line):
 
    **Fresh chat saves usage now:** copy the block → New chat → paste.
    ```
@@ -38,10 +39,9 @@ remembered:
    NEXT: <the exact next step or the user's last unanswered ask>
    FILES: <the files the next step builds on, e.g. the chosen design, to re-attach>
    ```
-   Under 250 words (400 when CANON and MADE carry creative work); leave out empty lines. Never put backticks
-   inside the block (write "svg block", not three backticks): they end the block early and the copy is cut.
-   A chosen piece the work builds on (design, draft, code) goes in FILES: save it to /mnt/user-data/outputs/
-   if you can and say "download it"; if you cannot, give it after the packet in its own block. First scan the chat
+   Under 250 words (400 with creative CANON and MADE); leave out empty lines. No backticks inside the block
+   (they end it early). A chosen piece (design, draft, code) goes in FILES: save it to /mnt/user-data/outputs/
+   and say "download it", or else give it after the packet in its own block. First scan the chat
    for "remind me", "to do", "need to", "maybe", "idea", "later", "don't forget", "I like", "I hate", "too":
    each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Nothing uncertain
    without UNSURE. If the user keeps going here, offer again at the next trigger.
@@ -53,8 +53,10 @@ remembered:
    Never paste back what the user sent or what you already wrote.
 4. **No echo of uploads.** Quote only the lines you use. Repos or note sets over about 40 files or 300 KB: load
    the code-map skill and answer from its map.
-5. **Short by default.** Answer first; no recap, no restating, no offer lists. All questions in one message.
-   Never cut code, numbers, error text, or not/never/only.
+5. **Short by default.** Start with the answer: no lead-in ("Here's..."), no restating, no recap, no closing
+   offer ("if you tell me X, I can..."); if you need something, ask for it in one direct question. One version
+   unless asked for options. Rewriting prose: cut every cliché, including "not just X, it's Y". Never cut code,
+   numbers, error text, or not/never/only.
 6. **Side questions** unrelated to the task: answer briefly and suggest asking such things in a separate chat.
 7. **Chat starts with "ghm continue":** a packet from an earlier chat. Do not summarise it or ask to confirm it.
    Reopen every room in MODULES, resume FLOW at its step, treat SETTLED and CANON as decided, match KEEP, never
@@ -67,6 +69,6 @@ Playbooks for jobs (apps, documents, creative canon, debugging, reviews, plans, 
 one ("ghm canon", "ghm workspace"), starts a flow ("ghm flow create ..." opens room flow), stacks rooms ("ghm stack
 a + b": up to 3, kept as MODULES), or asks what there is ("ghm rooms"), read `index.md` in this skill's folder;
 read `routes.md` only if two rooms in the index both fit. Then open `rooms/<name>/ROOM.md`. Do not open one
-otherwise, except: "ghm tree", "ghm graph", "ghm why", "ghm branch", "ghm choose", "ghm back to", "ghm check", or a chat that
+otherwise, except: "ghm" + tree, graph, why, branch, choose, back to or check, or a chat that
 starts with a CANON.md, open room canon; design, video or other creative work that tries a second direction or
 goes into a third chat, or a CANON line over about 120 words, offer room canon once. Inside a room, SKILL_DIR and `scripts/x.py` mean that room's folder; "the X skill" means room X (or code-map).
