@@ -25,7 +25,14 @@ def outer():
         for case in ("pastecap", "reader", "dupe", "doctor"):
             print(f"===== {case}", flush=True)
             subprocess.run([sys.executable, "-B", __file__, case], env=env, stdin=subprocess.DEVNULL)
+        for rel in ("doctorGHM.py", "kits/find/recall/recall.dupe/dupe.py", "kits/find/route/route.pastecap/route_pastecap.py",
+                    "kits/find/route/route.reader/route_reader.py"):
+            print(f"===== real {rel}", flush=True)
+            subprocess.run([sys.executable, "-B", str(L / rel), "--selftest"], env=env, stdin=subprocess.DEVNULL)
+    print("##### single scratch", flush=True)
     benchGHM.in_scratch(work)
+    print("##### nested scratch", flush=True)
+    benchGHM.in_scratch(lambda: benchGHM.in_scratch(work))
 
 
 def pastecap():
@@ -34,6 +41,8 @@ def pastecap():
 
     def absolute(text, cwd):
         new, done = real(text, cwd)
+        tgt = cwd / "src" / "a.py"
+        print("resolve twice", repr(str(tgt.resolve())), repr(str(tgt.resolve().resolve())))
         print("absolute cwd=", repr(str(cwd)), "done=", done, "tail=", repr(new[-200:]))
         for m in rp.REL.finditer(text):
             print("  match", repr(m.group(1)), "exists", (cwd / m.group(1)).exists())
