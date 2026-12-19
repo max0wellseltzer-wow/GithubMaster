@@ -446,10 +446,36 @@ GHM_HOOK(recent_files) {
 
 // ---- find/reads/reads.once ---------------------------------------------------------------------------------
 namespace {
-std::string ro_realpath(const std::string& p) {                                   // os.path.realpath
-    std::error_code e;
-    fs::path got = fs::weakly_canonical(fs::absolute(fs::path(p), e), e);
-    return e ? p : got.string();
+#ifndef _WIN32
+std::string ro_fsdecode(const std::string& b) {              // os.fsdecode on POSIX: a byte that is not UTF-8 is
+    std::string out;                                            // the lone surrogate U+DC00 + byte, as parse keeps one
+    auto tail = [&](size_t i) { return i < b.size() && (static_cast<unsigned char>(b[i]) & 0xC0) == 0x80; };
+    for (size_t i = 0; i < b.size();) {
+        unsigned char c = static_cast<unsigned char>(b[i]), d = i + 1 < b.size() ? static_cast<unsigned char>(b[i + 1]) : 0;
+        size_t len = 0;
+        if (c < 0x80) len = 1;
+        else if (c >= 0xC2 && c <= 0xDF && tail(i + 1)) len = 2;
+        else if (c >= 0xE0 && c <= 0xEF && tail(i + 1) && tail(i + 2) && !(c == 0xE0 && d < 0xA0) && !(c == 0xED && d > 0x9F)) len = 3;
+        else if (c >= 0xF0 && c <= 0xF4 && tail(i + 1) && tail(i + 2) && tail(i + 3) && !(c == 0xF0 && d < 0x90) &&
+                 !(c == 0xF4 && d > 0x8F)) len = 4;
+        if (len) { out.append(b, i, len); i += len; continue; }
+        out += char(0xED);
+        out += char(0xB0 | (c >> 6));
+        out += char(0x80 | (c & 0x3F));
+        ++i;
+    }
+    return out;
+}
+#endif
+
+std::string ro_realpath(const std::string& given) {                               // os.path.realpath
+#ifdef _WIN32
+    fs::path p = fs::u8path(given);
+    return (given.find('\0') != std::string::npos ? fs::absolute(p).lexically_normal() : kit::resolve(p)).u8string();
+#else
+    if (kit::unencodable(given)) throw 0;                      // os.lstat's ValueError: the hook fails, nothing kept
+    return ro_fsdecode(kit::resolve(given).string());          // "" and "." are the working folder, "a.txt/" is a.txt
+#endif
 }
 
 std::vector<std::u32string> ro_lines(const std::u32string& u) {                  // str.splitlines(keepends=True)

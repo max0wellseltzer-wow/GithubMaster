@@ -16,6 +16,20 @@ before: 10 bench blocks were missing from the SKILL.md index). First real run, `
 - speed budget: HOLDS, `SPEED OK (883 selftests, 36 hooks; machine 0.66x)`; 34 hooks and selftests have no budget yet.
 Open: 46 more PROOF.md command lines never rerun; `run stale-claims` takes the next ones.
 
+Same day, second batch (12 claims rerun):
+- HOLD (10): hookd `HOOKD OK`; warmrun `WARMRUN OK`; opsGHM `OPSGHM OK`; settings_merge `SETTINGS MERGE OK`; layout
+  guard `guard selftest: ok`; mainpush.refuse `MAINPUSH.REFUSE OK`; doctorGHM `DOCTOR OK (67 cases)`; itemsGHM
+  `20 judged ... 197 (11%) on neither` (was 12%, 197 runs); fractal held exam `9/14 right` (claimed 8/14).
+- BROKE, fixed (1): contractdiffGHM said `5 differences` (claimed 0). One was the tool's misreading (a table cell's
+  `\|` compared unescaped; fixed, selftest case red on the old code); four were the fleet census statuses, which
+  no surface case can pin (census needs GitHub): CONTRACT.md now names them as plain words. Now `0 differences`.
+- Windows CI (red on master): cache.twins split paths on `/`; cache.startpack killed only cmd.exe on a timeout;
+  graph_fresh's selftest planted a post-checkout hook with an open quote into the runner's shared hooksPath, so
+  every later `git clone` failed. All three fixed in PR #429; Windows `checks` green there.
+- Speed: `speedGHM.py update --missing` (new) adds a budget only where none is, scaled to the old machine; every
+  old budget kept. 57 pieces budgeted.
+Open: 34 more PROOF.md command lines never rerun.
+
 ## Round 2026-12-13 (session_012R3CnbjesQWYiWHtmZq8Cj): speed is a proof; PR 332's wins cannot creep back
 
 Asked by Max: a speed proof beside gate, checkup and surface, with a committed budget, a calibration loop, and a
