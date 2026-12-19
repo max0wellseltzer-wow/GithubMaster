@@ -8,6 +8,7 @@ PR 332 (verify 1m54s -> 1m10s) do not creep back.
                                                                EPOCH; stop waiting once FILE exists (the gate is done)
     python -B workshop/bench/speedGHM.py update                run `benchGHM --selftests` and time the hooks beside it, as
                                                                verify does, and rewrite the budget with headroom
+    python -B workshop/bench/speedGHM.py update --missing      the same, but only add budgets for names that have none
     python -B workshop/bench/speedGHM.py --selftest
 
 The budget is speed/budget.json (its home is in workshop/maps/HOMES.txt): seconds per selftest (the keys of
@@ -237,6 +238,12 @@ def update(args) -> int:
         print(f"refused: {note}")
         return 1
     up = lambda s: math.ceil(max(s * HEADROOM, 0.1) * 10) / 10
+    if getattr(args, "missing", False) and old:
+        budget = fill_missing(old, measured, seconds)
+        added = sum(len(budget[k]) - len(old.get(k, {})) for k in ("selftests", "hooks"))
+        Path(args.budget).write_text(json.dumps(budget, indent=1) + "\n", encoding="utf-8")
+        print(f"wrote {args.budget}: {added} new budgets added, every old one kept")
+        return 0
     budget = {"about": "speedGHM's budget: seconds per selftest and per hook, headroom x measured, on a machine whose "
                        "calibration loop took `calibration` seconds. Rewrite: python -B workshop/bench/speedGHM.py update",
               "measured": time.strftime("%Y-%m-%d"), "calibration": round(seconds, 4), "headroom": HEADROOM,
@@ -248,6 +255,19 @@ def update(args) -> int:
     print(f"wrote {args.budget}: {len(budget['selftests'])} selftests, {len(budget['hooks'])} hooks, "
           f"calibration {seconds:.3f} s")
     return 0
+
+
+def fill_missing(old: dict, measured: dict, seconds: float) -> dict:
+    """The old budget with a budget added for each name it lacks, and nothing old changed. A new time is moved to
+    the old budget's machine: measured here x (old calibration / this calibration), then headroom."""
+    scale = old.get("calibration", seconds) / seconds if seconds else 1.0
+    up = lambda s: math.ceil(max(s * scale * HEADROOM, 0.1) * 10) / 10
+    budget = dict(old)
+    for kind in ("selftests", "hooks"):
+        have = dict(old.get(kind, {}))
+        have.update({name: up(s) for name, s in measured.get(kind, {}).items() if name not in have})
+        budget[kind] = dict(sorted(have.items()))
+    return budget
 
 
 PLANT = '''import sys, time
@@ -313,6 +333,14 @@ def selftest() -> bool:
     if offenders or new != [("selftests", "brand_new.py")]:
         print(f"FAIL a selftest with no budget: offenders {offenders}, new {new}")
         ok = False
+    old = {"calibration": 2.0, "selftests": {"kept.py": 1.0}, "hooks": {"h": 0.5}}
+    filled = fill_missing(old, {"selftests": {"kept.py": 9.0, "new.py": 1.0}, "hooks": {"h": 9.0, "h2": 0.2}}, 1.0)
+    if filled["selftests"]["kept.py"] != 1.0 or filled["hooks"]["h"] != 0.5:
+        print(f"FAIL update --missing changed an old budget: {filled}")
+        ok = False
+    if filled["selftests"].get("new.py") != math.ceil(1.0 * 2.0 * HEADROOM * 10) / 10 or "h2" not in filled["hooks"]:
+        print(f"FAIL update --missing did not add the new names on the old machine's scale: {filled}")
+        ok = False
     with Sampler(gap=0.0) as sampler:
         time.sleep(0.3)
     if not 0 < sampler.seconds() < 30:
@@ -343,6 +371,7 @@ def main() -> int:
     c.add_argument("--budget", default=str(BUDGET))
     u = sub.add_parser("update")
     u.add_argument("--budget", default=str(BUDGET))
+    u.add_argument("--missing", action="store_true", help="only add budgets for names that have none; keep every old one")
     args = ap.parse_args()
     return check(args) if args.verb == "check" else update(args)
 
