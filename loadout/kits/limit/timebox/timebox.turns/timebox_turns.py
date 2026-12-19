@@ -12,7 +12,10 @@ the session's transcript (its last assistant line); unknown means `after`.
 Counts every PostToolUse call per session_id (kept in the git folder as timebox-turns.json). At the threshold, and
 again at twice it, it answers with that note; every other call stays silent. The threshold is `after` in
 timebox_turns.json (default 20), read from <repo>/.claude/ first, then beside the hook. Fails open: any error is silence.
-Cost every session: 0 at start; one small json read and write per tool call, under 50 ms (selftest times it).
+Cost every session: 0 at start; per tool call three questions to git (the checkout, and its git folder for the read
+and for the write) and one small json read and write. The time is git's: 11 to 16 ms a call on Linux (git answers in
+about 4 ms), 51 to 71 ms on the Windows runner (about 20 ms to start each git there; CI runs of 2026-12-19). The
+selftest holds it to three git calls and to 50 ms beyond what those take on the machine it runs on.
 Measured: not measured (the evidence above is the usage.txt fit, not a bench arm of this piece).
 """
 
@@ -84,13 +87,26 @@ def selftest() -> int:
     t0 = time.perf_counter()
     out = [said(reply(ev())) for _ in range(7)]
     ms = (time.perf_counter() - t0) * 1000 / 7
+    asked, run = [], kit.subprocess.run                  # how many programs one call starts, and what one costs here
+    kit.subprocess.run = lambda *a, **kw: (asked.append(a), run(*a, **kw))[1]
+    try:
+        reply(ev("timed"))
+    finally:
+        kit.subprocess.run = run
+    t0 = time.perf_counter()
+    for _ in range(7):
+        kit.git(top, "rev-parse", "--show-toplevel")
+    git_ms = (time.perf_counter() - t0) * 1000 / 7
     bad = ["spoke before the threshold"] * any(out[:2])
     bad += ["did not say it at the threshold"] * ("3 tool calls" not in out[2] or "Done check" not in out[2])
     bad += ["spoke again between 1x and 2x"] * any(out[3:5])
     bad += ["did not say it again at 2x"] * ("6 tool calls" not in out[5])
     bad += ["spoke after 2x"] * bool(out[6])
     bad += ["another session shared the count"] * bool(said(reply(ev("s2"))))
-    bad += [f"too slow: {ms:.0f} ms per call"] * (ms > 50)
+    # Until 2026-12-19 the bound was 50 ms flat: true on Linux (about 12 ms), never on Windows, where starting git
+    # three times is 51 to 71 ms by itself. The piece's own share stays bound at 50 ms; git's is measured, and counted.
+    bad += [f"one call started {len(asked)} programs (3 git questions at most)"] * (len(asked) > 3)
+    bad += [f"too slow: {ms:.0f} ms per call, {git_ms:.0f} ms of it for each of git's {len(asked)}"] * (ms > 50 + len(asked) * git_ms)
     (top / ".claude" / CONFIG).write_text('{"after": 3, "haiku": 2}', encoding="utf-8")
     tr = top / "t.jsonl"
     tr.write_text('{"type":"assistant","message":{"model":"claude-sonnet-5-5"}}\n'
