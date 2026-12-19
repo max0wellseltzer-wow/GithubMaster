@@ -10,7 +10,7 @@ Sub-scores, each printed as numerator/denominator:
   hooks     hook commands in <repo>/.claude/settings.json whose event (and tool matcher) happened in a transcript
             whose cwd is inside <repo> / hook commands   (the harness runs every hook of an event that happens)
   deck      Deck features used / Deck features            (`deck lace uptake --days N --json`: MCP tools, braces, commands)
-  skills    skills in <repo>/.claude/skills invoked (Skill tool or /name) in those transcripts / skills there
+  skills    skills in <repo>/.claude/skills invoked (Skill tool, /name, or a Read of its SKILL.md) in those transcripts / skills there
 A part that cannot be measured here (no transcript from <repo>, no `deck`) prints n/a and stays out of the overall,
 which is the plain mean of the measured parts. Re-run it after any change: this is the number "10% -> 100%" is judged by.
 """
@@ -26,6 +26,7 @@ from pathlib import Path
 
 GM = Path(__file__).resolve().parents[2]
 EVENT_TOOL = ("PreToolUse", "PostToolUse")
+SKILL_READ = re.compile(r"\.claude[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md$")
 
 
 def pieces(text: str) -> tuple[int, int, int]:
@@ -102,8 +103,13 @@ def scan(projects: Path, repo: Path, days: float) -> dict:
                         seen["events"].update(EVENT_TOOL)
                         if c.get("name") == "Skill":
                             seen["skills"].add(str((c.get("input") or {}).get("skill", "")).split(":")[-1])
-                    if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Task":
-                        seen["events"].add("SubagentStart")
+                        # With the Skill tool denied (a tool cut), a skill is reached by reading its SKILL.md.
+                        hit = SKILL_READ.search(str((c.get("input") or {}).get("file_path", ""))) \
+                            if c.get("name") == "Read" else None
+                        if hit:
+                            seen["skills"].add(hit.group(1))
+                        if c.get("name") in ("Task", "Agent"):  # the subagent tool, renamed Task -> Agent
+                            seen["events"].add("SubagentStart")
         if mine:
             for k in ("events", "tools", "skills"):
                 keep[k] |= seen[k]
@@ -207,6 +213,16 @@ def selftest() -> int:
         lines = report(repo, 1, proj, deck=None)
         assert any(l.strip().startswith("hooks") and "2/3" in l for l in lines), lines
         assert any(l.strip().startswith("skills") and "1/1" in l for l in lines), lines
+        # The Skill tool may be denied (a tool cut): a skill is then reached by reading its SKILL.md. The subagent
+        # tool is called Agent now, Task before: both start a subagent (2026-12-19).
+        (repo / ".claude" / "skills" / "bar").mkdir(parents=True)
+        (repo / ".claude" / "skills" / "bar" / "SKILL.md").write_text("x")
+        rows.append({"cwd": str(repo), "type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Read", "input": {"file_path": str(repo / ".claude/skills/bar/SKILL.md")}},
+            {"type": "tool_use", "name": "Agent", "input": {}}]}})
+        (proj / "s.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
+        seen = scan(proj, repo, 1)
+        assert {"foo", "bar"} <= seen["skills"] and "SubagentStart" in seen["events"], seen
         empty = report(repo, 1, Path(tmp) / "none", deck=None)
         assert any("n/a" in l and l.strip().startswith("hooks") for l in empty), empty
     print("fulluseGHM selftest OK")
