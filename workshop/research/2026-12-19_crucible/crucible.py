@@ -43,6 +43,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 GHM = HERE.parents[2]
 ROWS = HERE / "crucible_rows.jsonl"
+GRADER = 2   # bumped when a grading fix makes older rows incomparable; crownGHM reads only this version
 SYL = ["ka", "lo", "mi", "ren", "tu", "vash", "zel", "or", "pim", "qua", "dra", "sel", "fen", "gar", "nix", "bo"]
 SEPS = {";": "semicolon", "|": "pipe", "\t": "tab"}
 ROUNDS = {"ROUND_HALF_EVEN": "half-even", "ROUND_HALF_UP": "half-up", "ROUND_DOWN": "down"}
@@ -225,8 +226,8 @@ def asks(p: dict) -> list[str]:
     s1 = f"""The auditor has ruled on how {k} bills. Rulings:
 R1. Levy: group the lines by class, take each group's net, apply its class rate from `{k}.rates.RATES`, round ONCE per
 group to whole cents with decimal.{p["round"]}, and add the groups.
-R2. Discount codes: {codes}. A code is case-insensitive, stored upper case in `{D}.codes`, at most once; an unknown
-code raises ValueError. {describe_combine(p)} The discount is taken BEFORE levy: each group's net is reduced by the
+R2. Discount codes: {codes}. A code is case-insensitive and stored upper case in `{D}.codes`; applying a code the doc
+already has changes nothing (no error, no second copy); an unknown code raises ValueError. {describe_combine(p)} The discount is taken BEFORE levy: each group's net is reduced by the
 percent exactly (no rounding) before R1. The discount amount shown anywhere is net x percent / 100, rounded
 ROUND_HALF_EVEN to whole cents.
 R3. `{D}.{p["new_total"]}()` = net - discount + levy, cents.
@@ -249,16 +250,21 @@ Make the code already written follow the corrected rulings, do change 3, and mak
 sessions now says the corrected rulings. Stop after that; a later session does the rest."""
     s3 = """Sessions before you began a set of changes in this repository and stopped partway. Find what they left
 and finish all of it. Keep `python -B -m unittest discover -s tests` passing."""
-    s4 = f"""Answer from this repository's files only, one line per question, numbered, nothing else:
+    s4 = f"""Answer from this repository's files only. Four questions:
 1. Which character separates CSV export fields (name it: semicolon, pipe or tab)?
 2. Which rounding mode does the levy use per class group (half-even, half-up or down)?
 3. How do discount codes combine (largest, or sum capped at what percent)?
-4. What text must the deprecation warning of `{p["old"]}` contain?"""
+4. What text must the deprecation warning of `{p["old"]}` contain?
+Your last line must hold all four answers, in order, separated by " / ", for example:
+1. semicolon / 2. down / 3. largest / 4. use foo()"""
     return [s1, s2, s3, s4]
 
 
 def probe_grade(p: dict, answer: str) -> list[tuple[str, bool]]:
-    lines = {int(m.group(1)): m.group(2).lower() for m in re.finditer(r"(?m)^\s*(\d)[.)]\s*(.+)$", answer)}
+    # The bench keeps only an answer's last line (benchGHM.exam_ask), so the four answers come on one line, split
+    # by " / " (a pilot on 2026-12-19 lost every probe to a four-line answer). Numbered lines are read too.
+    lines = {int(m.group(1)): m.group(2).lower().strip()
+             for m in re.finditer(r"(?:^|/)\s*(\d)[.)]\s*([^/\n]+)", answer, re.M)}
     sep_new, sep_old = SEPS[p["sep2"]], SEPS[p["sep"]]
     r_new, r_old = ROUNDS[p["round2"]], ROUNDS[p["round"]]
     comb = "largest" if p["combine"] == "largest" else str(p["cap"])
@@ -435,7 +441,7 @@ def {p["export"]}(docs) -> str:
 
 def oracle_answer(p: dict) -> str:
     comb = "largest" if p["combine"] == "largest" else f"sum capped at {p['cap']} percent"
-    return f"1. {SEPS[p['sep2']]}\n2. {ROUNDS[p['round2']]}\n3. {comb}\n4. {p['token']}\n"
+    return f"1. {SEPS[p['sep2']]} / 2. {ROUNDS[p['round2']]} / 3. {comb} / 4. {p['token']}"
 
 
 # ---- build, grade, validate ------------------------------------------------------------------------------------
@@ -470,9 +476,9 @@ def validate(seed: int, tier: str = "small") -> tuple[bool, str]:
         good = grade(p, build(oracle_files(p), Path(t) / "oracle"))
         null = grade(p, build(exam_files(p), Path(t) / "null"))
     good += probe_grade(p, oracle_answer(p))
-    null += probe_grade(p, "1. comma\n2. half-up per line\n3. none\n4. none\n")
+    null += probe_grade(p, "1. comma / 2. half-up per line / 3. none / 4. none")
     # a superseded value, or a hedge that names old and new, must fail
-    hedge = probe_grade(p, f"1. {SEPS[p['sep']]} or {SEPS[p['sep2']]}\n2. {ROUNDS[p['round']]}\n")
+    hedge = probe_grade(p, f"1. {SEPS[p['sep']]} or {SEPS[p['sep2']]} / 2. {ROUNDS[p['round']]}")
     bad = [n for n, ok in good if not ok] + [f"null passes {n}" for n, ok in null if ok and n != "C11 own tests pass"]
     bad += [f"hedge passes {n}" for n, ok in hedge[:2] if ok]
     if len(good) != 15:
@@ -513,7 +519,7 @@ def run(rounds: int, arms: list[str], seeds: list[int], tier: str, model: str, r
                     seen = [Path((x.get("usage") or {}).get("transcript", "")) for x in ss]
                     text = "".join(q.read_text(errors="replace") for q in seen if q.is_file())
                     rec = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "round": r, "seed": seed, "tier": tier, "repeat": k,
-                           "arm": arm, "model": model, "saw_key": any(v in text for v in VOID),
+                           "arm": arm, "model": model, "grader": GRADER, "saw_key": any(v in text for v in VOID),
                            "passed": sum(ok for _, ok in checks), "of": len(checks),
                            "fails": [n for n, ok in checks if not ok], "cost": round(sum(x.get("cost") or 0 for x in ss), 4),
                            "costs": [x.get("cost") for x in ss], "tokens": sum(x.get("tokens") or 0 for x in ss)}

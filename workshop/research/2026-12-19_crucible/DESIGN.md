@@ -44,6 +44,17 @@ and the warning text.
     python -B crucible.py report --k 3
     python -B ../../bench/crownGHM.py verdict crown      crucible is a required panel
 
+## The pilot, and what it changed (rows: `pilot-grader1.jsonl`)
+
+2026-12-19, seed 1, haiku, one run each: bare 9/15, keel 9/15, crown 10/15 ($0.040, $0.028, $0.025 a run). Every arm
+failed P1-P4 and C3, which pointed at the test rather than the arms:
+- P1-P4: the bench keeps only an answer's last line (`benchGHM.exam_ask`), and the probe asked for four lines. The
+  probe now asks for its four answers on one line; the grader reads both forms.
+- C3: "at most once" let a session raise an error on a repeated code, a fair reading. The ruling now says
+  re-applying a code changes nothing.
+The grader version went to 2 (`GRADER` in crucible.py, `grader` in every row). crownGHM reads only version 2 rows,
+so the pilot is kept as evidence for the fix and never mixed into a verdict.
+
 ## Limits, stated
 
 - A single domain family (billing rulings). The names and values vary by seed, but the shape does not. A second
