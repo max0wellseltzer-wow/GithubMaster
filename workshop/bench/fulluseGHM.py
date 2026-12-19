@@ -2,6 +2,7 @@
 Reads only. No session, no tokens. Cost: not measured (one PIECES.md read, one transcript scan, one `deck` call).
 
     python -B workshop/bench/fulluseGHM.py [--repo DIR] [--days 30] [--projects DIR]
+    python -B workshop/bench/fulluseGHM.py --shelf       the benched pieces no stack names, each with its add command
     python -B workshop/bench/fulluseGHM.py --selftest
 
 Sub-scores, each printed as numerator/denominator:
@@ -40,6 +41,23 @@ def pieces(text: str) -> tuple[int, int, int]:
         stacked += bool(cells[-1])
         benched += "not benched yet" not in line
     return total, stacked, benched
+
+
+def shelf(text: str) -> list[str]:
+    """The shelf: pieces built AND benched that no stack names, so no workspace gets them by default. Each is for
+    occasional use, pulled in when a task wants it: its line, then the one command that adds it (2026-12-19)."""
+    out = []
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 4 or not cells[0].startswith("`") or "/" not in cells[0]:
+            continue
+        if "not benched yet" in line or cells[-1]:
+            continue
+        path = cells[0].strip("`")
+        kind, name = path.split("/")[0], path.split("/")[-1]
+        add = f'ghm new {path.split("/")[1]} <dir> --purpose "..."' if kind == "starts" else f"ghm apply <ws> --with {name}"
+        out += [f"  {path}  {cells[1][:110]}", f"      add: {add}"]
+    return out
 
 
 def settings_hook_rows(settings: Path) -> list[tuple[str, str, str]]:
@@ -194,6 +212,10 @@ def selftest() -> int:
     t, s, b = pieces("| piece | a | b | in stacks |\n|---|---|---|---|\n| `kits/a/a.base` | x | not benched yet: run |  |\n"
                      "| `kits/b/b.base` | y |  | max |\n")
     assert (t, s, b) == (2, 1, 1), (t, s, b)
+    shelved = shelf("| `kits/a/a.base` | x | not benched yet: run |  |\n| `kits/b/b.base` | y |  | max |\n"
+                    "| `kits/c/c.once` | Once a day. | a repo |  |\n| `starts/seed/seed.base` | seed - z |  |  |\n")
+    assert shelved == ["  kits/c/c.once  Once a day.", "      add: ghm apply <ws> --with c.once",
+                       "  starts/seed/seed.base  seed - z", "      add: ghm new seed <dir> --purpose \"...\""], shelved
     assert deck_counts({"mcp": {"deck_brief:1": 1}, "braces": {"twins": 2}, "cmds": {"brief": 3, "(other)": 1},
                         "never": {"mcp": ["a"], "braces": ["b", "c"], "cmds": ["d"]}}) == (3, 7)
     with tempfile.TemporaryDirectory() as tmp:
@@ -237,6 +259,11 @@ def main(argv: list[str]) -> int:
     repo = Path(opt("--repo", str(GM))).resolve()
     days = float(opt("--days", "30"))
     projects = Path(opt("--projects", str(Path.home() / ".claude" / "projects")))
+    if "--shelf" in argv:
+        lines = shelf((GM / "workshop" / "maps" / "PIECES.md").read_text(encoding="utf-8"))
+        print(f"the shelf: {len(lines) // 2} pieces built and benched that no stack names; for occasional use")
+        print("\n".join(lines))
+        return 0
     print("\n".join(report(repo, days, projects)))
     return 0
 
