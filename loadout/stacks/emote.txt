@@ -1,0 +1,5 @@
+# Replies in emotes where words were only narration: the quiet stack (Max output style, caveman reminder, helpers'
+# reports as fragments) with the caveman.emote legend: an Emote style made of the Max rules plus the legend. Order matters: the style first,
+# the legend after it. Measured 2026-12-18: a LOSS (+21% against Concise, steps 16/18). Kept for trying; use no preset with it.
+stack quiet
+kits/shrink/caveman/caveman.emote

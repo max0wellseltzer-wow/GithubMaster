@@ -1,0 +1,59 @@
+{
+  "name": "spark-savers-unattended",
+  "start_bytes": 2800,
+  "for": "Hybrid draft (Max, 2026-12-18: hybridize for quality and savings). spark-savers plus tools.core (only the core built-in tools offered; the rest denied, so their definitions stop riding in every request; in lean-short, lean-skeleton, lean-bone). And skills.skeleton (Skeleton output style in place of Concise: the long built-in coding instructions out, five short rules in; fewer turns 3.6 -> 2.5 on recall; in lean-skeleton, lean-bone). And a 5-minute prompt cache, for work nobody pauses in (batch, away, headless): 5-minute writes cost 1.25x, not 2x; x22-cache-5m -36% against bare, 30/30. With a person pausing, 5m cost 17% more (lean-long judged, ticket 25): never for attended sessions. Chosen at session start: presetGHM.py apply spark-savers-unattended <repo>. Measured against spark-savers in workshop/bench/tournaments/open/2026-12-18_spark-savers.txt; earns presets/use/ only if right as often and cheaper. Without switching preset (Claude Code 2.1.242+, docs read 2026-12-18): CLAUDE_CODE_PROMPT_CACHE_TTL=5m on one launch (claude -p, batch) gives that run the 5-minute cache and leaves attended sessions at 1h; FORCE_PROMPT_CACHING_5M wins over every other setting; subagentPromptCacheTtl sets helpers' cache apart from the lead's. A TTL change mid-session is not documented to keep or break the cached prefix (unverified).",
+  "pieces": [
+    "deny.base",
+    "plugins.lean --off vercel@claude-plugins-official --off expo@claude-plugins-official --off frontend-design@claude-plugins-official --off caveman@caveman --off context7@claude-plugins-official",
+    "tools.unused",
+    "tools.core",
+    "graphify.base+map",
+    "graphify.nomcp",
+    "memory.base",
+    "goal.line",
+    "budget.fresh",
+    "compact.window",
+    "compact.base",
+    "compact.rejected",
+    "recall.ledger",
+    "packet.state",
+    "cache.keep",
+    "fractal.base",
+    "fractal.rules",
+    "trim.pointer",
+    "cache.handoff",
+    "compact.indra",
+    "subagents.base",
+    "subagents.lean",
+    "run.lean",
+    "guide.brace",
+    "shutdown.stub",
+    "skills.skeleton"
+  ],
+  "env": {
+    "GHM_START": "lean",
+    "BASH_MAX_OUTPUT_LENGTH": "12000",
+    "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+    "MAX_MCP_OUTPUT_TOKENS": "8000",
+    "ENABLE_TOOL_SEARCH": "true",
+    "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+  },
+  "settings": {
+    "promptCacheTtl": "5m",
+    "outputStyle": "Skeleton",
+    "autoMemoryEnabled": false,
+    "awaySummaryEnabled": false,
+    "skillListingBudgetFraction": 0.001,
+    "skillListingMaxDescChars": 250
+  },
+  "workflow": [
+    "PRESET spark-savers-unattended",
+    "READ: line ranges, not whole files.",
+    "EACH PART: write its proving command first (red), edit, same command green.",
+    "AFTER COMPACTION: re-read the goal before any edit.",
+    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins."
+  ],
+  "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported). From lean-long, left out: rtk.base (spark-long's measured reason above); tools.lean and tools.core (spark-long's tools.unused already trims tools; two tool trimmers do not stack untested); budget.plan; CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS.",
+  "measured": "Not measured. Each part benched inside lean-short, lean-skeleton or lean-bone on long-cloud-exam (sonnet: -32%, -27%, -25% against bare, right 91-100%), not inside spark-savers; a piece moved out of its family need not keep its price (memory 2026-12-14)."
+}
