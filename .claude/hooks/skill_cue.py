@@ -15,12 +15,11 @@ prompt  the owner's own words (not a relayed notification) about slowness or a h
         failing or cancelled CI/checks, or a merge conflict -> steward; a flaky test, or one that passes on retry ->
         flaky-test-verdict. Each skill in HIDDEN (taken out of the start listing by skillOverrides) whose words the
         prompt holds -> its short summary and the path of its SKILL.md: 0 bytes at start, one line when it fits.
-        Also each plugin skill in PLUGINS whose words the prompt holds, when that plugin is installed in this
-        Claude's home (~/.claude/plugins/.../<plugin>/skills/<skill>/SKILL.md; claude.ai syncs them there): one
-        line naming it as `plugin:skill` to invoke with the Skill tool, so an installed plugin is used, not forgotten.
-        A plugin skill installed later and not in PLUGINS is cued too, on words read from its own SKILL.md: its
-        name, `/name`, and the quoted phrases of its description (auto_words). LEFT_OUT names the ones never cued.
-bash    a command that timed out -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
+        Plugin skills are no longer cued at a prompt (cut 2026-12-18, Max: rules to the bone): `--audit` found 0 of
+        the cued plugin skills used, and a cloud session often has no Skill tool to invoke them. `cued()` and
+        `--plugins` still say which would fit.
+bash    a command that timed out (the harness's "Command timed out" or a TimeoutExpired traceback line; not
+        source that names them) -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
         made a commit -> staged-secret-scan (scan before the push, not after).
 edit    the first edit of a file this session, when origin/<base> already holds commits on that file that this
         branch lacks -> already-done, naming them. Local refs only: no fetch, a few ms. The first edit of
@@ -43,6 +42,9 @@ SLOW = re.compile(r"\b(slow(er|ly)?|hangs?|hanging|hung|takes? (forever|ages|too
 CI = re.compile(r"\b(ci|checks|check runs?|builds?|actions|workflows?|jobs?|pr|pull request)\b", re.I)   # "check" alone is a verb
 RED = re.compile(r"\b(red|fail\w*|broken|cancel+ed|stuck|flak\w*)\b", re.I)
 CONFLICT = re.compile(r"\bmerge conflicts?\b|\bconflicted\b", re.I)
+# A timeout that happened, not one named: Claude Code's own line, a traceback's last line, curl's. Output that
+# prints source code (sed, grep, cat of a .py) names TimeoutExpired and "timed out" without anything timing out.
+TIMED_OUT = re.compile(r"^(Command timed out after|[\w.]*TimeoutExpired: |curl: \(28\) |.*\bOperation timed out after \d)", re.M)
 FLAKY = re.compile(r"\bflak(y|iness)\b|\bpass(es|ed)? on (a )?(retry|re-?run)\b|\bintermittent(ly)? fail", re.I)
 COMMITTED = re.compile(r"^\[[^\]\n]+ [0-9a-f]{7,}\]", re.M)       # git's "[branch abc1234] subject" line
 SKILLS = Path(".claude/skills")
@@ -318,9 +320,9 @@ def from_prompt(text: str) -> list:
 
 def from_bash(command: str, output: str) -> list:
     out = []
-    # a line that IS the timeout (Claude Code's own line, a traceback's last line), not a line that mentions one: a
-    # grep of this very file fired it (2026-12-18, twice in one session)
-    if re.search(r"(?m)^(Command timed out\b|[\w.]*TimeoutExpired:|.*\btimed out after \d)", output) and \
+    # a line that IS the timeout (TIMED_OUT: Claude Code's own line, a traceback's last line), not a line that mentions
+    # one, and not the output of a command that only reads text: a grep of this very file fired it (2026-12-18, twice)
+    if TIMED_OUT.search(output) and \
             not re.match(r"\s*(cd \S+ && )?(grep|rg|sed|cat|head|tail|find|git (log|show|diff|grep))\b", command):
         out.append("profile-first")
     # the git command runs (at the start of the line or after && ; |), not a script that quotes one (2026-12-18)
@@ -352,7 +354,7 @@ def reply(ev: dict, mode: str):
     top = hookkit.root(ev)
     session = str(ev.get("session_id") or "none")
     if mode == "prompt":
-        keys = from_prompt(hookkit.from_person(hookkit.prompt(ev)))
+        keys = from_prompt(hookkit.asked(ev))
         name = "UserPromptSubmit"
     elif mode == "bash":
         resp = ev.get("tool_response")
@@ -384,11 +386,8 @@ def reply(ev: dict, mode: str):
     keys = [k for k in keys if (Path(top) / SKILLS / k / "SKILL.md").is_file() and not said(top, session, k)]
     lines = [LINES[k] for k in keys]
     if mode == "prompt":
-        if LIBRARY.search(hookkit.prompt(ev)) and not said(top, session, "skill-library"):
+        if LIBRARY.search(hookkit.asked(ev)) and not said(top, session, "skill-library"):
             lines.append(LIBRARY_LINE)
-        for key in cued(hookkit.prompt(ev)):
-            if not said(top, session, "plugin:" + key):
-                lines.append(plugin_line(key))
     return hookkit.context(name, "\n".join(lines)) if lines else None
 
 
@@ -492,6 +491,10 @@ def selftest() -> int:
         bad.append("bash conflict missed")
     if from_bash("python - <<'EOF'\nx = 'git merge origin/master'\nEOF", 'print("CONFLICT (content)")') != []:
         bad.append("a script that quotes git merge and CONFLICT fired")
+    if from_bash("python t.py", "Traceback (most recent call last):\nsubprocess.TimeoutExpired: Command 'x' timed out after 5 seconds") != ["profile-first"]:
+        bad.append("a traceback's timeout missed")
+    if from_bash("sed -n 1,40p leanp.py", "    except subprocess.TimeoutExpired:\n        p.kill()  # timed out") != []:
+        bad.append("source code that names a timeout fired")       # 3 false cues in one session, 2026-12-18
     if from_bash("grep CONFLICT notes.md", "CONFLICT") != []:
         bad.append("a grep for the word fired")
     if from_bash("git commit -m x", "[master 1a2b3c4] x\n 1 file changed") != ["staged-secret-scan"]:

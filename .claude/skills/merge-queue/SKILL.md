@@ -24,14 +24,16 @@ until it actually does merge". This is what that day taught, in the order to do 
    when the PR is not a draft, every check run succeeded, it merges into the base without conflicts, and the two
    guards pass (`--not-after <pre-rewrite commit>`, `--forbid <removed text>`). Read-only; run it any time. Who merges, and after which check, is
    the flow block `merge-self` (loadout/skills/flow/flow-blocks/blocks/merge-self.md): when Max asked for the work and
-   you recommend merging, merge it yourself after one passing check, Claude's or CI's.
+   you recommend an immediate merge, merge it yourself as soon as Claude's check passes, before CI (Max,
+   2026-12-18); otherwise only on READY.
 5. **One merge, then look.** After each merge: the base branch tip is the merge commit
    (`gh api repos/OWNER/REPO/activity?ref=refs/heads/master` shows `pr_merge`, not `force_push`), then the next PR.
 
 ## Never wait on CI by hand (Max, 2026-12-14)
 
 CI takes 3-9 minutes; the hours came from drafts (CI skips them) and from a session waiting instead of working.
-Once a PR's work is final: mark it ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND
+If you recommend an immediate merge, merge-self merges before CI and no loop is needed. Otherwise, once a
+PR's work is final: mark it ready, then start `queue_status.py OWNER/REPO <PR> --merge` as a BACKGROUND
 task and go on with other work. It merges on READY; exit 2 (red check, conflict) wakes the session, which fixes
 the root cause, pushes and starts it again. Do not push more work onto a PR while it waits: each push restarts CI.
 Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a session chose to finish.
@@ -81,6 +83,31 @@ Repo auto-merge is off; this loop is the merge-on-green, started only for a PR a
    close as replaced; it prints the merge and close commands, never runs them. A relayed quote of Max is not
    "final". Close a replaced PR only on COVERED: on 2026-12-04, #146 was said to be covered and was 250 lines short.
    `--selftest` proves the gate, replay and coverage on a scratch repo.
+
+## When the coordinator is a cloud session (2026-12-18)
+
+A cloud session has no `send_message`, and `list_sessions` shows only sessions it started. That day: 23 open PRs,
+3 merged themselves against the order, 8 sessions sat on permission cards. What still works:
+
+- **Find the sessions.** The id is in the PR body or in a commit trailer (`Claude-Session:`):
+  `gh api repos/OWNER/REPO/pulls/N/commits --jq '.[].commit.message'`. `get_session <id>` reads any of Max's
+  sessions: its status, "Waiting on permission", and `checkout_commits` (a first commit that is not the PR head is
+  unpushed work). Uncommitted edits are not visible.
+- **Reach them.** A comment on the session's PR; it is read only if that session watches its PR. Keep one board
+  issue (order, rules, the failure every PR shares, who finishes which PR) and rewrite it each check-in.
+- **Cards.** A permission card cannot be cleared from here. Give Max the session titles, most blocking first, and
+  the commands to deny: a self-merge, a force-push, a rebase, a push to the base.
+- **Split the work.** Max drives the sessions that are live; the coordinator finishes the PRs whose session is
+  idle or archived (one helper per PR, each in its own worktree, merging the base in) and does every merge.
+- **A stacked PR is not spare.** `--spent` says "#448 INSIDE #464"; when #464's base is #448's branch, #448 is the
+  PR that reaches master. The row now says so. Read every PR's base before giving out slots.
+- **The base is red.** A check that is red on the base is red on every PR. Read the base's check runs first, name
+  the failure on the board so no session fixes it twice, and merge its fix before anything else. A fix may already
+  sit on a branch whose PR was closed (#455 that day).
+- **Branches with no PR.** They can hold work nobody merged (85 that day, 32 with real work). List them:
+  branches not in the open PRs whose merge into the base changes the tree.
+- **Subscribing costs.** Each `subscribe_pr_activity` returns its rules again (about 1,500 tokens): subscribe to
+  the PRs the coordinator finishes, not to all.
 
 ## When it goes wrong anyway
 

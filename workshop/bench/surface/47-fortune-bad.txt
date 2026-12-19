@@ -1,0 +1,4 @@
+# command: ghm fortune --bogus
+usage: fortuneGHM.py [-h] [--seed SEED] [--today] [--all-sources] [--selftest]
+fortuneGHM.py: error: unrecognized arguments: --bogus
+[exit 2]

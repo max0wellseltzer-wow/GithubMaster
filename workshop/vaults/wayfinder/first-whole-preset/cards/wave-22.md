@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the first 3 turns after compaction answer 5 planted facts from the pinned notes at the same rate as before.
 - dies if: after compaction fewer than 4 of 5 pinned facts come back.
 
-### 212 `recall.firstturn`
+### 212 recall.firstturn
 - bred: `recall.situate` x `cache.handoff`, crossover (situate picks by place; handoff carries the last state; together they load only notes for today's branch)
 - asks: which notes does this branch need first?
 - runs: SessionStart hook: reads `git branch` and `git diff --name-only`, picks notes whose words match those paths, prints up to 800 bytes.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: hook under 50 ms.
 - dies if: demoted notes are cited again within 10 sessions more than 30% of the time.
 
-### 214 `recall.expiry`
+### 214 recall.expiry
 - bred: `memory.decay` x `memory.commitclock`, grafting (decay is smooth; commits are exact; a note tied to a commit or date expires exactly)
 - asks: is this note past its end date?
 - runs: SessionStart hook: reads `until: YYYY-MM-DD` or `until: <sha>` in notes, prints the expired ones; with `--drop` moves them to `archive/`.
@@ -47,10 +47,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: prints nothing when nothing changed.
 - dies if: its output is larger than a full index re-read on 3 of 10 sessions.
 
-### 216 `recall.pathcheck`
+### 216 recall.pathcheck
 - bred: `memory.graph` x `recall.edges`, heterosis (edges stores links; a path in a note that no longer exists is a dead link no one sees)
 - asks: which notes name a file that is gone?
-- runs: script `pathcheck.py`: pulls path-like words from notes, tests each with `os.path.exists` from the repo root, lists the dead ones.
+- runs: script pathcheck.py: pulls path-like words from notes, tests each with `os.path.exists` from the repo root, lists the dead ones.
 - costs: 0 at start.
 - rests on: memory.graph, recall.edges.
 - floor: read only.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: read only.
 - dies if: fewer than 8 of 10 planted renamed symbols are found.
 
-### 218 `recall.leitner`
+### 218 recall.leitner
 - bred: `memory.tiers` x `spaced-repetition (far: Leitner boxes)`, mediant (tiers move by count; Leitner boxes move by success, a promote on use and a drop on a miss, which is less noisy)
 - asks: should this note move up or down a tier?
 - runs: script `leitner.py` and PostToolUse hook on Read of a memory file: a read that precedes a successful next call moves the note up one box; a failure moves it down.
@@ -77,16 +77,16 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 219 `recall.palimpsest`
 - bred: `memory.changelog` x `archaeology layering (far)`, pollination (a note that was rewritten keeps its older layers visible, so a lost fact can be found)
 - asks: what did this note say before it was edited?
-- runs: script `palimpsest.py <note>`: runs `git log -p` on the note, prints each layer with its date, marks lines that were deleted and never returned.
+- runs: script palimpsest.py <note>: runs `git log -p` on the note, prints each layer with its date, marks lines that were deleted and never returned.
 - costs: 0 at start.
 - rests on: memory.changelog, git history.
 - floor: read only.
 - dies if: a planted deleted fact is not shown in 1 of 10 trials.
 
-### 220 `recall.budgetcut`
+### 220 recall.budgetcut
 - bred: `recall.pack` x `ic-decay`, heterosis (pack fills a budget by rule; rank correlation per byte picks notes that predict use)
 - asks: which notes fit the byte cap with the most use per byte?
-- runs: script `budgetcut.py --bytes N`: scores each note by past cited count over size, takes top by score until N bytes, prints the pack.
+- runs: script budgetcut.py --bytes N: scores each note by past cited count over size, takes top by score until N bytes, prints the pack.
 - costs: N bytes when loaded.
 - rests on: recall.pack, ic-decay, recall.ledger.
 - floor: at equal bytes the cited share is not below recall.pack's.

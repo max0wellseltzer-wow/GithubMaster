@@ -19,12 +19,15 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm where` | nothing | the folder GHM runs from | 0 | 01-where |
 | `ghm version` | nothing | `githubmaster <version>` | 0 | 02-version |
 | `ghm contract` | nothing | this page, from any folder (the label of the box) | 0 | 30-contract |
-| `ghm brief` | nothing | the brief to fill in before a task: /clear, effort, then Goal, Done when, Where, Don't, Then | 0 | 31-brief |
+| `ghm brief` | nothing | the brief to fill in before a task: /clear, effort, then Goal, Done when, Where, Don't, Then, Stuck | 0 | 31-brief |
 | `ghm list` | nothing | one line per tracked workspace: `ok <path>`; none: `no workspace tracked yet: ghm init` | 0 | 03-list-empty, 12-list-tracked, 19-list-untracked |
-| `ghm plan <ws> <stack>` | folder, stack | numbered pieces with one line each, the floor pieces last (`breath.ladder`, `doctor.base`, marked `floor: under every stack`), ends `PLAN ONLY: nothing was installed` | 0 | 06-plan-stack |
+| `ghm plan <ws> <stack>` | folder, stack | numbered pieces with one line each, the floor pieces last (`breath.ladder`, `doctor.base`, marked `floor: under every stack`), ends `PLAN ONLY: nothing was installed`; with `--measured`, then the stack's bench row from STACKS.md | 0 | 06-plan-stack |
 | `ghm doctor [<ws>...]` | folders (default: here) | per folder `alive` or `N faults` + one line per fault; ends `ALIVE: 0 faults` or `NOT ALIVE: N faults` | 0 alive, 1 faults | 07-doctor-bare, 11-doctor-applied, 15-doctor-removed |
 | `ghm usage <ws> [--week]` | folder | what its sessions spent; none: `No Claude Code transcripts found ...` | 0 | 08-usage-none |
 | `ghm pulse [<ws>]` | folder | where the last session leaked usage vs the norm; none: `no session transcript` | 0 | 09-pulse-none |
+| `ghm fleet census <owner/repo>`, `fleet collisions <base> <branch>...`, `fleet leaks [<ws>]` | repo, branches or folder | census: one line per open PR (DONE, ONE MORE PASS, LIVE or STALE; needs GitHub, so no surface case pins it) and a scoreboard with moves since the last census; collisions: files 2+ branches touched, their selftests; leaks: caches in template folders, else `leaks: none in template folders` | 0, 1 found something, 2 usage | 45-fleet |
+| `ghm context [show <ws>]` | folder (default: here) | every hook of the workspace as a slot: event, mode (on, quiet, off), cap, tokens it added and kept last run, ms; then the settings levers and what has no switch; none: `no switchboard here: ...` | 0, 1 none | 33-context-none |
+| `ghm context rent [<transcript>\|<sid>]` | session (default: the newest) | what the context holds by source (hooks, tool results, prompts, CLAUDE.md), tokens and rent (tokens x turns re-read) | 0 | |
 | `ghm clinic [<ws>] [--only a,b]` | folder | one line per clinician (`clear`, `findings` or `broke`, what it found under it); ends `CLINIC CLEAR`, `CLINIC FOUND SOMETHING` or `CLINIC A CLINICIAN BROKE` | 0 clear, 1 findings or `REFUSED:` (an unknown clinician, no such folder), 2 a clinician broke | not pinned (list of clinicians grows) |
 | `ghm chain list` | nothing | each button: `[name] Label`, then its steps | 0 | 04-chain-list |
 | `ghm chain show <name>` | button | the button as one sentence, to paste into `ghm compile` on another PC; unknown name: `REFUSED: no button named ...` | 0, 1 unknown | 25-chain-show, 29-chain-gone |
@@ -33,13 +36,28 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm uninstall <ws>` (no `--yes`) | folder | each file it WOULD delete/edit; ends `WOULD DO the above. Nothing was changed` | 0 | 13-uninstall-show |
 | `ghm api <name>` | status, stacks, presets, pieces, programs, plan, usage, chains | one JSON document and nothing else; given wrong (unknown name, missing or bad args, `--help`): `{"error": what is wrong, "usage": how to call it}` | 0, 1 given wrong | not pinned (lists grow) |
 | `ghm api plan` (no repo or stack) | nothing | only `{"error", "usage"}`, no argparse text | 1 | 32-api-plan-bare |
+| `ghm api nosuch` (a name not in the list) | nothing | one `{"error", "usage"}` JSON naming the 8 names, no other text | 1 | 33-api-unknown |
+| `ghm api` (no name) | nothing | the same one JSON: error and usage list the 8 names (status, stacks, presets, pieces, programs, plan, usage, chains) | 1 | 34-api-names |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
+| `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd, --max-tokens, --max-minutes, --plan-stop | 0 | 35-away |
+| `ghm clinic --help` | nothing | usage: folder, --only, --all | 0 | 36-clinic |
+| `ghm console <ws>` | folder | the numbered menu and the `ghm>` prompt; ends when input ends | 0 | 37-console |
+| `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |
+| `ghm preset` | nothing | what presets are and the commands to list, show, apply | 0 | 39-preset |
+| `ghm ready` | nothing | `ALL READY` when the programs it needs are there (never installs without --install-tools) | 0 | 40-ready |
+| `ghm run` | nothing | `REFUSED: 'run' is not a ghm command` (run takes bench, lab or flow, and those come with a clone) | 1 | 41-run |
+| `ghm serve --help` | nothing | usage: --port, --lan; no server is started | 0 | 42-serve |
+| `ghm shell-integration bogus` | a word that is not install or remove | `REFUSED: ghm shell-integration [install\|remove]` and nothing written | 2 | 43-shell-integ |
+| `ghm spell` | nothing | the empty-dictionary line `NO SPELLS YET in ...` | 0 | 44-spell |
+
+`ghm setup` and `ghm update` have no case: both act when given any argument, even `--help` (setup puts home in place, update runs git pull on the clone), so there is no offline form to pin.
 
 ## Writes: changes files
 
 | Command | You give | You get | Writes | Exit | Case |
 |---|---|---|---|---|---|
 | `ghm apply <ws> [<stack>]` | folder, stack (default: its recorded one, the update) | the plan, then each piece installed, the floor pieces last (`--without <name>` leaves one out); ends `STACK OK <stack>`. With `--plan`: the plan only | pieces into `<ws>/.claude/`, `<ws>/config/stack.txt`; tracks `<ws>` | 0 | 10-apply-stack, 21-apply-plan, 22-apply-again, 23-apply-update |
+| `ghm context adopt\|release [<ws>]`, `ghm context on\|quiet\|off <slot>...`, `cap <slot>... <tokens>`, `budget <event> <tokens>`, `move <slot> <n>`, `lever <key> <value>` | run in the workspace | `adopt`: `switchboard: N slots`; a switch: one line per slot hit; `release`: every hook back as it was | `<ws>/.claude/switchboard.json`, `<ws>/.claude/settings.json` | 0 | |
 | `ghm uninstall <ws> --yes` | folder | same list as without `--yes`; ends `UNINSTALLED ... saved in <backup>.zip` | removes only what GHM wrote; changed files kept and named; zip in `~/.githubmaster/backups/` | 0 | 14-uninstall-yes |
 | `ghm new <seed\|prototype\|project> <dir> --purpose "<sentence>"` | kind, new folder, purpose | `seeded N files`, guard checks, then `SEEDED <dir> (nothing committed, nothing pushed)` and what to read first | a new folder; tracks it | 0 | 16-new-seed |
 | `ghm compile "..." --save` | sentence | the button, then `saved` | `~/.githubmaster/chains.txt` | 0 | 24-compile-save |
@@ -49,6 +67,9 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm chain save ...` | button | done line | `~/.githubmaster/chains.txt` | 0 | not pinned |
 | `ghm owner <name>` | a name | `On this PC the owner is now called "<name>"` | `~/.claude/ghm-owner.txt` | 0 | 17-owner |
 | `ghm track <ws>` / `ghm untrack <ws>` | folder | `tracked <ws>` / `untracked <ws>` | `~/.githubmaster/workspaces.txt` | 0 | 20-track, 18-untrack |
+| `ghm play [--keep <dir>] <command> ...` | any ghm command (`{ws}` in an argument is the sandbox workspace); none: makes the folder and prints the `export` lines | the command's own output, then `created:`/`changed:`/`removed:` lines (paths inside the play folder) and `NOTHING LEAKED`, or `LEAKED: <path>` (the real `~/.githubmaster`, `~/.claude/ghm-*` or the clone changed) / `IGNORED GHM_DATA: <path>` (a tool wrote `~/.githubmaster` instead of `GHM_DATA`) | only a throwaway folder (temp, deleted after; `--keep` keeps it) | 0, the command's own code, 1 leaked | 34-play-owner, 35-play-bare |
+| `ghm almanac [--json] [--repo <folder>]` | a git folder (default the clone) | busiest day and hour, streaks, hot files from its git history (which changes with every commit); `GithubMaster almanac: no commits yet.` for a folder with none | nothing (a parse cache in the git dir) | 0 | 46-almanac-empty |
+| `ghm fortune [--seed N\|--today]` | none | one lesson from the repo's own notes, random by design (`--seed` repeats one); a bad flag prints usage | nothing | 0, 2 usage | 47-fortune-bad |
 | `ghm preset apply ...` | preset, folder | like apply | like apply | 0 | not pinned |
 
 ## Not tested here (network, interactive, system-wide, or slow)
@@ -64,6 +85,11 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm spell '<a-b>=<word>' --meaning "<line>"` | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | slow; clone only |
 | `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |
+| `ghm fit <repo> [--json]` | clone only; its answer depends on the repo read (files, tests, CI): the stacks that fit, one reason a line with the measured start bytes, then the apply line |
+| `ghm prune [--days N]` | clone only; reads this PC's transcripts: installed pieces no session named in N days, a PROPOSAL list that retires nothing |
+| `ghm law fit\|ask\|price\|bet ...` | clone only; its answers depend on workshop/bench/usage.txt: `fit` rewrites workshop/bench/laws.txt, `ask` and `price` answer with a range, `bet` writes forecasts.txt |
+| `ghm sync [--json\|--compare <file>]` | clone only; reads this PC's clones: GHM and Deck versions and branches, read-only |
+| `ghm mcp` | stays running (stdio MCP server: ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).
 

@@ -43,6 +43,7 @@ def install(repo: Path, gate: bool = False) -> None:
     dest = repo / ".claude" / "hooks" / "cache_lint.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cache_lint.py", dest)
+    shutil.copyfile(settings_merge.LOADOUT / "kits" / "hookkit.py", dest.parent / "hookkit.py")
     settings_merge.ignore(repo, [".claude/cache-lint.last.json"], "cache.lint: what each start hook said last time, this clone's own")
     if gate:
         settings_merge.check(repo, [COMMAND], "cache.lint")

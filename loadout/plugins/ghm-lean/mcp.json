@@ -1,0 +1,5 @@
+{
+ "mcpServers": {
+  "ghm": {"command": "python", "args": ["-B", "${CLAUDE_PLUGIN_ROOT}/apps/mcp/ghm_mcp.py"]}
+ }
+}

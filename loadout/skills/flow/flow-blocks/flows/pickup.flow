@@ -1,0 +1,6 @@
+# pickup: the first minutes of a session. Where it was left, one goal, a claim so no one builds it twice, a red done-test.
+goal: one goal picked from where the last session stopped, claimed, with a done-test that is red today
+budget: steps=4
+pickup
+claim act=claim
+fence

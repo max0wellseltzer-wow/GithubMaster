@@ -1,7 +1,7 @@
 """soupGHM.py: where GithubMaster stands on 55 numbers, and a primordial soup that breeds stackables against the bench.
 
     python -B workshop/bench/soupGHM.py metrics              the 55 numbers: 7 quality, 7 token, 39 more; each with its way
-    python -B workshop/bench/soupGHM.py metrics --save       ... and append the snapshot to soup.txt (the scoreboard)
+    python -B workshop/bench/soupGHM.py metrics --save       ... and add the snapshot to soup.d/ (the scoreboard)
     python -B workshop/bench/soupGHM.py metrics --live       ... plus the start tokens of a real one-turn haiku session here
     python -B workshop/bench/soupGHM.py genes                every gene (piece, env, setting) the bench rows can price
     python -B workshop/bench/soupGHM.py soup [--islands 6] [--gens 60] [--size 60] [--draws 40] [--sheet WORDS] [--write]
@@ -9,7 +9,7 @@
     python -B workshop/bench/soupGHM.py cross [A B] [--sheet WORDS]   two presets or stacks (stack:NAME) bred 6 ways
                                                              (the cross-breed skill's operators); a child is KEPT only
                                                              if it beats both parents. No A B: the 11 curated pairings
-    python -B workshop/bench/soupGHM.py predict PRESET [--sheet WORDS] [--record]   the soup's guess, kept in soup.txt
+    python -B workshop/bench/soupGHM.py predict PRESET [--sheet WORDS] [--record]   the soup's guess, kept in soup.d/
     python -B workshop/bench/soupGHM.py calibrate            every kept guess against what the bench measured after it
     python -B workshop/bench/soupGHM.py proven [PRESET]      exit 0 only if its rows beat bare (default: the everywhere one)
     python -B workshop/bench/soupGHM.py --selftest
@@ -37,7 +37,7 @@ The soup, in four steps. No model runs; it reads usage.txt (9k+ graded rows) and
   `--sheet WORDS` (soup, genes): price genes on the rows of sheets whose name holds WORDS only, so a gene that pays
              on one kind of task is not averaged away by another.
 
-What it writes: soup.txt (metrics --save) and the champion preset (soup --write). Nothing else.
+What it writes: a row file in soup.d/ (metrics --save, predict --record) and the champion preset (soup --write). Nothing else.
 Cost every session: none. Runs only when asked; `--live` spends one haiku turn (~$0.01). Standard library only.
 """
 
@@ -61,11 +61,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 import receiptsGHM  # noqa: E402  piece standings (RECEIPT / COSTS / no receipt yet / never run)
 import x22GHM  # noqa: E402  usage.txt rows, runs of phases
 import yieldGHM  # noqa: E402  price per RIGHT, the multiplier against bare
 
-SNAPSHOTS = HERE / "soup.txt"
+SNAPSHOTS = HERE / "soup.txt"   # a log read and written through rowsGHM: its rows live in soup.d/
 CHAMPION = REPO / "loadout" / "presets" / "experiments" / "soup" / "soup-next.json"
 PIECES_MD = REPO / "workshop" / "maps" / "PIECES.md"
 QW = 10.0              # one point of RIGHT share is worth 10% of cost: quality first
@@ -128,6 +129,8 @@ def stacks() -> dict[str, set[str]]:
 def needs() -> dict[str, set[str]]:
     """{piece: pieces it refuses to go without}, from PIECES.md's column."""
     out = {}
+    if not PIECES_MD.is_file():         # generated, not committed: a fresh clone writes it first (under a second)
+        subprocess.run([sys.executable, "-B", str(HERE / "benchGHM.py"), "--map"], cwd=REPO, capture_output=True, timeout=300)
     for line in PIECES_MD.read_text(encoding="utf-8").splitlines():
         cells = [c.strip() for c in line.split("|")]
         if len(cells) > 4 and cells[1].startswith("`") and "/" in cells[1]:
@@ -736,8 +739,13 @@ def measure(live: bool = False) -> list[dict]:
                 continue
             refs += 1
             dead += not any((REPO / root / ref.rstrip("/")).exists() for root in ("", "loadout", "workshop", "workshop/build"))
-    settings = json.loads((REPO / ".claude" / "settings.json").read_text("utf-8"))
-    hooks = {k: sum(len(x.get("hooks", [])) for x in v) for k, v in (settings.get("hooks") or {}).items()}
+    sys.path[:0] = [p for p in [str(REPO / "loadout" / "kits")] if p not in sys.path]
+    import hookkit
+    from collections import Counter
+    # hooks that run, by event: slots and startpack lines counted, the line that runs them not (2026-12-18: the
+    # board's one line per event was the count). settings.local.json is out, as before
+    hooks = Counter(row["event"] for row in hookkit.hooks_in_force(REPO)
+                    if not row["runner"] and row["source"] != "settings.local.json")
     per_call = hooks.get("PreToolUse", 0) + hooks.get("PostToolUse", 0)
     start_bytes = sum((REPO / f).stat().st_size for f in ("CLAUDE.md",) if (REPO / f).exists())
     skills = len(receiptsGHM.load_bench().model_skills(REPO))
@@ -859,10 +867,10 @@ def show(m: list[dict], last: dict | None) -> list[str]:
 
 
 def snapshots(every: bool = False) -> list[dict]:
-    """soup.txt's metric snapshots; with every=True also the recorded guesses (rows with "predict")."""
-    if not SNAPSHOTS.exists():
+    """soup.d/'s metric snapshots; with every=True also the recorded guesses (rows with "predict")."""
+    if not rowsGHM.exists(SNAPSHOTS):
         return []
-    rows = [json.loads(x) for x in SNAPSHOTS.read_text("utf-8").splitlines() if x.strip()]
+    rows = [json.loads(x) for x in rowsGHM.lines(SNAPSHOTS) if x.strip()]
     return rows if every else [x for x in rows if "values" in x]
 
 
@@ -949,10 +957,9 @@ def main(argv: list[str]) -> int:
         past = snapshots()
         print("\n".join(show(m, past[-1]["values"] if past else None)))
         if "--save" in argv:
-            with SNAPSHOTS.open("a", encoding="utf-8") as f:
-                f.write(json.dumps({"t": dt.datetime.now().isoformat(timespec="seconds"),
-                                    "values": {x["id"]: x["value"] for x in m}}) + "\n")
-            print(f"saved to {SNAPSHOTS.relative_to(REPO).as_posix()}")
+            path = rowsGHM.append(SNAPSHOTS, json.dumps({"t": dt.datetime.now().isoformat(timespec="seconds"),
+                                                         "values": {x["id"]: x["value"] for x in m}}))
+            print(f"saved to {path.relative_to(REPO).as_posix()}")
         return 0
     sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv[:-1] else ""
     if cmd == "genes":
@@ -962,9 +969,8 @@ def main(argv: list[str]) -> int:
         guess = predict(argv[1], sheet)
         print(json.dumps(guess))
         if "--record" in argv:
-            with SNAPSHOTS.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(guess) + "\n")
-            print(f"recorded in {SNAPSHOTS.relative_to(REPO).as_posix()}: `soup calibrate` grades it after the next bench run")
+            path = rowsGHM.append(SNAPSHOTS, json.dumps(guess))
+            print(f"recorded in {path.relative_to(REPO).as_posix()}: `soup calibrate` grades it after the next bench run")
         return 0
     if cmd == "proven":
         name = argv[1] if len(argv) > 1 and not argv[1].startswith("-") else everywhere_default()

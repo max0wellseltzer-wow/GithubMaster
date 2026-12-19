@@ -19,7 +19,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "route_reader.py", {'PostToolUse': 'Read|Bash'}, "--hook")
+    settings_merge.kit(HERE, repo, "route_reader.py", {'PostToolUse': 'Read|Bash', 'PreToolUse': 'Task'}, "--hook")
 
 
 if __name__ == "__main__":

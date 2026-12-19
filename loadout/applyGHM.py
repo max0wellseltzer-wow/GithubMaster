@@ -120,8 +120,18 @@ def needed(piece: str) -> list[str]:
     found = re.findall(r"needs ([\w.+]+) installed first", text) + re.findall(r'needs=\("[^"]+",\s*"([\w.+]+)"\)', text)
     if not found:                       # most installers need nothing: skip listing every piece
         return []
-    last = {name.rsplit("/", 1)[-1] for name in installable()}
+    last = _last_parts(G)
     return [need for need in found if need in last]
+
+
+_LAST: dict = {}
+
+
+def _last_parts(root: Path) -> set:
+    """The last part of every installable piece, worked out once per process for a given loadout folder."""
+    if root not in _LAST:
+        _LAST[root] = {name.rsplit("/", 1)[-1] for name in installable()}
+    return _LAST[root]
 
 
 def installable() -> list[str]:
@@ -442,7 +452,7 @@ def selftest() -> int:
                  "time.sleep(120)\n")
         started = time.time()
         try:
-            run_installer([sys.executable, "-c", child], timeout=3)
+            run_installer([sys.executable, "-c", child], timeout=1.5)
             problems.append("an installer past its time limit was not stopped")
         except subprocess.TimeoutExpired:
             pass
