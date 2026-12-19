@@ -39,3 +39,5 @@ Data: `usage.d/`, `exams.d/` and `soup.d/` (append-only logs, one file per row, 
 through `rowsGHM.py`), `incidents.txt`, `changes.txt`. Readouts: `PROOF.md` (what is tested and what is open: read first), `STACKS.md`, `LIVE.md`, `INCIDENTS.md`, `speed-waves.md`.
 Adding a selftest to `benchGHM.py`'s list: put the new line mid-list, not at the end (the note is in `armsGHM.py`'s docstring; the 2026-12-14 perm handoff Watch asked for it here too).
 Root README, 'The law and the next run' and `../maps/DEEPER.md` say more.
+
+- `sessions.csv`: one row per real session (cost, peak context, cache breaks, preset), written at Stop by budget.bill's `bill.py --receipt`; kept in git so cloud sessions' rows survive.
