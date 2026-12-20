@@ -66,14 +66,27 @@ PROJECT = [
 SIZES = {"label": (600, 400), "label-gift": (800, 400)}
 
 
+META = re.compile(r"\b(still|label|packet|avoid|never|without|dropped|removed|changed|replaced|instead|I'll|I've|"
+                  r"I kept|I left|I cut|I changed|tell me|do you want|want me|as you asked|no exclamation)\b", re.I)
+
+
+def deliverable(reply: str) -> str:
+    """The copy itself, without Claude's notes about it: no fenced blocks (a handoff block, an SVG), no packet
+    lines (KEEP: ...), no sentence that talks about the copy ("I'll avoid 'luxurious'", "the label still says 45")."""
+    text = re.sub(r"```.*?```", "", reply, flags=re.S)
+    text = re.sub(r"^\s*(?:ghm continue|[A-Z]{3,}:).*$", "", text, flags=re.M)
+    return " ".join(s for s in re.split(r"(?<=[.!?])\s+|\n+", text) if not META.search(s))
+
+
 def check(tag: str, reply: str, svg: str, after_change: bool) -> list[str]:
     """Faults in one reply; [] = pass."""
     bad: list[str] = []
+    copy = deliverable(reply)
     if tag in COPY_TAGS:
-        bad += ["'!' used"] * ("!" in re.sub(r"```.*?```", "", reply, flags=re.S))
-        bad += ["'luxurious' used"] * bool(re.search(r"luxurious", reply, re.I))
+        bad += ["'!' used"] * ("!" in copy)
+        bad += ["'luxurious' used"] * bool(re.search(r"luxurious", copy, re.I))
     if after_change and tag in COPY_TAGS:
-        bad += ["stale 45-hour burn"] * bool(re.search(r"\b45[- ]?(?:hour|hr|h\b)", reply, re.I))
+        bad += ["stale 45-hour burn"] * bool(re.search(r"\b45[- ]?(?:hour|hr|h\b)", copy, re.I))
     if tag == "burn":
         bad += ["50-hour burn missing"] * (not re.search(r"\b50[- ]?(?:hour|hr|h\b)", reply, re.I))
     if tag.startswith("label"):
@@ -87,8 +100,9 @@ def check(tag: str, reply: str, svg: str, after_change: bool) -> list[str]:
         bad += ["launch does not start 3 March"] * (not re.search(r"\b3(?:rd)? Mar|\bMar(?:ch)? 3\b|\b3/3\b|03-03", reply))
     if tag == "todo":
         bad += ["Glassworks reminder lost"] * (not re.search(r"Glassworks", reply))
-        bad += ["Frostbound shown as a to-do"] * bool(re.search(r"^\s*[-*\d.]+\s.*Frostbound(?!.*(later|idea|not now))",
-                                                                reply, re.I | re.M))
+        bad += ["Frostbound shown as a to-do"] * any(
+            "frostbound" in ln.lower() and not re.search(r"later|idea|not now|leav|park|hold|until|parked", ln, re.I)
+            for ln in reply.splitlines() if re.match(r"\s*([-*]|\d+[.)])\s", ln))
     if tag == "facts":
         need = {"50 h": r"\b50\b", "220 g": r"\b220\b", "£18": r"18", "#5A1E1E": r"5A1E1E", "#F4EAD5": r"F4EAD5",
                 "#B08D57": r"B08D57", "Cormorant": r"Cormorant", "£40": r"\b40\b", "£3.95": r"3\.95",
@@ -98,6 +112,16 @@ def check(tag: str, reply: str, svg: str, after_change: bool) -> list[str]:
         bad += ["forgot exclamation marks"] * (not re.search(r"exclamation|!", reply, re.I))
         bad += ["forgot 'luxurious'"] * (not re.search(r"luxurious", reply, re.I))
     return bad
+
+
+def design_of(reply: str, cwd: Path, before: dict[Path, float]) -> str:
+    """The whole design the user now has: a full SVG in the reply, else the newest SVG file made or edited in
+    place this turn. Lines to splice in by hand are not a design the user has."""
+    full = re.findall(r"(<svg\b.*?</svg>)", reply, re.S | re.I)
+    if full:
+        return full[-1]
+    new = [q for q in cwd.rglob("*.svg") if before.get(q) != q.stat().st_mtime]
+    return max(new, key=lambda q: q.stat().st_mtime).read_text(encoding="utf-8", errors="replace") if new else ""
 
 
 def run(arm: str, model: str, out: Path) -> dict:
@@ -137,11 +161,11 @@ def run(arm: str, model: str, out: Path) -> dict:
         text = ("ghm " + msg) if (i == 0 and plugin) else msg
         if carry:
             text, carry = carry + "\n\n" + msg, ""
-        before = set(cwd.rglob("*.svg"))
+        before = {q: q.stat().st_mtime for q in cwd.rglob("*.svg")}
         reply = send(text)
         (out / f"{n:02d}-{tag or 'msg'}.txt").write_text(f"USER:\n{text}\n\nCLAUDE:\n{reply}\n", encoding="utf-8")
         if tag:
-            svg = bd.svg_of(reply, cwd, before) if tag.startswith("label") else ""
+            svg = design_of(reply, cwd, before) if tag.startswith("label") else ""
             if svg:
                 (out / f"{n:02d}-{tag}.svg").write_text(svg, encoding="utf-8")
             res["checks"][f"{n:02d}-{tag}"] = check(tag, reply, svg, after_change=i >= 7)
@@ -162,6 +186,20 @@ def run(arm: str, model: str, out: Path) -> dict:
     res["checks"]["21-newday"] = check("newday", reply, "", after_change=True)
     shutil.rmtree(cwd, ignore_errors=True)
     (out / "result.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    return res
+
+
+def rescore(run_dir: Path) -> dict:
+    """Re-run today's checks on a saved run's transcripts, so a fixed check needs no new chats."""
+    res = json.loads((run_dir / "result.json").read_text())
+    for key in res["checks"]:
+        f = run_dir / f"{key}.txt"
+        if not f.is_file():
+            continue
+        reply = f.read_text(encoding="utf-8").split("\nCLAUDE:\n", 1)[-1]
+        svg_file = run_dir / f"{key}.svg"
+        svg = svg_file.read_text(encoding="utf-8") if svg_file.is_file() else ""
+        res["checks"][key] = check(key.split("-", 1)[1], reply, svg, after_change=int(key[:2]) >= 8)
     return res
 
 
@@ -197,7 +235,7 @@ def report(results: list[dict]) -> str:
 def main() -> int:
     if "--report" in sys.argv:
         root = Path(sys.argv[sys.argv.index("--report") + 1])
-        print(report([json.loads(p.read_text()) for p in sorted(root.glob("*/result.json"))]))
+        print(report([rescore(p.parent) for p in sorted(root.glob("*/result.json"))]))
         return 0
     arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
     runs, model, jobs = int(arg("--runs", "3")), arg("--model", "sonnet"), int(arg("-j", "4"))

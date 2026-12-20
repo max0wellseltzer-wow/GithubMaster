@@ -20,18 +20,43 @@ in the same style. It keeps 38 job playbooks on hand that cost nothing until ope
 
 Then just chat. Every 8 messages, or after big pastes, Claude answers and then adds a short block headed
 **ghm continue**. To save usage: click the block's copy button, open a **New chat**, paste, and add your next
-question under it. That is the whole handoff. If you would rather keep going, ignore the block.
+question under it. That is the whole handoff. If you would rather keep going, ignore the block: after that, reminders shrink to one line until you say `handoff`.
 
 In Claude Code instead: `/plugin install ghm-free --marketplace max0wellseltzer-wow/GithubMaster`.
 
 When you say something about your taste that holds for all your work ("I always hate exclamation marks"), ghm
 saves it to memory, or gives you a one-line `Remember:` to send, so every future chat knows it.
 
+## First five minutes
+
+Send these, one per message, in a new chat:
+1. `ghm setup` (once; ghm is then on in every chat).
+2. `ghm help`: what it does, in five lines.
+3. Start real work: "I'm making a logo for my tea shop, jade #2E7D5B and ivory #FFF8EC, I hate emoji."
+   Claude works as usual, and offers one `Remember:` line for the emoji rule so every future chat knows it.
+4. `ghm canon` once the work will run over more than one chat: the colours, fonts and every version are kept.
+5. Keep going. When the **ghm continue** block appears, copy it into a new chat, or ignore it.
+6. Later, in any chat: `ghm tree` (every version as branches), `ghm why logo/lantern#2`, `ghm back to logo/lantern#1`.
+
+## If something is off
+
+| What you see | Do this |
+|---|---|
+| No block after 8+ messages, `ghm help` gets a normal answer | ghm is not loaded: send `ghm setup` again, or start the message with `ghm` |
+| "I can't run code" or scripts fail | Settings, Capabilities: turn on **Code execution and file creation** |
+| Upload refused | Upload the `.zip` itself; do not unzip it first |
+| On a phone, no upload button | Add it once from claude.ai in a browser or the desktop app |
+| A new chat recaps everything | Paste the whole block, starting at the `ghm continue` line, as the first thing in the chat |
+
+**Update:** `ghm version` says which you have. Remove ghm-free (Customize, Plugins) and add the new zip. **Remove:** the same page; then delete the memory line that loads it.
+**Privacy:** the scripts use only Python's standard library (plus Pillow for image colours), run inside Claude's
+own sandbox and make no network calls. Nothing is sent anywhere but your chat.
+
 ## What it does
 
 | Piece | What it does |
 |---|---|
-| `ghm` (always on, 6.2 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
+| `ghm` (always on, 7.0 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
 | `code-map` | Big uploaded repos or note sets (40+ files or 300 KB+) mapped with graphify, so Claude reads only the lines it needs. |
 | Flows and modules | `ghm flow build <goal>` runs a job as named steps (goal > split > plan > work > check > decide > save), looping where needed. Ready flows: build, decide, write, learn, fix, create, or compose your own (`ghm flow compose plan > work > check x3 > save`). `ghm stack artifact-build + stress-test` keeps up to 3 rooms active for the whole job. The flow step and modules ride in the packet, so a new chat resumes at the same step with the same rooms. |
 | Tools from main GHM | Six checks ported from the Claude Code version, run in the chat sandbox: `tiers.py` (every claim tagged proved / estimated / guess, with its backing), `instr_lines.py` (which Project-instruction lines to cut, and the tokens saved per message), `flip.py` (which logic your tests miss), `same_tests.py` (duplicate tests), `provenance.py` (notes that say their source and expiry), `repeats.py` (upload your claude.ai export: what you keep pasting into new chats, to move into one Project file). |
@@ -72,18 +97,25 @@ one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
 
 **Standing cost** (sent with every message, used or not): about +200 tokens (2 skill descriptions). Earlier versions: v2 +338, v1 +2,633.
-The door itself (6.2 KB, about 1,590 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
-670 tokens there for taste, canon, branches, files and setup; the 3.0/3.1 measurements above used the 3.6 KB door.
+The door itself (7.0 KB, about 1,790 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
+870 tokens there for taste, canon, branches, files, setup and help; the 3.0/3.1 measurements above used the 3.6 KB door.
 
-**Answer quality:** on everything tested, current Sonnet already matched the playbooks, and ghm-free neither
-raised nor lowered quality:
-- everyday 8-turn chats
-- 16 single-message domains
-- 20 exact-answer tasks
-- handoffs, report-vs-log checks and secret masking
-- 9 apps built and clicked through in Chromium (45/45 checks in both arms)
+**A creative project, four kinds of user** (`bench_study.py`: a 20-message candle-brand project with labels,
+copy, a changed burn time, a dropped idea and a reminder, then a new day; 14 checks by code; 5 runs each, 3.2):
 
-GHM Jr is for usage, not for smarter answers.
+| user | cost | checks passed |
+|---|---|---|
+| no plugin, one long chat | $4.24 ±0.26 | 66/70 |
+| no plugin, asks for a summary and starts a new chat twice | $2.60 ±0.11 | 67/70 |
+| ghm-free, ignores every block (memory and recall only) | $4.37 ±0.22 | 69/70 |
+| ghm-free, copies the block to a new chat | **$2.48 ±0.29 (−42%)** | **70/70** |
+
+Without the plugin, the misses were a dropped idea listed as a to-do, a hated word back on the new day and a stale
+burn time. Ignoring the block costs about what one long chat does (+3%, inside the noise) and still keeps more.
+
+**Answer quality elsewhere:** on everyday 8-turn chats, 16 single-message domains, 20 exact-answer tasks,
+handoffs, secret masking and 9 apps clicked through in Chromium (45/45 both arms), current Sonnet already matched
+the playbooks and ghm-free neither raised nor lowered quality. Designs: 24/24 with it, 22/24 without.
 
 ## Build
 
@@ -97,5 +129,8 @@ Evals for `claude plugin eval` are in `evals/` (each prompt starts with `ghm`, s
 only, with every planted fact. `python -B apps/free-plugin/bench_design.py` makes real designs over three fresh
 chats (gig poster, two directions, story, 15 s reel, A3 print) with and without the plugin, checks every SVG by code
 (brand colours and fonts, size, no shadow, no dropped motif, text inside the canvas, no overlaps) and renders them;
-3 runs: plugin 24/24, no plugin 22/24. Rooms taken out in 3.2 (unmeasured or overlapping) are in `shelf/`, not shipped.
+3 runs: plugin 24/24, no plugin 22/24. `bench_study.py` is the four-user study above. `bench_freestyle.py` is free
+play: simulated people (a novelist, a shop owner, a YouTuber, a student, a game dev, or your own `--personas-file`)
+chat unscripted, for any plugin (`--plugin`); nothing is scored, the transcripts are read for what went wrong. The
+`discover` flow in loadout/skills/flow/flow-blocks loops it: play, read, fix the top finding, play again. Rooms taken out in 3.2 (unmeasured or overlapping) are in `shelf/`, not shipped.
 Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).

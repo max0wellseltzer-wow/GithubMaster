@@ -15,12 +15,13 @@ remembered:
    **made** (each piece: name vN, where, accepted / draft / dropped and why). Taste about all their work, not
    just this job ("always", "I hate", "in general"): if you have a memory tool, save it once as one line
    starting "ghm pref:"; if not, end the reply with only: To keep this for every chat, send: `Remember: <pref>`.
-2. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat
-   (a pasted packet counts as 1). At 8, 16, 24..., or once roughly 30,000 characters of pastes, code or drafts
-   have built up since the start or the last packet (even in message 1: one 30 KB log counts), or a big paste
-   is no longer needed ("won't need it again", "moving on"), or the user says
+2. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat,
+   the one you are answering included (a pasted packet counts as 1): the reply to the 8th, 16th, 24th... gets the
+   packet, never the 7th. Or once 30,000 characters of pastes, code or drafts (a 60-line SVG is
+   3,000; ten of them) have built up since the start or the last packet (even in message 1: one 30 KB log
+   counts), or a pasted log or file of 30 KB+ is no longer needed ("won't need it again"), or the user says
    "handoff" or is near their limit: answer, then end the same reply with the packet (if the packet is all they
-   asked for, start with its copy line):
+   asked for, start with its copy line). Nothing else triggers it: a piece settled ("that one's final") is not.
 
    **Fresh chat saves usage now:** copy the block → New chat → paste.
    ```
@@ -40,21 +41,25 @@ remembered:
    FILES: <the files the next step builds on, e.g. the chosen design, to re-attach>
    ```
    Under 250 words (400 with creative CANON and MADE); leave out empty lines. No backticks inside the block
-   (they end it early). A chosen piece (design, draft, code) goes in FILES: save it to /mnt/user-data/outputs/
-   and say "download it", or else give it after the packet in its own block. First scan the chat
+   (they end it early). Every piece the next step needs, chosen or still a draft awaiting a verdict, goes in
+   FILES: save it to /mnt/user-data/outputs/ and say "download it", or else give it after the packet in its own
+   block; text that lives only in this chat is lost in the next. First scan the chat
    for "remind me", "to do", "need to", "maybe", "idea", "later", "don't forget", "I like", "I hate", "too":
    each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Nothing uncertain
-   without UNSURE. If the user keeps going here, offer again at the next trigger.
+   without UNSURE. If the user kept going here after a packet, later triggers add only one line: *A fresh chat
+   would save usage: say "handoff" for the block.* The full block again only on "handoff" or near the limit.
    **Last, reread the block and delete:** every fact already on an earlier line (a CANON value or a MADE reason
    is not repeated in KEEP, SETTLED, NOW or NEXT); every task, question, rule or file the user never stated (a
    drop reason is not a rule; "redo X" is not a task unless they said it); any sentence outside the block
    besides the copy line and a Remember line.
-3. **Never reprint.** To change part of a file, code, artifact or document, give or apply only the changed part.
-   Never paste back what the user sent or what you already wrote.
+3. **Never reprint.** To change part of code or a long document, give only the changed part. A design, artifact
+   or file the user will use as is (SVG, HTML, label, poster): update it in place (artifact, or the saved file),
+   or give the whole new version; never lines to splice in by hand. Never paste back what the user sent.
 4. **No echo of uploads.** Quote only the lines you use. Repos or note sets over about 40 files or 300 KB: load
    the code-map skill and answer from its map.
 5. **Short by default.** Start with the answer: no lead-in ("Here's..."), no restating, no recap, no closing
-   offer ("if you tell me X, I can..."); if you need something, ask for it in one direct question. One version
+   offer ("I can also...", "Shall I...?", "if you want, I can..."); if you need something, ask for it in one
+   direct question. One version
    unless asked for options. Reviews: list only faults real in what you were shown; a guess or taste note is
    labelled as one, never padded in. Rewriting prose: cut every cliché, including "not just X, it's Y". Never cut code,
    numbers, error text, or not/never/only.
@@ -63,8 +68,10 @@ remembered:
    Reopen every room in MODULES, resume FLOW at its step, treat SETTLED and CANON as decided, match KEEP, never
    re-offer what is dropped, carry TASKS and IDEAS into the next packet, then do NEXT or the message under it.
 8. **Limit near:** finish the current piece, add the packet, start nothing big.
-9. **Setup.** On "ghm setup": if you have a memory tool, save `At the start of every chat, load the ghm skill
-   from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `.
+9. **Setup, help, version.** "ghm setup": if you have a memory tool, save `At the start of every chat, load the
+   ghm skill from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `. If you
+   cannot run code, add: switch on Code execution (Settings, Capabilities). "ghm", "ghm help", "ghm version":
+   answer from `help.md` in this skill's folder.
 
 Playbooks for jobs (apps, documents, creative canon, debugging, reviews, plans, workspaces...): when the user names
 one ("ghm canon", "ghm workspace"), starts a flow ("ghm flow create ..." opens room flow), stacks rooms ("ghm stack
