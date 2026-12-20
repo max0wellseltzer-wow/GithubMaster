@@ -54,6 +54,11 @@ def hygiene(found: dict[str, bytes]) -> list[str]:
     bad += [f"the door says ghm-free {s}; plugin.json is {version}" for s in said if s != version]
     size = len(build(found))
     bad += [f"zip is {size // 1024} KB; keep it under 1024 KB"] * (size > 1024 * 1024)
+    # every command the help promises must be routed by the door, or "ghm help" advertises a dead command
+    only_door = found["ghm-free/skills/ghm/SKILL.md"].decode("utf-8")
+    helps = found["ghm-free/skills/ghm/help.md"].decode("utf-8")
+    for cmd in sorted(set(re.findall(r"`ghm ([a-z]+(?: to)?)", helps))):
+        bad += [f"help.md offers `ghm {cmd}` but the door never routes it"] * (cmd not in only_door)
     return bad
 
 
@@ -94,7 +99,7 @@ def evals() -> list[str]:
     bad = [f"{d.name}/: a second eval folder; keep one (evals/)" for d in HERE.iterdir()
            if d.is_dir() and d.name.startswith("evals") and d.name != "evals"]
     for case in sorted((HERE / "evals").iterdir()) if (HERE / "evals").is_dir() else []:
-        if case.is_dir():
+        if case.is_dir() and case.name != "results":  # results/ is what `claude plugin eval` writes (ignored by git)
             bad += [f"evals/{case.name}: no prompt.md"] * (not (case / "prompt.md").is_file())
             bad += [f"evals/{case.name}: no graders"] * (not list((case / "graders").glob("*.md")))
     return bad
