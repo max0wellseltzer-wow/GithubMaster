@@ -4,11 +4,15 @@ Pillow for `colors` (preinstalled in the claude.ai sandbox).
     python design_check.py check design.svg [--canon CANON.md] [--palette "#111111,#B6FF3B"] [--fonts "Bebas Neue,Inter"]
                                             [--size 1080x1350] [--min-text 14]
     python design_check.py colors moodboard.png [--n 6]     the main colours of an image as hex, most used first
+    python design_check.py shots shotlist.md [--length 6:00] [--fps 30]   timecodes in order: no gaps, overlaps
     python design_check.py --selftest
 
 `check` reads SVG or HTML (an artifact saved as a file works). With --canon it takes the palette (every hex in
 ## Look), the fonts (## Look, key `type` or `fonts`: names before any size) and the size (## Work, `size`, WxH).
 Flags given on the command line win. Prints DESIGN OK or one line per problem; exit 1 on problems.
+`shots` reads every line with a time range (0:00-0:03, 00:01:02.5 to 00:01:05, 00:00:01:12-00:00:02:00 with
+frames): a CANON.md Shots list, a markdown table or a script. Each shot must start where the last ended; with
+--length the last must end there. Prints SHOTS OK (count, total) or one line per problem.
 """
 from __future__ import annotations
 
@@ -179,6 +183,39 @@ def main_colours(path: Path, n: int) -> str:
     return "\n".join(f"#{pal[i * 3]:02x}{pal[i * 3 + 1]:02x}{pal[i * 3 + 2]:02x}  {100 * c / total:.0f}%" for c, i in counts[:n])
 
 
+TC = r"\d{1,2}(?::\d{2}){1,3}(?:\.\d+)?"
+SHOT = re.compile(rf"({TC})\s*(?:-|–|—|→|->|\bto\b)\s*({TC})")
+
+
+def seconds(tc: str, fps: float = 30) -> float:
+    parts = tc.split(":")
+    frames = float(parts.pop()) / fps if len(parts) == 4 else 0.0  # HH:MM:SS:FF
+    total = 0.0
+    for part in parts:
+        total = total * 60 + float(part)
+    return total + frames
+
+
+def shots(text: str, length: float | None = None, fps: float = 30) -> tuple[list[str], int, float]:
+    """(problems, shot count, end of the last shot). A shot list is in time order with no gaps and no overlaps."""
+    bad, end, n = [], None, 0
+    for no, line in enumerate(text.splitlines(), 1):
+        m = SHOT.search(line)
+        if not m:
+            continue
+        a, b = seconds(m.group(1), fps), seconds(m.group(2), fps)
+        n += 1
+        bad += [f"line {no}: ends before it starts ({m.group(1)} to {m.group(2)})"] * (b <= a)
+        if end is not None and abs(a - end) > 1e-6:
+            bad.append(f"line {no}: {'gap' if a > end else 'overlap'} of {abs(a - end):g}s after the shot before (it ended at {end:g}s)")
+        end = b
+    if not n:
+        bad.append("no time ranges found (want lines like `01: 0:00-0:03 | wide, taxi enters`)")
+    elif length is not None and abs((end or 0) - length) > 1e-6:
+        bad.append(f"the last shot ends at {end:g}s; the length is {length:g}s ({'short' if (end or 0) < length else 'over'} by {abs((end or 0) - length):g}s)")
+    return bad, n, end or 0.0
+
+
 def selftest() -> int:
     f = []
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350"><rect fill="#111" width="1080" height="1350"/>'
@@ -200,6 +237,13 @@ def selftest() -> int:
     f += ["href read as a colour"] * bool(colours_in('<a href="#bad"><use xlink:href="#abc"/><rect fill="url(#fade)"/></a>'))
     f += ["8-digit hex missed"] * (colours_in('fill="#11223380"') != {"#112233"})
     f += ["viewBox not read"] * (canvas('<svg viewBox="0 0 1920 1080">') != (1920, 1080))
+    good = "## Shots\n- 01: 0:00-0:03 | wide\n- 02: 0:03-0:07.5 | close\n| 03 | 00:00:07.5 to 00:00:10 | end |\n"
+    f += [f"clean shots flagged: {shots(good, 10)[0]}"] * bool(shots(good, 10)[0])
+    got = shots("01: 0:00-0:03\n02: 0:04-0:06\n03: 0:05-0:05\n", 8)[0]
+    for word in ("gap of 1s", "overlap of 1s", "ends before it starts", "short by 3s"):
+        f += [f"shots missed: {word}"] * (not any(word in x for x in got))
+    f += ["frames misread"] * (seconds("00:00:01:15", 30) != 1.5)
+    f += ["no shots not flagged"] * (not shots("just words")[0])
     tmp = Path(tempfile.mkdtemp()) / "CANON.md"  # the skill folder may be read-only in the sandbox
     try:
         tmp.write_text("# CANON\n## Work\n- size: 1080x1350 px poster\n## Look\n- palette: black #111111, acid #B6FF3B\n"
@@ -214,7 +258,7 @@ def selftest() -> int:
 
 
 def read_flags(argv: list[str]) -> dict[str, str]:
-    names = ("--canon", "--palette", "--fonts", "--size", "--min-text", "--n")
+    names = ("--canon", "--palette", "--fonts", "--size", "--min-text", "--n", "--length", "--fps")
     out = {}
     for i, a in enumerate(argv):
         if a in names:
@@ -238,6 +282,12 @@ def main(argv: list[str]) -> int:
         if argv[0] == "colors":
             print(main_colours(Path(argv[1]), int(fl.get("--n", "6"))))
             return 0
+        if argv[0] == "shots":
+            fps = float(fl.get("--fps", "30"))
+            length = seconds(fl["--length"], fps) if ":" in fl.get("--length", "") else (float(fl["--length"]) if "--length" in fl else None)
+            bad, n, end = shots(Path(argv[1]).read_text(encoding="utf-8", errors="replace"), length, fps)
+            print("\n".join(bad) or f"SHOTS OK ({n} shots, {end:g}s)")
+            return 1 if bad else 0
         if argv[0] != "check":
             print(__doc__)
             return 2

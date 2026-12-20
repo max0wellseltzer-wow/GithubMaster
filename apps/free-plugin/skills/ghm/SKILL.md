@@ -40,8 +40,9 @@ remembered:
    FILES: <the files the next step builds on, e.g. the chosen design, to re-attach>
    ```
    Under 250 words (400 with creative CANON and MADE); leave out empty lines. No backticks inside the block
-   (they end it early). A chosen piece (design, draft, code) goes in FILES: save it to /mnt/user-data/outputs/
-   and say "download it", or else give it after the packet in its own block. First scan the chat
+   (they end it early). Every piece the next step needs, chosen or still a draft awaiting a verdict, goes in
+   FILES: save it to /mnt/user-data/outputs/ and say "download it", or else give it after the packet in its own
+   block; text that lives only in this chat is lost in the next. First scan the chat
    for "remind me", "to do", "need to", "maybe", "idea", "later", "don't forget", "I like", "I hate", "too":
    each goes in TASKS, IDEAS or KEEP unless done or dropped. Final values only, never history. Nothing uncertain
    without UNSURE. If the user kept going here after a packet, later triggers add only one line: *A fresh chat
@@ -56,7 +57,8 @@ remembered:
 4. **No echo of uploads.** Quote only the lines you use. Repos or note sets over about 40 files or 300 KB: load
    the code-map skill and answer from its map.
 5. **Short by default.** Start with the answer: no lead-in ("Here's..."), no restating, no recap, no closing
-   offer ("if you tell me X, I can..."); if you need something, ask for it in one direct question. One version
+   offer ("I can also...", "Shall I...?", "if you want, I can..."); if you need something, ask for it in one
+   direct question. One version
    unless asked for options. Reviews: list only faults real in what you were shown; a guess or taste note is
    labelled as one, never padded in. Rewriting prose: cut every cliché, including "not just X, it's Y". Never cut code,
    numbers, error text, or not/never/only.
@@ -65,8 +67,10 @@ remembered:
    Reopen every room in MODULES, resume FLOW at its step, treat SETTLED and CANON as decided, match KEEP, never
    re-offer what is dropped, carry TASKS and IDEAS into the next packet, then do NEXT or the message under it.
 8. **Limit near:** finish the current piece, add the packet, start nothing big.
-9. **Setup.** On "ghm setup": if you have a memory tool, save `At the start of every chat, load the ghm skill
-   from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `.
+9. **Setup, help, version.** "ghm setup": if you have a memory tool, save `At the start of every chat, load the
+   ghm skill from ghm-free` and say it is saved; if not, give that line to send prefixed `Remember: `. If you
+   cannot run code, add: switch on Code execution (Settings, Capabilities). "ghm", "ghm help", "ghm version":
+   answer from `help.md` in this skill's folder.
 
 Playbooks for jobs (apps, documents, creative canon, debugging, reviews, plans, workspaces...): when the user names
 one ("ghm canon", "ghm workspace"), starts a flow ("ghm flow create ..." opens room flow), stacks rooms ("ghm stack

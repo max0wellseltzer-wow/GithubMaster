@@ -24,7 +24,7 @@ def files(root: Path = HERE) -> dict[str, bytes]:
     out = {}
     for top in KEEP:
         for path in sorted([root / top] if (root / top).is_file() else (root / top).rglob("*")):
-            if path.is_file() and "__pycache__" not in path.parts:
+            if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc" and path.name != ".DS_Store":
                 out[f"ghm-free/{path.relative_to(root).as_posix()}"] = path.read_bytes()
     return out
 
@@ -35,6 +35,26 @@ def build(found: dict[str, bytes]) -> bytes:
         for name, data in found.items():
             z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
     return buf.getvalue()
+
+
+def hygiene(found: dict[str, bytes]) -> list[str]:
+    """What a first user would trip on: a script the chat sandbox's older Python cannot parse, a door that names a
+    different version than the manifest, a zip too big to upload comfortably."""
+    import ast
+    bad = []
+    for name, data in found.items():
+        if name.endswith(".py"):
+            try:
+                ast.parse(data.decode("utf-8"), name, feature_version=(3, 9))
+            except SyntaxError as e:
+                bad.append(f"{name}: not Python 3.9 syntax (line {e.lineno}): {e.msg}")
+    version = json.loads(found["ghm-free/.claude-plugin/plugin.json"])["version"]
+    door = (found["ghm-free/skills/ghm/SKILL.md"] + found["ghm-free/skills/ghm/help.md"]).decode("utf-8")
+    said = re.findall(r"ghm-free (\d+\.\d+\.\d+)", door)
+    bad += [f"the door says ghm-free {s}; plugin.json is {version}" for s in said if s != version]
+    size = len(build(found))
+    bad += [f"zip is {size // 1024} KB; keep it under 1024 KB"] * (size > 1024 * 1024)
+    return bad
 
 
 def drift(found: dict[str, bytes], rooms: int) -> list[str]:
@@ -116,6 +136,7 @@ def selftest() -> int:
     routed = set(re.findall(r"^- \*\*([\w-]+)\*\*", routes, re.M)) - {"code-map"}
     bad += [f"routes.md names {r}, which is not a shipped room" for r in sorted(routed - set(rooms))]
     bad += drift(found, len(rooms))
+    bad += hygiene(found)
     bad += evals()
     for n in sorted(found):
         if n.endswith(".py") and b"def selftest" in found[n]:

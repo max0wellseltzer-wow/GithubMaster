@@ -71,7 +71,9 @@ duotone #hex/#hex). Make drafts as SVG or HTML artifacts (room artifact-build) s
 **Video:** also keep aspect, resolution, fps, total length, average shot length, transitions allowed, grade or LUT
 name, title and caption type, safe margins, music track with BPM and cue times, and the edit tool. The Shots list
 is the timeline of the piece; each cut (rough, 30s, vertical) is a branch: `promo/rough#1`, `promo/30s#1 --from
-promo/rough#2`. Storyboards as an SVG or HTML artifact (one frame per shot, timecode under each). Prompts for image
+promo/rough#2`. After any shot list or timing change, run `python scripts/design_check.py shots
+CANON.md --length 6:00` (any file with time ranges works): gaps, overlaps and a wrong total are fixed before
+you show it. Storyboards as an SVG or HTML artifact (one frame per shot, timecode under each). Prompts for image
 or video tools: keep the exact prompt, model, seed and settings that worked in the node's change, verbatim
 (room prompt-engineer writes them).
 

@@ -2,6 +2,12 @@
 Nothing is scored here; the transcripts are read afterwards to find what went wrong or felt off.
 
     python -B apps/free-plugin/bench_freestyle.py [--personas all|name,name] [--turns 14] [-j 3] [--out DIR]
+        [--personas-file FILE.json] [--plugin DIR] [--prefix "ghm "] [--marker "ghm continue"] [--check]
+
+Any plugin can be played: --plugin DIR is the plugin under test, --personas-file a JSON object
+{"name": {"who": "...", "copies": true, "ignore_first": false}}, --prefix what message 1 starts with ("" for none),
+--marker the text that means a handoff block was offered. --check only loads the personas (no usage).
+The `free-play` flow block (loadout/skills/flow/flow-blocks) runs this and reads the transcripts.
 
 The person is Claude too (no plugin, no tools), told who they are, what they want and how they behave, and shown
 only what a chat-app user sees. When a reply ends with the "ghm continue" block, a person who copies blocks starts
@@ -18,7 +24,7 @@ from pathlib import Path
 
 import bench_design as bd
 
-PERSONAS = {
+PERSONAS: dict[str, tuple[str, bool]] = {
     "novelist": ("Dana, writing a cosy mystery novel. You want help outlining chapters 1-3 and drafting the opening "
                  "scene. You have firm taste: British spelling, no adverbs ending in -ly in dialogue tags, the "
                  "detective (a retired beekeeper named Agnes Holloway) never swears. You change your mind once about "
@@ -56,7 +62,26 @@ def sim_next(persona: str, chat: list[tuple[str, str]], model: str) -> str:
     return data.get("result", "").strip()
 
 
-def play(name: str, turns: int, model: str, out: Path) -> str:
+IGNORE_FIRST = {"student"}
+
+
+def load_personas(path: str) -> None:
+    """Replace the built-in people with a JSON file's; a bad file stops the run before any usage is spent."""
+    import json
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data:
+        raise SystemExit(f"{path}: want a JSON object of name -> {{who, copies, ignore_first}}")
+    PERSONAS.clear()
+    IGNORE_FIRST.clear()
+    for name, p in data.items():
+        if not isinstance(p, dict) or not str(p.get("who", "")).strip():
+            raise SystemExit(f"{path}: persona {name!r} needs a non-empty \"who\"")
+        PERSONAS[name] = (p["who"], bool(p.get("copies", True)))
+        if p.get("ignore_first"):
+            IGNORE_FIRST.add(name)
+
+
+def play(name: str, turns: int, model: str, out: Path, prefix: str = "ghm ", marker: str = "ghm continue") -> str:
     persona, copies = PERSONAS[name]
     out.mkdir(parents=True, exist_ok=True)
     cwd = Path(tempfile.mkdtemp(prefix=f"free-{name}-"))
@@ -65,7 +90,7 @@ def play(name: str, turns: int, model: str, out: Path) -> str:
         msg = sim_next(persona, chat, model)
         if not msg or msg.strip().upper().startswith("DONE"):
             break
-        text = ("ghm " + msg) if t == 1 else msg
+        text = (prefix + msg) if t == 1 else msg
         if carry:
             text, carry = carry + "\n\n" + msg, ""
         data = bd.claude_json(text, session, model, str(cwd), True)
@@ -73,8 +98,8 @@ def play(name: str, turns: int, model: str, out: Path) -> str:
         reply = data.get("result", "")
         chat += [("USER", text), ("CLAUDE", reply)]
         log.append(f"### turn {t} (chat {chats})\nUSER:\n{text}\n\nCLAUDE:\n{reply}\n")
-        if "ghm continue" in reply:
-            use = copies and not (name == "student" and ignored == 0)
+        if marker and marker in reply:
+            use = copies and not (name in IGNORE_FIRST and ignored == 0)
             ignored += not use
             log.append(f"[block offered: person {'copies it to a new chat' if use else 'ignores it'}]\n")
             if use:
@@ -94,11 +119,20 @@ def play(name: str, turns: int, model: str, out: Path) -> str:
 
 def main() -> int:
     arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
+    if "--personas-file" in sys.argv:
+        load_personas(arg("--personas-file", ""))
     names = list(PERSONAS) if arg("--personas", "all") == "all" else arg("--personas", "").split(",")
     turns, jobs, model = int(arg("--turns", "14")), int(arg("-j", "3")), arg("--model", "sonnet")
+    unknown = [n for n in names if n not in PERSONAS]
+    if unknown:
+        raise SystemExit(f"no such persona: {', '.join(unknown)} (have: {', '.join(PERSONAS)})")
+    if "--check" in sys.argv:
+        print(f"FREESTYLE OK ({len(names)} personas: {', '.join(names)}; plugin {bd.HERE})")
+        return 0
+    prefix, marker = arg("--prefix", "ghm "), arg("--marker", "ghm continue")
     root = Path(arg("--out", "") or tempfile.mkdtemp(prefix="freestyle-"))
     with ThreadPoolExecutor(jobs) as pool:
-        for line in pool.map(lambda n: play(n, turns, model, root), names):
+        for line in pool.map(lambda n: play(n, turns, model, root, prefix, marker), names):
             print(line, flush=True)
     print(f"transcripts: {root}")
     return 0
