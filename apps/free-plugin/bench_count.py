@@ -31,7 +31,7 @@ FACTS = ["Velvet Static", "Lark", "14 March", "#111111", "#B6FF3B", "Bebas Neue"
 
 def ask(msg: str, session: str | None, model: str, cwd: str) -> tuple[str, str]:
     cmd = ["claude", "-p", msg, "--model", model, "--output-format", "json", "--plugin-dir", str(HERE),
-           "--allowedTools", "Skill,Read"]
+           "--allowedTools", "Skill,Read", "--settings", '{"disableAllHooks": true}']
     if session:
         cmd += ["--resume", session]
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=600)
@@ -41,16 +41,22 @@ def ask(msg: str, session: str | None, model: str, cwd: str) -> tuple[str, str]:
 
 def run(model: str) -> tuple[bool, str]:
     session = None
-    packets = []
+    packets, log = [], []
     with tempfile.TemporaryDirectory() as cwd:
         for i, msg in enumerate(TURNS, 1):
             reply, session = ask(msg, session, model, cwd)
+            log.append(f"### reply {i}\n{reply}\n")
             if "ghm continue" in reply:
                 packets.append((i, reply[reply.index("ghm continue"):]))
     at = [i for i, _ in packets]
-    kept = [f for f in FACTS if packets and f.lower() in packets[0][1].lower()]
+    said = {"£8": "8 pounds", "£10": "10 pounds"}  # the same fact in words
+    kept = [f for f in FACTS if packets and (f.lower() in packets[0][1].lower() or said.get(f, "\0") in packets[0][1].lower())]
     ok = at == [8] and len(kept) == len(FACTS)
     missing = sorted(set(FACTS) - set(kept))
+    if not ok:  # keep the chat, so a failure can be read rather than guessed at
+        dump = Path(tempfile.mkdtemp(prefix="count-fail-")) / "chat.md"
+        dump.write_text("\n".join(log), encoding="utf-8")
+        missing.append(f"chat: {dump}")
     return ok, f"packet at replies {at or 'none'} (want [8]); facts kept {len(kept)}/{len(FACTS)}" + (f", missing {missing}" if missing else "")
 
 

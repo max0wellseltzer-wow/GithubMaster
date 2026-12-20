@@ -14,6 +14,12 @@ Kinds: fault, friction, delight, use, idea. `not ours` = the harness or the simu
 - r2 | novelist | not ours | "I can't save to memory from here" | the headless harness has no memory tool; in the app the `Remember:` line is saved.
 - r2 | novelist | not ours | "The write to `chapter1_scenes_1-2.md` wasn't permitted" | the harness refused an append; Claude asked instead of trying another route.
 
-## Round 3 (after the fixes; novelist, shopowner, youtuber)
+## Round 3 (2026-12-20, after the fixes; novelist, shopowner, youtuber; $5.45)
 
-See the PR for the results once the run finishes.
+- r3 | novelist | delight | "# Chapter Three: Tea and Suspicion" as the first line after each pasted block | two handoffs, each new chat went straight on with the next scene; nothing redrafted, nothing lost.
+- r3 | all three | friction | "I can mark it chosen if you like." | closing offers down from 8 to 2, both one short clause tied to a real choice. Left as is.
+- r3 | shopowner | delight | "The price list is now marked chosen in `CANON.md` ... The file passed its check." | the canon kept a 10-turn brand job (logo, captions, price list, About us) as branches with reasons.
+- r3 | shopowner | delight | "*A fresh chat would save usage: say "handoff" for the block.*" | an ignoring user got one line, not a second block.
+
+`play-more`: **none**. No new fault of ours; play has stopped paying for this version. Next round: new kinds of
+people (a teacher making slides, a musician with lyrics and chords, someone on a phone pasting screenshots).

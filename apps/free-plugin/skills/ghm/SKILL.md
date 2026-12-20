@@ -15,12 +15,13 @@ remembered:
    **made** (each piece: name vN, where, accepted / draft / dropped and why). Taste about all their work, not
    just this job ("always", "I hate", "in general"): if you have a memory tool, save it once as one line
    starting "ghm pref:"; if not, end the reply with only: To keep this for every chat, send: `Remember: <pref>`.
-2. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat
-   (a pasted packet counts as 1). At 8, 16, 24..., or once roughly 30,000 characters of pastes, code or drafts
-   have built up since the start or the last packet (even in message 1: one 30 KB log counts), or a big paste
-   is no longer needed ("won't need it again", "moving on"), or the user says
+2. **Hand off to a fresh chat at the right time.** Before every reply, count the user's messages in this chat,
+   the one you are answering included (a pasted packet counts as 1): the reply to the 8th, 16th, 24th... gets the
+   packet, never the 7th. Or once 30,000 characters of pastes, code or drafts (a 60-line SVG is
+   3,000; ten of them) have built up since the start or the last packet (even in message 1: one 30 KB log
+   counts), or a pasted log or file of 30 KB+ is no longer needed ("won't need it again"), or the user says
    "handoff" or is near their limit: answer, then end the same reply with the packet (if the packet is all they
-   asked for, start with its copy line):
+   asked for, start with its copy line). Nothing else triggers it: a piece settled ("that one's final") is not.
 
    **Fresh chat saves usage now:** copy the block → New chat → paste.
    ```
