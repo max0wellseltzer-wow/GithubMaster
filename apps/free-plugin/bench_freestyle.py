@@ -7,6 +7,9 @@ Nothing is scored here; the transcripts are read afterwards to find what went wr
 Any plugin can be played: --plugin DIR is the plugin under test, --personas-file a JSON object
 {"name": {"who": "...", "copies": true, "ignore_first": false}}, --prefix what message 1 starts with ("" for none),
 --marker the text that means a handoff block was offered. --check only loads the personas (no usage).
+`--scan DIR` reads saved transcripts (no usage) and prints, per person, what code can see on Claude's side:
+blocks, one-line reminders, Remember lines, closing offers, lead-ins, lost-work phrases, the longest reply, and
+each suspect line with its turn, as a starting list for the `play-read` block. `--selftest` checks the scanner.
 The `free-play` flow block (loadout/skills/flow/flow-blocks) runs this and reads the transcripts.
 
 The person is Claude too (no plugin, no tools), told who they are, what they want and how they behave, and shown
@@ -16,6 +19,7 @@ Costs real usage: about $3-6 per person.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import sys
 import tempfile
@@ -117,8 +121,71 @@ def play(name: str, turns: int, model: str, out: Path, prefix: str = "ghm ", mar
     return f"{name}: {chats} chats, ${cost:.2f}"
 
 
+SIGNS = {
+    "offer": re.compile(r"(?:^|[.!?]\s+)(?:I can (?:also|make|write|do|add|turn|convert|draft|tighten|mark|swap)\b|"
+                        r"Shall I\b|Want me to\b|Would you like me to\b|Let me know if\b|If you(?:'d)? (?:like|want), I\b)", re.M),
+    "lead-in": re.compile(r"\A\s*(?:Here(?:'s| is| are)\b|Great question|Sure[,!]|Of course[,!]|Absolutely[,!]|Certainly[,!])"),
+    "lost": re.compile(r"(?:can't|cannot|don't|do not|no longer) (?:see|have|find) (?:the|your|that|it)\b.{0,60}"
+                       r"(?:earlier|previous|last|other) chat|never saved|was lost", re.I),
+}
+
+
+def turns_of(text: str) -> list[tuple[int, str]]:
+    """(turn, Claude's reply) for each turn of a saved transcript."""
+    out = []
+    for m in re.finditer(r"^### turn (\d+)[^\n]*\nUSER:\n.*?\n\nCLAUDE:\n(.*?)(?=^### turn |^\[block offered|\Z)", text, re.S | re.M):
+        out.append((int(m.group(1)), m.group(2)))
+    return out
+
+
+def scan_transcript(name: str, text: str, marker: str = "ghm continue") -> list[str]:
+    replies = turns_of(text)
+    count = {k: 0 for k in SIGNS}
+    lines = []
+    for turn, reply in replies:
+        for kind, rx in SIGNS.items():
+            for m in rx.finditer(reply):
+                line = reply[reply.rfind("\n", 0, m.start()) + 1:].split("\n", 1)[0].strip()
+                entry = f"  turn {turn} {kind}: {line[:160]}"
+                if entry not in lines:  # two matches on one line are one finding
+                    count[kind] += 1
+                    lines.append(entry)
+    blocks = sum(r.count(marker) for _, r in replies)
+    short = sum("A fresh chat would save" in r for _, r in replies)
+    remember = sum("Remember:" in r for _, r in replies)
+    longest = max(((len(r), t) for t, r in replies), default=(0, 0))
+    head = (f"{name}: {len(replies)} replies, {blocks} blocks, {short} one-line reminders, {remember} Remember lines, "
+            + ", ".join(f"{v} {k}" for k, v in count.items()) + f"; longest reply {longest[0]} chars (turn {longest[1]})")
+    return [head] + lines
+
+
+def scan(folder: Path, marker: str) -> int:
+    files = sorted(folder.glob("*.md"))
+    if not files:
+        print(f"no transcripts in {folder}")
+        return 2
+    for f in files:
+        print("\n".join(scan_transcript(f.stem, f.read_text(encoding="utf-8"), marker)))
+    return 0
+
+
+def selftest() -> int:
+    t = ("### turn 1 (chat 1)\nUSER:\nI can do it, Shall I go?\n\nCLAUDE:\nHere's the logo. I can also make a dark one.\n\n"
+         "### turn 2 (chat 1)\nUSER:\nok\n\nCLAUDE:\nI can't see the draft from the earlier chat.\n"
+         "*A fresh chat would save usage: say \"handoff\" for the block.*\n")
+    got = scan_transcript("x", t)
+    bad = [f"missed {k}" for k in ("1 offer", "1 lead-in", "1 lost", "1 one-line") if k not in got[0]]
+    bad += ["read the user's side"] * ("Shall I" in "\n".join(got))
+    print("\n".join(bad) or "FREESTYLE SCAN SELFTEST OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
     arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
+    if "--selftest" in sys.argv:
+        return selftest()
+    if "--scan" in sys.argv:
+        return scan(Path(arg("--scan", ".")), arg("--marker", "ghm continue"))
     if "--personas-file" in sys.argv:
         load_personas(arg("--personas-file", ""))
     names = list(PERSONAS) if arg("--personas", "all") == "all" else arg("--personas", "").split(",")

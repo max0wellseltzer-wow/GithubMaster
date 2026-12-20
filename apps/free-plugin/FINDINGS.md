@@ -23,3 +23,20 @@ Kinds: fault, friction, delight, use, idea. `not ours` = the harness or the simu
 
 `play-more`: **none**. No new fault of ours; play has stopped paying for this version. Next round: new kinds of
 people (a teacher making slides, a musician with lyrics and chords, someone on a phone pasting screenshots).
+
+## Round 4 (2026-12-20, new kinds of people from `personas/round4.json`; teacher, musician, screenshots, spanish, returner; $3.69)
+
+`--scan` gave the first list (no usage); then each transcript was read.
+- r4 | teacher | fault | "The full content follows in a second block, so paste it into the new chat too." then "The block with the full content didn't come through" | with no file saving, the work went in a second block; only the first was copied, and the outline, notes and quiz were rebuilt from memory ("so it may differ from v1"). **Fixed:** the pieces go inside the one block, under PIECES; one block, one copy.
+- r4 | spanish | friction | "sin exclamaciones" asked in two jobs, no Remember line | taste was only caught from English cue words. **Fixed:** any language, or the same ask in two jobs, counts as lasting taste.
+- r4 | spanish | idea | the packet is in English labels for a Spanish speaker | **Fixed:** labels stay English (the plugin reads them), values in the user's language.
+- r4 | screenshots, musician | friction | "Here's a draft. Fill in the brackets." | lead-ins remain in 3 replies; rule 5 already bans them; left for the next round to measure.
+- r4 | returner | delight | "**Where we were:** 4 days in Lisbon for two, for your anniversary, in May." | an old block, weeks later, picked up with the settled points and open tasks, as asked.
+- r4 | returner | delight | "Lisbon sunset in mid-May is around 20:40 ... Make the dinner 21:00 or 21:30." | caught a clash in its own plan when the person asked.
+- r4 | musician, screenshots, spanish | use | each finished in 3-4 turns with no block | short jobs never see the handoff; the plugin cost them nothing visible.
+
+## Round 5 (2026-12-20, teacher and musician again on the fixed door; $3.12)
+
+- r5 | teacher | delight | "PIECES:" inside the block, two handoffs | the outline, notes and quiz rode in the one block both times; nothing rebuilt.
+- r5 | teacher | idea | "speaker notes slides 1-3 - accepted (text is not in this packet, only the style)" | finished pieces leave the packet once accepted; a free user with no files must have copied them. Next round: test a user who wants the whole lesson at the end.
+- Suite (23 cases, 3 runs): mean Δ +0.20. 10-trivial fell (a "side question" note on a first message); rule 6 now only says answer briefly: 0.89 vs 1.00.

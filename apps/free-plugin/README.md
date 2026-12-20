@@ -31,7 +31,8 @@ saves it to memory, or gives you a one-line `Remember:` to send, so every future
 
 Send these, one per message, in a new chat:
 1. `ghm setup` (once; ghm is then on in every chat).
-2. `ghm help`: what it does, in five lines.
+2. `ghm doctor`: one line per check (loaded, code on, on in every chat, when the next block is due).
+   `ghm help` lists everything.
 3. Start real work: "I'm making a logo for my tea shop, jade #2E7D5B and ivory #FFF8EC, I hate emoji."
    Claude works as usual, and offers one `Remember:` line for the emoji rule so every future chat knows it.
 4. `ghm canon` once the work will run over more than one chat: the colours, fonts and every version are kept.
@@ -42,6 +43,7 @@ Send these, one per message, in a new chat:
 
 | What you see | Do this |
 |---|---|
+| Not sure it works | Send `ghm doctor`: each line says ok or the one thing to fix |
 | No block after 8+ messages, `ghm help` gets a normal answer | ghm is not loaded: send `ghm setup` again, or start the message with `ghm` |
 | "I can't run code" or scripts fail | Settings, Capabilities: turn on **Code execution and file creation** |
 | Upload refused | Upload the `.zip` itself; do not unzip it first |
@@ -56,7 +58,7 @@ own sandbox and make no network calls. Nothing is sent anywhere but your chat.
 
 | Piece | What it does |
 |---|---|
-| `ghm` (always on, 7.0 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
+| `ghm` (always on, 7.2 KB) | Counts your messages. At 8, 16, 24, after about 30,000 characters of pastes or drafts, when you say "handoff", or when you are near your limit, it ends the reply with the handoff packet (under 250 words, 400 for creative work): goal and why, your rules and taste, the work's canon (exact design details), every piece made with its status and why any was dropped, the running flow and its step, active modules, current values only, settled decisions, every open task with its status, ideas still alive, open questions, the next step and files to re-attach. It scans the chat for "remind me", "need to", "maybe", "idea", "later" first, so none are lost. A chat that starts with `ghm continue` carries on without recapping. Never reprints whole files or artifacts to change one part, never echoes uploads, short answers by default. |
 | `code-map` | Big uploaded repos or note sets (40+ files or 300 KB+) mapped with graphify, so Claude reads only the lines it needs. |
 | Flows and modules | `ghm flow build <goal>` runs a job as named steps (goal > split > plan > work > check > decide > save), looping where needed. Ready flows: build, decide, write, learn, fix, create, or compose your own (`ghm flow compose plan > work > check x3 > save`). `ghm stack artifact-build + stress-test` keeps up to 3 rooms active for the whole job. The flow step and modules ride in the packet, so a new chat resumes at the same step with the same rooms. |
 | Tools from main GHM | Six checks ported from the Claude Code version, run in the chat sandbox: `tiers.py` (every claim tagged proved / estimated / guess, with its backing), `instr_lines.py` (which Project-instruction lines to cut, and the tokens saved per message), `flip.py` (which logic your tests miss), `same_tests.py` (duplicate tests), `provenance.py` (notes that say their source and expiry), `repeats.py` (upload your claude.ai export: what you keep pasting into new chats, to move into one Project file). |
@@ -97,8 +99,8 @@ one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 
 How the claude.ai free limit weighs cached tokens is not published, so both are shown.
 
 **Standing cost** (sent with every message, used or not): about +200 tokens (2 skill descriptions). Earlier versions: v2 +338, v1 +2,633.
-The door itself (7.0 KB, about 1,790 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
-870 tokens there for taste, canon, branches, files, setup and help; the 3.0/3.1 measurements above used the 3.6 KB door.
+The door itself (7.2 KB, about 1,840 tokens) is read once per chat when memory loads it, then cached. 3.2 added about
+920 tokens there for taste, canon, branches, files, setup and help; the 3.0/3.1 measurements above used the 3.6 KB door.
 
 **A creative project, four kinds of user** (`bench_study.py`: a 20-message candle-brand project with labels,
 copy, a changed burn time, a dropped idea and a reminder, then a new day; 14 checks by code; 5 runs each, 3.2):
@@ -131,6 +133,8 @@ chats (gig poster, two directions, story, 15 s reel, A3 print) with and without 
 (brand colours and fonts, size, no shadow, no dropped motif, text inside the canvas, no overlaps) and renders them;
 3 runs: plugin 24/24, no plugin 22/24. `bench_study.py` is the four-user study above. `bench_freestyle.py` is free
 play: simulated people (a novelist, a shop owner, a YouTuber, a student, a game dev, or your own `--personas-file`)
-chat unscripted, for any plugin (`--plugin`); nothing is scored, the transcripts are read for what went wrong. The
+chat unscripted, for any plugin (`--plugin`); `personas/` holds more people (`--personas-file`). Nothing is
+scored: `--scan DIR` lists blocks, reminders, closing offers, lead-ins and lost work per person (no usage), then
+the transcripts are read. Findings per round: [FINDINGS.md](FINDINGS.md). The
 `discover` flow in loadout/skills/flow/flow-blocks loops it: play, read, fix the top finding, play again. Rooms taken out in 3.2 (unmeasured or overlapping) are in `shelf/`, not shipped.
 Design notes: [ARCHITECTURE.md](ARCHITECTURE.md).

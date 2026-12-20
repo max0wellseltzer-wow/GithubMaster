@@ -8,7 +8,9 @@ cost: 2
 ---
 Goal: {goal}. Round {round}. Last step: {last}.
 
-Read every transcript in {dir}/play/r{round}/ whole, as the person, not as the builder.
+First the cheap pass: `python -B {{GHM}}/apps/free-plugin/bench_freestyle.py --scan {dir}/play/r{round}` lists, per
+person, blocks, reminders, closing offers, lead-ins and lost-work lines with their turns (no usage). Then read
+every transcript whole, as the person, not as the builder: the scan finds patterns, only reading finds the rest.
 For each thing you notice, one line in {dir}/findings.md: `r{round} | person | kind | quote | what it means`.
 Kinds: **fault** (wrong, lost, broke a stated rule), **friction** (extra steps, padding, repeated text, cost),
 **delight** (keep it: it worked better than asked), **use** (used it in a way nobody planned: a new feature?),
