@@ -14,7 +14,7 @@ has --runs. Relaunching it after a restart is all a session has to do.
     python workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/<file>.txt [--status] [--repo R] [-- flags]
                                                every `series:` line of a tournament file in turn, its status block
                                                rewritten after each run; --status only rewrites the block
-    python workshop/bench/seriesGHM.py --tournament <file> --cap 190
+    python workshop/bench/seriesGHM.py --tournament <file> --cap 70
                                                paid runs: every run bills the API key in CONSOLE_API_KEY (or
                                                ANTHROPIC_API_KEY), never the plan, and none starts once the
                                                tournament's spend plus the next run's price would pass $190 (exit 3).
