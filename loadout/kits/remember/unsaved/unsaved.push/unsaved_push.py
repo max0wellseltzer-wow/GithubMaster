@@ -107,6 +107,22 @@ def secret_file(file: Path) -> bool:
         return False
 
 
+def secret_files(tree: Path, paths: list[str], index: Path) -> set[str]:
+    """The paths whose text looks like a token or a private key, by one `git grep` over the snapshot's index per 500
+    paths: Python reading each file was ~3 ms a file, 2.7 s at 742 uncommitted files (2026-12-23). A grep that fails
+    (exit 2) falls back to secret_file for its paths."""
+    pattern = SECRET_TEXT.pattern.decode()
+    found: set[str] = set()
+    for start in range(0, len(paths), 500):
+        part = paths[start:start + 500]
+        code, text = git(tree, "grep", "--cached", "--text", "-l", "-E", "-e", pattern, "--", *part, index=index)
+        if code == 0:
+            found.update(line for line in text.splitlines() if line)
+        elif code != 1:
+            found.update(p for p in part if secret_file(tree / p))
+    return found
+
+
 # ---- what is only here ----
 
 def repos(start: Path) -> tuple[list[Path], Path]:
