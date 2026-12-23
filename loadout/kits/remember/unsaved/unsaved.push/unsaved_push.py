@@ -185,11 +185,15 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     remote = "origin" if "origin" in remotes else (remotes[0] if remotes else "")
     unpushed = ["--not", "--remotes"] if remote else []
     found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "behind": [], "specs": [], "tips": []}
-    for row in worktrees(repo):
+    def look(row: dict) -> tuple:
         tree = Path(row["worktree"])
         paths = dirty(tree)
+        made = snapshot(tree, paths) if paths else ("", [])
+        count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0) \
+            if row.get("detached") and row.get("HEAD") else 0
+        return row, tree, paths, made, count
+    for row, tree, paths, (commit, secrets), count in each(look, worktrees(repo)):
         if paths:
-            commit, secrets = snapshot(tree, paths)
             found["secrets"] += [f"{tree.name}/{p}" if tree != repo else p for p in secrets]
             if commit:
                 name = row.get("branch", "detached").replace("refs/heads/", "") if isinstance(row.get("branch"), str) else "detached"
