@@ -17,7 +17,9 @@ prompt  the owner's own words (not a relayed notification) about slowness or a h
         prompt holds -> its short summary and the path of its SKILL.md: 0 bytes at start, one line when it fits.
         Plugin skills are no longer cued at a prompt (cut 2026-12-18, Max: rules to the bone): `--audit` found 0 of
         the cued plugin skills used, and a cloud session often has no Skill tool to invoke them. `cued()` and
-        `--plugins` still say which would fit.
+        `--plugins` still say which would fit. A lasting preference in Max's words (never/always outside a question,
+        from now on, ever again, kept in mind, without me asking) -> save it once as a memory note (taste, once a
+        session; measured on 389 of his prompts: 6 hits, all real preferences).
 bash    a command that timed out (the harness's "Command timed out" or a TimeoutExpired traceback line; not
         source that names them) -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
         made a commit -> staged-secret-scan (scan before the push, not after).
@@ -104,6 +106,15 @@ LIBRARY = re.compile(r"\bskill[- ]librar(y|ies)\b|\blibrarian\b", re.I)
 LIBRARY_LINE = ("skill library: `skill-library/` in the brain repo (cloud /home/user/brain, else attach max0wellseltzer-wow/brain;"
                 " PC C:\\brain). Find one: `python3 <brain>/skill-library/librarian/find.py WORDS` (`--name NAME` for an exact"
                 " name), then read and follow the SKILL.md it prints. Never read the folder whole.")
+# A lasting preference in Max's own words ("from now on", "never assume", "I hate", "keep that in mind", "do it
+# without me asking"): ported from GHM Jr's taste capture (2026-12-23), where noticing taste unasked and saving it once
+# took its eval from 0.00 to 0.67-1.00. Said once per session; the note outlives the session, the prompt does not.
+TASTE = re.compile(r"\bfrom now on\b|\bgoing forward\b|\bever (\w+ )?again\b|\bI (hate|prefer)\b"
+                   r"|\b(never|always)\b(?! mind)(?![^.!\n]*\?)|\bke(e|)pt? (that|this|it) in mind\b"
+                   r"|\bwith ?out me (asking|having to)\b|\bdo not make claude\b|\bmindset\b", re.I)
+TASTE_LINE = ("taste: this reads as a lasting preference. If it holds beyond this task and memory has no note of it "
+              "(`python .claude/hooks/memory.py search WORDS`), save it once in Max's words: "
+              "`python .claude/hooks/memory.py add decisions \"Max pref: <his words>\"`.")
 QUOTED = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"]{40,}\"", re.S)
 LIST_OF = 3
 STATE = "skill_cue.json"
@@ -383,6 +394,8 @@ def reply(ev: dict, mode: str):
     if mode == "prompt":
         if LIBRARY.search(hookkit.asked(ev)) and not said(top, session, "skill-library"):
             lines.append(LIBRARY_LINE)
+        if TASTE.search(QUOTED.sub("", hookkit.asked(ev))) and not said(top, session, "taste"):
+            lines.append(TASTE_LINE)
     return hookkit.context(name, "\n".join(lines)) if lines else None
 
 
@@ -423,6 +436,15 @@ def selftest() -> int:
     for text, want in [("/skill library find me a parser skill", True), ("ask the librarian", True), ("fix the library import", False)]:
         if bool(LIBRARY.search(text)) != want:
             bad.append(f"library cue {text!r}: {not want}")
+    for text, want in [("from now on test before you claim anything", True), ("never assume, ask me first", True),
+                       ("I hate long replies", True), ("keep that in mind for everything we build", True),
+                       ("make sure GHM's defaults include this step and do it without me asking", True),
+                       ("make sure it does it with out me asking thanks", True),
+                       ("prevent such nonsense from EVER occurring again", True),
+                       ("make the button red", False), ("do I have to allow it every time??", False), ("does it always fail on CI?", False),
+                       ("never mind, run the tests", False), ("`always` is a keyword here", False)]:
+        if bool(TASTE.search(QUOTED.sub("", text))) != want:
+            bad.append(f"taste cue {text!r}: {not want}")
     for text, want in plugin_cases:
         if plugins_from_prompt(text) != want:
             bad.append(f"plugin {text!r}: {plugins_from_prompt(text)} != {want}")
