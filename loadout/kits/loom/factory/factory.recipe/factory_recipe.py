@@ -11,7 +11,8 @@ The recipe, <repo>/.claude/factory.json (every key optional; `show` prints the d
     {"label": "factory",                       the issue label that hands a ticket to the factory
      "setup": ["npm ci"],                      run once in a fresh checkout before the checks
      "checks": {"tests": "npm test"},          name -> command; a change is proved when every one exits 0
-     "worker": {"max_usd": 3, "max_tokens": 1500000, "max_minutes": 45},     one run's caps (ghm away holds them)
+     "worker": {"max_usd": 3, "max_tokens": 1500000, "max_minutes": 45,      one run's caps (ghm away holds them)
+                "plan_stop": 0.9},             no run starts, and a run stops, once this share of the week's plan is used
      "attempts": 3, "parallel": 2,             runs a job gets before it is the owner's; runs at once
      "merge": {"auto": "never",                "low": a proved, green, low-risk PR is merged without the owner
                "method": "squash", "max_lines": 400,
@@ -44,7 +45,7 @@ import hookkit  # noqa: E402
 
 PORTS = {"gives": ["factory.json"], "needs": ["ship.json"]}
 PROOF = "<!-- ghm-factory-proof {sha} -->"
-DEFAULT = {"label": "factory", "setup": [], "checks": {}, "worker": {"max_usd": 3.0, "max_tokens": 1_500_000, "max_minutes": 45},
+DEFAULT = {"label": "factory", "setup": [], "checks": {}, "worker": {"max_usd": 3.0, "max_tokens": 1_500_000, "max_minutes": 45, "plan_stop": 0.9},
            "attempts": 3, "parallel": 2, "merge": {"auto": "never", "method": "squash", "max_lines": 400, "high_risk": []},
            "ci": {"dispatch": ""}, "watch_minutes": 60, "revert": "pr"}
 ALWAYS = (".claude/factory.json", ".claude/ship.json", ".claude/settings*.json", ".claude/hooks/**", ".github/**",

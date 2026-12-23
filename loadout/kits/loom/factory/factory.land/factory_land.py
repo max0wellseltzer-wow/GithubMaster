@@ -28,6 +28,7 @@ Cost: 0 model calls of its own (ship.look asks the small model once for a red jo
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,7 +40,7 @@ import hookkit  # noqa: E402
 import factory  # noqa: E402
 
 PORTS = {"gives": [], "needs": ["result.json", "job.bundle", "factory.json"]}
-NO_CI = 20          # minutes a PR may show no check at all before the factory's own proof is all there is
+NO_CI = 20          # minutes a PR may show no check at all before it is handed to the owner as it is (never merged here)
 WHO = ("-c", "user.name=factory", "-c", "user.email=factory@users.noreply.github.com", "-c", "commit.gpgsign=false")
 
 
@@ -82,10 +83,20 @@ def words(job, result: dict, recipe_mod) -> str:
                         f"Run {job.state['tries']} · ${job.state['cost']:.2f} · {job.state['tokens']:,} tokens so far"])
 
 
+def mine(job, branch: str) -> bool:
+    """Is this the job's own branch? A run's result names the branch to push, and the run's machine is the worker's."""
+    return bool(re.fullmatch(rf"factory/{job.id}-[a-z0-9-]+", branch or ""))
+
+
 def deliver(job, top: Path, result: dict) -> str:
-    """asked, red, landed or stopped. The ledger holds everything said here."""
+    """asked, red, landed or stopped. The ledger holds everything said here. The result comes from the machine the
+    worker ran on, so what code here can know for itself it does not take from it: the branch must be the job's own,
+    the proof must be for the commit the branch holds, and the risk is graded again here, from the change."""
     ship, recipe_mod = tools()
     branch = result.get("branch") or ""
+    if branch and not mine(job, branch):
+        result = {**result, "branch": "", "proof": None, "why": f"the run named a branch that is not this job's: {branch[:80]!r}"}
+        branch = ""
     job.add("worked", state=result.get("state", "failed"), why=result.get("why", ""), cost=result.get("cost", 0),
             tokens=result.get("tokens", 0), branch=branch, commits=result.get("commits", 0))
     if result.get("asked"):
@@ -103,6 +114,7 @@ def deliver(job, top: Path, result: dict) -> str:
         with factory.checkout(top, branch) as tree:
             if hookkit.git(tree, "rev-parse", "HEAD").strip() != proof["sha"]:
                 raise ship.Stop("the proof is for another commit than the branch holds")
+            result = {**result, "risk": list(recipe_mod.risk(recipe_mod.touched(tree, factory.trunk(top, ref=True)), recipe_mod.load(top), proof))}
             ship.push(tree)
             body = words(job, result, recipe_mod)
             pr = ship.pr(tree, title=f"{' '.join(job.ticket['title'].split())} (#{job.id})", body=body)
@@ -150,6 +162,7 @@ def look(job, top: Path) -> str:
     blocks = [why for why, bad in (("the recipe says `merge.auto` is \"never\"", recipe["merge"]["auto"] != "low"),
                                    (f"the change was graded {state['risk'] or 'high'} risk", state["risk"] != "low"),
                                    ("the PR's head is not the commit the proof is for", not vouched),
+                                   ("no check ran on it but the factory's own, made on the worker's machine", unchecked),
                                    ("it is a draft", bool(pr.get("draft"))),
                                    ("GitHub does not call it mergeable (yet)", pr.get("mergeable") is not True)) if bad]
     if not blocks:
@@ -256,7 +269,7 @@ def main(argv: list) -> int:
         result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         result = {"state": "failed", "why": "the run left no result (it crashed, or was cancelled)"}
-    if result.get("branch") and (folder / "job.bundle").is_file():
+    if mine(job, result.get("branch") or "") and (folder / "job.bundle").is_file():
         got = subprocess.run(["git", "fetch", "-q", str(folder / "job.bundle"), f"+{result['branch']}:{result['branch']}"],
                              cwd=str(top), capture_output=True, text=True)
         if got.returncode:
@@ -405,7 +418,7 @@ def selftest() -> int:
             bad += ["a red proof did not send the job back to a run"] * (factory.due(job.state, clock[0], factory.knobs(top))[0] != "work")
             # a green proof: pushed, a PR with the proof for its commit, CI started on the branch
             job.add("picked")
-            result = worked("ok = True\n")
+            result = {**worked("ok = True\n"), "risk": ["high", ["said by the run"]]}     # the run's own grade is not taken
             bad += ["a green proof did not land"] * (deliver(job, top, result) != "landed" or job.state["stage"] != "pr")
             pr = hub.prs.get(1) or {"body": "", "head": {"sha": ""}}
             bad += ["the PR does not carry the proof for its head commit"] * (not recipe_mod.vouched(pr["body"], pr["head"]["sha"]) or "Risk: LOW" not in pr["body"])
@@ -413,6 +426,8 @@ def selftest() -> int:
             bad += ["CI was not started on the branch"] * (not any("workflows/ci.yml/dispatches" in line for line in hub.said))
             # no check yet: wait. A red check: back to a run with what failed.
             bad += ["a PR with no checks yet was not waited on"] * (look(job, top) != "waiting")
+            clock[0] += (NO_CI + 1) * 60                      # no CI ever came: the owner's to merge, never the factory's
+            bad += ["a PR that no CI checked was merged on the word of the worker's machine"] * (look(job, top) != "told" or hub.prs[1]["merged"])
             hub.runs[pr["head"]["sha"]] = [{"name": "tests", "status": "completed", "conclusion": "failure", "details_url": ""}]
             bad += ["a red check did not send the job back"] * (look(job, top) != "red" or job.state["stage"] != "working" or "tests failed" not in job.state["red"])
             # the fix run: same PR, new proof; green and low risk: merged by the factory, then main is watched
@@ -461,6 +476,11 @@ def selftest() -> int:
                                                               or job2.state["stage"] != "needs-you")
             bad += ["the owner was not asked on the issue"] * (sum("Where do comments show?" in c["body"] and c["body"].startswith(factory.MARK)
                                                                    for c in place.comments(two)) != 1)
+            # a result that names a branch that is not the job's: nothing of it is pushed
+            tip = hub.tip("main")
+            forged = {"state": "done", "branch": "main", "commits": 1, "proof": {"ok": True, "sha": tip, "checks": []}, "risk": ["low", []]}
+            bad += ["a run that named main as its branch was delivered"] * (deliver(job2, top, forged) != "red" or hub.tip("main") != tip or mine(job2, "factory/1-x")
+                                                                             or not mine(job, "factory/1-add-a-vote-label"))
             bad += ["the spend is not in the ledger"] * (abs(job.state["cost"] - 1.0) > 1e-9)
             bad += whole(tmp, top, place, hub, clock)
         finally:
