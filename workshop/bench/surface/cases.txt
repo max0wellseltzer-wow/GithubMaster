@@ -54,3 +54,4 @@
 46-almanac-empty | almanac --repo {new}
 47-fortune-bad  | fortune --bogus
 48-latest-bad   | latest --bogus
+48-nightshift   | nightshift
