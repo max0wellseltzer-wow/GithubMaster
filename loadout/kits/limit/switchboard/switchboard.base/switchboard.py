@@ -716,7 +716,7 @@ def selftest() -> int:
             lives = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/zz/zz.py"'
             b = json_in(repo, MANIFEST)
             b["slots"].append({"id": "PreToolUse:zz", "event": "PreToolUse", "matcher": "Bash", "command": lives,
-                               "timeout": 5, "mode": "on", "cap": 0})
+                               "timeout": 1800, "mode": "on", "cap": 0})
             write_whole(repo / MANIFEST, b)
             n = len(b["slots"])
             settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
