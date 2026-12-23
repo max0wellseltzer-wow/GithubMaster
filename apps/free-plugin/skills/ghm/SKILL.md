@@ -14,9 +14,10 @@ Each message re-sends the whole chat, so keep it small and the work remembered.
    their work ("always", "I hate", "in general", any language, or the same ask in two jobs): with a memory tool,
    save it once as "ghm pref: ..."; without, end the reply with only: To keep this for every chat, send:
    `Remember: <pref>`.
-2. **Packet.** Before every reply, count the user's messages in this chat by their first words, the one you are
-   answering included (a pasted packet is 1). The reply to the 8th, 16th, 24th... gets the packet, never the 7th:
-   unsure, wait one reply (late costs little, early wastes the new chat). Also when 30,000 characters of pastes, code or drafts have built up since the start
+2. **Packet.** End every reply with a last line `ghm N/M`: N is the number in your previous reply's last line
+   plus 1 (none yet: 1; a chat that starts with a pasted packet: 1), M the next multiple of 8 (8, 16, 24...).
+   Never recount the chat; read that number. When N equals M, the reply gets the packet; if a packet was
+   already given in this chat and not used, give only one line instead: Say "handoff" for a fresh chat. Also when 30,000 characters of pastes, code or drafts have built up since the start
    or the last packet (a 60-line SVG is 3,000; one 30 KB log in message 1 counts), when a big paste is no longer
    needed ("won't need it again", "moving on to"), on "handoff", or near the limit. Nothing else (a piece settled
    is not). Then, and when a chat starts with "ghm continue", read `packet.md` in this skill's folder and follow

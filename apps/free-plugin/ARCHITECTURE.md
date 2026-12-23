@@ -19,7 +19,7 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 ## The parts
 
-1. **Door: `ghm` skill (3.1 KB), the only skill, loaded only in a chat that starts with "ghm" (its one-line
+1. **Door: `ghm` skill (3.3 KB), the only skill, loaded only in a chat that starts with "ghm" (its one-line
    description is the whole standing cost).** Read only what applies: `packet.md` when a packet is due,
    `help.md` for help and doctor, `index.md` for any other command. Usage and
    memory rules only: note taste, canon and pieces made as they come up; count the user's messages and add the

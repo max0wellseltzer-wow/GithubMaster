@@ -27,6 +27,6 @@ Check each, then reply with one line per check, `ok` or `fix: <the one thing to 
    Code execution and file creation.
 3. **On demand**: ok if no saved memory line loads ghm in every chat (short chats then cost nothing extra). If
    one does and the user did not ask for always-on: fix: delete that memory line.
-4. **This chat**: count the user's messages; say how many and when the next block is due (at 8, 16, 24...).
+4. **This chat**: read the `ghm N/M` line of your last reply; say the block is due at message M.
 5. **Canon**: only if a CANON.md is attached or saved: run `canon.py check` on it (canon room's scripts) and pass
    on its first problem line, or ok.
