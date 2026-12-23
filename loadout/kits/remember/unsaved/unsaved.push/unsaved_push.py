@@ -411,6 +411,9 @@ def selftest() -> int:
     bad += ["HEAD, branches or index were touched"] * (state0 != (out(top, "rev-parse", "HEAD"), out(top, "branch", "--list"),
                                                                   (top / ".git" / "index").read_bytes()))
     bad += ["the same set was said twice"] * (reply(ev()) is not None)
+    snap = snapshot(top, dirty(top))[0]
+    bad += ["a snapshot carries the clock's date, so the same files make a new commit and push again"] * (
+        not snap or out(top, "log", "-1", "--format=%at %ct", snap) != "946684800 946684800")
     (top / ".env").unlink()
     (top / "notes.txt").unlink()
 
