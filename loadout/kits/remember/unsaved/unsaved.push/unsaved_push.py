@@ -189,7 +189,8 @@ def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
         return "", []
     side = Path(folder) / "ghm-unsaved.index"
     git(tree, "add", "-A", index=side)
-    secrets = [p for p in paths if secret_name(p) or secret_file(tree / p)]
+    by_text = secret_files(tree, paths, side)
+    secrets = [p for p in paths if secret_name(p) or p in by_text]
     head = out(tree, "rev-parse", "-q", "--verify", "HEAD")
     if secrets and head:
         git(tree, "reset", "-q", "HEAD", "--", *secrets, index=side)
