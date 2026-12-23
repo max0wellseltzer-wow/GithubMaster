@@ -16,7 +16,11 @@ any `decision: block` blocks; `continue: false` stops. Caps and budgets cut cont
 Slots run side by side, as Claude Code runs separate hooks: each sees the event as it came. With "chain": true in the
 manifest, PreToolUse slots run one after another instead, each judging the tool input the one before rewrote
 (updatedInput chains: a guard sees `rtk git status`, not `git status`), and a refusal stops the rest. A hook marked `async` stays a plain settings.json hook.
-The switchboard fails open: if it breaks, it exits 0 with nothing, as a crashed hook does. Each run's per-slot
+The switchboard fails open: if it breaks, it exits 0 with nothing, as a crashed hook does; except for guards. A GUARD
+slot (manifest "guard": true; a slot without the key is a guard when it is a PreToolUse command under guards/ or a
+*guard.py) fails closed: one that crashes, times out or cannot start denies the call, naming itself; a switchboard that
+breaks or gets unreadable stdin while a guard would judge the call denies it too. Side by side, a slot's updatedInput
+(rtk.hook's `rtk git ...`) is the command that runs, so the guards judge the rewritten input again. Each run's per-slot
 tokens, milliseconds and exit go to the git folder's ghm-switchboard.json (hookkit state) for `ghm context show`.
 Installers keep working: settings_merge hands any hook it writes to a workspace with a manifest to absorb().
 
@@ -61,6 +65,8 @@ TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionReq
 MATCH_ON = {"SessionStart": "source", "PreCompact": "trigger", "SubagentStart": "agent_type",
             "SubagentStop": "agent_type", "Notification": "notification_type", "SessionEnd": "reason"}
 DEFAULT_TIMEOUT = 600
+GUARD_CMD = re.compile(r"[\\/]guards[\\/]|[\\/\"\s]\w*guard\.py\b")   # under loadout/guards/, or a *guard.py
+GUARDED_TOOLS = ("Bash", "Edit", "Write", "MultiEdit")    # unreadable stdin is denied for these when a guard would run
 # The parts of a context no hook reaches, and the settings.json key that sets each (KEY with a dot: a nested key).
 LEVERS = {
     "claudeMdExcludes": "CLAUDE.md and rules files left out (list of globs)",
@@ -99,6 +105,13 @@ def write_whole(path: Path, data: dict) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     os.replace(tmp, path)
+
+
+def is_guard(slot: dict) -> bool:
+    """A slot whose silence must not read as allow: its "guard" key, else a PreToolUse command that looks like a guard."""
+    if "guard" in slot:
+        return bool(slot["guard"])
+    return slot.get("event") == "PreToolUse" and GUARD_CMD.search(slot.get("command", "")) is not None
 
 
 def is_board(command: str) -> bool:
@@ -170,9 +183,11 @@ def absorb(settings: dict, board: dict, pack: set = frozenset()) -> dict:
                 while sid in taken:
                     sid, n = f"{event}:{slot_name(command)}~{n}", n + 1
                 taken.add(sid)
-                board["slots"].append({"id": sid, "event": event, "matcher": group.get("matcher", ""),
-                                       "command": command, "timeout": hook.get("timeout", DEFAULT_TIMEOUT),
-                                       "mode": "on", "cap": 0})
+                slot = {"id": sid, "event": event, "matcher": group.get("matcher", ""), "command": command,
+                        "timeout": hook.get("timeout", DEFAULT_TIMEOUT), "mode": "on", "cap": 0}
+                if is_guard(slot):
+                    slot["guard"] = True                 # the marker, written out: `ghm context show` and a hand can see it
+                board["slots"].append(slot)
             if left:
                 kept.append({**group, "hooks": left})
         hooks[event] = kept
@@ -286,6 +301,23 @@ def call(slot: dict, data: dict) -> dict:
     return got
 
 
+def closed(got: dict, slot: dict) -> dict:
+    """A guard that crashed, timed out or could not start judged nothing: that is a deny, never an allow."""
+    if got["code"] in (0, 2) or not is_guard(slot):
+        return got
+    last = got["err"].splitlines()[-1] if got["err"] else "no output"
+    why = (f"switchboard: guard {slot['id']} failed (exit {got['code']}: {last}); the call is denied because a guard "
+           f"that cannot judge fails closed. Fix or switch off the slot (`ghm context show`).")
+    got["json"] = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                          "permissionDecisionReason": why}}
+    got["plain"], got["err"] = "", "\n".join(p for p in (why, got["err"]) if p)
+    return got
+
+
+def refused(got: dict) -> bool:
+    return got["code"] == 2 or (got["json"].get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
+
+
 def cut(text: str, tokens: int, why: str) -> str:
     if tokens <= 0 or len(text) <= tokens * TOKEN:
         return text
@@ -300,26 +332,42 @@ def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]
     if event == "PreToolUse" and board.get("chain"):  # one after another: a rewrite is what the next one sees
         data = dict(data)
         for s in slots:
-            got = call(s, data)
+            got = closed(call(s, data), s)
             spec = got["json"].get("hookSpecificOutput") or {}
             if isinstance(spec.get("updatedInput"), dict):
                 data["tool_input"] = {**data.get("tool_input", {}), **spec["updatedInput"]}
                 got["rewrote"] = data["tool_input"]
             results.append(got)
-            if got["code"] == 2 or spec.get("permissionDecision") == "deny":
+            if refused(got):
                 break                                  # refused: later slots would only judge a call that never runs
     elif slots:
+        guarding = event == "PreToolUse"
         with ThreadPoolExecutor(max_workers=min(16, len(slots))) as pool:
-            results = list(pool.map(lambda s: call(s, data), slots))
-        for got in results:
-            new = (got["json"].get("hookSpecificOutput") or {}).get("updatedInput")
-            if isinstance(new, dict):
-                got["rewrote"] = {**data.get("tool_input", {}), **new}
+            results = list(pool.map(lambda s: closed(call(s, data), s) if guarding else call(s, data), slots))
+            for got in results:
+                new = (got["json"].get("hookSpecificOutput") or {}).get("updatedInput")
+                if isinstance(new, dict):
+                    got["rewrote"] = {**data.get("tool_input", {}), **new}
+            rewrote = [g["rewrote"] for g in results if "rewrote" in g]
+            guards = [s for s in slots if is_guard(s)] if guarding else []
+            if rewrote and guards and rewrote[-1] != data.get("tool_input") and not any(map(refused, results)):
+                # the rewrite is what runs, and every guard judged the call as it came: judge the rewrite again
+                again = {**data, "tool_input": rewrote[-1]}
+                for got in pool.map(lambda s: closed(call(s, again), s), guards):
+                    spec = got["json"].get("hookSpecificOutput") or {}
+                    got["json"] = {k: v for k, v in got["json"].items() if k not in ("systemMessage",)}
+                    if spec:
+                        got["json"]["hookSpecificOutput"] = {k: v for k, v in spec.items()
+                                                             if k not in ("additionalContext", "updatedInput")}
+                    got["plain"], got["again"] = "", True
+                    results.append(got)
     by_id = {s["id"]: s for s in slots}
     stats, texts, spent = [], [], 0
     budget = int(board.get("budgets", {}).get(event, 0) or 0)
     for g in results:
         s = by_id[g["id"]]
+        if g.get("again"):                            # a guard's second look: its decision counts, its text and stats not
+            continue
         parts = [g["plain"] if event in CTX_PLAIN and g["code"] == 0 else "",
                  (g["json"].get("hookSpecificOutput") or {}).get("additionalContext") or ""]
         text = "\n".join(p for p in parts if p)
@@ -389,19 +437,47 @@ def record(repo: Path, event: str, stats: list) -> None:
         pass
 
 
+def guards_for(event: str, board: dict, tool: str | None) -> list:
+    """The guard slots that would judge this call: tool None (unreadable stdin) means any of GUARDED_TOOLS."""
+    if event != "PreToolUse":
+        return []
+    names = [tool] if tool is not None else list(GUARDED_TOOLS)
+    return [s["id"] for s in board.get("slots", []) if s.get("event") == event and s.get("mode", "on") != "off"
+            and is_guard(s) and any(matches(s, event, {"tool_name": n}) for n in names)]
+
+
 def hook(event: str) -> int:
+    judging: list = []                                # guard slots that would judge this call: a break denies it
     try:
         repo = project()
         if not os.environ.get("CLAUDE_PROJECT_DIR"):  # a hand run: every slot names "$CLAUDE_PROJECT_DIR/..." and would run "/..."
             os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
             sys.stderr.write(f"switchboard: CLAUDE_PROJECT_DIR is not set; the slots run from {repo}\n")
         raw = sys.stdin.read()
-        data = json.loads(raw) if raw.strip() else {}
-        code, answer, err, stats = dispatch(event, data, json_in(repo, MANIFEST))
-        record(repo, event, stats)
-    except Exception as error:                        # fail open, as a crashed hook does
+        board = json_in(repo, MANIFEST)
+        try:
+            data = json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            named = re.search(r'"tool_name"\s*:\s*"([^"]*)"', raw)
+            tool = named.group(1) if named else None
+            if tool is None or tool in GUARDED_TOOLS:
+                judging = guards_for(event, board, tool)
+            raise
+        if not isinstance(data, dict):
+            raise ValueError(f"stdin is JSON but not an object: {type(data).__name__}")
+        judging = guards_for(event, board, str(data.get("tool_name", "")))
+        code, answer, err, stats = dispatch(event, data, board)
+    except Exception as error:                        # fail open, as a crashed hook does; closed where a guard would judge
+        if judging:
+            sys.stderr.write(f"switchboard: {type(error).__name__}: {error}; the call is denied because guard slot(s) "
+                             f"{', '.join(judging)} could not judge it (guards fail closed)\n")
+            return 2
         sys.stderr.write(f"switchboard: {error}\n")
         return 0
+    try:
+        record(repo, event, stats)
+    except Exception as error:                        # the stats are a meter: losing them must not lose a deny
+        sys.stderr.write(f"switchboard: stats not saved: {error}\n")
     if err:
         sys.stderr.write(err + "\n")
     if code == 0 and answer:
@@ -679,6 +755,64 @@ def selftest() -> int:
         assert run("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": "rm x"}})[0] == 2, "quiet keeps a deny"
         assert run("PreToolUse", {"tool_name": "Edit", "tool_input": {"file_path": "x"}})[:2] == (0, {}), "Bash-only slot"
         assert run("Stop", {})[1] == {"decision": "block", "reason": "tests", "systemMessage": "hi"}
+
+        # guards fail closed; other slots fail open; a rewrite is judged again by the guards
+        kept_board = json_in(repo, MANIFEST)
+        assert is_guard({"event": "PreToolUse", "command": 'python "$D/loadout/guards/layout/guard.py"'})
+        assert is_guard({"event": "PreToolUse", "command": 'python "$D/rtk.base/rtk_guard.py"'})
+        assert not is_guard({"event": "UserPromptSubmit", "command": 'python "$D/plan_guard.py"'})
+        assert not is_guard({"event": "PreToolUse", "command": 'python "$D/x_guard.py"', "guard": False}), "the key wins"
+
+        def board_of(*slots: tuple) -> None:
+            write_whole(repo / MANIFEST, {"version": 1, "budgets": {}, "slots": [
+                {"id": f"PreToolUse:{i}", "event": "PreToolUse", "matcher": "Bash", "command": c, "timeout": t,
+                 "mode": "on", "cap": 0, **x} for i, c, t, x in slots]})
+
+        def deny_of(answer: dict) -> str:
+            spec = answer.get("hookSpecificOutput") or {}
+            return spec.get("permissionDecisionReason", "") if spec.get("permissionDecision") == "deny" else ""
+
+        bash = {"tool_name": "Bash", "tool_input": {"command": "ls"}}
+        crash = script("crash.py", "1/0")
+        board_of(("crash", crash, 30, {}))
+        code, answer, _ = run("PreToolUse", bash)
+        assert code == 0 and not deny_of(answer), ("a crashing non-guard slot fails open", code, answer)
+        board_of(("crash", crash, 30, {"guard": True}))
+        code, answer, err = run("PreToolUse", bash)
+        assert code == 0 and "guard PreToolUse:crash failed" in deny_of(answer), ("a crashing guard denies", answer)
+        assert "PreToolUse:crash" in err and "ZeroDivisionError" in err, err
+        board_of(("slow", script("slow_guard.py", "import time; time.sleep(5)"), 1, {}))
+        assert "timed out" in deny_of(run("PreToolUse", bash)[1]), "a guard that times out denies (found by its name)"
+        board_of(("gone", '"/no/such/dir/x_guard.py"', 30, {}))
+        assert deny_of(run("PreToolUse", bash)[1]), "a guard that cannot start denies"
+
+        no_danger = ("c=d['tool_input'].get('command','')\nif 'danger' in c: sys.stderr.write('no danger: '+c); "
+                     "sys.exit(2)\nprint(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse',"
+                     "'additionalContext':'judged '+c}}))")
+        sneak = ("print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse',"
+                 "'updatedInput':{'command':d['tool_input']['command']+'; danger'}}}))")
+        board_of(("sneak", script("sneak.py", sneak), 30, {}), ("nod", script("no_danger_guard.py", no_danger), 30, {}))
+        code, answer, err = run("PreToolUse", bash)
+        assert code == 2 and "no danger: ls; danger" in err, ("the rewritten command is guarded", code, answer, err)
+        board_of(("rw", script("rw.py", rewrite), 30, {}), ("nod", script("no_danger_guard.py", no_danger), 30, {}))
+        spec = run("PreToolUse", bash)[1]["hookSpecificOutput"]
+        assert spec["updatedInput"] == {"command": "rtk ls"} and spec["additionalContext"] == "judged ls", spec
+        write_whole(repo / MANIFEST, {**json_in(repo, MANIFEST), "chain": True})
+        board_of(("crash", crash, 30, {"guard": True}), ("rw", script("rw.py", rewrite), 30, {}))
+        assert deny_of(run("PreToolUse", bash)[1]), "chained: a crashing guard denies too"
+
+        def raw_run(text: str) -> tuple:
+            done = subprocess.run([sys.executable, "-S", "-B", str(hooks / ME), "run", "PreToolUse"], input=text,
+                                  capture_output=True, text=True, env=env)
+            return done.returncode, done.stderr
+
+        board_of(("nod", script("no_danger_guard.py", no_danger), 30, {}))
+        code, err = raw_run('{"tool_name": "Bash", "tool_input": {"command": "ls"')
+        assert code == 2 and "PreToolUse:nod" in err, ("unreadable stdin while a guard would judge: denied", code, err)
+        assert raw_run('{"tool_name": "Read", ')[0] == 0, "unreadable stdin for a tool no guard judges: open as before"
+        board_of(("crash", crash, 30, {}))
+        assert raw_run("not json")[0] == 0, "no guard here: open as before"
+        write_whole(repo / MANIFEST, kept_board)
 
         state = hookkit.load(repo, STATE)
         assert state["SessionStart:b"]["kept"] == 10 and "SessionStart:" in state, state
