@@ -144,6 +144,9 @@ def settings_shape(text: str, where: str = ".claude/settings.json") -> list[str]
         return []                              # faults() already says it does not parse
     deny = (parsed.get("permissions") or {}).get("deny") or [] if isinstance(parsed, dict) else []
     cut = [tool for tool in CORE if tool in deny]
+    # Task and Agent alone denied is tools.core --no-agents, a measured choice (lean-bone, bone-ledger: a session works
+    # without subagents), not a crippled session: said at every start it was 425 bytes of false alarm (2026-12-18)
+    cut = [] if set(cut) <= {"Task", "Agent"} else cut
     return ([f"settings    {where} names {', '.join(map(repr, twice))} twice in one place: JSON keeps the last, the first never runs"] * bool(twice)
             + [f"settings    {where} denies {', '.join(cut)}: no session can work without them"] * bool(cut))
 
@@ -627,6 +630,14 @@ def shared(repo: Path) -> Path | None:
         return None
 
 
+def tool_path(repo: Path | None, name: str) -> str:
+    """How a session in `repo` is told to run GHM's `name`: by the repo's own copy (loadout/<name>) when the repo is
+    a GHM copy, else by this GHM's whole path. A whole path into another checkout walks the session out of its own
+    folder: on 2026-12-18 every forge-max bench session in an exam copy of GHM read `python /home/.../doctorGHM.py`
+    here, cd'd into the real GHM, did the exam there, and was graded WRONG on the untouched copy."""
+    return f"loadout/{name}" if repo and (repo / "loadout" / name).is_file() else (G / name).as_posix()
+
+
 def report(repo: Path | None, found: list[str], event: dict, now: float | None = None) -> str:
     """What one session start is told. A fault is told once: to the first session that starts or resumes
     after it appears, with the order to tell the owner. Before this every session was told every fault at every
@@ -652,12 +663,12 @@ def report(repo: Path | None, found: list[str], event: dict, now: float | None =
     lines, owner = [], apply.settings_merge.owner()      # what this PC's owner is called
     if new:
         lines += [f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(new)}). Tell {owner} before other work; a recorded stack is "
-                  f"re-applied with `python {(G / 'applyGHM.py').as_posix()} <this folder>`."] + ["  " + line for line in new]
+                  f"re-applied with `python {tool_path(repo, 'applyGHM.py')} <this folder>`."] + ["  " + line for line in new]
     if known and (new or event.get("source") != "resume"):
         since = time.strftime("%Y-%m-%d %H:%M", time.localtime(min(told[fault] for fault in known)))
         lines.append(f"doctorGHM: {len(known)}{' more' if new else ''} known fault{'s' if len(known) > 1 else ''} here, told to a "
                      f"session at {since}: not repeated, and {owner} need not be told again. "
-                     f"`python {(G / 'doctorGHM.py').as_posix()} .` lists {'them' if len(known) > 1 else 'it'}.")
+                     f"`python {tool_path(repo, 'doctorGHM.py')} .` lists {'them' if len(known) > 1 else 'it'}.")
     return "\n".join(lines)
 
 
@@ -748,6 +759,7 @@ def selftest() -> int:
     problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
+    problems += ["settings_shape called --no-agents a fault"] * bool(settings_shape('{"permissions": {"deny": ["Task", "Agent"]}}'))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
     problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
     problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
@@ -778,6 +790,10 @@ def selftest() -> int:
                   ("a fault still there a day later is told again", alarm in told(repo, [a], "five", "startup", 1000 + REMIND + 1)),
                   ("a folder that is not a git repository is told every time", alarm in told(plain, [a], "six", "startup", 1000)
                    and alarm in told(plain, [a], "seven", "startup", 1060))]
+        (repo / "loadout").mkdir()
+        (repo / "loadout" / "doctorGHM.py").write_text("", encoding="utf-8")
+        cases += [("a GHM copy is pointed at its own loadout/, never at another checkout's whole path",
+                   tool_path(repo, "doctorGHM.py") == "loadout/doctorGHM.py" and tool_path(plain, "doctorGHM.py") == (G / "doctorGHM.py").as_posix())]
         gone = (Path(tmp) / "moved" / "doctorGHM.py").as_posix()     # a whole path, as doctor.base writes one
         (plain / ".claude").mkdir()
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [

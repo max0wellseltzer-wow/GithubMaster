@@ -56,6 +56,10 @@ def lines(log: Path, errors: str = "strict") -> list[str]:
     return text(log, errors).splitlines()
 
 
+_LAST = 0   # the microsecond this process last named a row by: its next row's is later, so a coarse clock (Windows
+            # ticks ~16 ms) cannot give two of its rows one stamp and leave their order to the random suffix
+
+
 def append(log: Path, row: str) -> Path:
     """Add one row (one line, or several lines written as one run's record) and say which file holds it."""
     log, rows = Path(log), folder(log)
@@ -64,8 +68,10 @@ def append(log: Path, row: str) -> Path:
         with log.open("a", encoding="utf-8", newline="\n") as out:
             out.write(body)
         return log
-    stamp = time.time()
-    name = time.strftime("%Y%m%dT%H%M%S", time.gmtime(stamp)) + f"{stamp % 1:.6f}"[1:] + "Z_" + os.urandom(4).hex() + ".txt"
+    global _LAST
+    _LAST = max(int(time.time() * 1_000_000), _LAST + 1)
+    seconds, micro = divmod(_LAST, 1_000_000)
+    name = time.strftime("%Y%m%dT%H%M%S", time.gmtime(seconds)) + f".{micro:06d}Z_" + os.urandom(4).hex() + ".txt"
     path = rows / name
     with path.open("x", encoding="utf-8", newline="\n") as out:   # "x": two writers never share a file
         out.write(body)
@@ -116,6 +122,15 @@ def selftest() -> int:
         bad += ["a file that is not .txt was read as rows"] * ("not a row" in text(log))
         log.write_text("first\n", encoding="utf-8")                          # a single file and a folder: the file first
         bad += ["single file not read first"] * (lines(log)[:2] != ["first", "old1"])
+        tick, time.time = time.time, lambda: 1766500000.0          # a clock that does not move between rows (Windows)
+        try:
+            still = Path(tmp) / "still.txt"
+            folder(still).mkdir()
+            for i in range(5):
+                append(still, f"r{i}")
+        finally:
+            time.time = tick
+        bad += [f"rows in one clock tick out of order: {lines(still)}"] * (lines(still) != [f"r{i}" for i in range(5)])
         bad += merge_selftest(Path(tmp) / "repo")
     print("\n".join(bad) or "ROWS OK")
     return 1 if bad else 0

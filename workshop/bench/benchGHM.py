@@ -991,6 +991,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: a late question's fill is pasted, and checked first", fill_selftest),
               ("bench --exam: a copy has no remote", remotes_selftest),
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
+              ("bench --exam: a session that works in the real checkout is marked escaped", escaped_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
               ("bench --selftests --changed reaches the right selftests", touched_selftest),
@@ -1379,7 +1380,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
     kept.write_text(done.stdout, encoding="utf-8")
-    out, tools, reads, compactions, failed, plan = {}, {}, {}, 0, 0, {}
+    out, tools, reads, compactions, failed, plan, inputs = {}, {}, {}, 0, 0, {}, []
     for line in done.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -1399,6 +1400,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
             for block in (event.get("message") or {}).get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_use":
                     tools[block.get("name")] = tools.get(block.get("name"), 0) + 1
+                    inputs.append(block.get("input"))
                     if block.get("name") == "Read":
                         path = str((block.get("input") or {}).get("file_path"))
                         reads[path] = reads.get(path, 0) + 1
@@ -1421,7 +1423,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
-        **denied(out.get("permission_denials") or []),
+        **denied(out.get("permission_denials") or []), **escaped(inputs, repo),
         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
@@ -1449,6 +1451,31 @@ def denied(denials: list) -> dict:
         again += key in seen
         seen.add(key)
     return {"denied": by, "denied_again": again} if denials else {}
+
+
+def escaped(inputs: list, repo: Path, home: Path = G.parent) -> dict:
+    """`escaped`: how many of a run's tool calls named the checkout the bench runs from while the session sat in a
+    copy of it. Such a session works on the real folder and is graded on the copy it never touched: on 2026-12-18
+    every forge-max headroom row read doctorGHM's whole path, cd'd into the real GHM and was graded WRONG. A row
+    with `escaped` measures the leak, not the arm; soupGHM leaves it out."""
+    mark = home.resolve().as_posix()
+    if Path(repo).resolve().as_posix().startswith(mark + "/") or Path(repo).resolve().as_posix() == mark:
+        return {}                                    # the session ran in the checkout itself: nothing to escape from
+    n = sum(mark in json.dumps(item, default=str) for item in inputs)
+    return {"escaped": n} if n else {}
+
+
+def escaped_selftest() -> bool:
+    # real folders, written the way escaped() resolves them: a made-up /srv path read as C:/srv on Windows and
+    # failed the Windows and macOS checks of PR 425 (2026-12-19)
+    with tempfile.TemporaryDirectory() as tmp:
+        home, copy = (Path(tmp) / "ghm").resolve(), (Path(tmp) / "exam-x" / "q").resolve()
+        home.mkdir()
+        copy.mkdir(parents=True)
+        calls = [{"command": f"cd {home.as_posix()} && ls"}, {"file_path": (copy / "loadout" / "a.py").as_posix()},
+                 {"file_path": (home / "loadout" / "a.py").as_posix()}]
+        return (escaped(calls, copy, home) == {"escaped": 2} and escaped(calls[1:2], copy, home) == {}
+                and escaped(calls, home, home) == {})
 
 
 def denied_selftest() -> bool:
