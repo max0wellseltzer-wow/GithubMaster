@@ -36,6 +36,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | a button run on every workspace this PC tracks | `ghm chain run <name> --all` |
 | a button as one sentence, to copy to another PC | `ghm chain show <name>`, then there `ghm compile "<that sentence>" --save` |
 | a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
+| a cloud agent that opens one proven GHM fix a run as a draft PR (a Claude API key, from a clone) | `ghm nightshift setup`, then `ghm nightshift run` (`schedule on` for daily) |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
 Every `ghm` command, what goes in and what comes out: `CONTRACT.md` (proven by `workshop/bench/surfaceGHM.py`). The code: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,

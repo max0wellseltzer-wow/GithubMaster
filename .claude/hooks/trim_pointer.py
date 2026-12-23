@@ -32,7 +32,9 @@ A pytest run is told apart by its real tally line ("==== 1 failed, 41 passed in 
 scratch/out/last-test.txt (the state packet names it), and a failing run over TEST_LIMIT bytes is cut to its
 evidence, never to head and tail, which can cut a failure in half. Every cut is a row in
 scratch/out/trim-ledger.txt, and so is every later shell command that names a cut's file (a read-back);
---rate counts both, and Read or Grep calls in the transcripts it is given. Standard library only.
+--rate counts both, and Read or Grep calls in the transcripts it is given. A read-back's own output is never cut
+again: the session asked for that part of the saved file (since 2026-12-18; before, 3 read-backs of 91 sessions'
+transcripts were cut and saved once more, trim_bench.py). Standard library only.
 
 Carries one ok line per check plus the full FAIL output (--checks) from tools.concise (folded 2026-12-18).
 
@@ -148,7 +150,8 @@ def squeeze_tests(text: str, where: str) -> str:
     """A pytest run cut to its evidence: every failure's header, the line it failed at, its E lines and the tally.
     Tracebacks and test output are the evidence a fix is made from (arXiv 2607.12161: cut redundant retrieval,
     keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are."""
-    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines() if EVIDENCE.match(line)]
+    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines()
+            if EVIDENCE.match(line) or TALLY.match(line)]       # pytest -q prints its tally bare, with no ==== round it
     kept.append(f"[trim.pointer: pytest cut to its failures; the whole {len(text.encode())} bytes are in {where}]")
     return "\n".join(kept)
 
@@ -195,14 +198,20 @@ def cuts(folder: Path) -> list[list[str]]:
     return [row.split("\t") for row in rows if row.count("\t") >= 3]
 
 
-def read_back(told: dict, folder: Path, name: str) -> None:
-    """A shell command that names the file of an earlier cut is a read-back: one `back` row per file it names."""
+def read_back(told: dict, folder: Path, name: str) -> bool:
+    """A shell command that names the file of an earlier cut is a read-back: one `back` row per file it names. True
+    when it is one: its output is what the session asked of a file this hook saved, so it is never cut again (a
+    `sed -n 40,150p` of a saved file, cut once more, sends the session back a third time: 3 read-backs in 91
+    sessions, 2026-12-18). The name must stand whole: `toolu_02.txt.bak` does not name `toolu_02.txt`."""
     command = str((told.get("tool_input") or {}).get("command") or "")
     if not command:
-        return
+        return False
+    back = False
     for row in cuts(folder):
-        if row[1] == "cut" and Path(row[-1]).name in command:
+        if row[1] == "cut" and re.search(rf"(?<![\w.-]){re.escape(Path(row[-1]).name)}(?![\w.-])", command):
             ledger(folder, "back", name, row[2], row[-1])
+            back = True
+    return back
 
 
 def tail_of(path: str, budget: int) -> tuple[list[str], str, int, int]:
@@ -242,7 +251,7 @@ def reply(told: dict) -> dict | None:
         return None
     name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
     here, folder = places(told)
-    read_back(told, folder, name)
+    back = read_back(told, folder, name)                     # a look into a file this hook saved: left as asked
     new, path = dict(out), out.get("persistedOutputPath")
     if isinstance(path, str) and path:
         new["stdout"], end = saved(out, path)
@@ -257,7 +266,7 @@ def reply(told: dict) -> dict | None:
     failing = bool(tally and ("failed" in tally or "error" in tally))
     for key, file in (("stdout", f"{name}.txt"), ("stderr", f"{name}.err.txt")):
         text, squeeze = out.get(key), failing and key == "stdout"
-        if (key == "stdout" and path) or not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
+        if back or (key == "stdout" and path) or not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
             continue
         where = f"scratch/out/{file}" if folder.parent.parent == here else (folder / file).as_posix()
         short = squeeze_tests(text, where) if squeeze else shorten(text, where)
@@ -449,6 +458,9 @@ def selftest() -> int:
                  "assert r.value == 57.92", "____ test_rsi ____"):
         bad += [f"the squeezed test run lost {want!r}"] * (want not in told)
     bad += ["frame bodies were kept"] * ("frame 30 body" in told)
+    quiet = failing.replace("==== 1 failed, 41 passed in 2.1s ====", "1 failed, 41 passed in 2.1s")   # pytest -q: no ====
+    told_q = ((ask(quiet) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", ""))
+    bad += ["a pytest -q run was squeezed without its tally line"] * ("1 failed, 41 passed in 2.1s" not in told_q)
     last = Path(tmp) / "scratch" / "out" / "last-test.txt"
     bad += ["the last test run was not recorded"] * (not last.is_file() or "1 failed, 41 passed" not in last.read_text(encoding="utf-8"))
     prose = ("# Protocol\n\n" + "\n".join(f"Step {i}: if the run FAILED, say so; 3 passed means go on." for i in range(200))
@@ -533,6 +545,10 @@ def selftest() -> int:
     chat.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Read", "input": {
         "file_path": str(lab / "scratch/out/toolu_02.txt"), "offset": 10}}]}}) + "\n", encoding="utf-8")
     bad += ["a Read in a transcript was not counted as a read-back"] * (rate(lab, [chat])["back"] != 2)
+    again = run(8, "sed -n 1,3000p scratch/out/toolu_02.txt", long)      # the session reads a saved file: never cut again
+    bad += ["a read-back of a file trim.pointer saved was cut again"] * (again is not None)
+    bad += ["a read-back's output was saved again"] * (lab / "scratch" / "out" / "toolu_08.txt").exists()
+    bad += ["a long output of a command naming no saved file was not cut"] * (run(9, "cat toolu_02.txt.bak", long) is None)
     # --checks, folded in from tools.concise (2026-12-18): one ok line per check, a failing one in full
     chk = lab / "checks.txt"
     chk.write_text("# a comment\n" + f'"{sys.executable}" -c "print(1);print(2)"\n\n'
