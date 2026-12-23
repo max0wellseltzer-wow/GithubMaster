@@ -42,12 +42,32 @@ def last_commit_time(top: Path, path: str) -> int:
     return int(text) if text.isdigit() else 0
 
 
+def last_commit_times(top: Path, paths: list) -> dict:
+    """{path: unix time of the newest commit touching it} for every path, from ONE walk of the history (newest first,
+    so a path's first sighting is its newest commit); a path no commit touches is left out. One `git log -1` per card
+    was 239 processes and 2.3 s in GithubMaster's SessionEnd (2026-12-23)."""
+    if not paths:
+        return {}
+    text = git_text(top, "log", "--no-renames", "--format=%x01%ct", "--name-only", "-z", "--", *paths)
+    want, times, when = set(paths), {}, 0
+    for part in text.split("\0"):
+        for line in part.split("\n"):
+            line = line.strip("\n")
+            if line.startswith("\x01"):
+                when = int(line[1:]) if line[1:].isdigit() else 0
+            elif line in want and line not in times:
+                times[line] = when
+    return times
+
+
 def stale(top: Path, days: int, folder: str = "cards", now: float | None = None) -> list:
     """(idle days, path) for each card whose last commit is older than `days`, oldest first."""
     now = time.time() if now is None else now
     found = []
-    for path in card_paths(top, folder):
-        when = last_commit_time(top, path)
+    paths = card_paths(top, folder)
+    times = last_commit_times(top, paths)
+    for path in paths:
+        when = times.get(path, 0)
         idle = int((now - when) // DAY) if when else 10**6
         if idle >= days:
             found.append((idle, path))
