@@ -137,7 +137,9 @@ the playbooks and ghm-free neither raised nor lowered quality. Designs: 24/24 wi
 a script a room names is missing, a room script's own `--selftest` fails, a description is over 330 characters,
 or a number these docs state (room count, door size, version, headline saving) no longer matches the plugin.
 
-Evals for `claude plugin eval` are in `evals/` (each prompt starts with `ghm`, standing in for the memory line).
+Eval cases are in `evals/` (each prompt starts with `ghm`, as a user would type it). Run them with
+`python -B apps/free-plugin/bench_eval.py 21 05 ...` (or `all`), not `claude plugin eval` directly: that takes one
+`--case` glob only, and its default Haiku judge failed replies a Sonnet judge passes.
 `python -B apps/free-plugin/bench_count.py` runs a 9-message chat headless and checks the packet comes at reply 8
 only, with every planted fact. `python -B apps/free-plugin/bench_design.py` makes real designs over three fresh
 chats (gig poster, two directions, story, 15 s reel, A3 print) with and without the plugin, checks every SVG by code

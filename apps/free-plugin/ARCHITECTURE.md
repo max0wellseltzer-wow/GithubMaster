@@ -57,7 +57,7 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 - `pack.py --selftest`: every shipped room is in index.md and routes.md and nothing else is; every script a room
   names exists; room scripts' own selftests pass; descriptions stay under 330 characters; the numbers the docs
   state (rooms, door KB, version, headline saving) match the plugin; one eval folder; the zip build is repeatable.
-- `evals/`: 20 `claude plugin eval` cases, incl. creative handoff, taste capture, canon and the size trigger.
+- `evals/`: 23 eval cases, run by `bench_eval.py`, incl. creative handoff, taste capture, canon and the size trigger.
 - `bench_count.py`: a 9-message headless chat; the packet must come at reply 8 only, with every planted fact.
 - `bench_design.py`: real designs over three fresh chats, plugin vs none, checked by code and rendered (3 runs: 24/24 vs 22/24).
 - Routing bench: one realistic request per skill or room; counts how often the right playbook opens.

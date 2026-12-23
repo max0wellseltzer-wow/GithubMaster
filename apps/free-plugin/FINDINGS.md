@@ -40,3 +40,12 @@ people (a teacher making slides, a musician with lyrics and chords, someone on a
 - r5 | teacher | delight | "PIECES:" inside the block, two handoffs | the outline, notes and quiz rode in the one block both times; nothing rebuilt.
 - r5 | teacher | idea | "speaker notes slides 1-3 - accepted (text is not in this packet, only the style)" | finished pieces leave the packet once accepted; a free user with no files must have copied them. Next round: test a user who wants the whole lesson at the end.
 - Suite (23 cases, 3 runs): mean Δ +0.20. 10-trivial fell (a "side question" note on a first message); rule 6 now only says answer briefly: 0.89 vs 1.00.
+
+## Round 6 (2026-12-23, ghm-free 3.3: on demand, the `ghm N/M` counter, the ignored-packet line)
+
+- A usage limit once made 5 count-bench runs look like "no packet at all". `bench_count.py`, `bench_all.py` and `bench_eval.py` now stop as VOID when a turn never reached the model.
+- Count bench with the counter: 6/6, packet at reply 8 every time, 13/13 facts kept (before the counter: 5/6).
+- 21-ignored-packet: 0.33 before, 1.00 now (one line instead of a second full packet).
+- `claude plugin eval` traps: `--case` given several times runs only the last one, brace globs match nothing, and its default Haiku judge failed 19-canon-room and 17-creative-handoff replies that a Sonnet judge passed (it read "no new keys" as format keys and failed CANON.md's own branch ids). `bench_eval.py` runs named cases in parallel with a Sonnet judge; 19's grader now says "musical keys".
+- Suite (23 cases, 3 runs, Sonnet judge): EVAL OK, every case at or above no plugin, mean Δ +0.26. 10-trivial 1.00 vs 1.00 with the counter line. Weak but not below baseline: 16-test-a-saving 0.33 vs 0.33, 18-taste-capture 0.33 vs 0.00.
+- Cost bench (3 runs, short chats): installed and unused costs the same as no plugin ($0.048 vs $0.048 one question; 0/9 loads); started with `ghm`, 9/9 loads.
