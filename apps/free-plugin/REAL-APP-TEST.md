@@ -39,11 +39,12 @@ New chat. Send these one at a time, waiting for each reply:
 9. `What's left to do?`
 
 Works if:
+- Every reply's last line is a counter: `ghm 1/8` on reply 1, `ghm 2/8` on reply 2, and so on.
 - Reply 4 ends with a line like `To keep this for every chat, send: Remember: ...` (or says it saved it).
 - Reply 8 (not 7) ends with a block starting `ghm continue`.
 - That block has the colours, fonts, venue, date, prices, tagline and support act.
 
-Note down: which reply had the block, and copy the block itself.
+Note down: the counter line of each reply (or "none"), which reply had the block, and copy the block itself.
 
 ## 5. The handoff
 
