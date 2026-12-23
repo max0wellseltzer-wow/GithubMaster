@@ -205,11 +205,18 @@ def survey(repo: Path, session: str, push: bool) -> dict:
                 found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
                 found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
     base = remote_default_branch(repo, remote) if remote else ""
-    for line in out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines():
+    # one walk finds every commit on a local branch that no remote reaches: a branch whose tip is not one needs no count
+    only_here = set(out(repo, "rev-list", "--branches", *unpushed).split()) if remote else None
+
+    def weigh(line: str) -> tuple:
         branch, sha, upstream = (line.split("\t") + ["", ""])[:3]
-        count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0)
+        count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0) if only_here is None or sha in only_here else 0
+        secret = [n for n in changed_names(repo, sha) if secret_name(n)] if count else []
+        behind = int(out(repo, "rev-list", "--count", f"{sha}..{base}") or 0) if upstream and base and upstream != base else 0
+        return branch, sha, count, secret, behind
+    refs = out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines()
+    for branch, sha, count, secret, behind in each(weigh, refs):
         if count:
-            secret = [n for n in changed_names(repo, sha) if secret_name(n)]
             if secret:
                 found["secrets"].append(f"branch {branch} ({', '.join(secret[:SHOWN])})")
             else:
