@@ -1,11 +1,10 @@
-"""pair_verdict: is arm B cheaper than arm A, and does it recall as well, from rounds paired in usage.txt, with a
+"""pair_verdict: is arm B cheaper than arm A, and does it recall as well, from rounds paired in the usage log, with a
 stopping rule that says when to stop spending runs. It reads the ledger only; it runs nothing and costs nothing.
 
     python -B workshop/bench/pair_verdict.py A B             one line per kind of run both arms were measured in
     python -B workshop/bench/pair_verdict.py A B --model sonnet --sheet long-exam
     python -B workshop/bench/pair_verdict.py --all           every pair of arms; only the lines that make a call
     python -B workshop/bench/pair_verdict.py --selftest
-    python -B workshop/bench/benchGHM.py --compare A B       the same, through the bench
 
 What is paired. A round holds one run of each arm (the bench's --rounds writes `exp` and `round` on each row).
 Rows without those keys (the ledger before 2026-11-27) are paired by time order: the k-th run of A with the k-th
@@ -42,6 +41,7 @@ import json
 import math
 import random
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -151,10 +151,13 @@ def sequence(logs: list[float]) -> dict:
 
 
 def ledger(path: Path | None = None) -> list[dict]:
-    """usage.txt as rows; a line that is not JSON is skipped."""
-    path = path or USAGE
+    """The usage log as rows (usage.d/ through rowsGHM, or a single usage.txt); a line that is not JSON is skipped."""
+    if str(HERE) not in sys.path:
+        sys.path.insert(0, str(HERE))
+    import rowsGHM
+
     rows = []
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []:
+    for line in rowsGHM.lines(path or USAGE, errors="replace"):
         try:
             row = json.loads(line)
         except ValueError:
@@ -377,10 +380,16 @@ def selftest() -> bool:
     found_tight = sum(sequence([sim.gauss(math.log(0.8), 0.14) for _ in range(15)])["call"] == "cheaper" for _ in range(500))
     found_noisy = sum(sequence([sim.gauss(math.log(0.8), 0.25) for _ in range(15)])["call"] == "cheaper" for _ in range(500))
     rates = false < 0.05 * 2000 and found_tight >= 0.95 * 500 and found_noisy >= 0.60 * 500
+    with tempfile.TemporaryDirectory() as tmp:               # the log is a folder of row files (rowsGHM), or one file
+        (Path(tmp) / "usage.d").mkdir()
+        (Path(tmp) / "usage.d" / "20261219_a.txt").write_text(json.dumps(base[0]) + "\nnot json\n", encoding="utf-8")
+        (Path(tmp) / "single.txt").write_text(json.dumps(base[1]) + "\n", encoding="utf-8")
+        read = (ledger(Path(tmp) / "usage.txt") == [base[0]] and ledger(Path(tmp) / "single.txt") == [base[1]]
+                and ledger(Path(tmp) / "none.txt") == [])
     if "-v" in sys.argv:
-        print(f"arith {arith} calls {calls} paired {paired}; false calls at 0%: {false}/2000; 20% found by round 15: "
+        print(f"arith {arith} calls {calls} paired {paired} ledger {read}; false calls at 0%: {false}/2000; 20% found by round 15: "
               f"{found_tight}/500 at sd 0.14, {found_noisy}/500 at sd 0.25")
-    return arith and calls and paired and rates
+    return arith and calls and paired and rates and read
 
 
 def main(argv: list[str] | None = None) -> int:
