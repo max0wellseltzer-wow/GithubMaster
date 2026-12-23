@@ -40,6 +40,8 @@ import statistics
 import sys
 import tempfile
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -152,9 +154,10 @@ def presets(repo: Path) -> list[dict]:
 
 def usage(repo: Path) -> list[dict]:
     rows = []
-    for line in read_text(repo / "workshop/bench/usage.txt").splitlines():
+    for line in rowsGHM.lines(repo / "workshop/bench/usage.txt", "replace"):
         try:
             rows.append(json.loads(line))
+            if rows[-1].get("stop") == "api_error": rows.pop()   # a run the API killed is no verdict (armsGHM.load)
         except ValueError:
             continue
     return rows
@@ -415,6 +418,10 @@ def selftest() -> int:
                 rows.append({"arm": "lean-long", "model": model, "sheet": sheet,
                              "cost_list_usd": 0.001 if sheet.startswith("c0") else 0.004, "verdict": "RIGHT"})
         (repo / "workshop/bench/usage.txt").write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+        with (repo / "workshop/bench/usage.txt").open("a", encoding="utf-8") as f:      # an api_error row must not be counted
+            f.write(json.dumps({"arm": "bare", "model": "haiku", "sheet": "S1 aaaaaaaaaaaa", "cost_list_usd": 0.0,
+                                "verdict": "WRONG", "stop": "api_error"}) + "\n")
+        bad += ["api_error counted"] * (len(usage(repo)) != len(rows))
         out = build(repo, Path(t) / "ATLAS.html")
         doc = out.read_text(encoding="utf-8")
         groups = doc.split('<section id="results">')[1].split("</section>")[0] if '<section id="results">' in doc else ""

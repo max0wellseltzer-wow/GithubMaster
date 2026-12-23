@@ -9,6 +9,9 @@ held-out, code-graded three-session exam (workshop/research/2026-12-17_start-lay
 frugal and sure-quality folders move.
 The same day, a second paired bench: bone-ledger (the ledger layer only) matched bone-layers on the three-session
 exam (7, 9, 7 both) at less cost (GHM proof 0.53x bare against 0.61x), so it is the preset now; bone-layers folders move.
+Max, 2026-12-18 ("yes", if it passes the default bar): keel is the preset now. Eight paired rounds of the three-session
+exam: keel 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029
+(workshop/research/2026-12-18_keel/RESULTS.md); bone-ledger, bone-layers, soup-champion, frugal and sure-quality folders move.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -54,14 +57,15 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
+REPLACES = {"keel": ("bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
+            "bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
             "bone-layers": ("soup-champion", "frugal", "sure-quality"),
             "soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
             "frugal": ("sure-quality",)}
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
 # too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
-DEFAULT = "bone-ledger"
+DEFAULT = "keel"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
@@ -71,7 +75,8 @@ TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook
 SKIP = {
     "deck": {"marker": "deck/hookrun.py",
              "pieces": ["trim.pointer", "lift.changed", "lift.decider", "deep.check", "cache.handoff", "compact.base",
-                        "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base"]},
+                        "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base",
+                        "keel.os"]},     # a second Stop block and a second start brief beside deck's own
 }
 
 # Kept in GithubMaster's own data folder, not in the folder applied to: there git would see them.
@@ -165,8 +170,12 @@ def status(target: Path | None = None) -> str:
 
 def is_repo(folder: Path) -> bool:
     import subprocess
-    inside = subprocess.run(["git", "-C", str(folder), "rev-parse", "--git-dir"], capture_output=True).returncode == 0
-    return inside or any((child / ".git").exists() for child in folder.iterdir() if child.is_dir())
+    # A repo's own top, or a folder of repos that no checkout holds. A folder inside a checkout is neither: on
+    # 2026-12-18 GithubMaster's .claude/worktrees/ (inside the checkout, its children worktrees) got a preset.
+    top = subprocess.run(["git", "-C", str(folder), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode == 0:
+        return Path(top.stdout.strip()).resolve() == folder.resolve()
+    return any((child / ".git").exists() for child in folder.iterdir() if child.is_dir())
 
 
 class quiet:
@@ -505,6 +514,12 @@ def selftest() -> int:
         bad += ["no git: a file was written"] * any(plain.iterdir())
         repo = tmp / "repo"
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        nested = repo / ".claude" / "worktrees"         # 2026-12-18: a checkout's worktree folder got a preset of its own
+        (nested / "tree").mkdir(parents=True)
+        (nested / "tree" / ".git").write_text("gitdir: elsewhere\n", encoding="utf-8")
+        bad += ["a folder of worktrees inside a checkout: applied"] * (
+            "not a git repository" not in start("sure-quality", [], nested, home, none))
+        bad += ["a folder inside a checkout: a file was written"] * (sorted(p.name for p in nested.iterdir()) != ["tree"])
         import hashlib
         busy = DATA / (hashlib.sha1(str(repo.resolve()).encode("utf-8")).hexdigest()[:12] + ".lock")
         busy.parent.mkdir(parents=True, exist_ok=True)

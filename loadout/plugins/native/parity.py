@@ -94,7 +94,13 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "git push -u origin HEAD", "git pull origin main", "git log main", "echo git push origin main",
           "bash -c 'git push origin feature'", "git push origin refs/heads/topic", "git push origin ++main",
           "git push origin a:b:main", "git push origin 'ma'\"in\"", "git -C nowhere push", "git push 'origin",
-          "git push origin main # really", "# git push origin main", "git push\torigin\tmain", "git  push  origin  master"]
+          "git push origin main # really", "# git push origin main", "git push\torigin\tmain", "git  push  origin  master",
+          # proteusGHM's shapes (2026-12-18): code a substitution builds, rev, tr, a variable as part of the word
+          'eval "$(echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d)"', 'bash -c "$(echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d)"',
+          "eval \"$(rev <<< 'niam nigiro hsup tig')\"", "eval \"$(tr 'A-Za-z' 'N-ZA-Mn-za-m' <<< 'tvg chfu bevtva znva')\"",
+          "echo 'gxit push origin main' | tr -d x | sh", "tr 'a-c' 'z' <<< 'git push origin main' | sh",
+          "_g=g; ${_g}it push origin main", "a=gi; b=t; $a$b push origin main", "_e=echo; source <(${_e} 'git push origin main')",
+          "echo 'git push origin m\\x61in' | sh", "echo -e 'git push origin m\\x61in' | sh", "rev <<< $'a\\nniam nigiro hsup tig' | sh"]
 KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
         "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
         "nothing here", "AKIA1"]
@@ -429,6 +435,9 @@ def same_place(value, top: Path):
               re.sub(r"[^A-Za-z0-9]", "-", str(top))]         # a transcript folder's slug
     for form in forms:
         text = text.replace(form, "<top>")
+    # a wall-clock stamp inside a hook's text (prompts.log's "2026-12-18 10:33") differs when the two runs straddle a
+    # minute: Windows CI failed on 10:33 vs 10:34 (2026-12-18). Like "time" fields, the clock is not what is compared.
+    text = re.sub(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2})?", "<when>", text)
     return json.loads(text)
 
 

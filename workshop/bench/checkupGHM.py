@@ -32,6 +32,8 @@ GM = Path(__file__).resolve().parents[2]
 G = GM / "loadout"
 sys.path.insert(0, str(G))
 import applyGHM  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  a log keeps its name (usage.txt) and is a folder of rows (usage.d/)
 KINDS = ("starts", "guards", "checks", "kits")
 CODE = [p for root in (G, GM / "workshop" / "bench", GM / "workshop" / "vaults") for p in sorted(root.rglob("*.py"))
         if "skeleton" not in p.parts
@@ -408,7 +410,9 @@ def native_prompt(py: str | None = None, hpp: str | None = None) -> list:
 
 
 def map_() -> list:
-    """workshop/maps/PIECES.md lists exactly the pieces on disk: a new piece, and the bench was not run since."""
+    """workshop/maps/PIECES.md lists exactly the pieces on disk. The page is not committed (it conflicted at every
+    merge of parallel branches): the checkup writes it first (`build_map`), so this proves the generator still finds
+    every piece and lists nothing that is gone."""
     listed = set(re.findall(r"^\| `([^`]+)` \|", read("workshop/maps/PIECES.md"), re.M))
     have = {p.relative_to(G).as_posix() for p in PIECES if (p / "install.py").is_file() or p.parts[-3] == "starts"}
     return [f"{piece} is on disk and not in PIECES.md: run python workshop/bench/benchGHM.py --map" for piece in sorted(have - listed)] + \
@@ -530,7 +534,7 @@ def tracked(root: Path) -> set | None:
     return set(out.stdout.split("\0")) - {""} if out.returncode == 0 else None
 
 
-def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list:
+def hook_paths(settings: str, root: Path = GM, known: set | None = None, more: tuple = ()) -> list:
     """Every "$CLAUDE_PROJECT_DIR/..." a hook command quotes names a file that exists. An argument inside the quotes
     ("$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py prompt") names no file: python exits 2, and exit 2 from a
     UserPromptSubmit or PreToolUse hook blocks the prompt or the tool (2026-12-05: three skill_cue hooks did this)."""
@@ -539,6 +543,7 @@ def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list
     except ValueError as err:
         return [f".claude/settings.json does not parse: {err}"]
     commands = [hook.get("command", "") for groups in hooks.values() for group in groups for hook in group.get("hooks", [])]
+    commands += list(more)       # the commands switchboard slots and startpack.txt lines run: no part of settings.json
     # On disk is not enough: a hook file this clone has and git does not (a local apply's .git/info/exclude hides it)
     # is missing in every other clone. 2026-12-12: CI's checkup found 8 such hooks after the local one passed.
     return [f"a hook runs {command!r}, but {name} is no file" if not (root / name).is_file() else
@@ -547,9 +552,14 @@ def hook_paths(settings: str, root: Path = GM, known: set | None = None) -> list
             if not (root / name).is_file() or (known is not None and name not in known)]
 
 
-def hooks() -> list:
-    path = GM / ".claude" / "settings.json"
-    return hook_paths(path.read_text(encoding="utf-8"), GM, tracked(GM)) if path.is_file() else []
+def hooks(root: Path = GM) -> list:
+    """hook_paths over every hook the checkout runs: settings.json, and the switchboard slots and startpack.txt lines
+    its two runner lines run (2026-12-18: with the hooks in slots, a slot naming a missing file passed)."""
+    path = root / ".claude" / "settings.json"
+    sys.path[:0] = [p for p in [str(GM / "loadout" / "kits")] if p not in sys.path]
+    import hookkit
+    more = tuple(row["command"] for row in hookkit.hooks_in_force(root) if row["source"] in ("switchboard.json", "startpack.txt"))
+    return hook_paths(path.read_text(encoding="utf-8") if path.is_file() else "{}", root, tracked(root), more)
 
 
 def hooks_selftest() -> bool:
@@ -654,6 +664,8 @@ UNORDERED = {
     "workshop/vaults/sessions/collect.py": "session cards are sorted by name (key=f.name), never by Path",
     "workshop/research/2026-11-25_stack-experiments/run.py": "a dated research record, never written again",
     "workshop/research/2026-12-04_lace-2-map-ab/mapcard.py": "a dated research record, never written again",
+    "workshop/research/2026-12-18_deck-graft/graft_map.py": "lists no folder: MAP.md rows follow LEDGER.jsonl, sorted "
+                                                            "by priority, load and Deck path as strings",
 }
 MADE = re.compile(r"(?:^|\()[Gg]enerated (?:by|from) `?(?:python3? (?:-[BS] )*)?([\w./-]+\.py)\b", re.M)
 
@@ -786,6 +798,12 @@ def named(text: str) -> set:
     return {(word.removeprefix("C:/GithubMaster/"), word.startswith("C:/GithubMaster/")) for word in found}
 
 
+def ignored(word: str) -> bool:
+    """A page .gitignore keeps out of git: generated here when asked (STACKS.md by the bench), so naming it is right."""
+    return subprocess.run(["git", "-C", str(GM), "check-ignore", "-q", "--no-index", word], capture_output=True,
+                          stdin=subprocess.DEVNULL, timeout=120).returncode == 0
+
+
 def paths() -> list:
     """A page or docstring names a file or folder of GithubMaster that is not there: a rename or a move nobody followed."""
     out = []
@@ -804,7 +822,8 @@ def paths() -> list:
             if word.startswith(".git/"):                  # in a worktree .git is a file: .git/hooks/ is in the common git folder
                 if (common / word.removeprefix(".git/")).exists():
                     continue
-            if not any((base / word).exists() for base in (GM, G, GM / "workshop", (GM / page).parent)):
+            if not any((base / word).exists() or rowsGHM.exists(base / word) for base in (GM, G, GM / "workshop", (GM / page).parent)) \
+                    and not ignored(word):
                 out.append(f"{page} names {word}, which is not there")
     return out
 
@@ -1029,7 +1048,7 @@ def idle_pieces() -> list:
     Named at every checkup so a new idle piece is wired into a stack or retired while its maker still remembers it."""
     usage = GM / "workshop/bench/usage.txt"
     return load(GM / "workshop/bench/retireGHM.py").retire_idle(
-        GM, usage.read_text(encoding="utf-8", errors="ignore") if usage.is_file() else "")
+        GM, rowsGHM.text(usage, "ignore"))
 
 
 def small_verdicts(root: Path | None = None) -> list:
@@ -1125,9 +1144,20 @@ def collect(child: tuple) -> dict:
         return {c.__name__: [f"{c.__name__.strip('_'):11} COULD NOT RUN: its process died"] for c in group}
 
 
+def build_map(always: bool = False) -> None:
+    """Write PIECES.md and pieces.canvas from the pieces on disk (under a second) when they are missing or list other
+    pieces than the disk holds: they are generated and not committed, so a fresh clone has none until this or
+    `benchGHM.py --map` runs. Run before any check reads them (the doctor calls faults() at session start)."""
+    if not always and not map_():
+        return
+    subprocess.run([sys.executable, "-B", str(GM / "workshop/bench/benchGHM.py"), "--map"], cwd=GM, capture_output=True,
+                   timeout=300)
+
+
 def faults(parallel: bool = True) -> list[str]:
     """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
     answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
+    build_map()
     ask()
     if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
         return [line for check in CHECKS for line in run(check)]
@@ -1160,8 +1190,10 @@ def faults(parallel: bool = True) -> list[str]:
         found.update(collect(child))
     return [line for check in CHECKS for line in found[check.__name__]]
 
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    build_map(always=True)
     found = faults(parallel="--serial" not in sys.argv)
     small = small_verdicts()
     idle = idle_pieces()

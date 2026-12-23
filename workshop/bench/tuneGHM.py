@@ -16,6 +16,8 @@ import os
 import sys
 from collections import defaultdict
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 USAGE = HERE / "usage.txt"
@@ -29,12 +31,12 @@ MARGIN_COST = 0.15                  # on equal right share, by this share of cos
 def read_rows(path: Path) -> list[dict]:
     rows = []
     try:
-        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in rowsGHM.lines(path, "replace"):
             try:
                 r = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(r, dict):
+            if isinstance(r, dict) and r.get("stop") != "api_error":   # a run the API killed is no verdict (armsGHM.load)
                 rows.append(r)
     except OSError:
         pass
@@ -179,6 +181,10 @@ def selftest() -> bool:
         assert seen == [(True, True)] and [p.name for p in Path(d).iterdir()] == ["deep.json"], seen
     assert "--arm deep@GHM_SEAL_AT=150000" in "\n".join(plan(PRESETS))
     assert tune([], Path("/nonexistent-dir"), True) and read_rows(Path("/nonexistent-file")) == []
+    with tempfile.TemporaryDirectory() as d:                                 # an api_error row is no verdict
+        log = Path(d) / "usage.txt"
+        log.write_text(json.dumps({"arm": "a", "verdict": "RIGHT"}) + "\n" + json.dumps({"arm": "a", "verdict": "WRONG", "stop": "api_error"}) + "\n", encoding="utf-8")
+        assert [r["verdict"] for r in read_rows(log)] == ["RIGHT"]
     print("tuneGHM selftest OK")
     return True
 

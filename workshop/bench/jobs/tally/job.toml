@@ -19,3 +19,7 @@ flags = ["--setting-sources", ""]
 settings = {disableAllHooks = true}
 [arms.leanp]
 leanp = "edit"
+
+[arms.leanpfresh]
+leanp = "edit"
+fresh = 4          # a new leanp session every 4 messages (burst-control idea 2, 2026-12-18)

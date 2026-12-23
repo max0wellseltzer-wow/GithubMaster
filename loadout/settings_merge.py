@@ -117,7 +117,8 @@ def save(target: Path, settings: dict) -> None:
     slots = None
     if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
         slots = json.loads(board.read_text(encoding="utf-8-sig"))
-        settings = switchboard().absorb(settings, slots)
+        board_code = switchboard()                            # a start hook cache.startpack lists is not slotted twice
+        settings = board_code.absorb(settings, slots, board_code.packed(target.parent.parent))
     text = jsontext(target, settings)
     if on_disk(text) > MAX_TEXT:                         # counted as the reader counts: bytes of the file
         raise SystemExit(f"REFUSED: {target} would hold more than {MAX_TEXT:,} bytes, which is more than is read back. "
@@ -188,6 +189,11 @@ def forms(rules: list) -> list:
         spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
         out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
     return out
+
+
+def protect(paths: list) -> list:
+    """One path or glob per entry -> its Edit and Write deny rules (the pair every protected file needs)."""
+    return [f"{tool}({path})" for path in paths for tool in ("Edit", "Write")]
 
 
 def merge(repo: Path, hooks: dict | None = None, deny: list | None = None, ask: list | None = None) -> dict:
@@ -325,7 +331,24 @@ def start_hook(repo: Path, program: Path) -> str:
                 hook["command"], stale = command, stale + 1
     if stale:
         save(target, settings)
-    merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]})
+    # The same hook at another path in a switchboard slot or a startpack.txt line is rewritten there too: left
+    # alone, the merge below added the new path beside it and the tool ran twice at every start (2026-12-18).
+    board_code = switchboard()
+    board = board_code.json_in(repo, board_code.MANIFEST)
+    slots = [slot for slot in (board or {}).get("slots", []) if slot.get("event") == "SessionStart"
+             and str(slot.get("command", "")).endswith(tail) and slot["command"] != command]
+    for slot in slots:
+        slot["command"] = command
+    if slots:
+        board_code.write_whole(repo / board_code.MANIFEST, board)
+    listed = repo / ".claude" / "startpack.txt"
+    lines = listed.read_text(encoding="utf-8").split("\n") if listed.is_file() else []
+    fresh = [line[:len(line) - len(line.lstrip())] + re.sub(r'python -B ".*$', lambda found: command, line.lstrip())
+             if line.rstrip().endswith(tail) and not line.lstrip().startswith("#") and command not in line else line for line in lines]
+    if fresh != lines:
+        listed.write_text("\n".join(fresh), encoding="utf-8")
+    if not any(command in line and not line.lstrip().startswith("#") for line in fresh):    # the start list runs it already
+        merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": command}]}]})
     return command
 
 
@@ -370,7 +393,21 @@ def rewire(repo: Path, line: str, hooks: dict) -> int:
             settings["hooks"][event] = keep
     if gone:
         save(target, settings)
-    return gone
+    # A switchboard slot is a hook too: the older install on another matcher is taken out of the manifest the same
+    # way, or the slot and the new matcher's hook both run the script (2026-12-18).
+    board_code = switchboard()
+    board = board_code.json_in(repo_folder(repo), board_code.MANIFEST)
+    as_group = lambda slot: {"matcher": slot.get("matcher", ""), "hooks": [{"command": str(slot.get("command", ""))}]}  # noqa: E731
+    old = [slot for slot in (board or {}).get("slots", []) if slot.get("event") in hooks
+           and not runs_where_it_lives(as_group(slot)) and script(as_group(slot))[1] == mine
+           and (slot.get("matcher") or "") != (hooks[slot["event"]] or "")]
+    if old:
+        board["slots"] = [slot for slot in board["slots"] if slot not in old]
+        board_code.write_whole(repo_folder(repo) / board_code.MANIFEST, board)
+        settings = board_code.json_in(repo_folder(repo), board_code.SETTINGS)
+        board_code.wire(settings, board)
+        board_code.write_whole(repo_folder(repo) / board_code.SETTINGS, settings)
+    return gone + len(old)
 
 
 def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Path:
@@ -1659,6 +1696,33 @@ def selftest() -> int:
             problems.append("git_bash on Windows with no git fell back to the WSL bash")
         if git_bash("linux", {"bash": "/bin/bash"}.get) != "/bin/bash":
             problems.append("git_bash off Windows did not take the bash PATH names")
+    # a workspace whose hooks run through a switchboard: start_hook and rewire reach the slots, not settings.json alone
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        def boarded(name: str, slot: dict) -> Path:
+            made = Path(tmp) / name
+            (made / ".claude" / "hooks").mkdir(parents=True)
+            run = lambda event: {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run {event}'}]}  # noqa: E731
+            (made / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+                "SessionStart": [run("SessionStart")], "PreToolUse": [{"matcher": "Bash|Edit|Write", **run("PreToolUse")}]}}), encoding="utf-8")
+            (made / ".claude" / "switchboard.json").write_text(json.dumps({"version": 1, "slots": [
+                {"mode": "on", "cap": 0, "timeout": 60, **slot}]}), encoding="utf-8")
+            return made
+        slots_of = lambda made: json.loads((made / ".claude" / "switchboard.json").read_text(encoding="utf-8"))["slots"]  # noqa: E731
+        one = boarded("one", {"id": "SessionStart:doctor", "event": "SessionStart", "matcher": "",
+                              "command": 'python -B "/old/place/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"'})
+        (one / "tools").mkdir()
+        (one / "tools" / "doctorGHM.py").write_text("", encoding="utf-8")
+        start_hook(one, one / "tools" / "doctorGHM.py")
+        if [s["command"] for s in slots_of(one)] != ['python -B "$CLAUDE_PROJECT_DIR/tools/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"']:
+            problems.append(f"start_hook left a slot's stale path, or added a second slot: {[s['command'] for s in slots_of(one)]}")
+        line = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x_guard.py"'
+        two = boarded("two", {"id": "PreToolUse:x_guard", "event": "PreToolUse", "matcher": "Edit", "command": line})
+        (two / ".claude" / "hooks" / "x_guard.py").write_text("", encoding="utf-8")
+        if rewire(two, line, {"PreToolUse": "Edit|Bash"}) != 1 or slots_of(two):
+            problems.append(f"rewire left a slot on the old matcher: {slots_of(two)}")
+        if rewire(boarded("three", {"id": "PreToolUse:x_guard", "event": "PreToolUse", "matcher": "Edit|Bash", "command": line}),
+                  line, {"PreToolUse": "Edit|Bash"}) != 0:
+            problems.append("rewire took out a slot already on the matcher asked for")
     print("SETTINGS MERGE " + ("FAILED" if problems else "OK"))
     return 1 if problems else 0
 
