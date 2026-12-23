@@ -115,9 +115,10 @@ def secret_files(tree: Path, paths: list[str], index: Path) -> set[str]:
     found: set[str] = set()
     for start in range(0, len(paths), 500):
         part = paths[start:start + 500]
-        code, text = git(tree, "grep", "--cached", "--text", "-l", "-E", "-e", pattern, "--", *part, index=index)
+        code, text = git(tree, "--literal-pathspecs", "grep", "--cached", "--text", "-l", "-z", "-E", "-e", pattern, "--",
+                         *part, index=index)
         if code == 0:
-            found.update(line for line in text.splitlines() if line)
+            found.update(name for name in text.split("\0") if name)
         elif code != 1:
             found.update(p for p in part if secret_file(tree / p))
     return found
