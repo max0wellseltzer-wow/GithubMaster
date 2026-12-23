@@ -46,6 +46,9 @@ SKILL_DIR is the folder this ROOM.md was read from (rooms/canon/ inside the ghm 
    same `## ` sections `canon.py new` makes (Taste, Principles, Work, Look, Sound, Words, People, World, Shots,
    Branches, Rejected, Refs, Superseded; leave out empty ones), branch lines as `- piece/branch#n: date | from: parent | change | why: ... | chosen/alive/dropped`, every value
    exactly as the user gave it. Do the step 5 checks by eye.
+9. Only what the user gave or accepted is canon. Your own proposal (a hook, a draft, a direction) stays out of
+   CANON.md until they accept it; then it gets a branch line. `from:` names a parent only if one was stated;
+   otherwise `from: -`. Never add a version, value or section they did not give.
 
 ## What to capture (exact values; "warm" is not canon, `#E8A33D, key light from the left` is)
 | Section | Holds |

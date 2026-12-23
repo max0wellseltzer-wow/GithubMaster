@@ -1,5 +1,8 @@
 # ghm rooms: open rooms/<name>/ROOM.md (routes.md has the long "use when" text, read only on a tie)
 
+"ghm rooms": list below. canon also for tree/why/branch/back to/check/CANON.md; flow for "ghm flow ...";
+"ghm stack a + b": up to 3 rooms, kept as MODULES. In a room, SKILL_DIR and scripts/ mean its folder.
+
 Keep the chat small and remembered
 - handoff-packet: a hand-made or fuller `ghm continue` packet
 - workspace: one Project per long goal, with STATE.md across chats
@@ -12,6 +15,7 @@ Keep the chat small and remembered
 - token-count-estimate: how many tokens a paste, file or chat costs
 - paste-trim: shrink logs, traces, big JSON before reading them
 - big-file-reading: read a long upload by outline and line ranges
+- code-map: map an uploaded repo, zip or notes folder (40+ files or 300 KB+) and answer from the map
 - notes-pack: answer from a big notes file with ~1,500 tokens of it
 - one-message-asks: all questions and parts in one round
 - batch-changes: list every change, then give them all at once

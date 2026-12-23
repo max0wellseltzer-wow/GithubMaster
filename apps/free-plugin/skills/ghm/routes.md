@@ -1,6 +1,6 @@
 # ghm routes: full 'use when' text per room or skill
 
-Read only when two rooms in index.md both fit. Open the best match: rooms/<name>/ROOM.md, or the code-map skill.
+Read only when two rooms in index.md both fit. Open the best match: rooms/<name>/ROOM.md.
 
 - **artifact-build**: Builds claude.ai artifacts (single-file HTML or React apps, calculators, trackers, games, dashboards, quizzes) that work first time: feature list, no storage on free, ids and handlers checked by script, money in cents, edits instead of rewrites. Use for 'make me an app', 'build a page', 'artifact'.
 - **avoid-ai-writing**: Audits and rewrites prose so it stops reading as machine-generated. Use when the user says 'remove AI-isms', 'make this sound less like AI', 'clean up this draft', 'does this sound like ChatGPT' or pastes a README, changelog, email, bio, post or essay to humanize.
