@@ -495,6 +495,23 @@ def carried_selftest() -> bool:
         return bare and carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
 
 
+def folded_selftest() -> bool:
+    """carried() excuses graph_fresh.py's start hook only where graph_map.py's is installed (full and max recorded
+    `drops at graphify.base+map` without it, 2026-12-18), and excuses no other lost start hook there."""
+    def group(script: str) -> dict:
+        return {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}
+
+    def lost(script: str, left: list[str]) -> set:
+        with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+            repo = Path(tmp)
+            (repo / ".claude").mkdir()
+            (repo / ".claude" / "settings.json").write_text(
+                json.dumps({"hooks": {"SessionStart": [group(s) for s in left]}}), encoding="utf-8")
+            return carried(repo, {"hook:SessionStart:" + json.dumps(group(script), sort_keys=True)})
+    return (not lost("graph_fresh.py", ["graph_map.py"]) and bool(lost("graph_fresh.py", ["other.py"]))
+            and bool(lost("graph_fresh.py", [])) and bool(lost("other.py", ["graph_map.py"])))
+
+
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
     """Install the pieces in order in one temp folder. Returns (verdict, the piece it stopped at, probe result).
     `prepared` is a folder where order[0] is already installed: it is copied instead of installed again."""
@@ -975,7 +992,8 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
               ("bench --selftests --changed reaches the right selftests", touched_selftest),
-              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest)]
+              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest),
+              ("bench: a start hook folded into another is no drop", folded_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)

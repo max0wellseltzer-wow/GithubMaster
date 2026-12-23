@@ -17,6 +17,12 @@
                                                         one call, no tools: the named files are packed into the
                                                         prompt, Claude answers with whole files, leanp writes them
                                                         and runs the check; on a failure at most two repair calls
+    python .claude/bin/leanp.py --oneshot --check "python -m pytest -q" "task"
+                                                        no file named: the repo's tracked text files are packed (to
+                                                        60 KB, shallowest first); a check that already fails is shown
+    python .claude/bin/leanp.py --edit --check "python -m pytest -q" "task"
+                                                        a check that fails now, in a repo under 60 KB: that one call
+                                                        is tried first, the tool session only if the check stays red
     python .claude/bin/leanp.py --selftest
     LEANP_LOG=<file> appends one JSON line per run (its $ and turns): the lead's own bill does not include it.
 
@@ -176,10 +182,56 @@ def packed(repo: Path, files) -> str:
     return "\n\n".join(f"=== {f} ===\n{(repo / f).read_text(encoding='utf-8')}" for f in files if (repo / f).is_file())
 
 
-def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None) -> int:
+WIDE = 60000        # --oneshot with no file named sends the repo's tracked text files, up to this many bytes
+
+
+def tracked(repo: Path, cap: int = WIDE) -> list:
+    """The repo's tracked text files, shallowest first, that fit in cap bytes together: a small project whole.
+    Bench 2026-12-04 (workshop/research/2026-12-04_lace-4-driver-limits): a one-call fix that is sent only the
+    files the tests import was right 1 of 12; sent everything, 11 of 12. This form on those 4 bug-fix fixtures
+    (2026-12-18, haiku, 3 runs each, bench/rows-oneshot-wide.jsonl in 2026-12-18_burst-control): 12 of 12 right, each
+    fix in the reference's files, mean $0.0012 and 6 s against `--edit --check` at $0.0018 and 10 s (-31%); dearer
+    only where a repair call was needed (two bugs, one hidden behind the other: $0.0021 v $0.0018)."""
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out, size = [], 0
+    for f in sorted(filter(None, done.stdout.split("\0")), key=lambda f: (f.count("/"), f)):
+        try:
+            n = len((repo / f).read_text(encoding="utf-8").encode("utf-8"))
+        except (UnicodeDecodeError, OSError):
+            continue
+        if size + n <= cap:
+            out, size = out + [f], size + n
+    return out
+
+
+# After a failing check's output. `pytest -x` (and any check that stops early) shows one failure of several: without
+# this line the two-bug fixture took a repair call 6 runs of 6 ($0.0024); with it, 1 run of 6 ($0.0018), 2026-12-18.
+# On the other three fixtures it costs about $0.0001 a run (bench/rows-auto-final.jsonl in 2026-12-18_burst-control).
+HINT = "That output may stop at the first failure: fix every cause you can find in the files, not only that one."
+
+
+def small(repo: Path, cap: int = WIDE) -> bool:
+    """A git repo the one call is shown whole: every tracked file is text and all fit in cap bytes together. One
+    file it cannot read (a .gz, an image, a database) and the cause may be in there: bench/missfix.py, 2026-12-18,
+    a rate inside fees.json.gz: the blind try cost $0.0049 against the session's $0.0021 and twice 'passed' by
+    writing the schedule into the code."""
+    if not repo.is_dir():
+        return False
+    done = subprocess.run(["git", "ls-files", "-z"], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    names = [f for f in done.stdout.split("\0") if f and (repo / f).is_file()]
+    return done.returncode == 0 and bool(names) and tracked(repo, cap) == sorted(names, key=lambda f: (f.count("/"), f))
+
+
+def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str | None = None, tries: int = 3) -> int:
     usd, wrote, calls = 0.0, [], 0
+    if not files:
+        files, task = tracked(repo), task + " Reply with only the files you change, each whole and otherwise as it is."
     prompt = f"{task}\n\n{packed(repo, files)}"
-    for attempt in range(3):
+    if check:                                  # a check that fails before the first call is what the task is about
+        r = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode:
+            prompt = f"{task}\n\nNow `{check}` fails:\n{(r.stdout + r.stderr)[-2000:]}\n{HINT}\n{packed(repo, files)}"
+    for attempt in range(tries):
         c, env = oneshot_command(prompt, model)
         p = subprocess.run(c, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            stdin=subprocess.DEVNULL, env=env)
@@ -196,7 +248,7 @@ def oneshot(task: str, repo: Path, files: list, model: str = "haiku", check: str
         if not check:
             break
         r = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode == 0 or attempt == 2:
+        if r.returncode == 0 or attempt == tries - 1:
             break
         prompt = (f"The check `{check}` failed:\n{(r.stdout + r.stderr)[-2000:]}\n\nFix it. The task was: {task}\n\n"
                   f"{packed(repo, sorted(set(files) | set(wrote)))}")
@@ -315,7 +367,16 @@ def typed() -> str | None:
 
 def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: bool = False,
         check: str | None = None, stack: str = "e", more: tuple = ()) -> int:
-    """more: the caller's own claude flags, last (lean_p.py passes them through)."""
+    """more: the caller's own claude flags, last (lean_p.py passes them through).
+    FIRST: an --edit task whose check fails now, in a repo small enough to send whole, is tried as one tool-less
+    call first (oneshot); the session below starts only if the check still fails, and finds that try's files.
+    LEANP_ONESHOT=0 switches it off. Measured 2026-12-18 on the 4 lace-4 fixtures (haiku, 3 runs each, arm `auto`
+    of drive.py): 12 of 12 right, $0.0013 and 6.3 s against $0.0018 and 9.9 s with it off (-28%); the session was
+    never needed there; with HINT and small()'s seen-whole rule, $0.0012 (rows-auto-final.jsonl). A try that
+    misses is dear: see small()."""
+    if tools == "edit" and check and not more and os.environ.get("LEANP_ONESHOT") != "0" and small(repo):
+        if subprocess.run(check, shell=True, cwd=repo, capture_output=True).returncode and oneshot(task, repo, [], model, check) == 0:
+            return 0
     d = once(task, repo, model, tools, tuple(more), stack=stack)
     if d is None:
         return 1
@@ -378,6 +439,31 @@ def selftest() -> int:
         assert oc[oc.index("--tools") + 1] == "" and env["DISABLE_PROMPT_CACHING"] == "1" and "--max-turns" in oc
         (repo / "s.md").write_text("spec")
         assert packed(repo, ["s.md", "none.md"]) == "=== s.md ===\nspec"
+        (repo / "sub").mkdir()
+        (repo / "sub" / "big.txt").write_text("x" * 50)
+        (repo / "bin.dat").write_bytes(b"\xff\xfe\x00")
+        (repo / "loose.md").write_text("untracked")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "s.md", "sub", "bin.dat"], cwd=repo, check=True)
+        assert tracked(repo) == ["s.md", "sub/big.txt"] and tracked(repo, 10) == ["s.md"]   # text, tracked, inside the cap
+        assert not small(repo)                     # bin.dat is tracked and the call cannot be shown it
+        subprocess.run(["git", "rm", "-q", "--cached", "bin.dat"], cwd=repo, check=True)
+        assert small(repo) and not small(repo, 20) and not small(repo / "sub" / "none")
+        seen, real = [], (globals()["oneshot"], globals()["once"])
+        try:                                       # FIRST: oneshot before a session, and only when the check fails now
+            globals()["once"] = lambda *a, **k: seen.append("session") or {"total_cost_usd": 0}
+            for fixed, flag, want in ((0, None, ["oneshot"]), (1, None, ["oneshot", "session"]), (0, "0", ["session"])):
+                globals()["oneshot"] = lambda *a, fixed=fixed: seen.append("oneshot") or fixed
+                os.environ.pop("LEANP_ONESHOT", None) if flag is None else os.environ.update(LEANP_ONESHOT=flag)
+                seen.clear()
+                run("t", repo, tools="edit", check=f'"{sys.executable}" -c "raise SystemExit(1)"')
+                assert seen == want, (seen, want)
+            os.environ.pop("LEANP_ONESHOT", None)
+            seen.clear()
+            run("t", repo, tools="edit", check=f'"{sys.executable}" -c "pass"')
+            assert seen == ["session"]             # a check that passes now is not a fix: the session does the task
+        finally:
+            globals()["oneshot"], globals()["once"] = real
     print("selftest ok")
     return 0
 
