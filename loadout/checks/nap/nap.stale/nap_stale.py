@@ -48,7 +48,7 @@ def last_commit_times(top: Path, paths: list) -> dict:
     was 239 processes and 2.3 s in GithubMaster's SessionEnd (2026-12-23)."""
     if not paths:
         return {}
-    text = git_text(top, "log", "--no-renames", "--format=%x01%ct", "--name-only", "-z", "--", *paths)
+    text = git_text(top, "log", "--no-renames", "--cc", "--format=%x01%ct", "--name-only", "-z", "--", *paths)
     want, times, when = set(paths), {}, 0
     for part in text.split("\0"):
         for line in part.split("\n"):
@@ -98,6 +98,21 @@ def selftest() -> int:
     bad += ["idle days were not counted"] * (not got or got[0][0] < 9000)
     bad += ["a card outside the folder was listed"] * any("notes" in p for _, p in got)
     bad += ["silent case printed a card"] * (stale(top, 10**8, now=now) != [])
+    # a merge that changes a card against both parents counts, as `git log -1 -- path` counts it (--cc)
+    git = lambda *a, env=None: subprocess.run(["git", "-C", str(top), *a], check=True, capture_output=True, env=env)
+    base = subprocess.run(["git", "-C", str(top), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True).stdout.strip()
+    git("checkout", "-q", "-b", "side")
+    (top / "cards" / "old.md").write_text("side\n", encoding="utf-8")
+    git("commit", "-q", "-am", "side", env=env_old)
+    git("checkout", "-q", base)
+    (top / "cards" / "old.md").write_text("main\n", encoding="utf-8")
+    git("commit", "-q", "-am", "main", env=env_old)
+    subprocess.run(["git", "-C", str(top), "merge", "-q", "side"], capture_output=True, env=env_old)
+    (top / "cards" / "old.md").write_text("both\n", encoding="utf-8")
+    git("commit", "-q", "-am", "merged")
+    paths = card_paths(top, "cards")
+    walk = last_commit_times(top, paths)
+    bad += [f"one walk {walk} is not each card's own `git log -1`"] * any(walk.get(p, 0) != last_commit_time(top, p) for p in paths)
     for item in bad:
         print("  " + item)
     print("NAP.STALE FAILED" if bad else "NAP.STALE OK")
