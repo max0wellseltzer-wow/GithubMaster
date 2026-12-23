@@ -132,7 +132,8 @@ def series_runs(usage: Path, sheet: str, arms: list[str], since: str, model: str
             r = json.loads(line)
         except ValueError:
             continue
-        if not isinstance(r, dict) or r.get("arm") not in arms or str(r.get("t", "")) <= since \
+        # api_error: a run the API killed is no verdict (armsGHM.load)
+        if not isinstance(r, dict) or r.get("stop") == "api_error" or r.get("arm") not in arms or str(r.get("t", "")) <= since \
                 or str(r.get("sheet", "")).split(" ")[0] != name or (model and r.get("model") != model):
             continue
         if prev is None or r["arm"] != prev["arm"] or ("phase" in r and r["phase"] <= prev.get("phase", 0)):
@@ -252,6 +253,8 @@ def selftest() -> bool:
         usage.write_text("\n".join([row("a", 1, True, 1, "fill-1"), row("a", 2, True), row("a", 3, False),   # run 1
                                     row("a", 1, True, 0, "fill-1"), row("a", 2, True),                     # run 2: no compaction
                                     row("c", 1, True), row("c", 2, True)]) + "\n", encoding="utf-8")
+        with usage.open("a", encoding="utf-8") as f:       # an api_error row is no run
+            f.write(json.dumps({"t": "2026-06-02T00:00", "arm": "c", "sheet": "x.toml abc", "phase": 1, "stop": "api_error"}) + "\n")
         lines, table = grade(usage, "x.toml", ["a", "c"], "2026-05-01", need=1, min_compactions=1, ceilings=("c",))
         graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[1] == "    missed: late-x x1" \
             and lines[-1] == "VERDICT: c leads"
