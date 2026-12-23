@@ -265,7 +265,8 @@ def selftest() -> int:
         g = Path(tmp, "g")
         g.mkdir()
         for args in (["init", "-q", "--template="], ["config", "user.email", "t@t"], ["config", "user.name", "t"],
-                     ["config", "commit.gpgsign", "false"], ["config", "core.hooksPath", os.devnull]):
+                     ["config", "commit.gpgsign", "false"], ["config", "core.hooksPath", os.devnull],
+                     ["config", "core.autocrlf", "false"], ["config", "core.eol", "lf"]):   # CI's git may turn \n into \r\n
             git(g, *args)
         (g / "CLAUDE.md").write_text("one\n")
         git(g, "add", "CLAUDE.md"); git(g, "commit", "-qm", "1")
@@ -276,7 +277,8 @@ def selftest() -> int:
         Path(tmp, "revs").mkdir()
         old, _ = where(f"{g.as_posix()}@HEAD~1", Path(tmp, "revs"))
         rows = {r["kind"]: r for r in diff(read(old), read(g))}
-        assert rows["skills"]["only_b"] == ["tdd"] and rows["start text"]["b"] == 8, rows
+        grew = rows["start text"]["b"] == (g / "CLAUDE.md").stat().st_size > rows["start text"]["a"] > 0
+        assert rows["skills"]["only_b"] == ["tdd"] and grew, rows
     print("compareGHM selftest OK")
     return 0
 
