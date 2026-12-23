@@ -54,17 +54,17 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"forge-max": ("bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
-            "bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
+REPLACES = {"bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
             "bone-layers": ("soup-champion", "frugal", "sure-quality"),
             "soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
             "frugal": ("sure-quality",)}
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
 # too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
-# Max, 2026-12-18: "what else can we automatically apply to sessions ... apply literally everything like that":
-# forge-max is bone-ledger plus every priced piece it lacked, and flow.mod. Not benched; bone-ledger is the proven one.
-DEFAULT = "forge-max"
+# Max, 2026-12-18: the default is chosen by measured quality, memory recall and savings. forge-max (bone-ledger plus
+# every priced piece it lacked, and flow.mod) was benched 2026-12-19: PROVEN 6 runs 0.414x bare, +11.9 RIGHT points;
+# bone-ledger PROVEN 10 runs 0.524x, +28.6 points. 17 points of quality for 21% of cost: bone-ledger stays the default.
+DEFAULT = "bone-ledger"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
