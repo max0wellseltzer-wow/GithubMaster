@@ -364,18 +364,25 @@ def immune_report(scores: dict, show: int = 3) -> list:
     return lines
 
 
+def stack_workspace(tmp: Path, stack: str, extra: list = ()) -> tuple:
+    """(ws, home, why): a throwaway git workspace under tmp with the stack applied; why is '' or the refusal.
+    Shared with proteusGHM, which fires the same hooks."""
+    ws, home = tmp / "ws", tmp / "home"
+    ws.mkdir(), home.mkdir()
+    subprocess.run(["git", "init", "-q", str(ws)], check=True)
+    (ws / "README.md").write_text("# t\n", encoding="utf-8")
+    got = subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "applyGHM.py"), str(ws), stack, *extra], capture_output=True, text=True,
+                         env={**os.environ, "HOME": str(home), "USERPROFILE": str(home)})
+    return ws, home, f"could not apply stack {stack}: {(got.stdout + got.stderr)[-200:]}" if got.returncode else ""
+
+
 def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 20, seed: int = 1, mode: str = "",
               arg: str = "", limit: int = 200, log: bool = False) -> list:
     tmp = Path(tempfile.mkdtemp(prefix="vaccine-"))
     try:
-        ws, home = tmp / "ws", tmp / "home"
-        ws.mkdir(), home.mkdir()
-        subprocess.run(["git", "init", "-q", str(ws)], check=True)
-        (ws / "README.md").write_text("# t\n", encoding="utf-8")
-        got = subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "applyGHM.py"), str(ws), stack, *extra], capture_output=True, text=True,
-                             env={**os.environ, "HOME": str(home), "USERPROFILE": str(home)})
-        if got.returncode:
-            return [f"REFUSED: could not apply stack {stack}: {(got.stdout + got.stderr)[-200:]}"]
+        ws, home, why = stack_workspace(tmp, stack, extra)
+        if why:
+            return [f"REFUSED: {why}"]
         mod = physio()
         hooks = mod.hooks_of(ws)
         if mode == "replay":
