@@ -157,6 +157,22 @@ PLANT = {
 # run with it (2026-11-28) left 247 /tmp/bench-* projects in the real ~/.claude.json, and two runs at once raced on
 # its temp file. They are installed with HOME set to a folder beside the throwaway repo.
 OWN_HOME = {"kits/find/graphify/graphify.cloud"}
+# A piece that only hands a repo to a program GithubMaster does not ship (budget.deck: `deck install <repo>`). Where
+# that program is not on PATH (CI, a cloud container) the bench puts a stand-in there that does nothing and exits
+# 0: what is proven is the piece beside the others (nothing dropped or overwritten), never the program. Without
+# it `stack deck` read `needs-deck` on every machine but Max's and held master's checkup red (2026-12-18).
+OUTSIDE = {"kits/limit/budget/budget.deck": "deck"}
+
+
+def outside_stand_in(program: str, folder: Path) -> Path:
+    """A do-nothing `program` in `folder` (a shell script, and a .cmd for Windows); returns the folder for PATH."""
+    folder.mkdir(parents=True, exist_ok=True)
+    script = folder / program
+    script.write_text("#!/bin/sh\necho stand-in " + program + "\n", encoding="utf-8", newline="\n")
+    script.chmod(0o755)
+    (folder / (program + ".cmd")).write_text("@echo stand-in " + program + "\r\n", encoding="utf-8", newline="")
+    return folder
+
 REASONS = [
     (r"already has a layout guard", "duplicate-guard"),
     (r"needs (\S+) installed first", r"needs-\1"),
@@ -390,6 +406,9 @@ def install(piece: str, repo: Path, given: dict | None = None) -> str:
     if piece in OWN_HOME:      # it writes the user's own files: give it a home of its own beside the repo
         (repo.parent / "home").mkdir(exist_ok=True)
         env = dict(os.environ, HOME=str(repo.parent / "home"), USERPROFILE=str(repo.parent / "home"))
+    if piece in OUTSIDE and not shutil.which(OUTSIDE[piece]):
+        env = dict(env or os.environ)
+        env["PATH"] = str(outside_stand_in(OUTSIDE[piece], repo.parent / "outside")) + os.pathsep + env.get("PATH", "")
     done = subprocess.run([sys.executable, "-B", *args], capture_output=True, text=True, encoding="utf-8",
                           errors="replace", env=env)
     if done.returncode == 0:
@@ -458,6 +477,39 @@ def carried(repo: Path, lost: set) -> set:
         return (kept and all(json.dumps(c) in kept for c in commands)) or all(
             any(old in c and new in now for old, new in FOLDED_INTO.items()) for c in commands)
     return {e for e in lost if not (e.startswith("hook:SessionStart:") and moved(e))}
+
+
+def carried_selftest() -> bool:
+    """graph_fresh's start hook is carried once graph_map is a wired start hook (FOLDED_INTO); any other lost hook,
+    and graph_fresh's own with no graph_map, stay lost."""
+    def entry(command: str) -> str:
+        return "hook:SessionStart:" + json.dumps({"hooks": [{"command": command, "type": "command"}]}, sort_keys=True)
+    fresh, other = entry('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'), entry("python other.py")
+    with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+        repo = Path(tmp)
+        (repo / ".claude" / "hooks").mkdir(parents=True)
+        bare = carried(repo, {fresh, other}) == {fresh, other}
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionStart": [{"hooks": [{"command": "graph_map.py"}]}]}}', encoding="utf-8")
+        for name in ("graph_map.py", "graph_fresh.py"):
+            (repo / ".claude" / "hooks" / name).write_text("", encoding="utf-8")
+        return bare and carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
+
+
+def folded_selftest() -> bool:
+    """carried() excuses graph_fresh.py's start hook only where graph_map.py's is installed (full and max recorded
+    `drops at graphify.base+map` without it, 2026-12-18), and excuses no other lost start hook there."""
+    def group(script: str) -> dict:
+        return {"hooks": [{"type": "command", "command": f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{script}"'}]}
+
+    def lost(script: str, left: list[str]) -> set:
+        with tempfile.TemporaryDirectory(prefix="bench-") as tmp:
+            repo = Path(tmp)
+            (repo / ".claude").mkdir()
+            (repo / ".claude" / "settings.json").write_text(
+                json.dumps({"hooks": {"SessionStart": [group(s) for s in left]}}), encoding="utf-8")
+            return carried(repo, {"hook:SessionStart:" + json.dumps(group(script), sort_keys=True)})
+    return (not lost("graph_fresh.py", ["graph_map.py"]) and bool(lost("graph_fresh.py", ["other.py"]))
+            and bool(lost("graph_fresh.py", [])) and bool(lost("other.py", ["graph_map.py"])))
 
 
 def stack(order: list[str], prepared: Path | None = None, probe=None, given: dict | None = None):
@@ -906,8 +958,11 @@ def selftests_in() -> list[tuple[str, bool]]:
                for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
                                    ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
+                                   ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
+                                   ("wire_stub", "bench wire stub (wire_stub)"),
                                    ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
-                                   ("speedGHM", "bench speed (speedGHM)"), ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
+                                   ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
+                                   ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
                                    ("constitution_selftest", "checkup constitution"))),
@@ -928,6 +983,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --keys", keys_selftest), ("bench --refs", refs_selftest), ("bench --armer", armer_selftest),
               ("bench --paired", paired_selftest), ("bench exam_told", exam_told_selftest), ("bench sprt", sprt_selftest),
               ("rent: a crashed API call is no run", rent_crash_selftest), ("bench --startgate", startgate_selftest),
+              ("bench stack: a start hook another hook now runs is not dropped", carried_selftest),
               ("bench: a claude child dies with the bench" + ("" if CHILD else " (not checked: Linux only)"), child_selftest),
               ("bench --exam: the gate runs first", preflight_selftest),
               ("bench --exam: every arm installs before any session", arms_install_selftest),
@@ -938,7 +994,8 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
               ("bench --selftests --changed reaches the right selftests", touched_selftest),
-              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest)]
+              ("bench --stacks: a folded start hook is carried, a row a missing program could not prove is kept", held_selftest),
+              ("bench: a start hook folded into another is no drop", folded_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
@@ -3039,6 +3096,7 @@ def paired(one: str, other: str, rows: list[dict] | None = None, model: str = ""
         return [f"{one} against itself is no comparison"]
     if rows is None:
         rows = [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
+    rows = [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
     groups: dict = {}
     for row in rows:
         if row.get("arm") in (one, other) and row.get("verdict") in ("RIGHT", "WRONG", "NO ANSWER") and not row.get("error") \
@@ -3230,6 +3288,7 @@ def power(rows: list[dict] | None = None, model: str = "") -> list[str]:
     from collections import defaultdict
     rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE)
                                           if line.strip().startswith("{")]
+    rows = [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
     runs, open_run = defaultdict(list), {}
     for row in rows:
         if model and row.get("model") != model:
@@ -3388,6 +3447,7 @@ def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
     listed after the ranked ones as "trades quality" (Max: never trade quality); one at -0.01 or above is a tie.
     The table loadout/presets/experiments/drafts/FAVOURITES.md was read from this. Reads only."""
     rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
+    rows = [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
     cell: dict = {}
     for r in rows:
         arm, verdict = r.get("arm"), r.get("verdict")

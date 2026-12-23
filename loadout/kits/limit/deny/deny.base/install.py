@@ -18,6 +18,7 @@ G = next(p for p in Path(__file__).resolve().parents if p.name == "loadout")   #
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
+PROTECT = ["data/records/**"]      # one path or glob per line; each becomes its Edit and Write rule
 DENY = [
     "Read(./.env)", "Read(./.env.*)", "Read(**/.env)", "Read(**/.env.*)",
     "Read(**/*.pem)", "Read(**/*.key)", "Read(~/.ssh/**)",
@@ -27,8 +28,7 @@ DENY = [
     "Bash(git stash drop*)", "Bash(git stash clear*)", "Bash(git filter-branch*)", "Bash(git filter-repo*)",
     "Bash(gh repo delete*)",
     "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)",
-    "Edit(data/records/**)", "Write(data/records/**)",
-]
+] + settings_merge.protect(PROTECT)
 # `git add -A` / `--all` were denied here until 2026-12-19: staging is undone by `git restore --staged`, so it is not
 # what this piece is for, and the rule refused whole commands that were fine. Secrets are kept out by .gitignore and
 # the staged-secret-scan skill. RETIRED lists rules this piece once wrote, so a re-apply takes them out.
@@ -57,6 +57,7 @@ def selftest() -> int:
         bad += [f"a {kind} rule was written twice"] * (len(held) != len(set(held)))
     bad += [f"retired rule still denied: {r}" for r in settings_merge.forms(RETIRED) if r in rules.get("deny", [])]
     bad += ["the repo's own deny rule was lost"] * ("Read(**/.venv/**)" not in rules.get("deny", []))
+    bad += ["generated deny differs from the old literal list"] * (DENY[-2:] != ["Edit(data/records/**)", "Write(data/records/**)"] or len(DENY) != 28)
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
     for item in bad:
         print("  " + item)

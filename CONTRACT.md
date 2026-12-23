@@ -40,6 +40,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm api` (no name) | nothing | the same one JSON: error and usage list the 8 names (status, stacks, presets, pieces, programs, plan, usage, chains) | 1 | 34-api-names |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
 | `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd, --max-tokens, --max-minutes, --plan-stop | 0 | 35-away |
+| `ghm nightshift` | nothing | usage of the cloud night shift: setup, run, loop, watch, status, schedule (a clone only; the commands need a Claude API key) | 0, 1 an unknown command | 48-nightshift |
 | `ghm clinic --help` | nothing | usage: folder, --only, --all | 0 | 36-clinic |
 | `ghm console <ws>` | folder | the numbered menu and the `ghm>` prompt; ends when input ends | 0 | 37-console |
 | `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |
@@ -70,7 +71,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm play [--keep <dir>] <command> ...` | any ghm command (`{ws}` in an argument is the sandbox workspace); none: makes the folder and prints the `export` lines | the command's own output, then `created:`/`changed:`/`removed:` lines (paths inside the play folder) and `NOTHING LEAKED`, or `LEAKED: <path>` (the real `~/.githubmaster`, `~/.claude/ghm-*` or the clone changed) / `IGNORED GHM_DATA: <path>` (a tool wrote `~/.githubmaster` instead of `GHM_DATA`) | only a throwaway folder (temp, deleted after; `--keep` keeps it) | 0, the command's own code, 1 leaked | 34-play-owner, 35-play-bare |
 | `ghm almanac [--json] [--repo <folder>]` | a git folder (default the clone) | busiest day and hour, streaks, hot files from its git history (which changes with every commit); `GithubMaster almanac: no commits yet.` for a folder with none | nothing (a parse cache in the git dir) | 0 | 46-almanac-empty |
 | `ghm fortune [--seed N\|--today]` | none | one lesson from the repo's own notes, random by design (`--seed` repeats one); a bad flag prints usage | nothing | 0, 2 usage | 47-fortune-bad |
-| `ghm preset apply ...` | preset, folder | like apply | like apply | 0 | not pinned |
+| `ghm preset apply ...` | preset, folder | like apply; in a git repo with uncommitted files, a last line `next       commit what was installed, ...` with the commit command | like apply | 0 | not pinned |
 
 ## Not tested here (network, interactive, system-wide, or slow)
 
