@@ -615,6 +615,28 @@ def unwire(settings: dict, written: dict) -> tuple[dict, int]:
     return settings, taken
 
 
+def drop_dead(settings: dict, gone: list) -> int:
+    """Take out the hooks that run a file this uninstall deletes (repo-relative paths): a stack stopped half way leaves
+    a hook that a later piece of the rehearsal takes over, so the rehearsal's settings no longer name it."""
+    import re
+    dead = [re.compile(r"(?<![\w./\\-])(?:[\"']?\$\{?CLAUDE_PROJECT_DIR\}?[\"']?/|\./)?" + re.escape(rel) + r"(?![\w.-])") for rel in gone]
+    taken = 0
+    for event, groups in list(settings.get("hooks", {}).items()):
+        kept = []
+        for group in groups:
+            hooks = [h for h in group.get("hooks", []) if not any(d.search(str(h.get("command", "")).replace("\\", "/")) for d in dead)]
+            taken += len(group.get("hooks", [])) - len(hooks)
+            if hooks or not group.get("hooks"):
+                kept.append({**group, "hooks": hooks} if hooks else group)
+        if kept:
+            settings["hooks"][event] = kept
+        else:
+            del settings["hooks"][event]
+    if "hooks" in settings and not settings["hooks"]:
+        del settings["hooks"]
+    return taken
+
+
 def uninstall(argv: list) -> int:
     ap = argparse.ArgumentParser(prog="ghm uninstall", description="Take GithubMaster out of a workspace, or off this PC.")
     ap.add_argument("repo", nargs="?", type=Path)
@@ -673,8 +695,9 @@ def take_out(repo: Path, really: bool) -> int:
             kept.append(rel)
     for name, wrote in settings_written.items():
         path = repo / name
-        if path.is_file() and wrote:
+        if path.is_file():
             settings, taken = unwire(read_json(path), wrote)
+            taken += drop_dead(settings, [p.relative_to(repo).as_posix() for p in delete])
             if taken:
                 edit[path] = json.dumps(settings, indent=2) + "\n"
                 changes.append(f"{taken} hook groups, rules and settings GithubMaster wrote taken out of {name}")
@@ -1238,6 +1261,12 @@ def selftest() -> int:
     left, taken = unwire({"hooks": {"Stop": [group(theirs), group("python -B .claude/hooks/a.py"), group(wrote_line)]}}, {"hooks": {"Stop": [group(wrote_line)]}})
     if taken != 2 or left.get("hooks") != {"Stop": [group(theirs)]}:
         problems.append(f"unwire took {taken} hook groups and left {left.get('hooks')}: a person's tools/a.py is not the rehearsal's a.py")
+    # a half-applied stack: the hook of a file uninstall deletes goes too, and a person's own hooks stay
+    mine = [group("python tools/.claude/hooks/a.py"), group("python .claude/hooks/a.pyw"), group("echo hi")]
+    left = {"hooks": {"Stop": [group(wrote_line), group("python ./.claude/hooks/a.py"), *mine], "Start": [group(wrote_line)]}}
+    taken = drop_dead(left, [".claude/hooks/a.py"])
+    if taken != 3 or left != {"hooks": {"Stop": mine}}:
+        problems.append(f"drop_dead took {taken} hooks and left {left}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))
