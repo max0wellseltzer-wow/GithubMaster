@@ -1,0 +1,13 @@
+# command: ghm latest --bogus
+latestGHM - "are we on the newest GithubMaster, saving the most?" answered by code. No model is ever asked.
+
+    ghm latest [<folder>]                      the answer, then the doctor's word on the folder's pieces
+    python loadout/latestGHM.py --selftest
+
+presets/everywhereGHM.py says the same line at every session start as a `systemMessage`: the owner sees it, the model
+does not, so it costs no tokens. Never move it to additionalContext or plain hook output: both reach the model.
+
+A clean clone on its default branch that is only behind is fast-forwarded. Anything else (another branch, edited files,
+commits of its own) is told, never touched. A start asks the network at most once an hour; `ghm latest` always asks.
+
+[exit 2]

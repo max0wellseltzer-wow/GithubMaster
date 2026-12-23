@@ -53,3 +53,4 @@
 35-play-bare | play --keep {new}
 46-almanac-empty | almanac --repo {new}
 47-fortune-bad  | fortune --bogus
+48-latest-bad   | latest --bogus

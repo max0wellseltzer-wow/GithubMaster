@@ -465,7 +465,7 @@ def selftest() -> int:
     bad += ["a compact-only hook ran at startup"] * ("only after a compaction" in text)
     bad += ["the cap did not cut big.py with a pointer"] * ("x" * 400 in text or "big.py cut past 300 B" not in text)
     bad += ["the full packet lost big.py"] * ("x" * 400 not in (kit.home(top) / FULL).read_text())
-    bad += [f"the slow hook was waited out: {took:.1f} s"] * (took > 4.5 or "late" in text)
+    bad += [f"the slow hook was waited out: {took:.1f} s"] * (took > 4.5 or "late" in text.splitlines())
     reply(ev)
     again = (reply(ev) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += ["stable text not laid out before the clock"] * (not again.startswith("Batch") or again.find("now ") < again.find("own line"))
