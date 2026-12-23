@@ -222,9 +222,7 @@ def survey(repo: Path, session: str, push: bool) -> dict:
             else:
                 found["specs"].append(f"{sha}:refs/backup/{session}/heads/{branch}")
                 found["what"].append(f"branch {branch} {count} commit{'s' * (count != 1)}")
-        if upstream and base and upstream != base:
-            behind = int(out(repo, "rev-list", "--count", f"{sha}..{base}") or 0)
-            if behind:
+        if behind:
                 found["behind"].append(f"{branch} is {behind} behind {base}")
     stashes = out(repo, "stash", "list", "--format=%H").split()
     for n, sha in enumerate(stashes):
