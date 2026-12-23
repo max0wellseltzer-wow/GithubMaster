@@ -48,9 +48,9 @@
   "workflow": [
     "PRESET spark-savers",
     "READ: line ranges, not whole files.",
-    "EACH PART: write its proving command first (red), edit, same command green.",
-    "AFTER COMPACTION: re-read the goal before any edit.",
-    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins."
+    "EACH PART: proving command first (red), edit, same command green.",
+    "AFTER COMPACTION: re-read the goal before editing.",
+    "CLAIMS: only what a line read or a command run shows. Newest correction wins."
   ],
   "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported). From lean-long, left out: rtk.base (spark-long's measured reason above); tools.lean and tools.core (spark-long's tools.unused already trims tools; two tool trimmers do not stack untested); budget.plan; CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS.",
   "measured": "Not measured. Its parts: spark-long (whole) and 8 pieces from lean-long, each benched inside lean-long, not alone. Tournament: workshop/bench/tournaments/open/2026-12-18_spark-savers.txt. Start: 2,731 bytes against spark-long's 1,443 (fractal.base's card index and subagents' agent text, 2026-12-18): ~320 tokens more a call, read from cache at a tenth of the price; budget 2,800 set on purpose, and the bench row decides whether it pays."
