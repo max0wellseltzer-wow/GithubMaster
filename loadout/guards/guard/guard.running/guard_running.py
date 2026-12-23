@@ -162,10 +162,12 @@ def judge(command: str, session: int) -> str:
     table = proc_table()
     alive = live_work(table, session)
     cronned = under(table, {pid for pid, (_, comm, _) in table.items() if comm in SCHEDULERS})
+    # a name is matched without case: macOS runs python as Python (Python.app) and Windows names ignore case, so a
+    # case-exact match let `pkill -f python` stop live work on macOS (CI, 2026-12-19)
     for kind, value in targets(command):
         for pid in sorted(alive):
             _, comm, line = table[pid]
-            hit = ((kind == "pid" and int(value) == pid) or (kind == "name" and (value in comm or value in line))
+            hit = ((kind == "pid" and int(value) == pid) or (kind == "name" and value.lower() in (comm + "\n" + line).lower())
                    or (kind == "cron" and pid in cronned))
             if hit:
                 return (f"guard.running: pid {pid} ({comm}) is live work started by this session or a scheduled job. "
@@ -189,11 +191,14 @@ def selftest() -> int:
     child = subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(30)"])
     done = subprocess.Popen([sys.executable, "-S", "-c", ""])
     done.wait()
-    name = Path(sys.executable).name
+    # the child's name as this system's table shows it: macOS's framework Python runs as `Python`, never `python3.12`
+    name = proc_table().get(child.pid, (0, Path(sys.executable).name, ""))[1]
     name = name[:-4] if name.lower().endswith(".exe") else name
     try:
         bad += ["a kill of live work was allowed"] * (str(child.pid) not in judge(f"kill {child.pid}", os.getpid()))
         bad += ["a pkill by the name of live work was allowed"] * ("guard.running" not in judge(f"pkill -f {name}", os.getpid()))
+        bad += ["a pkill by the name of live work in other case was allowed"] * (    # macOS's python is Python
+            "guard.running" not in judge(f"pkill -f {name.swapcase()}", os.getpid()))
         bad += ["a taskkill of live work was allowed"] * (str(child.pid) not in judge(f"taskkill //F //PID {child.pid}", os.getpid())
                                                           or "guard.running" not in judge(f"taskkill /IM {name}* /F", os.getpid()))
         bad += ["taskkill's targets were misread"] * (targets("taskkill.exe /F /PID 12 /T; taskkill //IM a.exe") != [("pid", "12"), ("name", "a.exe")])

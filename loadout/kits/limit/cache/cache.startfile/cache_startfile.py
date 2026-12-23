@@ -37,7 +37,7 @@ def start_files(top: Path) -> list[str]:
     found = [n for n in ("CLAUDE.md", "CLAUDE.local.md") if (top / n).is_file()]
     found += [p.relative_to(top).as_posix() for p in sorted((top / ".claude" / "rules").glob("**/*.md"))]
     try:
-        hooks = json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {})
+        hooks = kit.wired(top, json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")))
         text = json.dumps(hooks.get("SessionStart", []))
     except (OSError, ValueError, AttributeError):
         text = ""

@@ -37,3 +37,7 @@ settings = {autoCompactWindow = 1000000}                 # leanp as it was befor
 [arms.longjob]
 kits = ["limit/run/run.long"]
 join = "long: "                                          # the 16 messages as ONE long: job (lean-long mode -> leanp)
+
+[arms.leanpfresh]
+leanp = "edit"
+fresh = 4          # a new leanp session every 4 messages (burst-control idea 2, 2026-12-18)

@@ -5,6 +5,8 @@
     python -B workshop/bench/lawGHM.py ask startcost --bytes 8000 --turns 30 --model sonnet
     python -B workshop/bench/lawGHM.py price --people 5 --sessions-a-day 4 --mix haiku=0.5,sonnet=0.5 --turns 20
     python -B workshop/bench/lawGHM.py bet ARM SHEET --model M [--runs N] [--dry]   the live cost law bets in forecasts.txt
+    python -B workshop/bench/lawGHM.py replicate LAW                     the smallest run plan that settles LAW elsewhere
+    python -B workshop/bench/lawGHM.py replicate LAW --rows F --where W [--dry]   score those runs, one row in replications.txt
     python -B workshop/bench/lawGHM.py --selftest
 
 A law record (one JSON line in laws.txt): name, form (loglog: ln y = ln a + b ln x | linlog: y = a + b ln x),
@@ -56,7 +58,9 @@ def ols(xs, ys):
 
 
 def usage_sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
+    """The log's rows hashed: usage.txt is the folder usage.d/ since the row split, so read it through rowsGHM."""
+    import rowsGHM
+    return hashlib.sha256(rowsGHM.text(Path(path), errors="replace").encode("utf-8")).hexdigest()[:12]
 
 
 def _num(r, k):
@@ -388,6 +392,86 @@ def bet(laws, rows, arm, sheet, model, runs, dry=False, path=forecastGHM.BETS):
     return f"bet written: lawGHM {arm} {model} p={p:.3f} cost={c:.4f} runs={runs}"
 
 
+REPLICATIONS = HERE / "replications.txt"
+TOL = 0.1               # loglog: the slope agreement the seed kills name
+Z = 1.96                # 95%
+MIN_END = 10            # runs at each end of the range, whatever the arithmetic says
+SENT = {"cost": "cost_list_usd", "cpt": "cost_list_usd", "right": "verdict", "compacted": "compactions"}
+
+
+def law_spec(law):
+    """The seed filter a law record was fitted with, read back from its stratum."""
+    st = law.get("stratum", {})
+    return {"name": law["name"], "form": law["form"], "x": law["x"], "y": law["y"], "lo": st.get("x_min", 1),
+            **({"model": st["model"]} if "model" in st else {}), **({"hi": st["x_max"]} if "x_max" in st else {})}
+
+
+def tol_of(law):
+    """How far the slope there may sit from the slope here and still count as the same law. linlog slopes are in y
+    per ln x (pright: tenths of a point), so 0.1 means nothing there: half the law's own slope, enough to tell its sign."""
+    return TOL if law["form"] == "loglog" else max(abs(law["b"]) / 2, 0.005)
+
+
+def plan(law):
+    """Ticket 06: the smallest set of runs that settles one law in another repo, model or harness. Half the runs at
+    each end of the law's x range (the most slope per run); n so the 95% slope interval is within the law's tolerance:
+    SE(b) = sd / sqrt(n (d/2)^2), d = ln(hi/lo), so n >= (2 Z sd / (tol d))^2."""
+    spec = law_spec(law)
+    lo, hi = max(law["x_range"][0], spec["lo"], 1), min(law["x_range"][1], spec.get("hi", 1e9))
+    d = math.log(hi / lo) if hi > lo else 0
+    if d <= 0:
+        return None
+    tol = tol_of(law)
+    n = max(2 * MIN_END, 2 * math.ceil((2 * Z * law["resid_sd"] / (tol * d)) ** 2 / 2))
+    keys = ([f'"model": "{spec["model"]}"'] if "model" in spec else []) + [f'"{law["x"]}": <number>',
+                                                                          f'"{SENT.get(law["y"], law["y"])}": <its value>']
+    return {"law": law["name"], "n": n, "at": [round(lo, 3), round(hi, 3)], "tol": round(tol, 4), "row": "{" + ", ".join(keys) + "}"}
+
+
+def plan_text(law):
+    if law.get("retired"):
+        return f"{law['name']} is retired (skill {law['skill']}): nothing to replicate"
+    p = plan(law)
+    if not p:
+        return f"{law['name']}: its x range is one point; no slope to replicate"
+    return (f"{p['law']}: {p['n']} runs, {p['n'] // 2} at {law['x']}={p['at'][0]:g} and {p['n'] // 2} at {law['x']}={p['at'][1]:g}. "
+            f"Kill: slope {law['b']:.3f} +/- {p['tol']:g} or skill <= 0 there. One JSON line a run: {p['row']}. "
+            f"Score: lawGHM.py replicate \"{p['law']}\" --rows FILE --where NAME")
+
+
+def score(law, rows, where, now=None, path=REPLICATIONS, write=True):
+    """One foreign result as one row of replications.txt. confirmed: the slope sits within tol and is measured to
+    within tol; refuted: the slope is outside tol even at the edge of its 95% interval; level-differs: the slope holds
+    but the law's own line predicts worse than the mean there (another price sheet or harness); else unsettled."""
+    spec, tol = law_spec(law), tol_of(law)
+    pts = points(measured(rows), spec)
+    xy = [_xy(law["form"], x, y) for _, x, y in pts]
+    fit = ols(*zip(*xy)) if len(xy) >= 6 else None
+    rec = {"law": law["name"], "where": where, "date": now or datetime.now().strftime("%Y-%m-%d"), "n": len(xy),
+           "b_law": round(law["b"], 4), "tol": round(tol, 4),
+           "rows_sha": hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:12]}
+    if not fit:
+        rec["verdict"] = "too-few"
+    else:
+        a, b = fit
+        mx = sum(x for x, _ in xy) / len(xy)
+        sxx = sum((x - mx) ** 2 for x, _ in xy)
+        sd = math.sqrt(sum((y - a - b * x) ** 2 for x, y in xy) / (len(xy) - 2))
+        se = sd / math.sqrt(sxx)
+        la = math.log(law["a"]) if law["form"] == "loglog" else law["a"]
+        my = sum(y for _, y in xy) / len(xy)
+        base = sum((y - my) ** 2 for _, y in xy)
+        skill = 1 - sum((y - la - law["b"] * x) ** 2 for x, y in xy) / base if base > 0 else 0.0
+        gap = abs(b - law["b"])
+        rec |= {"b_there": round(b, 4), "b_se": round(se, 4), "skill_there": round(skill, 4)}
+        rec["verdict"] = ("refuted" if gap - Z * se > tol else "unsettled" if gap > tol or Z * se > tol
+                          else "level-differs" if skill <= 0 else "confirmed")
+    if write:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    return rec
+
+
 def selftest():
     import random
     ok = True
@@ -435,13 +519,33 @@ def selftest():
         bf = Path(d) / "forecasts.txt"
         bet(L, loaded, "bare", "s0", "haiku", 3, path=bf)
         check("bet readable by forecastGHM", len(forecastGHM.forecast_read(bf)) == 1)
+        p = plan(h)
+        check("replication plan is finite, even, inside the range", bool(p) and p["n"] >= 2 * MIN_END and p["n"] % 2 == 0
+              and p["at"][0] >= 1 and p["at"][1] <= h["x_range"][1] and "cost_list_usd" in p["row"] and "haiku" in p["row"])
+        check("retired law has no plan to run", "retired" in plan_text(by["wall_s~turns"]))
+
+        def there(k, slope, level=1.0):
+            ends = [p["at"][0]] * (k // 2) + [p["at"][1]] * (k // 2)
+            return [{"model": "haiku", "turns": t, "cost_list_usd": level * 0.002 * t ** slope * math.exp(rnd.gauss(0, 0.1))}
+                    for t in ends]
+        rp = Path(d) / "replications.txt"
+        verdicts = [score(h, there(p["n"], 1.2), "same", "2026-01-04", rp)["verdict"],
+                    score(h, there(p["n"], 0.6), "flatter", "2026-01-04", rp)["verdict"],
+                    score(h, there(4, 1.2), "small", "2026-01-04", rp)["verdict"],
+                    score(h, there(p["n"], 1.2, level=50), "pricier", "2026-01-04", rp)["verdict"]]
+        check("replication: same law confirmed, flatter refuted, 4 rows too-few, other prices level-differs",
+              verdicts == ["confirmed", "refuted", "too-few", "level-differs"])
+        check("replication rows come back as JSON lines", [json.loads(x)["where"] for x in rp.read_text().splitlines()]
+              == ["same", "flatter", "small", "pricier"])
     print("OK" if ok else "FAILED")
     return 0 if ok else 1
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description="the lawbook")
-    ap.add_argument("cmd", nargs="?", choices=["fit", "ask", "price", "bet"])
+    ap.add_argument("cmd", nargs="?", choices=["fit", "ask", "price", "bet", "replicate"])
+    ap.add_argument("--rows", help="replicate: a JSONL file of runs made elsewhere")
+    ap.add_argument("--where", help="replicate: the name of the repo, model or harness the rows came from")
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--by", choices=["arm", "sheet", "model"])
     ap.add_argument("--model", default="sonnet")
@@ -473,6 +577,21 @@ def main(argv):
             print("pays back first (dollars saved per RIGHT vs bare, same sheets): "
                   + "; ".join(f"{x[0]} {usd(x[1])} (n={x[4]})" for x in pb[:3]))
         print("missing for a payback date: a row of what each piece costs to install (hours) and sessions it touches")
+        return 0
+    if a.cmd == "replicate" and len(a.rest) == 1:
+        if a.rest[0] not in laws:
+            print(f"no law {a.rest[0]!r}; laws: {', '.join(laws)}")
+            return 2
+        if not a.rows:
+            print(plan_text(laws[a.rest[0]]))
+            return 0
+        there = []      # not armsGHM.load: runs made elsewhere carry no arm or sheet
+        for line in Path(a.rows).read_text(encoding="utf-8").splitlines():
+            try:
+                there.append(json.loads(line))
+            except ValueError:
+                pass
+        print(json.dumps(score(laws[a.rest[0]], there, a.where or Path(a.rows).stem, write=not a.dry)))
         return 0
     if a.cmd == "bet" and len(a.rest) == 2:
         print(bet(laws, rows, a.rest[0], a.rest[1], a.model, a.runs, a.dry))
