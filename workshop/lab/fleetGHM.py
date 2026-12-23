@@ -267,9 +267,10 @@ def drain(todo: list, ledger: Ledger, cap: float, a) -> str:
                     "at": time.strftime("%H:%M:%S"), **({} if got["ok"] else {"error": got["text"][:300]})})
         return got["ok"]
 
-    with ThreadPoolExecutor(a.workers) as pool:
+    warm = False      # the first session runs alone and writes the shared start of the prompt to the cache; the rest
+    with ThreadPoolExecutor(a.workers) as pool:        # read it (route.pool, 2026-12-18: 4 helpers $0.0064 -> $0.0026)
         while todo or live:
-            while todo and len(live) < a.workers:
+            while todo and len(live) < (a.workers if warm else 1):
                 if ledger.spent + (len(live) + 1) * a.each > cap:
                     if not live:                       # nothing running that could come in under its limit
                         todo, why = [], "cap"
@@ -279,6 +280,7 @@ def drain(todo: list, ledger: Ledger, cap: float, a) -> str:
                 break
             for done in wait(live, return_when=FIRST_COMPLETED)[0]:
                 live.discard(done)
+                warm = True
                 fails = 0 if done.result() else fails + 1
             if fails >= a.stop_after and todo:
                 todo, why = [], f"{fails} sessions failed in a row; see the last lines of ledger.jsonl"

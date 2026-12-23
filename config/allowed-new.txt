@@ -17,3 +17,9 @@ CLAUDE.md
 # added by memory.base
 memory/*
 config/memory-types.txt
+
+# added by budget.bill (--receipt)
+workshop/bench/sessions.csv
+
+# added 2026-12-19: ghm2, the same ghm surface rebuilt inside
+ghm2/**
