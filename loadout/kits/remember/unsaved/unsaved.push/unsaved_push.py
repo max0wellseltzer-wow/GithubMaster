@@ -82,6 +82,15 @@ def out(top, *args: str, index: Path | None = None) -> str:
     return text if code == 0 else ""
 
 
+def each(fn, items: list) -> list:
+    """fn over items side by side, results in items' order. A git call is mostly waiting on a process (~30 ms); one
+    after another over 21 worktrees and 25 branches, this Stop hook took 7-19 s on such a machine (2026-12-23)."""
+    if len(items) < 2:
+        return [fn(i) for i in items]
+    with ThreadPoolExecutor(max_workers=min(8, len(items))) as pool:
+        return list(pool.map(fn, items))
+
+
 def secret_name(path: str) -> bool:
     return bool(SECRET_NAME.search(path)) and not HARMLESS.search(path)
 
