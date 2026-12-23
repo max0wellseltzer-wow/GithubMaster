@@ -968,6 +968,7 @@ def selftests_in() -> list[tuple[str, bool]]:
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("contract_selftest", "checkup contract"), ("windows_selftest", "checkup windows paths"),
                                    ("win_order_selftest", "checkup windows order"),
+                                   ("descriptions_selftest", "checkup warns on big or example-less descriptions"),
                                    ("small_verdicts_selftest", "checkup warns on skill verdicts under 6 cases"),
                                    ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
                                    ("machine_only_selftest", "checkup PATH is the machine's"),

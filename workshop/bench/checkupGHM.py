@@ -1093,6 +1093,90 @@ def small_verdicts_selftest() -> bool:
                                      "e/e.x (0 cases, needs 6 more cases)"]
 
 
+DESC_GLOBS = ("loadout/skills/**/SKILL.md", ".claude/skills/**/SKILL.md", "apps/*plugin*/skills/**/SKILL.md",
+              ".claude/agents/*.md", "loadout/**/agents/*.md")
+# 250 = skillListingMaxDescChars in every preset (listing cut); 2026-12-23 data: median 292, p90 385 B, so 250 flags 72%: warn one by one only past 500 (above p90+), count the rest.
+DESC_CAP, DESC_BIG = 250, 500
+DESC_EXAMPLE = re.compile(r"\buse (when|for|it|this|to|before|after|proactively|whenever)\b|\bwhen (the user|you|asked|asking|user|a user)\b|"
+                          r"\btrigger|\be\.g\.|\bfor example\b|`[^`]+`|[\"\u201c][^\"\u201d]{3,}[\"\u201d]|(?<!\w)/[a-z][\w-]+|\.py\b|\b(invoke|run|ask)s? ", re.I)
+
+
+def description_of(text: str) -> str | None:
+    """The frontmatter `description:` of a SKILL.md or agent .md (plain, quoted, or a `>`/`|` block), None if there is none."""
+    m = re.match(r"---\r?\n(.*?)\r?\n---", text, re.S)
+    if not m:
+        return None
+    lines = m.group(1).splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("description:"):
+            first = line[len("description:"):].strip()
+            rest = []
+            for more in lines[i + 1:]:
+                if more[:1] in (" ", "\t") or not more.strip():
+                    rest.append(more.strip())
+                else:
+                    break
+            if first[:1] in ">|":
+                value = " ".join(x for x in rest if x)
+            else:
+                value = " ".join([first] + [x for x in rest if x])
+            if len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1].replace('\\"', '"')
+            return value.strip()
+    return None
+
+
+def descriptions(root: Path | None = None) -> list:
+    """(path, bytes, has_example) for every description the model is shown: each SKILL.md and agent .md. Bytes are UTF-8;
+    an empty or missing description has 0 bytes and no example. Sorted largest first."""
+    base = root or GM
+    files = {f for pattern in DESC_GLOBS for f in base.glob(pattern) if not {"archived", "evals"} & set(f.parts)}
+    out = []
+    for f in files:
+        d = description_of(f.read_text(encoding="utf-8", errors="replace")) or ""
+        out.append((f.relative_to(base).as_posix(), len(d.encode("utf-8")), bool(DESC_EXAMPLE.search(d))))
+    return sorted(out, key=lambda r: (-r[1], r[0]))
+
+
+def description_warns(root: Path | None = None) -> list:
+    """WARNINGS, not faults: descriptions past DESC_CAP bytes (cut in the listing), empty ones, and ones with no example call
+    or trigger (the model then has nothing to match a request against)."""
+    rows = descriptions(root)
+    out = []
+    for path, size, example in rows:
+        if size == 0:
+            out.append(f"{path}: description is empty or missing")
+        elif size > DESC_BIG:
+            out.append(f"{path}: description is {size} bytes (listing keeps {DESC_CAP}; warn past {DESC_BIG})")
+    cut = sum(size > DESC_CAP for _, size, _ in rows)
+    if cut:
+        out.append(f"{cut} of {len(rows)} descriptions are over {DESC_CAP} bytes, so the listing cuts them")
+    noex = [path for path, size, example in rows if size and not example]
+    if noex:
+        out.append(f"{len(noex)} of {len(rows)} descriptions carry no example call or trigger (use when ..., a quoted phrase, a command): "
+                   + ", ".join(p.split("/skills/")[-1].replace("/SKILL.md", "") if "/skills/" in p else p for p in noex[:8]) + (" ..." if len(noex) > 8 else ""))
+    return out
+
+
+def descriptions_selftest() -> bool:
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    pages = {"loadout/skills/a/SKILL.md": "---\nname: a\ndescription: Use when the user asks for x.\n---\n",
+             "loadout/skills/b/SKILL.md": "---\nname: b\ndescription: Does a thing.\n---\n",
+             ".claude/skills/c/SKILL.md": "---\nname: c\ndescription: >\n  Folded text\n  runs `c.py` here.\n---\n",
+             ".claude/agents/d.md": "---\nname: d\n---\n",
+             "loadout/guards/g/agents/e.md": '---\nname: e\ndescription: "' + "x" * 600 + '"\n---\n'}
+    for rel, text in pages.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    got = {p: (n, e) for p, n, e in descriptions(root)}
+    warns = " ".join(description_warns(root))
+    return (got["loadout/skills/a/SKILL.md"] == (29, True) and got["loadout/skills/b/SKILL.md"][1] is False
+            and got[".claude/skills/c/SKILL.md"][1] is True and got[".claude/agents/d.md"] == (0, False)
+            and got["loadout/guards/g/agents/e.md"][0] == 600 and "d.md: description is empty" in warns
+            and "e.md: description is 600 bytes" in warns and "2 of 5" in warns)
+
+
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps,
@@ -1197,11 +1281,13 @@ if __name__ == "__main__":
     found = faults(parallel="--serial" not in sys.argv)
     small = small_verdicts()
     idle = idle_pieces()
+    desc = description_warns()
     print("".join(line + "\n" for line in found) + "".join(f"WARN {line}: reports TIE, WIN or LOSS on under 6 cases "
           f"(that is TOO FEW, no verdict; benchGHM.MIN_CASES)\n" for line in small)
           + (f"WARN {len(idle)} idle pieces (no preset, stack or code uses them, nothing measured them; "
              f"`python -B workshop/bench/retireGHM.py idle`, then wire each into a stack or retire it): "
              + ", ".join(p.rsplit("/", 1)[-1] for p in idle) + "\n" if idle else "")
+          + "".join(f"WARN {line}\n" for line in desc)
           + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)
