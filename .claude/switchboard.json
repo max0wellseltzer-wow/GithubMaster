@@ -359,7 +359,7 @@
       "matcher": "",
       "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -368,7 +368,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -377,7 +377,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
       "timeout": 90,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -386,7 +386,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -395,7 +395,7 @@
       "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -404,7 +404,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -413,7 +413,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 90,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -422,7 +422,7 @@
       "matcher": "",
       "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
