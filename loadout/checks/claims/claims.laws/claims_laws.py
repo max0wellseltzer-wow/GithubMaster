@@ -46,7 +46,7 @@ CMDISH = re.compile(r"^(?:\S*python[\w.]*|py|pytest|npm|npx|cargo|go|make|node|b
 SCRIPT = re.compile(r"[\w./-]+\.(?:py|sh|ps1|js)\b")
 
 
-def read_laws(folders: list) -> list:
+def read_law_files(folders: list) -> list:
     """[{cmd, expect, src}] from the CLAUDE.md of each folder, in order, each command once."""
     out, seen = [], set()
     for folder in dict.fromkeys(str(f) for f in folders):
@@ -105,7 +105,7 @@ def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active") or ev.get("hook_event_name") not in (None, "Stop"):
         return None
     top = kit.root(ev)
-    laws = read_laws([top, ev.get("cwd") or top])
+    laws = read_law_files([top, ev.get("cwd") or top])
     rows = kit.transcript(ev) if laws else []
     missing = unmet(rows, laws) if rows else []
     if not missing:
@@ -120,12 +120,12 @@ def selftest() -> int:
     top, bad = kit.sandbox(), []
     (top / "CLAUDE.md").write_text("# t\n- Done when `python -B bench/verify.py` prints `VERIFY OK`.\n"
                                    "Before finishing: `pytest -q` must run. Not a law: `ls -la`.\n", encoding="utf-8")
-    laws = read_laws([top])
+    laws = read_law_files([top])
     bad += [f"laws read {laws}"] * ([(x["cmd"], x["expect"]) for x in laws]
                                     != [("python -B bench/verify.py", "VERIFY OK"), ("pytest -q", "")])
     (top / "sub").mkdir()
     (top / "sub" / "CLAUDE.md").write_text("Before you finish, `npm test` must print `0 failing`.\n", encoding="utf-8")
-    bad += ["deck phrasing in a subfolder"] * (read_laws([top, top / "sub"])[-1]
+    bad += ["deck phrasing in a subfolder"] * (read_law_files([top, top / "sub"])[-1]
                                                != {"cmd": "npm test", "expect": "0 failing", "src": "CLAUDE.md:1"})
     ids = iter(range(1000))
     person = {"type": "user", "message": {"role": "user", "content": "go"}}
@@ -170,7 +170,7 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--list"]:
         folder = Path(sys.argv[2] if len(sys.argv) > 2 else ".")
-        found = read_laws([kit.git(folder, "rev-parse", "--show-toplevel").strip() or folder, folder])
+        found = read_law_files([kit.git(folder, "rev-parse", "--show-toplevel").strip() or folder, folder])
         print("\n".join(f"{x['src']}: `{x['cmd']}`" + (f" must print `{x['expect']}`" if x["expect"] else "") for x in found)
               or "no finish rules in CLAUDE.md here")
         sys.exit(0)

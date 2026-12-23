@@ -52,16 +52,17 @@ def ttl() -> float:
 
 
 TTL = ttl()   # seconds the heard parts are kept; 0 runs the hooks every time
-ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cut at CAP is the least of it
+ORDER = ["preset", "cards", "memory", "packet", "other"]   # in order of worth: what is cut at CAP is the least of it
 # Agent types that look things up get the card index only; apex agents carry their own rules in their body, so the
 # preset's again is paid twice. Agents that never work in the repo get nothing: claude-code-guide reads Claude Code's
 # docs on the web, statusline-setup edits ~/.claude settings. Every subagent pays CAP (about 1,000 tokens), and the
 # one quality signal for the hook (cost per right, 0.42 with vs 0.54 without, workshop/research lace-1) is from the
 # repo work those agents do not do.
-FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}, "apex-reader": {"cards"}, "apex-worker": {"cards"},
+FOR_TYPE = {"lean-reader": {"cards", "memory"}, "Explore": {"cards"}, "apex-reader": {"cards", "memory"},
+            "apex-worker": {"cards", "memory"},        # memory: Max 2026-12-18, quality and recall with the savings
             "claude-code-guide": set(), "statusline-setup": set()}
 MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
-             "This worktree's code graph is being built")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
+             "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 
@@ -106,6 +107,8 @@ def part_kind(text: str, script: str) -> str:
         return "preset"
     if text.startswith("@ ") or text.startswith("This repo has a card index"):
         return "cards"
+    if script == "memory.py":
+        return "memory"
     if script == "state_packet.py":
         return "packet"
     return "other"
@@ -205,6 +208,18 @@ def cached(settings_file: Path, settings: dict, event: dict) -> list:
     return parts
 
 
+RECALL = ("MEMORY (what earlier sessions learned; the titles below are the newest): before you conclude, "
+          "`python .claude/hooks/memory.py search <words>` prints the notes that match. Saving a note is the main session's.")
+
+
+def for_subagent(kind: str, text: str) -> str:
+    """A part as a subagent needs it. memory: how to search, and the titles of what was learned; how to add a note
+    and the [working] lines (the main session's own open tasks) are left out. other: its first line only."""
+    if kind == "memory":
+        return "\n".join([RECALL] + [line for line in text.splitlines()[1:] if not line.startswith(("[working]", "(cut"))])
+    return clip(text.splitlines()[0], HEADLINE) if kind == "other" else text
+
+
 def told(event: dict) -> str:
     settings_file = ROOT / ".claude" / "settings.json"
     try:
@@ -217,8 +232,7 @@ def told(event: dict) -> str:
         if text in seen or (wanted is not None and kind not in wanted):
             continue                              # the same block printed by two hooks is told once
         seen.add(text)
-        if kind == "other":
-            text = clip(text.splitlines()[0], HEADLINE)
+        text = for_subagent(kind, text)
         kept.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
     return clip("\n\n".join(kept), CAP)
 
@@ -227,6 +241,9 @@ def selftest() -> int:
     global ROOT
     global TTL
     problems, TTL = [], 0
+    mem = for_subagent("memory", "MEMORY: add `x`\n[working] mine\n[facts] a fact\n(cut; run list)")
+    problems += ["memory for a subagent is not search + learned titles"] * (mem != RECALL + "\n[facts] a fact")
+    problems += ["an other part is not its first line"] * (for_subagent("other", "a\nb") != "a")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ROOT = Path(tmp).resolve()
         say = lambda text: {"hooks": [{"type": "command", "command": f'python -S -B -c "print({text!r})"'}]}

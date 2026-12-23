@@ -13,4 +13,6 @@ Name rule: YYYY-MM-DD_NAME.txt. The layout guard refuses any other new name here
 - 2026-12-14_simulated-max.txt: 2026-12-14 simulated Max: the recall questions asked vaguely (idea 34)
 - 2026-12-14_specialists.txt: 2026-12-14 specialists per setting: does a preset made for one kind of work win only there (idea 14)
 - 2026-12-14_telephone.txt: 2026-12-14 telephone: what survives a handoff from one session to the next (idea 29)
+- 2026-12-18_spark-savers.txt: 2026-12-18 spark-savers: spark-long with lean-long's cost pieces, against spark-long, lean-long a...
+- 2026-12-19_keel-models.txt: 2026-12-19 keel-models: keel, the default preset, against bare on the models Max works on (sonnet...
 <!-- /home -->

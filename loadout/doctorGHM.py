@@ -676,9 +676,10 @@ def occupied_says(changed: list[str]) -> str:
     if not changed:
         return ""
     if any(line.split(maxsplit=1)[-1].strip('"') == ".claude/" and line.startswith("??") for line in changed):
-        return (f"doctorGHM: the pieces installed in this folder were never committed ({len(changed)} uncommitted entries, "
-                ".claude/ among them). Commit them before other work, or every session reads them as unsaved work: "
-                '`git add -A && git commit -m "ghm pieces"`.')
+        # start text: every session of an uncommitted workspace pays for it; cut 233 -> 183 bytes (2026-12-19, it put
+        # the spark-savers presets 5-20 bytes over their start budget of 2,800)
+        return (f"doctorGHM: the GHM pieces here are uncommitted ({len(changed)} entries, .claude/ among them); commit them "
+                'first, or sessions take them for unsaved work: `git add -A && git commit -m "ghm pieces"`.')
     return (f"doctorGHM: THIS FOLDER ALREADY HOLDS UNCOMMITTED WORK ({len(changed)} files, first: {changed[0].split(maxsplit=1)[-1]}). "
             "If another session is working here, do not write here: two sessions in one folder overwrite each other. "
             "Start this one in its own worktree (`claude -w <name>`).")

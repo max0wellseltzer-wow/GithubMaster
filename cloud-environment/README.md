@@ -12,6 +12,7 @@ tasks. Any of it can be changed by a click nobody reads. If it is not in this re
 | `ScrapandnotesANDSPARE/` | the environment of that name |
 | `scheduled-tasks/` | the account's scheduled tasks, on and off, with full settings and prompts (`tasks.json`). One-time reminders a session set for itself (PR check-ins) are left out: they live hours |
 | `record.py` | writes a new version, only if something changed (below) |
+| `nightshift/` | GHM night shift, a Claude Managed Agent that opens one proven fix a run as a draft PR: its prompt, task, rubric and runner (`nightshift/README.md`) |
 
 Each record folder has `CHANGELOG.md` (one line per version) and `versions/vNNN_YYYY-MM-DD/` (one full copy
 each). The newest version folder is the current state.

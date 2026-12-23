@@ -39,8 +39,13 @@ hook ("no unrequested walkthroughs") and Max's own rule ("tell me how to do ever
 | 3 | cave-d | 120-word budget, steps exempt | $0.157 (0.150-0.189) | 55 | 18 | TIE, -5 must |
 | 3 | cave-e | ultracave's rules ported into an output style | $0.175 (0.150-0.207) | 54 | 16 | LOSS |
 | 3 | cave-f | good/bad example replies | $0.175 (0.151-0.195) | 55 | 17 | LOSS |
+| 4 | long | lean-long, Concise style, rerun 2026-12-18 (`--live`) | $0.149 (0.144-0.166) | 58 | 18 | baseline |
+| 4 | emote | Concise + the caveman.emote legend (`loadout/kits/shrink/caveman/caveman.emote`) | $0.171 (0.159-0.180) | 58 | 18 | LOSS +15% |
+| 4 | emote-max | Max + the caveman.emote legend (stack `emote`) | $0.180 (0.151-0.207) | 61 | 16 | LOSS +21% |
 
-Round 3 is compared with round 2's long rows (same day, about an hour apart).
+Round 3 is compared with round 2's long rows (same day, about an hour apart). Round 4 (2026-12-18, Max: "say less
+using emotes to save on tokens") ran its own baseline; emoji appeared in 61-64 of 66 replies, and output tokens rose
+16-20%: the emotes came on top of the words, not in place of them.
 
 ## 4. What we learned
 
@@ -63,6 +68,7 @@ Round 3 is compared with round 2's long rows (same day, about an hour apart).
 | `runs/style-chain.jsonl.gz` | round 1 sessions (marks per turn) |
 | `runs/style-chain3.jsonl.gz` | round 2 sessions, with each reply's text |
 | `runs/style-chain4.jsonl.gz` | round 3 sessions, with each reply's text |
+| `runs/style-chain-emote.jsonl.gz` | round 4 (2026-12-18): long, emote, emote-max, with each reply's text |
 | `runs/style-chain-live.jsonl.gz` | the 2026-12-03 `--live` rerun (long, ultra, style-max, cave-ghm), with each reply's text |
 
 To rerun one arm: copy `styles/<arm>.md` to `<arm repo>/.claude/output-styles/cave.md`, set `"outputStyle": "Cave"`
