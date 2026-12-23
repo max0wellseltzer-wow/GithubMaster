@@ -34,6 +34,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 6 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
+    ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -1016,7 +1017,8 @@ def main(argv: list | None = None) -> int:
             print(measured)
         return code
     clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
-                  "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", [])}
+                  "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", []),
+                  "nightshift": ("cloud-environment/nightshift/nightshift.py", [])}
     if word in clone_only:
         program = home() / clone_only[word][0]
         if not program.is_file():
@@ -1257,4 +1259,9 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except BrokenPipeError:
+        # the reader stopped early (`ghm api pieces | head`): no traceback, and no second one at exit (Python docs)
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(1)

@@ -36,5 +36,6 @@
   "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
   "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
  ],
- "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents."
+ "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents.",
+ "measured": "Three-session held-out exam (tally hard sheet, haiku), 8 paired rounds against bone-ledger: 9,9,9,9,8,9,8,9 (6 of 8 perfect, mean 8.75) at $0.0229 and 442k tokens a task, against 9,7,7,9,6,9,9,9 (5 of 8, mean 8.12) at $0.0285 and 510k. keel never left an owed change undone nor missed the session-2 correction. workshop/research/2026-12-18_keel/RESULTS.md"
 }
