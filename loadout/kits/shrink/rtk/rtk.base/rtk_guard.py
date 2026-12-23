@@ -177,12 +177,15 @@ def selftest_start() -> list:
     bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
     bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
     bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
-    global SOURCES
+    global SOURCES, pytest_raw
     import tempfile
-    held, path = SOURCES, os.environ.get("PATH", "")
+    held, path, probe = SOURCES, os.environ.get("PATH", ""), pytest_raw
+    # these read the wiring only; wired, alive() probes rtk itself, and the fake on PATH is no rtk (a Windows rtk.exe
+    # of text runs nowhere): CI without rtk raised FileNotFoundError there (2026-12-19).
+    pytest_raw = lambda: ""  # noqa: E731
     with tempfile.TemporaryDirectory() as tmp:            # rtk installed, its hooks not wired: the start says so
         fake = Path(tmp) / ("rtk.exe" if os.name == "nt" else "rtk")
-        fake.write_text("#!/bin/sh\n", encoding="utf-8")
+        fake.write_bytes(b"#!/bin/sh\n")   # bytes: a \r after /bin/sh (CI's --crlf run) names no shell
         fake.chmod(0o755)
         conf = Path(tmp) / ".claude"
         conf.mkdir()
@@ -205,7 +208,7 @@ def selftest_start() -> list:
             if "RTK IS OFF" not in alive() and "put back" not in alive():
                 bad.append("slots of a board the settings do not run were read as wired")
         finally:
-            SOURCES, os.environ["PATH"] = held, path
+            SOURCES, os.environ["PATH"], pytest_raw = held, path, probe
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
         "RTK IS OFF" not in unwired and "put back" not in unwired))
     return bad
