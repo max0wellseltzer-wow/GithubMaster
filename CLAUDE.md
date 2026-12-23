@@ -21,5 +21,5 @@ Read `CONTRACT.md` only (`ghm contract` prints it anywhere), then run `ghm`. Do 
 | `CONSTITUTION.md` | the rules the repo holds true |
 
 - Then `README.md` (front page only) and the README of the folder you work in.
-- Making a tool, testing, or a new kind of record: `workshop/maps/DEEPER.md` first. Every piece: `workshop/maps/PIECES.md` (generated, not committed; `python -B workshop/bench/mapGHM.py` writes it if missing).
+- Making a tool, testing, or a new kind of record: `workshop/maps/DEEPER.md` first. Every piece: `workshop/maps/PIECES.md`.
 - Done when `python -B workshop/bench/verifyGHM.py` prints `VERIFY OK`.

@@ -129,7 +129,8 @@ def make_env(root: Path) -> dict:
 
 
 def exports(root: Path) -> list:
-    return [f"export {k}={env}" for k, env in make_env(root).items() if k in ("HOME", "GHM_DATA", "XDG_CONFIG_HOME", "TMPDIR")]
+    env = make_env(root)   # fixed order: os.environ's order differs by machine (TMPDIR set or not before the update)
+    return [f"export {k}={env[k]}" for k in ("HOME", "XDG_CONFIG_HOME", "GHM_DATA", "TMPDIR")]
 
 
 def build(root: Path) -> None:
