@@ -201,7 +201,6 @@ def survey(repo: Path, session: str, push: bool) -> dict:
                 found["what"].append(f"{len(paths) - len(secrets)} file{'s' * (len(paths) - len(secrets) != 1)} uncommitted in {tree.name}")
                 found["tips"].append((name, commit, str(tree)))
         if row.get("detached") and row.get("HEAD"):
-            count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0)
             if count:
                 found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
                 found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
