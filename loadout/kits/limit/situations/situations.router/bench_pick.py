@@ -52,11 +52,11 @@ CHARS = True
 
 
 def rows(path) -> list:
-    return [json.loads(x) for x in Path(path).read_text().splitlines() if x.strip()]
+    return [json.loads(x) for x in Path(path).read_text(encoding="utf-8").splitlines() if x.strip()]
 
 
 def score(data: list, how: str, m: dict | None, out: dict) -> None:
-    size = {k: len((S.HARNESSES / f"{k}.md").read_text().strip()) for k in S.NAMES}
+    size = {k: len((S.HARNESSES / f"{k}.md").read_text(encoding="utf-8").strip()) for k in S.NAMES}
     for x in data:
         want = x["label"] if x["label"] in S.NAMES else None
         got = S.pick(x["prompt"], how, m)
@@ -90,7 +90,7 @@ def main(a: list) -> int:
     if "--save-model" in a:
         m = {"nb": S.train(train, True, alpha=ALPHA), "lr": S.train_lr(train, hits=True, chars=CHARS, l2=L2,
                                                                           epochs=EPOCHS)}
-        S.MODEL.write_text(json.dumps(m, separators=(",", ":"), sort_keys=True))
+        S.MODEL.write_text(json.dumps(m, separators=(",", ":"), sort_keys=True), encoding="utf-8")
         print(f"model.json written: {S.MODEL.stat().st_size} bytes from {len(train)} prompts")
         return 0
     L2 = float(a[a.index("--l2") + 1]) if "--l2" in a else L2

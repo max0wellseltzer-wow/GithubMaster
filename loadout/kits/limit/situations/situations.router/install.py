@@ -9,6 +9,7 @@ Copies situation.py, model.json and harnesses/ to <repo>/.claude/hooks/situation
                                      when the situation did not change or the prompt is an ack
     SessionStart, matcher compact    situation.py --reset: after a compaction the harness is given again in full
 Adds `.claude/situations/` (the per-session state) to .gitignore.
+Not copied: bench_pick.py and corpus/ stay here; they score the pickers (no Claude usage), and --selftest runs them.
 
 nearest: skills.harness (one harness, loaded by file path or as a skill) and skills.forced (one rule at every
 start); delta: many harnesses, picked per prompt by what the prompt asks, paid once per situation per session.
@@ -77,6 +78,10 @@ def selftest() -> int:
             {"session_id": "s1", "cwd": str(repo)}), text=True, env={"CLAUDE_PROJECT_DIR": str(repo), "PATH": ""})
         if "HARNESS debug" not in run("harness:debug again after compact"):
             bad.append("reset did not make the harness come back in full")
+    r = subprocess.run([sys.executable, "-S", "-B", str(HERE / "bench_pick.py"), "--train", str(HERE / "corpus" / "dev.jsonl"),
+                        "--eval", str(HERE / "corpus" / "test.jsonl")], capture_output=True, text=True)
+    if r.returncode or "best:" not in r.stdout:
+        bad.append(f"bench_pick did not score the held-out set: {(r.stdout + r.stderr)[-200:]!r}")
     for line in bad:
         print("FAIL", line)
     print("selftest:", "PASS" if not bad else f"{len(bad)} failed")

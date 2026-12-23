@@ -164,7 +164,7 @@ _M = None
 def model():
     global _M
     if _M is None:
-        _M = json.loads(MODEL.read_text()) if MODEL.exists() else {}
+        _M = json.loads(MODEL.read_text(encoding="utf-8")) if MODEL.exists() else {}
     return _M
 
 
@@ -316,7 +316,7 @@ def state_path(repo: Path, session: str) -> Path:
 
 def load(p: Path) -> dict:
     try:
-        return json.loads(p.read_text())
+        return json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
@@ -338,7 +338,7 @@ def decide(prompt: str, st: dict, how: str = PICKER):
     if k in st["given"]:
         return f"HARNESS {k} again: follow the {k} harness given earlier in this session.", st
     st["given"].append(k)
-    return (HARNESSES / f"{k}.md").read_text().strip(), st
+    return (HARNESSES / f"{k}.md").read_text(encoding="utf-8").strip(), st
 
 
 def _input() -> dict:
@@ -357,7 +357,7 @@ def hook() -> int:
     say, st = decide(data.get("prompt", ""), load(p))
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(st))
+        p.write_text(json.dumps(st), encoding="utf-8")
     except OSError:
         pass
     if say:
