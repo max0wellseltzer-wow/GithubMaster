@@ -141,10 +141,15 @@ def refusal_text(script: Path, bad: tuple, workdir: Path) -> str:
 
 def messages(root: Path | None = None, scripts: dict | None = None) -> list:
     """Problems: a guard that did not refuse its case, or whose refusal text has no next step."""
+    from concurrent.futures import ThreadPoolExecutor
     root = root or GUARDS
     bad = []
-    for script in sorted(p for p in root.rglob("*.py") if p.name in (scripts or REFUSED)):
-        text = refusal_text(script, (scripts or REFUSED)[script.name], LOADOUT.parent if LOADOUT else Path.cwd())
+    found = sorted(p for p in root.rglob("*.py") if p.name in (scripts or REFUSED))
+    ask = lambda script: refusal_text(script, (scripts or REFUSED)[script.name], LOADOUT.parent if LOADOUT else Path.cwd())
+    # side by side: 15 guards one after another were 0.8 s alone and 5.9 s while verify's other selftests ran (2026-12-23)
+    with ThreadPoolExecutor(max_workers=max(1, min(8, len(found)))) as pool:
+        texts = list(pool.map(ask, found))
+    for script, text in zip(found, texts):
         if not text:
             bad.append(f"{script.name}: did not refuse its case")
         elif not NEXT_STEP.search(text):

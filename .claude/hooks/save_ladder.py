@@ -309,6 +309,15 @@ def unsavable(top: Path) -> bool:
     return False
 
 
+def rung_rose(before: str | None, rungs: dict) -> bool:
+    """News: a rung that was not there, or one at a higher level, since `before` (the key last said). A rung that went
+    away (a commit made) is no news."""
+    if before is None:
+        return True
+    was = {part[:-1]: int(part[-1]) for part in before.split(",") if part and part[-1].isdigit()}
+    return any(r["level"] > was.get(k, 0) for k, r in rungs.items())
+
+
 def words(rungs: dict, held: bool) -> str:
     head = ("[save.ladder] HELD: past a hard line, new files are refused until this is saved."
             if held else "[save.ladder] SAVE POINT: work is piling up unsaved.")
@@ -342,7 +351,10 @@ def reply(ev: dict) -> dict | None:
     marks = kit.load(top, STATE)
     mark = marks.get(sid) if isinstance(marks.get(sid), dict) else {}
     if mark.get("head") != head:
-        mark = {"head": head, "turns": 0, "held": mark.get("held", "")}
+        # what was said lives on across a commit: else the rung still standing (an unmerged branch) was said again
+        # after every commit (2026-12-18: 5 times in one session, cache_hookbytes.py --breed)
+        mark = {"head": head, "turns": 0, "held": mark.get("held", ""),
+                **{k: v for k, v in mark.items() if k.startswith("key")}, **{k: 0 for k in mark if k.startswith("said")}}
     if name == "Stop":
         mark["turns"] += 1
     rungs = measure(top, mark["turns"])
@@ -364,7 +376,7 @@ def reply(ev: dict) -> dict | None:
                               "already changed is allowed; save (the commands above), then go on. GHM_SAVE=soft turns holding off.")
     elif name in ("Stop", "UserPromptSubmit") and rungs:
         key = ",".join(f"{k}{r['level']}" for k, r in rungs.items())
-        climbed = key != mark.get("key" + name)   # each channel apart: Stop tells the owner, a prompt tells Claude
+        climbed = rung_rose(mark.get("key" + name), rungs)   # each channel apart: Stop tells the owner, a prompt Claude
         if name == "Stop" and hard and not ev.get("stop_hook_active") and mark.get("held") != head and \
                 any(rungs.get(k, {}).get("level") == 2 for k in ("commit", "push")):
             mark["held"] = head
@@ -414,6 +426,9 @@ def _selftest() -> int:
     import shutil
     import tempfile
     top, bad, born = kit.sandbox(), [], Path(tempfile.mkdtemp(prefix="ladder-unborn-"))
+    bad += ["a rung that went away was news"] * rung_rose("commit1,merge1", {"merge": {"level": 1}})
+    bad += ["a rung that climbed was no news"] * (not rung_rose("merge1", {"merge": {"level": 2}}))
+    bad += ["a new rung was no news"] * (not rung_rose("merge1", {"merge": {"level": 1}, "push": {"level": 1}}))
     kit.git(born, "init", "-q")                                   # `ghm new project`: 30 files, no commit, any entrypoint
     for i in range(30):
         (born / f"f{i}.txt").write_text("x\n", encoding="utf-8")

@@ -223,30 +223,6 @@ def exclude(top, rel: str) -> None:
         pass
 
 
-def wired(top, settings) -> dict:
-    """A settings file's hooks as Claude Code runs them: an entry that hands an event to switchboard.py is replaced by
-    the switchboard's slots for that event (mode off left out). A reader of settings.json alone sees one switchboard
-    line per event and calls every hook it holds missing (2026-12-18: the doctor and rtk_guard did)."""
-    hooks = (settings.get("hooks") if isinstance(settings, dict) else None) or {}
-    try:
-        board = json.loads((Path(top) / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig"))
-        slots = [s for s in board.get("slots", []) if isinstance(s, dict) and s.get("mode", "on") != "off"]
-    except (OSError, ValueError, AttributeError):
-        return hooks
-    out = {}
-    for event, groups in hooks.items():
-        kept = []
-        for group in groups if isinstance(groups, list) else []:
-            text = json.dumps(group)
-            if "switchboard.py" in text and f"run {event}" in text:
-                kept += [{"matcher": s.get("matcher", ""), "hooks": [{"type": "command", "command": s.get("command", "")}]}
-                         for s in slots if s.get("event") == event]
-            else:
-                kept.append(group)
-        out[event] = kept
-    return out
-
-
 def load(top, name: str, default=None):
     """The state file `name` of the checkout, or `default` ({} when none is given): missing, unreadable, not JSON
     (the words json.loads takes beyond JSON, and a number such as 1e999, are not JSON: save() refuses them, so a
@@ -1104,8 +1080,11 @@ def one_line(text: str) -> bool:
     return text == "" or text.splitlines() == [text]
 
 
-def hooks_in_force(top) -> list:
-    """Every hook command a checkout runs, wherever it is listed: [{event, matcher, command, source, runner}].
+def hooks_in_force(top, event: str = "") -> list:
+    """Every hook command a checkout runs, wherever it is listed: [{event, matcher, command, source, runner}];
+    with `event`, that event's rows only. A slot counts only while a settings file runs the switchboard for its
+    event, and the start list only while something runs `cache_startpack.py --hook`: a list nothing runs wires
+    nothing. A start-list line's `@REGEX` is its matcher, as a SessionStart group's matcher is (the start's source).
     Three files hold them, and a reader of settings.json alone sees one line per event (2026-12-18: the doctor and
     rtk_guard called RTK and the graph off; herdr_guard refused every helper): .claude/settings.json and
     settings.local.json (`source` is the file's name); .claude/switchboard.json's slots that are not off, which
@@ -1117,7 +1096,7 @@ def hooks_in_force(top) -> list:
     for name in ("settings.json", "settings.local.json"):
         try:
             events = json.loads((top / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks", {})
-            for event, groups in events.items():
+            for fired, groups in events.items():
                 for group in groups if isinstance(groups, list) else []:      # a malformed part is skipped, not the file
                     for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
                         if not isinstance(hook, dict) or not isinstance(hook.get("command"), str):
@@ -1125,15 +1104,17 @@ def hooks_in_force(top) -> list:
                         command = hook["command"]
                         if hook.get("type", "command") == "command" and command:
                             runner = bool(re.search(r"switchboard\.py\W+run\b|cache_startpack\.py\W+--hook\b", command))
-                            out.append({"event": event, "matcher": group.get("matcher") or "", "command": command,
+                            out.append({"event": fired, "matcher": group.get("matcher") or "", "command": command,
                                         "source": name, "runner": runner})
         except (OSError, ValueError, AttributeError, TypeError):
             pass
     try:
         slots = json.loads((top / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        boarded = {m for row in out for m in re.findall(r"switchboard\.py\W+run\W+(\w+)", row["command"])}
         out += [{"event": str(s.get("event", "")), "matcher": s.get("matcher") or "", "command": str(s["command"]),
-                 "source": "switchboard.json", "runner": "cache_startpack.py" in str(s["command"])}
-                for s in slots if isinstance(s, dict) and s.get("command") and s.get("mode", "on") != "off"]
+                 "source": "switchboard.json", "runner": bool(re.search(r"cache_startpack\.py\W+--hook\b", str(s["command"])))}
+                for s in slots if isinstance(s, dict) and s.get("command") and s.get("mode", "on") != "off"
+                and s.get("event") in boarded]
     except (OSError, ValueError, AttributeError, TypeError):
         pass
     try:
@@ -1144,15 +1125,16 @@ def hooks_in_force(top) -> list:
         off = {n.strip() for n in (home(top) / "ghm-startpack-off.txt").read_text(encoding="utf-8").splitlines()}
     except OSError:
         off = set()
-    for line in lines:
-        line = line.strip()
+    packed = any(re.search(r"cache_startpack\.py\W+--hook\b", row["command"]) for row in out)
+    for line in lines if packed else []:
+        line, source = line.strip(), ""
         if line.startswith("@"):                      # `@REGEX `: only when the start's source matches
-            line = line.partition(" ")[2].strip()
+            source, line = line[1:].partition(" ")[0], line.partition(" ")[2].strip()
         if line.startswith("first "):
             line = line[6:].strip()
         if line and not line.startswith("#") and not any(n and n in line for n in off):
-            out.append({"event": "SessionStart", "matcher": "", "command": line, "source": "startpack.txt", "runner": False})
-    return out
+            out.append({"event": "SessionStart", "matcher": source, "command": line, "source": "startpack.txt", "runner": False})
+    return [row for row in out if not event or row["event"] == event]
 
 
 def sandbox() -> Path:
@@ -2488,19 +2470,27 @@ def selftest() -> int:
     (top / ".claude").mkdir(exist_ok=True)
     line = lambda name: {"hooks": [{"type": "command", "command": f"python {name}"}]}  # noqa: E731
     (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
-        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [None, {"hooks": [None]}, line("own.py")], "Odd": None}}), encoding="utf-8")
+        "PreToolUse": [{"matcher": "Bash", **line("switchboard.py run PreToolUse")}], "Stop": [None, {"hooks": [None]}, line("own.py")], "Odd": None,
+        "SessionStart": [line("cache_startpack.py --hook")]}}), encoding="utf-8")
     (top / ".claude" / "settings.local.json").write_text("{not json", encoding="utf-8")
     (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
         {"event": "PreToolUse", "matcher": "Bash", "command": "rtk hook claude", "mode": "quiet"},
-        {"event": "PreToolUse", "matcher": "Bash", "command": "python gone.py", "mode": "off"}, "junk"]}), encoding="utf-8")
+        {"event": "PreToolUse", "matcher": "Bash", "command": "python gone.py", "mode": "off"},
+        {"event": "Stop", "command": "python stray.py"}, "junk"]}), encoding="utf-8")   # no settings line runs the board at Stop
     (top / ".claude" / "startpack.txt").write_text("# a comment\n@compact first python keep.py --start\npython demoted.py\n", encoding="utf-8")
     (home(top) / "ghm-startpack-off.txt").write_text("demoted.py\n", encoding="utf-8")
     got = {(r["event"], r["matcher"], r["command"], r["source"], r["runner"]) for r in hooks_in_force(top)}
     want = {("PreToolUse", "Bash", "python switchboard.py run PreToolUse", "settings.json", True),
             ("Stop", "", "python own.py", "settings.json", False),
             ("PreToolUse", "Bash", "rtk hook claude", "switchboard.json", False),
-            ("SessionStart", "", "python keep.py --start", "startpack.txt", False)}
+            ("SessionStart", "", "python cache_startpack.py --hook", "settings.json", True),
+            ("SessionStart", "compact", "python keep.py --start", "startpack.txt", False)}
     bad += [f"hooks_in_force gave {sorted(got ^ want)} more or less than the hooks that run"] * (got != want)
+    bad += ["hooks_in_force(top, event) is not that event's rows"] * (
+        [r["command"] for r in hooks_in_force(top, "Stop")] != ["python own.py"])
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [line("own.py")]}}), encoding="utf-8")
+    bad += ["a start list and slots that nothing runs were read as hooks in force"] * (
+        [r["command"] for r in hooks_in_force(top)] != ["python own.py"])
     bad += ["hooks_in_force of a folder with no settings is not []"] * (hooks_in_force(top / "none") != [])
     return report("HOOKKIT", bad)
 
