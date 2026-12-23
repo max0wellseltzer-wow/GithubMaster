@@ -154,6 +154,7 @@ def main(argv: list) -> int:
 
 def selftest() -> int:
     problems = []
+    os.environ.pop("GHM_DATA", None)       # a caller's own data folder would stand in for the pretend real one below
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         real = tmp / "real"
