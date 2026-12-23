@@ -46,9 +46,34 @@ CMDISH = re.compile(r"^(?:\S*python[\w.]*|py|pytest|npm|npx|cargo|go|make|node|b
 SCRIPT = re.compile(r"[\w./-]+\.(?:py|sh|ps1|js)\b")
 
 
+FINISH = "config/finish.txt"
+
+
+def finish_file(folder: str) -> list:
+    """The laws of config/finish.txt, one a line: `<command> => <what it must print>`, as HEAD has the file, so a
+    session that edits it changes nothing. No git or not committed yet: the file on disk."""
+    text = kit.git(folder, "show", f"HEAD:./{FINISH}")
+    if not text.strip():
+        try:
+            text = (Path(folder) / FINISH).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return []
+    out = []
+    for n, line in enumerate(text.splitlines(), 1):
+        cmd, _, expect = (part.strip() for part in line.partition("=>"))
+        if cmd and not cmd.startswith("#"):
+            out.append({"cmd": cmd, "expect": expect, "src": f"{FINISH}:{n}"})
+    return out
+
+
 def read_law_files(folders: list) -> list:
-    """[{cmd, expect, src}] from the CLAUDE.md of each folder, in order, each command once."""
+    """[{cmd, expect, src}] from config/finish.txt and the CLAUDE.md of each folder, in order, each command once."""
     out, seen = [], set()
+    for folder in dict.fromkeys(str(f) for f in folders):
+        for law in finish_file(folder):
+            if law["cmd"] not in seen:
+                seen.add(law["cmd"])
+                out.append(law)
     for folder in dict.fromkeys(str(f) for f in folders):
         page = Path(folder) / "CLAUDE.md"
         try:
@@ -164,6 +189,15 @@ def selftest() -> int:
     bad += ["spoke with no transcript"] * (reply({**ev, "transcript_path": str(top / "none.jsonl")}) is not None)
     (top / "CLAUDE.md").write_text("# no rules here\n", encoding="utf-8")
     bad += ["spoke with no law"] * (reply(ev) is not None)
+    (top / "config").mkdir(exist_ok=True)
+    (top / FINISH).write_text("# the finish rule\npython -B bench/verify.py => VERIFY OK\n", encoding="utf-8")
+    law = [{"cmd": "python -B bench/verify.py", "expect": "VERIFY OK", "src": "config/finish.txt:2"}]
+    bad += [f"config/finish.txt read as {read_law_files([top])}"] * (read_law_files([top]) != law)
+    kit.git(top, "add", FINISH)
+    kit.git(top, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "law")
+    (top / FINISH).write_text("", encoding="utf-8")
+    bad += ["an uncommitted edit repealed the finish rule"] * (read_law_files([top]) != law)
+    bad += ["config/finish.txt was not enforced"] * ("VERIFY OK" not in (reply(ev) or {}).get("reason", ""))
     return kit.report("claims.laws", bad)
 
 
@@ -172,6 +206,6 @@ if __name__ == "__main__":
         folder = Path(sys.argv[2] if len(sys.argv) > 2 else ".")
         found = read_law_files([kit.git(folder, "rev-parse", "--show-toplevel").strip() or folder, folder])
         print("\n".join(f"{x['src']}: `{x['cmd']}`" + (f" must print `{x['expect']}`" if x["expect"] else "") for x in found)
-              or "no finish rules in CLAUDE.md here")
+              or "no finish rules here (config/finish.txt, or a CLAUDE.md)")
         sys.exit(0)
     sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

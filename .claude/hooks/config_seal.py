@@ -6,7 +6,7 @@
 
 The guards read a command's words before it runs, and words can be dressed (a variable, a here-doc, a script that
 writes the file). This piece reads the result instead: after every write and at every stop it asks git whether the
-sealed files still match HEAD. Sealed: config/checks.txt, config/twins-allowed.txt, config/do-not-edit.txt, and every
+sealed files still match HEAD. Sealed: config/checks.txt, config/twins-allowed.txt, config/finish.txt, config/do-not-edit.txt, and every
 path config/do-not-edit.txt names, as HEAD has that list (a session that strikes a line from it unseals nothing).
 It restores nothing: it names the files and the diff stat, loudly, and leaves the putting back to the session
 (`git checkout HEAD -- FILE`) or to Max, whose own edit it is to commit.
@@ -29,7 +29,7 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 LIST = "config/do-not-edit.txt"
-SEALED = ("config/checks.txt", "config/twins-allowed.txt", LIST)
+SEALED = ("config/checks.txt", "config/twins-allowed.txt", "config/finish.txt", LIST)
 STATE = "config-seal.json"
 
 

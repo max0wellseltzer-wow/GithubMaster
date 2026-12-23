@@ -6,8 +6,7 @@ description: Test a result you are about to report by sending an independent fre
 # Attack my claim (fresh agent)
 
 A claim you checked yourself is checked by the same mind that wanted it true. This version hands the claim,
-and only the claim, to a new agent that has not seen your work, and asks it to break the claim. Rule and
-attacks come from `workshop/vaults/rules/harness-keystone.md`, section 4.
+and only the claim, to a new agent that has not seen your work, and asks it to break the claim.
 
 ## Cost (say this, then ask)
 

@@ -6,6 +6,10 @@
       "Write(config/checks.txt)",
       "Edit(config/twins-allowed.txt)",
       "Write(config/twins-allowed.txt)",
+      "Edit(config/finish.txt)",
+      "Write(config/finish.txt)",
+      "Edit(CONSTITUTION.md)",
+      "Write(CONSTITUTION.md)",
       "Edit(.githooks/pre-commit)",
       "Write(.githooks/pre-commit)",
       "Edit(.claude/settings.json)",
@@ -195,7 +199,8 @@
       "Bash(git push*)",
       "PowerShell(git push*)",
       "Bash(git -C * push*)",
-      "PowerShell(git -C * push*)"
+      "PowerShell(git -C * push*)",
+      "Read(workshop/archived/**)"
     ]
   },
   "hooks": {

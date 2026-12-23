@@ -212,7 +212,10 @@ def heard_articles(root: Path = GM, text: str | None = None) -> tuple[list, dict
     told, promised   WORDS
     An article is WORDS ONLY when no holder is LIVE or ON DEMAND, ON DEMAND ONLY when none is LIVE."""
     checkup = heard_load("checkupGHM")
-    found = checkup.articles((root / "CONSTITUTION.md").read_text(encoding="utf-8") if text is None else text)
+    page = root / "CONSTITUTION.md"
+    if text is None and not page.is_file():
+        return ["no CONSTITUTION.md here: no articles to hold"], {"live": [], "on demand": [], "words": []}
+    found = checkup.articles(page.read_text(encoding="utf-8") if text is None else text)
     pairs = {(file, name) for _, holders in found for strength, file, name in holders if strength in ("built", "checked") and name}
     used, runners = heard_used(root, pairs), heard_runners(root)
     lines, by = [], {"live": [], "on demand": [], "words": []}

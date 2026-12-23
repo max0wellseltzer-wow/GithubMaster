@@ -11,7 +11,9 @@ seconds), so it can run at every session start. Each check is one function that 
           windows, win order, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
-  Law     constitution: every article of CONSTITUTION.md is still held by the code it names
+  Law     constitution: every article of CONSTITUTION.md is still held by the code it names (no page, nothing to hold)
+          rule docs: no rule document in the repo; a rule is code or it goes
+          rules free: a rule hook prints nothing while its rule is kept
   Surface contract: CONTRACT.md has a row for every ghm command and every surface case, and each case its snapshot
 What each one means is the docstring of its function.
 """
@@ -23,6 +25,7 @@ import importlib.util
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -925,10 +928,10 @@ def defines(path: Path, name: str) -> bool:
 def constitution(text: str | None = None, root: Path = GM) -> list:
     """CONSTITUTION.md is held: every article names a holder or says "promised", every holder's file is there and
     defines its name, and the page's tally of articles by their strongest holder is true. A law cannot be repealed by
-    deleting what enforces it, and the page cannot claim more enforcement than it has."""
+    deleting what enforces it, and the page cannot claim more enforcement than it has. No page is no fault."""
     text = read("CONSTITUTION.md") if text is None else text
     if not text:
-        return ["CONSTITUTION.md is missing"]
+        return []                      # Max took the rule documents out (2026-12-23): no page, nothing to hold
     found, out = articles(text), []
     if not found:
         return ["CONSTITUTION.md has no articles (### <n>. <the article>)"]
@@ -1031,6 +1034,59 @@ def contract_selftest() -> bool:
             and "03-z.txt has no case" in " ".join(contract(page, door, ["01-x"], {"01-x", "03-z"}, main)))
 
 
+RULE_DOC = re.compile(r"(^|/)(CLAUDE(\.local)?|AGENTS|GEMINI|CONSTITUTION)\.md$|(^|/)\.claude/(rules/|preset\.md$)|(^|/)\.cursor(rules|/rules/)"
+                      r"|copilot-instructions\.md$|^workshop/vaults/rules/", re.I)
+
+
+def rule_docs(files: list | None = None) -> list:
+    """No rule document in GithubMaster itself (Max, 2026-12-23): a rule here is code that refuses, blocks or fails, or
+    it goes. A test's own fixture (evals/) and the archive are not GithubMaster's rules."""
+    files = subprocess.run(["git", "-C", str(GM), "ls-files"], capture_output=True, text=True,
+                           encoding="utf-8").stdout.splitlines() if files is None else files
+    return [f"{name} is a rule document: make the rule a hook, a check or a test, or drop it" for name in files
+            if RULE_DOC.search(name) and "/evals/" not in name and not name.startswith("workshop/archived/")]
+
+
+def rule_docs_selftest() -> bool:
+    return len(rule_docs(["CLAUDE.md", "x/AGENTS.md", ".claude/rules/a.md", ".claude/preset.md"])) == 4 \
+        and rule_docs(["README.md", "loadout/skills/a/evals/b/files/CLAUDE.md", "workshop/archived/CLAUDE.md"]) == []
+
+
+RULE_HOOKS = ("guard.py", "dupes_guard.py", "rtk_guard.py", "claims_laws.py", "config_seal.py", "law_edge.py")
+
+
+def rules_free(commands: list | None = None) -> list:
+    """A rule costs nothing while it is kept (Max, 2026-12-23): each rule hook this repo wires is fed an ordinary event
+    and must print nothing, since what a hook prints is context the session pays for. A block still says why."""
+    if commands is None:
+        try:
+            slots = json.loads((GM / ".claude" / "switchboard.json").read_text(encoding="utf-8")).get("slots", [])
+        except (OSError, ValueError):
+            return []
+        commands = [(s["id"].split(":")[0], s["command"]) for s in slots if s.get("mode") == "on"
+                    and any(re.search(rf"[\\/]{re.escape(h)}\b", s["command"]) for h in RULE_HOOKS)]
+    out = []
+    # Max's own uncommitted change to a config list is what the seal reports: only a clean config/ is an ordinary event
+    clean = subprocess.run(["git", "-C", str(GM), "diff", "--quiet", "HEAD", "--", "config"], capture_output=True).returncode == 0
+    for event, command in commands:
+        if "config_seal.py" in command and not clean:
+            continue
+        ev = {"hook_event_name": event, "cwd": str(GM), "session_id": "checkup-rules-free", "transcript_path": "",
+              "tool_name": "Bash", "tool_input": {"command": "git status"}, "tool_response": {"stdout": ""}}
+        argv = [sys.executable if part == "python" else part for part in shlex.split(command.replace("$CLAUDE_PROJECT_DIR", GM.as_posix()))]
+        said = subprocess.run(argv, input=json.dumps(ev), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              cwd=GM, env={**os.environ, "CLAUDE_PROJECT_DIR": str(GM)}, timeout=60).stdout.strip()
+        if said and said != "{}":
+            out.append(f"{event} {argv[-1] if argv[-1].endswith('.py') else command[-60:]} prints {len(said)} bytes when nothing is broken: "
+                       "a kept rule must cost no context")
+    return out
+
+
+def rules_free_selftest() -> bool:
+    loud = f'"{Path(sys.executable).as_posix()}" -c "print(1)"'
+    return "prints 1 bytes" in " ".join(rules_free([("Stop", loud)])) and rules_free([("Stop", loud.replace("print(1)", "pass"))]) == []
+
+
 def constitution_selftest() -> bool:
     """A held article passes; a holder deleted, a name renamed, an unheld article and a false tally are each a fault."""
     good = ("### 0. Held.\n- checked `workshop/bench/checkupGHM.py` `constitution`: x\n- promised: y\n"
@@ -1095,7 +1151,7 @@ def small_verdicts_selftest() -> bool:
 
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
-          paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps,
+          paths, retired, tables, generated, homes, constitution, rule_docs, rules_free, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps,
           hooklogs]
 
 

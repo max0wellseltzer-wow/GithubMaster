@@ -5,7 +5,7 @@
 
 A section is a `## ` heading and what follows it, up to the next one. A word matches a section when it appears in
 the section's text (not case, words of three letters or more). The lines that say the status, and what a reopening
-requires, are printed under each match. Default list: workshop/vaults/rules/harness-do-not-reopen-list.md in GithubMaster.
+requires, are printed under each match. Default list: sealed.md beside this file.
 Standard library only.
 """
 
@@ -16,7 +16,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-DEFAULT = Path(__file__).resolve().parents[4] / "workshop" / "vaults" / "rules" / "harness-do-not-reopen-list.md"
+DEFAULT = Path(__file__).resolve().parent / "sealed.md"
 KEY = re.compile(r"status|requires|reopening", re.I)
 
 

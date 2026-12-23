@@ -8,7 +8,7 @@ says which commands count as checks and what counts as a pass. Why: TOLL (ticket
 done re-reads the whole context; ticket 13's idea #8 ("stop.decider: turns after the tests first pass") and the
 soup's Kill reactors (brain's primordial soup: falsify, then stop). nearest: trim.quiet (a passing check printed as
 one line); delta: what to do next, not how much is shown; both can stand together. nearest: the `tests-once` rule
-(workshop/vaults/rules/); delta: code that sees the pass, against words the session must remember.
+(a rule text, taken out 2026-12-23); delta: code that sees the pass, against words the session must remember.
 Cost every session: nothing at start; one hook process after each shell command; one line when it acts.
 Stacks on anything. Safe to run again. Measured (ticket 25, long task, 1 run): a TIE with lean-long (-5%). A stackable, in no preset.
 """

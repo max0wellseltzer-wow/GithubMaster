@@ -387,7 +387,7 @@ HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 SPLIT = re.compile(r"\|\||&&|(?<![>&])&(?![>&])|[;|\n]")     # a lone & (background) ends a command too
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd", "ln"}
 WRAPPERS = {"env", "command", "builtin", "exec", "sudo", "doas", "nice", "nohup", "time", "timeout", "busybox", "stdbuf", "setsid"}
-ALWAYS_PROTECTED = ("config/checks.txt", "config/twins-allowed.txt", "config/do-not-edit.txt")   # Max's lists, whatever the list says
+ALWAYS_PROTECTED = ("config/checks.txt", "config/twins-allowed.txt", "config/do-not-edit.txt", "config/finish.txt")   # Max's lists, whatever the list says
 TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
 # Writers whose target cannot be known from the command text. Refused outright: use the

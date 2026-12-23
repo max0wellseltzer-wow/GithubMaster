@@ -35,7 +35,7 @@ checks by code) cheaper than lean-long with every check passing: all 3 of its ru
   edited, with their ranges), `stop.decider` (when the checks pass, told once to stop), `skills.forced` (a skill's
   or a rule's text printed at every start, compaction and /clear), `compact.indra`, `plugins.on`; `tools.lean`
   gained `--more` and `--min`.
-- Rules (`workshop/vaults/rules/`): batch, noreread, tests-once, subagent, plan-first, grep-first, terse, drill,
+- Rules (a folder of rule texts, taken out 2026-12-23): batch, noreread, tests-once, subagent, plan-first, grep-first, terse, drill,
   notes (after Anthropic's context engineering), recite (after Manus), read-tool; and copies of ten of Max's
   harnesses from brain (`harness-*.md`, each with its source line).
 - The bench: `--plan-stop` (below); every selftest run without the session's `CLAUDE_PROJECT_DIR` and git hook vars.

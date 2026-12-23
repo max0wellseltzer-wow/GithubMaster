@@ -1,0 +1,3 @@
+# What must hold before a session stops: <command> => <what it must print>. The Stop hook claims.laws enforces it
+# from the committed file; only Max edits it.
+python -B workshop/bench/verifyGHM.py => VERIFY OK

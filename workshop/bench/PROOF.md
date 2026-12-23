@@ -168,7 +168,7 @@ skills, protocol docs, stacks; no hook, guard, gate, settings or config change. 
   whose 2026-12-13 haiku re-run (`benchGHM.py --skill-evals`) won every case and lost none (2/0/0, 3/0/0, 2/0/0;
   TOO FEW alone, the nodupes and forge themes pooled WIN 14/1/5 and 22/6/5) and that serve this repo's own rules:
   "update the tool we have, never remake it" (works with no code graph, which a fresh worktree lacks: doctor's
-  one fault here), step 1 of the forge loop, and the sealed list `workshop/vaults/rules/harness-do-not-reopen-list.md`.
+  one fault here), step 1 of the forge loop, and the sealed list `loadout/skills/nodupes/do-not-reopen/sealed.md`.
 - `lessons-sweep` (new, `loadout/skills/memory/lessons-sweep/`, typed only, 0 start bytes): systems 06, 07 and 08
   each propose into a different file (`.claude/rule-proposals.md`, `<git>/recipe-proposals/`, `LESSONS.md`); one
   /lessons-sweep runs the two code-only loops and lists all three for Max. Applies nothing.

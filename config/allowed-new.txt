@@ -10,8 +10,7 @@ apps/**
 .github/**
 .devcontainer/*
 .claude-plugin/*
-# added 2026-12-04 (Max: "do literally all the fixes"): the root CLAUDE.md and the search-ignore file
-CLAUDE.md
+# added 2026-12-04 (Max: "do literally all the fixes"): the search-ignore file
 .ignore
 
 # added by memory.base
