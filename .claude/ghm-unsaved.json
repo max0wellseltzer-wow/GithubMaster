@@ -1,0 +1,51 @@
+{
+ "22d0d63a-25a9-4ec6-8eea-61804e7bcd71": {
+  "pushed": {
+   "C:\\GithubMaster": {
+    "digest": "0cdd6a61c0ded7132d8ba9baf70a378bfccba7c3",
+    "outcome": "refused (refused)"
+   },
+   "C:\\assay": {
+    "digest": "6cb9084179467bef6b201d07f41853c52e2b5fc5",
+    "outcome": "refused (refused)"
+   },
+   "C:\\Autotrade": {
+    "digest": "834ea4ef2916bf435c1425816b80320a02234650",
+    "outcome": "refused (fatal: unable to access 'https://github.com/max0wellseltzer-wow/Autotrade.git/':)"
+   },
+   "C:\\autotrade.2": {
+    "digest": "aee81b9f0e2206b54fe7ca6101df6a0c6c88bd94",
+    "outcome": "pushed"
+   },
+   "C:\\brain": {
+    "digest": "9523499ded1557aac789f68250940569e4b57193",
+    "outcome": "pushed"
+   },
+   "C:\\deck": {
+    "digest": "889afab0ca57782b9f9da9ef82b952ebeb11806b",
+    "outcome": "pushed"
+   },
+   "C:\\deck-lab": {
+    "digest": "8bfb6d561ce20f25aeef77c8b958cf37daff73d2",
+    "outcome": "pushed"
+   },
+   "C:\\deck-learn": {
+    "digest": "076849692faf0b31376f48e612ab60e30d98dbc7",
+    "outcome": "pushed"
+   },
+   "C:\\ghm-nightshift": {
+    "digest": "9cea9673edb25c41fdd5cc7e69a8f3a4bb54f81a",
+    "outcome": "pushed"
+   },
+   "C:\\GithubMaster-backup-2026-11-30": {
+    "digest": "d6f81cac3d66b0f78e6fb3231f9ef7e9f3ce5b72",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\GithubMaster-old-history": {
+    "digest": "02e148b1c2fae4dce11aae2269c7ef13c9cf515b",
+    "outcome": "refused (refused)"
+   }
+  },
+  "said": "[unsaved] GithubMaster: refused (refused), so 110 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 5 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/CLAUDE.md.md, .claude/rules/memory/CONSTITUTION.md.md and 28 more ; GithubMaster: claude/eager-archimedes-zy4x7m is 1315 behind origin/master ; assay: refused (refused), so 4 files uncommitted in assay, branch main 1 commit exist only here ; Autotrade: refused (fatal: unable to access 'https://github.com/max0wellseltzer-wow/Autotrade.git/':), so branch land/plant-bytecode 1 commit, branch main 6 commits exist only here ; Autotrade: looks secret, not saved: factory/record/record.jsonl, shared/bus.chain.jsonl ; Autotrade: wip/max-a1/inspiration-packet is 1639 behind origin/main ; Autotrade.3: no remote, so branch master 45 commits exist only here ; brain: approve-notes is 43 behind origin/main, claude/modest-heisenberg-yq4im3 is 185 behind origin/main, skill-library-full is 217 behind origin/main ; collate: no remote, so branch master 1 commit exist only here ; deck: claude/happy-keller-9p5hq6 is 284 behind origin/main, claude/project-thread-313ksr is 135 behind origin/main, claude/project-thread-haftfc is 186 behind origin/main and 1 more ; GithubMaster-backup-2026-11-30: refused (remote: error: GH007: Your push would publish a private email address.), so 1 file uncommitted in GithubMaster-backup-2026-11-30, branch claude/handoff-note-resume-7146eb 1 commit, branch claude/migrate-autotrade-brain-d8d6f6 1 commit and 2 more exist only here ; GithubMaster-backup-2026-11-30: claude/gifted-rubin-04a9do is 591 behind origin/master, claude/githubmaster-refactor-932f78 is 376 behind origin/master, claude/install-ghm-fractal-package-1cf313 is 739 behind origin/master and 5 more ; GithubMaster-old-history: refused (refused), so 2 files uncommitted in GithubMaster-old-history, branch claude/awesome-kepler-334a14 87 commits, branch claude/continue-handoff-work-45c794 125 commits and 31 more exist only here ; GithubMaster-old-history: claude/gifted-rubin-04a9do is 1026 behind origin/master, claude/githubmaster-refactor-932f78 is 1026 behind origin/master, claude/install-ghm-fractal-package-1cf313 is 1026 behind origin/master and 5 more ; outside any repo, changed this session: pagefile.sys, swapfile.sys"
+ }
+}
