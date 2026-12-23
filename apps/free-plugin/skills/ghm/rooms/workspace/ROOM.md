@@ -18,7 +18,7 @@ Give the user these steps, filled in with their goal:
    When the user says "save state", write the full new STATE.md as a downloadable file.
    ```
 3. Run step "Save state" below once to make the first STATE.md, download it, and add it to the project's files.
-4. Put stable reference files there too (specs, CANON.md from the canon room for creative work, the code-map bundle from the code-map skill), never
+4. Put stable reference files there too (specs, CANON.md from the canon room for creative work, the code-map bundle from the code-map room), never
    chat logs. Keep the total under about 30k tokens; ask the token-count-estimate room when unsure.
 
 ## STATE.md (keep it under about 1,500 tokens)

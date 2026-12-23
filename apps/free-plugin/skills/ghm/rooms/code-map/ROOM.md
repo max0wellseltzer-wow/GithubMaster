@@ -1,8 +1,4 @@
----
-name: code-map
-description: "Maps an uploaded repo, zip or notes folder so questions are answered without reading every file."
----
-
+<!-- ghm room code-map: SKILL_DIR below means this folder, rooms/code-map/ inside the ghm skill -->
 # code-map
 
 Use when the user uploads a zip, a repo, code files or notes/docs and asks: where is X defined, what calls X, what breaks if X changes, what does this codebase do, map my files, where did I write about X.

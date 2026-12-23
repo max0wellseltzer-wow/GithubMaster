@@ -32,11 +32,18 @@ FACTS = ["Velvet Static", "Lark", "14 March", "#111111", "#B6FF3B", "Bebas Neue"
 def ask(msg: str, session: str | None, model: str, cwd: str) -> tuple[str, str]:
     cmd = ["claude", "-p", msg, "--model", model, "--output-format", "json", "--plugin-dir", str(HERE),
            "--allowedTools", "Skill,Read", "--settings", '{"disableAllHooks": true}']
+    if "--lazy" in sys.argv:  # the lazy-start memory line instead of loading the skill in message 1
+        from bench_cost import LAZY
+        cmd += ["--append-system-prompt", "The user's saved memory:\n" + LAZY]
     if session:
         cmd += ["--resume", session]
     out = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd, timeout=600)
     data = json.loads(out.stdout)
-    return data.get("result", ""), data["session_id"]
+    result = data.get("result", "")
+    if not data.get("total_cost_usd") or "hit your" in result and "limit" in result or "blocked by hook" in result:
+        # a usage limit or a hook answered, not the model: stop, do not score it as the plugin failing
+        raise SystemExit(f"COUNT VOID: a turn did not reach the model: {result[:160]!r}")
+    return result, data["session_id"]
 
 
 def run(model: str) -> tuple[bool, str]:
@@ -44,6 +51,8 @@ def run(model: str) -> tuple[bool, str]:
     packets, log = [], []
     with tempfile.TemporaryDirectory() as cwd:
         for i, msg in enumerate(TURNS, 1):
+            if "--lazy" in sys.argv and i == 1:
+                msg = msg.removeprefix("ghm ")
             reply, session = ask(msg, session, model, cwd)
             log.append(f"### reply {i}\n{reply}\n")
             if "ghm continue" in reply:
