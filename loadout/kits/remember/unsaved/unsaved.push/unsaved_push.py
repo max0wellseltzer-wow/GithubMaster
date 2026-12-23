@@ -58,7 +58,10 @@ import hookkit as kit  # noqa: E402
 
 STATES, SHOWN, MAX_REPOS, READ = {False: "ghm-unsaved.json", True: "ghm-unsaved-ask.json"}, 3, 40, 256 * 1024
 WHO = {"GIT_AUTHOR_NAME": "unsaved", "GIT_AUTHOR_EMAIL": "unsaved@localhost",
-       "GIT_COMMITTER_NAME": "unsaved", "GIT_COMMITTER_EMAIL": "unsaved@localhost"}
+       "GIT_COMMITTER_NAME": "unsaved", "GIT_COMMITTER_EMAIL": "unsaved@localhost",
+       # one date for every snapshot: the same files on the same parent are the same commit, so an unchanged set has an
+       # unchanged digest and is not pushed again. With the clock's date every Stop made a new commit and pushed (~2 s)
+       "GIT_AUTHOR_DATE": "2000-01-01T00:00:00+0000", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00+0000"}
 SECRET_NAME = re.compile(r"(^|/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)"
                          r"|credentials(\.[^/]*)?|\.netrc|\.npmrc|\.pypirc|secrets?\.(json|ya?ml|toml|txt|env))$", re.I)
 HARMLESS = re.compile(r"\.(example|sample|template|dist)$", re.I)
