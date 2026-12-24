@@ -105,7 +105,7 @@ def build(rack, ws):
     for n in notes: print("RACK note:", n["m"], n["note"])
 
 
-def preset_of(rack, name, old, has_piece):
+def rack_preset(rack, name, old, has_piece):
     """The rack as a preset: its pieces in rack order, on top of the old default's limits that still make sense."""
     options = {p.split()[0].rsplit("/", 1)[-1]: p for p in old["pieces"]}
     pieces = [options.get(m["n"], m["n"]) for m in rack["mods"] if not m.get("own") and not m.get("skill") and has_piece(m["n"])]
@@ -128,7 +128,7 @@ def make_default(rack, name, root=None):
     text = switch.read_text(encoding="utf-8"); was = re.search(r'(?m)^DEFAULT = "([\w-]+)"$', text).group(1)
     old = json.loads(next(home.rglob(f"{was}.json")).read_text(encoding="utf-8"))
     if name != was and list(home.rglob(f"{name}.json")): sys.exit(f"REFUSED: a preset named {name} is there already")
-    new = preset_of(rack, name, old, installer)
+    new = rack_preset(rack, name, old, installer)
     if not new["pieces"]: sys.exit("REFUSED: no module on this rack is a GithubMaster piece")
     (home / "use" / f"{name}.json").write_text(json.dumps(new, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     if name != was:                       # the same name again is a new version of today's default: only its preset changes

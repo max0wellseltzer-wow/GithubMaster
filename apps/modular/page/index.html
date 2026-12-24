@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>GHM modular</title>
-<meta name="claude:search" content="A playable modular synthesizer whose modules are the real pieces of GithubMaster (GHM), the kit that guards and helps Claude Code sessions. Tap pads to send signals such as a leaked password or a push to main, watch each module change the signal on a scope, patch cables, turn real settings, write your own module, solve repair jobs, and run a real job in the cloud. Looks like a warm wooden Moog-style synth with cream panels and glowing cables.">
+<meta name="claude:search" content="A playable modular synthesizer whose modules are the real pieces of GithubMaster (GHM), the kit that guards and helps Claude Code sessions. Press keys to send signals such as a leaked password or a push to main, watch each module change the signal on a scope, patch cables, turn real settings, write your own module, solve repair jobs, and run a real job in the cloud. Looks like a warm wooden Moog-style synth with cream panels and glowing cables.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -163,13 +163,50 @@ h1 small{display:block;font:600 14px/1.1 var(--cond);opacity:.92}
 @media(prefers-reduced-motion:reduce){.tg,#cov.busy .tg svg{animation:none!important}}
 @media(min-width:620px){.tg svg{width:28px;height:28px}.tg{gap:1px 6px}}
 .steps{display:grid;gap:8px}.steps>div{background:var(--panel2);border-radius:10px;padding:11px 13px}.steps b{font:700 20px/1.1 var(--cond)}.steps p{margin:3px 0 8px;font-size:15px;line-height:1.3}.steps>div:first-child{background:var(--ink);color:var(--panel)}.steps>div:first-child p{margin-bottom:0}
+/* the modules are the instrument: they get every pixel nothing else needs */
+header{padding:4px 10px}#more,nav button{min-height:40px}#quick{min-height:40px}
+#scopebox{padding:7px}#scope{height:clamp(76px,14vh,200px)}#read{height:46px;min-height:0;padding:5px 2px 0;font-size:14px;line-height:1.22}#read p{-webkit-line-clamp:2}#read b{font-size:16px}
+#covcap{display:none}.tg{min-height:40px}.tg svg{width:20px;height:20px}
+#rackwrap{display:flex;flex-direction:column;margin-top:6px;min-height:0}
+#shelf{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 10px 6px;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 92%,#0000);mask:linear-gradient(90deg,#000 92%,#0000)}#shelf::-webkit-scrollbar{display:none}
+#shelf button{flex:none;min-height:36px;padding:0 12px;font-size:17px;border-radius:8px;box-shadow:inset 0 1px 0 #fff4,0 2px 4px #0006}#shelf small{font:600 14px/1 var(--cond);margin-left:6px}
+#rack{position:relative;inset:auto;flex:1;min-height:0;overflow:auto hidden;padding:0 10px;touch-action:pan-x}
+#mods{display:grid;height:100%;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:154px;grid-template-rows:repeat(var(--rows,1),minmax(0,1fr));gap:7px;width:max-content}
+.mod,#add{height:auto}#add{font-size:24px}#master{grid-column:span 2}
+.mod{border-radius:7px;touch-action:pan-x}
+.mod .top{height:46px;flex:none;background:var(--kc);font-size:20px;padding:3px 24px;box-shadow:0 2px 3px #0003}.mod .top small{font-size:13px}
+.mod .art{top:46px;height:calc(100% - 46px);opacity:.42}
+.mod .no{left:5px;top:5px}.mod .led{position:absolute;right:7px;top:9px;width:11px;height:11px;border-radius:50%;background:#fff6d0;box-shadow:0 0 9px 2px #ffd84a;opacity:.25;pointer-events:none;z-index:1}
+.mod .mid{min-height:0;gap:4px}.knob{touch-action:pan-x;max-width:none;font-size:14px;padding:3px 8px;background:color-mix(in srgb,var(--panel) 82%,transparent);border-radius:14px}.knob svg{width:var(--ks,88px);height:var(--ks,88px)}.knob b{font-size:17px}.knob span{max-width:110px}
+.mid.two .knob{padding:3px 2px}.mid.two .knob svg{width:60px;height:60px}.mid.two .knob span{max-width:66px}
+#master .knob{background:none;padding:0}#master .knob svg{width:66px;height:66px}#master .top{background:none}
+.dial .knob{background:none;padding:0}.dial .knob svg{width:52px;height:52px}
+.mod .win{flex:none}.mod .jacks{flex:none;height:50px}.mod .jacks .jack{margin:0 -1px}
+#src{position:relative;flex:none;margin:5px 10px 0;padding:0 4px 5px;border-radius:8px}#src div{gap:0}#src span{order:2;font-size:13px}#src div+div::before{top:17px}
+#bar{padding-top:7px}#drive{margin:0 0 7px}#play{min-height:42px;width:92px;display:flex;align-items:center;justify-content:center;gap:7px}#play svg{margin:0}
+#pads{display:flex;gap:2px;position:relative;height:clamp(84px,14vh,150px);background:#100b08;padding:0 2px 2px;border-radius:4px 4px 9px 9px;box-shadow:inset 0 5px 6px #000}
+.pad{flex:1;min-height:0;height:100%;border-radius:0 0 6px 6px;padding:48% 1px 5px;padding-top:0;align-content:end;place-items:end center;background:linear-gradient(#e9e3d4,#fffdf6 30%,#f3ecdc);box-shadow:inset 0 -5px 0 #cfc4aa;font-size:13px!important;line-height:1.02;touch-action:none;overflow:hidden}
+.pad.long{font-size:11.5px!important}.pad.bad{background:linear-gradient(#d9402e,#ff7464 30%,#ff9284);box-shadow:inset 0 -5px 0 #b63625}
+.pad.down,.pad:active,.pad.on{transform:none;box-shadow:inset 0 3px 6px #0007;filter:brightness(.93)}.pad.on{outline:3px solid #ffc21a;outline-offset:-3px}.pad.new{background:#3a2d22;color:#f6ecd8}
+.blk{position:absolute;top:0;width:28px;height:44%;min-height:0;padding:0;border-radius:0 0 5px 5px;background:linear-gradient(#37322d,#0c0a09);box-shadow:0 3px 4px #000a,inset 0 -4px 0 #4c453e;touch-action:none;z-index:1}.blk.down{box-shadow:inset 0 2px 4px #000}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px;margin-top:10px}
+.card{position:relative;overflow:hidden;border-radius:8px;background:linear-gradient(100deg,var(--key),var(--panel2));box-shadow:0 0 0 1px #0003,0 3px 5px #0004;display:flex;flex-direction:column}
+.card>b{position:relative;background:var(--kc);color:var(--ki);font:700 19px/1.05 var(--cond);padding:9px 10px;overflow-wrap:anywhere}.card>.art{position:absolute;left:0;bottom:0;width:100%;height:60%;opacity:.16}
+.card>p{position:relative;flex:1;margin:0;padding:8px 10px;font-size:14px;line-height:1.28;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}.card>div{position:relative;display:flex;gap:6px;padding:0 8px 9px}.card>div button{padding:0 12px;min-height:40px}.card>div button:last-child{flex:1}.card.in{outline:3px solid #12a765}
+@media(min-width:900px){#mods{grid-auto-columns:178px;gap:9px}#shelf,#rack{padding-inline:22px}#src{margin-inline:22px}#read{height:52px;font-size:16px}.pad{font-size:16px!important}.pad.long{font-size:16px!important}.blk{width:34px}}
+.mod .mid{container-type:size}.mid .knob svg{width:min(120px,100cqh - 46px);height:min(120px,100cqh - 46px)}.mid.two .knob svg{width:min(66px,100cqh - 46px);height:min(66px,100cqh - 46px)}#master .mid .knob svg{width:min(66px,100cqh - 46px);height:min(66px,100cqh - 46px)}
+#parts{display:none;white-space:nowrap}#plate{align-self:center;color:#ffd9a0;font:700 34px/1 var(--cond);white-space:nowrap;padding:0 26px;text-shadow:0 1px 0 #000}
+@media(max-width:620px){#parts{display:block;flex:1;min-height:40px;padding:0 8px}h1,#shelf{display:none}header{gap:6px}#more,nav button{padding:0 12px}
+#scopebox{padding:6px}#scope{height:clamp(66px,11.5vh,130px)}#read{height:34px;padding-top:4px;font-size:13.5px;line-height:1.12}#read b{font-size:15px}.tg{min-height:30px;grid-template-columns:auto auto}.tg span,#ab span{display:none}
+#src{margin-top:4px;padding-bottom:4px}#bar{padding-top:5px}#drive{margin-bottom:6px;gap:5px}#play,#line,#drive .k{min-height:40px}#drive .k{padding:0 10px}#play{width:84px}#pads{height:clamp(74px,12.5vh,130px)}#mods{grid-auto-columns:158px}}
+@media(max-height:580px){#read{display:none}}
 </style></head><body>
-<header><h1>GHM modular<small>A harness for Claude</small></h1><nav><button id="tPlay" aria-pressed="true">Play</button><button id="tJobs" aria-pressed="false">Book</button></nav><button id="more">File</button><button id="quick">Save<small>toy layout</small></button></header>
+<header><h1>GHM modular<small>A harness for Claude</small></h1><button id="parts" class="go">+ Modules</button><nav><button id="tPlay" aria-pressed="true" hidden>Play</button><button id="tJobs" aria-pressed="false">Book</button></nav><button id="more">File</button><button id="quick">Save<small>toy layout</small></button></header>
 <div id="jobbar" hidden><h2 id="jT"></h2><p id="jS"></p></div>
 <section id="scopebox"><canvas id="scope" role="img" aria-label="The signal and what each module does to it"></canvas>
 <div id="read" role="button" tabindex="0"><p id="say"><b>You’re building a harness for Claude.</b></p><div id="cov" hidden></div><button id="ab" aria-pressed="true"><i></i><span>GHM in</span></button></div></section>
-<main id="rackwrap"><div id="rack"><div id="src"></div><div id="mods"></div></div><canvas id="cables" aria-hidden="true"></canvas></main>
+<main id="rackwrap"><div id="shelf" aria-label="All modules"></div><div id="rack"><div id="mods"></div></div><div id="src"></div><canvas id="cables" aria-hidden="true"></canvas></main>
 <div id="bar"><div id="pads"></div><form id="drive"><button type="button" id="play" class="go" aria-label="Play"></button><input id="line" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Type a command to send" placeholder="Or type any command"><button class="k" id="send" hidden>Send</button><button type="button" class="k" id="bend">Bend it</button><button type="button" class="k" id="bank" aria-label="More signals"></button></form></div>
 <div id="toast" role="status"></div><div id="shade" hidden></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
-<script src="eggs.js"></script><script src="buddy.js"></script><script src="cover.js"></script><script src="run.js"></script><script src="app.js"></script>
+<script src="eggs.js"></script><script src="buddy.js"></script><script src="cover.js"></script><script src="music.js"></script><script src="run.js"></script><script src="app.js"></script>
 </body></html>

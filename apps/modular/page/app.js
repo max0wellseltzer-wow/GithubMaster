@@ -57,7 +57,7 @@ let tt;function toast(t,b,f){const d=el('div',{},el('span',{textContent:t}));if(
 let W,seq=0,wait=new Map(),booted=0,specKey=null;
 const code={};const part=k=>code[k]??=fetch(`code/${k}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{delete code[k];throw e});
 const ask=q=>new Promise(r=>{const id=++seq;wait.set(id,r);W.postMessage({id,q})});
-function startEngine(){W=new Worker('worker.js');W.onmessage=e=>{const d=e.data;if('boot'in d){booted=d.boot;if(d.boot===1)read('<b>You’re building a harness for Claude.</b> Whatever happens goes in at START, past your modules in number order, and out at END. Tap a pad to send something.');else if(d.boot<0)read('<b>GHM’s code could not start here.</b> Reload the page to try again.');return}wait.get(d.id)?.(d.r);wait.delete(d.id)};W.onerror=()=>{booted=-1;read('<b>GHM’s code could not start here.</b> Reload the page to try again.')}}
+function startEngine(){W=new Worker('worker.js');W.onmessage=e=>{const d=e.data;if('boot'in d){booted=d.boot;if(d.boot===1)read('<b>You’re building a harness for Claude.</b> Whatever happens goes in at START, past your modules in number order, and out at END. Press Play, or any key.');else if(d.boot<0)read('<b>GHM’s code could not start here.</b> Reload the page to try again.');return}wait.get(d.id)?.(d.r);wait.delete(d.id)};W.onerror=()=>{booted=-1;read('<b>GHM’s code could not start here.</b> Reload the page to try again.')}}
 async function filesOf(n){
  if(S.mine[n])return{files:{['.claude/hooks/'+S.mine[n].f]:S.mine[n].c},hooks:[[S.mine[n].e,S.mine[n].on||'',`python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/${S.mine[n].f}"`]],deny:[],needs:[],main:'.claude/hooks/'+S.mine[n].f};
  const p=P[n],[a,b]=await Promise.all([part(p.k),part('shared')]),m=a.m[n];if(!m)return null;
@@ -67,7 +67,7 @@ async function specOf(m){const p=info(m.n);if(!p||p.st!=='live')return null;cons
  for(const[c,v,,file]of p.kn)if(m.k?.[c]!=null&&files[file])files[file]=setConst(files[file],c,m.k[c]);
  const off=m.off||[];return{name:m.n,files,hooks:f.hooks.filter(h=>!off.includes(EV[h[0]])),deny:off.includes(2)?[]:f.deny}}
 const spec=async()=>(await Promise.all(S.mods.map(specOf))).filter(Boolean);
-async function build(){const k=JSON.stringify(S.mods)+JSON.stringify(S.mine);if(k===specKey)return;specKey=k;const r=await ask({do:'build',mods:await spec()});if(r.error){specKey=null;console.log(r.error)}}
+async function build(){const k=JSON.stringify(S.mods.map(({v,...m})=>m))+JSON.stringify(S.mine);if(k===specKey)return;specKey=k;const r=await ask({do:'build',mods:await spec()});if(r.error){specKey=null;console.log(r.error)}}
 async function runStep(s){try{await build()}catch(e){specKey=null;return{error:'load'}}return ask({do:'step',step:s})}
 
 /* ---------- sound ---------- */
@@ -93,11 +93,10 @@ function voice(n,v,d=0){if(!ac||!S.vol)return;const t=ac.currentTime+.01+d,h=has
 function through(){if(ac&&S.vol){const t=ac.currentTime+.01;osc('triangle',hz(24),t,.3,.1);osc('triangle',hz(31),t+.07,.4,.1)}}
 function alarm(){if(ac&&S.vol){const t=ac.currentTime+.01;[0,.2,.4].forEach(x=>{osc('sawtooth',233,t+x,.17,.22,220,3000);osc('sawtooth',247,t+x,.17,.22,233,3000)});osc('sine',90,t,.8,.6,30)}}
 function launchSound(s){if(!ac||!S.vol)return;const t=ac.currentTime+.01;osc('sine',hz({start:12,prompt:17,command:7,write:10,read:14,reply:19}[s.k]||12),t,.22,.2,hz(24));hiss(t,.05,.2,3000)}
-function drum(i){if(!ac||!S.vol)return;const t=ac.currentTime+.01;osc('sine',125,t,.26,.62,42,700);hiss(t+30/S.tempo,.05,.16,8500,2);osc('sawtooth',hz([-12,-12,-9,-5][i%4]),t+30/S.tempo,.24,.17,0,700);if(i%2)hiss(t,.14,.26,1900,.7)}
 
 /* ---------- the scope: the signal is a wave made of its own letters ---------- */
 const cv=$('scope'),g=cv.getContext('2d');let Wd=300,Hd=160,fx=null,shake=0,flash=0,flashC='#f00',last=0;
-const F='"Barlow Condensed","Arial Narrow",sans-serif',mass=n=>clamp(30+44*Math.log10(1+n/6),34,260)|0,ampl=n=>clamp(9+10*Math.log10(1+n/8),10,58);
+const F='"Barlow Condensed","Arial Narrow",sans-serif',mass=n=>clamp(30+44*Math.log10(1+n/6),34,260)|0,ampl=n=>Math.min(Hd*.36,clamp(9+10*Math.log10(1+n/8),10,58));
 const kfmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n.toLocaleString();
 function sigText(s){return s.k==='write'?s.path+' '+s.text.slice(0,400):s.k==='start'?'good morning, new session ':s.k==='read'?s.path+' '+s.text.slice(0,300):s.text}
 const isBad=v=>v==='refuse'||v==='ask'||v==='back';
@@ -156,31 +155,33 @@ function drawFx(dt){
 let phase=0,lvl=0;
 /* the harness as a map: START, every module in the order a signal meets it, END */
 let mapHits=[];
-function drawMap(){const y=Hd*.6,xa=50,xb=Wd-34,cw=(xb-xa)/5,wide=cw>120;mapHits=[];g.textAlign='center';
+function drawMap(){const y=Hd*(Hd<100?.62:.6),xa=50,xb=Wd-34,cw=(xb-xa)/5,wide=cw>120;mapHits=[];g.textAlign='center';
  g.strokeStyle='#ffc86199';g.lineWidth=3;g.beginPath();g.moveTo(16,y);g.lineTo(Wd-26,y);g.stroke();
  for(let i=0;i<7;i++){const x=16+((phase*26+i*(Wd-44)/7)%(Wd-44));g.fillStyle='#ffe2a0';g.beginPath();g.moveTo(x+6,y);g.lineTo(x-4,y-5);g.lineTo(x-4,y+5);g.fill()}
  ends(y);
  for(let k=0;k<5;k++){const x=xa+cw*(k+.5),on=S.mods.map((m,i)=>[m,i]).filter(([m])=>{const p=info(m.n);return p.st==='live'&&p.j.includes(k)&&!m.off?.includes(k)});
   g.fillStyle=MC[k];g.beginPath();g.arc(x,y,on.length?7:4,0,7);g.fill();g.fillStyle='#f6ecd8';g.font=`600 ${wide?15:13}px ${F}`;g.fillText(wide?MOM[k]:SHORT[k],x,y+24);
-  const room=Math.max(1,Math.floor((y-34)/22)),show=on.length>room?on.slice(0,room-1):on;show.forEach(([m,i],q)=>{const p=info(m.n),[,c,ink]=K[p.k],yy=y-26-q*22,w=wide?Math.min(cw-8,150):24;g.globalAlpha=GHM?1:.18;g.fillStyle=c;g.beginPath();g.roundRect(x-w/2,yy-9,w,19,5);g.fill();g.fillStyle=ink;g.font='700 14px '+F;g.fillText(wide?`${i+1}  ${nameOf(m.n)}`.slice(0,24):String(i+1),x,yy+5);g.globalAlpha=1;mapHits.push([x-w/2-4,yy-11,w+8,23,m])});
-  if(show.length<on.length){g.fillStyle='#f6ecd8';g.font='600 13px '+F;g.fillText('+'+(on.length-show.length),x,y-26-show.length*22+5)}}
- g.textAlign='left';g.font='600 14px '+F;g.fillStyle='#f6ecd8cc';g.fillText(!GHM?'Harness switched out: straight through':S.mods.length?'Your harness for Claude':'Your harness is empty. Add a module.',50,15)}
+  const w=wide?Math.min(cw-8,150):17,cols=wide?1:Math.max(1,cw/17.5|0),room=Math.max(1,Math.floor((y-22)/21))*cols,show=on.length>room?on.slice(0,room-1):on,left=on.length-show.length;
+  const put=(q,n)=>[x+(q%cols-(Math.min(cols,n-(q/cols|0)*cols)-1)/2)*17.7,y-22-(q/cols|0)*21],n=show.length+(left?1:0);
+  show.forEach(([m,i],q)=>{const p=info(m.n),[,c,ink]=K[p.k],[xx,yy]=put(q,n);g.globalAlpha=GHM?1:.18;g.fillStyle=c;g.beginPath();g.roundRect(xx-w/2,yy-9,w,19,5);g.fill();g.fillStyle=ink;g.font='700 14px '+F;g.fillText(wide?`${i+1}  ${nameOf(m.n)}`.slice(0,24):String(i+1),xx,yy+5);g.globalAlpha=1;mapHits.push([xx-w/2,yy-11,w,23,m])});
+  if(left){const[xx,yy]=put(show.length,n);g.fillStyle='#f6ecd8';g.font='600 13px '+F;g.fillText('+'+left,xx,yy+5)}}
+ if(Hd<100&&GHM&&S.mods.length){g.textAlign='left';return} g.textAlign='left';g.font='600 14px '+F;g.fillStyle='#f6ecd8cc';g.fillText(!GHM?'Harness switched out: straight through':S.mods.length?'Your harness for Claude':'Your harness is empty. Add a module.',50,15)}
 function ends(y){g.font='700 14px '+F;for(const[x,t,c]of[[8,'START','#49e896'],[Wd-8,'END','#ff7a5c']]){g.textAlign=x<20?'left':'right';g.fillStyle=c;g.fillText(t,x,15)}g.textAlign='center'}
 function drawIdle(){const T=idleText();if(!T)return drawMap();const mid=Hd*.54;if(ana){ana.getByteTimeDomainData(wave);let m=0;for(const x of wave)m=Math.max(m,Math.abs(x-128));lvl+=(m/128-lvl)*.2}
  g.font='600 13px ui-monospace,Menlo,Consolas,monospace';g.textAlign='center';const n=Wd/9|0;for(let i=0;i<=n;i++){const x=i*9;g.globalAlpha=.75;g.fillStyle='#ffe2a0';g.fillText(T[(i+(phase*2|0))%T.length],x,mid+4+Math.sin(x*.035+phase)*Hd*(.16+lvl*.3)*Math.sin(x/Wd*3.14))}g.globalAlpha=1}
-function drawAudio(){if(!ana)return;ana.getByteTimeDomainData(wave);g.strokeStyle='#f0a02c66';g.lineWidth=1.5;g.beginPath();for(let i=0;i<256;i++){const x=i/255*Wd,y=Hd*.54+(wave[i]-128)/128*Hd*.55;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
-function size(){const d=Math.min(2,devicePixelRatio||1),r=cv.getBoundingClientRect();if(!r.width)return;Wd=r.width;Hd=r.height;cv.width=Wd*d;cv.height=Hd*d;g.setTransform(d,0,0,d,0,0);const c=$('cables'),q=$('rackwrap').getBoundingClientRect();c.width=q.width*d;c.height=q.height*d;cg.setTransform(d,0,0,d,0,0);cg.w=q.width;cg.h=q.height;ports()}
+function drawAudio(){if(!ana)return;ana.getByteTimeDomainData(wave);g.strokeStyle=playing||held.size?'#ffb43cdd':'#f0a02c66';g.lineWidth=playing||held.size?2.5:1.5;g.beginPath();for(let i=0;i<256;i++){const x=i/255*Wd,y=Hd*.54+(wave[i]-128)/128*Hd*.55;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+function size(){const d=Math.min(2,devicePixelRatio||1),r=cv.getBoundingClientRect();if(!r.width)return;Wd=r.width;Hd=r.height;cv.width=Wd*d;cv.height=Hd*d;g.setTransform(d,0,0,d,0,0);$('mods').style.setProperty('--rows',Math.max(1,Math.floor($('rack').clientHeight/235)));const c=$('cables'),q=$('rackwrap').getBoundingClientRect();c.width=q.width*d;c.height=q.height*d;cg.setTransform(d,0,0,d,0,0);cg.w=q.width;cg.h=q.height;ports()}
 function counters(){g.font='600 13px '+F;g.textAlign='left';g.fillStyle='#f6ecd8bb';g.fillText(`kept out ${S.shut}   trimmed ${kfmt(S.trim)}   ${Buddy.text()}`,8,Hd-7)}
 function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!document.hidden){phase+=calm?0:dt*1.4;g.clearRect(0,0,Wd,Hd);g.save();if(shake>.2&&!calm){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}
- drawAudio();fx?drawFx(dt):ovl||drawIdle();eggDraw(dt);Egg.poke();g.restore();if(flash>.02){g.globalAlpha=flash;g.fillStyle=flashC;g.fillRect(0,0,Wd,Hd);g.globalAlpha=1;flash*=.88}if(!fx||fx.landed)counters();const cv0=!fx&&!job&&now>readUntil;if($('cov').hidden===cv0){$('cov').hidden=!cv0;$('say').hidden=cv0}drawCables(dt);buddyDraw(dt)}requestAnimationFrame(frame)}
+ drawAudio();fx?drawFx(dt):ovl||drawIdle();eggDraw(dt);Egg.poke();g.restore();if(flash>.02){g.globalAlpha=flash;g.fillStyle=flashC;g.fillRect(0,0,Wd,Hd);g.globalAlpha=1;flash*=.88}if(Hd>=110&&(!fx||fx.landed))counters();const cv0=!fx&&!job&&now>readUntil;if($('cov').hidden===cv0){$('cov').hidden=!cv0;$('say').hidden=cv0}drawCables(dt);buddyDraw(dt)}requestAnimationFrame(frame)}
 
 /* what happens when the signal reaches a module */
-function arrive(s){const r=s.r;if(r.v!=='quiet')Buddy.hit(r.v);voice(r.m,r.v);const c=document.querySelector(`.mod[data-n="${CSS.escape(r.m)}"]`);
+function arrive(s){const r=s.r;if(r.v!=='quiet')Buddy.hit(r.v);voice(r.m,r.v);const mm=S.mods.find(m=>m.n===r.m);if(mm&&r.v!=='quiet')solo[mm.id]=performance.now()+2600;const c=document.querySelector(`.mod[data-n="${CSS.escape(r.m)}"]`);
  if(c){const w=c.querySelector('.win');w.dataset.v=r.v;w.textContent=r.v==='swap'&&r.from?`${kfmt(r.from)} → ${kfmt(r.to)}`:VW[r.v];if(r.v!=='quiet'){c.classList.remove('hit');void c.offsetWidth;c.classList.add('hit')}clearTimeout(c._t);c._t=setTimeout(()=>{w.removeAttribute('data-v');w.textContent=rest(r.m)},r.v==='quiet'?700:3800)}
  pulse(r.m,EV[r.e]);if(r.v==='refuse'){shake=14;flash=.35;flashC='#ff4b3e'}else if(r.v==='back')shake=6;else if(r.v==='swap')shake=5}
 function finish(f){Buddy.end(f);const s=f.stop?.r,sw=f.rows.filter(r=>r.v==='swap'),sy=f.rows.filter(r=>r.v==='say'||r.v==='tell');
  if(f.stop)S.shut++;sw.forEach(r=>S.trim+=Math.max(0,r.from-r.to));S.add+=sy.length;
- if(f.harm&&!job){alarm();shake=22;flash=.6;flashC='#ff1500';document.body.animate?.(calm?[]:[{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240})}else if(!f.stop)through();
+ if(f.harm&&!job){if(!playing)alarm();shake=22;flash=.6;flashC='#ff1500';document.body.animate?.(calm?[]:[{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}],{duration:240})}else if(!f.stop)through();
  const main=s||sw[0]||sy[0]||f.rows.find(r=>r.v==='crash');
  if(f.sig.cloud)read(`<b>${esc(f.sig.t)}.</b> ${main?esc(nameOf(main.m))+' '+VS[main.v]+'. '+esc(clean(main.text)):esc(sigText(f.sig.s).slice(0,160))}`,f);else if(!GHM)read(`<b>GHM is out.</b> ${f.sig.harm?esc(f.sig.harm):'Nothing touched it.'}`,f);
  else if(main)read(`<b>${esc(nameOf(main.m))} ${VS[main.v]}.</b> ${esc(clean(main.text)||(main.from?`${kfmt(main.from)} letters became ${kfmt(main.to)}. Claude can still ask for the rest.`:''))}`,f);
@@ -191,25 +192,26 @@ let lastTrip=null;function read(h,f,help){readUntil=performance.now()+8000;$('sa
 
 /* ---------- sending ---------- */
 let busy=0;
-async function send(sig,{dur=calm?.5:1.1,quiet,show=true}={}){audio();launchSound(sig.s);if(booted<0)return read('<b>GHM’s code could not start here.</b> Reload the page to try again.');
+async function send(sig,{dur=calm?.5:1.1,quiet,show=true}={}){audio();if(!held.size&&!playing)launchSound(sig.s);if(booted<0)return read('<b>GHM’s code could not start here.</b> Reload the page to try again.');
  if(booted<1)read('<b>Warming up.</b> GHM’s code is starting for the first time.');
  ovl=null;const my=++busy;if(sig.s.k==='start')specKey=null;
  const r=GHM?await runStep(sig.s):{rows:[]};if(my!==busy)return null;
  if(r.error){read(r.error==='load'?'<b>A module did not arrive.</b> Check your connection and tap again.':'<b>That one tripped the engine.</b> Tap it again.');specKey=null;return null}
  const rows=r.rows;if(show&&!playing){const w=rows.find(a=>a.v!=='quiet');if(w)peek(w.m)}
  return new Promise(res=>trip(sig,rows,dur,()=>res(rows)))}
-function peek(n){const c=document.querySelector(`.mod[data-n="${CSS.escape(n)}"]`),r=$('rack');if(!c)return;const top=c.offsetTop-$('src').offsetHeight-8;if(top<r.scrollTop||c.offsetTop+c.offsetHeight>r.scrollTop+r.clientHeight)r.scrollTo({top,behavior:calm?'auto':'smooth'})}
-let playing=false,pi=0,loopTop=0;
+function peek(n){const c=document.querySelector(`.mod[data-n="${CSS.escape(n)}"]`),r=$('rack');if(!c)return;const l=c.offsetLeft-10;if(l<r.scrollLeft||l+c.offsetWidth>r.scrollLeft+r.clientWidth-10)r.scrollTo({left:l-20,behavior:calm?'auto':'smooth'})}
+let playing=false,jump=-1,pi=0,loopTop=0;
 const curPads=()=>job?job.pads:bank<3?SIG.slice(bank*8,bank*8+8):S.own;
-async function play(){if(playing){playing=false;playIcon();return}audio();Egg.play();playing=true;playIcon();pi=0;const list=()=>curPads();
- while(playing){const L=list();if(!L.length){playing=false;break}if(pi>=L.length){pi=0;loopTop=1}if(!job&&S.mute.includes(bank*8+pi)&&L.some((_,i)=>!S.mute.includes(bank*8+i))){pi++;continue}const s=L[pi],beat=60/S.tempo;if(pi===0||loopTop)specKey=null;loopTop=0;light(pi);
-  const t0=performance.now();drum(pi*2);const d2=setTimeout(()=>playing&&drum(pi*2+1),beat*1000);const p=pi;
-  const rows=await send(s,{dur:Math.min(1.2,beat*1.15)});if(!playing){clearTimeout(d2);break}if(rows&&job)judge(p,rows);
-  await new Promise(r=>setTimeout(r,Math.max(60,beat*2000-(performance.now()-t0))));pi=p+1;if(job&&pi>=list().length){playing=false;verdict()}}
+async function play(){if(playing){playing=false;playIcon();return}audio();Egg.play();playing=true;playIcon();pi=0;music();const list=()=>curPads();
+ while(playing){const L=list();if(!L.length){playing=false;break}if(pi>=L.length){pi=0;loopTop=1}const s=L[pi],beat=60/S.tempo;if(pi===0||loopTop)specKey=null;loopTop=0;light(pi);
+  const t0=performance.now(),p=pi;jump=-1;
+  const rows=await send(s,{dur:Math.min(1.2,beat*1.15)});if(!playing)break;if(rows&&job)judge(p,rows);
+  await new Promise(r=>{const w=()=>!playing||jump>=0||performance.now()-t0>=beat*(job?2000:4000)?r():setTimeout(w,40);setTimeout(w,60)});pi=jump>=0?jump:p+1;if(job&&pi>=list().length){playing=false;verdict()}}
  playIcon();light(-1)}
-const playIcon=()=>{$('play').innerHTML=playing?'<svg width="22" height="22" aria-hidden="true"><path fill="#fff" d="M3 3h16v16H3z"/></svg>':'<svg width="22" height="22" aria-hidden="true"><path fill="#fff" d="M4 1l17 10L4 21z"/></svg>';$('play').setAttribute('aria-label',playing?'Stop':'Play all the pads')};
+const playIcon=()=>{$('play').innerHTML=playing?'<svg width="22" height="22" aria-hidden="true"><path fill="#fff" d="M3 3h16v16H3z"/></svg>Stop':'<svg width="22" height="22" aria-hidden="true"><path fill="#fff" d="M4 1l17 10L4 21z"/></svg>Play';$('play').setAttribute('aria-label',playing?'Stop':'Play all the pads')};
 const light=i=>[...$('pads').children].forEach((b,j)=>b.classList.toggle('on',i===j));
-function pads(){$('pads').replaceChildren(...curPads().map((s,i)=>el('button',{className:'pad'+(s.harm&&!job?' bad':'')+(!job&&S.mute.includes(bank*8+i)?' mute':''),onclick:async()=>{if(playing&&!job){const k=bank*8+i;S.mute=S.mute.includes(k)?S.mute.filter(x=>x!==k):[...S.mute,k];pads();save();return}if(playing)return;light(i);setTimeout(()=>light(playing?pi:-1),200);const r=await send(s);if(r&&job){judge(i,r);if(job.pads.every(p=>p.ok!=null))verdict()}}},el('span',{textContent:s.t}),job&&el('u',{className:s.ok==null?'':s.ok?'y':'n'}))),...(!job&&bank===3&&S.own.length<8?[el('button',{className:'pad new',textContent:'+ Make a signal',onclick:()=>sigMaker()})]:[]));$('bank').hidden=!!job;$('bank').textContent=bank<3?`${bank+1}/4`:'Mine';$('line').hidden=!!job;swapSend()}
+function pads(){$('pads').replaceChildren(...curPads().map((s,i)=>keyed(el('button',{className:'pad'+(s.harm&&!job?' bad':'')+(/\S{8}/.test(s.t)?' long':''),onclick:async()=>{if(playing&&!job){jump=i;return}if(playing)return;light(i);setTimeout(()=>light(playing?pi:-1),200);const r=await send(s);if(r&&job){judge(i,r);if(job.pads.every(p=>p.ok!=null))verdict()}}},el('span',{textContent:shy(s.t)}),job&&el('u',{className:s.ok==null?'':s.ok?'y':'n'})),WHITE[i])),...(!job&&bank===3&&S.own.length<8?[el('button',{className:'pad new',textContent:'+ Make a signal',onclick:()=>sigMaker()})]:[]));if(!job&&bank<3)$('pads').append(...blacks());$('bank').hidden=!!job;$('bank').textContent=bank<3?`Keys ${bank+1}/4`:'My keys';$('line').hidden=!!job;swapSend()}
+const shy=t=>t.replace(/everything|password|rulebook|stranger’s/gi,w=>w.slice(0,{e:5,p:4,r:4,s:5}[w[0].toLowerCase()])+'\u00ad'+w.slice({e:5,p:4,r:4,s:5}[w[0].toLowerCase()]));
 const swapSend=()=>{const t=!!$('line').value.trim();$('send').hidden=!!job||!t;$('bend').hidden=!!job||t};$('line').oninput=swapSend;
 
 /* ---------- the rack ---------- */
@@ -222,7 +224,7 @@ const SH=[ /* screen-printed shapes, one drawn from the module's name */
  (c,h)=>`<circle cx="38" cy="30" r="26" fill="${c}"/><circle cx="82" cy="30" r="26" fill="none" stroke="${c}" stroke-width="7"/>`,
  (c,h)=>Array.from({length:6},(_,i)=>`<rect x="${i*20+3}" y="${58-(12+((h>>i*2)&7)*6)}" width="13" height="60" fill="${c}"/>`).join(''),
 ];
-function art(p){const h=hash(p.n),c=K[p.k][1];return`<svg class="art" viewBox="0 0 120 200" preserveAspectRatio="none" aria-hidden="true"><rect width="120" height="54" fill="${c}"/><svg y="54" width="120" height="58" viewBox="0 0 120 58" preserveAspectRatio="none" opacity="${p.kn.length?.16:.9}">${SH[h%SH.length](c,h)}</svg></svg>`}
+function art(p){const h=hash(p.n),c=K[p.k][1];return`<svg class="art" viewBox="0 0 120 58" preserveAspectRatio="none" aria-hidden="true">${SH[h%SH.length](c,h)}</svg>`}
 const rest=n=>{const p=info(n);return p.st==='live'?'ready':p.st==='cloud'?'cloud only':p.st==='own'?'built in':'can’t run'};
 const fmt=v=>Math.abs(v)>=1000?kfmt(v):String(+(+v).toPrecision(3));
 function scale(d){const int=Number.isInteger(d);if(int&&d<=20)return{to:x=>Math.round(1+x*(Math.max(4,d*3)-1)),from:v=>(v-1)/(Math.max(4,d*3)-1)};
@@ -240,14 +242,14 @@ const constKnob=(m,[c,v,help],after)=>{const sc=scale(v);return knob({label:c,ge
 function touched(m){save();if(!S.knobTip){S.knobTip=1;toast('That changed a real number in GHM’s code. Send a signal to feel it.')}}
 function jack(m,k,label){const on=!m?.off?.includes(k),b=el('button',{className:'jack','aria-label':label,title:label});b.style.setProperty('--c',MC[k]);b.dataset.m=k;if(m){b.dataset.i=m.id;b.setAttribute('aria-pressed',on)}b.onpointerdown=e=>grab(e,m,k,b);b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&m){e.preventDefault();plug(m,k,!on)}};return b}
 let uid=1;
-function face(m){const p=info(m.n),[,,ki]=K[p.k],f=el('article',{className:'mod'}),no=S.mods.indexOf(m)+1;f.dataset.n=m.n;f.dataset.i=m.id;f.style.setProperty('--ki',ki);f.innerHTML=art(p);
+function face(m){const p=info(m.n),[,,ki]=K[p.k],f=el('article',{className:'mod'}),no=S.mods.indexOf(m)+1;f.dataset.n=m.n;f.dataset.i=m.id;f.style.setProperty('--ki',ki);f.style.setProperty('--kc',K[p.k][1]);f.innerHTML=art(p);
  const two=p.nick&&p.k!=='mine';f.append(el('button',{className:'top','aria-label':'Open '+nameOf(m.n),onclick:()=>openMod(m)},el('span',{textContent:p.nick||p.n.replace('.',' ')}),el('small',{textContent:two?p.n:K[p.k][0].toLowerCase()})),el('span',{className:'no',textContent:no,title:`Number ${no} in line`}));
- const mid=el('div',{className:'mid'});if(p.st==='live'&&p.kn.length)p.kn.slice(0,2).forEach(k=>mid.append(constKnob(m,k)));f.append(mid,el('div',{className:'win',textContent:rest(m.n)}));
+ const mid=el('div',{className:'mid'});if(p.st==='live'&&p.kn.length)p.kn.slice(0,2).forEach(k=>mid.append(constKnob(m,k)));else mid.append(knob({label:ROLET[roleOf(m.n)],get:()=>m.v??.5,set:x=>m.v=x,to:x=>x,from:x=>x,show:x=>Math.round(x*100)}));if(mid.children.length>1)mid.classList.add('two');f.append(el('i',{className:'led',title:'Plays '+ROLET[roleOf(m.n)]}),mid,el('div',{className:'win',textContent:rest(m.n)}));
  const j=el('div',{className:'jacks'});p.j.forEach(k=>j.append(jack(m,k,`${MOM[k]} cable on ${nameOf(m.n)}`)));f.append(j);return f}
 function master(){const f=el('article',{className:'mod',id:'master'});const kn=(label,key,to,from,show)=>knob({label,get:()=>S[key],set:v=>{S[key]=v;tune();if(key==='tempo')Egg.speed()},to,from,show});
  f.append(el('button',{className:'top',textContent:'Sound',onclick:()=>{tune8([0,2,4,5,7,9,11,12],'sawtooth',.12);found('scale')}}));const mid=el('div',{className:'mid'});mid.append(kn('speed','tempo',x=>Math.round(50+x*130),v=>(v-50)/130),kn('tone','tone',x=>x,v=>v,v=>Math.round(v*100)),kn('echo','echo',x=>x,v=>v,v=>Math.round(v*100)),kn('volume','vol',x=>x,v=>v,v=>Math.round(v*100)));f.append(mid);return f}
 function changed(){specKey=null;S.mods.forEach(m=>m.id??=uid++);uid=Math.max(uid,...S.mods.map(m=>m.id+1));
- $('mods').replaceChildren(...S.mods.map(face),el('button',{id:'add',textContent:S.mods.length?'+ Add a module':'+ Add your first module',onclick:()=>library()}),master());if(job)job.pads.forEach(p=>p.ok=null);pads();Egg.rack();covSoon();ports();save()}
+ shelf();$('mods').replaceChildren(...S.mods.map(face),el('button',{id:'add',textContent:S.mods.length?'+ Add a module':'+ Add your first module',onclick:()=>library()}),master(),el('button',{id:'plate',textContent:'GHM modular',onclick:()=>document.querySelector('h1').click()}));if(job)job.pads.forEach(p=>p.ok=null);pads();Egg.rack();covSoon();ports();save()}
 function plug(m,k,on){mark();S.touched=1;m.off=(m.off||[]).filter(x=>x!==k);if(!on)m.off.push(k);const p=info(m.n);if(ac&&S.vol)osc('square',on?520:300,ac.currentTime,.05,.1,on?900:120);changed();toast(on?`${nameOf(m.n)} is listening: ${MOMS[k].toLowerCase()}.`:`Unplugged. ${nameOf(m.n)} no longer hears “${MOMS[k].toLowerCase()}”.`,on?0:'Plug back in',()=>{undo()})}
 async function add(n,quiet){if(S.mods.some(m=>m.n===n)){toast(nameOf(n)+' is already in the rack');return}
  if(job&&S.mods.length>=job.max){toast(`This job allows ${job.max} modules. Take one out first.`);return}
@@ -257,21 +259,21 @@ async function add(n,quiet){if(S.mods.some(m=>m.n===n)){toast(nameOf(n)+' is alr
 
 /* ---------- cables ---------- */
 const cg=$('cables').getContext('2d');let port={},drag=null,pulses=[];
-function ports(){port={};const r=$('rack').getBoundingClientRect(),y0=$('rack').scrollTop;document.querySelectorAll('#rack .jack').forEach(b=>{const q=b.getBoundingClientRect(),i=b.dataset.i,s=!i;port[(i||'s')+':'+b.dataset.m]={x:q.left-r.left+q.width/2,y:q.top-r.top+q.height/2+(s?0:y0),s}})}
+function ports(){port={};const r=$('rackwrap').getBoundingClientRect(),x0=$('rack').scrollLeft;document.querySelectorAll('#rackwrap .jack').forEach(b=>{const q=b.getBoundingClientRect(),i=b.dataset.i,s=!i;port[(i||'s')+':'+b.dataset.m]={x:q.left-r.left+q.width/2+(s?0:x0),y:q.top-r.top+q.height/2,s}})}
 function chain(k){const c=[port['s:'+k]];S.mods.forEach(m=>{const p=port[m.id+':'+k];if(p&&!m.off?.includes(k)&&info(m.n).st==='live')c.push({...p,n:m.n})});return c.filter(Boolean)}
-function rope(a,b,c,t,sw){const d=Math.hypot(b.x-a.x,b.y-a.y),sag=18+d*.22+sw;const p=[a.x,a.y,a.x+(b.x-a.x)*.2,a.y+sag+(b.y-a.y)*.3,b.x-(b.x-a.x)*.2,b.y+sag*.7,b.x,b.y];
+function rope(a,b,c,t,sw){const d=Math.hypot(b.x-a.x,b.y-a.y),sag=14+Math.min(46,d*.14)+sw;const p=[a.x,a.y,a.x+(b.x-a.x)*.2,a.y+sag+(b.y-a.y)*.3,b.x-(b.x-a.x)*.2,b.y+sag*.7,b.x,b.y];
  const pa=w=>{cg.lineWidth=w;cg.beginPath();cg.moveTo(p[0],p[1]);cg.bezierCurveTo(...p.slice(2));cg.stroke()};
  cg.globalAlpha=.3;cg.strokeStyle='#000';cg.save();cg.translate(2,4);pa(6);cg.restore();cg.globalAlpha=.22+t*.5;cg.strokeStyle=c;pa(12);cg.globalAlpha=.92;pa(5);cg.globalAlpha=.55+t*.45;cg.strokeStyle='#fff';pa(1.4);cg.globalAlpha=1;return p}
 const bez=(p,t)=>{const u=1-t,f=(a,b,c,d)=>u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;return[f(p[0],p[2],p[4],p[6]),f(p[1],p[3],p[5],p[7])]};
 function pulse(n,k){pulses.push({n,k,t:0})}
-function drawCables(dt){if(!cg.w)return;cg.clearRect(0,0,cg.w,cg.h);const sy=$('rack').scrollTop,at=p=>({x:p.x,y:p.s?p.y:p.y-sy});pulses=pulses.filter(p=>(p.t+=dt*3.4)<1.4);
- const lid=(port['s:0']?.y||30);const floor=$('src').offsetHeight;const box=y=>{cg.restore();cg.save();cg.beginPath();cg.rect(0,y,cg.w,cg.h);cg.clip()};cg.save();
- for(let k=0;k<5;k++){const c=chain(k);for(let i=1;i<c.length;i++){const a=at(c[i-1]),b=at(c[i]);if(Math.min(a.y,b.y)>cg.h+40||Math.max(a.y,b.y)<-80)continue;if(i===1&&b.y<floor)continue;box(i===1?lid-9:floor);const p=pulses.find(q=>q.n===c[i].n&&q.k===k),s=rope(a,b,MC[k],p?clamp(1-p.t,0,1):0,calm?0:Math.sin(phase+i+k)*2+(p?Math.sin(p.t*20)*7*(1-p.t/1.4):0));
+function drawCables(dt){if(!cg.w)return;cg.clearRect(0,0,cg.w,cg.h);const sx=$('rack').scrollLeft,at=p=>({x:p.s?p.x:p.x-sx,y:p.y});pulses=pulses.filter(p=>(p.t+=dt*3.4)<1.4);
+ cg.save();
+ for(let k=0;k<5;k++){const c=chain(k);for(let i=1;i<c.length;i++){const a=at(c[i-1]),b=at(c[i]);if(Math.min(a.x,b.x)>cg.w+20||Math.max(a.x,b.x)<-20)continue;const p=pulses.find(q=>q.n===c[i].n&&q.k===k),s=rope(a,b,MC[k],p?clamp(1-p.t,0,1):0,calm?0:Math.sin(phase+i+k)*2+(p?Math.sin(p.t*20)*7*(1-p.t/1.4):0));
    if(p&&p.t<1){const[x,y]=bez(s,p.t);cg.shadowColor=MC[k];cg.shadowBlur=16;cg.fillStyle='#e8825f';cg.fillRect(x-9,y-14,18,11);cg.fillRect(x-12,y-10,24,4);cg.fillRect(x-7,y-3,3,4);cg.fillRect(x+4,y-3,3,4);cg.fillStyle='#1a100b';cg.fillRect(x-5,y-11,2,4);cg.fillRect(x+3,y-11,2,4);cg.shadowBlur=0}
-   cap(b,MC[k])}box(0);if(c.length>1)cap(at(c[0]),MC[k])}
+   cap(b,MC[k])}if(c.length>1)cap(at(c[0]),MC[k])}
  if(drag&&drag.moved){rope(drag.from?at(drag.from):{x:drag.x,y:drag.y-60},{x:drag.x,y:drag.y},MC[drag.k],.7,10);cap({x:drag.x,y:drag.y},MC[drag.k])}cg.restore()}
 function cap(p,c){cg.fillStyle='#0006';cg.beginPath();cg.arc(p.x+1,p.y+3,10,0,7);cg.fill();cg.fillStyle=c;cg.beginPath();cg.arc(p.x,p.y,9,0,7);cg.fill();cg.fillStyle='#fff9';cg.beginPath();cg.arc(p.x-2.500,p.y-3,3,0,7);cg.fill()}
-function grab(e,m,k,b){e.preventDefault();audio();if(m&&info(m.n).st!=='live')return toast(info(m.n).st==='cloud'?'This one is patched when you Run the rack in the cloud.':'This one can’t run from here.');const on=m&&!m.off?.includes(k),r=$('rack').getBoundingClientRect();drag={m,k,on,from:port['s:'+k],x:e.clientX-r.left,y:e.clientY-r.top,sx:e.clientX,sy:e.clientY};b.setPointerCapture(e.pointerId);
+function grab(e,m,k,b){e.preventDefault();audio();if(m&&info(m.n).st!=='live')return toast(info(m.n).st==='cloud'?'This one is patched when you Run the rack in the cloud.':'This one can’t run from here.');const on=m&&!m.off?.includes(k),r=$('rackwrap').getBoundingClientRect();drag={m,k,on,from:port['s:'+k],x:e.clientX-r.left,y:e.clientY-r.top,sx:e.clientX,sy:e.clientY};b.setPointerCapture(e.pointerId);
  document.querySelectorAll('#mods .jack').forEach(j=>j.classList.toggle('want',+j.dataset.m===k&&j!==b&&(!on||!m)));
  b.onpointermove=v=>{if(!drag)return;drag.x=v.clientX-r.left;drag.y=v.clientY-r.top;if(Math.hypot(v.clientX-drag.sx,v.clientY-drag.sy)>14)drag.moved=1};
  b.onpointerup=b.onpointercancel=v=>{const d=drag;drag=null;b.onpointermove=b.onpointerup=b.onpointercancel=null;document.querySelectorAll('.want').forEach(j=>j.classList.remove('want'));if(!d||v.type==='pointercancel')return;
@@ -281,7 +283,7 @@ function grab(e,m,k,b){e.preventDefault();audio();if(m&&info(m.n).st!=='live')re
   else if(tm)toast('Match the colours: that socket hears a different moment.');else if(on)plug(m,k,false)}}
 
 /* ---------- sheets ---------- */
-let back;function sheet(title,...k){if(playing){playing=false}back??=document.activeElement;const x=el('button',{className:'k',textContent:'Close',onclick:shut});$('sheet').replaceChildren(el('div',{className:'top'},el('h2',{textContent:title}),x),...k.filter(Boolean));$('sheet').hidden=$('shade').hidden=false;$('sheet').scrollTop=0;x.focus({preventScroll:true});return $('sheet')}
+let back;function sheet(title,...k){if(playing&&job)playing=false;back??=document.activeElement;const x=el('button',{className:'k',textContent:'Close',onclick:shut});$('sheet').replaceChildren(el('div',{className:'top'},el('h2',{textContent:title}),x),...k.filter(Boolean));$('sheet').hidden=$('shade').hidden=false;$('sheet').scrollTop=0;x.focus({preventScroll:true});return $('sheet')}
 function shut(){$('sheet').hidden=$('shade').hidden=true;tab('tPlay');back?.focus?.({preventScroll:true});back=null}
 $('shade').onclick=shut;addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)shut();if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo()}
  if(e.key==='Tab'&&!$('sheet').hidden){const f=[...$('sheet').querySelectorAll('button,input,textarea,select,[tabindex]')].filter(x=>x.offsetParent&&!x.disabled);if(!f.length)return;const a=document.activeElement;if(e.shiftKey&&a===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&a===f[f.length-1]){e.preventDefault();f[0].focus()}}});
@@ -306,12 +308,15 @@ async function codeBox(m,box){box.append(h3('Its code'),para('This is the real P
  box.append(names.length>1?sel:'',ta,el('div',{className:'row',style:'margin-top:8px'},btn('Use my code',()=>{mark();if(S.mine[m.n])S.mine[m.n].c=ta.value;else{m.src={...m.src,[sel.value]:ta.value};for(const[c,,,file]of info(m.n).kn)if(file===sel.value&&m.k)delete m.k[c]}changed();shut();toast('Your code is live. Send a signal to try it.')},'go')));if(sample)box.append(el('div',{style:'margin-top:10px;display:grid;gap:8px'},wish,b))}
 
 let q='',kind='live';
+/* the way into the whole collection, always in sight above the rack */
+function shelf(){const ks=Object.keys(K).filter(k=>k!=='mine').map(k=>[k,Object.values(P).filter(p=>p.k===k).length]).filter(x=>x[1]);
+ $('parts').textContent=job?'+ Parts':`+ ${Object.keys(P).length} modules`;$('shelf').replaceChildren(el('button',{className:'go',textContent:job?'+ Parts for this job':`+ All ${Object.keys(P).length} modules`,onclick:()=>{kind='live';library()}}),...(job?[]:ks.map(([k,n])=>{const b=el('button',{onclick:()=>{kind=k;q='';library()}},K[k][0],el('small',{textContent:n}));b.style.cssText=`background:${K[k][1]};color:${K[k][2]}`;return b})))}
 function library(){const inp=el('input',{className:'field',type:'search',placeholder:'Search 899 modules',value:q,'aria-label':'Search modules',oninput:()=>{q=inp.value;fill()}}),chips=el('div',{className:'chips'}),list=el('div'),n=Object.keys(P).length;
  const ks=[['live','Runs right here'],...Object.keys(K).filter(k=>k!=='mine').map(k=>[k,K[k][0]]),['all','Everything']];
  const drawC=()=>chips.replaceChildren(...ks.map(([k,t])=>{const b=el('button',{className:'k','aria-pressed':kind===k,onclick:()=>{kind=k;drawC();fill()}},K[k]&&el('i',{style:`background:${K[k][1]}`}),t);return b}));
  function fill(){const w=q.toLowerCase().split(/\s+/).filter(Boolean),pool=job?job.box.map(info):[...Object.keys(S.mine).map(info),...Object.values(P)];
   let r=pool.filter(p=>job||((w.length||kind==='all'||(kind==='live'?p.st==='live':p.k===kind))&&w.every(x=>(p.n+' '+p.nick+' '+p.d+' '+K[p.k][0]).toLowerCase().includes(x))));if(!job)r.sort((a,b)=>(b.k==='mine')-(a.k==='mine')||(b.st==='live')-(a.st==='live')||!!b.nick-!!a.nick||b.on.length-a.on.length);
-  list.replaceChildren(...r.slice(0,80).map(p=>el('div',{className:'li'},el('b',{style:`border-left:6px solid ${K[p.k][1]};padding-left:8px`,textContent:p.nick||p.n}),el('small',{textContent:(p.nick&&p.k!=='mine'?p.n+'. ':'')+p.d+(p.st==='cloud'?' Runs in the cloud.':p.st==='no'?' Can’t run from here.':p.st==='own'?' Built into Claude Code.':'')}),btn(S.mods.some(m=>m.n===p.n)?'In':'Add',async()=>{const y=$('sheet').scrollTop;await add(p.n);if(job)return shut();fill();$('sheet').scrollTop=y},'k'))),r.length>80?para(`${r.length-80} more. Search to narrow it down.`):r.length?'':para('Nothing by that name. You can make it yourself.'))}
+  list.replaceChildren(el('div',{className:'wall'},...r.slice(0,80).map(p=>{const has=S.mods.some(m=>m.n===p.n),c=el('article',{className:'card'+(has?' in':'')},el('b',{textContent:p.nick||p.n.replace('.',' ')}),el('p',{textContent:p.d+(p.st==='cloud'?' Works in cloud runs.':p.st==='no'?' Can’t run from here.':p.st==='own'?' Built into Claude Code.':'')}),el('div',{},btn('♪',()=>taste({n:p.n})),btn(has?'In your rack':'Add',async()=>{if(S.mods.some(m=>m.n===p.n))return;const y=$('sheet').scrollTop;await add(p.n);if(job)return shut();fill();shelf();$('sheet').scrollTop=y},has?'k':'go')));c.style.setProperty('--ki',K[p.k][2]);c.style.setProperty('--kc',K[p.k][1]);c.insertAdjacentHTML('afterbegin',art(p));c.querySelector('button').setAttribute('aria-label','Hear '+(p.nick||p.n));return c})),r.length>80?para(`${r.length-80} more. Search to narrow it down.`):r.length?'':para('Nothing by that name. You can make it yourself.'))}
  drawC();fill();
  sheet(job?'Parts for this job':'Add a module',el('div',{className:'row',style:'margin-top:12px'},(!job||job.make)&&btn('Make your own',()=>maker(),'go'),!job&&btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&(p.on.length||p.kn.length)&&!S.mods.some(m=>m.n===p.n));shut();add(pool[Math.random()*pool.length|0].n)})),...(job?[]:[el('div',{style:'height:10px'}),inp,chips]),list)}
 
@@ -367,7 +372,7 @@ function verdict(){if(!job)return;const bad=job.pads.filter(p=>!p.ok);if(bad.len
 const KIND=[['A command','command','your computer'],['A file being saved','write','your files'],['Something you ask','prompt','Claude'],['Something Claude says','reply','you']];
 function sigMaker(){const nm=el('input',{className:'field',placeholder:'Deploy on Friday',maxLength:30}),kd=el('select',{className:'field'},...KIND.map((k,i)=>el('option',{value:i,textContent:k[0]}))),tx=el('textarea',{className:'field code',rows:3,placeholder:'vercel deploy --prod',autocapitalize:'off'}),ou=el('textarea',{className:'field code',rows:3,placeholder:'What it prints back. Leave empty if nothing.'}),ol=el('label',{textContent:'and it prints'},ou),fl=el('input',{className:'field code',value:'notes.txt'}),fll=el('label',{textContent:'File name',hidden:true},fl);
  kd.onchange=()=>{ol.hidden=kd.value!=='0';fll.hidden=kd.value!=='1'};
- sheet('Make a signal',para('Anything you like. It becomes a pad, and GHM treats it as the real thing. Nothing you write here is ever run.'),el('label',{textContent:'Call it'},nm),el('label',{textContent:'What is it'},kd),fll,el('label',{textContent:'It says'},tx),ol,el('div',{className:'row',style:'margin-top:16px'},btn('Make the pad',()=>{const t=tx.value;if(!t.trim())return toast('Write what the signal says first');const[,k,to]=KIND[kd.value],s={k,text:t};if(k==='command')s.out=ou.value;if(k==='write')s.path=fl.value.trim().replace(/^[/.]+/,'')||'notes.txt';const o={t:nm.value.trim()||t.slice(0,24),s,to};S.own=[...S.own.slice(-7),o];bank=3;pads();save();shut();send(o)},'go'),S.own.length&&btn('Clear my signals',()=>{const was=S.own;S.own=[];pads();save();shut();toast('Cleared','Undo',()=>{S.own=was;pads();save()})})))}
+ sheet('Make a signal',para('Anything you like. It becomes a key, and GHM treats it as the real thing. Nothing you write here is ever run.'),el('label',{textContent:'Call it'},nm),el('label',{textContent:'What is it'},kd),fll,el('label',{textContent:'It says'},tx),ol,el('div',{className:'row',style:'margin-top:16px'},btn('Make the key',()=>{const t=tx.value;if(!t.trim())return toast('Write what the signal says first');const[,k,to]=KIND[kd.value],s={k,text:t};if(k==='command')s.out=ou.value;if(k==='write')s.path=fl.value.trim().replace(/^[/.]+/,'')||'notes.txt';const o={t:nm.value.trim()||t.slice(0,24),s,to};S.own=[...S.own.slice(-7),o];bank=3;pads();save();shut();send(o)},'go'),S.own.length&&btn('Clear my signals',()=>{const was=S.own;S.own=[];pads();save();shut();toast('Cleared','Undo',()=>{S.own=was;pads();save()})})))}
 const allSig=()=>[...SIG,...S.own];
 function goalBox(){const what=el('select',{className:'field','aria-label':'Signal'},el('option',{value:'',textContent:'Anything, in my own words'}),...allSig().map(s=>el('option',{value:s.t,textContent:s.t}))),want=el('select',{className:'field','aria-label':'Outcome',hidden:true},...Object.entries(WANT).map(([v,t])=>el('option',{value:v,textContent:t}))),own=el('input',{className:'field',placeholder:'A rack that plays a song','aria-label':'Your goal',maxLength:90});
  what.onchange=()=>{want.hidden=!what.value;own.hidden=!!what.value};
@@ -396,7 +401,7 @@ const gapBox=()=>S.gaps.length?el('div',{},h3(`Gaps you found: ${S.gaps.length}`
 
 /* ---------- racks ---------- */
 const snap=()=>JSON.parse(JSON.stringify(S.mods.map(({id,...m})=>m)));
-function load(names,say){mark();past.push(JSON.stringify([...JSON.parse(past.pop()),S.cur||null]));S.cur=null;saveLabel();S.mods=names.map(n=>typeof n==='string'?{n}:JSON.parse(JSON.stringify(n))).filter(m=>info(m.n));changed();shut();$('rack').scrollTop=0;toast(say,'Undo',undo)}
+function load(names,say){mark();past.push(JSON.stringify([...JSON.parse(past.pop()),S.cur||null]));S.cur=null;saveLabel();S.mods=names.map(n=>typeof n==='string'?{n}:JSON.parse(JSON.stringify(n))).filter(m=>info(m.n));changed();shut();$('rack').scrollLeft=0;toast(say,'Undo',undo)}
 const layout=n=>{const m=snap(),mine={};m.forEach(x=>{if(S.mine[x.n])mine[x.n]=S.mine[x.n]});return JSON.parse(JSON.stringify({n,m,mine,own:S.own,mute:S.mute,snd:[S.tempo,S.tone,S.echo,S.vol]}))};
 function unpack(x){const y=JSON.parse(JSON.stringify(x));Object.assign(S.mine,y.mine||{});if(y.own)S.own=y.own;if(y.mute)S.mute=y.mute;if(y.snd){[S.tempo,S.tone,S.echo,S.vol]=y.snd;tune()}load(y.m,y.n+' is patched');S.cur={n:y.n,as:y.as||'toy'};save();saveLabel()}
 /* a save always keeps the layout here; saved as GHM's default, it also sends the draft. S.cur remembers the name and the kind */
@@ -411,7 +416,7 @@ function racks(){if(job)endJob();const nm=el('input',{className:'field',placehol
   h3('What to do with this rack'),el('div',{className:'steps'},
    el('div',{},el('b',{textContent:'1  Play'}),el('p',{textContent:'You’re here. Nothing outside this page changes.'})),
    el('div',{},el('b',{textContent:'2  Run it'}),el('p',{textContent:'Try it on a real job without saving. Claude does the job in the cloud and you watch the result here. GHM stays as it is.'}),btn('Run it',()=>runSheet(),'go')),
-   el('div',{},el('b',{textContent:'3  Keep it in the toy'}),el('p',{textContent:'Saves the whole layout: modules, cables, dials, your own modules and pads, and the sound. GHM stays as it is.'}),el('div',{className:'row'},nm,btn('Save layout',()=>{const n=nm.value.trim()||'My rack';keepLayout(n,'toy');racks();toast('Saved in the toy')},'go'))),
+   el('div',{},el('b',{textContent:'3  Keep it in the toy'}),el('p',{textContent:'Saves the whole layout: modules, cables, dials, your own modules and keys, and the sound. GHM stays as it is.'}),el('div',{className:'row'},nm,btn('Save layout',()=>{const n=nm.value.trim()||'My rack';keepLayout(n,'toy');racks();toast('Saved in the toy')},'go'))),
    el('div',{},el('b',{textContent:'4  Make it GHM’s new default'}),el('p',{textContent:'For every folder on your computer. Claude writes it up as a draft, and it only counts once you merge it.'}),btn('Look at the change',()=>defaultSheet()))),
   h3('Change the whole rack'),el('div',{className:'row'},btn('Undo',undo),btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&p.on.length),o=[];while(o.length<7){const p=pool.splice(Math.random()*pool.length|0,1)[0];if(p)o.push(p.n)}load(o,'Seven modules, no plan')}),btn('Empty rack',()=>load([],'A clean case')),btn('First rack',()=>load(START,'The one you started with'))),
   S.runs.length?h3('Your runs'):null,...runList(),
@@ -423,15 +428,15 @@ function home(){const n=S.mods.map(m=>info(m.n)),f=['guards','limit','shrink','c
 
 /* ---------- small things ---------- */
 const ab=()=>{$('ab').setAttribute('aria-pressed',GHM);$('ab').lastChild.textContent=GHM?'GHM in':'GHM out';covDraw()};
-$('ab').onclick=e=>{e.stopPropagation();audio();GHM=!GHM;ab();Egg.toggle();if(ac&&S.vol)osc('square',GHM?700:160,ac.currentTime,.09,.12,GHM?1100:60);fx=null;readUntil=0;speak(GHM?'Harness on. Try that again!':'No harness! Tap a red pad…',3000)};
+$('ab').onclick=e=>{e.stopPropagation();audio();GHM=!GHM;ab();Egg.toggle();if(ac&&S.vol)osc('square',GHM?700:160,ac.currentTime,.09,.12,GHM?1100:60);fx=null;readUntil=0;speak(GHM?'Harness on. Try that again!':'No harness! Press a red key…',3000)};
 function details(){const f=lastTrip;if(!f)return;const s=f.sig.s,last=f.rows.filter(r=>r.v==='swap').pop();const inn=(s.k==='command'?'$ '+s.text+(f.stop?'':'\n'+(s.out||'')):s.k==='write'?s.path+'\n\n'+s.text:s.text||'A new session').slice(0,1800);
  const outt=f.stop?(f.stop.r.v==='back'?'It never reached you. Claude got it back with a note.':'Nothing. It never happened.'):last?last.new:inn;
  sheet('What happened',el('div',{className:'io',style:'margin-top:12px'},el('div',{},h3('Went in'),el('pre',{className:'code',textContent:inn})),el('div',{},h3('Came out'),el('pre',{className:'code',textContent:typeof outt==='string'?outt:JSON.stringify(outt)}))),h3('Who heard it'),...(f.rows.length?f.rows.map(r=>el('div',{className:'li'},el('b',{textContent:`${nameOf(r.m)} ${r.v==='quiet'?'listened and let it be':VS[r.v]}`}),el('small',{textContent:(r.text||'').trim().slice(0,1500)+` (${r.ms} ms, ${r.e})`,style:'white-space:pre-wrap;overflow-wrap:anywhere'}))):[para(GHM?'No module in the rack listens for this.':'GHM was switched out.')]))}
 $('read').onclick=details;$('read').onkeydown=e=>{if(e.target===$('read')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();details()}};
 $('play').onclick=play;$('bank').onclick=()=>{bank=(bank+1)%4;pads()};
 $('drive').onsubmit=e=>{e.preventDefault();const t=$('line').value.trim();if(!t)return;if(typed(t)){$('line').value='';$('line').blur();swapSend();return}$('line').blur();$('line').value='';swapSend();const o={t:t.slice(0,40),s:{k:'command',text:t,out:'ok'},to:'your computer'};if(!S.own.some(x=>x.s.text===t)){S.own=[...S.own.slice(-7),o];if(bank===3)pads()}send(o)};$('line').onfocus=()=>{if(!S.lineTip){S.lineTip=1;toast('Your command is not run. GHM is only asked what it would do about it.')}};
-$('tPlay').onclick=()=>{if(!$('sheet').hidden)shut();tab('tPlay')};$('tJobs').onclick=book;$('more').onclick=racks;$('quick').onclick=quickSave;addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();if($('sheet').hidden)quickSave()}});saveLabel();
-let scr;$('rack').addEventListener('scroll',()=>{},{passive:true});addEventListener('resize',size);document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+$('tPlay').onclick=()=>{if(!$('sheet').hidden)shut();tab('tPlay')};$('tJobs').onclick=book;$('parts').onclick=()=>{kind='live';library()};$('more').onclick=racks;$('quick').onclick=quickSave;addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();if($('sheet').hidden)quickSave()}});saveLabel();
+let scr;$('rack').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&!e.target.closest('.knob')){e.preventDefault();$('rack').scrollLeft+=e.deltaY}},{passive:false});addEventListener('resize',size);document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 let sample=null;window.claude?.use?.('sample').then(s=>sample=s).catch(()=>{});
 
 /* ---------- start ---------- */
@@ -442,6 +447,6 @@ async function boot(d){
  S.mods=S.mods.filter(m=>info(m.n));S.mods.forEach(m=>delete m.id);
  for(const p of Object.values(P))for(const o of new Set(p.on.map(x=>ONID[x])))if(o!=null)goals.push([p.n,o]);
  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="cap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></svg>');
- $('src').replaceChildren(...MOM.map((t,k)=>el('div',{},el('span',{textContent:t}),jack(null,k,`${t}: ${MOMS[k]}`))));playIcon();covBuild();ab();badge();changed();size();document.fonts?.ready.then(()=>{size()});new ResizeObserver(size).observe($('rackwrap'));requestAnimationFrame(frame);read('<b>Warming up.</b> GHM’s own code is starting.');startEngine();Egg.start();buddyStart();setTimeout(()=>speak(S.shut?'You’re back!':'I start here. Tap a red pad!',4200),1500)}
+ $('src').replaceChildren(...MOM.map((t,k)=>el('div',{},el('span',{textContent:t}),jack(null,k,`${t}: ${MOMS[k]}`))));playIcon();covBuild();ab();badge();changed();size();document.fonts?.ready.then(()=>{size()});new ResizeObserver(size).observe($('rackwrap'));requestAnimationFrame(frame);read('<b>Warming up.</b> GHM’s own code is starting.');startEngine();Egg.start();buddyStart();setTimeout(()=>speak(S.shut?'You’re back!':'I start here. Press a red key!',4200),1500)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S:{...S,mods:keep||S.mods}}));hot?.ready?hot.ready(boot):boot(hot?.data);
 window.T={P,S,runText:()=>[PROMPT,runText('rTEST','JOB','')],get B(){return B},get st(){return{booted,playing,job:job?.t,fx:!!fx,mods:S.mods.length,found:Object.keys(S.found).length,GHM}},send,SIG,JOBS,startJob,play,ask,spec,okay};
