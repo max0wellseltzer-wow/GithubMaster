@@ -26,7 +26,7 @@ Index and legend: `../19-the-hundred-cards.md`. Each piece changes what the sess
 - floor: an edit made after such a re-read applies cleanly, 20 of 20.
 - dies if: one edit fails for want of the whole file.
 
-### 034 `trim.search`
+### 034 trim.search
 - asks: can a search already answered in this context cost one line?
 - runs: PostToolUse on Grep, Glob and shell searches: the same query with the same result gives one line.
 - costs: shares the hook run.
@@ -74,7 +74,7 @@ Index and legend: `../19-the-hundred-cards.md`. Each piece changes what the sess
 - floor: exact recall of a line seen 30 turns earlier, 10 of 10.
 - dies if: the session re-reads the file anyway.
 
-### 040 `compact.young`
+### 040 compact.young
 - asks: which outputs can a compaction drop first?
 - runs: a PreCompact text built from the session's log: outputs never referred to again are named as droppable; one referred to twice is kept as a short note. Hooks cannot remove anything from a live context: this acts only when a compaction happens.
 - costs: runs at compaction only.

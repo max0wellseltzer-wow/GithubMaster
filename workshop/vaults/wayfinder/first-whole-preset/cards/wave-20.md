@@ -48,7 +48,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: start time rises over 30 ms with 20 indexes.
 
 ### 196 index.lookup
-- bred: `trim.search` x index.finder, mediant (a path-and-line answer first, with context only on request, between trim.search and finder)
+- bred: trim.search x index.finder, mediant (a path-and-line answer first, with context only on request, between trim.search and finder)
 - asks: where is it, in one line?
 - runs: PostToolUse, matcher `Grep`; trims results over 40 lines to path:line plus the first 20.
 - costs: 0 at start; hook under 15 ms.

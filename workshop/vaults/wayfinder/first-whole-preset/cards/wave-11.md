@@ -23,7 +23,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 103 receipts.pair
 - bred: `receipts-need-a-ledger` x `packet.receipts`, heterosis (one finds stems with one artifact only; the other builds the receipts; the child checks the packet before it is sent and names the single-artifact stems)
 - asks: does every receipt in this packet have a second artifact that backs it?
-- runs: `pair.py PACKET_DIR`. Reads every file name in the folder, groups by stem, prints each stem with fewer than two artifacts. Writes nothing.
+- runs: pair.py PACKET_DIR. Reads every file name in the folder, groups by stem, prints each stem with fewer than two artifacts. Writes nothing.
 - costs: 0 at start; one run a packet.
 - rests on: `receipts-need-a-ledger`, `packet.receipts`.
 - floor: packet build time rises by no more than 1 second on 100 receipts.

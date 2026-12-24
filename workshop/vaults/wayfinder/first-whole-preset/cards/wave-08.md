@@ -42,7 +42,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: a commit that does not exist is refused.
 - dies if: dates alone answer the 20 questions of card 071 as well.
 
-### 076 `memory.boxes`
+### 076 memory.boxes
 - asks: which facts earn a place in every start?
 - runs: each memory line sits in a box; one a session had to work out again moves to box 1 (always loaded); one loaded and unused sinks a box. A script reads the transcripts and moves them.
 - costs: box 1 at every start, under a byte budget.
