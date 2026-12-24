@@ -9,8 +9,8 @@ The first ==, < or + in src.py is flipped (== to !=, < to >=, + to -) with ast, 
 scratch/flip/. The copy of the test is run once with pytest from that folder, so `import <module>` in the test
 finds the mutant. It prints KILLED when the test fails on the mutant, SURVIVED when it still passes, and NOTHING TO
 FLIP when the file has none of the three. The original src.py is never written to: the selftest checks its hash.
-Does not first check that the test passes on the original; a test already red on the original reads as KILLED.
-Cost: 0 at start; one test run per call; run on demand.
+The test is run on an unflipped copy first: red there, it proves nothing, so the answer is RED BEFORE THE FLIP, exit 1.
+Cost: 0 at start; two test runs per call; run on demand.
 Measured: not measured.
 """
 
@@ -56,16 +56,21 @@ def flipped_source(source: str) -> str | None:
 
 
 def judge(src: Path, test: Path) -> str:
-    """KILLED, SURVIVED or NOTHING TO FLIP for one source file and its test file."""
-    text = flipped_source(src.read_text(encoding="utf-8"))
+    """KILLED, SURVIVED, NOTHING TO FLIP or RED BEFORE THE FLIP for one source file and its test file."""
+    original = src.read_text(encoding="utf-8")
+    text = flipped_source(original)
     if text is None:
         return "NOTHING TO FLIP"
-    work = Path(tempfile.mkdtemp(prefix="flip-"))
-    (work / src.name).write_text(text, encoding="utf-8")
-    (work / test.name).write_text(test.read_text(encoding="utf-8"), encoding="utf-8")
-    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test.name], cwd=str(work),
-                          capture_output=True, text=True)
-    return "KILLED" if done.returncode != 0 else "SURVIVED"
+    red = []
+    for code in (original, text):                  # each in a folder of its own: no cached module of the other
+        work = Path(tempfile.mkdtemp(prefix="flip-"))
+        (work / src.name).write_text(code, encoding="utf-8")
+        (work / test.name).write_text(test.read_text(encoding="utf-8"), encoding="utf-8")
+        red.append(subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", test.name], cwd=str(work),
+                                  capture_output=True, text=True).returncode != 0)
+        if red == [True]:
+            return "RED BEFORE THE FLIP"
+    return "KILLED" if red[1] else "SURVIVED"
 
 
 def selftest() -> int:
@@ -83,6 +88,9 @@ def selftest() -> int:
     lazy_test = work / "test_lazymod.py"
     lazy_test.write_text("from lazymod import g\n\ndef test_g():\n    assert g(0) == 42\n", encoding="utf-8")
     bad += ["a test that ignores the flipped line did not survive"] * (judge(lazy, lazy_test) != "SURVIVED")
+    broken = work / "test_broken.py"
+    broken.write_text("from addmod import add\n\ndef test_add():\n    raise RuntimeError(\"cannot run\")\n", encoding="utf-8")
+    bad += ["a test that was red before the flip was called a kill"] * (judge(src, broken) != "RED BEFORE THE FLIP")
     plain = work / "constmod.py"
     plain.write_text("VALUE = 'text'\n", encoding="utf-8")
     bad += ["a file with nothing to flip was judged"] * (judge(plain, lazy_test) != "NOTHING TO FLIP")
@@ -97,4 +105,6 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if len(sys.argv) != 3:
         sys.exit("usage: assay_flip.py src.py test.py")
-    print(judge(Path(sys.argv[1]), Path(sys.argv[2])))
+    said = judge(Path(sys.argv[1]), Path(sys.argv[2]))
+    print(said)
+    sys.exit(said == "RED BEFORE THE FLIP")
