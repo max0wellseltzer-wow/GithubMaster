@@ -541,7 +541,7 @@ def selftest() -> int:
         case("a failing check is told before the ask to commit", code == 2 and "CHECK FAILED" in err and UNCOMMITTED not in err, err[:200])
         git_run("add", "-A")
         git_run("commit", "-qm", "broken")
-        git_run("push", "-q")
+        git_run("push", "-q", "origin", "main")
         code, out, err = stop_once(event2)
         case("a failing commit that was pushed is told too", code == 2 and "CHECK FAILED" in err, f"exit {code}, {err[:200]}")
         log.write_text('{"type":"user","timestamp":"2099-01-01T00:00:00.000Z"}\n', encoding="utf-8")
