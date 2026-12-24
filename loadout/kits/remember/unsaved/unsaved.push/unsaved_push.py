@@ -572,7 +572,8 @@ def selftest() -> int:
 
     hook = origin / "hooks" / "pre-receive"
     # bytes, so a \r never reaches the shebang (benchGHM --selftests --crlf makes write_text write \r\n)
-    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
+    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo x >> tried.txt; echo 'HTTP 403' >&2;"
+                     b" exit 1;; esac; done\n")
     hook.chmod(0o755)
     git(top, "checkout", "-q", "-b", "claude/x")
     git(top, "push", "-q", "-u", "origin", "claude/x")
