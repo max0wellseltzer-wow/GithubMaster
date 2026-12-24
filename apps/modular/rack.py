@@ -10,11 +10,12 @@
     python3 rack.py receipt                        what the rack did, as one JSON object
     python3 rack.py flow FLOW.json|BASE64 PROJECT         put a flow from the flow workshop in a project, checked by GHM's flow.py
     python3 rack.py put RACK.json|BASE64 PROJECT          put the whole rack in one project: pieces, dials, own modules, hybrids, cables
+    python3 rack.py unput PROJECT                         take back what `put` did there, and nothing else
     python3 rack.py default RACK.json|BASE64 NAME         write the rack into this GithubMaster clone as the new default preset
     python3 rack.py undo                                  take back what the last `default` wrote here, and nothing else
     python3 rack.py stack JSON|BASE64                     write a stackable or a domain as loadout/stacks/<name>.txt
 
-Run all but `build`, `flow`, `put`, `stack`, `default` and `undo` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
+Run all but `build`, `flow`, `put`, `unput`, `stack`, `default` and `undo` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
 import base64, importlib.util, inspect, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
@@ -350,7 +351,7 @@ def put_rack(given, project):
     """The whole rack in one project: its pieces by their own installers, then what the player made of them."""
     rack, ws = read_rack(given), pathlib.Path(project).resolve()
     if not (ws / ".git").exists(): sys.exit(f"REFUSED: {ws} is not a git project")
-    part, notes, names = own_part(rack)
+    part, notes, names = own_part(rack); before = texts_in(ws)
     for n in names:
         why = install(n, ws, set())
         if why: notes.append({"m": n, "note": "not installed: " + why[:200]}) if not any(x["m"] == n for x in notes) else None
@@ -363,7 +364,39 @@ def put_rack(given, project):
             q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), m["n"]], capture_output=True, text=True)
             print("IN" if q.returncode == 0 else "NOT IN", m["n"], "(a skill)")
     for n in notes: print("NOT IN", n["m"] + ":", n["note"])
-    print(f"The rack is in {ws}. It counts from the next Claude session there. Undo: git checkout or git stash there.")
+    note = ws / ".git" / "ghm-modular-put.json"
+    if (ws / ".git").is_dir():
+        old, now = json.loads(note.read_text(encoding="utf-8")) if note.is_file() else {}, texts_in(ws)
+        kept = {p: {"was": old[p]["was"] if p in old and old[p]["now"] == before.get(p) else before.get(p), "now": t} for p, t in now.items() if t is not None and (p in old or before.get(p, "") != t or p not in before)}
+        note.write_text(json.dumps(kept), encoding="utf-8")
+    print(f"The rack is in {ws}. It counts from the next Claude session there. To take it back out: python {pathlib.Path(__file__).as_posix()} unput {shlex.quote(ws.as_posix())}")
+
+
+def texts_in(ws):
+    """Every text file of a project but git's own, so a change can be taken back exactly."""
+    out = {}
+    for d, ds, fs in os.walk(ws):
+        ds[:] = [x for x in ds if x not in (".git", "node_modules", ".venv", "__pycache__")]
+        for f in fs:
+            p = pathlib.Path(d, f)
+            try: out[p.relative_to(ws).as_posix()] = p.read_bytes().decode("utf-8") if p.stat().st_size < 2_000_000 else None
+            except (OSError, UnicodeDecodeError): out[p.relative_to(ws).as_posix()] = None
+    return out
+
+
+def unput(project):
+    """Takes back what `put` did in a project, and nothing else: work of the owner's own stays as it is."""
+    ws = pathlib.Path(project).resolve(); note = ws / ".git" / "ghm-modular-put.json"
+    if not note.is_file(): sys.exit(f"Nothing to take back: no rack was put in {ws}.")
+    kept = json.loads(note.read_text(encoding="utf-8")); now = texts_in(ws)
+    changed = [p for p, x in kept.items() if p in now and now[p] != x["now"]]
+    if changed: sys.exit("REFUSED: you changed " + ", ".join(changed) + " after that. Nothing was taken back.")
+    for p, x in kept.items():
+        if x["was"] is None: (ws / p).unlink(missing_ok=True)
+        else: (ws / p).write_bytes(x["was"].encode("utf-8"))
+    for d in sorted({q for p, x in kept.items() if x["was"] is None for q in pathlib.PurePosixPath(p).parents if str(q) != "."}, key=lambda q: -len(q.parts)):
+        if (ws / d).is_dir() and not any((ws / d).iterdir()): (ws / d).rmdir()
+    note.unlink(); print(f"The rack is out of {ws}. {len(kept)} files are as they were before it.")
 
 
 def put_stack(given):
@@ -484,6 +517,7 @@ def main(a):
     if a[0] == "default": return make_default(a[1], a[2])
     if a[0] == "put": return put_rack(a[1], a[2] if len(a) > 2 else ".")
     if a[0] == "stack": return put_stack(a[1])
+    if a[0] == "unput": return unput(a[1] if len(a) > 1 else ".")
     if a[0] == "undo": return undo()
     if a[0] == "flow": return put_flow(a[1], a[2] if len(a) > 2 else ".")
     r, what = Rack(), a[1] if len(a) > 1 else ""

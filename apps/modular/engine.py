@@ -332,6 +332,7 @@ def build(spec):
     seen, settings = {}, {"hooks": {}, "permissions": {"deny": []}}
     for m in spec:
         for p, t in m["files"].items():
+            if p == ".mcp.json" and p in seen: t = json.dumps({"mcpServers": {**json.loads(seen[p])["mcpServers"], **json.loads(t)["mcpServers"]}}, indent=2)      # several connectors, one file
             if p in seen and seen[p] != t and (p.startswith("config/") or p == ".gitignore"):
                 t = seen[p] + "".join(l + "\n" for l in t.splitlines() if l not in seen[p].splitlines())
             seen[p] = t

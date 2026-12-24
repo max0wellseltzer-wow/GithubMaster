@@ -48,5 +48,12 @@ python3 apps/modular/rack.py mix rack.json ../somewhere
 
 A piece GHM has retired still goes into a rack: `rack.py` takes its code from this repo's history.
 
+Put a rack in one project, and take it back out (work of your own stays as it is):
+
+```
+python3 apps/modular/rack.py put rack.json ../somewhere
+python3 apps/modular/rack.py unput ../somewhere
+```
+
 Known limits: a browser has no git. Hooks that only ask git a question get a quick answer from a small tidy repo; the rest use `minigit.py`. A piece that needs a
 program the machine lacks is reported by `build` as not installed, never skipped in silence.

@@ -72,7 +72,7 @@ def join(name, *answers):
     lead = min(swaps, key=lambda r: size(new_output(r))) if swaps else edits[0] if edits else None
     if not lead: return note(name, "\n".join(lines))
     js = json.loads(json.dumps(lead["js"]))
-    if lines and sum(bool(r["words"]) for r in answers) > 1: js["hookSpecificOutput"]["additionalContext"] = "\n".join(lines)
+    if any(r["words"] for r in answers if r is not lead): js["hookSpecificOutput"]["additionalContext"] = "\n".join(lines)
     return {**lead, "js": js, "out": json.dumps(js)}
 
 
@@ -107,6 +107,7 @@ def mix(kind, n, A, B, ev, st, top):
         if x["words"]: st["echo"] = x["words"]
         if a_here and not b_here: return x
         y, again = b(), st.pop("echo", "") if not a_here else ""
+        if again and y["v"] == "stop": st["echo"] = again; return y          # a wall is all that is heard: say it at the next moment
         return join(name, x, y, note(name, f"[again, from {A['name']}] {again}" if again else ""))
     if kind == "night": return a() if fm.tokens(ev) < n else b()
     if kind == "size": return a() if fm.tracked(top) <= n else b()
@@ -158,7 +159,8 @@ def linked(X, slug, cables):
         for k, n, s, o in others:
             mine = me["cables"].setdefault(s, {})
             r = r if asleep else pulled(k, n, r, o, mine, ev, top)
-            mine["rest"], mine["heard"] = max(0, mine.get("rest", 0) - 1), o["n"]
+            mine["rest"] = max(0, mine.get("rest", 0) - 1)
+            if k != "echo" or r["v"] != "stop": mine["heard"] = o["n"]          # a wall is all that is heard: the echo waits
         me["n"] += bool(r["v"]); me["name"] = X["name"]
         if r["words"]: me["words"] = r["words"][:2000]
         kit.save(top, f"cable-{slug}.json", me)
