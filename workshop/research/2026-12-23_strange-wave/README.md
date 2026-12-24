@@ -20,6 +20,11 @@ On 2026-12-24 he said "Build way more", twice over; the rest of the table is tha
 | `supernova.py` | Max's notes, no. 6: "supernova but only bulges" | feeds every hook an ordinary and a hugely swollen event; which hold, bulge or break |
 | `unsaid.py` | `NEGATIVE_SPACE.md` | asks GHM's prose for the 206 words nearly every language has; which it never says |
 | `planaria.py` | regeneration, from the primordial soup plan | cuts out each piece and looks for its code in the rest: how much would grow back |
+| `plague.py` | epidemiology, from the discovery campaigns list | poisons one shared kit function and names every piece one bug there can hurt |
+| `ants.py` | Deck idea 33 (stigmergy) | fading scent between files changed together; tested on commits it had not seen |
+| `quakes.py` | Deck idea 239 (aftershock) | how long fixes keep coming after a change: Omori's law against plain forgetting |
+| `foxes.py` | Deck idea 39 (predator and prey) | do changes and fixes chase each other round, as rabbits and foxes do |
+| `benford.py` | stranger organs, no. 3 | the leading digits of every number in the reports: grown or invented |
 | `ghosts.py` | | the shared reader: pieces living and dead, at any date, out of git |
 
 The Session score was meant to play hook firings. This checkout holds no transcripts, so it plays commits instead.
@@ -99,6 +104,23 @@ laugh. Of the seven the first plan never said, joy, boring and tired are still a
 **GHM is no flatworm.** Of 282 pieces cut out, 281 leave none of their functions behind; only `doctor.cloud` would grow
 back, by 12%. The rule against twins works, and its price is that a piece cut is gone.
 
+**The plague called the real outbreak.** From the code alone, a bug in `hookkit._substitutions` can hurt 12 of 302 pieces. The
+bug `supernova.py` found there broke 11, and all 11 are in the 12. The model was written after the bug was known, from
+calls only. One bug in `kit.git` or `kit.arg` can reach 168; 128 pieces borrow nothing.
+
+**The ants find their way, and it does not matter how fast the scent fades.** Shown one file of a commit they had not seen,
+they name another of its files 39 to 41% of the time, at every half-life from 10 commits to never. The three busiest
+files get 7%. `coupling.git` already counts without fading, and this gives it no reason to change.
+
+**Fixes are aftershocks, but so is everything.** Half of 151 fixes land within 42 minutes of the change they mend and 7% take
+over a day. Omori's law (p = 1.53) beats forgetting on fixes it had not seen. But 1,698 changes that fix nothing follow
+the change before them by nearly the same law (p = 1.45), so the long tail is work coming in bursts, no mark of fixing.
+
+**No foxes.** Over 40 days, shuffled days turn as much as the real ones 53% of the time.
+
+**The numbers do not look invented.** 7,094 numbers in 137 reports miss Benford's law (MAD 0.027), but with too many ones (41%
+against 30%). Invention errs the other way.
+
 ## Run it
 
 The past must be here first: `git fetch --unshallow origin`.
@@ -117,6 +139,8 @@ python -B superstition.py
 python -B seasons.py; python -B seasons.py exam
 python -B supernova.py                        # some minutes
 python -B unsaid.py; python -B planaria.py
+python -B plague.py; python -B plague.py _substitutions
+python -B ants.py; python -B quakes.py; python -B foxes.py; python -B benford.py
 python -B museum.py OUT.html
 ```
 

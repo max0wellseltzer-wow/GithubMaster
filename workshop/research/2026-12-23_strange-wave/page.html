@@ -53,6 +53,11 @@ blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 
 @media (prefers-reduced-motion:reduce){#rain button{animation:none;transform:translateY(calc(var(--y)*1px))}}
 #life svg{display:block;width:100%;height:auto}#life text{fill:var(--soft)}@media (min-width:601px){#life text{font-size:15px}}
 .names{display:flex;flex-wrap:wrap;gap:6px 18px}.names code{color:var(--soft)}
+#town{display:flex;flex-wrap:wrap;gap:6px;margin:22px 0 16px}#town i{width:14px;height:14px;border-radius:50%;background:#4f8a8b;transition:background .3s}#town .ill{background:var(--pink)}
+.ant{display:block;width:100%;text-align:left;font-weight:400;font-size:15px;padding:8px 12px;margin:0 0 8px;border-color:var(--line)}.ant span{overflow-wrap:anywhere}.ant u{display:block;height:4px;border-radius:2px;background:var(--pink);margin-top:6px}
+#tremor svg,#ring svg{display:block;width:100%;height:auto}#ring text{fill:var(--soft);font-size:14px}
+.lead{display:grid;grid-template-columns:1.2em minmax(0,1fr) 3em;gap:10px;align-items:center;margin:6px 0;font-size:15px}.lead u{display:block;height:9px;background:var(--pink)}.lead em{font-style:normal;text-align:right}
+@media (prefers-reduced-motion:reduce){#town i{transition:none}}
 #words{gap:6px}#words button{font-weight:400;font-size:15px;min-height:36px;padding:4px 10px;border-color:var(--line);color:var(--soft)}#words .mute{color:var(--pink);border-color:var(--pink)}
 </style></head><body>
 <section id="night"><h1>What GithubMaster dreams about</h1>
@@ -111,6 +116,14 @@ blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 
 <section class="deep"><div class="cols"><div><h2>Cut the worm</h2><p>A flatworm cut in two grows both halves back, because every part holds the plan of the whole. <span id="regrow"></span></p></div><div><h3 style="margin-top:0">Most lost for good, in statements of code</h3><div id="stump"></div></div></div></section>
 <section><div class="cols"><div><h2>Husks</h2><p>This one is real too, a new piece for Ember. Some commands say they worked and did nothing. It speaks up when that happens.</p><blockquote style="min-height:0" id="line">The total is wrong on the cart page.</blockquote></div>
 <div><div class="row"><label>Replace<input id="old" value="Total"></label><label>with<input id="new" value="sum"></label></div><div class="row" style="margin-top:14px"><button id="sed">Run sed</button><button class="quiet" id="back">Start over</button></div><p id="peel" style="margin-top:14px" aria-live="polite"></p></div></div></section>
+<section class="deep"><div><h2>Plague</h2><p>Every dot is a tool. They share one kit of functions, so a bug in one function can make many tools ill. Pick who gets sick first.</p>
+<div class="row"><label>Patient zero<select id="zero"></select></label><button id="real" style="align-self:end">Show the real outbreak</button></div><div id="town" role="img" aria-label="One dot for each tool, pink when ill"></div><p id="toll2" aria-live="polite"></p></div></section>
+<section><div class="cols"><div><h2>Follow the ants</h2><p id="antsay"></p><p class="soft">Every commit is an ant. It leaves a scent between the files it touched, and the scent fades. Pick a file, then keep following the strongest trail.</p></div>
+<div><label>Start at<select id="nest"></select></label><div id="trail" style="margin-top:14px"></div><p class="soft" id="path" style="overflow-wrap:anywhere"></p></div></div></section>
+<section class="deep"><div class="cols"><div><h2>Aftershocks</h2><p id="shock"></p><p class="soft">I thought this would be the mark of fixing, as it is of earthquakes. It is not. Ordinary changes thin out along nearly the same curve, so this is how work comes: in bursts.</p></div>
+<div><label>Hours since your change<input type="range" id="since" min="0" max="48" step="1" value="6"></label><p style="margin-top:14px" id="calm" aria-live="polite"></p><div id="tremor"></div></div></div></section>
+<section><div class="cols"><div><h2>Foxes and rabbits</h2><p id="chase"></p></div><div id="ring"></div></div></section>
+<section class="deep"><div class="cols"><div><h2>Can you fake a number?</h2><p>Numbers that grow by themselves start with 1 about 30% of the time. Numbers people make up do not. <span id="honest2"></span></p><label>Make up 20 numbers or more, any size<input id="fake" placeholder="4812, 67, 930, ..." autocomplete="off"></label><p id="caught" style="margin-top:14px" aria-live="polite"></p></div><div id="digits"></div></div></section>
 <script>{
 const D=/*DATA*/null,$=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
@@ -217,6 +230,28 @@ function nova(){const n=+$('swell').value;$('load').textContent=n?`# ${'$(('.rep
 // planaria
 const W=D.worm;$('regrow').textContent=`I cut out each of ${W.pieces} pieces and looked for its code in all that was left. ${W.none} left nothing behind. GithubMaster is no flatworm: it has a rule against two copies of one thing, and the price is that whatever you cut is gone.`;
 $('stump').innerHTML=W.heavy.slice(0,8).map(([p,n])=>`<div class="bar"><span style="overflow-wrap:anywhere">${esc(p)}</span><span><u style="width:${n/W.heavy[0][1]*100}%"></u></span><em>${n}</em></div>`).join('');
-// husk: the same rule as ember/pieces/husk.py
+{ // plague
+const G=D.plague,town=$('town'),spots=G.pieces.map(n=>{const i=document.createElement('i');i.title=n;town.append(i);return i});
+$('zero').innerHTML=Object.keys(G.ill).map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('');
+function infect(){const f=$('zero').value,ill=G.ill[f];spots.forEach(s=>s.className='');ill.forEach((n,k)=>{spots[n].style.transitionDelay=Math.min(k*12,900)+'ms';spots[n].className='ill'});$('toll2').innerHTML=f===G.zero?`This one happened. On December 24 a bug here broke ${G.real.length} tools. Reading the code alone, the plague names <strong>${ill.length}</strong>, and ${G.missed.length?`${G.caught.length} of the ${G.real.length} are among them`:`all ${G.real.length} are among them`}.`:`<strong>${ill.length}</strong> of ${G.pieces.length} tools could fall ill from one bug in <code>${esc(f)}</code>. ${G.safe} tools borrow nothing and can never catch anything.`}
+$('zero').onchange=infect;$('real').onclick=()=>{$('zero').value=G.zero;infect()};infect();
+// ants
+const O=D.ants,bestAnt=Math.max(...O.lives.map(l=>l[1]));$('antsay').innerHTML=`I showed the colony one file from each of ${O.tests} commits it had not seen. It smelled out another file of the same commit <strong>${pc(bestAnt)}</strong> of the time. Always guessing the busiest files gets ${pc(O.busiest)}. How fast the scent fades hardly matters.`;
+let walked=[];const nests=Object.keys(O.trail).filter(f=>O.trail[f].length).sort();$('nest').innerHTML=nests.map(f=>`<option>${esc(f)}</option>`).join('');
+function sniff(f){walked.push(f);const t=O.trail[f]||[],most=t.length?t[0][1]:1;$('trail').innerHTML=t.map(([g,s])=>`<button class="quiet ant" data-f="${esc(g)}"><span>${esc(g)}</span><u style="width:${s/most*100}%"></u></button>`).join('')||'<p>The trail goes cold here.</p>';$('path').textContent=walked.length>1?'Walked: '+walked.map(x=>x.split('/').pop()).join(' > '):''}
+$('trail').onclick=e=>{const b=e.target.closest('button');if(b)sniff(b.dataset.f)};$('nest').onchange=()=>{walked=[];sniff($('nest').value)};$('nest').value=nests.find(f=>f.endsWith('hookkit.py'))||nests[0];sniff($('nest').value);
+// quakes
+const J=D.quakes,rest=h=>(1+h/J.c)**(1-J.p);$('shock').textContent=`After an earthquake the tremors thin out in a known way: fast at first, then with a long, slow tail. So do fixes. Of ${J.n} fixes, half landed within ${Math.round(J.median*60)} minutes of the change they mend, and a few took days.`;
+$('tremor').innerHTML='<svg viewBox="0 0 480 150" role="img" aria-label="Fixes thinning out over 48 hours"><path id="wave" fill="none" stroke="#ff9fa8" stroke-width="2"/><line id="now" y1="0" y2="150" stroke="#f6e9e4" stroke-width="2"/></svg>';
+let sway='M0 75';for(let x=2;x<=480;x+=2){const h=x/10;sway+=`L${x} ${75+(x%4?1:-1)*70*(1+h/J.c)**(-J.p/3)*(.55+.45*Math.abs(Math.sin(x*1.7)))}`}$('wave').setAttribute('d',sway);
+function calm(){const h=+$('since').value;$('now').setAttribute('x1',h*10);$('now').setAttribute('x2',h*10);$('calm').innerHTML=h?`After ${h} quiet hour${h>1?'s':''}, about <strong>${pc(rest(h))}</strong> of the fixes are still to come.`:'It just landed. Every fix is still to come.'}$('since').oninput=calm;calm();
+// foxes
+const R=D.foxes,lg=n=>Math.log1p(n),mx=Math.max(...R.days.map(d=>lg(d[0]))),my=Math.max(...R.days.map(d=>lg(d[1])));$('chase').textContent=`Rabbits breed, foxes eat them, foxes starve, rabbits come back. Drawn on paper, the pair goes round and round. I hoped the makers and fixers in GithubMaster did the same over its ${R.days.length} days. They do not: deal the same days out at random and they turn as much ${pc(R.luck)} of the time. It is a scribble.`;
+$('ring').innerHTML=`<svg viewBox="0 0 360 280" role="img" aria-label="Changes against fixes, day by day"><path fill="none" stroke="#8fd6cf" stroke-width="1.5" stroke-linejoin="round" d="M${R.days.map(([a,b])=>`${(30+lg(a)/mx*310).toFixed(1)} ${(245-lg(b)/my*225).toFixed(1)}`).join('L')}"/>${R.days.map(([a,b])=>`<circle r="3.5" fill="#ff9fa8" cx="${30+lg(a)/mx*310}" cy="${245-lg(b)/my*225}"/>`).join('')}<text x="30" y="274">more changes, to the right</text><text x="4" y="14">more fixes, up</text></svg>`;
+// benford
+const Z=D.benford;$('honest2').textContent=`GithubMaster's ${Z.n.toLocaleString('en-US')} written numbers do not fit the law either, but they miss it the other way: too many begin with 1, not too few. That is no sign of invention.`;
+function bars(mine){$('digits').innerHTML='<p class="soft">How often each digit comes first</p>'+Z.law.map((w,i)=>`<div class="lead"><b>${i+1}</b><span><u style="width:${w*180}%;background:#4f8a8b"></u><u style="width:${(mine||Z.shares)[i]*180}%"></u></span><em>${pc((mine||Z.shares)[i])}</em></div>`).join('')+`<p class="soft">Green is the law, pink is ${mine?'you':'GithubMaster'}.</p>`}
+$('fake').oninput=()=>{const v=($('fake').value.match(/\d[\d.]*/g)||[]).map(x=>+(x.replace(/[^1-9]/g,'')[0]||0)).filter(Boolean);if(v.length<20){bars();$('caught').textContent=v.length?`${v.length} so far.`:'';return}const s=Z.law.map((_,i)=>v.filter(d=>d===i+1).length/v.length),x=v.length*Z.law.reduce((a,w,i)=>a+(s[i]-w)**2/w,0);bars(s);$('caught').innerHTML=x>15.5?'<strong>Caught.</strong> Honest numbers would look this odd less than once in twenty tries.':'<strong>You pass.</strong> These could be real.'};bars();
+} // husk: the same rule as ember/pieces/husk.py
 const first=$('line').textContent;$('sed').onclick=()=>{const a=$('old').value,b=$('new').value,t=$('line').textContent;if(!a||!b){$('peel').textContent='Give it both words.';return}const u=t.split(a).join(b);$('line').textContent=u;$('peel').innerHTML='sed: finished, no errors. '+(u.includes(b)?'':`<strong>That sed ended well and may have changed nothing: "${esc(b)}" is not in the file now. The old text may be spelled another way there.</strong>`)};$('back').onclick=()=>{$('line').textContent=first;$('peel').textContent=''};
 }</script></body></html>

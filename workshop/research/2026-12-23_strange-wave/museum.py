@@ -16,12 +16,17 @@ from datetime import date, datetime
 from pathlib import Path
 
 import actuary
+import ants
 import antibodies
+import benford
 import confess
 import dream
+import foxes
 import ghosts
 import hollows
+import plague
 import planaria
+import quakes
 import seasons
 import strata
 import superstition
@@ -106,6 +111,12 @@ def fourth() -> dict:
     return {"unsaid": {**said, "swadesh": unsaid.SWADESH, "once": [r[0] for r in said["once"]]}, "worm": cut}
 
 
+def fifth() -> dict:
+    """The fifth wave's rooms: aftershocks, foxes, ants, the plague, the leading digits."""
+    return {"quakes": quakes.report(), "foxes": foxes.report(), "ants": ants.report(), "plague": plague.report(),
+            "benford": {**benford.report(), "law": benford.LAW}}
+
+
 def data() -> dict:
     alive, dead = ghosts.pieces(), ghosts.dead()
     vecs, weight = ghosts.vectors(alive)
@@ -129,6 +140,7 @@ def data() -> dict:
         **rooms(alive),
         **third(),
         **fourth(),
+        **fifth(),
     }
 
 
