@@ -1,0 +1,70 @@
+{
+ "name": "thinker",
+ "power": "sees what others don't, and keeps looking after the obvious runs out",
+ "calls": {
+  "remainder": "rounds until nothing new comes, then a judge with planted lies: python3 remainder/remainder.base/remainder.py",
+  "impossible": "two beliefs that clash, both kept: python3 dream/dream.base/hive.py impossible",
+  "seeds": "ideas grown from the 3 dealt lines of your own ideas that Claude cannot stop thinking about: hive.py deal 80 SEEDS",
+  "floor": "described without the usual words, rebuilt from what any such thing must guarantee: hive.py floor",
+  "worlds": "one law of reality changed, failures carried home: hive.py worlds 3",
+  "waking": "a stranger picks from an unmarked pile with an old idea planted: hive.py pile / score",
+  "luck": "would luck have won too: python3 checks/luck.py best SCORES.json",
+  "sealed": "say the range before looking, score it after: python3 checks/sealed.py say LOG QUESTION LOW HIGH",
+  "exam": "an exam a judge can fail: python3 checks/judge.py pack ITEMS FAKES OUT",
+  "mend": "make strange ideas work without making them ordinary, always before strangers judge: hive.py mend"
+ },
+ "hives": {
+  "use": [
+   "remainder",
+   "impossible",
+   "seeds",
+   "floor",
+   "mend"
+  ],
+  "edge": [
+   "worlds",
+   "dream"
+  ],
+  "tied": [
+   "seance"
+  ],
+  "lost": [
+   "senses",
+   "drift",
+   "mirror-picks"
+  ]
+ },
+ "vocabulary": [
+  "round",
+  "find",
+  "trap",
+  "pile",
+  "groove",
+  "seed",
+  "waking"
+ ],
+ "judge": "a separate Claude that never saw who wrote what, with planted false claims or a planted old idea",
+ "memory": "in the project it works on (.remainder/ and the pile folders), never in this toolkit",
+ "state": "on trial: every number below is one night's small sample",
+ "score": {
+  "remainder": "83 real flaws held against 56 from plain asking, on code no helper had read; on the one file set where it lost (16 to 21), an unlimited first round turned it to 26 to 21",
+  "impossible": "first pick of 5 of 6 strangers; new 2.6 against 1.7 for plain",
+  "floor": "9 and 9 new flaws against 9 and 7 for a plain Claude with twice the budget; 11 of 18 were ones it missed",
+  "seeds": "chosen by fascination: new 2.5 against 2.2 for Impossible Object and 1.5 for plain; new 2.6 against 1.8 for seeds dealt at random",
+  "mend": "right 2.8 against 1.8 to 2.1 unmended, as new as before; better in 11 of 12 paired ideas"
+ },
+ "tests": {
+  "remembers": ".remainder/state.json and the six-line show",
+  "more_than_one_way": "rounds, hives, and the score that chooses between them",
+  "judged_from_outside": "exam and grade; pile and score",
+  "evolves_by_score": "SCORES.md decides use, edge, tied, lost",
+  "callable": "one line each, above"
+ },
+ "habits": [
+  "expect half as many faults again, in code",
+  "CANNOT TELL in every judge question",
+  "two lists, by reason and by fascination",
+  "Bonferroni or Simes to pool tests",
+  "strangers with a task after each build"
+ ]
+}
