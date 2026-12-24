@@ -18,6 +18,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     code_of(command)                 the command as it runs: heredoc bodies written to a file (cat, tee) taken out,
                                      ones fed to an interpreter (python -, node, bash) kept
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
+    stopping(ev)                     the transcript's raw lines at Stop, a helper's own at SubagentStop
     result_text(block)               the text of one tool_result block (a string, or its text parts joined); None if none
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
@@ -434,6 +435,17 @@ def transcript(ev: dict) -> list:
             continue
         rows += [row] if isinstance(row, dict) else []
     return rows
+
+
+def stopping(ev: dict) -> list:
+    """The transcript rows of what is stopping: the helper's own at SubagentStop (the event's transcript_path is still the
+    main session's there), with the last message added when the file does not hold it yet. Raises OSError when unreadable."""
+    helper = ev.get("hook_event_name") == "SubagentStop"
+    lines = Path(str(ev.get("agent_transcript_path" if helper else "transcript_path"))).read_text(encoding="utf-8").splitlines()
+    last = ev.get("last_assistant_message") if helper else None
+    if isinstance(last, str) and last.strip() and not any(json.dumps(last.strip()[-60:])[1:-1] in x for x in lines[-3:]):
+        lines.append(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": last}]}}))
+    return lines
 
 
 def result_text(block: dict) -> str | None:
