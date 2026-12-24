@@ -48,7 +48,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the fitted rate predicts next-month use no better than memory.decay's fixed rate.
 
 ### 206 recall.testcopy
-- bred: `memory.boxes` x `index-notes-selftest`, grafting (boxes change the index; the selftest idea proves a change on a copy first)
+- bred: memory.boxes x `index-notes-selftest`, grafting (boxes change the index; the selftest idea proves a change on a copy first)
 - asks: does the new index still list every note?
 - runs: script testcopy.py <dir>: copies the memory dir to a temp folder, rebuilds the index there, compares note count and links with the live index, exits 1 on a loss.
 - costs: 0 at start.

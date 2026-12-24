@@ -3,11 +3,11 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 101 claims.ahead
-- bred: `ledger.cite` x `one-ahead-claims`, crossover (cite checks a claim has a source; ahead checks the source came first; the child flags claims with no evidence earlier in the same turn, which neither does)
+- bred: ledger.cite x `one-ahead-claims`, crossover (cite checks a claim has a source; ahead checks the source came first; the child flags claims with no evidence earlier in the same turn, which neither does)
 - asks: did the answer claim an outcome before any tool result in that turn showed it?
 - runs: Stop hook, no matcher. Reads the last turn from the transcript path in the hook input; finds sentences with outcome words (passed, fixed, works, built) and checks a tool result sits before each. Writes one line to stderr naming the unbacked sentences.
 - costs: about 600 bytes at start (one rule line), one hook run a turn.
-- rests on: `ledger.cite`, `one-ahead-claims`.
+- rests on: ledger.cite, `one-ahead-claims`.
 - floor: right answers on the wide task fall by no more than 1 question in 20; no more than 2 false flags in 50 turns.
 - dies if: on 50 hand-marked turns it misses more than a third of the unbacked claims, or flags more than 10% of backed ones.
 
@@ -23,7 +23,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 103 receipts.pair
 - bred: `receipts-need-a-ledger` x `packet.receipts`, heterosis (one finds stems with one artifact only; the other builds the receipts; the child checks the packet before it is sent and names the single-artifact stems)
 - asks: does every receipt in this packet have a second artifact that backs it?
-- runs: `pair.py PACKET_DIR`. Reads every file name in the folder, groups by stem, prints each stem with fewer than two artifacts. Writes nothing.
+- runs: pair.py PACKET_DIR. Reads every file name in the folder, groups by stem, prints each stem with fewer than two artifacts. Writes nothing.
 - costs: 0 at start; one run a packet.
 - rests on: `receipts-need-a-ledger`, `packet.receipts`.
 - floor: packet build time rises by no more than 1 second on 100 receipts.

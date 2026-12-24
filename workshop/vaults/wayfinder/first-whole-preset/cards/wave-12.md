@@ -30,11 +30,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a stale receipt (edited source) is reused 5 times in 20 seeded tasks and the line does not appear.
 
 ### 114 claims.lineage
-- bred: `lineage-parent-older-check` x `ledger.cite`, crossover (lineage checks a parent is older than its child; cite names a source; the child checks the cited file is older than the claim)
+- bred: `lineage-parent-older-check` x ledger.cite, crossover (lineage checks a parent is older than its child; cite names a source; the child checks the cited file is older than the claim)
 - asks: was the source written before the claim that cites it?
 - runs: lineage.py LEDGER. For each row, compares the modified time of the cited file with the row's date; prints rows where the file is newer.
 - costs: 0 at start; one run a ledger.
-- rests on: `lineage-parent-older-check`, `ledger.cite`.
+- rests on: `lineage-parent-older-check`, ledger.cite.
 - floor: none on tasks; runs in under 1 second on 500 rows.
 - dies if: it finds no row in 3 ledgers that a person did not find.
 

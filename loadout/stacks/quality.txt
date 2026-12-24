@@ -14,7 +14,6 @@ kits/test/lift/lift.changed
 kits/test/bisect/bisect.gallop
 kits/test/tests/tests.syntax
 kits/test/lift/lift.reach
-kits/test/lift/lift.ledger
 kits/test/lift/lift.mockcount
 kits/test/lift/lift.skips
 kits/test/lift/lift.softgap

@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the first 20 lines of any such file are still available (0 failures in 50).
 - dies if: tasks that need a lock file's content are more than 1 in 20.
 
-### 236 `trim.retry`
+### 236 trim.retry
 - bred: trim.shellonce x `trim.same`, crossover (shellonce stops a repeated command; trim.same a repeated output; the child spots the same command failing the same way and sends back the last 5 lines and the turn of the first failure)
 - asks: is this the same failure again?
 - runs: PostToolUse, matcher `Bash`, exit not 0. Hash of command and last 20 output lines; second hit returns a 6-line note.
