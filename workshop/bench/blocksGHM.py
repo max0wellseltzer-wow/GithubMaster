@@ -16,7 +16,10 @@ A port is a file name (`ghm-switchboard.json`, `.claude/briefs.json`). A block i
     python -B workshop/bench/blocksGHM.py loose           ports needed that nothing gives, given that nothing reads
     python -B workshop/bench/blocksGHM.py discover        near-miss ports (one name read, a close one written: a likely
                                                           cut wire) and the wires across blocks nobody wrote down
-    python -B workshop/bench/blocksGHM.py check           exit 1 when a hook installed here needs a port nothing gives
+    python -B workshop/bench/blocksGHM.py stacks          a stack that holds the needer of a port and none of the pieces
+                                                          that give it, so that needer never has anything to say
+    python -B workshop/bench/blocksGHM.py check           exit 1 when a hook installed here needs a port nothing gives,
+                                                          or a stack has an unfed piece
     python -B workshop/bench/blocksGHM.py --json          the whole network, for other tools
     python -B workshop/bench/blocksGHM.py --selftest
 
@@ -233,7 +236,54 @@ def check(net: dict, root: Path = ROOT) -> list[str]:
             for p in sorted(got["needs"]):
                 if p not in net["givers"] and not (root / p).exists() and p in dict(near_misses(net)):
                     out.append(f"cut wire    {rel} needs {p}; nothing gives it, but {dict(near_misses(net))[p]} is given")
+    for stack, needer, port, givers in unfed(net, all_unfed(root)):
+        out.append(f"unfed       stack {stack}: {needer} needs {port}, and nothing in the stack gives it ({', '.join(givers)} would)")
     return out
+
+
+# A needer still worth having without the port: what it loses is small, and it says so by leaving it out.
+EXTRA = {("packet.state", "last-test.txt"): "one line of the packet; the others come from git and the plan",
+         ("budget.conductor", "ghm-packet.md"): "one fact of several; without a packet its tip is to write one",
+         ("packet.state", "session-type.txt"): "the packet names the type if goal.word set one, and leaves it out if not",
+         ("sleep.runner", "config/night.txt"): "the owner's own list of jobs; sleep.rent adds its line through settings_merge"}
+
+# Ports that are no piece's output: the workspace's own settings, read when they are there, and locks, best absent.
+STANDING = re.compile(r"(^|/)(\.mcp|switchboard)\.json$|\.lock$")
+
+
+def piece_folder(rel: str) -> str:
+    """loadout/kits/limit/cache/cache.price/cache_price.py -> cache.price; '' for a tool or a hook that is no piece."""
+    folder = rel.split("/")[-2] if rel.startswith("loadout/") and rel.count("/") > 2 else ""
+    return folder if "." in folder else ""
+
+
+def unfed(net: dict, stacks: dict) -> list:
+    """[(stack, needer, port, [givers])] where only pieces give the port and the stack holds none of them.
+    A port that a tool gives, or that the repo keeps as a file, may be there anyway: not judged."""
+    out = set()
+    for port, readers in net["needers"].items():
+        givers = {piece_folder(g) for g in net["givers"].get(port, ())}
+        if not givers or "" in givers or STANDING.search(port):
+            continue
+        for stack, held in stacks.items():
+            out |= {(stack, n, port, tuple(sorted(givers))) for n in map(piece_folder, readers)
+                    if n in held and n not in givers and not givers & held and (n, port) not in EXTRA}
+    return sorted(out)
+
+
+def all_unfed(root: Path = ROOT) -> dict:
+    """Every stack: the names of the pieces it installs, those of the stacks it includes too."""
+    folder = root / "loadout/stacks"
+
+    def held(name: str, inside: tuple = ()) -> set:
+        out = set()
+        path = folder / f"{name}.txt"
+        for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() and name not in inside else []:
+            words = line.split("#")[0].split()
+            if words:
+                out |= held(words[1], (*inside, name)) if words[0] == "stack" and len(words) > 1 else {words[0].rstrip("/").rsplit("/", 1)[-1]}
+        return out
+    return {path.stem: held(path.stem) for path in sorted(folder.glob("*.txt"))}
 
 
 def show(net: dict) -> None:
@@ -267,6 +317,22 @@ def selftest() -> int:
             problems.append("declared PORTS were ignored")
         if not any("plan-gaurd.json" in f for f in check(net, root)):
             problems.append("check missed an installed hook's cut wire")
+        for rel, code in {"a.eat/eat.py": 'import hookkit\nx = hookkit.load(top, "food.json")\n',
+                          "a.cook/cook.py": 'import hookkit\nhookkit.save(top, "food.json", {})\n'}.items():
+            (root / "loadout/kits/a" / rel).parent.mkdir(parents=True)
+            (root / "loadout/kits/a" / rel).write_text(code, encoding="utf-8")
+        (root / "loadout/stacks").mkdir()
+        for name, text in {"cooks": "# has the giver\nkits/a/a.cook\n", "fed": "stack cooks\nkits/a/a.eat --flag\n",
+                           "hungry": "kits/a/a.eat  # alone\n"}.items():
+            (root / "loadout/stacks" / f"{name}.txt").write_text(text, encoding="utf-8")
+        net = network(root)
+        if unfed(net, all_unfed(root)) != [("hungry", "a.eat", "food.json", ("a.cook",))]:
+            problems.append(f"the one unfed stack was not named: {unfed(net, all_unfed(root))}")
+        if not any(f.startswith("unfed") for f in check(net, root)):
+            problems.append("check missed an unfed stack")
+        (root / "loadout/tool.py").write_text('import hookkit\nhookkit.save(top, "food.json", {})\n', encoding="utf-8")
+        if unfed(network(root), all_unfed(root)):
+            problems.append("a port a tool also gives was judged unfed")
     for p in problems:
         print("FAIL", p)
     print("blocksGHM selftest:", "FAIL" if problems else "ok")
@@ -302,6 +368,11 @@ def main(argv: list[str]) -> int:
         print("\nwires across blocks (the blocks already build together):")
         for g, p, n in across(net):
             print(f"  {g:28} --{p}--> {n}")
+    elif verb == "stacks":
+        rows = unfed(net, all_unfed())
+        for stack, needer, port, givers in rows:
+            print(f"{stack}: {needer} needs {port}, given only by {', '.join(givers)}")
+        print(f"{len(rows)} unfed pieces in {len(all_unfed())} stacks ({len(EXTRA)} needers do fine without theirs: EXTRA)")
     elif verb == "check":
         faults = check(net)
         for f in faults:
