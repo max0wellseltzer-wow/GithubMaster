@@ -281,11 +281,23 @@ def held(ws: str) -> Path:
     return Path(ws).resolve() / git(ws, "rev-parse", "--git-path", "baton.json")
 
 
+def stand(ws: str) -> dict:
+    """The commit this checkout is on, and `loose` when it holds more than that commit."""
+    loose = {"loose": True} if git(ws, "status", "--porcelain", "--untracked-files=no") else {}
+    return {"commit": git(ws, "rev-parse", "HEAD"), **loose}
+
+
 def step(baton: dict, by: str, verdict: str, say: str, ws: str, **more) -> None:
     """One more row of the trail: which step, who answered (code, mind, owner, clock), what, and on which commit."""
-    loose = {"loose": True} if git(ws, "status", "--porcelain", "--untracked-files=no") else {}      # ran on uncommitted work
-    baton["trail"].append({"state": baton["at"], "by": by, "verdict": verdict, "say": say[:300],
-                           "commit": git(ws, "rev-parse", "HEAD"), **loose, **more})
+    baton["trail"].append({"state": baton["at"], "by": by, "verdict": verdict, "say": say[:300], **stand(ws), **more})
+
+
+def pushed(ws: str, commit: str, branch: str) -> bool:
+    """Whether another machine can get this commit. A clone of one branch keeps no trace of what it pushed to another, so
+    the remote itself is asked (the first real baton was refused its hand-over for that, 2026-12-24)."""
+    ask = lambda *words: subprocess.run(["git", "-C", ws, *words], capture_output=True, text=True, encoding="utf-8").stdout
+    return bool(ask("branch", "-r", "--contains", commit).strip()) \
+        or any(ask("ls-remote", remote, f"refs/heads/{branch}").startswith(commit) for remote in ask("remote").split())
 
 
 def move(baton: dict, line: dict, word: str) -> None:
@@ -309,9 +321,11 @@ def walk(baton: dict, every: dict, known: dict, ws: str, repo: str, yes: bool = 
         name, *args = state["args"]
         args = [one for arg in args for one in (baton["args"] if arg == "{*}" else [arg])]
         paid = yes or bool(baton["trail"]) and baton["trail"][-1]["by"] == "owner"
+        before = stand(ws)                    # a tool may write while it runs: what counts is what it was run on
         got = run(name, args, ws, repo, paid, known, limit)
         print(f"  code  {baton['at']:10} {got['verdict']:7} {got['say'][:110]}  ({got['seconds']} s)", flush=True)
         step(baton, "code", got["verdict"], got["say"], ws, station=name, args=args, exit=got["exit"], receipt=got["receipt"])
+        baton["trail"][-1] = {**{k: v for k, v in baton["trail"][-1].items() if k != "loose"}, **before}
         if got["verdict"] == "broke":
             return "broke"
         move(baton, line, got["verdict"])
@@ -324,7 +338,7 @@ def handover(baton: dict, line: dict, why: str, ws: str, here: bool = False) -> 
     commit, branch = git(ws, "rev-parse", "HEAD"), git(ws, "rev-parse", "--abbrev-ref", "HEAD")
     if not here and why not in ENDS and git(ws, "status", "--porcelain", "--untracked-files=no"):
         raise SystemExit("REFUSED: uncommitted changes. Commit and push them first, or --here when only this machine goes on")
-    if not here and why not in ENDS and not git(ws, "branch", "-r", "--contains", commit):
+    if not here and why not in ENDS and not pushed(ws, commit, branch):
         raise SystemExit(f"REFUSED: {commit[:9]} is on no remote. Push {branch} first, or --here when only this machine goes on")
     state = line["states"].get(baton["at"], {"args": []})
     last = baton["trail"][-1] if baton["trail"] else {"say": "nothing has run yet"}
@@ -548,6 +562,9 @@ line quiet: nothing to wait for
             git(ws, "push", "-q", "--no-verify", "origin", "work")
             sent = handover(baton, every["mend"], "ask", ws)
             ok("the owner is asked the line's question", sent["next"] == "you" and sent["say"] == "Keep it?" and [r["by"] for r in sent["trail"]] == ["code", "mind", "code"])
+            git(ws, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+            git(ws, "update-ref", "-d", "refs/remotes/origin/work")
+            ok("a push no local ref remembers still counts", handover(baton, every["mend"], "ask", ws) == sent)
             # another machine, which has only the branch
             far = str(top / "far")
             git(ws, "clone", "-q", "--no-local", "-b", "work", str(top / "origin.git"), far)
