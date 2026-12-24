@@ -303,6 +303,7 @@ def reply(told: dict, as_brief: bool = False) -> dict | None:
 
 
 def selftest() -> int:
+    import shlex
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
@@ -321,7 +322,7 @@ def selftest() -> int:
               {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}},
               {"type": "assistant", "message": {"content": [{"type": "text", "text": "  "}]}},      # a blank text never replaces what was said
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
-                                                            "input": {"command": f"echo hi > '{repo / 'shellwrote.py'}'"}}]}},
+                                                            "input": {"command": f"echo hi > {shlex.quote(str(repo / 'shellwrote.py'))}"}}]}},
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
                                                             "input": {"file_path": str(outside)}}]}},
               {"type": "system", "message": {"content": [{"type": "tool_use", "name": "Edit",      # only an assistant's tool calls count
