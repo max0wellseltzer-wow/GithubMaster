@@ -12,13 +12,28 @@ Nothing here ran a paid session. "Replayed" means real history and no model; "te
 | proven memory, facts with a half-life (Deck), note ages (dechch) | a note says whether it still holds | dated notes, never re-checked | `memory.base`: a note's proof, "PR N merged", "x.py gone" said beside it; a note whose proof fails stays out of the start | replayed, below |
 | memory that learns what helps (both) | the notes sessions act on come first | counts worked out only for a report | `memory.base` ranks by use and age; `learn` counts at session end | tested |
 | Watch questions (Deck), open questions (dechch) | what a session left open is not lost after one showing | the newest stub, shown once | `shutdown.stub` keeps open items until `done ID`, 6 showings or 14 days | tested |
-| intentions (Deck) | "when X comes up, remember Y", at that moment | `capsule.date` (a day), `memory.graph` (a file's notes) | `capsule.cue`, in the `keepers` stack | tested; 0 bytes at start |
+| intentions (Deck) | "when X comes up, remember Y", at that moment | `capsule.date` (a day), `memory.graph` (a file's notes) | `capsule.cue`, and `memory.py add --when`; six of GHM's own notes are said this way (`config/cues.txt`) | tested; 0 bytes at start, where the six would be about 900 |
 | editfix, near miss (both) | an Edit that would fail gets the right text | nothing | `edit.near`, on in GHM's own switchboard and in `quality` | replayed: edits.md |
 | callers (Deck) | a changed function's calls still fit | `coupling.git` guesses from history | `callers.sig`, at the stop, on in GHM's own switchboard and in `quality` | replayed, and an A/B that changed its design: edits.md |
 | subproof (Deck) | a helper's "tests pass" is checked too | `claims.tests`, `claims.files` at Stop only | both at SubagentStop as well | tested |
 | askcover (Deck) | a file on the person's list is not dropped in silence | nothing | in `claims.files` | tested |
 | registered trials, the brace book (both) | what a piece is worth in ordinary work, honestly | `armsGHM.py ab`: whole stacks, by hand, no odds | `switchboard.trial` | simulated: trials.md |
 | rival hooks (dechch) | which other system's hooks run beside GHM's | `ghm context show` listed its own slots only | a line for each hook with no switch | tested |
+
+## How each reaches a session
+
+| piece | in GithubMaster itself | in another workspace |
+|---|---|---|
+| memory's order, marks and proofs | by itself, at every start | `memory.base` (stacks `full`, `max`, `knowing`...) |
+| open items kept until closed | by itself, at every fresh start; `shutdown_stub.py done ID` | `shutdown.stub` |
+| `capsule.cue` | by itself when a cue comes up; a session adds one with `memory.py add ... --when CUE`, named in the start text | stack `keepers` |
+| `edit.near` | by itself, before an Edit that would fail | stack `quality` |
+| `callers.sig` | by itself, at a stop with a call left broken | stack `quality` |
+| `claims.tests`, `claims.files` | by themselves, at a stop | stacks `safe` and `orbit`; there they judge helpers too |
+| `switchboard.trial` | by command: `ghm context trial`, in `ghm help` | its installer, on `switchboard.base` |
+
+Judging a helper's report in GithubMaster itself needs one SubagentStop entry in `.claude/settings.json`, which sessions may
+not write: `switchboard.py adopt` does the rest once Max adds it.
 
 ## Memory, replayed
 
@@ -46,8 +61,7 @@ Nothing was built for these; the piece named does the job.
 |---|---|
 | fence, laws, anchors | `guard.fence`, `claims.laws`, `checks/docs`, `claims.files` (`path:N`) |
 | breaker, supervisor, fuse | `breaker.trip`, `loop.repeat`, `loop.cycle`, `paidfuse` |
-| trim, trim_quiet, trim_same, bank, offload | the `trim` family, `reads.outline` |
-| residency, reads_once, reads_diff, twins | `reads.once`, `reads.hash` (PR 543 retires `reads.once`: no gain in long jobs) |
+| trim, trim_quiet, trim_same, bank | the `trim` family |
 | negcache, echo | `recall.absent`, `reads.search`, `recall.again` |
 | gauge, redlast, doneproof, hedgecheck | `tests.syntax`, `claims.tests`, `lift.decider` |
 | res_judicata | `gate.base` skips a tree it has passed; `loop.repeat` stops the third equal call |
@@ -66,6 +80,7 @@ Nothing was built for these; the piece named does the job.
 
 | idea | why |
 |---|---|
+| residency, reads_once, reads_diff, twins, offload | GHM had them (`reads.once`, `reads.outline`, `reads.fence`) and PR 543 took them out the same day: no gain in long jobs |
 | polltrap, a wait gate | neural-lace already killed one here; `loop.repeat` covers the harm |
 | the slot, one deep-work session a repo | GHM works in worktrees, which lets two work at once |
 | certs: run the command a reply names | runs commands out of a model's text |
@@ -75,4 +90,3 @@ Nothing was built for these; the piece named does the job.
 | turnmeter, offer, scaffold, planfirst | a line in every session for what a session does anyway; `flow.split` and `timebox` exist |
 | transpose, tactics, cells, knot | commands a session has to learn first; it writes the script itself |
 | Deck's desktop, phone, runner, flows and triggers | another product's surface; workflows are built separately |
-| dechch letting a session switch its guards | GHM's guards fail closed and their files are sealed; not taken over |

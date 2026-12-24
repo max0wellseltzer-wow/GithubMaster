@@ -493,6 +493,24 @@
       "cap": 0
     },
     {
+      "id": "Stop:claims_tests",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_files",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "Stop:bill.receipt",
       "event": "Stop",
       "matcher": "",

@@ -170,7 +170,11 @@ def dotted(node: ast.AST) -> str:
 def broken(top: Path, path: Path, name: str, old: Sig, sig: Sig | None, base: str) -> list:
     """['src/cli.py:41 parse(line) misses strict', ...] for the repo's calls of name that do not fit."""
     word, method = name.rpartition(".")[2], "." in name
-    listed = kit.git(top, "grep", "-l", "-w", "-F", "--untracked", "-e", word, "--", "*.py").splitlines()[:FILES]
+    module = path.parent.name if path.stem == "__init__" else path.stem
+    both = ["-e", word] if method or module == word else ["--all-match", "-e", word, "-e", module]     # an importer names both
+    listed = kit.git(top, "grep", "-l", "-w", "-F", "--untracked", *both, "--", "*.py").splitlines()
+    own_name = path.resolve().relative_to(top.resolve()).as_posix()
+    listed = [own_name] * (not method or own_name in listed) + [x for x in listed if x != own_name][:FILES]
     if method:
         if word in COMMON or word.startswith("__"):
             return []
@@ -288,6 +292,9 @@ def selftest() -> int:
     (top / "src/cli.py").write_text(files["src/cli.py"].replace("parse('a')", "parse(',', 'a')"), encoding="utf-8")
     want("two swapped, the call already put right", edit("def parse(text, sep=',')", "def parse(sep=',', text='')", "s2"))
     (top / "src/cli.py").write_text(files["src/cli.py"], encoding="utf-8")
+    for i in range(FILES + 5):                       # a name the whole repo uses: its importers are still found
+        (top / f"src/a{i:03}.py").write_text("def area(q):\n    return q\n", encoding="utf-8")
+    want("a common name", edit("def area(w, h)", "def area(w)", "m"), "size(1, 2) passes 2, it takes 1", calls=2)
     want("a renamed function", edit("def area(w, h)", "def surface(w, h)", "f"), "area is gone or renamed, and still used by 2 calls", calls=2)
     want("a method", edit("def charge_card(self, who, sum)", "def charge_card(self, who, sum, currency)", "g"), "Pay.charge_card(who, sum, currency)", "src/shop.py:6 p.charge_card('ann', 5) misses currency", calls=1)
     want("a method any type may have", edit("def get(self, k)", "def get(self)", "h"))

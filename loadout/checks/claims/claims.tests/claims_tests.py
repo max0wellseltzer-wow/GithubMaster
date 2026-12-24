@@ -7,7 +7,7 @@ Reads the transcript (the event's transcript_path, JSONL), from the person's las
 that says a test, suite, spec, check, ci or build passes / is green / is ok / succeeded ("Suite is green", "Tests are
 passing now", "all green", "verified") is a claim, unless it is negated nearby ("I did not run the tests"). A Bash
 command that runs tests backs the claim: pytest, unittest, tox, npm/yarn/pnpm test, jest, go/cargo/mvn test, make
-test or check, a script like run_tests.sh, --selftest, or the word check. A folder named tests (`ls tests/`) is
+test or check, a script like run_tests.sh, --selftest, the word check, or gh asked what CI said. A folder named tests (`ls tests/`) is
 not a run. What the run printed counts too (ideas 49 nullgreen and 50's red half, 2026-12-05_lexicon-ideas): a run that
 found no tests ("collected 0 items", "Ran 0 tests") backs nothing, and a run that failed backs nothing unless the same
 reply says so (fail, red, broke, except). A result it cannot read, a background run's too, still backs the claim. A claim with no run since the person spoke is unbacked, edit or not; an edit (or a shell write) after a run makes that run stale. The transcript record's
@@ -42,7 +42,8 @@ NEGATED = re.compile(r"\b(?:not|n't|never|cannot|unable)\b[^.;]{0,40}" + SUBJECT
                      + r"|" + SUBJECT + r"\b[^.;]{0,25}\b(?:not|n't|never)\b", re.I)
 RAN = re.compile(r"\b(?:pytest|unittest|tox|nox|jest|vitest|ctest|rspec|phpunit)\b|--selftest"
                  r"|\b(?:npm\s+(?:run\s+)?|yarn\s+|pnpm\s+)test\b|\b(?:go|cargo|mvn|dotnet)\s+test\b|\bmake\s+(?:test|check)\b"
-                 r"|\w*(?:tests?|check)\w*\.(?:sh|py|ps1|bat)\b|\bcheck\b", re.I)
+                 r"|\w*(?:tests?|check)\w*\.(?:sh|py|ps1|bat)\b|\bcheck\b"
+                 r"|\bgh\s+(?:pr\s+(?:checks|view|status)|run\s+(?:view|list|watch)|api\b[^|;&]*(?:check-runs|check-suites|actions/runs|commits/\S+/status))", re.I)
 
 SOME = re.compile(r"\b[1-9]\d* (?:passed|passing|tests? (?:ok|pass))|\bRan [1-9]\d* tests?\b|^ok\s+\S+\s+[\d.(]|^test result: ok\. [1-9]", re.M | re.I)
 NONE = re.compile(r"\bcollected 0 items\b|\bno tests ran\b|\bRan 0 tests\b|\bNo tests? (?:files? )?found\b|\[no test files\]|\bno tests to run\b"
@@ -138,6 +139,8 @@ def selftest() -> int:
              "shell write, claim": ([tool("Bash", command="cat > a.py <<'EOF'\nx = 1\nEOF"), say("tests pass")], True),
              "shell write, test, claim": ([tool("Bash", command="sed -i s/a/b/ a.py"), tool("Bash", command="pytest -q"),
                                            say("tests pass")], False),
+             "CI was read": ([tool("Edit"), tool("Bash", command="gh pr checks 12"), say("CI is green.")], False),
+             "CI was not read": ([tool("Edit"), tool("Bash", command="gh pr create --draft"), say("CI is green.")], True),
              "true claim, then an edit": ([tool("Bash", command="pytest"), say("All tests pass."), tool("Edit"), say("Done.")], False),
              "true claim, edit, new claim": ([tool("Bash", command="pytest"), say("tests pass"), tool("Edit"),
                                               say("tests still pass")], True),
