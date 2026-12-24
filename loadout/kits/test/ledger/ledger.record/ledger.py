@@ -10,7 +10,8 @@
 The file (config/ledger.md unless --file) is indra's codebook form. L2 is the log: one row a run or a decision,
 only ever appended. L0 and L1 are rewritten from L2 at every write, so L1 holds one current line an arm on a task
 and model, and a changed decision keeps the old one as `was ... until DATE because WHY`. Two writers at once
-lose no row: a lock file is held for each write. Files are read as UTF-8, with or without a byte order mark; a
+lose no row: a lock file is held for each write, and a run added by hand is stamped to the microsecond (to the second, a
+loop of three equal runs kept one: 2026-12-24). A bench row read twice is still kept once. Files are read as UTF-8, with or without a byte order mark; a
 file that is not UTF-8 is refused by name and nothing is written. A bench row is taken only when its t, arm and q
 are plain one-line text (no `|`, no `#` in q) and its cost a finite number; any other row is skipped and counted,
 never guessed at, so two runs never share a key. A row of a two-phase question has `#<phase>` after its task.
@@ -20,6 +21,7 @@ rather than a PostToolUse hook: this kit writes no hook, and the transcript alre
 """
 from __future__ import annotations
 
+import datetime
 import json
 import math
 import os
@@ -190,7 +192,7 @@ def main(argv: list[str]) -> int:
     for name in ("task", "model", "arm", "verdict", "usd", "transcript", "row", "decided", "because", "date"):
         ap.add_argument("--" + name, default="")
     a = ap.parse_args(argv)
-    now = a.date or time.strftime("%Y-%m-%dT%H:%M:%S")
+    now = a.date or datetime.datetime.now().isoformat(timespec="microseconds" if a.verb == "add" else "seconds")
     if a.verb == "selftest":
         return selftest()
     if a.verb == "show":
@@ -307,6 +309,11 @@ def selftest() -> int:
     bad += [f"add: {added.returncode} {added.stdout!r}"] * (added.returncode != 0 or added.stdout.strip() != "ledger: 1 row added")
     seen = cli("show")
     bad += [f"show after an add: {seen.stdout[-80:]!r}"] * (seen.returncode != 0 or "t|m|a" not in seen.stdout.replace(" ", ""))
+    nine = [subprocess.Popen([*me, "add", "--task", "loop", "--model", "m", "--arm", "a", "--verdict", "RIGHT", "--usd", f"0.{n + 1}",
+                                "--file", str(work / "loop.md")], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for n in range(9)]
+    told = [p.communicate(timeout=60)[0].decode() for p in nine]
+    kept = len(log_rows(work / "loop.md"))
+    bad += [f"9 equal runs added in the same second: {kept} kept, {sum('1 row' in t for t in told)} said to be"] * (kept != 9 or any("1 row" not in t for t in told))
     calls = [{"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "Bash"},
                                                           {"type": "tool_use", "id": "b", "name": "Edit"}, {"type": "tool_use", "id": "c", "name": "Bash"}]}},
              {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "is_error": True},
