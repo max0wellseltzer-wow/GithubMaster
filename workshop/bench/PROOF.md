@@ -5,6 +5,33 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-24: reads.outline, reads.once and reads.fence retired
+Asked by Max: remove the three unless a benefit was left untested. One was: long jobs that read big files several times.
+The verdict to simplify rested on recall-exam, where 6 of 694 Reads were repeats of a file; on wide-exam it is 692 of 1,176.
+
+**Live, 16 jobs (Opus, subagents, no API spend).** Six files, 496 KB. Part one: five code changes in three big files, a second
+whole read of two of them, five questions. Part two: a fresh context with only a short handover, as after a compaction, three more changes, another whole
+re-read, three questions. Each piece alone, two runs a part; its real code answered every read before the read ran. Graded by code: 8 changes, 8 answers.
+
+| arm | right | context at the end, mean | tool calls | reads | times it acted |
+|---|---|---|---|---|---|
+| none | 32/32 | 238,365 | 35.5 | 9.3 | 0 |
+| reads.outline | 32/32 | 242,863 | 36.8 | 17.5 | 18 |
+| reads.once | 32/32 | 237,394 | 35.0 | 7.8 | 0 |
+| reads.fence | 30/32 | 238,834 | 35.5 | 9.5 | 4 |
+
+- reads.outline nearly doubled the reads: the session was refused, then read the file in parts. No tokens saved.
+- reads.once never acted: a file is read again because it changed, and then the text differs by more than its 3 lines.
+- reads.fence acted only on a 247-byte file the question needed (a package's defaults in node_modules). Both runs left that question unanswered.
+- Two runs a part show no small difference. The context is the last request's size, not the billed total: a subagent's usage has no cache split.
+
+**Recorded, wide-exam, Opus, 3 runs an arm on the same version (2026-11-24, pieces 92e595), one compaction each:** lean-deep $4.61, without reads.outline
+$3.96, without reads.once $3.88, without reads.fence $3.68; 3 of 3 right in every arm. long-cloud (sonnet, 10 phases): all right with and without.
+
+What went: the three folders, race-reads (its only pieces), their lines in five other presets and in lean-deep, the ghm-find plugin's two hooks and
+the C++ port of read_once. What stays: the outline itself, as trim.shell's `read_outline.py` (reads.budget and the outline-read skill use it), and trim.diff.
+A preset row older than this date may have been measured with them; its `for` line says so.
+
 ## Round 2026-12-18 (session_012R3Cndbdj9SiBqCKBFC8Gg): flow blocks for GHM's own loops; three old claims rerun
 
 Asked by Max: build the flow blocks GHM most needs. 13 blocks and 7 flows (pickup, forge, fix, undone-sweep,

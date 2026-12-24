@@ -22,7 +22,7 @@ import settings_merge  # noqa: E402   merge, env, plugins, check, start_hook...:
 
 def install(repo: Path) -> None:
     # TODO: what this piece adds. Examples from real pieces:
-    #   settings_merge.merge(repo, deny=["Read(**/node_modules/**)"])                    reads.fence
+    #   settings_merge.merge(repo, deny=["Read(**/node_modules/**)"])                    deny.base
     #   settings_merge.env(repo, {"SOME_LIMIT": "8000"})                                  a limit
     #   settings_merge.merge(repo, hooks={"PreToolUse": [...]})                           a hook
     # Refuse BEFORE writing when something it needs is missing: raise SystemExit("REFUSED: ...").

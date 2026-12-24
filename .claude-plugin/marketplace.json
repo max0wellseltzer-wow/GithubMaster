@@ -318,6 +318,15 @@
             ]
           }
         ]
+      },
+      "mcpServers": {
+        "ghm": {
+          "command": "python",
+          "args": [
+            "-B",
+            "${CLAUDE_PLUGIN_ROOT}/apps/mcp/ghm_mcp.py"
+          ]
+        }
       }
     },
     {
@@ -339,16 +348,6 @@
       "strict": false,
       "hooks": {
         "PostToolUse": [
-          {
-            "matcher": "Read",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
-                "timeout": 1800
-              }
-            ]
-          },
           {
             "matcher": "Glob|Grep",
             "hooks": [
@@ -405,16 +404,6 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
-                "timeout": 1800
-              }
-            ]
-          },
-          {
-            "matcher": "compact|clear",
-            "hooks": [
-              {
-                "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
                 "timeout": 1800
               }
@@ -445,28 +434,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
-                "timeout": 1800
-              }
-            ]
-          },
-          {
-            "hooks": [
-              {
-                "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
-                "timeout": 1800
-              }
-            ]
-          }
-        ],
-        "PreToolUse": [
-          {
-            "matcher": "Read",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_outline.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.outline/read_outline.py\"",
                 "timeout": 1800
               }
             ]
@@ -537,7 +505,7 @@
             ]
           },
           {
-            "matcher": "Bash",
+            "matcher": "Bash|Read",
             "hooks": [
               {
                 "type": "command",
@@ -547,7 +515,7 @@
             ]
           },
           {
-            "matcher": "Write",
+            "matcher": "Write|Edit|MultiEdit",
             "hooks": [
               {
                 "type": "command",
