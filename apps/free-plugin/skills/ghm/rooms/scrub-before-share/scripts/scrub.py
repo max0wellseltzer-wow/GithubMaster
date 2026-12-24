@@ -6,7 +6,7 @@ import sys
 
 RULES = [
     ("KEY", r"\b(?:sk-[A-Za-z0-9_\-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9\-]{10,}|AIza[0-9A-Za-z_\-]{30,})"),
-    ("KEY", r"(?i)\b(?:api[_-]?key|token|secret|passw(?:or)?d|pwd)\b\s*[:=]\s*[\"']?[^\s\"',;]{6,}"),
+    ("KEY", r"(?i)(?<![^\W_])(?:api[_-]?key|token|secret|passw(?:or)?d|pwd)(?:[_-](?!(?:count|limit|type|usage|policy|length|rounds)\b)[\w-]*)?[\"']?\s*[:=]\s*[\"']?[^\s\"',;]{6,}"),
     ("EMAIL", r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}"),
     ("PATH", r"(?:/home/|/Users/)[^/\s\"']+|[A-Za-z]:\\Users\\[^\\\s\"']+"),
     ("SEED-PHRASE", r"(?:\b[a-z]{3,8}\b[ ]+){11,}\b[a-z]{3,8}\b"),

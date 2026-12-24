@@ -1,0 +1,12 @@
+# referee: one workflow against plain Claude on the same jobs, dealt by lot and graded blind.
+goal: it is known whether a workflow does better than plain Claude, and at what price
+why: a workflow that only feels careful is rent; the same job done both ways and graded blind is the only thing that says
+when: is the workflow better than plain claude, compare with and without the workflow, does this flow earn its cost, a fair test between two ways, versus plain
+leaves: REFEREE.md: wins, losses, ties, luck and tokens
+skills: bet-first
+needs: flow the workflow on trial
+vars: seed=1
+budget: steps=20
+deal-pairs
+play-pairs
+call-match
