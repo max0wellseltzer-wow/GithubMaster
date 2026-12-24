@@ -101,6 +101,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
     args = sys.argv[1:]
+    if not args:
+        sys.exit("usage: python -B install.py <repo> [--incidents <file>] [--transcripts <folder>]   (or --selftest)\nnext: pass the workspace folder to install into.")
     opt = lambda name: Path(args[args.index(name) + 1]) if name in args else None  # noqa: E731
     result = install(Path(args[0]), opt("--incidents"), opt("--transcripts"))
     print(f"antigram.base installed: {result['signatures']} signatures from {result['shell_incidents']} shell incidents "

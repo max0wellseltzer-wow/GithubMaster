@@ -28,8 +28,11 @@ DENY = [
     "Bash(git stash drop*)", "Bash(git stash clear*)", "Bash(git filter-branch*)", "Bash(git filter-repo*)",
     "Bash(gh repo delete*)",
     "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)",
-    "Bash(git add -A*)", "Bash(git add --all*)",
 ] + settings_merge.protect(PROTECT)
+# `git add -A` / `--all` were denied here until 2026-12-19: staging is undone by `git restore --staged`, so it is not
+# what this piece is for, and the rule refused whole commands that were fine. Secrets are kept out by .gitignore and
+# the staged-secret-scan skill. RETIRED lists rules this piece once wrote, so a re-apply takes them out.
+RETIRED = ["Bash(git add -A*)", "Bash(git add --all*)"]
 # settings_merge writes every rule here in every form. `claude plugin` installs, removes and switches plugins
 # for the whole PC. Max, 2026-11-17, asked whether a session can do that without him. It could. Now it asks.
 ASK = ["Bash(git commit*)", "Bash(git push*)", "Bash(claude plugin*)"]
@@ -37,13 +40,14 @@ ASK = ["Bash(git commit*)", "Bash(git push*)", "Bash(claude plugin*)"]
 
 def install(repo: Path) -> None:
     settings_merge.merge(Path(repo).resolve(), deny=DENY, ask=ASK)
+    settings_merge.unpermit(Path(repo).resolve(), "deny", settings_merge.forms(RETIRED))
 
 
 def selftest() -> int:
     import json
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
-    settings_merge.merge(repo, deny=["Read(**/.venv/**)"])
+    settings_merge.merge(repo, deny=["Read(**/.venv/**)"] + RETIRED)
     install(repo)
     install(repo)
     rules = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]
@@ -51,8 +55,9 @@ def selftest() -> int:
         held = rules.get(kind, [])
         bad += [f"{kind} lacks {rule}" for rule in settings_merge.forms(mine) if rule not in held]
         bad += [f"a {kind} rule was written twice"] * (len(held) != len(set(held)))
+    bad += [f"retired rule still denied: {r}" for r in settings_merge.forms(RETIRED) if r in rules.get("deny", [])]
     bad += ["the repo's own deny rule was lost"] * ("Read(**/.venv/**)" not in rules.get("deny", []))
-    bad += ["generated deny differs from the old literal list"] * (DENY[-2:] != ["Edit(data/records/**)", "Write(data/records/**)"] or len(DENY) != 30)
+    bad += ["generated deny differs from the old literal list"] * (DENY[-2:] != ["Edit(data/records/**)", "Write(data/records/**)"] or len(DENY) != 28)
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/settings.json
     for item in bad:
         print("  " + item)

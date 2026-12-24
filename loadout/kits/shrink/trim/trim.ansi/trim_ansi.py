@@ -7,7 +7,8 @@ Card 231, bred from trim.quiet x trim.echo (crossover). Those two drop banners a
 codes or progress bars, which this does. Text outside the escapes is unchanged byte for byte, and an output with
 nothing to strip passes untouched. Saved bytes are added up in the git folder (trim-ansi.json) for the 2 percent test.
 Cost every session: one hook run per Bash call, nothing read at start.
-Measured: not measured.
+Measured: Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
+saves 5,147 B net of trim.pointer and hides no error line; installed here, before trim.pointer.
 """
 
 from __future__ import annotations

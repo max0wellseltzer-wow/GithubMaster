@@ -1,0 +1,4 @@
+# command: ghm surface {ws} check
+
+SURFACE HOLDS: 0 pinned commands print what they did
+[exit 0]

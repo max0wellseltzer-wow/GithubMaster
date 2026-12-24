@@ -12,6 +12,7 @@
     python -B workshop/bench/soupGHM.py predict PRESET [--sheet WORDS] [--record]   the soup's guess, kept in soup.d/
     python -B workshop/bench/soupGHM.py calibrate            every kept guess against what the bench measured after it
     python -B workshop/bench/soupGHM.py proven [PRESET]      exit 0 only if its rows beat bare (default: the everywhere one)
+    python -B workshop/bench/soupGHM.py check [--sheet WORDS]   do the gene prices hold on an exam they never saw (about a minute)
     python -B workshop/bench/soupGHM.py --selftest
 
 Why (Max, 2026-12-12): "githubmaster has added too much too fast". 240 pieces, 203 presets, 26 stacks, 1,561 commits
@@ -22,7 +23,11 @@ The soup, in four steps. No model runs; it reads usage.txt (9k+ graded rows) and
              (`set:K=V`), its workflow lines (`wf:<line>`, number taken off). Every bench arm is a genome: `bare` is empty, `<preset>~<piece>` drops a gene,
              `<preset>@K=V` swaps one env value.
   2. PRICE   one ridge fit, within each cell (sheet, model, question, phase), of log cost and of RIGHT on the genes
-             present: each gene's breeding value. A cluster bootstrap over cells (B draws) gives each its spread.
+             present: each gene's breeding value. A cluster bootstrap over exams (B draws) gives each its spread.
+             A gene's RIGHT price counts only against it: `check` leaves each exam out in turn, prices the genes on the
+             others and predicts that one. On 2026-12-23 cost held up a little (skill +0.21) and RIGHT did not (-0.27,
+             worse than guessing no change; at the old shrinkage, worse on 10 exams of 10). So a gene no longer earns
+             fitness for RIGHT answers it is said to add, and a quality gain is only what an arm itself measured.
              Additive only: two genes that help only together are not seen (stated, not hidden).
   3. BREED   islands of genomes seeded from every preset and stack; tournament selection, uniform crossover,
              mutation (add, drop, swap a measured gene), repair (a piece's "refuses to go without" is added; one value
@@ -62,6 +67,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
+from lawGHM import exam_of  # noqa: E402  one exam whatever its sheet's version
 import receiptsGHM  # noqa: E402  piece standings (RECEIPT / COSTS / no receipt yet / never run)
 import x22GHM  # noqa: E402  usage.txt rows, runs of phases
 import yieldGHM  # noqa: E402  price per RIGHT, the multiplier against bare
@@ -72,7 +78,9 @@ PIECES_MD = REPO / "workshop" / "maps" / "PIECES.md"
 QW = 10.0              # one point of RIGHT share is worth 10% of cost: quality first
 SIZE = 0.01            # a gene must pay 1% of cost to ride: every piece is code someone keeps
 QUALITY_FLOOR = -0.01  # a genome may lose at most one point of RIGHT share (mean over the draws)
-RIDGE = 1.0            # shrinks a gene with few contrasting rows toward zero
+RIDGE = 100.0          # shrinks a gene with few contrasting rows toward zero; of 1, 10, 100, 1,000 and 10,000 the one whose
+                       # cost prices held best on unseen exams (`check`, 2026-12-23: +0.09, +0.17, +0.21, +0.19, +0.10)
+ARM_RIDGE = 1.0        # an arm's own measured effect is not carried to another arm, so it is hardly shrunk
 MIN_CONTRAST = 6       # rows in cells where the gene is both present and absent, before the soup may use it
 LCB = 0.25             # fitness is this quantile over the bootstrap draws: it holds when the dice run against it
 DRAWS = 40
@@ -170,7 +178,7 @@ def units_of(rows: list[dict], presets: dict) -> tuple[list[dict], list[str]]:
     names = sorted({g for genome, _ in groups for g in genome})
     index = {g: i for i, g in enumerate(names)}
     cells = {c: i for i, c in enumerate(sorted({c for _, c in groups}, key=str))}
-    units = [{"genes": [index[g] for g in genome], "cell": cells[c], "n": len(v),
+    units = [{"genes": [index[g] for g in genome], "cell": cells[c], "exam": exam_of({"sheet": c[0]}), "n": len(v),
               "y": statistics.fmean(x for x, _ in v), "r": statistics.fmean(1.0 if ok else 0.0 for _, ok in v)}
              for (genome, c), v in groups.items()]
     return units, names
@@ -230,12 +238,18 @@ def contrast(units: list[dict], k: int) -> list[int]:
     return out
 
 
-def price(rows: list[dict], presets: dict, draws: int = DRAWS, seed: int = 7) -> dict:
-    """{names, contrast, cost[b][g], right[b][g]}: draw 0 is the fit on all cells, the rest a cluster bootstrap."""
+def price(rows: list[dict], presets: dict, draws: int = DRAWS, seed: int = 7, ridge: float = RIDGE) -> dict:
+    """{names, contrast, cost[b][g], right[b][g]}: draw 0 is the fit on all cells, the rest a cluster bootstrap over whole
+    exams (over cells when there are fewer than 3): the questions of one exam agree with each other, so dealing them out
+    one by one, as until 2026-12-23, made a price that only one exam knew look sure."""
     units, names = units_of(rows, presets)
     k = len(names)
     rng = random.Random(seed)
     ncell = 1 + max(u["cell"] for u in units)
+    by_exam: dict[str, set[int]] = {}
+    for u in units:
+        by_exam.setdefault(u["exam"], set()).add(u["cell"])
+    blocks = [sorted(by_exam[e]) for e in sorted(by_exam)] if len(by_exam) >= 3 else [[c] for c in range(ncell)]
     benched = sorted({frozenset(names[g] for g in u["genes"]) for u in units} - {frozenset()}, key=sorted)
     arm_id = {b: i for i, b in enumerate(benched)}
     arm_units = [{**u, "genes": [arm_id[frozenset(names[g] for g in u["genes"])]] if u["genes"] else []} for u in units]
@@ -248,13 +262,14 @@ def price(rows: list[dict], presets: dict, draws: int = DRAWS, seed: int = 7) ->
         times = [1] * ncell
         if b:
             times = [0] * ncell
-            for _ in range(ncell):
-                times[rng.randrange(ncell)] += 1
+            for _ in blocks:
+                for c in blocks[rng.randrange(len(blocks))]:
+                    times[c] += 1
         weight = [min(u["n"], 20) * times[u["cell"]] for u in units]
-        cost.append(fit(units, k, "y", weight))
-        right.append(fit(units, k, "r", weight))
-        arm_cost.append(fit(arm_units, len(benched), "y", weight))
-        arm_right.append(fit(arm_units, len(benched), "r", weight))
+        cost.append(fit(units, k, "y", weight, ridge))
+        right.append(fit(units, k, "r", weight, ridge))
+        arm_cost.append(fit(arm_units, len(benched), "y", weight, ARM_RIDGE))
+        arm_right.append(fit(arm_units, len(benched), "r", weight, ARM_RIDGE))
     return {"names": names, "contrast": contrast(units, k), "cost": cost, "right": right, "units": len(units),
             "benched": [frozenset()] + benched, "rows_of": [0] + rows_of,
             "arm_cost": [[0.0] + a for a in arm_cost], "arm_right": [[0.0] + a for a in arm_right]}
@@ -287,7 +302,8 @@ class Soup:
 
     def draws(self, genome: frozenset) -> list[tuple[float, float]]:
         """Per draw: (saving in log cost, RIGHT share change) against bare. The anchor arm's own measured effect, plus
-        the gene prices of what the genome adds to it, minus those of what it drops. Unpriced genes add nothing."""
+        the gene prices of what the genome adds to it, minus those of what it drops. Unpriced genes add nothing. A gene's
+        RIGHT price may only take away: it does not hold on an exam it never saw (`check`), so it is a warning, not a gain."""
         a = self.anchor(genome)
         base = self.benched[a]
         plus = [self.index[g] for g in genome - base if g in self.index]
@@ -296,7 +312,7 @@ class Soup:
         out = []
         for b, (c, r) in enumerate(zip(self.p["cost"], self.p["right"])):
             dc = (ac[b][a] if ac else 0.0) + sum(c[i] for i in plus) - sum(c[i] for i in minus)
-            dr = (ar[b][a] if ar else 0.0) + sum(r[i] for i in plus) - sum(r[i] for i in minus)
+            dr = (ar[b][a] if ar else 0.0) + sum(min(0.0, r[i]) for i in plus) - sum(max(0.0, r[i]) for i in minus)
             out.append((-dc, max(-1.0, min(HEADROOM, dr))))
         return out
 
@@ -553,8 +569,50 @@ def champion_preset(genome: frozenset, presets: dict, winner: str, won: int, dra
 
 
 def sheet_rows(sheet: str = "") -> list[dict]:
-    """usage.txt's rows, only those of sheets whose name holds `sheet` when one is given."""
-    return [r for r in x22GHM.usage_file_rows() if sheet.lower() in str(r.get("sheet", "")).lower()]
+    """usage.txt's rows, only those of sheets whose name holds `sheet` when one is given; a void row (receiptsGHM.void_row:
+    a void sheet or window, or a session that escaped its copy) never decides anything."""
+    return [r for r in x22GHM.usage_file_rows() if sheet.lower() in str(r.get("sheet", "")).lower() and not receiptsGHM.void_row(r)]
+
+
+def unseen(units: list[dict], k: int, exam: list[str], target: str, ridge: float = RIDGE) -> tuple[float, dict]:
+    """(skill, {exam: skill}): each exam left out in turn, the genes priced on the others, and the left-out arms' distance
+    from their own cell's mean predicted. 0 is guessing that no arm differs; under 0 is worse than that. `exam`: by cell."""
+    def spread(us: list[dict], values: list[float]) -> list[float]:
+        top, n = {}, {}
+        for u, v in zip(us, values):
+            w = min(u["n"], 20)
+            top[u["cell"]], n[u["cell"]] = top.get(u["cell"], 0.0) + w * v, n.get(u["cell"], 0) + w
+        return [v - top[u["cell"]] / n[u["cell"]] for u, v in zip(us, values)]
+    err, base, each = 0.0, 0.0, {}
+    for name in sorted(set(exam)):
+        rest, mine = [u for u in units if exam[u["cell"]] != name], [u for u in units if exam[u["cell"]] == name]
+        if not rest or not mine:
+            continue
+        beta = fit(rest, k, target, [min(u["n"], 20) for u in rest], ridge)
+        saw = spread(mine, [u[target] for u in mine])
+        said = spread(mine, [sum(beta[g] for g in u["genes"]) for u in mine])
+        e = sum(min(u["n"], 20) * (x - y) ** 2 for u, x, y in zip(mine, saw, said))
+        b = sum(min(u["n"], 20) * x * x for u, x in zip(mine, saw))
+        err, base = err + e, base + b
+        if b > 0 and len(mine) > 5:
+            each[name] = 1 - e / b
+    return (1 - err / base if base > 0 else 0.0), each
+
+
+def check_lines(sheet: str = "") -> list[str]:
+    units, names = units_of(sheet_rows(sheet), all_presets())
+    exam = [""] * (1 + max((u["cell"] for u in units), default=-1))
+    for u in units:
+        exam[u["cell"]] = u["exam"]
+    if len(set(exam)) < 3:
+        return ["check: fewer than 3 exams have rows here, so nothing can be left out and judged"]
+    out = [f"{len(units)} (arm, cell) units, {len(names)} genes, {len(set(exam))} exams, each left out in turn"]
+    for target, what in (("y", "cost"), ("r", "RIGHT")):
+        skill, each = unseen(units, len(names), exam, target)
+        out.append(f"{what:6} skill on an unseen exam {skill:+.2f} (0 = guessing no arm differs); better than that on "
+                   f"{sum(v > 0 for v in each.values())} of {len(each)} exams: "
+                   + ", ".join(f"{e.removesuffix('.toml')} {v:+.2f}" for e, v in sorted(each.items(), key=lambda kv: -kv[1])))
+    return out
 
 
 def genes_table(sheet: str = "") -> list[str]:
@@ -898,12 +956,28 @@ def selftest() -> int:
             for _ in range(4):
                 rows.append({"arm": arm, "sheet": "s", "model": "m", "q": f"q{q}", "phase": None,
                              "cost_list_usd": cost * math.exp(rng.gauss(0, .05)), "verdict": "RIGHT" if ok else "WRONG"})
-    priced = price(rows, presets, draws=10)
+    priced = price(rows, presets, draws=10, ridge=1.0)       # 48 clean runs an arm: nothing to shrink
     i = {g: k for k, g in enumerate(priced["names"])}
     check("the fit finds b's saving", priced["cost"][0][i["b"]] < -0.4)
     check("the fit finds a's cost", priced["cost"][0][i["a"]] > 0.03)
     check("the fit finds c's lost RIGHT", priced["right"][0][i["c"]] < -0.5)
     world = Soup(priced, {"b": set()})
+    said = Soup({**priced, "right": [[0.5 if g == i["a"] else v for g, v in enumerate(r)] for r in priced["right"]]}, {})
+    check("a gene said to add RIGHT answers earns nothing for them", said.draws(frozenset({"a", "b", "zz"}))[0][1]
+          <= priced["arm_right"][0][priced["benched"].index(frozenset({"a", "b"}))] + 1e-9)
+    # the same genes on six exams: b's saving is the same on each; a's RIGHT effect turns with the exam
+    many = []
+    for e in range(6):
+        for q in range(4):
+            for arm, cost, p in (("bare", 1.0, .5), ("a", 1.0, .95 if e % 2 else .05), ("b", 0.5, .5), ("ab", 0.5, .95 if e % 2 else .05)):
+                many += [{"arm": arm, "sheet": f"e{e}.toml v{q % 2}", "model": "m", "q": f"q{q}", "phase": None,
+                          "cost_list_usd": cost * math.exp(rng.gauss(0, .05)), "verdict": "RIGHT" if rng.random() < p else "WRONG"} for _ in range(8)]
+    us, gs = units_of(many, presets)
+    ex = [""] * (1 + max(u["cell"] for u in us))
+    for u in us:
+        ex[u["cell"]] = u["exam"]
+    check("a saving that holds everywhere holds on an unseen exam", len(set(ex)) == 6 and unseen(us, len(gs), ex, "y", 1.0)[0] > 0.9)
+    check("an effect that turns with the exam scores no skill", unseen(us, len(gs), ex, "r", 1.0)[0] <= 0)
     best, _ = world.island([frozenset(), frozenset({"a", "b"}), frozenset({"b", "c"})], 15, 20, seed=3)
     check("the soup breeds {b} alone", best == frozenset({"b"}))
     check("an unpriced gene only costs SIZE", world.fitness(frozenset({"b", "zz"})) < world.fitness(frozenset({"b"})))
@@ -947,7 +1021,7 @@ def selftest() -> int:
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         return selftest()
-    cmd = argv[0] if argv else "metrics"
+    cmd = argv[0] if argv else ""   # bare: usage (exit 2), not the slow metrics run
     if cmd == "metrics":
         m = measure(live="--live" in argv)
         if "--how" in argv:
@@ -963,6 +1037,9 @@ def main(argv: list[str]) -> int:
     sheet = argv[argv.index("--sheet") + 1] if "--sheet" in argv[:-1] else ""
     if cmd == "genes":
         print("\n".join(genes_table(sheet)))
+        return 0
+    if cmd == "check":
+        print("\n".join(check_lines(sheet)))
         return 0
     if cmd == "predict" and len(argv) > 1:
         guess = predict(argv[1], sheet)
