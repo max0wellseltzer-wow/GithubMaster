@@ -1242,18 +1242,18 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
-        desk, asked = Path(tmp) / "desk", ("dispatch.py", "spend_burn.py", "ladder.py")     # a command, a hook, a command nobody chose
+        desk, asked = Path(tmp) / "desk", ("cache_twins.py", "spend_attrib.py", "edges.py")     # a command, a hook, a command nobody chose
         (desk / ".claude/hooks").mkdir(parents=True)
         (desk / "config").mkdir()
         (desk / ".claude/settings.json").write_text("{}", encoding="utf-8")
         subprocess.run(["git", "init", "-q"], cwd=desk, capture_output=True)
         for name in asked:
             shutil.copyfile(SHIPPED[name], desk / ".claude/hooks" / name)
-        (desk / apply.RECORD).write_text("with route.dispatch\nwith spend.burn\n", encoding="utf-8")
+        (desk / apply.RECORD).write_text("with cache.twins\nwith spend.attrib\n", encoding="utf-8")
         told, out = " ".join(faults(desk)), unserved(desk)
-        cases += [("a command the recorded stack brings is no fault and stays", "dispatch.py" not in told and "dispatch.py" not in out),
-                  ("a hook of a recorded piece that nothing runs is still told", "not run     spend_burn.py" in told),
-                  ("a command no recorded piece brings is still taken out", "ladder.py" in out)]
+        cases += [("a command the recorded stack brings is no fault and stays", "cache_twins.py" not in told and "cache_twins.py" not in out),
+                  ("a hook of a recorded piece that nothing runs is still told", "not run     spend_attrib.py" in told),
+                  ("a command no recorded piece brings is still taken out", "edges.py" in out)]
         board = Path(tmp) / "board"
         (board / ".claude").mkdir(parents=True)
         entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}

@@ -91,7 +91,8 @@ def reply(ev: dict) -> dict | None:
     runs = data.get("runs", {})
     steps, after = runs.setdefault(sid, []), str(ev.get("cwd") or "")
     before = steps[-1].get("after", steps[-1].get("cwd", "")) if steps else os.environ.get("CLAUDE_PROJECT_DIR") or after
-    name = Path(edited).relative_to(top).as_posix() if edited and Path(top) in Path(edited).parents else edited
+    here, file = Path(top).resolve(), Path(edited).resolve()        # a folder reached through a link has two names
+    name = file.relative_to(here).as_posix() if edited and here in file.parents else edited
     if not (edited and steps and steps[-1].get("edited") == name):
         steps.append({**({"edited": name} if edited else {"cmd": cmd}), "cwd": before, "after": after})
     order = [s for s in data.get("order", []) if s != sid] + [sid]

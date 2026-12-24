@@ -207,7 +207,7 @@ def selftest() -> int:
     subprocess.run(["git", "init", "-q", "--template=", str(kept)], capture_output=True)
     for word in ("nowhere", "neither"):
         reply({"hook_event_name": "PostToolUse", "tool_name": "Grep", "tool_input": {"pattern": word}, "tool_response": {"filenames": [], "numFiles": 0}}, kept)
-    dirty = subprocess.run(["git", "-C", str(kept), "status", "--short", "-uall"], capture_output=True, text=True).stdout
+    dirty = subprocess.run(["git", "-C", str(kept), "status", "--porcelain", "-uall"], capture_output=True, text=True).stdout
     bad += [f"its own store dirtied the work tree: {dirty!r}"] * bool(dirty or not (kept / ".claude" / "absent.jsonl").is_file())
     bad += ["an absence past DAYS was still told"] * bool(start(time.time() + (DAYS + 2) * 86400))
     for item in bad:

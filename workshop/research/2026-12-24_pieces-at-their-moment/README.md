@@ -299,6 +299,6 @@ counted as they are billed (cache reads at a tenth), so it says what the pieces 
 ## Not known
 
 - Whether answers get better with a real model. That needs paid runs, and none was made.
-- Windows and macOS: the scripts are the pieces' own and the hook uses threads there in place of forks; only the selftests ran on them.
+- Windows starts each piece as its own process where Linux and macOS copy a warm one, so it is slower there; not timed.
 - Real GitHub answers (a stand-in `gh` gave them), real npm, a real merged code graph.
 

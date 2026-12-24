@@ -28,7 +28,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATE = "gate-still.json"
-VARIES = re.compile(r"(?:/tmp|/private/var|/var/folders|[A-Z]:\\\S*\\Temp)[/\\]\S*|\b0x[0-9a-f]+\b|\b[0-9a-f]{7,}\b|\d+(?:[.,:]\d+)*", re.I)
+VARIES = re.compile(r"(?:/tmp|/private/var|/var/folders|[A-Z]:\\\S*\\Temp)[/\\]\S*|\btmp\w{8}\b|\b0x[0-9a-f]+\b|\b[0-9a-f]{7,}\b|\d+(?:[.,:]\d+)*", re.I)
 
 
 def gate():
