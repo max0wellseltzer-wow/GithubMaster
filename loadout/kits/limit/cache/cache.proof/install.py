@@ -18,6 +18,7 @@ import settings_merge  # noqa: E402
 def install(repo: Path) -> None:
     settings_merge.place(HERE.parent / "cache.blame", repo, "cache_blame.py")
     settings_merge.kit(HERE, repo, "cache_proof.py", {"SessionStart": "", "Stop": ""}, "--hook")
+    settings_merge.ignore(repo, ["scratch/cache/"], "cache.blame, cache.depth, cache.proof: what each start held, this machine's only")
 
 
 if __name__ == "__main__":

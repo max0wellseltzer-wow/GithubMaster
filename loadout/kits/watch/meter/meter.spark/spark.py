@@ -1,11 +1,11 @@
 """spark.py [turns.csv]: the last 20 turns' cost as 20 block characters, an M under each META turn.
 
-    python -S -B .claude/hooks/spark.py [path]      default path: .claude/state/turns.csv
+    python -S -B .claude/hooks/spark.py [path]      default path: scratch/spend/turns.csv
     python spark.py --selftest
 
-Card 135 (meter.spark; bred: budget.plot x turn-cost-by-tag, crossover; budget.plot does not exist here). Builds the
-core only: reads turns.csv rows "turn,tokens[,META]" (a header is skipped; nothing in this checkout writes the file
-yet; meter.glance reads it too). Two lines, both 20 characters wide (shorter histories pad on the left): blocks scaled
+Card 135 (meter.spark; bred: budget.plot x turn-cost-by-tag, crossover; budget.plot does not exist here). Reads
+the newest session's rows of spend.perturn's file, "turn,tokens,tag,session" (a header is skipped; meter.glance reads
+it too; until 2026-12-24 both looked for .claude/state/turns.csv, which nothing ever wrote). Two lines, both 20 characters wide (shorter histories pad on the left): blocks scaled
 to the largest of the 20, and "M" where the third column says META (any case), else a space. Prints nothing and
 exits 1 with no rows. Cost every session: 0 at start. Measured: not measured.
 """
@@ -23,7 +23,8 @@ def rows(path: Path) -> list[tuple[int, bool]]:
         cells = [line.split(",") for line in path.read_text(encoding="utf-8").splitlines()]
     except OSError:
         return []
-    return [(int(c[1]), len(c) > 2 and c[2].strip().upper() == "META") for c in cells if len(c) > 1 and c[1].strip().isdigit()]
+    return [(int(c[1]), len(c) > 2 and c[2].strip().upper() == "META")
+            for c in cells if len(c) > 1 and c[1].strip().isdigit() and c[3:] == cells[-1][3:]]
 
 
 def spark(found: list[tuple[int, bool]]) -> tuple[str, str]:
@@ -34,7 +35,7 @@ def spark(found: list[tuple[int, bool]]) -> tuple[str, str]:
 
 
 def main(argv: list[str]) -> int:
-    found = rows(Path(argv[0]) if argv else Path(".claude") / "state" / "turns.csv")
+    found = rows(Path(argv[0]) if argv else Path("scratch") / "spend" / "turns.csv")
     if not found:
         return 1
     print("\n".join(spark(found)))
@@ -51,6 +52,8 @@ def selftest() -> int:
     bad += ["last bar is not the tallest"] * (bars[-1] != "█" or bars[0] == "█")
     short = spark([(5, False), (10, True)])
     bad += ["short history not padded to 20"] * (len(short[0]) != 20 or len(short[1]) != 20)
+    here.write_text("turn,tokens,tag,session\n1,900,-,old\n1,10,META,new\n", encoding="utf-8")
+    bad += ["an older session's turns drawn"] * (rows(here) != [(10, True)])
     bad += ["rows from a missing file"] * (main([str(here) + "x"]) != 1)
     for item in bad:
         print("  " + item)

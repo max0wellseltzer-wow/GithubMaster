@@ -59,7 +59,8 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |
 | `ghm preset` | nothing | what presets are and the commands to list, show, apply | 0 | 39-preset |
 | `ghm ready` | nothing | `ALL READY` when the programs it needs are there (never installs without --install-tools) | 0 | 40-ready |
-| `ghm run` | nothing | `REFUSED: 'run' is not a ghm command` (run takes bench, lab or flow, and those come with a clone) | 1 | 41-run |
+| `ghm run` | nothing | the workshop's reports, one line each (`arena`, `idle`, `panel`, `lineage` ...), then `ghm run <name> [...]: ...` and `ghm run bench\|lab\|flow: ...` | 0 | 41-run |
+| `ghm run nosuch` (a name not in that list) | a word | `REFUSED: ghm run has no 'nosuch'. ...` | 1 | 57-run-unknown |
 | `ghm serve --help` | nothing | usage: --port, --lan; no server is started | 0 | 42-serve |
 | `ghm shell-integration bogus` | a word that is not install or remove | `REFUSED: ghm shell-integration [install\|remove]` and nothing written | 2 | 43-shell-integ |
 | `ghm spell` | nothing | the empty-dictionary line `NO SPELLS YET in ...` | 0 | 44-spell |
@@ -107,6 +108,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm console` | a prompt to stay in: buttons by number, plain phrases, every command here | interactive prompt |
 | `ghm spell '<a-b>=<word>' --meaning "<line>"` | word-math: a word named, bred, shrunk or found in the dictionary | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | the bench, the lab's trials, or a workflow script linted and dry-run | slow; clone only |
+| `ghm run <report> [...]` | that report: arena, idle, panel, lineage and the others `ghm run` lists; starts no session, spends no tokens | clone only; its answer depends on the bench's rows, the pieces and the git history. `notes leave`, `claims claim`, `sheets --out`, `miner --write` and `lineage svg` write the file they name |
 | `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | a capped headless session on its own branch, ending in a stub | spends money: runs `claude -p` (capped, on its own branch) |
 | `ghm fit <repo> [--json]` | the stacks that fit, one reason a line with the measured start bytes, then the apply line | clone only; its answer depends on the repo read (files, tests, CI) |
 | `ghm prune [--days N]` | installed pieces no session named in N days, a PROPOSAL list that retires nothing | clone only; reads this PC's transcripts |
