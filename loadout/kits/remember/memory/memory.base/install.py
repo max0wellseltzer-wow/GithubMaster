@@ -4,7 +4,10 @@
     python install.py --selftest
 
 Copies memory.py to .claude/hooks/ (the command, the SessionStart print and the edit guard: see its
-docstring) and writes config/memory-types.txt, which sessions cannot edit.
+docstring) and writes config/memory-types.txt, which sessions cannot edit. The start shows the two newest working notes
+and two of each other type, each with its date and what git says has happened to it since (its PR merged, its file gone);
+a note may carry a command that proves it, and drops out of the start when that fails. Replayed over 45 starts of
+GithubMaster's own history: workshop/research/2026-12-24_deck-ideas/README.md.
 
 Types: working (short-term), events, facts, procedures, decisions, failures, glossary, and drafts (the one
 malleable folder). Each gets memory/<type>/ unless the repo already has a folder for that kind of note
