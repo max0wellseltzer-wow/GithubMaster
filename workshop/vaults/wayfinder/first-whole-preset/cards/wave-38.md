@@ -95,7 +95,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ## Culled in waves 37-38
 | candidate | parents x operator | why culled |
 |---|---|---|
-| tit.tat | `route.bargain` x game theory, crossover | not buildable: ignoring of a hook cannot be read from a transcript |
+| tit.tat | route.bargain x game theory, crossover | not buildable: ignoring of a hook cannot be read from a transcript |
 | tumor.angiogenesis | `budget.cap` x `cancer-biologist`, mediant | duplicate of `budget.cap` with a new name (mimicry) |
 | stem.potency | `sleep.fold` x `stem-cell-biologist`, grafting | sterile: sleep.fold lightly edited |
 | ocean.thermocline | `budget.meter` x `biological-oceanographer`, mediant | depression: thinner than bloom.spike |
@@ -103,7 +103,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 | options.theta | `memory.clock` x options decay, mediant | duplicate of decay.halflife |
 | market.circuit | `breaker.trip` x exchange circuit breakers | duplicate of `breaker.trip` (mimicry) |
 | law.precedent | `recent.files` x case law, grafting | duplicate of phage.induce |
-| zipf.vocab | `words.coined` x Zipf, crossover | sterile: words.coined with a counter |
+| zipf.vocab | words.coined x Zipf, crossover | sterile: words.coined with a counter |
 | quantum.collapse | `reads.once` x quantum-information-scientist | not buildable: no real measure |
 | thermo.anneal | `bisect.gallop` x `thermodynamics-engineer` | depression: random retries lose to gallop |
 | evo.drift | `sleep.fold` x `evolutionary-biologist` | not buildable: no population in one session |

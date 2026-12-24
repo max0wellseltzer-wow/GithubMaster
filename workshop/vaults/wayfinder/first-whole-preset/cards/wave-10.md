@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. A lab piece never enters a preset; it is promoted to another
 family only by a receipt.
 
-### 091 `lab.codebook`
+### 091 lab.codebook
 - asks: does a glossary loaded once make everything after it shorter?
 - runs: the project's coined terms (OPS terms, the repo's own words) as one cached file; what Claude writes for Claude uses them.
 - costs: the glossary at every start, under a byte budget.
@@ -27,7 +27,7 @@ family only by a receipt.
 - floor: card 056's check line still passes after the rewrite.
 - dies if: it saves under 15% real tokens, or a fresh reader misreads one packet in 20.
 
-### 094 `lab.lex`
+### 094 lab.lex
 - asks: can one coined word stand for a state a session keeps describing?
 - runs: a small word list (`deadclaim`, and others from LEX) with one-line meanings in the codebook.
 - costs: its lines in the codebook.
@@ -67,7 +67,7 @@ family only by a receipt.
 - floor: it reports; it does not fail a preset.
 - dies if: every existing preset reads "forgotten" in the same slots and nobody fills them.
 
-### 099 `index.sugram`
+### 099 index.sugram
 - asks: can notes be stored short and still be found by their full meaning?
 - runs: notes kept in sutra on disk; the search index holds their expansion.
 - costs: index size only.
@@ -75,7 +75,7 @@ family only by a receipt.
 - floor: a note is found by plain-English queries as often as its uncompressed twin.
 - dies if: found less often.
 
-### 100 `index.words`
+### 100 index.words
 - asks: is a pointer easier to carry as two words than as hex?
 - runs: chunk names from a word list chosen so that no two are close in spelling.
 - costs: none.

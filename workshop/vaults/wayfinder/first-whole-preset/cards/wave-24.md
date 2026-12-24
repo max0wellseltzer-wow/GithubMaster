@@ -48,7 +48,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: tasks that need a lock file's content are more than 1 in 20.
 
 ### 236 `trim.retry`
-- bred: `trim.shellonce` x `trim.same`, crossover (shellonce stops a repeated command; trim.same a repeated output; the child spots the same command failing the same way and sends back the last 5 lines and the turn of the first failure)
+- bred: trim.shellonce x `trim.same`, crossover (shellonce stops a repeated command; trim.same a repeated output; the child spots the same command failing the same way and sends back the last 5 lines and the turn of the first failure)
 - asks: is this the same failure again?
 - runs: PostToolUse, matcher `Bash`, exit not 0. Hash of command and last 20 output lines; second hit returns a 6-line note.
 - costs: one hook run per failed call
@@ -57,7 +57,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: failed commands repeat identically in fewer than 1 session in 10.
 
 ### 237 trim.rows
-- bred: `trim.chunkptr` x `trim.blob`, crossover (chunkptr works on repeated blocks, blob on one big block; the child folds consecutive rows with the same first 12 characters into one row and a count)
+- bred: trim.chunkptr x `trim.blob`, crossover (chunkptr works on repeated blocks, blob on one big block; the child folds consecutive rows with the same first 12 characters into one row and a count)
 - asks: can runs of alike rows be said once?
 - runs: PostToolUse, matcher `Bash`, outputs over 3,000 bytes. Folds runs of 4 or more rows that share a prefix into `<row> x n`.
 - costs: one hook run per long output

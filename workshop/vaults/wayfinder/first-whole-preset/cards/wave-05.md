@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. Every piece that starts another session reports that session's
 cost itself (F5).
 
-### 041 `route.reader`
+### 041 route.reader
 - asks: should this reading be done by the lead at all?
 - runs: a hook counts the distinct files a task has read; past a set number it tells the lead to hand the rest to a haiku helper through `fractal_helper.py` and read one card back.
 - costs: one hook run a read or shell call.
@@ -27,7 +27,7 @@ cost itself (F5).
 - floor: a capped reply still holds the answer, 29 of 29.
 - dies if: caps cost right answers.
 
-### 044 `route.cardpatch`
+### 044 route.cardpatch
 - asks: can a helper's work outlive its session?
 - runs: the helper returns a patch to the card index, not prose; a script applies it after checking the paths it names exist.
 - costs: none at start.
@@ -59,7 +59,7 @@ cost itself (F5).
 - floor: it names the preset with the lowest median on that sheet in the ledger, or says it has no row.
 - dies if: its picks cost more than always using `lean-long`.
 
-### 048 `route.ladder`
+### 048 route.ladder
 - asks: can a cheap model take a whole task and a dearer one only what failed?
 - runs: a task runs on haiku first; if its grade fails, a fresh session on the next model starts from the packet. Never a switch inside a session.
 - costs: both attempts, printed.
@@ -67,7 +67,7 @@ cost itself (F5).
 - floor: the final answer is right as often as the top model alone.
 - dies if: the summed cost over 10 tasks is over the top model's alone.
 
-### 049 `route.bargain`
+### 049 route.bargain
 - asks: is a lead on fable with haiku helpers cheaper than a lead on opus alone, with no significant drop in quality?
 - runs: two presets and one bench command; the answer is a ledger line.
 - costs: the runs (printed before it starts).

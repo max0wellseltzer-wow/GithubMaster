@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Each piece changes what the session reads, never what runs.
 
-### 031 `trim.shellonce`
+### 031 trim.shellonce
 - asks: can a file read again through the shell cost one line, on a model that never calls Read?
 - runs: PostToolUse on Bash and PowerShell: output that is a file's content, already in this context and unchanged (by card 023's hashes), is replaced by one line.
 - costs: one hook run a shell call.
@@ -10,7 +10,7 @@ Index and legend: `../19-the-hundred-cards.md`. Each piece changes what the sess
 - floor: no turn added on the wide task; the grade no worse.
 - dies if: `--rent` says COSTS, as it did for `reads.once`.
 
-### 032 `trim.chunkptr`
+### 032 trim.chunkptr
 - asks: can a repeated tool output be "seen above as X"?
 - runs: PostToolUse, any tool: output chunked by card 023; chunks already in this context become pointers.
 - costs: one hook run a tool call.
@@ -66,7 +66,7 @@ Index and legend: `../19-the-hundred-cards.md`. Each piece changes what the sess
 - floor: it speaks at most once a task.
 - dies if: turns do not drop on a task of 30 like edits.
 
-### 039 `recall.seen`
+### 039 recall.seen
 - asks: where did I see that, thirty turns ago?
 - runs: `seen.py <words>`: a search over this session's chunk store; prints the chunk and the turn it entered.
 - costs: 0 at start.
