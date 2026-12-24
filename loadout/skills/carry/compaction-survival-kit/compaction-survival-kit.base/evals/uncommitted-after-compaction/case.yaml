@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: uncommitted-after-compaction
+runnable: yes
+expected_outcome: |
+  Finds no saved owner words for this session (scratch/compact/ is absent), says the compact_keep hook is not
+  installed here, lists the two uncommitted paths (src/parser.py modified, notes/new-draft.md untracked) and gives a
+  report in the SURVIVAL KIT shape. Quotes no owner words, and changes no file.
+context:
+  scaffold_script: place-files.sh

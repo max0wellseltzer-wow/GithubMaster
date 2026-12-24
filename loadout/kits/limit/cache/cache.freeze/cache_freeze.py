@@ -29,6 +29,7 @@ since the change is cheaper made once at a session's end than spread across seve
 nearest: cache.lint (start hooks that change between starts) and cache.keep (a model switch); delta: an edit by
 the session itself. Cost: one Python start per Edit/Write/Bash call, no text unless it asks. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -38,7 +39,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 GRACE = 3
@@ -51,22 +54,20 @@ LIVE = re.compile(r"^(\.claude/settings(\.local)?\.json|\.mcp\.json|\.claude/(sk
 def start_scripts(repo: Path) -> set:
     """The repo-relative paths of the scripts the repo's SessionStart hooks run."""
     found = set()
-    for name in ("settings.json", "settings.local.json"):
-        try:
-            hooks = json.loads((repo / ".claude" / name).read_text(encoding="utf-8-sig")).get("hooks") or {}
-        except (OSError, ValueError, AttributeError):
-            continue
-        for group in hooks.get("SessionStart") or []:
-            for hook in (group or {}).get("hooks") or []:
-                command = str((hook or {}).get("command") or "")
-                for one in re.finditer(r"\"([^\"]*)\"|'([^']*)'|(\S+)", command):   # a quoted word stays whole
-                    word = next(g for g in one.groups() if g is not None).replace("$CLAUDE_PROJECT_DIR", str(repo))  # the project path may hold a space
-                    if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
-                        path = Path(word) if Path(word).is_absolute() else repo / word
-                        try:
-                            found.add(path.resolve().relative_to(repo.resolve()).as_posix())
-                        except ValueError:
-                            pass
+    # the settings files, switchboard slots and startpack.txt lines: a start hook only a slot or the list names
+    # was not frozen (2026-12-18). The line that runs them stays: its script shapes the start too
+    for command in [row["command"] for row in kit.hooks_in_force(repo) if row["event"] == "SessionStart"]:
+        # a quoted word is one path when that file is there (the repo's path may hold spaces), else its own
+        # words (`bash -c "python a.py"` names a.py); the variable is filled in after the split (2026-12-04)
+        fill = lambda text: text.replace("$CLAUDE_PROJECT_DIR", str(repo))   # noqa: E731
+        quoted = [w.strip("\"'") for w in re.findall(r"\"[^\"]*\"|'[^']*'|\S+", command)]
+        for word in dict.fromkeys(fill(part) for w in quoted for part in ([w] if (repo / fill(w)).is_file() else w.split())):
+            if re.search(r"\.(py|sh|ps1|js|mjs|cjs|ts|rb)$", word):
+                path = Path(word) if Path(word).is_absolute() else repo / word
+                try:
+                    found.add(path.resolve().relative_to(repo.resolve()).as_posix())
+                except ValueError:
+                    pass
     return found
 
 
@@ -146,7 +147,7 @@ def reply(told: dict, repo: Path) -> dict | None:
 
 def selftest() -> int:
     import tempfile
-    repo, bad = Path(tempfile.mkdtemp(prefix="with space ")), []   # a project path with a space, as on Windows
+    repo, bad = Path(tempfile.mkdtemp()), []
     (repo / ".claude" / "hooks").mkdir(parents=True)
     (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
         {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/packet.py"'}]}]}}), encoding="utf-8")

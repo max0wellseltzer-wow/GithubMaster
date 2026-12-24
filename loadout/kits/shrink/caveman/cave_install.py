@@ -17,11 +17,11 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 EVENTS = {"--start": "SessionStart", "--prompt": "UserPromptSubmit", "--sub": "SubagentStart", "--later": "UserPromptSubmit"}
-STYLES = ("gloss", "terse")
+STYLES = ("gloss", "terse", "tight")
 
 
-def install(repo: Path, event: str, style: str | None = None) -> Path:
-    if style is not None and style not in STYLES:
+def install(repo: Path, event: str, style: str = "gloss") -> Path:
+    if style not in STYLES:
         raise SystemExit(f"REFUSED: style {style!r}; one of {', '.join(STYLES)}.")
     repo = Path(repo).resolve()
     if not repo.is_dir():
@@ -31,28 +31,36 @@ def install(repo: Path, event: str, style: str | None = None) -> Path:
     shutil.copyfile(HERE / "cave_line.py", hook)
     command = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cave_line.py" {event}'
     settings_merge.merge(Path(repo), {EVENTS[event]: [{"hooks": [{"type": "command", "command": command}]}]})
-    if style is not None:                                  # no --style: keep the repo's own choice
-        settings_merge.env(Path(repo).resolve(), {"GHM_CAVE": style}, replace=True)
+    settings_merge.env(Path(repo).resolve(), {"GHM_CAVE": style})
     return hook
 
 
 def selftest(event: str, name: str) -> int:
-    bad, repo = [], Path(tempfile.mkdtemp())
+    """One variant's test, in a throwaway git repo that is removed after (the variants' install.py call this)."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        return selftest_in(Path(tmp), event, name)
+
+
+def selftest_in(repo: Path, event: str, name: str) -> int:
+    bad = []
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    tree = lambda: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                    if p.is_file() and ".git" not in p.relative_to(repo).parts}
     try:
         install(repo, event, "loud")
         bad.append("an unknown style was accepted")
     except SystemExit:
         pass
-    install(repo, event, "gloss")
+    bad += ["a refused style wrote files"] * bool(tree())
     install(repo, event, "terse")
+    before = tree()
     install(repo, event, "terse")
+    bad += ["a second install changed the workspace"] * (tree() != before)
+    bad += ["cave_line.py was not copied"] * ((repo / ".claude/hooks/cave_line.py").read_bytes() != (HERE / "cave_line.py").read_bytes())
     settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
     groups = settings["hooks"][EVENTS[event]]
     bad += ["installed twice, the hook is there twice"] * (len(groups) != 1)
-    bad += ["the style is not in the env (gloss then terse keeps gloss)"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
-    install(repo, event)                                   # no style given: the repo's choice stays
-    settings = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    bad += ["a re-install with no style changed the style"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
+    bad += ["the style is not in the env"] * (settings.get("env", {}).get("GHM_CAVE") != "terse")
     probe = {"--start": {}, "--prompt": {"prompt": "why does it cost more?"}, "--sub": {}, "--later": {}}[event]
     said = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "cave_line.py"), event],
                           input=json.dumps(probe), capture_output=True, text=True, encoding="utf-8").stdout
@@ -69,7 +77,7 @@ def main(event: str, name: str, doc: str) -> int:
     import argparse
     ap = argparse.ArgumentParser(description=doc.splitlines()[0])
     ap.add_argument("repo", nargs="?", type=Path)
-    ap.add_argument("--style", default=None, choices=STYLES)
+    ap.add_argument("--style", default="gloss", choices=STYLES)
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
@@ -77,5 +85,13 @@ def main(event: str, name: str, doc: str) -> int:
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
     install(a.repo, event, a.style)
-    print(f"{name}: {EVENTS[event]} hook, style {a.style or 'as the repo has it'}")
+    print(f"{name}: {EVENTS[event]} hook, style {a.style}")
     return 0
+
+
+if __name__ == "__main__":
+    # The gate runs every file that holds `def selftest(`: this one, too. Run as a file, it tests every event
+    # (each variant's install.py tests its own), so the gate's line for it is no longer a pass that tested nothing.
+    if sys.argv[1:] != ["--selftest"]:
+        sys.exit("usage: cave_install.py --selftest   (installing is each variant's install.py)")
+    sys.exit(max(selftest(event, f"cave_install {event}") for event in EVENTS))

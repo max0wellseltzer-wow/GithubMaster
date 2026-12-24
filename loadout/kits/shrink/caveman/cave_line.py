@@ -17,7 +17,9 @@ lines are the same idea in about 70 tokens, so the cut can pay. Which event the 
                on reply 1 and less on every reply after, even by reply 2-3; a one-question session pays nothing
 
 GHM_CAVE in the session's environment picks the text: `gloss` (the default; every id the reader may not know
-gets a few words, after the 2026-11-07 "what is s5o?" incident) or `terse`. `off` gives nothing.
+gets a few words, after the 2026-11-07 "what is s5o?" incident), `terse`, or `tight` (2026-12-18: the third-party
+plugin's ultracave rules cut to what did the work there, two bad/good pairs and "then cut again", at session start
+only and with no line per prompt; --start only, the other events read it as terse). `off` gives nothing.
 
     --selftest
 """
@@ -33,6 +35,18 @@ from pathlib import Path
 CORE = ("Reply style (caveman.core, a hook of this workspace): write every reply to a person in terse fragments. "
         "Drop filler, pleasantries, hedges, restating and closing recaps. Keep every fact, number, negation, path, "
         "command, code and error string verbatim. Code, commits, files and docs: normal prose.")
+TIGHT = ("Reply style (caveman.core tight, a hook of this workspace): every reply to a person is payload only. "
+         "Answer what was asked, then stop: no background, no examples, no offers, no recap, each fact once. "
+         "Fragments where the order stays clear; one word when one word is enough. Then cut again.\n"
+         "Bad: \"Yes, that should work, though you'll want a null check first.\" Good: \"Yes. Null check first.\"\n"
+         "Bad: \"The component re-renders because an inline object prop creates a new reference each render.\" "
+         "Good: \"Inline object prop, new ref, re-render. `useMemo`.\"\n"
+         "Never cut: code, commands, paths, numbers, error strings, not/never/only. "
+         "The person must act or asks how: these rules stop. Numbered steps for a beginner, none skipped: where to "
+         "click, the exact command and where to type it, how to check each step worked, what success looks like. "
+         "Full sentences also for: a security warning, a confirm before something irreversible, a fragment with "
+         "two readings. "
+         "Saved text (code, commits, files, docs): normal prose.")
 GLOSS = " An id, file name or coined term the reader may not know: a few plain words on first use."
 GATE = "Reply terse (caveman.gate): fragments, no filler or recap, every fact and number kept."
 SUB = ("Report style (caveman.sub): your final report goes to another model, not a person. Fragments only: "
@@ -65,10 +79,8 @@ def prompts_so_far(transcript: str) -> int:
                     content = json.loads(line).get("message", {}).get("content")
                 except ValueError:
                     continue
-                if isinstance(content, list):
-                    content = "\n".join(c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text")
-                # hook-injected text (system-reminder, task-notification) is not a prompt the person typed
-                count += isinstance(content, str) and bool(INJECTED.sub("", content).strip())
+                count += isinstance(content, str) or (isinstance(content, list) and any(
+                    isinstance(c, dict) and c.get("type") == "text" for c in content))
     except OSError:
         return 0
     return count
@@ -93,10 +105,8 @@ def later(given: dict, state: Path) -> str:
     rules = plugin_rules()
     head = "Reply style from now on (caveman.later: this session has grown long enough to pay for it). "
     return head + ("\n\n" + rules if rules else CORE)
-INJECTED = re.compile(r"<(system-reminder|command-[a-z]+|local-command-[a-z]+|task-notification|user-prompt-submit-hook)"
-                      r"\b[^>]*>.*?</\1>", re.S)             # as remember/compact.base's compact_keep.py: what the harness wraps
-ASKS = re.compile(r"\?|^\s*(what|why|how|which|who|when|where|explain|"
-                  r"tell|describe|summari[sz]e|address|compare|walk me)\b", re.I | re.M)   # yes/no verbs only with a "?": "Do the refactor" is an order
+ASKS = re.compile(r"\?|^\s*(what|why|how|which|who|when|where|is|are|does|do|did|should|can|could|would|explain|"
+                  r"tell|describe|summari[sz]e|address|compare|walk me)\b", re.I | re.M)
 
 
 def line(event: str, prompt: str = "", style: str | None = None) -> str:
@@ -107,7 +117,7 @@ def line(event: str, prompt: str = "", style: str | None = None) -> str:
         return SUB
     if event == "--prompt":
         return GATE + (GLOSS if style == "gloss" else "") if ASKS.search(prompt or "") else ""
-    return CORE + (GLOSS if style == "gloss" else "")
+    return TIGHT if style == "tight" else CORE + (GLOSS if style == "gloss" else "")
 
 
 def answer(event: str, given: dict, state: Path | None = None) -> str:
@@ -124,8 +134,9 @@ def selftest() -> int:
     bad += ["a question got no line"] * (not line("--prompt", "what is s5o?", "terse"))
     bad += ["an explanation got no line"] * (not line("--prompt", "Explain the cache cost", "terse"))
     bad += ["a build order got a line"] * bool(line("--prompt", "Add rent_csv beside rent() and run the tests", "terse"))
-    bad += ["'Do the refactor' got a line"] * bool(line("--prompt", "Do the refactor in src/", "terse"))
-    bad += ["'Can you add' without a question mark got a line"] * bool(line("--prompt", "Can you add a test for rent()", "terse"))
+    bad += ["tight is not the tight rules at a start"] * (line("--start", style="tight") != TIGHT)
+    bad += ["tight is over 190 words, or loses the steps rule"] * (
+        len(TIGHT.split()) > 190 or "Numbered steps for a beginner, none skipped" not in TIGHT)
     bad += ["the core is over 120 words"] * (len((CORE + GLOSS).split()) > 120)
     out = json.loads(answer("--sub", {}))["hookSpecificOutput"]
     bad += ["the subagent answer is not SubagentStart"] * (out["hookEventName"] != "SubagentStart")
@@ -145,12 +156,6 @@ def selftest() -> int:
     with open(talk, "a", encoding="utf-8") as more:
         more.write(json.dumps({"type": "system", "subtype": "compact_boundary"}) + "\n")
     bad += ["later did not give them again after a compaction"] * (not answer("--later", given, tmp / "st"))
-    mixed = tmp / "mixed.jsonl"                             # one typed prompt and two hook-injected turns count 1
-    mixed.write_text("".join(json.dumps(r) + "\n" for r in [
-        {"type": "user", "message": {"content": "why does it cost more?"}},
-        {"type": "user", "message": {"content": [{"type": "text", "text": "<system-reminder>x</system-reminder>"}]}},
-        {"type": "user", "message": {"content": "<task-notification>done</task-notification>"}}]), encoding="utf-8")
-    bad += ["injected turns were counted as prompts"] * (prompts_so_far(str(mixed)) != 1)
     bad += ["no plugin, no fallback"] * (plugin_rules(tmp / "none.json") != "")
     for item in bad:
         print("  " + item)

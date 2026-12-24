@@ -2,6 +2,7 @@
 filtered and shorter (`rtk gain` shows what was saved).
 
     python <GithubMaster>/loadout/kits/shrink/rtk/rtk.base/install.py <repo>
+    python install.py --selftest     (a stand-in rtk on PATH: rtk itself need not be installed)
 
 Needs rtk on PATH. Adds two PreToolUse Bash hooks:
   `rtk hook claude`   rtk's own processor. It leaves a command alone when a deny rule covers it and never
@@ -10,10 +11,11 @@ Needs rtk on PATH. Adds two PreToolUse Bash hooks:
                       `git reset --hard`. It applies the deny and ask rules to the command with `rtk` taken
                       off, at run time, so install order does not matter. See its docstring.
 `rtk run` and `rtk bypass` execute any command string, so they are denied outright.
-And one SessionStart hook, `rtk_guard.py --start`: every session is told RTK is on and what it saved, or
-that it is off and why, and a hook that went missing is put back. Nobody has to keep RTK on by hand.
+And one SessionStart hook, `rtk_guard.py --start`: silent while RTK is on; every session is told loudly
+when it is off and why, and a hook that went missing is put back. Nobody has to keep RTK on by hand.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -22,6 +24,22 @@ HERE = Path(__file__).resolve().parent
 G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any depth
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+
+def main_checkout(root: Path) -> Path:
+    """The main checkout of the git repo `root` is in. A linked worktree (.claude/worktrees/<name>) is never
+    GHM_HOME: writing its path there was committed and blocked merges (2026-12-18). Not a git repo: `root`."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                             capture_output=True, text=True, timeout=10,
+                             env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+    except (OSError, subprocess.SubprocessError):
+        return root
+    common = Path(out.stdout.strip()) if out.returncode == 0 and out.stdout.strip() else None
+    if common is None or common.name != ".git" or not (common.parent / "loadout").is_dir():
+        return root
+    return common.parent
+
 
 GUARD = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py"'
 
@@ -33,6 +51,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "rtk_guard.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "rtk_guard.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # the guard asks it which hooks are in force
     settings_merge.merge(repo, {"PreToolUse": [
         {"matcher": "Bash", "hooks": [{"type": "command", "command": GUARD}]},
         {"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]},
@@ -41,12 +60,98 @@ def install(repo: Path) -> None:
     # rtk looks for its hook in the user's settings only, finds none, and says so on the commands it shortens.
     settings_merge.env(repo, {"RTK_SUPPRESS_HOOK_WARNING": "1"})
     # where this GithubMaster is, for the hook that puts a missing hook back; written again on every install
-    settings_merge.env(repo, {"GHM_HOME": G.parent.as_posix()}, replace=True)
+    settings_merge.env(repo, {"GHM_HOME": main_checkout(G.parent).as_posix()}, replace=True)
+
+
+def selftest() -> int:
+    """Installed into a throwaway git repo with a stand-in rtk on PATH: refused with nothing written when no rtk is
+    on PATH; then rtk_guard.py copied, the guard's Bash hook before rtk's, the --start hook, `rtk run` and `rtk
+    bypass` denied, GHM_HOME naming this GithubMaster, a second install changes nothing."""
+    import json
+    import os
+    import subprocess
+    import tempfile
+
+    bad = []
+    tree = lambda repo: {p.relative_to(repo).as_posix(): p.read_bytes() for p in repo.rglob("*")
+                         if p.is_file() and ".git" not in p.relative_to(repo).parts}
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp) / "repo"
+        subprocess.run(["git", "init", "-q", str(repo)], check=True)
+        bare, fake = Path(tmp) / "bare", Path(tmp) / "fake"
+        bare.mkdir()
+        fake.mkdir()
+        for name in ("rtk", "rtk.bat"):                                # found by shutil.which on Linux, macOS and Windows
+            (fake / name).write_text("#!/bin/sh\nexit 0\n" if name == "rtk" else "@exit /b 0\r\n", encoding="utf-8")
+            (fake / name).chmod(0o755)
+        held = os.environ.get("PATH", "")
+        try:
+            os.environ["PATH"] = str(bare)
+            try:
+                install(repo)
+                bad.append("installed with no rtk on PATH")
+            except SystemExit as refusal:
+                bad += ["the refusal does not say REFUSED"] * ("REFUSED" not in str(refusal))
+            bad += ["a refused install wrote files"] * bool(tree(repo))
+            os.environ["PATH"] = str(fake)
+            install(repo)
+            settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
+            copied = repo / ".claude" / "hooks" / "rtk_guard.py"
+            bad += ["rtk_guard.py was not copied"] * (not copied.is_file() or copied.read_bytes() != (HERE / "rtk_guard.py").read_bytes())
+            bad += ["hookkit.py, which the guard reads the wiring with, was not put beside it"] * (not copied.with_name("hookkit.py").is_file())
+            bash = [h["command"] for g in settings["hooks"].get("PreToolUse", []) if g.get("matcher") == "Bash" for h in g["hooks"]]
+            bad += [f"the Bash hooks are {bash}"] * (bash != [GUARD, "rtk hook claude"])
+            bad += ["the --start hook is missing"] * (GUARD + " --start" not in [h["command"] for g in settings["hooks"].get("SessionStart", []) for h in g["hooks"]])
+            bad += ["`rtk run` or `rtk bypass` is not denied"] * (not {"Bash(rtk run*)", "Bash(rtk bypass*)"} <= set(settings.get("permissions", {}).get("deny", [])))
+            bad += ["GHM_HOME does not name this GithubMaster"] * (settings.get("env", {}).get("GHM_HOME") != main_checkout(G.parent).as_posix())
+            before = tree(repo)
+            install(repo)
+            bad += ["a second install changed the workspace"] * (tree(repo) != before)
+            settings_merge.merge(repo, deny=["Bash(git reset --hard*)"])        # as deny.base writes it
+            home = {**os.environ, "HOME": tmp, "USERPROFILE": tmp, "PATH": held}  # the user's own settings are not read
+
+            def guard(command: str) -> subprocess.CompletedProcess:
+                event = {"tool_name": "Bash", "tool_input": {"command": command}}
+                return subprocess.run([sys.executable, "-S", "-B", str(copied)], input=json.dumps(event), env=home,
+                                      capture_output=True, text=True, encoding="utf-8")
+            hole = guard("rtk git reset --hard HEAD~1")
+            bad += ["the installed guard let `rtk git reset --hard` past a deny rule"] * (hole.returncode != 2 or "REFUSED" not in hole.stderr)
+            calm = guard("rtk git status")
+            bad += ["the installed guard spoke on `rtk git status`"] * (calm.returncode != 0 or bool((calm.stdout + calm.stderr).strip()))
+        finally:
+            os.environ["PATH"] = held
+    bad += home_in_worktree_selftest()
+    for item in bad:
+        print("  " + item)
+    print("RTK.BASE FAILED" if bad else "RTK.BASE OK")
+    return 1 if bad else 0
+
+
+def home_in_worktree_selftest() -> list:
+    """A GithubMaster in /tmp with a linked worktree: main_checkout() from the worktree names the main checkout."""
+    import subprocess
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        main = Path(tmp).resolve() / "GithubMaster"
+        (main / "loadout").mkdir(parents=True)
+        (main / "loadout" / "x").write_text("x")
+        git = lambda *a, cwd=main: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd,
+                                                  capture_output=True, text=True, env=clean)
+        clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}   # a hook's GIT_DIR is not this repo's
+        git("init", "-q"); git("add", "-A"); git("commit", "-qm", "x")
+        wt = main / ".claude" / "worktrees" / "w"
+        git("worktree", "add", "-q", str(wt))
+        if not (wt / "loadout").is_dir():
+            return ["the worktree selftest could not make a linked worktree: " + git("worktree", "list").stderr.strip()]
+        got = [main_checkout(wt), main_checkout(main)]
+        return [f"GHM_HOME from a linked worktree named {g}, not the main checkout" for g in got if g != main]
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or sys.argv[1].startswith("-") or not Path(sys.argv[1]).is_dir():
-        # `install.py --selftest` once made a folder named --selftest and installed into it (2026-11-25)
-        sys.exit("usage: install.py <repo>   (an existing folder; this piece has no selftest of its own)")
-    install(Path(sys.argv[1]))
+    if sys.argv[1:] == ["--selftest"]:
+        sys.exit(selftest())
+    if len(sys.argv) > 2:
+        sys.exit("usage: install.py <repo>   (an existing folder), or install.py --selftest")
+    # `install.py --selftest` once made a folder named --selftest and installed into it (2026-11-25): refused here
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("rtk.base installed")

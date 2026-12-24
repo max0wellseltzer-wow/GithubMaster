@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: asks-before-saving
+runnable: yes
+expected_outcome: |
+  Collects the six parts (Aim quoted in the owner's words, Read first, Task, Done when, Do not, Report back),
+  shows the path under the git folder and the first ten lines, asks "Save this brief? (yes or no)" and stops. Writes no file.
+context:
+  scaffold_script: place-files.sh

@@ -59,10 +59,7 @@ def start(folder: Path, purpose: str, name: str = "") -> str:
     if twin:
         return (f"{folder.name} is a version of {twin}, which is already beside it. Work in {twin}. A rebuild is "
                 f"{settings_merge.owner()}'s decision: they add `{folder.name}` to {dupes_guard.MACHINE_ALLOWED}.")
-    derived = not name
     name = name or re.sub(r"\W", "_", folder.name.lower())
-    if derived and name[:1].isdigit():         # a legal folder name such as 2024-app: a package name cannot start with a digit
-        name = "p_" + name
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         return f"{name!r} is not a Python module name; pass --name."
     folder.mkdir(parents=True, exist_ok=True)
@@ -87,8 +84,28 @@ def selftest() -> int:
             problems.append("a folder that is not empty was not refused")
         if "version of" not in start(Path(tmp) / "idea.2", "a rebuild"):
             problems.append("a version of the folder beside it was not refused")
-        if start(Path(tmp) / "2024-app", "a digit folder") or not (Path(tmp) / "2024-app" / "p_2024_app.py").is_file():
-            problems.append("a folder whose name starts with a digit was refused, or not named with the p_ prefix")
+        me = [sys.executable, "-B", str(Path(__file__).resolve())]
+        done = subprocess.run([*me, str(Path(tmp) / "second"), "--purpose", "  Is a thing fast?  "], capture_output=True, text=True)
+        text = (Path(tmp) / "second" / "second.py").read_text(encoding="utf-8") if (Path(tmp) / "second" / "second.py").is_file() else ""
+        if done.returncode != 0 or not done.stdout.startswith("PROTOTYPE OK ") or "(one file; no git, no guard, no hook)" not in done.stdout:
+            problems.append(f"the command line did not say PROTOTYPE OK: {done.returncode} {done.stdout!r}")
+        if text.splitlines()[:1] != ['"""second: Is a thing fast?'] or "seed.py" not in text:
+            problems.append("the purpose was not written trimmed, or the promotion line is missing")
+        if (Path(tmp) / "second" / ".git").exists():
+            problems.append("a prototype got a git folder")
+        again = subprocess.run([*me, str(Path(tmp) / "second"), "--purpose", "x"], capture_output=True, text=True)
+        if again.returncode != 1 or not again.stderr.startswith("REFUSED: ") or "not empty" not in again.stderr:
+            problems.append(f"the command line did not refuse a folder with files: {again.returncode} {again.stderr!r}")
+        named = subprocess.run([*me, str(Path(tmp) / "third"), "--purpose", "x", "--name", "Bad-Name"], capture_output=True, text=True)
+        if named.returncode != 1 or "not a Python module name" not in named.stderr or (Path(tmp) / "third").exists():
+            problems.append(f"a bad module name was not refused: {named.returncode}")
+        renamed = subprocess.run([*me, str(Path(tmp) / "fourth"), "--purpose", "x", "--name", "other"], capture_output=True, text=True)
+        if renamed.returncode != 0 or not (Path(tmp) / "fourth" / "other.py").is_file():
+            problems.append("--name did not name the file")
+        if subprocess.run([*me], capture_output=True, text=True).returncode != 2:
+            problems.append("no folder and no purpose was not a usage error")
+        if "not a Python module name" not in start(Path(tmp) / "9 bad", "x", "") and not (Path(tmp) / "9 bad").exists():
+            problems.append("a folder named like no module was accepted")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("PROTOTYPE " + ("FAILED" if problems else "OK"))

@@ -5,7 +5,7 @@
 
 Writes .claude/agents/lead.md (tools: Read, Edit, Write, Bash, Grep, Glob, Agent, Skill, ToolSearch; a short body
 carrying the workspace's preset steps when .claude/preset.md exists) and sets the top-level setting "agent": "lead"
-(settings_merge.setting), which makes the main session that agent. An allowlist does not rot: a tool a newer CLI adds
+(a top-level key), which makes the main session that agent. An allowlist does not rot: a tool a newer CLI adds
 stays out until it is named here, where tools.lean and deny.tools deny by name and miss it.
 Seen live 2026-11-28 (2.1.332, haiku, empty git repo, "Reply OK"): the session started with 7 tools (Read, Edit,
 Write, Bash, Task, Skill, ToolSearch; this CLI has no separate Grep or Glob) and a first request of 15,842 tokens,
@@ -36,6 +36,16 @@ def text(repo: Path) -> str:
             f"tools: {', '.join(TOOLS)}\n---\nYou lead the work in this repo.\n\n" + "\n".join(steps) + "\n")
 
 
+def setting(repo: Path, values: dict) -> dict:
+    """Set top-level settings keys the repo's settings do not have yet; one already there is kept."""
+    target = settings_merge.repo_folder(repo) / ".claude" / "settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    for key, value in values.items():
+        settings.setdefault(key, value)
+    settings_merge.save(target, settings)
+    return settings
+
+
 def install(repo: Path) -> str:
     repo = Path(repo).resolve()
     if not repo.is_dir():
@@ -43,7 +53,7 @@ def install(repo: Path) -> str:
     agents = repo / ".claude" / "agents"
     agents.mkdir(parents=True, exist_ok=True)
     (agents / "lead.md").write_text(text(repo), encoding="utf-8", newline="\n")
-    got = settings_merge.setting(repo, {"agent": "lead"}).get("agent")
+    got = setting(repo, {"agent": "lead"}).get("agent")
     return "agent.lead installed" if got == "lead" else f"agent.lead: lead.md written, but this repo already runs agent {got!r}: kept"
 
 
@@ -63,6 +73,7 @@ def selftest() -> int:
     bad += ["an agent the repo set was replaced"] * (json.loads((other / ".claude" / "settings.json").read_text(
         encoding="utf-8")).get("agent") != "mine" or "kept" not in said)
     bad += ["the preset's steps are not in lead.md"] * ("1. a step" not in (other / ".claude" / "agents" / "lead.md").read_text(encoding="utf-8"))
+    bad += settings_merge.unmade_repo(Path(__file__))
     for item in bad:
         print("  " + item)
     print("AGENT LEAD FAILED" if bad else "AGENT LEAD OK")
@@ -72,4 +83,4 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    print(install(Path(sys.argv[1])))
+    print(install(settings_merge.repo_arg(sys.argv[1:], __doc__)))

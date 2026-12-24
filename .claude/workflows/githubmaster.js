@@ -243,7 +243,7 @@ Its inputs: ${brief.inputs}. Done when: ${brief.done}
    which check exists), with evidence. Leave out the ones only the human can answer:
    ${JSON.stringify(brief.open_questions)}
 Evidence as file:line or command lines.`,
-  { label: 'scout', phase: 'Scout', schema: SCOUT, effort: 'medium' })
+  { label: 'scout', phase: 'Scout', schema: SCOUT, effort: 'medium', model: 'sonnet' })
 if (!scout) throw new Error('scout returned nothing')
 if (scout.already_exists && !scout.extend_instead && !IMPROVE) {
   log('A saved workflow already does this and nothing is named to extend: stopping before any design.')

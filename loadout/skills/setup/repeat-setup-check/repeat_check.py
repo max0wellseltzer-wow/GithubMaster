@@ -22,7 +22,10 @@ sys.path.insert(0, str(LOADOUT / "presets"))
 sys.path.insert(0, str(LOADOUT))
 import doctorGHM  # noqa: E402
 import presetGHM  # noqa: E402
-from ghmGHM import read_json  # noqa: E402  (one copy: dupes.clones)
+
+
+def json_or_empty(path: Path) -> dict:
+    return json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
 
 
 def lever_rows(repo: Path, name: str, preset: dict) -> list[tuple[str, str]]:
@@ -30,7 +33,7 @@ def lever_rows(repo: Path, name: str, preset: dict) -> list[tuple[str, str]]:
     claude = repo / ".claude"
     record = claude / "preset.txt"
     recorded = record.read_text(encoding="utf-8").split("\n")[0].strip() if record.is_file() else ""
-    local, shared = read_json(claude / "settings.local.json"), read_json(claude / "settings.json")
+    local, shared = json_or_empty(claude / "settings.local.json"), json_or_empty(claude / "settings.json")
     rows = [("ok" if recorded == name else "MISSING", f"preset {name} (recorded: {recorded or 'none'})")]
     for key, value in preset.get("env", {}).items():
         have = local.get("env", {}).get(key)

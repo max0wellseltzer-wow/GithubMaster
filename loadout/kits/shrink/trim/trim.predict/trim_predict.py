@@ -16,6 +16,7 @@ nearest: trim.quiet (a passing check cut to one line, by a fixed list of checks)
 for any command, what would be no news. Cost every session: RULE at start (about 60 tokens); then fewer.
 Standard library only; no state.
 """
+from __future__ import annotations
 
 import json
 import re
@@ -82,7 +83,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(answer if isinstance(answer, str) else json.dumps(answer))

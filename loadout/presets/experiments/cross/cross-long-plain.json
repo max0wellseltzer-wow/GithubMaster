@@ -1,6 +1,6 @@
 {
   "name": "cross-long-plain",
-  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long x race-tools. It tests: lean-long without the graph and the cards: do the cards earn the load they add?. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.411 (0.411-0.411) over 1 run, 1/1 right, -8% against bare. A lead only: 1 run.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long x race-tools. It tests: lean-long without the graph and the cards: do the cards earn the load they add?. Built before its parents' round 1 was read; not measured yet.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -32,7 +32,7 @@
     "1. Fewer turns: batch independent reads and commands into one message.",
     "2. A cut output names a file: grep it, do not rerun.",
     "3. Task changes: /clear. The state packet brings the work back.",
-    "4. End: three lines (RESULT / FILES / OPEN)."
+    "4. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "graphify, fractal cards"
 }

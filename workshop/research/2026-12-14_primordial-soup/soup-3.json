@@ -1,0 +1,2399 @@
+{
+ "args": {
+  "seed": "3",
+  "gens": "80",
+  "pop": "480",
+  "quiet": true
+ },
+ "events": 24539,
+ "atoms": 299,
+ "ever_lived": 13079,
+ "base": {
+  "past": 0.0134,
+  "future": 0.0149
+ },
+ "log": [
+  {
+   "gen": 1,
+   "best": 44.88,
+   "alive": 295,
+   "distinct": 442,
+   "ever": 830
+  },
+  {
+   "gen": 2,
+   "best": 45.12,
+   "alive": 362,
+   "distinct": 405,
+   "ever": 1130
+  },
+  {
+   "gen": 3,
+   "best": 45.6,
+   "alive": 374,
+   "distinct": 397,
+   "ever": 1406
+  },
+  {
+   "gen": 4,
+   "best": 46.66,
+   "alive": 386,
+   "distinct": 371,
+   "ever": 1654
+  },
+  {
+   "gen": 5,
+   "best": 46.83,
+   "alive": 387,
+   "distinct": 372,
+   "ever": 1890
+  },
+  {
+   "gen": 6,
+   "best": 46.83,
+   "alive": 380,
+   "distinct": 348,
+   "ever": 2106
+  },
+  {
+   "gen": 7,
+   "best": 46.83,
+   "alive": 383,
+   "distinct": 344,
+   "ever": 2309
+  },
+  {
+   "gen": 8,
+   "best": 46.83,
+   "alive": 413,
+   "distinct": 331,
+   "ever": 2509
+  },
+  {
+   "gen": 9,
+   "best": 47.28,
+   "alive": 395,
+   "distinct": 323,
+   "ever": 2699
+  },
+  {
+   "gen": 10,
+   "best": 47.31,
+   "alive": 399,
+   "distinct": 314,
+   "ever": 2881
+  },
+  {
+   "gen": 11,
+   "best": 47.31,
+   "alive": 387,
+   "distinct": 335,
+   "ever": 3072
+  },
+  {
+   "gen": 12,
+   "best": 47.31,
+   "alive": 385,
+   "distinct": 335,
+   "ever": 3276
+  },
+  {
+   "gen": 13,
+   "best": 47.31,
+   "alive": 387,
+   "distinct": 321,
+   "ever": 3478
+  },
+  {
+   "gen": 14,
+   "best": 47.33,
+   "alive": 394,
+   "distinct": 317,
+   "ever": 3667
+  },
+  {
+   "gen": 15,
+   "best": 47.38,
+   "alive": 395,
+   "distinct": 313,
+   "ever": 3847
+  },
+  {
+   "gen": 16,
+   "best": 47.38,
+   "alive": 392,
+   "distinct": 304,
+   "ever": 4010
+  },
+  {
+   "gen": 17,
+   "best": 47.38,
+   "alive": 396,
+   "distinct": 299,
+   "ever": 4163
+  },
+  {
+   "gen": 18,
+   "best": 47.38,
+   "alive": 389,
+   "distinct": 279,
+   "ever": 4301
+  },
+  {
+   "gen": 19,
+   "best": 47.42,
+   "alive": 395,
+   "distinct": 309,
+   "ever": 4467
+  },
+  {
+   "gen": 20,
+   "best": 47.5,
+   "alive": 395,
+   "distinct": 328,
+   "ever": 4650
+  },
+  {
+   "gen": 21,
+   "best": 48.24,
+   "alive": 389,
+   "distinct": 302,
+   "ever": 4803
+  },
+  {
+   "gen": 22,
+   "best": 48.24,
+   "alive": 403,
+   "distinct": 315,
+   "ever": 4968
+  },
+  {
+   "gen": 23,
+   "best": 48.24,
+   "alive": 418,
+   "distinct": 317,
+   "ever": 5142
+  },
+  {
+   "gen": 24,
+   "best": 48.24,
+   "alive": 415,
+   "distinct": 317,
+   "ever": 5313
+  },
+  {
+   "gen": 25,
+   "best": 48.24,
+   "alive": 406,
+   "distinct": 311,
+   "ever": 5466
+  },
+  {
+   "gen": 26,
+   "best": 48.24,
+   "alive": 396,
+   "distinct": 317,
+   "ever": 5623
+  },
+  {
+   "gen": 27,
+   "best": 48.24,
+   "alive": 400,
+   "distinct": 314,
+   "ever": 5795
+  },
+  {
+   "gen": 28,
+   "best": 48.24,
+   "alive": 412,
+   "distinct": 301,
+   "ever": 5948
+  },
+  {
+   "gen": 29,
+   "best": 48.24,
+   "alive": 420,
+   "distinct": 313,
+   "ever": 6105
+  },
+  {
+   "gen": 30,
+   "best": 48.24,
+   "alive": 401,
+   "distinct": 316,
+   "ever": 6266
+  },
+  {
+   "gen": 31,
+   "best": 48.24,
+   "alive": 408,
+   "distinct": 305,
+   "ever": 6420
+  },
+  {
+   "gen": 32,
+   "best": 48.24,
+   "alive": 402,
+   "distinct": 303,
+   "ever": 6571
+  },
+  {
+   "gen": 33,
+   "best": 48.88,
+   "alive": 420,
+   "distinct": 303,
+   "ever": 6728
+  },
+  {
+   "gen": 34,
+   "best": 48.88,
+   "alive": 425,
+   "distinct": 305,
+   "ever": 6881
+  },
+  {
+   "gen": 35,
+   "best": 48.88,
+   "alive": 400,
+   "distinct": 313,
+   "ever": 7054
+  },
+  {
+   "gen": 36,
+   "best": 48.88,
+   "alive": 408,
+   "distinct": 312,
+   "ever": 7194
+  },
+  {
+   "gen": 37,
+   "best": 48.88,
+   "alive": 424,
+   "distinct": 312,
+   "ever": 7339
+  },
+  {
+   "gen": 38,
+   "best": 48.88,
+   "alive": 396,
+   "distinct": 311,
+   "ever": 7499
+  },
+  {
+   "gen": 39,
+   "best": 48.88,
+   "alive": 402,
+   "distinct": 331,
+   "ever": 7662
+  },
+  {
+   "gen": 40,
+   "best": 48.88,
+   "alive": 419,
+   "distinct": 307,
+   "ever": 7800
+  },
+  {
+   "gen": 41,
+   "best": 48.88,
+   "alive": 412,
+   "distinct": 304,
+   "ever": 7946
+  },
+  {
+   "gen": 42,
+   "best": 48.88,
+   "alive": 387,
+   "distinct": 320,
+   "ever": 8096
+  },
+  {
+   "gen": 43,
+   "best": 48.88,
+   "alive": 410,
+   "distinct": 328,
+   "ever": 8263
+  },
+  {
+   "gen": 44,
+   "best": 48.88,
+   "alive": 406,
+   "distinct": 318,
+   "ever": 8414
+  },
+  {
+   "gen": 45,
+   "best": 48.88,
+   "alive": 411,
+   "distinct": 299,
+   "ever": 8567
+  },
+  {
+   "gen": 46,
+   "best": 48.88,
+   "alive": 417,
+   "distinct": 297,
+   "ever": 8712
+  },
+  {
+   "gen": 47,
+   "best": 48.88,
+   "alive": 420,
+   "distinct": 299,
+   "ever": 8849
+  },
+  {
+   "gen": 48,
+   "best": 48.88,
+   "alive": 407,
+   "distinct": 285,
+   "ever": 8978
+  },
+  {
+   "gen": 49,
+   "best": 48.88,
+   "alive": 404,
+   "distinct": 284,
+   "ever": 9106
+  },
+  {
+   "gen": 50,
+   "best": 48.88,
+   "alive": 406,
+   "distinct": 290,
+   "ever": 9240
+  },
+  {
+   "gen": 51,
+   "best": 48.88,
+   "alive": 413,
+   "distinct": 272,
+   "ever": 9365
+  },
+  {
+   "gen": 52,
+   "best": 48.88,
+   "alive": 404,
+   "distinct": 287,
+   "ever": 9503
+  },
+  {
+   "gen": 53,
+   "best": 48.88,
+   "alive": 410,
+   "distinct": 291,
+   "ever": 9654
+  },
+  {
+   "gen": 54,
+   "best": 48.88,
+   "alive": 424,
+   "distinct": 276,
+   "ever": 9790
+  },
+  {
+   "gen": 55,
+   "best": 48.88,
+   "alive": 415,
+   "distinct": 272,
+   "ever": 9911
+  },
+  {
+   "gen": 56,
+   "best": 48.88,
+   "alive": 403,
+   "distinct": 285,
+   "ever": 10044
+  },
+  {
+   "gen": 57,
+   "best": 48.88,
+   "alive": 418,
+   "distinct": 294,
+   "ever": 10192
+  },
+  {
+   "gen": 58,
+   "best": 48.88,
+   "alive": 404,
+   "distinct": 291,
+   "ever": 10334
+  },
+  {
+   "gen": 59,
+   "best": 48.88,
+   "alive": 409,
+   "distinct": 285,
+   "ever": 10482
+  },
+  {
+   "gen": 60,
+   "best": 48.88,
+   "alive": 422,
+   "distinct": 289,
+   "ever": 10614
+  },
+  {
+   "gen": 61,
+   "best": 48.88,
+   "alive": 410,
+   "distinct": 285,
+   "ever": 10751
+  },
+  {
+   "gen": 62,
+   "best": 48.88,
+   "alive": 408,
+   "distinct": 289,
+   "ever": 10882
+  },
+  {
+   "gen": 63,
+   "best": 48.88,
+   "alive": 401,
+   "distinct": 291,
+   "ever": 11017
+  },
+  {
+   "gen": 64,
+   "best": 48.88,
+   "alive": 421,
+   "distinct": 278,
+   "ever": 11150
+  },
+  {
+   "gen": 65,
+   "best": 48.88,
+   "alive": 408,
+   "distinct": 280,
+   "ever": 11282
+  },
+  {
+   "gen": 66,
+   "best": 48.88,
+   "alive": 404,
+   "distinct": 268,
+   "ever": 11409
+  },
+  {
+   "gen": 67,
+   "best": 48.88,
+   "alive": 395,
+   "distinct": 281,
+   "ever": 11549
+  },
+  {
+   "gen": 68,
+   "best": 48.88,
+   "alive": 407,
+   "distinct": 275,
+   "ever": 11679
+  },
+  {
+   "gen": 69,
+   "best": 48.88,
+   "alive": 398,
+   "distinct": 276,
+   "ever": 11794
+  },
+  {
+   "gen": 70,
+   "best": 48.88,
+   "alive": 399,
+   "distinct": 285,
+   "ever": 11908
+  },
+  {
+   "gen": 71,
+   "best": 48.88,
+   "alive": 414,
+   "distinct": 261,
+   "ever": 12016
+  },
+  {
+   "gen": 72,
+   "best": 48.88,
+   "alive": 403,
+   "distinct": 276,
+   "ever": 12139
+  },
+  {
+   "gen": 73,
+   "best": 48.88,
+   "alive": 412,
+   "distinct": 268,
+   "ever": 12265
+  },
+  {
+   "gen": 74,
+   "best": 48.88,
+   "alive": 410,
+   "distinct": 274,
+   "ever": 12401
+  },
+  {
+   "gen": 75,
+   "best": 48.88,
+   "alive": 413,
+   "distinct": 249,
+   "ever": 12524
+  },
+  {
+   "gen": 76,
+   "best": 48.88,
+   "alive": 398,
+   "distinct": 259,
+   "ever": 12632
+  },
+  {
+   "gen": 77,
+   "best": 48.88,
+   "alive": 419,
+   "distinct": 256,
+   "ever": 12732
+  },
+  {
+   "gen": 78,
+   "best": 48.88,
+   "alive": 411,
+   "distinct": 260,
+   "ever": 12845
+  },
+  {
+   "gen": 79,
+   "best": 48.88,
+   "alive": 403,
+   "distinct": 268,
+   "ever": 12963
+  },
+  {
+   "gen": 80,
+   "best": 48.88,
+   "alive": 423,
+   "distinct": 261,
+   "ever": 13079
+  }
+ ],
+ "bestiary": [
+  {
+   "name": "rakelzu",
+   "dna": [
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "sub=loadout/kits"
+    ]
+   ],
+   "show": "fixes_before>=1 & hour>=15 & NOT sub=loadout/kits",
+   "past": {
+    "fires": 406,
+    "troubled": 78,
+    "lift_lb": 11.66,
+    "score": 48.88
+   },
+   "future": {
+    "fires": 171,
+    "troubled": 6,
+    "lift_lb": 1.08
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "ixlokel",
+   "dna": [
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "since_last>=40"
+    ]
+   ],
+   "show": "fixes_before>=1 & hour>=15 & NOT since_last>=40",
+   "past": {
+    "fires": 397,
+    "troubled": 76,
+    "lift_lb": 11.58,
+    "score": 48.57
+   },
+   "future": {
+    "fires": 140,
+    "troubled": 5,
+    "lift_lb": 1.03
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "golvexmox",
+   "dna": [
+    [
+     false,
+     "churn200>=3"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "sub=loadout/kits"
+    ]
+   ],
+   "show": "churn200>=3 & hour>=15 & NOT sub=loadout/kits",
+   "past": {
+    "fires": 413,
+    "troubled": 78,
+    "lift_lb": 11.45,
+    "score": 48.53
+   },
+   "future": {
+    "fires": 146,
+    "troubled": 9,
+    "lift_lb": 2.19
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "pelselzu",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "n_files>=100"
+    ]
+   ],
+   "show": "churn50>=2 & hour>=15 & NOT n_files>=100",
+   "past": {
+    "fires": 409,
+    "troubled": 77,
+    "lift_lb": 11.4,
+    "score": 48.44
+   },
+   "future": {
+    "fires": 135,
+    "troubled": 9,
+    "lift_lb": 2.37
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "lorazu",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     true,
+     "n_files>=100"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "churn50>=2 & NOT n_files>=100 & NOT since_fix>=40",
+   "past": {
+    "fires": 413,
+    "troubled": 77,
+    "lift_lb": 11.29,
+    "score": 48.24
+   },
+   "future": {
+    "fires": 209,
+    "troubled": 10,
+    "lift_lb": 1.75
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "ethlotor",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=12"
+    ],
+    [
+     true,
+     "size_ratio>=50"
+    ]
+   ],
+   "show": "churn50>=2 & hour>=12 & NOT size_ratio>=50",
+   "past": {
+    "fires": 408,
+    "troubled": 76,
+    "lift_lb": 11.26,
+    "score": 48.19
+   },
+   "future": {
+    "fires": 191,
+    "troubled": 8,
+    "lift_lb": 1.43
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "rakelnu",
+   "dna": [
+    [
+     true,
+     "since_fix>=40"
+    ],
+    [
+     true,
+     "twins>=30"
+    ]
+   ],
+   "show": "NOT since_fix>=40 & NOT twins>=30",
+   "past": {
+    "fires": 404,
+    "troubled": 75,
+    "lift_lb": 11.21,
+    "score": 48.18
+   },
+   "future": {
+    "fires": 220,
+    "troubled": 12,
+    "lift_lb": 2.11
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "pelphinu",
+   "dna": [
+    [
+     true,
+     "age>=500"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "n_files>=100"
+    ]
+   ],
+   "show": "NOT age>=500 & fixes_before>=2 & NOT n_files>=100",
+   "past": {
+    "fires": 409,
+    "troubled": 76,
+    "lift_lb": 11.24,
+    "score": 48.14
+   },
+   "future": {
+    "fires": 73,
+    "troubled": 2,
+    "lift_lb": 0.51
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "vexixrin",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "sub=workshop/vaults"
+    ]
+   ],
+   "show": "churn50>=4 & fixes_before>=2 & NOT sub=workshop/vaults",
+   "past": {
+    "fires": 415,
+    "troubled": 75,
+    "lift_lb": 10.91,
+    "score": 47.55
+   },
+   "future": {
+    "fires": 196,
+    "troubled": 6,
+    "lift_lb": 0.94
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "ethkelvex",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=12"
+    ],
+    [
+     true,
+     "since_fix>=500"
+    ]
+   ],
+   "show": "churn50>=2 & hour>=12 & NOT since_fix>=500",
+   "past": {
+    "fires": 403,
+    "troubled": 73,
+    "lift_lb": 10.9,
+    "score": 47.54
+   },
+   "future": {
+    "fires": 184,
+    "troubled": 6,
+    "lift_lb": 1.01
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "zutultor",
+   "dna": [
+    [
+     true,
+     "msg~hook"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "NOT msg~hook & NOT since_fix>=40",
+   "past": {
+    "fires": 420,
+    "troubled": 75,
+    "lift_lb": 10.78,
+    "score": 47.38
+   },
+   "future": {
+    "fires": 221,
+    "troubled": 11,
+    "lift_lb": 1.88
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "phigolnu",
+   "dna": [
+    [
+     false,
+     "churn50>=3"
+    ],
+    [
+     true,
+     "n_files>=100"
+    ],
+    [
+     true,
+     "since_fix>=50"
+    ]
+   ],
+   "show": "churn50>=3 & NOT n_files>=100 & NOT since_fix>=50",
+   "past": {
+    "fires": 400,
+    "troubled": 72,
+    "lift_lb": 10.82,
+    "score": 47.38
+   },
+   "future": {
+    "fires": 184,
+    "troubled": 9,
+    "lift_lb": 1.74
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "pelmoxgol",
+   "dna": [
+    [
+     false,
+     "age>=6"
+    ],
+    [
+     false,
+     "churn50>=3"
+    ],
+    [
+     false,
+     "hour>=12"
+    ]
+   ],
+   "show": "age>=6 & churn50>=3 & hour>=12",
+   "past": {
+    "fires": 399,
+    "troubled": 72,
+    "lift_lb": 10.84,
+    "score": 47.37
+   },
+   "future": {
+    "fires": 174,
+    "troubled": 9,
+    "lift_lb": 1.84
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "moxoshgol",
+   "dna": [
+    [
+     true,
+     "churn200>=40"
+    ],
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=15"
+    ]
+   ],
+   "show": "NOT churn200>=40 & churn50>=2 & hour>=15",
+   "past": {
+    "fires": 397,
+    "troubled": 72,
+    "lift_lb": 10.9,
+    "score": 47.35
+   },
+   "future": {
+    "fires": 137,
+    "troubled": 9,
+    "lift_lb": 2.34
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "torloix",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "msg~preset"
+    ]
+   ],
+   "show": "churn50>=4 & fixes_before>=2 & NOT msg~preset",
+   "past": {
+    "fires": 439,
+    "troubled": 78,
+    "lift_lb": 10.76,
+    "score": 47.28
+   },
+   "future": {
+    "fires": 193,
+    "troubled": 6,
+    "lift_lb": 0.96
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "phikara",
+   "dna": [
+    [
+     true,
+     "since_fix>=30"
+    ],
+    [
+     true,
+     "sub=loadout/presets"
+    ]
+   ],
+   "show": "NOT since_fix>=30 & NOT sub=loadout/presets",
+   "past": {
+    "fires": 397,
+    "troubled": 71,
+    "lift_lb": 10.73,
+    "score": 47.12
+   },
+   "future": {
+    "fires": 181,
+    "troubled": 12,
+    "lift_lb": 2.57
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "ixquavex",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "sub=workshop/maps"
+    ]
+   ],
+   "show": "churn50>=4 & fixes_before>=2 & NOT sub=workshop/maps",
+   "past": {
+    "fires": 418,
+    "troubled": 74,
+    "lift_lb": 10.67,
+    "score": 47.1
+   },
+   "future": {
+    "fires": 193,
+    "troubled": 6,
+    "lift_lb": 0.96
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "ixtulosh",
+   "dna": [
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     false,
+     "hour>=8"
+    ],
+    [
+     true,
+     "msg~preset"
+    ]
+   ],
+   "show": "fixes_before>=2 & hour>=8 & NOT msg~preset",
+   "past": {
+    "fires": 406,
+    "troubled": 72,
+    "lift_lb": 10.65,
+    "score": 47.08
+   },
+   "future": {
+    "fires": 288,
+    "troubled": 8,
+    "lift_lb": 0.95
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "rinrindra",
+   "dna": [
+    [
+     true,
+     "fixes_before>=8"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "NOT fixes_before>=8 & NOT since_fix>=40",
+   "past": {
+    "fires": 427,
+    "troubled": 75,
+    "lift_lb": 10.6,
+    "score": 47.05
+   },
+   "future": {
+    "fires": 184,
+    "troubled": 13,
+    "lift_lb": 2.79
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "bokaix",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=12"
+    ]
+   ],
+   "show": "added>=3 & churn50>=2 & hour>=12",
+   "past": {
+    "fires": 394,
+    "troubled": 71,
+    "lift_lb": 10.81,
+    "score": 47.01
+   },
+   "future": {
+    "fires": 172,
+    "troubled": 8,
+    "lift_lb": 1.59
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "arimoxdra",
+   "dna": [
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "streak>=2"
+    ]
+   ],
+   "show": "fixes_before>=1 & streak>=2",
+   "past": {
+    "fires": 385,
+    "troubled": 71,
+    "lift_lb": 11.07,
+    "score": 47.01
+   },
+   "future": {
+    "fires": 140,
+    "troubled": 10,
+    "lift_lb": 2.63
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "draphipel",
+   "dna": [
+    [
+     false,
+     "added>=1"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "since_fix>=300"
+    ]
+   ],
+   "show": "added>=1 & hour>=15 & NOT since_fix>=300",
+   "past": {
+    "fires": 387,
+    "troubled": 71,
+    "lift_lb": 11.01,
+    "score": 46.95
+   },
+   "future": {
+    "fires": 129,
+    "troubled": 6,
+    "lift_lb": 1.44
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "vexoshmox",
+   "dna": [
+    [
+     false,
+     "added>=5"
+    ],
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     true,
+     "msg~preset"
+    ]
+   ],
+   "show": "added>=5 & churn50>=4 & NOT msg~preset",
+   "past": {
+    "fires": 415,
+    "troubled": 73,
+    "lift_lb": 10.58,
+    "score": 46.94
+   },
+   "future": {
+    "fires": 155,
+    "troubled": 16,
+    "lift_lb": 4.32
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "draloeth",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "msg~preset"
+    ]
+   ],
+   "show": "added>=3 & fixes_before>=2 & NOT msg~preset",
+   "past": {
+    "fires": 449,
+    "troubled": 78,
+    "lift_lb": 10.52,
+    "score": 46.83
+   },
+   "future": {
+    "fires": 336,
+    "troubled": 12,
+    "lift_lb": 1.38
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "selselsel",
+   "dna": [
+    [
+     true,
+     "n_files>=100"
+    ],
+    [
+     true,
+     "since_fix>=50"
+    ],
+    [
+     true,
+     "twins>=40"
+    ]
+   ],
+   "show": "NOT n_files>=100 & NOT since_fix>=50 & NOT twins>=40",
+   "past": {
+    "fires": 449,
+    "troubled": 78,
+    "lift_lb": 10.52,
+    "score": 46.83
+   },
+   "future": {
+    "fires": 240,
+    "troubled": 12,
+    "lift_lb": 1.93
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "vexzuzu",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "since_last>=20"
+    ]
+   ],
+   "show": "added>=3 & hour>=15 & NOT since_last>=20",
+   "past": {
+    "fires": 430,
+    "troubled": 75,
+    "lift_lb": 10.52,
+    "score": 46.83
+   },
+   "future": {
+    "fires": 121,
+    "troubled": 7,
+    "lift_lb": 1.89
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "torzuvex",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     false,
+     "streak>=2"
+    ]
+   ],
+   "show": "added>=3 & streak>=2",
+   "past": {
+    "fires": 396,
+    "troubled": 70,
+    "lift_lb": 10.59,
+    "score": 46.79
+   },
+   "future": {
+    "fires": 149,
+    "troubled": 27,
+    "lift_lb": 8.54
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "migolka",
+   "dna": [
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     false,
+     "hour>=6"
+    ],
+    [
+     true,
+     "twins>=10"
+    ]
+   ],
+   "show": "fixes_before>=2 & hour>=6 & NOT twins>=10",
+   "past": {
+    "fires": 425,
+    "troubled": 74,
+    "lift_lb": 10.49,
+    "score": 46.76
+   },
+   "future": {
+    "fires": 391,
+    "troubled": 11,
+    "lift_lb": 1.06
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "vexveneth",
+   "dna": [
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "sub=workshop/vaults"
+    ],
+    [
+     true,
+     "twins>=8"
+    ]
+   ],
+   "show": "fixes_before>=2 & NOT sub=workshop/vaults & NOT twins>=8",
+   "past": {
+    "fires": 476,
+    "troubled": 82,
+    "lift_lb": 10.48,
+    "score": 46.76
+   },
+   "future": {
+    "fires": 430,
+    "troubled": 13,
+    "lift_lb": 1.19
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "tulrinqua",
+   "dna": [
+    [
+     false,
+     "hour>=12"
+    ],
+    [
+     true,
+     "since_fix>=500"
+    ],
+    [
+     true,
+     "since_last>=15"
+    ]
+   ],
+   "show": "hour>=12 & NOT since_fix>=500 & NOT since_last>=15",
+   "past": {
+    "fires": 398,
+    "troubled": 70,
+    "lift_lb": 10.53,
+    "score": 46.73
+   },
+   "future": {
+    "fires": 163,
+    "troubled": 6,
+    "lift_lb": 1.14
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "tulselix",
+   "dna": [
+    [
+     true,
+     "churn50>=15"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "NOT churn50>=15 & NOT since_fix>=40",
+   "past": {
+    "fires": 434,
+    "troubled": 75,
+    "lift_lb": 10.42,
+    "score": 46.72
+   },
+   "future": {
+    "fires": 239,
+    "troubled": 13,
+    "lift_lb": 2.15
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "dramieth",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "hour>=8"
+    ]
+   ],
+   "show": "churn50>=4 & fixes_before>=1 & hour>=8",
+   "past": {
+    "fires": 396,
+    "troubled": 70,
+    "lift_lb": 10.59,
+    "score": 46.71
+   },
+   "future": {
+    "fires": 143,
+    "troubled": 5,
+    "lift_lb": 1.01
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "kelvexqua",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     true,
+     "fixes_before>=8"
+    ],
+    [
+     false,
+     "hour>=15"
+    ]
+   ],
+   "show": "churn50>=2 & NOT fixes_before>=8 & hour>=15",
+   "past": {
+    "fires": 387,
+    "troubled": 70,
+    "lift_lb": 10.84,
+    "score": 46.64
+   },
+   "future": {
+    "fires": 94,
+    "troubled": 7,
+    "lift_lb": 2.45
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "oshraosh",
+   "dna": [
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "since_last>=10"
+    ],
+    [
+     true,
+     "twins>=75"
+    ]
+   ],
+   "show": "fixes_before>=2 & NOT since_last>=10 & NOT twins>=75",
+   "past": {
+    "fires": 409,
+    "troubled": 71,
+    "lift_lb": 10.41,
+    "score": 46.61
+   },
+   "future": {
+    "fires": 207,
+    "troubled": 4,
+    "lift_lb": 0.5
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "pelquagol",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "since_last>=15"
+    ]
+   ],
+   "show": "churn50>=2 & hour>=15 & NOT since_last>=15",
+   "past": {
+    "fires": 383,
+    "troubled": 70,
+    "lift_lb": 10.95,
+    "score": 46.6
+   },
+   "future": {
+    "fires": 104,
+    "troubled": 7,
+    "lift_lb": 2.21
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "tulkelra",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "twins>=10"
+    ]
+   ],
+   "show": "churn50>=2 & fixes_before>=2 & NOT twins>=10",
+   "past": {
+    "fires": 519,
+    "troubled": 88,
+    "lift_lb": 10.39,
+    "score": 46.58
+   },
+   "future": {
+    "fires": 315,
+    "troubled": 9,
+    "lift_lb": 1.01
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "golnukel",
+   "dna": [
+    [
+     false,
+     "churn200>=3"
+    ],
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "hour>=15"
+    ]
+   ],
+   "show": "churn200>=3 & fixes_before>=1 & hour>=15",
+   "past": {
+    "fires": 349,
+    "troubled": 71,
+    "lift_lb": 12.24,
+    "score": 46.54
+   },
+   "future": {
+    "fires": 130,
+    "troubled": 4,
+    "lift_lb": 0.81
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "golvendra",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "size_ratio>=50"
+    ]
+   ],
+   "show": "churn50>=2 & hour>=15 & NOT size_ratio>=50",
+   "past": {
+    "fires": 321,
+    "troubled": 72,
+    "lift_lb": 13.54,
+    "score": 46.44
+   },
+   "future": {
+    "fires": 105,
+    "troubled": 7,
+    "lift_lb": 2.19
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "quaquami",
+   "dna": [
+    [
+     false,
+     "churn50>=3"
+    ],
+    [
+     true,
+     "msg~memory"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "churn50>=3 & NOT msg~memory & NOT since_fix>=40",
+   "past": {
+    "fires": 339,
+    "troubled": 71,
+    "lift_lb": 12.6,
+    "score": 46.42
+   },
+   "future": {
+    "fires": 162,
+    "troubled": 9,
+    "lift_lb": 1.97
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "quaaribo",
+   "dna": [
+    [
+     false,
+     "added>=2"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     false,
+     "streak>=1"
+    ]
+   ],
+   "show": "added>=2 & hour>=15 & streak>=1",
+   "past": {
+    "fires": 399,
+    "troubled": 69,
+    "lift_lb": 10.34,
+    "score": 46.41
+   },
+   "future": {
+    "fires": 119,
+    "troubled": 7,
+    "lift_lb": 1.93
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "torethkel",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "sub=workshop/vaults"
+    ]
+   ],
+   "show": "added>=3 & fixes_before>=2 & NOT sub=workshop/vaults",
+   "past": {
+    "fires": 396,
+    "troubled": 69,
+    "lift_lb": 10.41,
+    "score": 46.39
+   },
+   "future": {
+    "fires": 336,
+    "troubled": 12,
+    "lift_lb": 1.38
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "golkalo",
+   "dna": [
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "msg~preset"
+    ],
+    [
+     true,
+     "since_last>=12"
+    ]
+   ],
+   "show": "fixes_before>=2 & NOT msg~preset & NOT since_last>=12",
+   "past": {
+    "fires": 441,
+    "troubled": 75,
+    "lift_lb": 10.25,
+    "score": 46.31
+   },
+   "future": {
+    "fires": 254,
+    "troubled": 7,
+    "lift_lb": 0.9
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "tormiix",
+   "dna": [
+    [
+     false,
+     "churn50>=3"
+    ],
+    [
+     true,
+     "msg~preset"
+    ],
+    [
+     false,
+     "streak>=2"
+    ]
+   ],
+   "show": "churn50>=3 & NOT msg~preset & streak>=2",
+   "past": {
+    "fires": 436,
+    "troubled": 74,
+    "lift_lb": 10.22,
+    "score": 46.24
+   },
+   "future": {
+    "fires": 159,
+    "troubled": 23,
+    "lift_lb": 6.58
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "seltorrin",
+   "dna": [
+    [
+     false,
+     "hour>=12"
+    ],
+    [
+     true,
+     "since_fix>=1000"
+    ],
+    [
+     true,
+     "twins>=8"
+    ]
+   ],
+   "show": "hour>=12 & NOT since_fix>=1000 & NOT twins>=8",
+   "past": {
+    "fires": 464,
+    "troubled": 78,
+    "lift_lb": 10.17,
+    "score": 46.16
+   },
+   "future": {
+    "fires": 284,
+    "troubled": 7,
+    "lift_lb": 0.8
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "golventul",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=1"
+    ]
+   ],
+   "show": "added>=3 & churn50>=4 & fixes_before>=1",
+   "past": {
+    "fires": 471,
+    "troubled": 79,
+    "lift_lb": 10.17,
+    "score": 46.14
+   },
+   "future": {
+    "fires": 162,
+    "troubled": 10,
+    "lift_lb": 2.27
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "moxventor",
+   "dna": [
+    [
+     false,
+     "churn50>=5"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "twins>=12"
+    ]
+   ],
+   "show": "churn50>=5 & fixes_before>=2 & NOT twins>=12",
+   "past": {
+    "fires": 400,
+    "troubled": 68,
+    "lift_lb": 10.14,
+    "score": 46.09
+   },
+   "future": {
+    "fires": 138,
+    "troubled": 3,
+    "lift_lb": 0.5
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "karadra",
+   "dna": [
+    [
+     false,
+     "added>=2"
+    ],
+    [
+     false,
+     "depth>=3"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ]
+   ],
+   "show": "added>=2 & depth>=3 & fixes_before>=2",
+   "past": {
+    "fires": 499,
+    "troubled": 83,
+    "lift_lb": 10.13,
+    "score": 46.07
+   },
+   "future": {
+    "fires": 350,
+    "troubled": 13,
+    "lift_lb": 1.46
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "nuvenvex",
+   "dna": [
+    [
+     false,
+     "added>=6"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ]
+   ],
+   "show": "added>=6 & fixes_before>=2",
+   "past": {
+    "fires": 416,
+    "troubled": 70,
+    "lift_lb": 10.07,
+    "score": 46.03
+   },
+   "future": {
+    "fires": 291,
+    "troubled": 10,
+    "lift_lb": 1.26
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "arinudra",
+   "dna": [
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "n_files>=40"
+    ]
+   ],
+   "show": "fixes_before>=1 & hour>=15 & NOT n_files>=40",
+   "past": {
+    "fires": 355,
+    "troubled": 69,
+    "lift_lb": 11.64,
+    "score": 46.01
+   },
+   "future": {
+    "fires": 185,
+    "troubled": 7,
+    "lift_lb": 1.23
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "osharieth",
+   "dna": [
+    [
+     false,
+     "added>=3"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "added>=3 & NOT since_fix>=40",
+   "past": {
+    "fires": 344,
+    "troubled": 69,
+    "lift_lb": 12.02,
+    "score": 45.96
+   },
+   "future": {
+    "fires": 161,
+    "troubled": 13,
+    "lift_lb": 3.2
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "moxrinka",
+   "dna": [
+    [
+     true,
+     "age>=500"
+    ],
+    [
+     true,
+     "n_files>=100"
+    ],
+    [
+     true,
+     "since_fix>=40"
+    ]
+   ],
+   "show": "NOT age>=500 & NOT n_files>=100 & NOT since_fix>=40",
+   "past": {
+    "fires": 380,
+    "troubled": 68,
+    "lift_lb": 10.68,
+    "score": 45.94
+   },
+   "future": {
+    "fires": 137,
+    "troubled": 11,
+    "lift_lb": 3.04
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "mivexlo",
+   "dna": [
+    [
+     false,
+     "churn50>=2"
+    ],
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "top=loadout"
+    ]
+   ],
+   "show": "churn50>=2 & hour>=15 & NOT top=loadout",
+   "past": {
+    "fires": 348,
+    "troubled": 69,
+    "lift_lb": 11.88,
+    "score": 45.93
+   },
+   "future": {
+    "fires": 103,
+    "troubled": 9,
+    "lift_lb": 3.12
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "ethkagol",
+   "dna": [
+    [
+     false,
+     "churn200>=4"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "msg~preset"
+    ]
+   ],
+   "show": "churn200>=4 & fixes_before>=2 & NOT msg~preset",
+   "past": {
+    "fires": 550,
+    "troubled": 90,
+    "lift_lb": 10.04,
+    "score": 45.9
+   },
+   "future": {
+    "fires": 415,
+    "troubled": 14,
+    "lift_lb": 1.35
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "kakelqua",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     true,
+     "msg~preset"
+    ]
+   ],
+   "show": "churn50>=4 & fixes_before>=1 & NOT msg~preset",
+   "past": {
+    "fires": 550,
+    "troubled": 90,
+    "lift_lb": 10.04,
+    "score": 45.9
+   },
+   "future": {
+    "fires": 229,
+    "troubled": 13,
+    "lift_lb": 2.24
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "lophisel",
+   "dna": [
+    [
+     false,
+     "added>=2"
+    ],
+    [
+     false,
+     "fixes_before>=1"
+    ],
+    [
+     false,
+     "hour>=15"
+    ]
+   ],
+   "show": "added>=2 & fixes_before>=1 & hour>=15",
+   "past": {
+    "fires": 342,
+    "troubled": 69,
+    "lift_lb": 12.09,
+    "score": 45.86
+   },
+   "future": {
+    "fires": 158,
+    "troubled": 6,
+    "lift_lb": 1.17
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "dravexqua",
+   "dna": [
+    [
+     false,
+     "hour>=15"
+    ],
+    [
+     true,
+     "since_fix>=500"
+    ],
+    [
+     true,
+     "sub=loadout/presets"
+    ]
+   ],
+   "show": "hour>=15 & NOT since_fix>=500 & NOT sub=loadout/presets",
+   "past": {
+    "fires": 471,
+    "troubled": 78,
+    "lift_lb": 10.02,
+    "score": 45.85
+   },
+   "future": {
+    "fires": 161,
+    "troubled": 7,
+    "lift_lb": 1.42
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "ringolmi",
+   "dna": [
+    [
+     true,
+     "since_fix>=40"
+    ],
+    [
+     true,
+     "size_ratio>=50"
+    ]
+   ],
+   "show": "NOT since_fix>=40 & NOT size_ratio>=50",
+   "past": {
+    "fires": 353,
+    "troubled": 68,
+    "lift_lb": 11.52,
+    "score": 45.76
+   },
+   "future": {
+    "fires": 190,
+    "troubled": 12,
+    "lift_lb": 2.44
+   },
+   "fate": "BORN",
+   "temper": "warn"
+  },
+  {
+   "name": "draoshnu",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "hour>=8"
+    ],
+    [
+     false,
+     "top=workshop"
+    ]
+   ],
+   "show": "churn50>=4 & hour>=8 & top=workshop",
+   "past": {
+    "fires": 420,
+    "troubled": 70,
+    "lift_lb": 9.97,
+    "score": 45.75
+   },
+   "future": {
+    "fires": 126,
+    "troubled": 4,
+    "lift_lb": 0.83
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  },
+  {
+   "name": "venzumi",
+   "dna": [
+    [
+     false,
+     "added>=2"
+    ],
+    [
+     false,
+     "churn50>=3"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ]
+   ],
+   "show": "added>=2 & churn50>=3 & fixes_before>=2",
+   "past": {
+    "fires": 460,
+    "troubled": 76,
+    "lift_lb": 9.97,
+    "score": 45.75
+   },
+   "future": {
+    "fires": 226,
+    "troubled": 7,
+    "lift_lb": 1.01
+   },
+   "fate": "BORN",
+   "temper": "note"
+  },
+  {
+   "name": "ravexeth",
+   "dna": [
+    [
+     false,
+     "churn50>=4"
+    ],
+    [
+     false,
+     "fixes_before>=2"
+    ],
+    [
+     true,
+     "since_last>=10"
+    ]
+   ],
+   "show": "churn50>=4 & fixes_before>=2 & NOT since_last>=10",
+   "past": {
+    "fires": 398,
+    "troubled": 67,
+    "lift_lb": 10.02,
+    "score": 45.74
+   },
+   "future": {
+    "fires": 152,
+    "troubled": 3,
+    "lift_lb": 0.45
+   },
+   "fate": "STILLBORN",
+   "temper": "note"
+  }
+ ]
+}

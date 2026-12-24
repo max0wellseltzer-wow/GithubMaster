@@ -1,6 +1,6 @@
 {
   "name": "race-wide",
-  "for": "Contest entry (2026-11-24), one question: lean-long with a 300,000 compaction window: one live run compacted at 271,080 and cost 12.9% less. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.372 (0.372-0.372) over 1 run, 1/1 right, -17% against bare. A lead only: 1 run.",
+  "for": "Contest entry (2026-11-24), one question: lean-long with a 300,000 compaction window: one live run compacted at 271,080 and cost 12.9% less. Judged by the bench against bare and lean-long; not measured yet.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -32,7 +32,7 @@
     "PRESET race-wide (a contest entry: follow these steps exactly)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message.",
-    "3. End: three lines (RESULT / FILES / OPEN)."
+    "3. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "nothing of lean-long"
 }

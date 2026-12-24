@@ -26,6 +26,8 @@ import statistics
 import sys
 import types
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the append-only logs, one file per row
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -34,10 +36,11 @@ BASE = "lean-long"
 
 
 def usage_file_rows(path: Path = USAGE) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    rows = [json.loads(line) for line in rowsGHM.lines(path) if line.strip()]
+    return [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
 
 
-def phase_runs(rows: list[dict]) -> list[list[dict]]:
+def runs_of(rows: list[dict]) -> list[list[dict]]:
     """A run is a list of rows in phase order, starting at phase 1. A row whose phase does not go up starts a new run:
     the bench split one session into two processes (their timestamps are one second apart)."""
     ordered = sorted(rows, key=lambda r: (r["t"], r.get("phase") or 0))
@@ -86,7 +89,7 @@ def table(rows: list[dict], bench) -> tuple[list[str], dict]:
     for r in on_sheet:
         if r.get("model") == model:
             by_arm[r["arm"]].append(r)
-    arms = {arm: phase_runs(v) for arm, v in by_arm.items()}
+    arms = {arm: runs_of(v) for arm, v in by_arm.items()}
     base_runs = arms.get(BASE, [])
     base_costs = [run_cost(run) for run in base_runs]
     base_med = statistics.median(base_costs) if base_costs else None
@@ -164,15 +167,20 @@ def selftest() -> int:
         return {"arm": "a", "phase": phase, "t": t, "cost_list_usd": cost, "verdict": verdict}
 
     one = [row(p, "2026-11-25T05:00:00", 0.1) for p in range(1, 11)]
-    check("ten phases in order make one run", len(phase_runs(one)) == 1)
+    check("ten phases in order make one run", len(runs_of(one)) == 1)
     two = [row(p, "2026-11-25T05:00:00", 0.1) for p in range(1, 3)] + [row(p, "2026-11-25T05:00:01", 0.1) for p in range(3, 11)]
-    check("a session split after phase 2 into a second process joins into one run", len(phase_runs(two)) == 1)
+    check("a session split after phase 2 into a second process joins into one run", len(runs_of(two)) == 1)
     twice = one + [row(p, "2026-11-25T06:00:00", 0.1) for p in range(1, 11)]
-    check("a second pass from phase 1 is a second run", len(phase_runs(twice)) == 2)
+    check("a second pass from phase 1 is a second run", len(runs_of(twice)) == 2)
     check("run cost is the sum of its rows", abs(run_cost(one) - 1.0) < 1e-9)
     check("a run with one wrong row is not right", not run_right(one[:9] + [row(10, "2026-11-25T05:00:00", 0.1, "WRONG")]))
     check("the sheet is the one the most x22 rows ran on",
           x22_sheet([{"arm": "x22-a", "sheet": "s1"}, {"arm": "x22-b", "sheet": "s1"}, {"arm": "x22-c", "sheet": "s2"}]) == "s1")
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        log = Path(tmp) / "usage.txt"
+        log.write_text(json.dumps(row(1, "t", 0.1)) + "\n" + json.dumps({**row(1, "t", 0.0, "WRONG"), "stop": "api_error"}) + "\n", encoding="utf-8")
+        check("an api_error row is not loaded", [r["verdict"] for r in usage_file_rows(log)] == ["RIGHT"])
     print("x22 selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 

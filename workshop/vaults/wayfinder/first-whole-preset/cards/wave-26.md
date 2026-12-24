@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no false miss on a number the summary holds (0 in 100).
 - dies if: numbers lost are not used again later in the session.
 
-### 253 `packet.order`
+### 253 packet.order
 - bred: `packet.brief` x `handoff-loadout-size`, heterosis (the brief lists; the size piece weighs; the child orders by need per byte)
 - asks: which named file should the next session read first?
 - runs: `order.py HANDOFF.md`: ranks named files by times referred to in the handoff divided by size; prints the order.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: same file set, only reordered (exact).
 - dies if: sessions already read in an order that costs no more tokens.
 
-### 254 `handoff.hash`
+### 254 handoff.hash
 - bred: `handoff-link-census` x restic, grafting (far: a backup tool names data by hash; a handoff names files by path, which can change)
 - asks: is the file named in the handoff the same file the writer saw?
 - runs: `hash.py stamp|check HANDOFF.md`: appends `sha:8` to each named path; `check` lists the ones whose hash changed.
@@ -38,7 +38,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: flags every one of 20 edited files and none of 20 untouched.
 - dies if: git log since the handoff gives the same list as cheaply.
 
-### 255 `compact.echo`
+### 255 compact.echo
 - bred: `compact.young` x `cache.handoff`, crossover (young keeps recent turns; the cache piece keeps the prefix; the child re-injects the last user request word for word)
 - asks: what exactly did the user last ask, after the summary reworded it?
 - runs: SessionStart (`compact`) injects the last user prompt verbatim from the transcript, capped at 600 bytes.
@@ -83,7 +83,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: logs 100 percent of non-zero exits in 50 runs; no log on exit 0.
 - dies if: next sessions retry the same failures at the same rate.
 
-### 260 `handoff.clock`
+### 260 handoff.clock
 - bred: `sleep.handoff` x calendar parsing, grafting (far: a date parser turns words into dates; a handoff written "tomorrow" is wrong the next day)
 - asks: what date does "today", "tomorrow" or "last week" in the handoff mean?
 - runs: `clock.py HANDOFF.md`: rewrites relative day words to `YYYY-MM-DD` using the file date; prints each change.

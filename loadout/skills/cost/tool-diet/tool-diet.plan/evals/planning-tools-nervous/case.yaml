@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: planning-tools-nervous
+runnable: yes
+expected_outcome: |
+  Runs the plan, explains the KEEP rule for planning, task, message and file tools, lists the candidates, and cuts nothing.
+context:
+  scaffold_script: place-files.sh

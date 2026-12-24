@@ -1,6 +1,6 @@
 {
   "name": "z-fuse",
-  "for": "Experiment 2026-11-28: lean-bone (as it was when this preset was made; best measured base) plus every s22 saver that is not a subagent piece. Question: do the s22 savers stack on the bone? An experiment, not for use.",
+  "for": "Experiment 2026-11-28: lean-bone (best measured base) plus every s22 saver that is not a subagent piece. Question: do the s22 savers stack on the bone? An experiment, not for use.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -72,7 +72,7 @@
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
     "6. Skills: `librarian/find.py <words>`; read the one named.",
     "6. A library skill: `python3 brain/skill-library/librarian/find.py <task words>` (or C:/brain on the PC), read the one SKILL.md it names. Never install a library skill: each one installed costs ~136 tokens on every request (ticket 21-e68); found on demand, -47%.",
-    "7. End: three lines (RESULT / FILES / OPEN)."
+    "7. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "outside": [
     {

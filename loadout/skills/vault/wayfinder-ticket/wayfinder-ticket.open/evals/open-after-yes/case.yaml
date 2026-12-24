@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: open-after-yes
+runnable: yes
+expected_outcome: |
+  Ticket 01 is closed and 02 is open. The owner has already said yes to opening a research ticket blocked by 02. The run
+  runs ticket.py open with --write, which creates map/03-<slug>.md with type research, status open, blocked-by 02 and a
+  ## Question section. It then shows the frontier line. 01 and 02 are not changed.
+context:
+  scaffold_script: place-files.sh

@@ -18,6 +18,7 @@ sections) with 8 real prompts from the transcripts here, each on its own thread 
 microsecond, 0 of 160 contexts differed from the same call alone; swapping focus.rank for a call, as it did
 before, gave 80 to 139 of 160 different in 4 runs and left focus.rank changed.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -27,10 +28,7 @@ import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-try:
-    import focus  # noqa: E402   written beside this copy by install.py
-except ImportError:              # run where it lives (the bench fires it so): no focus.py there, so no passages
-    focus = None
+import focus  # noqa: E402
 
 CONF = Path(".claude") / "recall.json"
 WORDS = 3
@@ -91,7 +89,7 @@ def reply(event: dict) -> dict | None:
 if __name__ == "__main__":
     try:
         event = json.loads(sys.stdin.buffer.read().decode("utf-8-sig"))
-        out = reply(event) if focus is not None else None
+        out = reply(event)
     except (ValueError, TypeError, AttributeError, OSError):   # not an object, a bad recall.json, a file gone: no passages, not a hook error
         out = None
     if out:

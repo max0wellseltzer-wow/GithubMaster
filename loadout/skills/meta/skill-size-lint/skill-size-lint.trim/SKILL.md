@@ -1,6 +1,6 @@
 ---
 name: skill-size-lint-trim
-description: Bring an over-cap SKILL.md under 8,192 bytes by moving its longest reference section into a references file and leaving a one-line pointer, after the user approves the move. Use when skill-size-lint-check reports a body over the cap, or when a skill is too long to read whole. Asks before every file change.
+description: Use when a SKILL.md is over the 8,192-byte cap and must be trimmed, or when asked to move a section of a skill into references/ - move its longest reference section into a references file, leave a one-line pointer, report sizes before and after. Asks before every file change unless that move was already approved.
 ---
 
 # Skill size lint (trim)

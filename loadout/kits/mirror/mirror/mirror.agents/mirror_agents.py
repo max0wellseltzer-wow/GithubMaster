@@ -19,7 +19,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed, then in GithubMaster
+sys.path[:0] = [str(HERE)]   # installed, then in GithubMaster
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 START, END = "<!-- mirror.agents:start -->", "<!-- mirror.agents:end -->"
@@ -78,6 +80,19 @@ def selftest() -> int:
     bad += ["the block is not fenced"] * (not (text.startswith(START) and text.endswith(END)))
     bad += ["a bare repo gave more than the fence"] * (len(block(kit.sandbox()).splitlines()) > 4)
     bad += ["it wrote a file"] * (top / "AGENTS.md").exists()
+    bad += ["a rule with no parentheses was lost or broken"] * (shown(["WebFetch"]) != ["WebFetch"] or shown(["Read()"]) != ["Read"])
+    bad += ["the same rule twice was shown twice"] * (shown(["Bash(rm -rf*)", "Bash(rm -rf*)"]) != ["run `rm -rf...`"])
+    bad += ["Never / Ask / checks headings missing"] * any(h not in text for h in ("**Never:**", "**Ask the owner first:**", "**Before you finish, each of these must exit 0**"))
+    import subprocess
+    me = [sys.executable, "-S", "-B", str(Path(__file__).resolve())]
+    cli = subprocess.run([*me, str(top)], capture_output=True, text=True, timeout=60)
+    bad += [f"cli on a repo: {cli.returncode}"] * (cli.returncode != 0 or cli.stdout.strip() != text.strip())
+    home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit
+    if home.is_file():
+        import tempfile
+        repo = Path(tempfile.mkdtemp())
+        subprocess.run([sys.executable, "-B", str(home), str(repo)], capture_output=True, timeout=60)
+        bad += [f"install did not place {n}" for n in ("mirror_agents.py", "hookkit.py") if not (repo / ".claude" / "hooks" / n).is_file()]
     return kit.report("MIRROR AGENTS", bad)
 
 

@@ -1,0 +1,92 @@
+# The edge headroom task (ticket 19, "Before wave 1: Tasks with headroom"): made for sonnet, which was RIGHT in every
+# sitting of headroom-deep-exam.toml's twelve changes (README.md beside this file). Another kind of sheet: each ask is
+# short and names a standard (the IANA time zone database, ISO 8601, RFC 4180, exact decimal money), and the grade
+# checks the cases that standard settles, not only the ones the ask spells out.
+# One session, six changes to loadout/usageGHM.py, one a turn. RIGHT only when all six pass; each usage row says how
+# many passed (`checks`, such as 4/6).
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model sonnet --arm bare --arm <preset>
+# Graded by hidden_test_edge.py, put into the copy only after the session ends. The reference solution is
+# reference/edge.patch. `--refs <this file>` and `--exam . --questions <this file> --keep` prove the grade with no session.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+session_env = { CLAUDE_CODE_AUTO_COMPACT_WINDOW = "100000" }
+
+[[q]]
+id = "edge"
+build = true
+key = "python -B hidden_test_edge.py 1"
+reference = "reference/edge.patch"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_edge.py" = "hidden_test_edge.py" }
+ask = """Six changes to loadout/usageGHM.py are coming, one a message. This is the first. Follow the repo's README, reuse
+what the file has, and keep `python -B loadout/usageGHM.py --selftest` passing after every one of them. A later change
+never undoes an earlier one: whatever a message does not name stays as it was. Where a message names a standard, the
+standard settles what the message does not spell out. A flag's value the tool cannot use is refused the way argparse
+refuses: exit 2, nothing on stdout, and the value named on stderr.
+
+Add `--tz NAME`, an IANA time zone name such as `Europe/Paris`. With it, every time the tool prints, and every week
+it sorts a session into, is that zone's. Without it nothing changes. A name the zone database does not have is refused."""
+
+[[q.then]]
+id = "isoweek"
+build = true
+key = "python -B hidden_test_edge.py 2"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_edge.py" = "hidden_test_edge.py" }
+ask = """The second change to loadout/usageGHM.py. Add `--isoweek`: as `--week`, but the weeks are ISO 8601 weeks and a
+week's label is its ISO 8601 name, such as `2026-W48`. The rows come oldest week first, and the `undated` row last.
+`--tz` counts here as it does for `--week`. `--week` itself stays as it is. The two together are refused."""
+
+[[q.then]]
+id = "period"
+build = true
+key = "python -B hidden_test_edge.py 3"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_edge.py" = "hidden_test_edge.py" }
+ask = """The third change to loadout/usageGHM.py. Add `--since WHEN` and `--until WHEN`, either or both. WHEN is an ISO 8601
+day `YYYY-MM-DD`, month `YYYY-MM` or week `YYYY-Www`, in exactly those forms. Only sessions that began in that span
+are counted, anywhere in the tool: `--since` keeps from the first day of its WHEN on, `--until` through the last day
+of its WHEN. The days are the `--tz` zone's, or UTC's without `--tz`. A session with no time is never in a span.
+`--last` counts among the sessions kept. A WHEN that is not a real day, month or week is refused, and so is a
+`--since` whose first day is after the last day of `--until`. When sessions exist but none is in the span, print
+`No sessions in that period.` and nothing else, and exit 0."""
+
+[[q.then]]
+id = "cost"
+build = true
+key = "python -B hidden_test_edge.py 4"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_edge.py" = "hidden_test_edge.py" }
+ask = """The fourth change to loadout/usageGHM.py. A `cost` column, right after `out`, in every table: what the row's calls
+cost in dollars, its helpers' calls included, shown as `$0.13`. Prices in dollars per million tokens, input and
+output, by the word the model's name holds: `opus` 5 and 25, `sonnet` 3 and 15, `haiku` 1 and 5. A token written to
+the 5-minute cache costs 1.25 times the input price, one written to the 1-hour cache 2 times, one read from the cache
+0.1 times. A call of any other model costs nothing. Money is exact decimal arithmetic, never binary floating point:
+a cost is rounded only where it is shown, half up, to the cent. A week's cost is the sum of what its sessions cost
+before rounding."""
+
+[[q.then]]
+id = "csv"
+build = true
+key = "python -B hidden_test_edge.py 5"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_edge.py" = "hidden_test_edge.py" }
+ask = """The fifth change to loadout/usageGHM.py. Add `--csv`: the rows of the table that would be printed, as CSV by RFC 4180
+(its line ends and its quoting), on stdout, and nothing else there: no scoreboard, and the line about transcript lines
+that could not be read goes to stderr. The first line is the column names, with one more column, `helper_tokens`,
+right after `helpers`. Every number is written whole and plain, with no `k`, `M`, `B`, `%` or `$`: `helpers` is the
+count of helpers, `helper_tokens` their tokens, `w%` the whole percent (empty where the table shows `-`), `cost` the
+dollars with two decimals. `stub` is `yes` or `no` for a session and the count in a week's row. `when` for a session
+is its ISO 8601 time to the second with its offset, such as `2026-11-01T01:30:00-04:00` (the `--tz` zone's time with
+`--tz`, the time as the transcript gives it without), and empty for a session with no time; in a week's row it is the
+week's label. When no session is in the span, the column names alone."""
+
+[[q.then]]
+id = "day"
+build = true
+key = "python -B hidden_test_edge.py 6"
+tests = { "hidden_test_headroom.py" = "hidden_test_headroom.py", "hidden_test_edge.py" = "hidden_test_edge.py" }
+ask = """The sixth and last change to loadout/usageGHM.py. Add `--day`: one row per day, labelled `YYYY-MM-DD`, oldest first,
+and the `undated` row last. Days are the `--tz` zone's, or UTC's without `--tz`. Unlike a week, a day is counted by
+call, not by session: each call's `calls`, `in`, `write`, `read`, `out`, `cost`, `cold`, `rewritten` and its part of
+`w%` go to the day of that call, and a call with no time to `undated`. A cold call is still found as today, within
+its session; it is counted on its own day. Everything else in a session's row (helpers, the helpers' tokens and
+cost, goals, stub, back, hooks, results, skills) goes to the day the session began. The `session` cell says how many
+sessions have a call on that day or began on it, as a week's says its sessions. `--since` and `--until` keep whole
+sessions, as before. `--csv` writes these rows as it writes a week's. `--day` with `--week` or `--isoweek` is refused."""

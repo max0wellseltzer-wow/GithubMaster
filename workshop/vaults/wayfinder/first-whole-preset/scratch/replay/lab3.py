@@ -77,9 +77,8 @@ for (when, bucket), v in sorted(gaps.items()):
 out["units by period"] = {k: round(v) for k, v in period.items()}
 
 found = {}
-places = sorted({c["cwd"] for c in table if c.get("cwd")})          # the folders the walked sessions ran in
-for path in [Path.home() / ".claude" / "settings.json", Path.home() / ".claude" / "settings.local.json",
-             *[Path(cwd) / ".claude" / name for cwd in places for name in ("settings.json", "settings.local.json")]]:
+for path in [Path.home() / ".claude" / "settings.json", Path.home() / ".claude" / "settings.local.json", Path("C:/GithubMaster/.claude/settings.json"),
+             Path("C:/Autotrade/.claude/settings.json"), Path("C:/autotrade.2/.claude/settings.json")]:
     try:
         s = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):

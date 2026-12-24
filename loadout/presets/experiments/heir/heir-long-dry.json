@@ -1,6 +1,6 @@
 {
   "name": "heir-long-dry",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows lean-long (-29%) without rtk.base: does lean-long carry a piece that costs?. One run each stood behind those leads. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.329 (0.323-0.357) over 3 runs, 3/3 right, -26% against bare. Every run under every bare run. Every run over every lean-long run.",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows lean-long (-29%) without rtk.base: does lean-long carry a piece that costs?. One run each stood behind those leads; not measured itself.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -35,7 +35,7 @@
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Fewer turns: batch independent reads and commands into one message.",
     "3. A cut output names a file: grep it, do not rerun.",
-    "4. End: three lines (RESULT / FILES / OPEN)."
+    "4. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "rtk"
 }

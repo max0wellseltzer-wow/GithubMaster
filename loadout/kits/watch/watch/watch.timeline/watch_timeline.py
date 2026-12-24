@@ -9,11 +9,12 @@ Streak = most consecutive calendar days with at least one commit, over the whole
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "watch.churn")] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE), str(HERE.parent / "watch.churn")]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 import watch_churn as churn  # noqa: E402
 
@@ -58,6 +59,21 @@ def selftest() -> int:
     bad += ["first/last wrong"] * ("first 2024-03-01" not in text or "last " not in text)
     bad += ["sparkline wrong"] * (len(text.splitlines()[1].strip()) != SPAN or "█" not in text)
     bad += ["empty not said"] * ("no commits" not in render(Path("/nonexistent-watch")))
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_timeline.py', 'hookkit.py', 'watch_churn.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in [] if "watch_timeline.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not [] and bool(wired))
     return kit.report("WATCH TIMELINE", bad)
 
 

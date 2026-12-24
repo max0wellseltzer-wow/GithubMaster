@@ -41,6 +41,13 @@ def selftest() -> int:
     bad += ["script not installed"] * (not tool.is_file())
     done = subprocess.run([sys.executable, "-S", "-B", str(tool), "--selftest"], capture_output=True, text=True)
     bad += [f"installed copy's selftest failed: {done.stdout[-150:]}{done.stderr[-150:]}"] * (done.returncode != 0)
+    nowhere = Path(tempfile.mkdtemp()) / "no-such-folder"
+    try:
+        install(nowhere)
+        bad += ["install went on with a folder that is not there"]
+    except SystemExit as stop:
+        bad += ["install did not say it is not a folder, or made it"] * ("is not a folder" not in str(stop) or nowhere.exists())
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("ledger.armer FAILED" if bad else "ledger.armer OK")
@@ -50,5 +57,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("ledger.armer installed" + "")

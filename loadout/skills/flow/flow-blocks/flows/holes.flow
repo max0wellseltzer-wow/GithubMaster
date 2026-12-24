@@ -1,0 +1,8 @@
+# holes: ask once, attack an area (prove each hole on a throwaway, fix small), trim, publish, judge.
+goal: find and fix the holes in one area
+budget: steps=10
+ask-once
+holes
+no-bloat
+receipts
+save-gate

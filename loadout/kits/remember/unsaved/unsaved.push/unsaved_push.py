@@ -51,6 +51,7 @@ import re
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -59,7 +60,10 @@ import hookkit as kit  # noqa: E402
 
 STATES, SHOWN, MAX_REPOS, READ = {False: "ghm-unsaved.json", True: "ghm-unsaved-ask.json"}, 3, 40, 256 * 1024
 WHO = {"GIT_AUTHOR_NAME": "unsaved", "GIT_AUTHOR_EMAIL": "unsaved@localhost",
-       "GIT_COMMITTER_NAME": "unsaved", "GIT_COMMITTER_EMAIL": "unsaved@localhost"}
+       "GIT_COMMITTER_NAME": "unsaved", "GIT_COMMITTER_EMAIL": "unsaved@localhost",
+       # one date for every snapshot: the same files on the same parent are the same commit, so an unchanged set has an
+       # unchanged digest and is not pushed again. With the clock's date every Stop made a new commit and pushed (~2 s)
+       "GIT_AUTHOR_DATE": "2000-01-01T00:00:00+0000", "GIT_COMMITTER_DATE": "2000-01-01T00:00:00+0000"}
 SECRET_NAME = re.compile(r"(^|/)(\.env(\.[^/]*)?|[^/]*\.(pem|key|p12|pfx|jks|keystore)|id_(rsa|dsa|ecdsa|ed25519)"
                          r"|credentials(\.[^/]*)?|\.netrc|\.npmrc|\.pypirc|secrets?\.(json|ya?ml|toml|txt|env))$", re.I)
 HARMLESS = re.compile(r"\.(example|sample|template|dist)$", re.I)
@@ -89,6 +93,15 @@ def out(top, *args: str, index: Path | None = None) -> str:
     return text if code == 0 else ""
 
 
+def each(fn, items: list) -> list:
+    """fn over items side by side, results in items' order. A git call is mostly waiting on a process (~30 ms); one
+    after another over 21 worktrees and 25 branches, this Stop hook took 7-19 s on such a machine (2026-12-23)."""
+    if len(items) < 2:
+        return [fn(i) for i in items]
+    with ThreadPoolExecutor(max_workers=min(8, len(items))) as pool:
+        return list(pool.map(fn, items))
+
+
 def secret_name(path: str) -> bool:
     return bool(SECRET_NAME.search(path)) and not HARMLESS.search(path)
 
@@ -99,6 +112,23 @@ def secret_file(file: Path) -> bool:
             return bool(SECRET_TEXT.search(handle.read(READ)))
     except OSError:
         return False
+
+
+def secret_files(tree: Path, paths: list[str], index: Path) -> set[str]:
+    """The paths whose text looks like a token or a private key, by one `git grep` over the snapshot's index per 500
+    paths: Python reading each file was ~3 ms a file, 2.7 s at 742 uncommitted files (2026-12-23). A grep that fails
+    (exit 2) falls back to secret_file for its paths."""
+    pattern = SECRET_TEXT.pattern.decode()
+    found: set[str] = set()
+    for start in range(0, len(paths), 500):
+        part = paths[start:start + 500]
+        code, text = git(tree, "--literal-pathspecs", "grep", "--cached", "--text", "-l", "-z", "-E", "-e", pattern, "--",
+                         *part, index=index)
+        if code == 0:
+            found.update(name for name in text.split("\0") if name)
+        elif code != 1:
+            found.update(p for p in part if secret_file(tree / p))
+    return found
 
 
 # ---- what is only here ----
@@ -175,7 +205,8 @@ def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
         return "", []
     side = Path(folder) / "ghm-unsaved.index"
     git(tree, "add", "-A", index=side)
-    secrets = [p for p in paths if secret_name(p) or secret_file(tree / p)]
+    by_text = secret_files(tree, paths, side)
+    secrets = [p for p in paths if secret_name(p) or p in by_text]
     head = out(tree, "rev-parse", "-q", "--verify", "HEAD")
     if secrets and head:
         git(tree, "reset", "-q", "HEAD", "--", *secrets, index=side)
@@ -188,7 +219,7 @@ def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
     return commit, secrets
 
 
-def remote_default(repo: Path, remote: str) -> str:
+def remote_default_branch(repo: Path, remote: str) -> str:
     named = out(repo, "rev-parse", "--abbrev-ref", f"{remote}/HEAD")
     return named if named and named != f"{remote}/HEAD" else next(
         (f"{remote}/{b}" for b in ("main", "master") if out(repo, "rev-parse", "-q", "--verify", f"{remote}/{b}")), "")
@@ -201,13 +232,19 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     unpushed = ["--not", "--remotes"] if remote else []
     found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "personal": [], "behind": [], "specs": [],
              "tips": []}
-    for row in worktrees(repo):
+
+    def look(row: dict) -> tuple:
         tree = Path(row["worktree"])
         paths = dirty(tree)
+        made = snapshot(tree, paths) if paths else ("", [])
+        count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0) \
+            if row.get("detached") and row.get("HEAD") else 0
+        mine = [bool(sha) and personal(repo, sha, remote) for sha in (made[0], count and row["HEAD"])]
+        return row, tree, paths, made, count, mine
+    for row, tree, paths, (commit, secrets), count, (files_mine, head_mine) in each(look, worktrees(repo)):
         if paths:
-            commit, secrets = snapshot(tree, paths)
             found["secrets"] += [f"{tree.name}/{p}" if tree != repo else p for p in secrets]
-            if commit and personal(repo, commit, found["remote"]):
+            if files_mine:
                 found["personal"].append(f"files in {tree.name}")
             elif commit:
                 name = row.get("branch", "detached").replace("refs/heads/", "") if isinstance(row.get("branch"), str) else "detached"
@@ -215,35 +252,39 @@ def survey(repo: Path, session: str, push: bool) -> dict:
                 found["what"].append(f"{len(paths) - len(secrets)} file{'s' * (len(paths) - len(secrets) != 1)} uncommitted in {tree.name}")
                 found["tips"].append((name, commit, str(tree)))
         if row.get("detached") and row.get("HEAD"):
-            count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0)
-            if count and personal(repo, row["HEAD"], found["remote"]):
+            if head_mine:
                 found["personal"].append(f"detached {tree.name}")
             elif count:
                 found["specs"].append(f"{row['HEAD']}:refs/backup/{session}/detached/{tree.name}")
                 found["what"].append(f"detached {tree.name} {count} commit{'s' * (count != 1)}")
-    base = remote_default(repo, remote) if remote else ""
-    for line in out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines():
+    base = remote_default_branch(repo, remote) if remote else ""
+    # one walk finds every commit on a local branch that no remote reaches: a branch whose tip is not one needs no count
+    only_here = set(out(repo, "rev-list", "--branches", *unpushed).split()) if remote else None
+
+    def weigh(line: str) -> tuple:
         branch, sha, upstream = (line.split("\t") + ["", ""])[:3]
-        count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0)
+        count = int(out(repo, "rev-list", "--count", sha, *unpushed) or 0) if only_here is None or sha in only_here else 0
+        secret = [n for n in changed_names(repo, sha) if secret_name(n)] if count else []
+        behind = int(out(repo, "rev-list", "--count", f"{sha}..{base}") or 0) if upstream and base and upstream != base else 0
+        return branch, sha, count, secret, behind, bool(count) and personal(repo, sha, remote)
+    refs = out(repo, "for-each-ref", "refs/heads", "--format=%(refname:short)\t%(objectname)\t%(upstream:short)").splitlines()
+    for branch, sha, count, secret, behind, mine in each(weigh, refs):
         if count:
-            secret = [n for n in changed_names(repo, sha) if secret_name(n)]
             if secret:
                 found["secrets"].append(f"branch {branch} ({', '.join(secret[:SHOWN])})")
-            elif personal(repo, sha, found["remote"]):
+            elif mine:
                 found["personal"].append(f"branch {branch}")
             else:
                 found["specs"].append(f"{sha}:refs/backup/{session}/heads/{branch}")
                 found["what"].append(f"branch {branch} {count} commit{'s' * (count != 1)}")
-        if upstream and base and upstream != base:
-            behind = int(out(repo, "rev-list", "--count", f"{sha}..{base}") or 0)
-            if behind:
+        if behind:
                 found["behind"].append(f"{branch} is {behind} behind {base}")
     stashes = out(repo, "stash", "list", "--format=%H").split()
     for n, sha in enumerate(stashes):
         secret = [x for x in changed_names(repo, sha, f"{sha}^1") if secret_name(x)]
         if secret:
             found["secrets"].append(f"stash@{{{n}}} ({', '.join(secret[:SHOWN])})")
-        elif personal(repo, sha, found["remote"]):
+        elif personal(repo, sha, remote):
             found["personal"].append(f"stash@{{{n}}}")
         else:
             found["specs"].append(f"{sha}:refs/backup/{session}/stash/{n}")
@@ -254,7 +295,7 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     for line in points:
         name, sha = line.split("\t")
         secret = [x for x in changed_names(repo, sha, head) if secret_name(x)] if head else []
-        if not secret and personal(repo, sha, found["remote"]):
+        if not secret and personal(repo, sha, remote):
             found["personal"].append(f"savepoint {name}")
         elif not secret:
             found["specs"].append(f"{sha}:refs/backup/{session}/savepoints/{name}")
@@ -421,6 +462,9 @@ def selftest() -> int:
     bad += ["HEAD, branches or index were touched"] * (state0 != (out(top, "rev-parse", "HEAD"), out(top, "branch", "--list"),
                                                                   (top / ".git" / "index").read_bytes()))
     bad += ["the same set was said twice"] * (reply(ev()) is not None)
+    snap = snapshot(top, dirty(top))[0]
+    bad += ["a snapshot carries the clock's date, so the same files make a new commit and push again"] * (
+        not snap or out(top, "log", "-1", "--format=%at %ct", snap) != "946684800 946684800")
     (top / ".env").unlink()
     (top / "notes.txt").unlink()
 
@@ -452,7 +496,7 @@ def selftest() -> int:
     bad += [f"a branch behind master was not named: {text!r}"] * ("side is 1 behind origin/master" not in text)
 
     ran = top / ".git" / "prepush-ran"                   # the repo's pre-push hook runs: no --no-verify
-    (top / ".git" / "hooks" / "pre-push").write_text(f"#!/bin/sh\ntouch '{ran.as_posix()}'\n", encoding="utf-8")
+    (top / ".git" / "hooks" / "pre-push").write_bytes(f"#!/bin/sh\ntouch '{ran.as_posix()}'\n".encode())
     (top / ".git" / "hooks" / "pre-push").chmod(0o755)
     git(top, "checkout", "-q", "-b", "mine")
     (top / "p.txt").write_text("p\n", encoding="utf-8")
@@ -486,7 +530,8 @@ def selftest() -> int:
     (top / ".git" / "hooks" / "pre-push").unlink()
 
     hook = origin / "hooks" / "pre-receive"
-    hook.write_text("#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
+    # bytes, so a \r never reaches the shebang (benchGHM --selftests --crlf makes write_text write \r\n)
+    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
     hook.chmod(0o755)
     git(top, "checkout", "-q", "-b", "claude/x")
     git(top, "push", "-q", "-u", "origin", "claude/x")

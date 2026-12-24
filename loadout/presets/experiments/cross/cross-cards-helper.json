@@ -1,6 +1,6 @@
 {
   "name": "cross-cards-helper",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-cards x race-helper x race-tools. It tests: find by card, hand wide reading to a haiku helper, with the tool cut under both. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.348 (0.348-0.348) over 1 run, 1/1 right, -22% against bare. A lead only: 1 run.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-cards x race-helper x race-tools. It tests: find by card, hand wide reading to a haiku helper, with the tool cut under both. Built before its parents' round 1 was read; not measured yet.",
   "pieces": [
     "tools.lean",
     "graphify.base",
@@ -19,7 +19,7 @@
     "PRESET cross-cards-helper (a contest entry: follow these steps exactly)",
     "1. Locate with cards: `fractal.py find`, then `open` one card down. Read by line range, never a whole big file.",
     "2. Do not read widely yourself: `python .claude/hooks/fractal_helper.py brief <card> \"<task>\"`, run the line it prints, answer from the card it returns.",
-    "3. End: three lines (RESULT / FILES / OPEN)."
+    "3. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "output savers, packet"
 }

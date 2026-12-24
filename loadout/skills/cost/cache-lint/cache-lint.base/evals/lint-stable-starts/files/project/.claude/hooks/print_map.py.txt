@@ -1,0 +1,1 @@
+print(open('.claude/map.txt').read())

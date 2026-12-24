@@ -36,6 +36,7 @@ from pathlib import Path
 
 NAME = "wake_probe.py"
 LOGS = Path(".claude") / "wake-probe"
+PORTS = {"gives": ["log.lock"]}   # its own lock, taken and let go here (blocksGHM)
 BEAT = 10                   # seconds between two heartbeats
 GAP = 60                    # two looks further apart than this: the clock jumped (sleep or a frozen process)
 DEFAULT = "2m,20m,55m"
@@ -77,11 +78,10 @@ def note(logs: Path, what: str, **fields) -> None:
             lock.unlink(missing_ok=True)
         except OSError:                                 # Windows: another process has it open; the row still goes in
             pass
-    for _ in range(200):
-        if (held := take()) is not None:
-            break
+    until = time.monotonic() + 2                        # a clock, not a count of sleeps: macOS oversleeps 10 ms
+    while (held := take()) is None and time.monotonic() < until:
         time.sleep(0.01)
-    else:
+    if held is None:
         drop()                                          # stale (a write takes microseconds, not 2 s): removed, then taken
         held = take()
     try:
@@ -231,6 +231,7 @@ def hook(argv: list[str]) -> int:
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         told = {}
+    told = told if isinstance(told, dict) else {}      # `[]` or `null` on stdin: an empty event, not a crash
     if argv[0] == "stop":
         return log_stop(told)
     return run_timer(argv[1], int(argv[2]), told)

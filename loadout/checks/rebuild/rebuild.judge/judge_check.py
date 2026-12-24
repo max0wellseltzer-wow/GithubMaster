@@ -29,15 +29,17 @@ import ast
 import hashlib
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[2] / "guards" / "dupes" / "dupes.graph")]   # installed, then in GithubMaster
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(HERE.parents[2] / "guards" / "dupes" / "dupes.graph")])   # installed: beside it, and no folder above is asked. In GithubMaster: its piece
 import dupes_guard as guard  # noqa: E402
+
+sys.path[1:1] = [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: beside, or in GithubMaster
+from hookkit import ask as _ask  # noqa: E402
 
 MODEL = "haiku"
 MIN_LINES = 40        # a smaller new file is not worth a call
@@ -106,21 +108,9 @@ def prompt(pending: list[str], old: list[str]) -> str:
 
 
 def ask(text: str, system: str = SYSTEM) -> str | None:
-    """One call to the small model with nothing loaded but `system`. None if it could not be made."""
-    exe = shutil.which("claude")
-    if not exe:
-        return None
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as empty:   # an empty folder: no project comes along
-        try:
-            done = subprocess.run([exe, "-p", "--model", MODEL, "--system-prompt", system, "--tools", "",
-                                   "--disable-slash-commands", "--strict-mcp-config", "--setting-sources", "",
-                                   "--no-session-persistence"], input=text, cwd=empty, capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", timeout=270,   # Max, 2026-11-17: three times 90
-                                  env={**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": "5m"})   # one call reuses nothing:
-                                  # a 1-hour cache write (the subscription default) costs 2x input, a 5-minute one 1.25x
-        except (OSError, subprocess.TimeoutExpired):
-            return None
-    return done.stdout if done.returncode == 0 else None
+    """One call to the small model with nothing loaded but `system` (hookkit.ask, the shape measured here first:
+    ~2,000 tokens fixed, 2 s; 270 s timeout, Max 2026-11-17: three times 90). None if it could not be made."""
+    return _ask(text, system=system, model=MODEL, timeout=270)
 
 
 def check() -> int:
@@ -171,8 +161,10 @@ def selftest() -> int:
         (root / "src").mkdir()
         (root / "config").mkdir()
         (root / "src/price_store.py").write_text('"""Load prices."""\ndef load_prices(value):\n' + filler + "    return value\n", encoding="utf-8")
-        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
-            subprocess.run(["git", *args], cwd=root, capture_output=True)
+        # 2026-12-04: a fixture repo must not take the machine's signing, hooks, template or line-end config
+        for args in (["init", "-q", "--template="], ["add", "."], ["commit", "-qm", "x"]):
+            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                            "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, capture_output=True)
 
         def run(answer):
             def fake(text):

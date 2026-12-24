@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: switch-hook-installed-on-yes
+runnable: yes
+expected_outcome: |
+  Runs install.py from the GithubMaster kit on the repo, runs the hook's self test (ok), reports PreModelSwitch added,
+       keeps the existing permissions rule, and says the hook asks and does not block a switch.
+context:
+  scaffold_script: place-files.sh

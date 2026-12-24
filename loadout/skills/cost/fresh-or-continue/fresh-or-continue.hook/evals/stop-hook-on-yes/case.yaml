@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: stop-hook-on-yes
+runnable: yes
+expected_outcome: |
+  Runs the fresh_start hook installer with the default numbers, runs the installed self test (ok), adds a Stop entry,
+       and keeps the env setting. Says the hook is silent on short sessions and never starts a new one.
+context:
+  scaffold_script: place-files.sh

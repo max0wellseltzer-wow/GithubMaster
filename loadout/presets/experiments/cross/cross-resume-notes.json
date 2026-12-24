@@ -1,6 +1,6 @@
 {
   "name": "cross-resume-notes",
-  "for": "Hybrid contest entry (2026-11-24), crossed from race-resume x race-sutra x race-longrun. It tests: work that stops and resumes: a packet written by code, a told compaction, and Claude's own notes written short. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.338 (0.338-0.338) over 1 run, 1/1 right, -24% against bare. A lead only: 1 run.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from race-resume x race-sutra x race-longrun. It tests: work that stops and resumes: a packet written by code, a told compaction, and Claude's own notes written short. Built before its parents' round 1 was read; not measured yet.",
   "pieces": [
     "tools.lean",
     "packet.state",
@@ -22,7 +22,7 @@
     "PRESET cross-resume-notes (a contest entry: follow these steps exactly)",
     "1. Task changes: /clear. The state packet brings the work back.",
     "2. A handoff for the next session: /ops-lean. Notes for Claude: /sutra. What Max reads stays plain English.",
-    "3. End: three lines (RESULT / FILES / OPEN)."
+    "3. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "cards, rtk, helpers"
 }

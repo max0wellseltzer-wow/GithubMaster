@@ -1,0 +1,23 @@
+# command: ghm nightshift
+nightshift.py: set up, run, loop and schedule GHM night shift, a Claude Managed Agent that makes one proven fix to
+GithubMaster a run and opens it as a draft PR (or opens nothing and says why).
+
+Run it on your own computer, not in a Claude cloud session (a Claude API key cannot be used there), as `ghm nightshift`
+from a clone of GithubMaster. It needs a key (`ant auth login`, or ANTHROPIC_API_KEY) and the `anthropic` package: when
+the package is missing and uv is installed, it runs itself again through `uv run --no-project --with anthropic`.
+
+    ghm nightshift setup                    create or update everything; asks once for a GitHub token
+    ghm nightshift run                      one run now, followed live until it ends
+    ghm nightshift loop N [--max-dollars D] N runs one after another
+    ghm nightshift watch [SESSION]          follow a run (default: the newest)
+    ghm nightshift status                   the last runs: when, how they ended, what they cost
+    ghm nightshift schedule on ["0 8 * * *"] [UTC] | off
+    python -B cloud-environment/nightshift/nightshift.py --selftest     no key, no network
+
+What it makes on Claude Platform: one environment (cloud sandbox; network limited to GitHub and package registries), one
+agent (system.md is its prompt), one vault (the GitHub token, used only in headers to api.github.com), the helper
+ghpush.py uploaded as a file, and one deployment that starts each run with task.md as the outcome and rubric.md as its
+grade. Every run has a hard budget (BUDGET_CENTS). The IDs are kept in ~/.ghm/nightshift.json, never a secret.
+`setup` again after editing any of those files updates them in place.
+
+[exit 0]

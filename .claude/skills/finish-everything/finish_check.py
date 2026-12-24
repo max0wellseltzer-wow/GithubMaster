@@ -17,21 +17,9 @@ import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "literal-execution"))
-
-
-def _fallback_parse(prompt) -> dict:
-    """Used when literal-execution is not installed (it is not in this repo, so the import died with
-    ModuleNotFoundError): each sentence is an ask, or a question when it ends with '?'."""
-    import re
-    sents = [s.strip() for s in re.split(r"(?<=[.?!])\s+", str(prompt).strip()) if s.strip()]
-    return {"asks": [s for s in sents if not s.endswith("?")], "questions": [s for s in sents if s.endswith("?")]}
-
-
-try:
-    from literal_parse import parse  # noqa: E402
-except ImportError:
-    parse = _fallback_parse
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # literal_parse.py sits beside it: the literal-execution
+                                                          # skill it came from was never installed here (2026-12-15)
+from literal_parse import parse  # noqa: E402
 
 
 def _key(s) -> str:
@@ -68,9 +56,6 @@ def _selftest() -> bool:
     prompt = "Fix the 3 gaps you found. Tell me what inspired the nature skills?"
     asks = parse(prompt)["asks"] + parse(prompt)["questions"]
     ok["asks come from literal-execution's parser (statements and questions)"] = len(asks) == 2
-    fb = _fallback_parse(prompt)
-    ok["without literal-execution installed, sentences split into asks and questions"] = (
-        fb["asks"] == ["Fix the 3 gaps you found."] and fb["questions"] == ["Tell me what inspired the nature skills?"])
     full = {asks[0]: "selftests strengthened; full mutation audit: all 3 lines killed",
             asks[1]: "timeline from the transcripts, 7 quoted prompts"}
     r = finish_report(prompt, full)

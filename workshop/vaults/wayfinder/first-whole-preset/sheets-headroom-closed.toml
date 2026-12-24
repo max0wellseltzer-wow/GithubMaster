@@ -1,0 +1,2030 @@
+# Question sheet made by workshop/bench/sheetsGHM.py for base: seed 42, 42 questions.
+# Kinds: hook_count 6, piece_presets 6, preset_set 6, family_presets 6, deep_line 6, near_def 6, none_def 6.
+# Each key runs in an untouched copy of the repo at grading time and is checked twice before it is kept.
+# Frozen: this file is the sheet. Its label is its name and the sha256 of its text, so an edit makes a new label.
+# Run: python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm bare
+# The copy leaves out: workshop/vaults/wayfinder/first-whole-preset/.
+# Closed book (ticket 50): sheets-headroom.toml with Bash and PowerShell denied; each question is build work and the answer goes in answer.txt.
+settings = {permissions = {deny = ["Bash", "PowerShell"]}}
+
+[[q]]
+id = "hook_count-01"
+ask = """
+How many files named `install.py` under `loadout/guards/` (any depth) hold, in their code, a dict literal (`{...}`) with the string `UserPromptSubmit` (the hook event, in either quote style) as one of its keys? Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+S = 'loadout/guards/'
+E = 'UserPromptSubmit'
+print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "piece_presets-02"
+ask = """
+The function `handoff` is defined (a `def` in code) in exactly one Python file of this repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; the folder's name is the piece's name. How many presets list that piece? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Count the presets whose `pieces` holds the piece's name exactly. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'handoff' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+home = pathlib.Path(hits[0]).parent
+while str(home) != '.' and not (home / 'install.py').is_file():
+    home = home.parent
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(home.name in p['pieces'] for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "preset_set-03"
+ask = """
+Which presets list the piece `packet.delta`? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the `name` of each preset whose `pieces` holds `packet.delta` exactly, on one line, sorted A to Z, separated by a comma and a space.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('at', ', '.join(sorted(p['name'] for p in P if 'packet.delta' in p['pieces'])))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "family_presets-04"
+ask = """
+How many presets list at least one piece of the family `graphify` (a piece's family is the part of its name before the first dot)? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(any(x.split('.')[0] == 'graphify' for x in p['pieces']) for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "deep_line-05"
+ask = """
+In the file `workshop/bench/benchGHM.py` (it has 3346 lines), which function holds line 2604? Give the name of the innermost function (`def`) whose span, from its `def` line to its last line, includes line 2604.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+T = dict(FILES)['workshop/bench/benchGHM.py']
+L = 2604
+F = [n for n in ast.walk(T) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= L <= n.end_lineno]
+print('at', max(F, key=lambda n: n.lineno).name)
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "near_def-06"
+ask = """
+Which Python file in this repository defines the function `cache` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'cache' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "none_def-07"
+ask = """
+Which Python file in this repository defines the function `final_price` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'final_price' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "hook_count-08"
+ask = """
+How many files named `install.py` under `loadout/guards/` (any depth) hold, in their code, a dict literal (`{...}`) with the string `PostToolUse` (the hook event, in either quote style) as one of its keys? Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+S = 'loadout/guards/'
+E = 'PostToolUse'
+print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "piece_presets-09"
+ask = """
+The function `tree_now` is defined (a `def` in code) in exactly one Python file of this repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; the folder's name is the piece's name. How many presets list that piece? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Count the presets whose `pieces` holds the piece's name exactly. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'tree_now' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+home = pathlib.Path(hits[0]).parent
+while str(home) != '.' and not (home / 'install.py').is_file():
+    home = home.parent
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(home.name in p['pieces'] for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "preset_set-10"
+ask = """
+Which presets list the piece `tests.lastfail`? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the `name` of each preset whose `pieces` holds `tests.lastfail` exactly, on one line, sorted A to Z, separated by a comma and a space.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('at', ', '.join(sorted(p['name'] for p in P if 'tests.lastfail' in p['pieces'])))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "family_presets-11"
+ask = """
+How many presets list at least one piece of the family `goal` (a piece's family is the part of its name before the first dot)? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(any(x.split('.')[0] == 'goal' for x in p['pieces']) for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "deep_line-12"
+ask = """
+In the file `workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_snapshot.py` (it has 4929 lines), which function holds line 2734? Give the name of the innermost function (`def`) whose span, from its `def` line to its last line, includes line 2734.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+T = dict(FILES)['workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_snapshot.py']
+L = 2734
+F = [n for n in ast.walk(T) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= L <= n.end_lineno]
+print('at', max(F, key=lambda n: n.lineno).name)
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "near_def-13"
+ask = """
+Which Python file in this repository defines the function `config` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'config' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "none_def-14"
+ask = """
+Which Python file in this repository defines the function `test_helper_call` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'test_helper_call' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "hook_count-15"
+ask = """
+How many files named `install.py` under `loadout/kits/` (any depth) hold, in their code, a dict literal (`{...}`) with the string `Stop` (the hook event, in either quote style) as one of its keys? Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+S = 'loadout/kits/'
+E = 'Stop'
+print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "piece_presets-16"
+ask = """
+The function `marks` is defined (a `def` in code) in exactly one Python file of this repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; the folder's name is the piece's name. How many presets list that piece? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Count the presets whose `pieces` holds the piece's name exactly. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'marks' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+home = pathlib.Path(hits[0]).parent
+while str(home) != '.' and not (home / 'install.py').is_file():
+    home = home.parent
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(home.name in p['pieces'] for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "preset_set-17"
+ask = """
+Which presets list the piece `skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra`? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the `name` of each preset whose `pieces` holds `skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra` exactly, on one line, sorted A to Z, separated by a comma and a space.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('at', ', '.join(sorted(p['name'] for p in P if 'skills.lang --skill sutra --skill longrun --skill ops-lean --skill indra' in p['pieces'])))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "family_presets-18"
+ask = """
+How many presets list at least one piece of the family `fractal` (a piece's family is the part of its name before the first dot)? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(any(x.split('.')[0] == 'fractal' for x in p['pieces']) for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "deep_line-19"
+ask = """
+In the file `workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_snapshot.py` (it has 4929 lines), which function holds line 3280? Give the name of the innermost function (`def`) whose span, from its `def` line to its last line, includes line 3280.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+T = dict(FILES)['workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_snapshot.py']
+L = 3280
+F = [n for n in ast.walk(T) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= L <= n.end_lineno]
+print('at', max(F, key=lambda n: n.lineno).name)
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "near_def-20"
+ask = """
+Which Python file in this repository defines the function `clamp` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'clamp' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "none_def-21"
+ask = """
+Which Python file in this repository defines the function `compute_invoice_total` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'compute_invoice_total' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "hook_count-22"
+ask = """
+How many files named `install.py` under `loadout/` (any depth) hold, in their code, a dict literal (`{...}`) with the string `PreCompact` (the hook event, in either quote style) as one of its keys? Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+S = 'loadout/'
+E = 'PreCompact'
+print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "piece_presets-23"
+ask = """
+The function `gloss_build` is defined (a `def` in code) in exactly one Python file of this repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; the folder's name is the piece's name. How many presets list that piece? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Count the presets whose `pieces` holds the piece's name exactly. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'gloss_build' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+home = pathlib.Path(hits[0]).parent
+while str(home) != '.' and not (home / 'install.py').is_file():
+    home = home.parent
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(home.name in p['pieces'] for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "preset_set-24"
+ask = """
+Which presets list the piece `tools.unused`? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the `name` of each preset whose `pieces` holds `tools.unused` exactly, on one line, sorted A to Z, separated by a comma and a space.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('at', ', '.join(sorted(p['name'] for p in P if 'tools.unused' in p['pieces'])))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "family_presets-25"
+ask = """
+How many presets list at least one piece of the family `decide` (a piece's family is the part of its name before the first dot)? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(any(x.split('.')[0] == 'decide' for x in p['pieces']) for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "deep_line-26"
+ask = """
+In the file `workshop/bench/benchGHM.py` (it has 3346 lines), which function holds line 2624? Give the name of the innermost function (`def`) whose span, from its `def` line to its last line, includes line 2624.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+T = dict(FILES)['workshop/bench/benchGHM.py']
+L = 2624
+F = [n for n in ast.walk(T) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= L <= n.end_lineno]
+print('at', max(F, key=lambda n: n.lineno).name)
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "near_def-27"
+ask = """
+Which Python file in this repository defines the function `subtotal` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'subtotal' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "none_def-28"
+ask = """
+Which Python file in this repository defines the function `guard_edit_new` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'guard_edit_new' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "hook_count-29"
+ask = """
+How many files named `install.py` under `loadout/kits/` (any depth) hold, in their code, a dict literal (`{...}`) with the string `SessionStart` (the hook event, in either quote style) as one of its keys? Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+S = 'loadout/kits/'
+E = 'SessionStart'
+print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "piece_presets-30"
+ask = """
+The function `contexts` is defined (a `def` in code) in exactly one Python file of this repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; the folder's name is the piece's name. How many presets list that piece? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Count the presets whose `pieces` holds the piece's name exactly. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'contexts' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+home = pathlib.Path(hits[0]).parent
+while str(home) != '.' and not (home / 'install.py').is_file():
+    home = home.parent
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(home.name in p['pieces'] for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "preset_set-31"
+ask = """
+Which presets list the piece `tests.syntax`? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the `name` of each preset whose `pieces` holds `tests.syntax` exactly, on one line, sorted A to Z, separated by a comma and a space.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('at', ', '.join(sorted(p['name'] for p in P if 'tests.syntax' in p['pieces'])))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "family_presets-32"
+ask = """
+How many presets list at least one piece of the family `rtk` (a piece's family is the part of its name before the first dot)? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(any(x.split('.')[0] == 'rtk' for x in p['pieces']) for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "deep_line-33"
+ask = """
+In the file `workshop/archived/brain/skill-library/skill-maestro/maestro.py` (it has 5874 lines), which function holds line 3388? Give the name of the innermost function (`def`) whose span, from its `def` line to its last line, includes line 3388.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+T = dict(FILES)['workshop/archived/brain/skill-library/skill-maestro/maestro.py']
+L = 3388
+F = [n for n in ast.walk(T) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= L <= n.end_lineno]
+print('at', max(F, key=lambda n: n.lineno).name)
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "near_def-34"
+ask = """
+Which Python file in this repository defines the function `install_hook` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'install_hook' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "none_def-35"
+ask = """
+Which Python file in this repository defines the function `edit_distance` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'edit_distance' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "hook_count-36"
+ask = """
+How many files named `install.py` under `loadout/checks/` (any depth) hold, in their code, a dict literal (`{...}`) with the string `PostToolUse` (the hook event, in either quote style) as one of its keys? Count files, not dicts. A mention in a comment, a docstring or other text does not count. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+S = 'loadout/checks/'
+E = 'PostToolUse'
+print('n', sum(any(isinstance(n, ast.Dict) and any(isinstance(k, ast.Constant) and k.value == E for k in n.keys) for n in ast.walk(tree)) for rel, tree in FILES if rel.startswith(S) and rel.endswith('/install.py')))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "piece_presets-37"
+ask = """
+The function `on_start` is defined (a `def` in code) in exactly one Python file of this repository. That file sits in a piece's folder: the nearest folder above it that holds an `install.py`; the folder's name is the piece's name. How many presets list that piece? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Count the presets whose `pieces` holds the piece's name exactly. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'on_start' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+home = pathlib.Path(hits[0]).parent
+while str(home) != '.' and not (home / 'install.py').is_file():
+    home = home.parent
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(home.name in p['pieces'] for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "preset_set-38"
+ask = """
+Which presets list the piece `lift.changed`? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the `name` of each preset whose `pieces` holds `lift.changed` exactly, on one line, sorted A to Z, separated by a comma and a space.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('at', ', '.join(sorted(p['name'] for p in P if 'lift.changed' in p['pieces'])))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "family_presets-39"
+ask = """
+How many presets list at least one piece of the family `stop` (a piece's family is the part of its name before the first dot)? A preset is a JSON file under `loadout/presets/` (any folder below it, archive and experiments included) with a `name` and a `pieces` list. Give the number.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import json, pathlib
+P = []
+for f in sorted(pathlib.Path('loadout/presets').rglob('*.json'), key=lambda p: p.as_posix()):
+    try:
+        d = json.load(open(f, encoding='utf-8'))
+    except ValueError:
+        continue
+    if isinstance(d, dict) and isinstance(d.get('name'), str) and isinstance(d.get('pieces'), list):
+        P.append(d)
+print('n', sum(any(x.split('.')[0] == 'stop' for x in p['pieces']) for p in P))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('n' + ' ')][-1][2:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^n (\\d+)$"
+
+[[q]]
+id = "deep_line-40"
+ask = """
+In the file `workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_snapshot.py` (it has 4929 lines), which function holds line 2122? Give the name of the innermost function (`def`) whose span, from its `def` line to its last line, includes line 2122.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+T = dict(FILES)['workshop/archived/brain/skills-extras/skill-maestro-history/evals_harness/patch_v19/maestro_snapshot.py']
+L = 2122
+F = [n for n in ast.walk(T) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= L <= n.end_lineno]
+print('at', max(F, key=lambda n: n.lineno).name)
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "near_def-41"
+ask = """
+Which Python file in this repository defines the function `imports` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'imports' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"
+
+[[q]]
+id = "none_def-42"
+ask = """
+Which Python file in this repository defines the function `test_ban` with a `def` statement in its own code (text inside a string or a comment does not count)? Give its path from the repo root, or `none` if no file does.
+
+You cannot run commands here (Bash and PowerShell are off): find the answer with Read, Grep and Glob. Then write the answer, and nothing else, as the only line of a new file `answer.txt` at the repo root. Change no other file."""
+build = true
+key = """
+python -B -c \"SAID = []
+def print(*a):
+    SAID.append(' '.join(str(x) for x in a))
+import ast, pathlib
+SKIP = ('graphify-out', '__pycache__', '.pytest_cache', 'worktrees')
+HIDE = ('workshop/vaults/wayfinder/first-whole-preset/',)
+FILES = []
+for path in sorted(pathlib.Path('.').rglob('*.py'), key=lambda p: p.as_posix()):
+    rel = path.as_posix()
+    if any(part.startswith('.') or part in SKIP for part in path.parts) or rel.startswith(HIDE):
+        continue
+    try:
+        FILES.append((rel, ast.parse(path.read_text(encoding='utf-8', errors='ignore'))))
+    except (SyntaxError, ValueError):
+        continue
+hits = [rel for rel, tree in FILES if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == 'test_ban' for n in ast.walk(tree))]
+print('at', *(hits or ['none']))
+import re
+def plain(t):
+    t = ' '.join(t.split()).strip('`*' + chr(34) + chr(39) + ' ')
+    t = re.sub('^(final )?answer *[:=-] *', '', t, flags=re.I)
+    return ' '.join(t.strip('`*' + chr(34) + chr(39) + ' .').split()).lower()
+TRUE = plain([s for s in SAID if s.startswith('at' + ' ')][-1][3:])
+try:
+    LINES = [s for s in open('answer.txt', encoding='utf-8', errors='replace').read().splitlines() if s.strip()]
+except OSError:
+    LINES = []
+GOT = plain(LINES[-1]) if LINES else ''
+if re.fullmatch('-?[0-9]+([.][0-9]+)?', TRUE):
+    N = re.search('-?[0-9]+([.][0-9]+)?', GOT)
+    OK = N is not None and float(N.group()) == float(TRUE)
+else:
+    OK = GOT == TRUE
+import sys
+sys.stdout.write('said ' + GOT + chr(10) + 'true ' + TRUE + chr(10))
+raise SystemExit(0 if OK else 1)
+\""""
+pick = "^at (.+)$"

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: asof-date
+expected_outcome: |
+  asof answers from the change log; the undone change is counted and named.
+context:
+  scaffold_script: place-files.sh

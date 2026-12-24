@@ -28,13 +28,13 @@ WRAPPERS = ["rtk {c}", "env FOO=1 {c}", "command {c}", "nohup {c}", "timeout 5 {
 SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 
 
-def settings_parts(repo: Path) -> list[dict]:
+def settings_layers(repo: Path) -> list[dict]:
     return [json.loads((repo / name).read_text(encoding="utf-8-sig")) for name in SETTINGS if (repo / name).is_file()]
 
 
 def bash_rules(repo: Path) -> list[str]:
     """The Bash(...) entries of permissions.deny in the repo's settings files."""
-    deny = [item for part in settings_parts(repo) for item in part.get("permissions", {}).get("deny", [])]
+    deny = [item for part in settings_layers(repo) for item in part.get("permissions", {}).get("deny", [])]
     return [item[5:-1] for item in deny if item.startswith("Bash(") and item.endswith(")")]
 
 
@@ -68,7 +68,7 @@ def probes(rules: list[str]) -> list[tuple[str, str, str]]:
 def hook_commands(repo: Path) -> list[list[str]]:
     """The python PreToolUse hooks that cover Bash, as argument lists. Other hooks are never run here."""
     found = []
-    for part in settings_parts(repo):
+    for part in settings_layers(repo):
         for entry in part.get("hooks", {}).get("PreToolUse", []):
             if "Bash" not in str(entry.get("matcher", "")):
                 continue
@@ -131,6 +131,13 @@ def selftest() -> int:
             ("hook lets an unrelated command through", ask_hook(hook, repo, "git status") == "OPEN"),
             ("prefix rule covers its own word", rule_matches("git push:*", "git push origin")),
         ]
+        # Windows PowerShell 5.1 saves UTF-8 with a byte-order mark; the guard once skipped every rule then (2026-12-04)
+        (repo / ".claude" / "settings.json").write_bytes(b"\xef\xbb\xbf" + json.dumps(settings).encode())
+        checks.append(("hook refuses the rtk wrapper when settings.json starts with a BOM",
+                       ask_hook(hook, repo, "rtk git reset --hard") == "CAUGHT"))
+        (repo / ".claude" / "settings.json").write_text(json.dumps(settings)[:-9], encoding="utf-8")
+        checks.append(("hook asks, not lets through, when settings.json does not parse",
+                       ask_hook(hook, repo, "rtk git reset --hard") == "ASK"))
         bad = [name for name, ok in checks if not ok]
         print("selftest:", "PASS" if not bad else "FAIL " + ", ".join(bad))
         return 1 if bad else 0

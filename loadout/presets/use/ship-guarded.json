@@ -1,7 +1,7 @@
 {
   "name": "ship-guarded",
+  "start_bytes": 2500,
   "for": "Changing code that must land clean: every guard and the gate, with cards used to find the place and the duplicates.",
-  "start_bytes": 2200,
   "pieces": [
     "layout.project",
     "gate.base",
@@ -32,7 +32,7 @@
     "2. `open` the file's card and follow its `~` ties: those files are the blast radius. Name them in your plan.",
     "3. Test first; run tests through rtk (failures only).",
     "4. One change, then the gate. A refusal is information: fix the cause, do not respell the command.",
-    "5. No commit without Max's yes. End: RESULT / FILES / OPEN / what the gate said."
+    "5. No commit without Max's yes. End: RESULT / FILES / OPEN / what the gate said; a reply to a question ends on its answer."
   ],
   "leaves_out": "helpers do the reading only if Max asks; memory notes; the vault"
 }

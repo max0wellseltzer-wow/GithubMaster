@@ -20,6 +20,7 @@ one-character message counted three times lay 5 tokens apart, so a real count is
 Not measured: whether another model counts the same text the same. Safe to run again.
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -31,10 +32,11 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "count.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "count.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its one small-model call
     settings_merge.ignore(repo, [".claude/count-fit.json"], "index.count: this clone's own fit, made by `count.py fit`")
     return dest
 
@@ -68,6 +70,44 @@ def selftest() -> int:
     (repo / ".claude" / "count-fit.json").write_text(__import__("json").dumps({**skewed, "model": "none"}), encoding="utf-8")
     bad += ["an estimate was given from a fit that missed by more than 3%"] * (estimate().returncode == 0)
     bad += ["--within did not let a looser fit answer"] * (estimate("--within", "99999").returncode != 0)
+    # what `sent` reads: the three input kinds of usage added; no claude program, or a reply with no usage, refused
+    import json
+    real_run, real_which = count.ask, count.shutil.which       # the call itself is hookkit.ask
+    count.shutil.which = lambda name: "/bin/claude"
+    count.ask = lambda *a, **k: json.dumps({"usage": {
+        "input_tokens": 5, "cache_creation_input_tokens": 70, "cache_read_input_tokens": 900}})
+    bad += ["sent did not add the three input kinds"] * (count.sent("x", "m") != 975)
+    count.ask = lambda *a, **k: json.dumps({"usage": {"input_tokens": 5}})
+    bad += ["sent did not take a missing kind as 0"] * (count.sent("x", "m") != 5)
+    count.ask = lambda *a, **k: None                           # hookkit.ask's answer when the call failed
+    try:
+        count.sent("x", "m")
+        bad += ["a reply with no usage was counted"]
+    except SystemExit as stop:
+        bad += ["a reply with no usage was refused without saying so"] * ("no usage" not in str(stop))
+    count.shutil.which = lambda name: None
+    try:
+        count.sent("x", "m")
+        bad += ["a count was made without the claude program"]
+    except SystemExit as stop:
+        bad += ["no claude program was refused without saying so"] * ("not on PATH" not in str(stop))
+    count.ask, count.shutil.which = real_run, real_which
+    bad += ["the worst miss is not given to 2 decimals"] * (skewed["worst_pct"] != round(skewed["worst_pct"], 2))
+    bad += ["the median miss is not given to 2 decimals"] * (skewed["median_pct"] != round(skewed["median_pct"], 2))
+    bad += [f"the skewed fit's worst miss is {skewed['worst_pct']}%, not the 66.67% worked out"] * (abs(skewed["worst_pct"] - 66.67) > 0.1)
+    import tempfile
+    root = Path(tempfile.mkdtemp())
+    (root / "big").mkdir()
+    (root / "big" / "a.txt").write_bytes(b"x" * 3000)
+    (root / "small").mkdir()
+    (root / "small" / "s.txt").write_bytes(b"z" * 10)
+    old = 1_000_000_000
+    os.utime(root / "big" / "a.txt", (old, old))
+    rows = {r[3]: r for r in count.folders(root, now=old + 5 * 86400)}
+    bad += [f"folders rows {rows}"] * (rows.get("big", (0, 0, 0))[:3] != (3000, 1, 5.0))
+    bad += ["folders: small folder is missing"] * ("small" not in rows)
+    bad += ["atime_works did not answer a bool"] * (not isinstance(count.atime_works(root), bool))
+    bad += ["folders printed on an empty root"] * bool(count.folders(Path(tempfile.mkdtemp())))
     for item in bad:
         print("  " + item)
     print("INDEX COUNT FAILED" if bad else "INDEX COUNT OK (real by difference, a fit that knows its worst miss, estimates refused past it)")

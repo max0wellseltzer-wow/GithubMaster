@@ -1,6 +1,7 @@
 """Ranks tracked text files by zlib compression ratio and line length, flagging blobs a session should not read whole.
 
     python -S -B .claude/hooks/entropy_zlib.py [repo]
+    python -S -B .claude/hooks/entropy_zlib.py [repo] --file graphify-out/graph.json   one file, tracked or not
     python entropy_zlib.py --selftest
 
 A file is flagged when its compressed size is under 15% of its size (generated, repetitive data), its average line
@@ -16,15 +17,18 @@ import zlib
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 MIN = 2000                  # bytes: smaller files cost little however they compress
 
 
-def flagged(top: Path) -> list:
+def flagged(top: Path, files: list | None = None) -> list:
+    """Tracked files, or only the files named (tracked or not: graphify-out/graph.json is git-ignored)."""
     rows = []
-    for f in kit.git(top, "ls-files").splitlines():
+    for f in files if files is not None else kit.git(top, "ls-files").splitlines():
         try:
             raw = (top / f).read_bytes()
         except OSError:
@@ -52,6 +56,32 @@ def selftest() -> int:
     bad = ["repetitive data not flagged"] * ("data.json" not in got)
     bad += ["minified line not flagged"] * ("min.js" not in got)
     bad += ["normal code flagged"] * ("code.py" in got)
+    # the limits, on text that does not compress (hex of a hash): lines of 300 characters pass, 301 do not (with the newline,
+    # an average over 300); a longest line of 5000 passes among short ones, 5001 does not; under 2000 bytes or with a NUL, never
+    import hashlib
+    noise = lambda n, k=0: "".join(hashlib.sha256(f"{k}-{i}".encode()).hexdigest() for i in range(n // 64 + 1))[:n]  # noqa: E731
+    (top / "avg300.txt").write_text("".join("x" + noise(298, k) + "\n" for k in range(20)), encoding="utf-8", newline="\n")
+    (top / "avg301.txt").write_text("".join("x" + noise(299, k) + "\n" for k in range(20)), encoding="utf-8", newline="\n")
+    for n in (5000, 5001):
+        (top / f"long{n}.txt").write_text(noise(n) + "\n" + "".join(noise(100, k) + "\n" for k in range(60)), encoding="utf-8", newline="\n")
+    (top / "rep2000.txt").write_text("a" * 1999 + "\n", encoding="utf-8", newline="\n")
+    (top / "rep1999.txt").write_text("a" * 1998 + "\n", encoding="utf-8", newline="\n")
+    (top / "bin.dat").write_bytes(b"\0" + b"a" * 6000)
+    kit.git(top, "add", ".")
+    got = {f: why for _, f, _, why in flagged(top)}
+    bad += ["an average line of 300 was flagged"] * ("avg300.txt" in got)
+    bad += ["an average line of 301 was not flagged"] * ("avg301.txt" not in got)
+    bad += ["a longest line of 5000 was flagged"] * ("long5000.txt" in got)
+    bad += ["a longest line of 5001 was not flagged"] * ("long5001.txt" not in got)
+    bad += ["a file of 1999 bytes was looked at"] * ("rep1999.txt" in got)
+    bad += ["a file of 2000 bytes was not looked at"] * ("rep2000.txt" not in got)
+    bad += ["a file with a NUL byte was flagged"] * ("bin.dat" in got)
+    (top / ".gitignore").write_text("out/\n", encoding="utf-8")
+    (top / "out").mkdir()
+    (top / "out" / "graph.json").write_text('{"id": "n", "kind": "def"}, ' * 4000, encoding="utf-8")
+    bad += ["an ignored file was looked at without --file"] * ("out/graph.json" in {f for _, f, _, _ in flagged(top)})
+    bad += ["an ignored file named by --file was not flagged"] * (
+        "out/graph.json" not in {f for _, f, _, _ in flagged(top, ["out/graph.json"])})
     return kit.report("ENTROPY ZLIB", bad)
 
 
@@ -60,7 +90,9 @@ if __name__ == "__main__":
         sys.exit(selftest())
     ask = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ask.add_argument("repo", nargs="?", default=".")
-    rows = flagged(Path(ask.parse_args().repo).resolve())
+    ask.add_argument("--file", action="append", help="measure this file (relative to repo), tracked or not; repeatable")
+    got = ask.parse_args()
+    rows = flagged(Path(got.repo).resolve(), got.file)
     print(f"[entropy] {len(rows)} file(s) likely generated, minified or data; do not read whole:")
     for _, f, size, why in rows:
         print(f"  {f}  {size // 1024} KB  ({why})")

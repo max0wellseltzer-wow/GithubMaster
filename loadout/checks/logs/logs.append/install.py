@@ -18,11 +18,12 @@ def install(repo: Path, paths: list) -> None:
     repo = Path(repo).resolve()
     settings_merge.place(HERE, repo, "append_check.py")
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")
-    settings_merge.check(repo, ["python -S -B .claude/hooks/append_check.py " + " ".join(paths)], "logs.append")
+    settings_merge.piece(HERE.parents[1] / "gate" / "gate.base" / "install.py").install(repo, ["python -S -B .claude/hooks/append_check.py " + " ".join(paths)], by="logs.append")
 
 
 if __name__ == "__main__":
+    repo = settings_merge.repo_arg(sys.argv[1:], __doc__)
     if len(sys.argv) < 3:
         sys.exit("usage: install.py <repo> PATH...  (the append-only files, from the repo root)")
-    install(Path(sys.argv[1]), sys.argv[2:])
+    install(repo, sys.argv[2:])
     print("logs.append installed")

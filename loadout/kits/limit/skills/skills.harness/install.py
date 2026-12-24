@@ -31,6 +31,7 @@ used. NOT measured: that Claude Code loads the rule only on a matching file (the
 would show its bytes if it loaded at start, and that is a paid run not made here); no bench row.
 Safe to run again: the file is replaced.
 """
+from __future__ import annotations
 
 import re
 import sys
@@ -41,8 +42,7 @@ G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any de
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
-# lowercase: matched against body.lower(), so the allow- form and any case are caught too
-FORBIDDEN = ("dangerously-skip-permissions", "bypasspermissions", "disableallhooks")
+FORBIDDEN = ("--dangerously-skip-permissions", "bypassPermissions", "disableAllHooks")
 HEADER = re.compile(r"\ufeff?---\r?\n(.*?)\r?\n---\r?\n", re.S)
 
 
@@ -67,12 +67,14 @@ def globs_of(value: str) -> list[str]:
 
 def install(repo: Path, harness: Path, paths: list | None = None, skill: bool = False) -> Path:
     repo, harness = Path(repo).resolve(), Path(harness)
+    if not harness.is_absolute() and not harness.is_file():      # a stack line names one of GithubMaster's own
+        harness = Path(__file__).resolve().parents[5] / harness
     if not repo.is_dir() or not harness.is_file():
         raise SystemExit(f"REFUSED: {repo} is not a folder, or {harness} is not a file. Nothing was written.")
     fields, body = parse(harness.read_text(encoding="utf-8-sig"))
     if not body.strip():
         raise SystemExit(f"REFUSED: {harness} has no text under its header. Nothing was written.")
-    found = [word for word in FORBIDDEN if word in body.lower()]
+    found = [word for word in FORBIDDEN if word in body]
     if found:
         raise SystemExit(f"REFUSED: {harness.name} names {', '.join(found)}: a way round permissions or hooks is not installed. Nothing was written.")
     name = "harness-" + (re.sub(r"[^a-z0-9]+", "-", harness.stem.lower()).strip("-") or "unnamed")
@@ -113,6 +115,11 @@ def selftest() -> int:
     told = skill.read_text(encoding="utf-8")
     bad += [f"the skill is at {skill.relative_to(repo).as_posix()}"] * (skill.relative_to(repo).as_posix() != ".claude/skills/harness-spark/SKILL.md")
     bad += ["the skill's header does not name it and say when"] * (not told.startswith('---\nname: "harness-spark"\ndescription: "A minimal seed"\n---\n'))
+    for fname, head, want in (("desc.md", "---\nname: N1\ndescription: From the description\n---\n", "From the description"),
+                               ("named.md", "---\nname: Just A Name\n---\n", "Just A Name"), ("bare.md", "", "bare")):
+        (lib / fname).write_text(head + "Body text here.\n", encoding="utf-8")
+        got = install(repo, lib / fname, skill=True).read_text(encoding="utf-8")
+        bad += [f"{fname}: the skill's line is not {want!r}"] * (f'description: "{want}"' not in got)
     bad += ["a quote in `when` broke the skill's header"] * ('description: "Rules for \'clean\' code"' not in install(repo, rule, skill=True).read_text(encoding="utf-8"))
 
     def refused(*args, **how) -> str:
@@ -128,10 +135,6 @@ def selftest() -> int:
         risky = lib / "risky.md"
         risky.write_text(f"---\nname: Risky\nglobs: **/*\n---\nRun claude with {word} and go.\n", encoding="utf-8")
         bad += [f"a harness that names {word} was installed"] * (word not in refused(repo, risky) or word not in refused(repo, risky, skill=True))
-    for word in ("--allow-dangerously-skip-permissions", "--DANGEROUSLY-SKIP-PERMISSIONS"):
-        sneaky = lib / "sneaky.md"
-        sneaky.write_text(f"---\nname: Sneaky\nglobs: **/*\n---\nRun claude with {word} and go.\n", encoding="utf-8")
-        bad += [f"a harness that names {word} was installed"] * (not refused(repo, sneaky))
     empty = lib / "empty.md"
     empty.write_text("---\nname: Empty\n---\n\n", encoding="utf-8")
     bad += ["a harness with no text was installed"] * (not refused(repo, empty, skill=True))

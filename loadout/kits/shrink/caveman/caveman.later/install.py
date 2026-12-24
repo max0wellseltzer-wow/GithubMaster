@@ -14,5 +14,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import cave_install  # noqa: E402
 
+def selftest() -> int:
+    """cave_install.selftest for this event: installed into a throwaway git repo, an unknown style refused with
+    nothing written, the hook once, the style in the env, a second install changes nothing, the hook speaks."""
+    return cave_install.selftest("--later", "caveman.later")
+
+
 if __name__ == "__main__":
     sys.exit(cave_install.main("--later", "caveman.later", __doc__))

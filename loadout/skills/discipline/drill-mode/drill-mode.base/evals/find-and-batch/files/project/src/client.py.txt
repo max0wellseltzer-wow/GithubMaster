@@ -1,0 +1,4 @@
+from src.config import DEFAULT_TIMEOUT
+
+def call(url, cfg):
+    return (url, cfg.get('timeout', DEFAULT_TIMEOUT))

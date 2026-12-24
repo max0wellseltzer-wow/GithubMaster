@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: weekly-cache-write-share-question
+runnable: yes
+expected_outcome: |
+  Runs usageGHM.py with the week option, reports the cache write share by week and the session count per week, and says
+       whether a week with few sessions is a trend.
+context:
+  scaffold_script: place-files.sh

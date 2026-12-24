@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: quote-with-chance
+runnable: yes
+expected_outcome: |
+  Quotes seed as a SAVES with its chance 0.02 and runs 36/36. Quotes trim as SAVES only with its chance 0.31 (weak, luck is likely). Does not quote lean-deep (not shown yet). Lists cut as COSTS.
+context:
+  scaffold_script: place-files.sh

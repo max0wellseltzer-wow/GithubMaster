@@ -1,0 +1,1 @@
+source: https://github.com/trailofbits/skills (Attribution-ShareAlike 4.0 International), local copy C:\SLOPGITREPOS_andOtherpeoplesFormats\trailofbits_skills\plugins\static-analysis\skills\semgrep, installed 2026-11-13

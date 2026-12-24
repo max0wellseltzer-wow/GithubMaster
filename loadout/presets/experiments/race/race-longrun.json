@@ -1,6 +1,6 @@
 {
   "name": "race-longrun",
-  "for": "Contest entry (2026-11-24), one question: Do longrun and ops-lean pay on long work: what to load, when to start fresh, a handbrief of 600 tokens? Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.440 (0.440-0.440) over 1 run, 1/1 right, -2% against bare. A lead only: 1 run.",
+  "for": "Contest entry (2026-11-24), one question: Do longrun and ops-lean pay on long work: what to load, when to start fresh, a handbrief of 600 tokens? Judged by the bench against bare and lean-long; not measured yet.",
   "pieces": [
     "packet.state",
     "skills.lang --skill longrun --skill ops-lean"
@@ -13,7 +13,7 @@
   "workflow": [
     "PRESET race-longrun (a contest entry: follow these steps exactly)",
     "1. At the start and when usage is near its limit: /longrun. A handoff: /ops-lean.",
-    "2. End: three lines (RESULT / FILES / OPEN)."
+    "2. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "cards, tool cut"
 }

@@ -16,6 +16,7 @@ exists. Uncommitted: git status of those folders (untracked files included). Not
 touch them; with no upstream branch that count is not known and only the uncommitted part is said.
 State: one small file per session in the system temp folder. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -51,18 +52,46 @@ def memory_folders(repo: Path) -> list[str]:
 def unsaved(repo: Path, folders: list[str]) -> tuple[list[str], int]:
     """(files written and not committed, commits touching the folders and not pushed)."""
     state = run(repo, "status", "--porcelain", "-uall", "-z", "--", *folders)
-    names = sorted({row[3:] for row in (state or "").split("\0") if len(row) > 3})
+    names, rows = set(), iter((state or "").split("\0"))
+    for row in rows:
+        if len(row) > 3:
+            names.add(row[3:])
+            if "R" in row[:2] or "C" in row[:2]:              # -z writes a rename's old path next, bare: not a file to name
+                next(rows, None)
+    names = sorted(names)
     ahead = run(repo, "log", "--format=%h", "@{u}..HEAD", "--", *folders)
     return names, len(ahead.split()) if ahead else 0
 
 
-def line(names: list[str], ahead: int) -> str:
+def elsewhere(repo: Path, memory_ahead: int = 0) -> list[str]:
+    """Other work a reclaimed container loses: unpushed commits outside memory, worktree branches with no remote, stashes."""
+    found = []
+    total = run(repo, "log", "--format=%h", "@{u}..HEAD")
+    other = (len(total.split()) if total else 0) - memory_ahead
+    if other > 0:
+        found.append(f"{other} other commit{'s' * (other != 1)} not pushed")
+    lone = []
+    for row in (run(repo, "worktree", "list", "--porcelain") or "").splitlines():
+        if row.startswith("branch refs/heads/"):
+            name = row[len("branch refs/heads/"):]
+            if run(repo, "rev-parse", "--verify", "-q", "refs/heads/" + name) and not (run(repo, "config", "--get", f"branch.{name}.remote") or "").strip():
+                lone.append(name)
+    if lone:
+        found.append(f"{len(lone)} worktree branch{'es' * (len(lone) != 1)} with no remote ({', '.join(lone[:SHOWN])})")
+    stashes = (run(repo, "stash", "list") or "").splitlines()
+    if stashes:
+        found.append(f"{len(stashes)} stash entr{'ies' if len(stashes) != 1 else 'y'} ({stashes[0].split(':')[0]}: {stashes[0].split(': ', 2)[-1][:40]})")
+    return found
+
+
+def line(names: list[str], ahead: int, extra: list[str] | None = None) -> str:
     parts = []
     if names:
         shown = ", ".join(names[:SHOWN]) + (f" and {len(names) - SHOWN} more" if len(names) > SHOWN else "")
         parts.append(f"{len(names)} memory file{'s' * (len(names) != 1)} not committed ({shown})")
     if ahead:
         parts.append(f"{ahead} commit{'s' * (ahead != 1)} touching memory not pushed")
+    parts += extra or []
     return "[memory.cloud: " + " and ".join(parts) + ". A cloud session keeps only what is pushed.]" if parts else ""
 
 
@@ -74,7 +103,8 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     folders = memory_folders(Path(top)) if top else []
     if not folders:
         return None
-    text = line(*unsaved(Path(top), folders))
+    names, ahead = unsaved(Path(top), folders)
+    text = line(names, ahead, elsewhere(Path(top), ahead))
     state = home / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
     digest = hashlib.sha1(text.encode()).hexdigest()
     try:
@@ -93,23 +123,37 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
 def selftest() -> int:
     import shutil
     bad, root = [], Path(tempfile.mkdtemp())
-    os.environ.pop("CLAUDE_PROJECT_DIR", None)   # reply() reads it first: a caller's repo must not stand in for the test repo
     home, origin, work = root / "state", root / "origin.git", root / "work"
 
     def git(*a, where=work):
-        return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout
+        # 2026-12-04: the fixture shuts out the machine's signing, hooks, line endings and preferences
+        return subprocess.run(["git", "-C", str(where), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                               "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false",
+                               "-c", "core.editor=true", "-c", "commit.verbose=false", "-c", "commit.template=", "-c", "push.default=simple",
+                               "-c", "pull.rebase=false", "-c", "pull.ff=true", "-c", "merge.ff=true", "-c", "status.short=false",
+                               "-c", "status.branch=false", "-c", "log.showSignature=false", "-c", "diff.noprefix=false",
+                               "-c", "color.ui=false", *a], capture_output=True, text=True, check=True).stdout
 
     def said(session="s1", cwd=None):
         got = reply({"hook_event_name": "Stop", "session_id": session, "cwd": str(cwd or work)}, home)
         return got["systemMessage"] if got else ""
-    subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
-    subprocess.run(["git", "clone", "-q", str(origin), str(work)], check=True, capture_output=True)
+    subprocess.run(["git", "init", "-q", "--bare", "--template=", str(origin)], check=True)
+    subprocess.run(["git", "clone", "-q", "--template=", str(origin), str(work)], check=True, capture_output=True)
     (work / "memory").mkdir()
     (work / "memory" / "a.md").write_text("a\n", encoding="utf-8")
     (work / "src.py").write_text("x = 1\n", encoding="utf-8")
     git("add", "."), git("commit", "-qm", "one"), git("push", "-q", "-u", "origin", "HEAD")
     head = git("rev-parse", "HEAD")
-    bad += ["it spoke with everything committed and pushed"] * bool(said())
+    bad += ["it spoke with everything committed and pushed"] * (reply({"hook_event_name": "Stop", "session_id": "s1", "cwd": str(work)}, home) is not None)
+    bad += ["a git command that failed was read as an answer"] * (run(work, "rev-parse", "HEAD", "no-such-ref") is not None)
+    path = os.environ.get("PATH", "")
+    os.environ["PATH"] = str(root / "no-bin")                 # git missing
+    try:
+        blind = reply({"hook_event_name": "Stop", "session_id": "s1b", "cwd": str(work)}, home)
+    except Exception as why:                                  # noqa: BLE001  a crash is the fault looked for
+        blind = why
+    os.environ["PATH"] = path
+    bad += [f"with git missing it did not stay silent: {blind!r}"] * (blind is not None)
     (work / "src.py").write_text("x = 2\n", encoding="utf-8")
     bad += ["it spoke of a file outside the memory folders"] * bool(said("s2"))
     (work / "memory" / "b.md").write_text("b\n", encoding="utf-8")
@@ -126,6 +170,12 @@ def selftest() -> int:
         (work / "memory" / f"n{n}.md").write_text("n\n", encoding="utf-8")
     many = said("s5")
     bad += [f"more than {SHOWN} names were listed, or the rest not counted: {many!r}"] * ("and 4 more" not in many or many.count(".md") != SHOWN)
+    exact = line([f"memory/{n}.md" for n in range(SHOWN)], 0)
+    bad += [f"exactly {SHOWN} names said 'more': {exact!r}"] * ("more" in exact)
+    bad += ["commits not pushed: one is singular, two plural"] * (
+        "1 commit touching" not in line([], 1) or "2 commits touching" not in line([], 2))
+    full = line([f"memory/{c}.md" for c in "abc"[:SHOWN]], 0)
+    bad += [f"exactly {SHOWN} names were not all shown, with no 'more': {full!r}"] * (" more" in full or full.count(".md") != SHOWN)
     git("add", "memory"), git("commit", "-qm", "notes")
     ahead = said("s6")
     bad += [f"a commit not pushed was not said: {ahead!r}"] * ("1 commit touching memory not pushed" not in ahead or "not committed" in ahead)
@@ -133,8 +183,24 @@ def selftest() -> int:
     bad += ["it spoke after everything was pushed"] * bool(said("s7"))
     (work / "src.py").write_text("x = 3\n", encoding="utf-8")
     git("commit", "-qam", "code only")
-    bad += ["a commit that touches no memory was counted as not pushed"] * bool(said("s8"))
+    code = said("s8")
+    bad += [f"a commit that touches no memory was not named as not pushed: {code!r}"] * ("1 other commit not pushed" not in code or "touching memory" in code)
+    git("push", "-q")
+    git("branch", "side"), git("worktree", "add", "-q", str(root / "wt"), "side")
+    side = said("s8b")
+    bad += [f"a worktree branch with no remote was not named: {side!r}"] * ("worktree branch with no remote (side)" not in side)
+    git("worktree", "remove", "--force", str(root / "wt")), git("branch", "-D", "side")
+    (work / "src.py").write_text("x = 4\n", encoding="utf-8")
+    git("stash", "push", "-q", "-m", "keepme")
+    stash = said("s8c")
+    bad += [f"a stash entry was not named: {stash!r}"] * ("1 stash entry (stash@{0}" not in stash or "keepme" not in stash)
+    git("stash", "drop", "-q")
+    bad += ["it spoke after the stash was dropped"] * bool(said("s8d"))
     bad += ["it moved HEAD or the index"] * (git("rev-parse", "HEAD") == head or git("status", "--porcelain", "memory") != "")
+    git("mv", "memory/b.md", "memory/b2.md")
+    moved = unsaved(work, ["memory"])[0]
+    bad += [f"a staged rename was not named once, by its new name: {moved}"] * (moved != ["memory/b2.md"])
+    git("mv", "memory/b2.md", "memory/b.md")
     (work / "config").mkdir()
     (work / "config" / "memory-types.txt").write_text("# types\ndecisions = docs/50-decisions\n", encoding="utf-8")
     (work / "docs" / "50-decisions").mkdir(parents=True)
@@ -143,6 +209,13 @@ def selftest() -> int:
     listed = said("s9")
     bad += [f"the folders of config/memory-types.txt were not used: {listed!r}"] * ("docs/50-decisions/d.md" not in listed or "late.md" in listed)
     plain = Path(tempfile.mkdtemp())
+    lone = root / "lone"                                      # no upstream branch: only the uncommitted part is said
+    subprocess.run(["git", "init", "-q", str(lone)], check=True)
+    (lone / "memory").mkdir()
+    (lone / "memory" / "x.md").write_text("x\n", encoding="utf-8")
+    alone = said("s12", cwd=lone)
+    bad += [f"with no upstream the note was not named, or a push count was guessed: {alone!r}"] * (
+        "1 memory file not committed (memory/x.md)" not in alone or "commit" in alone.replace("not committed", ""))
     bad += ["it spoke outside a git repo"] * bool(said("s10", cwd=plain))
     (work / "config" / "memory-types.txt").unlink()
     shutil.rmtree(work / "memory")
@@ -168,7 +241,8 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--say"]:
         top = Path(sys.argv[2]).resolve()
         folders = sys.argv[3:] or memory_folders(top)
-        print(line(*unsaved(top, folders)) or "nothing to say: memory is committed and pushed")
+        _n, _a = unsaved(top, folders)
+        print(line(_n, _a, elsewhere(top, _a)) or "nothing to say: memory is committed and pushed")
         sys.exit(0)
     try:
         answer = reply(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))

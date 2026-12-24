@@ -2,5 +2,9 @@
 archived/
 archive/
 90-archive/
-# installed copies of hooks (plan item 23): the graph keeps the pieces under loadout/, not each copy
-.claude/hooks/
+# primordial soup's bred children (2026-12-14): text, not code or notes a session should find
+nursery/
+# 2026-12-18: test fixtures and model-written answers, read by their tools by path. They were 34% of the graph
+# (13.5k of 39.9k nodes) and filled graph searches with quotes of the files they judged
+loadout/skills/**/evals/
+workshop/lab/fleet-out/

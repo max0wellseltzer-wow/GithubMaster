@@ -1,0 +1,2 @@
+def add(line):
+    return line

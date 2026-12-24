@@ -1,0 +1,54 @@
+"""Planted-bug check: each plant swaps one exact text in src/ for a buggy text; the tests must go red.
+
+PLANTS is a list of (name, exact old text, buggy text). The old text must occur in a src/ file.
+Run with: python3 -I -B tests/plants.py   (exit 1 when a plant is missed or not planted)
+"""
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PLANTS = [
+    ('discount-sign', 'total - total * RATE', 'total + total * RATE'),
+]
+
+
+def run_plant(old, new):
+    found = None
+    for path in sorted((ROOT / "src").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        if old in text:
+            found = (path, text)
+            break
+    if found is None:
+        return "NOT PLANTED"
+    path, text = found
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        work = tmp / "w"
+        shutil.copytree(ROOT, work, ignore=shutil.ignore_patterns(".git", "__pycache__", ".claude"))
+        (work / path.relative_to(ROOT)).write_text(text.replace(old, new, 1), encoding="utf-8")
+        result = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"],
+                                cwd=work, capture_output=True, text=True)
+        return "caught" if result.returncode != 0 else "MISSED"
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def main():
+    caught = 0
+    for name, old, new in PLANTS:
+        verdict = run_plant(old, new)
+        if verdict == "caught":
+            caught += 1
+        print(f"{verdict if verdict != 'caught' else 'caught'} {name}")
+    total = len(PLANTS)
+    ok = caught == total
+    print(f"PLANTS PASS ({caught} of {total} caught)" if ok else f"PLANTS FAIL ({caught} of {total} caught)")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,6 +1,7 @@
 """Every command the subject's .md files tell a reader to run, checked by docs.commands. `docs: <glob>` (default `**/*.md`)
 
 The glob is git's (`**` any folders); there are no braces, so want `in [1-9]` when 0 files would be a mistake.
+More globs are separated by spaces, and one that starts with `!` takes files out (`docs: a/**/*.md !a/out/**`).
 
     repo:https://github.com/o/r | docs: | has ^0 problems | every `python x.py` its docs name exists
 
@@ -21,11 +22,14 @@ def run(subject: Path, text: str) -> dict:
     loaded = importlib.util.spec_from_file_location("docs_commands_for_lab", CHECK)
     check = importlib.util.module_from_spec(loaded)
     loaded.loader.exec_module(check)
-    pattern = text.strip() or "**/*.md"
-    listed = subprocess.run(["git", "ls-files", "-z", "--", f":(glob){pattern}"], cwd=subject,
-                            capture_output=True, text=True)
-    names = listed.stdout.split("\0") if listed.returncode == 0 else \
-        [p.relative_to(subject).as_posix() for p in subject.glob(pattern) if ".git" not in p.parts]
+    globs = text.split() or ["**/*.md"]
+    keep = [g for g in globs if not g.startswith("!")] or ["**/*.md"]
+    drop = [g[1:] for g in globs if g.startswith("!")]
+    specs = [f":(glob){g}" for g in keep] + [f":(exclude,glob){g}" for g in drop]
+    listed = subprocess.run(["git", "ls-files", "-z", "--", *specs], cwd=subject, capture_output=True, text=True)
+    names = listed.stdout.split("\0") if listed.returncode == 0 else sorted(
+        {p.relative_to(subject).as_posix() for g in keep for p in subject.glob(g) if ".git" not in p.parts}
+        - {p.relative_to(subject).as_posix() for g in drop for p in subject.glob(g)})
     files = sorted(subject / n for n in names if n and (subject / n).is_file())
     found = [f"{md.relative_to(subject).as_posix()} {p}" for md in files for p in check.problems(md, subject)]
     out = "\n".join([f"{len(found)} problems in {len(files)} .md files", *found])

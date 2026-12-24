@@ -2,12 +2,22 @@
 // and its docstring the documentation. parity.py (cases_find.py) runs both on the same events. Written by hand.
 // read_outline stays Python: it outlines Python files with Python's own parser (ast).
 
+#include <cstdlib>
+#ifndef _WIN32
+#include <pwd.h>
+#include <unistd.h>
+#endif
 #include "hookkit.hpp"
 
 #include <chrono>
 #include <cmath>
 #include <cstring>
 #include <set>
+#include <tuple>
+#include <algorithm>
+#include <array>
+#include <unordered_map>
+#include <map>
 #include <sys/stat.h>
 
 using kit::Json;
@@ -39,9 +49,9 @@ unsigned fd_next(const std::string& s, size_t& i, bool lone = false) {
     return cp;
 }
 
-std::u32string fd_u32(const std::string& s) {
+std::u32string fd_u32(const std::string& s, bool lone = true) {   // a str: a lone surrogate (from JSON) kept
     std::u32string out;
-    for (size_t i = 0; i < s.size();) out += char32_t(fd_next(s, i));
+    for (size_t i = 0; i < s.size();) out += char32_t(fd_next(s, i, lone));
     return out;
 }
 
@@ -51,7 +61,7 @@ std::string fd_u8(const std::u32string& s) {
     return out;
 }
 
-std::string fd_clean(const std::string& s) { return fd_u8(fd_u32(s)); }        // bytes.decode("utf-8", "replace")
+std::string fd_clean(const std::string& s) { return fd_u8(fd_u32(s, false)); } // bytes.decode("utf-8", "replace")
 
 bool fd_space(char32_t c) {                                                       // str.isspace()
     return (c >= 9 && c <= 13) || (c >= 0x1C && c <= 0x20) || c == 0x85 || c == 0xA0 || c == 0x1680 ||
@@ -221,50 +231,7 @@ std::string fd_dumps(const Json& j, bool sorted = false) {                      
     return out;
 }
 
-std::string fd_repr_str(const std::string& s) {                                   // repr(str), near enough
-    bool sq = s.find('\'') != std::string::npos, dq = s.find('"') != std::string::npos;
-    char q = sq && !dq ? '"' : '\'';
-    std::string out(1, q);
-    for (size_t i = 0; i < s.size();) {
-        size_t from = i;
-        unsigned c = fd_next(s, i, true);
-        char b[8];
-        if (c == unsigned(q) || c == '\\') { out += '\\'; out += char(c); }
-        else if (c == '\n') out += "\\n";
-        else if (c == '\r') out += "\\r";
-        else if (c == '\t') out += "\\t";
-        else if (c < 0x20 || (c >= 0x7F && c <= 0xA0)) { std::snprintf(b, sizeof b, "\\x%02x", c); out += b; }
-        else out += s.substr(from, i - from);
-    }
-    return out + q;
-}
-
-std::string fd_str(const Json& j);
-
-std::string fd_repr(const Json& j) {
-    if (j.kind == Json::Str) return fd_repr_str(j.str);
-    if (j.kind == Json::Arr) {
-        std::string out = "[";
-        for (size_t i = 0; i < j.arr.size(); ++i) out += (i ? ", " : "") + fd_repr(j.arr[i]);
-        return out + "]";
-    }
-    if (j.kind == Json::Obj) {
-        std::string out = "{";
-        for (size_t i = 0; i < j.obj.size(); ++i) out += (i ? ", " : "") + fd_repr_str(j.obj[i].first) + ": " + fd_repr(j.obj[i].second);
-        return out + "}";
-    }
-    return fd_str(j);
-}
-
-std::string fd_str(const Json& j) {                                               // str(value), as an f-string writes it
-    switch (j.kind) {
-        case Json::Null: return "None";
-        case Json::Bool: return j.b ? "True" : "False";
-        case Json::Num: return fd_number(j.str);
-        case Json::Str: return j.str;
-        default: return fd_repr(j);
-    }
-}
+std::string fd_str(const Json& j) { return py::str_of(j); }                     // str(value), as an f-string writes it
 
 std::string fd_or(const Json& j, const std::string& fallback = "") {               // str(value or fallback)
     return j.truthy() ? fd_str(j) : fallback;
@@ -478,6 +445,167 @@ GHM_HOOK(recent_files) {
 }
 
 // ---- find/reads/reads.once ---------------------------------------------------------------------------------
+namespace {
+#ifndef _WIN32
+std::string ro_fsdecode(const std::string& b) {              // os.fsdecode on POSIX: a byte that is not UTF-8 is
+    std::string out;                                            // the lone surrogate U+DC00 + byte, as parse keeps one
+    auto tail = [&](size_t i) { return i < b.size() && (static_cast<unsigned char>(b[i]) & 0xC0) == 0x80; };
+    for (size_t i = 0; i < b.size();) {
+        unsigned char c = static_cast<unsigned char>(b[i]), d = i + 1 < b.size() ? static_cast<unsigned char>(b[i + 1]) : 0;
+        size_t len = 0;
+        if (c < 0x80) len = 1;
+        else if (c >= 0xC2 && c <= 0xDF && tail(i + 1)) len = 2;
+        else if (c >= 0xE0 && c <= 0xEF && tail(i + 1) && tail(i + 2) && !(c == 0xE0 && d < 0xA0) && !(c == 0xED && d > 0x9F)) len = 3;
+        else if (c >= 0xF0 && c <= 0xF4 && tail(i + 1) && tail(i + 2) && tail(i + 3) && !(c == 0xF0 && d < 0x90) &&
+                 !(c == 0xF4 && d > 0x8F)) len = 4;
+        if (len) { out.append(b, i, len); i += len; continue; }
+        out += char(0xED);
+        out += char(0xB0 | (c >> 6));
+        out += char(0x80 | (c & 0x3F));
+        ++i;
+    }
+    return out;
+}
+#endif
+
+std::string ro_realpath(const std::string& given) {                               // os.path.realpath
+#ifdef _WIN32
+    fs::path p = fs::u8path(given);
+    return (given.find('\0') != std::string::npos ? fs::absolute(p).lexically_normal() : kit::resolve(p)).u8string();
+#else
+    if (kit::unencodable(given)) throw 0;                      // os.lstat's ValueError: the hook fails, nothing kept
+    return ro_fsdecode(kit::resolve(given).string());          // "" and "." are the working folder, "a.txt/" is a.txt
+#endif
+}
+
+std::vector<std::u32string> ro_lines(const std::u32string& u) {                  // str.splitlines(keepends=True)
+    std::vector<std::u32string> out;
+    std::u32string line;
+    for (size_t i = 0; i < u.size(); ++i) {
+        line += u[i];
+        if (!fd_break(u[i])) continue;
+        if (u[i] == '\r' && i + 1 < u.size() && u[i + 1] == '\n') line += u[++i];
+        out.push_back(line);
+        line.clear();
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+}
+
+std::string ro_range(size_t start, size_t stop) {                                // difflib._format_range_unified
+    size_t begin = start + 1, length = stop - start;
+    if (length == 1) return std::to_string(begin);
+    if (!length) --begin;
+    return std::to_string(begin) + "," + std::to_string(length);
+}
+
+// difflib.unified_diff(old, new, "last read", "now", n=3) and the hook's own gate on it ("" when the diff is empty or
+// moves more than 3 lines, counted as the hook counts them): SequenceMatcher ported step for step (no isjunk,
+// autojunk on), so native and Python give the same bytes, not merely an equally valid diff. A shortcut (prefix and
+// suffix trimmed) disagreed with difflib on repetitive files in the 2026-12-18 fuzz; this port is the only safe one.
+struct RoMatch { size_t i, j, k; };
+
+RoMatch ro_longest(const std::vector<int>& a, const std::vector<int>& b,
+                   const std::unordered_map<int, std::vector<size_t>>& b2j, size_t alo, size_t ahi, size_t blo, size_t bhi) {
+    size_t besti = alo, bestj = blo, bestsize = 0;
+    std::unordered_map<size_t, size_t> j2len, next;
+    static const std::vector<size_t> nothing;
+    for (size_t i = alo; i < ahi; ++i) {
+        next.clear();
+        auto found = b2j.find(a[i]);
+        for (size_t j : found == b2j.end() ? nothing : found->second) {
+            if (j < blo) continue;
+            if (j >= bhi) break;
+            auto was = j ? j2len.find(j - 1) : j2len.end();
+            size_t k = next[j] = (was == j2len.end() ? 0 : was->second) + 1;
+            if (k > bestsize) { besti = i - k + 1; bestj = j - k + 1; bestsize = k; }
+        }
+        std::swap(j2len, next);
+    }
+    while (besti > alo && bestj > blo && a[besti - 1] == b[bestj - 1]) { --besti; --bestj; ++bestsize; }
+    while (besti + bestsize < ahi && bestj + bestsize < bhi && a[besti + bestsize] == b[bestj + bestsize]) ++bestsize;
+    return {besti, bestj, bestsize};
+}
+
+struct RoCode { char tag; size_t i1, i2, j1, j2; };          // e(qual), r(eplace), d(elete), i(nsert)
+
+std::string ro_small_diff(const std::u32string& was, const std::u32string& now) {
+    std::vector<std::u32string> la = ro_lines(was), lb = ro_lines(now);
+    std::map<std::u32string, int> ids;
+    std::vector<int> a, b;
+    for (auto& x : la) a.push_back(ids.emplace(x, static_cast<int>(ids.size())).first->second);
+    for (auto& x : lb) b.push_back(ids.emplace(x, static_cast<int>(ids.size())).first->second);
+    std::unordered_map<int, std::vector<size_t>> b2j;
+    for (size_t j = 0; j < b.size(); ++j) b2j[b[j]].push_back(j);
+    if (b.size() >= 200) {                                    // autojunk: popular lines are not matched on
+        size_t ntest = b.size() / 100 + 1;
+        for (auto it = b2j.begin(); it != b2j.end();) it = it->second.size() > ntest ? b2j.erase(it) : std::next(it);
+    }
+    std::vector<RoMatch> blocks;
+    std::vector<std::array<size_t, 4>> queue{{0, a.size(), 0, b.size()}};
+    while (!queue.empty()) {
+        auto [alo, ahi, blo, bhi] = queue.back();
+        queue.pop_back();
+        RoMatch m = ro_longest(a, b, b2j, alo, ahi, blo, bhi);
+        if (!m.k) continue;
+        blocks.push_back(m);
+        if (alo < m.i && blo < m.j) queue.push_back({alo, m.i, blo, m.j});
+        if (m.i + m.k < ahi && m.j + m.k < bhi) queue.push_back({m.i + m.k, ahi, m.j + m.k, bhi});
+    }
+    std::sort(blocks.begin(), blocks.end(), [](auto& x, auto& y) { return std::tie(x.i, x.j, x.k) < std::tie(y.i, y.j, y.k); });
+    std::vector<RoMatch> joined;
+    size_t i1 = 0, j1 = 0, k1 = 0;
+    for (auto& m : blocks) {
+        if (i1 + k1 == m.i && j1 + k1 == m.j) { k1 += m.k; continue; }
+        if (k1) joined.push_back({i1, j1, k1});
+        i1 = m.i; j1 = m.j; k1 = m.k;
+    }
+    if (k1) joined.push_back({i1, j1, k1});
+    joined.push_back({a.size(), b.size(), 0});
+    std::vector<RoCode> codes;
+    size_t i = 0, j = 0;
+    for (auto& m : joined) {
+        char tag = i < m.i && j < m.j ? 'r' : i < m.i ? 'd' : j < m.j ? 'i' : 0;
+        if (tag) codes.push_back({tag, i, m.i, j, m.j});
+        i = m.i + m.k; j = m.j + m.k;
+        if (m.k) codes.push_back({'e', m.i, i, m.j, j});
+    }
+    const size_t n = 3;                                       // get_grouped_opcodes(3)
+    if (codes.empty()) codes.push_back({'e', 0, 1, 0, 1});
+    if (codes.front().tag == 'e') { auto& c = codes.front(); c.i1 = std::max(c.i1, c.i2 < n ? 0 : c.i2 - n); c.j1 = std::max(c.j1, c.j2 < n ? 0 : c.j2 - n); }
+    if (codes.back().tag == 'e') { auto& c = codes.back(); c.i2 = std::min(c.i2, c.i1 + n); c.j2 = std::min(c.j2, c.j1 + n); }
+    std::vector<std::vector<RoCode>> groups;
+    std::vector<RoCode> group;
+    for (RoCode c : codes) {
+        if (c.tag == 'e' && c.i2 - c.i1 > n + n) {
+            group.push_back({'e', c.i1, std::min(c.i2, c.i1 + n), c.j1, std::min(c.j2, c.j1 + n)});
+            groups.push_back(group);
+            group.clear();
+            c.i1 = std::max(c.i1, c.i2 - n); c.j1 = std::max(c.j1, c.j2 - n);
+        }
+        group.push_back(c);
+    }
+    if (!group.empty() && !(group.size() == 1 && group[0].tag == 'e')) groups.push_back(group);
+    if (groups.empty()) return "";
+    std::u32string out = U"--- last read\n+++ now\n";
+    size_t moved = 0;
+    auto put = [&](char32_t sign, const std::u32string& line) {
+        std::u32string row = sign + line;
+        if (sign != U' ' && row.compare(0, 3, U"+++") != 0 && row.compare(0, 3, U"---") != 0) ++moved;
+        out += row;
+    };
+    for (auto& g : groups) {
+        out += fd_u32("@@ -" + ro_range(g.front().i1, g.back().i2) + " +" + ro_range(g.front().j1, g.back().j2) + " @@\n");
+        for (auto& c : g) {
+            if (c.tag == 'e') { for (size_t x = c.i1; x < c.i2; ++x) put(U' ', la[x]); continue; }
+            if (c.tag == 'r' || c.tag == 'd') for (size_t x = c.i1; x < c.i2; ++x) put(U'-', la[x]);
+            if (c.tag == 'r' || c.tag == 'i') for (size_t x = c.j1; x < c.j2; ++x) put(U'+', lb[x]);
+        }
+    }
+    return moved <= 3 ? fd_u8(out) : "";
+}
+}  // namespace
+
 GHM_HOOK(read_once) {
     const Json& event = ev["hook_event_name"];
     fs::path ledger = kit::temp_dir() / "ghm-read-once" / fd_session(ev);
@@ -497,11 +625,11 @@ GHM_HOOK(read_once) {
     const std::string& text = file["content"].str;
     Json key_list = Json::array();
     key_list.arr.push_back(fd_or(ev["agent_id"]));
-    key_list.arr.push_back(fd_normcase(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"])));
+    key_list.arr.push_back(fd_normcase(ro_realpath(fd_str(file["filePath"].truthy() ? file["filePath"] : ask["file_path"]))));
     key_list.arr.push_back(ask["offset"]);
     key_list.arr.push_back(ask["limit"]);
     std::string key = fd_dumps(key_list);
-    std::string digest = kit::sha256(text).substr(0, 20);
+    std::string digest = kit::sha256(kit::encoded(text)).substr(0, 20);     // text.encode("utf-8", "replace")
     Json seen = Json::object();
     if (fd_read_json(ledger, seen) && !seen.is_obj()) throw 0;
     if (!seen.is_obj()) seen = Json::object();
@@ -510,11 +638,25 @@ GHM_HOOK(read_once) {
     Json entry = Json::object();
     entry.set("sha", digest);
     entry.set("n", fd_plus_one(before.has("n") ? before["n"] : Json(0)));
+    std::u32string wide = fd_u32(text);
+    if (wide.size() < 40000) entry.set("text", text);
     seen.set(key, entry);
     kit::write_file(ledger, fd_dumps(seen));
     if (!before.truthy()) return Json();
     if (!before.has("sha")) throw 0;
-    if (!fd_is(before["sha"], digest.c_str()) || text.size() < 400) return Json();
+    if (!fd_is(before["sha"], digest.c_str()) && before.has("text") && before["text"].is_str() &&
+        kit::encoded(text).size() >= 400) {
+        std::string diff = ro_small_diff(fd_u32(before["text"].str), wide);
+        if (!diff.empty()) {
+            Json changed_file = file;
+            changed_file.set("content", "[read.once: changed since you last read it; only the change follows. If you need "
+                                        "the whole file, Read it again with offset 1.]\n" + diff);
+            Json changed = out;
+            changed.set("file", changed_file);
+            return fd_said("PostToolUse", changed);
+        }
+    }
+    if (!fd_is(before["sha"], digest.c_str()) || kit::encoded(text).size() < 400) return Json();
     std::string note = "[read.once: unchanged since you last read it in this context (" +
                        (file.has("numLines") ? fd_str(file["numLines"]) : std::string("?")) +
                        " lines, the same bytes); use that copy. If it is not in your context, Read it again with offset 1.]";
@@ -808,7 +950,15 @@ GHM_HOOK(again) {          // prints plain text, not JSON, as again.py does
     if (!fd_is(ev["hook_event_name"], "UserPromptSubmit") || transcript.name().empty() ||
         !fs::is_directory(transcript.parent(), e))
         return Json();
-    fs::path home = kit::temp_dir() / "ghm-again";
+    // as again.py: ~/.claude/ghm-again when ~/.claude is a folder (private to the owner), else the temp folder
+#ifdef _WIN32
+    const char* user_home = std::getenv("USERPROFILE");
+#else
+    const char* user_home = std::getenv("HOME");     // unset: the account's home, as Python's Path.home() reads it
+    if (!user_home) { const struct passwd* pw = getpwuid(getuid()); user_home = pw ? pw->pw_dir : nullptr; }
+#endif
+    fs::path claude_dir = user_home && *user_home ? fs::path(user_home) / ".claude" : fs::path();
+    fs::path home = (!claude_dir.empty() && fs::is_directory(claude_dir, e) ? claude_dir : kit::temp_dir()) / "ghm-again";
     fs::path flag = home / "asked" / fd_session(ev);
     if (fs::exists(flag, e)) return Json();
     kit::write_file(flag, "");
@@ -861,13 +1011,16 @@ std::pair<std::string, std::string> atlas_signature(const std::string& error) {
         if (std::regex_search(line, atlas_names()) && line.rfind("File \"", 0) != 0 && line.rfind("at ", 0) != 0)
             named.push_back(line);
     std::string line = kit::cut_chars(!named.empty() ? named.back() : !lines.empty() ? lines.back() : "", 300);
+    py::Cps cps = py::decode(line);                  // no letter in any script ([^\W\d_]): output, not an error
+    if (std::none_of(cps.begin(), cps.end(), [](int32_t c) { return py::word(c) && !py::digit(c) && c != '_'; }))
+        return {"", ""};
     static const std::regex quoted(R"((['"`]).*?\1)");
     static const std::regex pathlike(R"(([A-Za-z]:)?[\w.~-]*[/\\][\w./\\~-]+)");
     static const std::regex number(R"(0x[0-9a-fA-F]+|\b[0-9a-f]{7,}\b|\d+(\.\d+)*)");
-    std::string blur = std::regex_replace(line, quoted, "Q");
-    blur = std::regex_replace(blur, pathlike, "P");
-    blur = std::regex_replace(blur, number, "N");
-    return {line, fd_lower(fd_strip(atlas_collapse(blur)))};
+    std::string blur = py::sub(quoted, line, "Q");          // \w \d \b as Python's re reads them
+    blur = py::sub(pathlike, blur, "P");
+    blur = py::sub(number, blur, "N");
+    return {line, py::lower(fd_strip(atlas_collapse(blur)))};
 }
 
 std::string atlas_program(const std::string& command) {
@@ -971,6 +1124,7 @@ GHM_HOOK(error_atlas) {
     if (!ask.is_obj()) throw 0;
     std::string command = fd_or(ask["command"]);
     std::string root = kit::getenv_or("CLAUDE_PROJECT_DIR", "");
+    if (root.empty() && ev["cwd"].truthy() && !ev["cwd"].is_str()) throw 0;     // Path(5): TypeError
     if (root.empty()) root = ev["cwd"].truthy() ? fd_str(ev["cwd"]) : ".";
     fs::path path = fs::path(root) / ".claude" / "error-atlas.jsonl";
     if (fd_is(event, "PostToolUseFailure") && !ev["is_interrupt"].truthy()) {

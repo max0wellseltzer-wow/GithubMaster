@@ -10,7 +10,7 @@ drives a choice, so each stale note becomes one owner question, parked in the qu
 
 ## Steps
 
-1. Run stale-sweep-report first. Use its list.
+1. Run provenance-note-check in its sweep view first. Use its list.
 2. Show the owner the list of notes you would park, with one line each. Ask: "Park a re-check question for these <n> notes?"
    Wait for a yes. He may cut the list.
 3. For each note he kept, plan the question with the queue script:

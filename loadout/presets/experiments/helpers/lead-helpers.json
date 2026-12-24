@@ -1,7 +1,6 @@
 {
   "name": "lead-helpers",
   "for": "A lead in herdr that hands subtrees to cheap helpers and reads one card back from each. For work that spans several folders.",
-  "start_bytes": 3800,
   "pieces": [
     "deny.base",
     "rtk.base",
@@ -28,7 +27,7 @@
     "3. `hc wait --children all` (no polling, no `hc read`).",
     "4. Per helper: `fractal_helper.py fold scratch/reports/<n>.md`. Open a whole report only if its OPEN line is not `none`.",
     "5. Decide and edit yourself, reading only the FILES lines the folds named.",
-    "6. End: RESULT / FILES / OPEN, plus one line per helper."
+    "6. End: RESULT / FILES / OPEN, plus one line per helper; a reply to a question ends on its answer."
   ],
   "leaves_out": "the commit gate, the vault; helpers cannot start helpers",
   "measured": "2026-11-28, wide-exam.toml (label 9447a9c52134), sonnet, cloud, 3 runs a side, all RIGHT: $0.481 mean (0.457-0.515) vs bare $0.486 (0.443-0.545) = -1%, no receipt; lean-long $0.345 = -29% on the same runs. Its lead started no helper in 6 of 6 runs (round 0 included): a sonnet lead reads the steps and does the work alone. Moved from use/ to experiments/ on Max's yes (wayfinder ticket 24)."

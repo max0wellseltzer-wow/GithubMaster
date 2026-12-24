@@ -200,6 +200,48 @@ def cases(repo: Path) -> list:
         "context_tokens": 1010, "next_turn_usd_at_read_price": 0.00014, "next_turn_usd_cold": 0.00404,
         "write_lifetime": "1h (no write seen)", "turn": 0})
 
+    # A request that wrote as much for 5 minutes as for 1 hour is priced at 1h, the dearer (as --check does).
+    code, line, state = run(billed(sonnet, 10, 1000, 21000, 1500, 1500))
+    bad += [f"a tie of 5m and 1h writes was not 1h: {state}"] * ((state or {}).get("write_lifetime") != "1h")
+    # A prompt sent as a list of text blocks (a pasted image does this) is a turn; a tool result is not.
+    listed = json.dumps({"type": "user", "message": {"content": [{"type": "text", "text": "look"}, {"type": "image"}]}})
+    code, line, state = run(listed + "\n" + said(400000))
+    bad += [f"a prompt sent as blocks was not counted as a turn: {state}"] * ((state or {}).get("turn") != 1)
+    # Faults are written, not crashed on: no transcript_path, and no prices.json to read.
+    bad += ["no transcript_path gave no fault"] * ("fault" not in budget_meter.measure(None, budget_meter.table()))
+    (repo / ".claude" / "hooks" / "prices.json").unlink()
+    code, line, state = run(said(400000))
+    bad += [f"a missing prices.json was not a fault in the file: {state}"] * (
+        code != 0 or not state or "prices.json cannot be read" not in state.get("fault", ""))
+    install(repo)
+    # The threshold: 1 is the least the installer takes, so 1 is a threshold, not the default.
+    bad += [f"a threshold of 1 was read as {budget_meter.limit('1')}"] * (budget_meter.limit("1") != 1)
+
+    # --check by hand, sonnet 5.5. A 5-minute request held 10 + 21000 + 3000 = 24010 and answered 1000: warm
+    # 24010 x 0.10 + 1000 x 2.5 = 4901. The next one bills 10 x 2 + 24010 x 0.10 + 1000 x 2.5 = 4921: ratio 4901/4921, no break
+    # (priced at 1h the warm price would be 6401, a break). A usage with no input_tokens is 0 of them, and a
+    # usage with no cache_creation wrote for 1 hour.
+    floor = budget_meter.check
+    planted.write_text("\n".join([billed(sonnet, 10, 1000, 21000, 3000, 0), billed(sonnet, 10, 10, 24010, 1000, 0)]), encoding="utf-8")
+    got = floor(str(planted), budget_meter.table())
+    bad += [f"--check on a 5-minute pair, by hand 4901/4921: {got}"] * (
+        got["broke"] != 0 or got["pairs_priced"] != 1 or abs((got["worst_ratio"] or 0) - 4901 / 4921) > 1e-12)
+    # A tie, 1500 written for 5 minutes and 1500 for 1 hour, is priced at 1h: warm 24010 x 0.10 + 1000 x 4 = 6401, the
+    # same next request bills 4921, ratio 6401/4921, a break (at 5m it would be 4901/4921, none).
+    planted.write_text("\n".join([billed(sonnet, 10, 1000, 21000, 1500, 1500), billed(sonnet, 10, 10, 24010, 1000, 0)]), encoding="utf-8")
+    got = floor(str(planted), budget_meter.table())
+    bad += [f"--check on a 5m/1h tie, by hand 6401/4921 at the 1-hour price: {got}"] * (
+        got["broke"] != 1 or abs((got["worst_ratio"] or 0) - 6401 / 4921) > 1e-12)
+    bare = {"type": "assistant", "message": {"model": sonnet, "usage": {"output_tokens": 1000, "cache_read_input_tokens": 21000,
+                                                                         "cache_creation_input_tokens": 3000}}}
+    planted.write_text("\n".join([json.dumps(bare), billed(sonnet, 10, 10, 24000, 1000, 0)]), encoding="utf-8")
+    got = floor(str(planted), budget_meter.table())     # held 24000; 1h: warm 2400 + 4000 = 6400; billed 20 + 2400 + 2500 = 4920
+    bad += [f"--check on a usage with no input_tokens or cache_creation, by hand 6400/4920: {got}"] * (
+        abs((got["worst_ratio"] or 0) - 6400 / 4920) > 1e-12)
+    planted.write_text("\n".join([first, json.dumps({"type": "system", "subtype": "compact_boundary"}), first]), encoding="utf-8")
+    got = floor(str(planted), budget_meter.table())
+    bad += [f"a pair across a /compact was not one unpriced pair: {got}"] * ((got["unpriced"], got["pairs_priced"]) != (1, 0))
+
     # The fault: a model the price table does not list gets the status word and the reason in the file, and the line says so.
     code, line, state = run(billed("some-other-model", 10, 10, 0, 0, 0), limit="10")
     bad += ["an unknown model: no unknown-model prices, or no fault naming it, or no line saying so"] * (

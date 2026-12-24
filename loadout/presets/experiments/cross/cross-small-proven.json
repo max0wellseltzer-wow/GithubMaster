@@ -1,6 +1,6 @@
 {
   "name": "cross-small-proven",
-  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long's levers that have a bench row. It tests: only what a row has shown to pay: the tool cut, the packet, trim, haiku readers. Built before its parents' round 1 was read. Measured 2026-11-24, clean contest (ticket 17: sonnet, wide task, cloud; bare median $0.447): median $0.324 (0.313-0.329) over 3 runs, 3/3 right, -27% against bare. Every run under every bare run. Not apart from lean-long.",
+  "for": "Hybrid contest entry (2026-11-24), crossed from lean-long's levers that have a bench row. It tests: only what a row has shown to pay: the tool cut, the packet, trim, haiku readers. Built before its parents' round 1 was read; not measured yet.",
   "pieces": [
     "tools.lean",
     "trim.pointer",
@@ -22,7 +22,7 @@
     "2. Wide reading goes to a subagent (haiku) that returns a summary, not the files.",
     "3. A cut output names a file: grep it, do not rerun.",
     "4. Task changes: /clear. The state packet brings the work back.",
-    "5. End: three lines (RESULT / FILES / OPEN)."
+    "5. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "leaves_out": "everything in lean-long that is there by judgment"
 }

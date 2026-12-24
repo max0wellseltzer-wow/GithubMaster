@@ -36,7 +36,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/trim_diff.py"'
 
 
 def install(repo: Path) -> None:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_diff.py", hooks / "trim_diff.py")
@@ -62,5 +62,5 @@ if __name__ == "__main__":
             print(f"TRIM DIFF INSTALL FAILED: hooks {said}, files {sorted(x.name for x in (repo / '.claude' / 'hooks').iterdir())}")
             sys.exit(1)
         sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "trim_diff.py"), "--selftest"]).returncode)
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("trim.diff installed")

@@ -11,6 +11,7 @@ A cold cache or a small conversation passes in silence. It never refuses by itse
 be asked (`-p` runs, /config, a set_model request) Claude Code treats "ask" as a refusal, which is the
 intent: an unattended session does not switch model mid-run. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import sys
@@ -54,7 +55,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             print(json.dumps(answer))
     except Exception:

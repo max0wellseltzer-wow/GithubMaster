@@ -166,9 +166,6 @@ Start size, a normal session (2026-11-27, 3 runs each, its own settings and hook
 tokens; skillListingBudgetFraction 0: 20,218 (account skills vanish from slash commands, 113 fell to 49); Skill
 denied: 16,865 (-54%, all 113 kept; typed /anthropic-skills:sutra still loaded the skill, +1,408 tokens, 1 run each). Built:
 `loadout/kits/limit/tools/tools.noskill`, added to lean-long; lean-long's fraction back to 0.03.
-(Fold into master, 2026-11-29: the kit is in; lean-long is NOT changed, as there is no quoted yes from Max (ticket 20 step 6:
-lean-long only on Max's yes). Master's lean-long keeps skillListingBudgetFraction 0 and its step 6. To adopt: add `tools.noskill`
-after `tools.lean`, fraction back to 0.03, step 6 text unchanged and still true.)
 Bins: SAVES-NEW run.lean (leanp), tools.noskill. SAVES-KNOWN subagents.lean (wave 5/6), budget.lean's Skill deny
 (session 4 found it first; tools.noskill is it alone, without effort low and no thinking). COSTS: appending KERNEL,
 LAYER 0, spark, the batch rule to the system prompt. UNMEASURABLE-AS-STATED: none. OPEN-WITH-DECIDER: effort low +

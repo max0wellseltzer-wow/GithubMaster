@@ -35,6 +35,7 @@ import datetime
 import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -48,7 +49,6 @@ sys.path.insert(0, str(GM / "loadout"))
 import settings_merge  # noqa: E402   find_piece: one piece by its name, at any depth
 sys.path.insert(0, str(HERE))
 import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs are filled
-import opsGHM  # noqa: E402   the operator compiler: every composition must pass flowGHM
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
@@ -92,7 +92,7 @@ STEPS = {
      and the piece refuses without it.
   2. python -B <piece folder>/install.py --selftest              must print OK and exit 0
   3. python -B workshop/bench/checkupGHM.py                        29 checks, ~2 s, must print no fault
-  4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring
+  4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring (not committed)
   5. python -B workshop/bench/benchGHM.py --stack <piece> <a piece it will sit beside>     proves the pair
      If install.py needs arguments, add them to ARGS in workshop/bench/benchGHM.py.
   6. Put it in a stack (makeGHM.py steps stack) or a preset (makeGHM.py steps preset) so someone can get it.
@@ -101,7 +101,7 @@ STEPS = {
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
      One piece a line, a name then its arguments. `stack <other>` pulls in another stack's pieces first.
      Names: python -B loadout/applyGHM.py   or   workshop/maps/PIECES.md
-  2. python -B workshop/bench/benchGHM.py --stacks                 every stack file is proven; writes STACKS.md
+  2. python -B workshop/bench/benchGHM.py --stacks --only <name>   proves just your stack, swaps only its row in STACKS.md
      (checkup's `proof` check needs your **stack <name>** row there; the bench writes it, never by hand)
   3. python -B workshop/bench/checkupGHM.py                        no fault
   4. Add one row to the Stack table in README.md ("| `<name>` | <pick it when> |").
@@ -109,7 +109,7 @@ STEPS = {
   6. The gate, then commit.""",
     "preset": """A NEW PRESET, finished. A preset is a whole way of working: pieces + limits (env) + steps, measured together.
   1. Open the .json just made. Fill `for` (the situation, in Max's words where he gave them), `pieces`, `env`,
-     `workflow` (the steps a session follows; at most 1,200 bytes, shown at every start), `leaves_out` (what it
+     `workflow` (the steps a session follows; at most 900 bytes, shown at every start), `leaves_out` (what it
      does not do), `outside` (plugin:/hand: needs, each with a `how`).
   2. python -B workshop/build/makeGHM.py check-preset <name>        lint: names, pieces, sizes, TODOs
   3. python -B loadout/presets/presetGHM.py show <name>
@@ -150,6 +150,9 @@ STEPS = {
   7. Change a piece only after a bet:    evolveGHM.py bet, then settle      recipes/bet-then-settle.md
   8. Promote what pays:                  makeGHM.py steps promote
   9. Leave a handoff that outlives you:  recipes/handoff-note.md
+  SAVE POINTS, every step: when a step ends, commit and push it before the next begins. After step 5 and step 8,
+  get the PR merged and cut the next step's branch from the default. A step that will not fit one PR is two steps.
+  The breath.ladder piece (on every stack) tells, then holds, a session that piles up unsaved or unmerged work.
   (A multi-agent Workflow-tool script is a different thing: makeGHM.py steps flow)""",
     "flow": """A NEW WORKFLOW SCRIPT (.claude/workflows/<name>.js, run by the Workflow tool: many agents in a fixed shape):
   Fastest: let the designer do it. Workflow {name: "githubmaster", args: {ramble: "<the idea>"}}; read its plan;
@@ -163,13 +166,15 @@ STEPS = {
      `opsGHM.py compile <spec>`: script + fixture, already chaos-clean. Or by hand:
      makeGHM.py flow <name> "<what it does>" [--pattern <shape>]   then fill every TODO in the file
      Shapes: fan-verify (default), judge-panel, loop-until-dry, self-repair, canary, tournament, map-reduce; each with a fixture
-     Walk the 17-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
+     Walk the 21-point checklist in recipes/design-a-workflow.md; pick shapes from its pattern catalog.
   4. python -B workshop/build/flowGHM.py check <name> --args '<json>'   lint + 0-token dry run; until FLOW OK
      Dry-run each path: args that stop at the gate, args with go, an empty list.
      Save the args (and --stubs where schema stubs stop it early) as .claude/workflows/<name>.fixture.json
      ({"args": ..., "stubs": ...}): check then uses it, and --selftest makes it reach every phase.
   5. Run it once small (a canary: one item, or plan mode), read what came back, then at full size.
-  6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.""",
+  6. python -B workshop/build/flowGHM.py --selftest   (every saved workflow must lint clean), the gate, commit.
+  SAVE POINTS: a script that edits returns `savepoint` (checklist item 21); the main session commits on it at once,
+  before running anything else. Commit after each step above, and merge before starting a second workflow.""",
 }
 
 
@@ -544,7 +549,7 @@ def promote(name: str, situation: str) -> int:
 def prompt(slug: str, ref: str) -> int:
     """The message that starts a new session on one ticket, to paste into a new session (or send_message)."""
     ticket = find_ticket(slug, ref)
-    nn, stem = f"{ticket['number']:02d}", ticket["path"].stem
+    stem = ticket["path"].stem
     if stem not in frontier(slug, show=False):
         print(f"NOTE: {stem} is not on the frontier now (status {ticket.get('status', 'none')!r} or a blocker is "
               "open). The session will stop at step 2 unless that changes.\n")
@@ -620,6 +625,10 @@ def selftest() -> int:
     import contextlib
     import io
     bad, real = [], ROOT
+    # flowGHM's and opsGHM's own selftests, nearly all node dry runs and half this one's time, run beside it as children
+    # from the start, and are read where they were asked before (2026-12-13). They touch only their own temp folders.
+    beside = {name: subprocess.Popen([sys.executable, "-B", str(HERE / f"{name}.py"), "--selftest"], stdout=subprocess.DEVNULL)
+              for name in ("flowGHM", "opsGHM")}
     ROOT = Path(tempfile.mkdtemp())
     try:
         (ROOT / "loadout" / "kits" / "find" / "reads" / "reads.fence").mkdir(parents=True)
@@ -755,9 +764,8 @@ def selftest() -> int:
                     + flowGHM.chaos(filled, fixed["args"], fixed["stubs"], got) if level != "NOTE"]
         bad += ["an unknown pattern was allowed"] * runs("flow", "shape-x", "x", "--pattern", "nope")
         bad += ["a bad workflow name was allowed"] * runs("flow", "Doubt Sieve", "x")
-        with contextlib.redirect_stdout(io.StringIO()):
-            bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (flowGHM.selftest() != 0)
-            bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (opsGHM.selftest() != 0)
+        bad += ["flowGHM.py --selftest fails (a saved workflow no longer lints clean?)"] * (beside["flowGHM"].wait() != 0)
+        bad += ["opsGHM.py --selftest fails (an operator no longer composes clean)"] * (beside["opsGHM"].wait() != 0)
         bad += ["a step list is missing"] * (not all(runs("steps", k) for k in STEPS))
         bad += ["a bad name was allowed"] * runs("stack", "Bad Name", "x")
         bad += ["`..` in a piece path was allowed"] * runs("piece", "kits/../x/x.y", "x", "--new-family")
@@ -791,6 +799,10 @@ def selftest() -> int:
         bad += ["an experiments/ preset under a folder named use was judged as use/"] * any(
             "in use/" in f for f in check_preset(nested))
     finally:
+        for child in beside.values():       # a selftest that stopped early leaves no child running
+            if child.poll() is None:
+                child.kill()
+                child.wait()
         shutil.rmtree(ROOT, ignore_errors=True)
         ROOT = real
     for item in bad:

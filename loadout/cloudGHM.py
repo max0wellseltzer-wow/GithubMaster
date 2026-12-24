@@ -26,11 +26,21 @@ failing setup script stops the session from starting at all.
      hooks only from there)
   6. graphify's MCP server registered for GithubMaster itself (a one-repo session starts inside the repo: on
      2026-11-28 the server was registered only for <folder>, and the session had none)
-  7. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
+  7. the cloud host's own tools no coding session calls (tools.connectors' CLOUD_UNUSED: other sessions, scheduled
+     tasks, webhooks, the user's computers, Claude Docs) denied in settings.local.json of <folder> and of
+     GithubMaster. The piece was written on 2026-11-28 and installed nowhere: on 2026-12-04 a session still started
+     with all 36 `claude-code-remote` tools sent whole, 142,376 of the 257,929 bytes of tool definitions. A deny
+     rule takes a tool's definition out of every request; never written to a tracked file
+  7b. the cloud host's environment tools (15 and 14 KB) and its artifact server (claude-artifacts) denied there
+     too: sent in full in every request, never needed to code in a repo (config/tools-kept.txt keeps one back)
+  8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
-  8. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
+  8b. the tracked files this setup and the hooks rewrite (REWRITTEN) marked skip-worktree, so the cloud host's
+     Stop hook does not hold every stop with "commit and push" for changes nobody chose
+  9. everywhereGHM on: the user-level hook, so a session in any folder gets the default preset (as on a PC)
+ 10. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
      only this step grows with the repos, and a setup stopped at its time limit loses the step it is in and all after
-  9. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
+ 11. a receipt (.git/cloudGHM.json): the preset applied, every step that FAILED, and, written before each step,
      the step a cut would land in. doctorGHM --start reads it in
      every cloud session: a missing receipt (the setup never ran this file), a preset other than preset.txt's, or
      a failed step is told to the owner at the start, not left in a setup log nobody reads
@@ -41,6 +51,7 @@ if it must move, change the environment's setup script in the same hour (a missi
 
 from __future__ import annotations
 
+import functools
 import os
 import shutil
 import subprocess
@@ -52,7 +63,7 @@ ROOT = Path(__file__).resolve().parents[1]             # the GithubMaster checko
 LOADOUT = ROOT / "loadout"
 FALLBACK = "lean-long"
 RECEIPT = "cloudGHM.json"     # in GithubMaster's git folder: what the last setup did; doctorGHM reads it at every start
-EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/")
+EXCLUDE = ("graphify-out/", "__pycache__/", ".claude/worktrees/", ".claude/state/")   # state/: what hooks keep for one session
 CAVEMAN = [["claude", "plugin", "marketplace", "add", "JuliusBrussee/caveman"],
            ["claude", "plugin", "install", "caveman@caveman"],
            ["claude", "plugin", "disable", "caveman@caveman", "--scope", "user"]]
@@ -85,14 +96,24 @@ def preset_of(repo: Path) -> tuple[str, str]:
 
 
 def add_excludes(repo: Path) -> list[str]:
-    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once. Returns what was added."""
-    exclude = repo / ".git" / "info" / "exclude"
-    have = exclude.read_text(encoding="utf-8").splitlines() if exclude.is_file() else []
-    new = [line for line in EXCLUDE if line not in have]
-    if new:
-        exclude.parent.mkdir(parents=True, exist_ok=True)
-        exclude.write_text("\n".join(have + new) + "\n", encoding="utf-8")
-    return new
+    """Each EXCLUDE line not already in the clone's .git/info/exclude, added once (appended: the owner's lines are
+    never rewritten). Returns what was added."""
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.append_lines(repo / ".git" / "info" / "exclude", list(EXCLUDE))
+
+
+@functools.lru_cache(maxsize=None)
+def graphify_ready(base: Path, home: Path | None = None) -> bool:
+    """graphify is installed, starts, and holds its MCP extra: the setup then leaves it alone. A setup run again in
+    a live session (doctorGHM's catch-up) force-reinstalled it under the running graph server and the hooks that
+    call it; stopped part way, it left a graphify that could not start (2026-12-18)."""
+    sys.path.insert(0, str(base))
+    import graph_serve
+    py = graph_serve.graphify_python(home or Path.home(), shutil.which("graphify"))
+    # its command line is imported (0.1 s); mcp and the server are only looked for (importing them takes 0.9 s)
+    look = "import sys, importlib.util as u, graphify.__main__; sys.exit(not (u.find_spec('mcp') and u.find_spec('graphify.serve')))"
+    return bool(py) and subprocess.run([py, "-c", look], capture_output=True).returncode == 0
 
 
 def steps(folder: Path) -> list[tuple[str, object]]:
@@ -103,7 +124,7 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     sys.path.insert(0, str(LOADOUT))
     import settings_merge                               # a piece by its name: kits/graphify moved to kits/find/graphify on 2026-11-28
     graph_cloud = str(settings_merge.find_piece("graphify.cloud") / "install.py")
-    out: list[tuple[str, object]] = [
+    out: list[tuple[str, object]] = [] if graphify_ready(settings_merge.find_piece("graphify.base")) else [
         ("graphify (uv)", ["uv", "tool", "install", "--force", "graphifyy[mcp]"]),
     ]
     if not shutil.which("rtk"):
@@ -119,11 +140,75 @@ def steps(folder: Path) -> list[tuple[str, object]]:
         out.append((f"preset {preset} --local in {folder}", [py, "-B", preset_py, "apply", preset, str(folder), "--local"]))
     if folder.resolve() != ghm.resolve():
         out.append((f"graphify MCP for {ghm.name}", [py, "-B", graph_cloud, str(ghm)]))
+    out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
+            for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
+    out.append(("files the setup rewrites kept out of git diff (no commit-and-push stop)", lambda: quiet_tree(folder, ghm)))
+    # `ghm` on PATH even when the package install failed (2026-12-18: a cloud session got "ghm: command not found").
+    if not shutil.which("ghm"):
+        out.append(("ghm on PATH (shim to this clone)", ["sh", str(ghm / "install" / "cloud-setup.sh"), "--shim", str(ghm)]))
+    # Every session, any folder, not only GithubMaster's (Max, 2026-12-12: "every session opened with claude"): the
+    # user-level hook that gives a folder with no preset the default at its start, as on a PC.
+    out.append(("everywhere hook: every folder gets the default preset", [py, "-B", str(LOADOUT / "presets" / "everywhereGHM.py"), "on"]))
     # Last, because it is the only step whose time grows with the repos: on 2026-12-03 brain's graph (25,000 files)
     # outlasted the setup's time limit, and the steps then after it (GithubMaster's server, the twins, the receipt) never ran.
     out.append((f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"]))
     return out
+
+
+def unsigned_env() -> dict:
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    return settings_merge.unsigned()
+
+
+def cloud_cut(where: Path) -> str:
+    """tools.connectors' CLOUD_UNUSED as deny rules in <where>/.claude/settings.local.json: the file the preset's
+    --local apply writes, which git never sees. Each rule is added once; everything else in the file is kept."""
+    import json
+    sys.path.insert(0, str(LOADOUT))
+    import settings_merge
+    connectors = settings_merge.piece(settings_merge.find_piece("tools.connectors") / "install.py")
+    kept_file = ROOT / "config" / "tools-kept.txt"
+    kept = set(kept_file.read_text(encoding="utf-8").split()) if kept_file.is_file() else set()
+    rules = [rule for rule in connectors.CLOUD_UNUSED + connectors.CLOUD_ENVIRONMENT + connectors.CLOUD_ARTIFACTS
+             if rule not in kept]
+    target = Path(where) / ".claude" / "settings.local.json"
+    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
+    if not isinstance(settings, dict) or not isinstance(settings.setdefault("permissions", {}), dict) \
+            or not isinstance(settings["permissions"].setdefault("deny", []), list):
+        raise ValueError(f"{target}: the file, its permissions or its deny list is not the kind it must be; nothing written")
+    have = settings["permissions"]["deny"]
+    new = [rule for rule in rules if rule not in have]
+    have.extend(new)
+    if new:
+        settings_merge.save(target, settings)
+    return f"{len(new)} rules added"
+
+
+# Tracked files that this setup and GithubMaster's own hooks rewrite in a fresh clone: graphify's hook install (the
+# .githooks paths, a merge line in .gitattributes) and bill.py's row a session (sessions.csv). The cloud host's Stop
+# hook reads `git diff` and, while any tracked file differs, holds every stop with "commit and push": one more turn
+# at every stop of every cloud session, spent on files nobody changed by choice (seen 2026-12-19: a one-word
+# prompt in GithubMaster took two requests). skip-worktree hides them from `git diff` in this clone only.
+REWRITTEN = (".gitattributes", ".githooks/post-checkout", ".githooks/post-commit", ".githooks/post-merge",
+             ".githooks/post-rewrite", "workshop/bench/sessions.csv")
+
+
+def quiet_tree(folder: Path, ghm: Path = ROOT) -> list[str]:
+    """skip-worktree on each REWRITTEN path that git tracks, in GithubMaster and every repo in <folder> (and
+    <folder> itself when it is one). Returns `<repo>/<path>` for each path flagged."""
+    repos = [ghm, folder, *[p for p in sorted(Path(folder).iterdir()) if p.is_dir()]] if Path(folder).is_dir() else [ghm]
+    done = []
+    for repo in dict.fromkeys(r.resolve() for r in repos):
+        if not (repo / ".git").exists():
+            continue
+        tracked = subprocess.run(["git", "-C", str(repo), "ls-files", "--", *REWRITTEN],
+                                 capture_output=True, text=True).stdout.split()
+        if tracked and not subprocess.run(["git", "-C", str(repo), "update-index", "--skip-worktree", "--", *tracked],
+                                          capture_output=True).returncode:
+            done += [f"{repo.name}/{path}" for path in tracked]
+    return done
 
 
 def untwin(repo: Path) -> list[str]:
@@ -139,13 +224,22 @@ def receipt(repo: Path, preset: str, told: str, failed: list[str], now: float, w
     `why` keeps each failed step's last error line: until 2026-12-03 only the name was kept, and a failure that
     did not come back when re-run by hand could not be traced.
     `cut` is the step about to run: run() writes it before each step, so a setup stopped from outside (its time
-    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran."""
+    limit) leaves a receipt naming where. Until 2026-12-04 it left none, and the doctor said the setup never ran.
+    `head` is the commit the setup read preset.txt at. A cloud container can run its setup on a cached clone and
+    move to the branch's newest commit after it (2026-12-13: 128 commits back, preset.txt said frugal then and
+    spark-long by the session's start), so the doctor needs it to say why the presets differ."""
     import json
     folder = repo / ".git"
     folder = folder if folder.is_dir() else repo
     path = folder / RECEIPT
+    try:
+        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
+                              timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        head = ""
     path.write_text(json.dumps({"preset": preset, "told": told, "failed": failed, "why": why or {}, "at": now}
-                               | ({"cut": cut} if cut else {}), indent=1) + "\n", encoding="utf-8")
+                               | ({"head": head} if head else {}) | ({"cut": cut} if cut else {}), indent=1) + "\n",
+                    encoding="utf-8")
     return path
 
 
@@ -174,8 +268,8 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
             pass                                       # told once, by the last receipt below
         try:
             if isinstance(do, list):
-                done = subprocess.run(do, capture_output=True, text=True)
-                ok, said = done.returncode == 0, ((done.stderr or done.stdout).strip().splitlines()[-1:] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
+                done = subprocess.run(do, capture_output=True, text=True, env=unsigned_env())   # a step's own test commits: no signer needed
+                ok, said = done.returncode == 0, ([" | ".join((done.stderr or done.stdout).strip().splitlines()[-2:])] if (done.stderr or done.stdout).strip() else [] or [f"exit {done.returncode}, nothing printed"]) if done.returncode else []
             else:
                 result, ok, said = do(), True, []
                 said = [f"{result}"] if result else []
@@ -183,7 +277,7 @@ def run(folder: Path, dry: bool = False, todo: list | None = None, root: Path = 
             ok, said = False, [f"{type(error).__name__}: {error}"]
         print(f"{'ok' if ok else 'FAILED':11} {what}" + (f"  ({said[0][:160]})" if said else ""), flush=True)
         failed += [what] * (not ok)
-        why.update({what: said[0][:200]} if not ok and said else {})
+        why.update({what: said[0][:400]} if not ok and said else {})
     if not dry:
         try:
             receipt(root, preset, told, failed, time.time(), why)
@@ -214,8 +308,60 @@ def selftest() -> int:
         if record.is_file():
             bad += [f"this checkout's preset.txt names no preset: {preset_of(ROOT)[1]}"] * ("NOT FOUND" in preset_of(ROOT)[1])
         listed = [what for what, _ in steps(Path(tmp))]
+        sys.path.insert(0, str(LOADOUT))
+        import settings_merge
+        base, path = settings_merge.find_piece("graphify.base"), os.environ.get("PATH", "")
+        bad += ["a graphify that works is installed over, or a missing one is not installed"] * (
+            ("graphify (uv)" in listed) == graphify_ready(base))
+        os.environ["PATH"] = tmp
+        try:
+            bad += ["no graphify anywhere was called ready"] * graphify_ready(base, home=Path(tmp))
+        finally:
+            os.environ["PATH"] = path
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
         bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
+        cuts = [i for i, w in enumerate(listed) if w.startswith("cloud host's unused tools denied")]
+        presets = [i for i, w in enumerate(listed) if w.startswith("preset ") and "--local" in w]
+        bad += ["the cloud tools are not cut in the folder and in GithubMaster, after the preset"] * (len(cuts) != 2 or min(cuts) < max(presets))
+        local = repo / ".claude" / "settings.local.json"
+        local.write_text('{"permissions": {"deny": ["Read(.env)"]}, "outputStyle": "Concise"}', encoding="utf-8")
+        first, again = cloud_cut(repo), cloud_cut(repo)
+        kept = json.loads(local.read_text(encoding="utf-8"))
+        deny = kept["permissions"]["deny"]
+        bad += ["the cloud cut wrote no rule for the cloud host's tools"] * (not any(r.startswith("mcp__claude-code-remote__") for r in deny))
+        bad += ["the cloud cut denies a tool the host's own rules call"] * any(r.endswith(("__add_repo", "__read_documentation",
+                "__subscribe_pr_activity", "__get_session", "__send_later")) for r in deny)
+        bad += ["the first cloud cut said it added no rules"] * (first in ("0 rules added",) or not first.endswith(" rules added"))
+        bad += ["a second cloud cut added rules again"] * (again != "0 rules added" or len(deny) != len(set(deny)))
+        bad += ["the cloud cut left the environment tools or the artifact server in"] * (not all(r in deny for r in (
+                "mcp__claude-code-remote__create_environment", "mcp__claude-code-remote__update_environment", "mcp__claude-artifacts")))
+        bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
+        bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()
+        for planted in ('{"permissions": []}', '{"permissions": {"deny": "Read(.env)"}}', '[]'):   # not an object, not a list
+            local.write_text(planted, encoding="utf-8")
+            try:
+                cloud_cut(repo)
+                bad.append(f"a settings file of the wrong kind was written over: {planted}")
+            except ValueError:
+                bad += [f"the refusal changed the file: {planted}"] * (local.read_text(encoding="utf-8") != planted)
+        local.unlink()
+        if shutil.which("git"):                            # quiet_tree: a rewritten tracked file leaves git diff empty
+            q = Path(tmp) / "q"
+            (q / ".githooks").mkdir(parents=True)
+            clean = unsigned_env()                         # the machine's signer, hooks and template stay out
+            git = lambda *a: subprocess.run(["git", "-C", str(q), "-c", "core.hooksPath=/dev/null", "-c", "commit.template=",
+                                             "-c", "color.ui=never", "-c", "core.autocrlf=false", *a],
+                                            capture_output=True, text=True, env=clean)
+            git("init", "-q", "--template=")
+            (q / ".githooks" / "post-commit").write_text("a\n", encoding="utf-8")
+            (q / "own.txt").write_text("a\n", encoding="utf-8")
+            git("add", "."), git("-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-qm", "t")
+            (q / ".githooks" / "post-commit").write_text("b\n", encoding="utf-8")
+            hidden = quiet_tree(Path(tmp), ghm=q)
+            bad += ["quiet_tree did not flag the rewritten hook"] * (hidden != ["q/.githooks/post-commit"])
+            bad += ["a rewritten hook still shows in git diff"] * bool(git("diff", "--name-only").stdout.strip())
+            (q / "own.txt").write_text("b\n", encoding="utf-8")
+            bad += ["quiet_tree hid a file it does not name"] * (git("diff", "--name-only").stdout.strip() != "own.txt")
         bad += ["the graphs are not built last: a long build cut by the setup's time limit takes every later step with it"
                 ] * ("builds missing graphs" not in listed[-1] or sum("builds missing graphs" in w for w in listed) != 1)
         cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]
@@ -251,6 +397,8 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    for lent in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"):   # settings_merge.LENT: the folder given is the repo
+        os.environ.pop(lent, None)
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]

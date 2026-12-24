@@ -49,6 +49,7 @@ def selftest() -> int:
         good = AUTOTEST.sample(passing=True)
         install(good)
         bad += ["it spoke while every test passed"] * bool(AUTOTEST.fire(good, "--start", {"source": "startup"}))
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("TESTS PREFETCH FAILED" if bad else "TESTS PREFETCH OK")
@@ -58,7 +59,7 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         sys.exit("usage: install.py <repo>   |   install.py --selftest")
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("tests.prefetch installed")

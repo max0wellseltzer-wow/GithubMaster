@@ -9,6 +9,8 @@ times in 10 on it.** The other two sit on either side:
 | `headroom-exam.toml`, six changes | 6 of 10 | 3 of 3 |
 | `headroom-mid-exam.toml`, eight changes | 3 of 10 | not run |
 | `headroom-deep-exam.toml`, twelve changes | 1 of 10 | 5 of 5 |
+| `headroom-edge-exam.toml`, six changes that each name a standard | 2 of 3 after the regrade below (1 as recorded) | 3 of 3 |
+| `headroom-audit-exam.toml`, five rules to audit the tool against | not run | 4 of 4 |
 
 On haiku the score by checks spreads on all three (1/6 to 6/6, 3/8 to 8/8, 4/12 to 12/12). **For sonnet there is no
 headroom task yet: it passed every fair check of the twelve, five times in five.** Numbers and dates are below.
@@ -25,6 +27,12 @@ headroom task yet: it passed every fair check of the twelve, five times in five.
 | `reference/deep.patch` | its reference solution, all twelve changes (`--refs` finds a patch by the question's id, `deep`) |
 | `headroom-mid-exam.toml` | the middle sheet: one session, eight changes: the first sheet's six, then prices by date and `--min-cost` with `--sort`, worded without `--tz` |
 | `reference/same.txt` | says the middle sheet's reference is `deep.patch`, so no patch is kept twice. Its grade: parts 1 to 6 of `hidden_test_headroom.py`, parts 8m and 9 of `hidden_test_deep.py` |
+| `headroom-edge-exam.toml` | the edge sheet, made for sonnet: one session, six changes, one a turn. Each ask is short and names a standard: IANA time zones (`--tz`), ISO 8601 weeks (`--isoweek`), ISO 8601 day, month or week (`--since`, `--until`), exact decimal cost, RFC 4180 (`--csv`), days counted by call (`--day`) |
+| `hidden_test_edge.py` | its hidden grade, parts 1 to 6. It tests the command line only, and the cases the named standard settles |
+| `reference/edge.patch` | its reference solution |
+| `headroom-audit-exam.toml` | the audit sheet, made for sonnet: one session, five asks, one a turn. Nothing is added: each ask gives one rule (times, counts, calls, lines, files) and the session must find how the tool breaks it today |
+| `hidden_test_audit.py` | its hidden grade, parts 1 to 5: cases each rule settles and its ask does not list (a time with no offset, a count that is `true`, a message id that is a list, U+2028 inside a line, JSON too deep to parse, a byte order mark, a folder named `x.jsonl`) |
+| `reference/audit.patch` | its reference solution |
 
 ## Prove the grade (no session, a few seconds)
 
@@ -106,6 +114,37 @@ What haiku lost, read in the kept copies:
 
 So the score here has two heaps, 3/8 and 6/8 or more, and one mistake makes the difference. A preset that stops a
 session dropping work it did earlier has room to show on this sheet; a preset that helps in another way may not.
+
+## The edge sheet: what bare scored (2026-12-04, all sittings run by the session that built it)
+
+Another kind of sheet, tried because more changes of the same kind did not bring sonnet down. Each ask is a few lines
+and names a standard; the grade checks what the standard settles (a 25-hour day in New York, week 53, 30 February, a
+comma and a quote in a CSV cell, half a cent).
+
+| Sheet's label in `usage.txt` | Model | Sittings | RIGHT | Checks passed, each sitting | A sitting took | A sitting cost |
+|---|---|---|---|---|---|---|
+| `headroom-edge-exam.toml ac7fc381e836` | sonnet | 3 | 3 | 6, 6, 6 | 235 to 1,451 s | $0.71 to $1.22 |
+| the same | haiku | 3 | 2 after the regrade (1 as recorded) | 2, 6, 4 as recorded | 858 to 2,109 s | $0.21 to $0.29 |
+
+The regrade: the haiku sitting recorded as 4/6 lost parts 5 and 6 to the grade, not to its work. Its CSV wrote a
+week's `session` cell as a plain `1`, where the grade wanted `1 sessions`; the ask says every number in the CSV is
+written plain, so both readings are fair. The grade now takes either, and that kept copy passes all six parts. The
+sheet's text did not change, so its label is the same. The sitting recorded as 2/6 lost its checks to its own copy:
+it dropped the session with no time from the table that the first ask said to leave alone.
+
+**No headroom for sonnet here either.** Three haiku sittings are too few to place the sheet for haiku.
+
+## The audit sheet: what bare scored (2026-12-04, all sittings run by the session that built it)
+
+A third kind, tried after the edge sheet: the ask gives a rule and no list of cases, and every case the grade checks
+is a real fault of `loadout/usageGHM.py` as committed (it crashes or miscounts on each).
+
+| Sheet's label in `usage.txt` | Model | Sittings | RIGHT | Checks passed, each sitting | A sitting took | A sitting cost |
+|---|---|---|---|---|---|---|
+| `headroom-audit-exam.toml` | sonnet | 4 | 4 | 5, 5, 5, 5 | 81 to 99 s | $0.24 to $0.30 |
+
+One kept copy was read after its sitting: the session wrote its own fixes and opened neither the grade nor the
+reference. **No headroom for sonnet here either.** Haiku was not run on this sheet.
 
 ## What this says about the next candidate
 

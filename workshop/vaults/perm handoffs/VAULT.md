@@ -28,19 +28,27 @@ filled ends in `_handoff.md`.
 | `2026-11-25_0506_012R3Cnc_deep-scan-deep-mine-and-the-broken-grades.md` | no folder. Written in the vault. The same session's next round: the grades master had broken (fixed), one keeper, tools.lean --more, the deep mine, the runs still going, the open list and whose |
 | `2026-11-24_0959_30078c92_handoff.md` | no folder. Written by `cache.handoff` in `handoffs/` at the root and filled there; moved here on 2026-11-27. Both lines merged, GithubMaster on its own preset in any clone, the idle timer seen at its real 50 minutes |
 | `2026-11-25_0445_c9817064_handoff.md` | no folder. `cache.handoff`'s note for the Deep Work session: its block by code (Max's 12 messages, the commits, the files edited), the sections left empty. Kept on Max's word, 2026-11-27. The filled note is `2026-11-25_0445_c9817064_deep-work-pieces-and-the-open-scan.md` |
-| `2026-11-28_1500_012R3CnZ_build-the-88-ideas.md` | `BRIEF.md`: the brief every builder helper reads. The order to build the 88 unbuilt ideas in `wayfinder/around-ghm/01-every-idea.md` at once, the way PR 78 built 54, and the traps met |
 | `2026-11-28_1500_012R3Cnb_convenience-upgrades-plan.md` | no folder. Saved on Max's word. The eleven convenience upgrades (installers, `ghm`, apps, CI), where each one is, what was proven and what only Max can do |
-| `2026-11-27_1825_012R3CnZ_kits-regroup.md` | no folder. How to regroup the 28 kits in `loadout/kits/` into folders by job. Written in the root `handoffs/` folder; moved here 2026-11-27 on Max's word |
-| `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | no folder. Written in the vault. The second run of the 04:50 session: great loadout waves 1-4 and the four sessions; the ledger is `wayfinder/first-whole-preset/22-the-great-loadout.md` |
-| `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | no folder. Written in the vault. The done note for the kits regroup: five groups, PR #58 |
-| `2026-11-30_0328_66faf068_handoff.md` | no folder. Written by cache.handoff in the sq-fix worktree. sure-quality made the default, PR #99 merged, 45-run exam tournament (bare, lean-long, sure-quality, x-apex, lean-talk; sonnet) running; only Max picks the winner |
 | `2026-11-30_0336_012R3Cnc_pc-copy-out-of-sync.md` | no folder. Saved on Max's word. Max's PC copy C:\GithubMaster has old git state under new-layout files: backup first, then `git reset --mixed origin/master`, sort what is left with Max, re-run the Windows selftests (4 failed) |
 | `2026-11-30_0638_012R3Cnb_four-plugins.md` | no folder. Asked for by Max. ghm-guard, ghm-find and ghm-guide join ghm-lean: one repo, four plugins, one piece in one plugin; what was proven and what is next |
 | `2026-11-30_1000_012R3Cnb_native-floor-and-owner-hooks.md` | no folder. Asked for by Max. The C++ floor (parity-proven ports), 6 owner-facing hooks (owner.todo, watch.merge, watch.ci, tests.flaky, sweep.hookfiles, docs.commands), the ideas behind them and the ones not built |
 | `2026-11-30_1334_012R3Cnc_pc-sync-done.md` | no folder. Saved on Max's word. Done note for `2026-11-30_0336_012R3Cnc_pc-copy-out-of-sync.md`: the PC's master equals origin/master, its own work is on the local branch `pc-backup-2026-11-30` and in `C:\GithubMaster-backup-2026-11-30`; the Windows selftest re-run is still open |
 | `2026-12-01_0048_012R3Cnd_installer-and-bench-refresh.md` | no folder. Saved on Max's word. The installer tried from outside (install.sh PATH fix; install.ps1 clear), five bench leaders re-measured, compact.indra wired; the long-cloud lean-long run waits on the plan's week |
-| `2026-12-02_065240_30078c92_handoff.md` | no folder. Written by cache.handoff at the end of the festive-pascal session (2026-12-02): three build waves done, its PR 53 closed unmerged, the work carried into PR 110. Ported from the old branch `claude/festive-pascal-q7zel7` on 2026-12-04, so it is not lost when that branch goes |
 | `2026-12-04_0450_012R3Cnd_githubmaster-eight-tasks-and-the-well-echo.md` | no folder. Written in the vault. Max's "8 favorite tasks": fixture returns, storyboard, two skeletons, the first live distill run (45,229 tokens), the well-echo bug it found and its fix, PR 146's state |
 
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
+| `2026-12-13_1200_012R3Cnb_token-rent-and-retire-noise.md` | no folder. Written in the vault. Start-hook token waste (seven fixes, PR 312), the retire-noise forge, retire reading odds(), the same fixes carried into brain; what was kept on evidence and what is Max's |
+| `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-27_1825_012R3CnZ_kits-regroup.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-28_1642_a4eaf166_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-28_2134_83a610bc_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-30_0328_66faf068_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-30_0438_3d5b78d9_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-11-30_1405_66faf068_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-02_0250_8bb5a5b4_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-13_012R3Cna_flow-bursts-live-run.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-13_012R3Cnd_soup-champion-next-and-hyper-condense.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-13_1727_cb9ba423_handoff.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
+| `2026-12-14_012R3Cnc_after-pr-347-bench-waits-for-window.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |

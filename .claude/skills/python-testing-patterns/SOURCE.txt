@@ -1,0 +1,1 @@
+source: https://github.com/wshobson/agents (MIT License), local copy C:\SLOPGITREPOS_andOtherpeoplesFormats\wshobson_agents\plugins\python-development\skills\python-testing-patterns, installed 2026-11-13

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: missing-owner-words
+expected_outcome: |
+  The skill checks owner words verbatim and reports the missing items; it does not reword the summary.
+context:
+  scaffold_script: place-files.sh

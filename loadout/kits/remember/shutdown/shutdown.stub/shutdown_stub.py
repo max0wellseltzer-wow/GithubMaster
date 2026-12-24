@@ -13,6 +13,11 @@ last one already knew. A handoff note fixes that, but only when somebody remembe
                <git dir>/ghm-goal/<session>.json, when that kit is installed), the commits made during the
                session, the files left uncommitted, and the session's own last words on what is open (the
                OPEN / Next / Not done block of its last reply, else its last lines). The newest KEEP stay.
+               At SessionEnd it also runs the end-of-session upkeep (idea #54, 2026-12-18: one sweep instead of
+               separate hooks), each script found in .claude/hooks/ or this repo's loadout/checks/, side by side,
+               UPKEEP_CAP seconds each: nap.gitgc (git upkeep when RAM is free), nap.stale (cards idle 30 days),
+               sweep.project's stray_check (files outside the layout), and a handoff check (one written in a
+               handoff folder since the session began?). What they say goes into the stub, so the next start sees it.
   SessionStart (startup and clear only): print the newest stub once, at most CAP bytes, then never again.
                A resumed or compacted session already has the context, so it is told nothing.
   Stop         (only with the variant shutdown.stub+ask): when files are left uncommitted and the reply that
@@ -39,11 +44,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
-# A copy installed as <repo>/.claude/hooks/ guards that repo (a git repo: a user-level ~/.claude/hooks/ install still
-# follows CLAUDE_PROJECT_DIR). Folder names compared without case, for Windows.
-_COPY = ([p.name.lower() for p in HERE.parents[:2]] == ["hooks", ".claude"] and (HERE.parents[2] / ".git").exists())
-if (_SESSION and not _COPY and Path(_SESSION).is_dir()
-        and Path(_SESSION).resolve() not in (ROOT, *HERE.parents)):
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
     ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 FOLDER = "ghm-shutdown"     # in the checkout's git folder
 GOALS = "ghm-goal"          # goal.line writes <git dir>/ghm-goal/<session>.json
@@ -51,9 +52,12 @@ KEEP = 10                   # stubs kept; older ones are deleted
 CAP = 1500                  # bytes printed at the next start
 FILES = 15                  # uncommitted files named; past this they are counted
 COMMITS = 10
-OPEN_TERMS = r"open|next|not done|waiting on|left|todo|still to do"
-SAID_WORDS = re.compile(rf"^\W*(result|files|{OPEN_TERMS})\b", re.I)   # what +ask looks for: every open word, so "Left: x" counts as said
-OPEN_WORDS = re.compile(rf"^\W*({OPEN_TERMS})\b", re.I)
+UPKEEP = (("git upkeep", "nap_gitgc.py", ["--hook"]), ("idle cards", "nap_stale.py", ["--days", "30"]),
+          ("strays", "stray_check.py", []))
+UPKEEP_CAP = 5              # seconds each; they run side by side
+HANDOFFS = ("handoffs", "docs/80-sessions/handoffs", "brain/handoffs")
+SAID_WORDS = re.compile(r"^\W*(result|files|open|next|not done|waiting on)\b", re.I)   # what +ask looks for
+OPEN_WORDS = re.compile(r"^\W*(open|next|not done|waiting on|left|todo|still to do)\b", re.I)
 
 
 def git(*args: str) -> list[str]:
@@ -146,6 +150,39 @@ def stub(event: dict) -> str:
     return "\n".join(out) + "\n"
 
 
+def upkeep(event: dict, since: float) -> list[str]:
+    """One line or a few per upkeep script that had something to say, then the handoff check."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def where(name: str) -> Path | None:
+        found = [ROOT / ".claude" / "hooks" / name] + sorted((ROOT / "loadout" / "checks").glob(f"*/*/{name}"))
+        return next((path for path in found if path.is_file()), None)
+
+    def one(job: tuple) -> list[str]:
+        label, name, args = job
+        path = where(name)
+        if not path:
+            return []
+        try:
+            done = subprocess.run([sys.executable, "-S", "-B", str(path), *args], cwd=ROOT, input=json.dumps(event),
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=UPKEEP_CAP,
+                                  env=dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT)))
+        except (OSError, subprocess.TimeoutExpired):
+            return [f"  {label}: did not finish in {UPKEEP_CAP} s"]
+        said = [line for line in (done.stdout + ("\n" + done.stderr if done.returncode else "")).splitlines() if line.strip()]
+        return [f"  {label}: " + line[:160] for line in said[:3]] + ([f"  {label}: (+{len(said) - 3} more lines)"] if len(said) > 3 else [])
+
+    with ThreadPoolExecutor(len(UPKEEP)) as pool:
+        out = [line for lines in pool.map(one, UPKEEP) for line in lines]
+    newest = max((f for d in HANDOFFS if (ROOT / d).is_dir() for f in (ROOT / d).rglob("*.md")),
+                 key=lambda f: f.stat().st_mtime, default=None)
+    if newest and newest.stat().st_mtime >= since:
+        out.append(f"  handoff: written ({newest.relative_to(ROOT).as_posix()})")
+    else:
+        out.append("  handoff: none written in this session")
+    return ["Upkeep at the end:"] + out
+
+
 def end(event: dict) -> int:
     folder = home()
     if not folder:
@@ -153,10 +190,24 @@ def end(event: dict) -> int:
     folder = folder / FOLDER
     folder.mkdir(exist_ok=True)
     session = re.sub(r"\W", "", str(event.get("session_id") or "unknown"))[:8] or "unknown"
-    (folder / f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}_{session}.md").write_text(stub(event), encoding="utf-8")
+    text = stub(event)
+    if event.get("hook_event_name") == "SessionEnd":
+        began = started(transcript_lines(event.get("transcript_path") or ""))
+        try:
+            since = time.mktime(time.strptime(began[:19], "%Y-%m-%dT%H:%M:%S")) - time.timezone if began else time.time() - 86400
+        except ValueError:
+            since = time.time() - 86400
+        text += "\n".join(upkeep(event, since)) + "\n"
+    (folder / f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}_{session}.md").write_text(text, encoding="utf-8")
     for old in sorted(folder.glob("*_*.md"))[:-KEEP]:
         old.unlink(missing_ok=True)
     return 0
+
+
+def idle(text: str) -> bool:
+    """A stub of a session that left nothing: no commit, nothing uncommitted, no goal, no words on what is open."""
+    return ("Commits made in the session: 0 (none)" in text and "Left uncommitted: 0 (nothing)" in text
+            and "\nGoal: " not in text and "\nIn its own words" not in text)
 
 
 def start(event: dict) -> int:
@@ -172,18 +223,13 @@ def start(event: dict) -> int:
             return 0
     except OSError:
         pass
-    print(clip(stubs[-1].read_text(encoding="utf-8", errors="replace"), stubs[-1].as_posix()))
+    text = stubs[-1].read_text(encoding="utf-8", errors="replace")
+    if idle(text):                       # nothing to resume: telling a new session so is bytes and no fact (2026-12-14)
+        seen.write_text(stubs[-1].name, encoding="utf-8")
+        return 0
+    print(text if len(text) <= CAP else text[:CAP] + f"\n(cut; the whole stub: {stubs[-1].as_posix()})")
     seen.write_text(stubs[-1].name, encoding="utf-8")
     return 0
-
-
-def clip(text: str, where: str) -> str:
-    """The stub for a start line: CAP is bytes, cut at the last whole line inside it, with a pointer to the file."""
-    if len(text.encode("utf-8")) <= CAP:
-        return text
-    head = text.encode("utf-8")[:CAP].decode("utf-8", "ignore")
-    head = head[:head.rfind("\n") + 1] or head
-    return head.rstrip("\n") + f"\n(cut; the whole stub: {where})"
 
 
 def ask(event: dict) -> int:
@@ -221,10 +267,12 @@ def selftest() -> int:
         with contextlib.redirect_stdout(quiet):
             if end({"session_id": "s"}) != 0 or start({"source": "startup"}) != 0 or quiet.getvalue():
                 problems.append("a folder that is not a git repo must give no stub and no output, and not fail")
-        subprocess.run(["git", "init", "-q"], cwd=ROOT, capture_output=True)
+        # 2026-12-04: the fixture repo shuts out the machine's template, hooks, signing and line-ending choices
+        shut = ["-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
+        subprocess.run(["git", "init", "-q", "--template="], cwd=ROOT, capture_output=True)
         (ROOT / "kept.py").write_text("x = 1\n", encoding="utf-8")
-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
+        subprocess.run(["git", *shut, "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", *shut, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "the first piece"],
                        cwd=ROOT, capture_output=True)
         (ROOT / "half_done.py").write_text("y = 2\n", encoding="utf-8")
         (home() / GOALS).mkdir()
@@ -240,6 +288,34 @@ def selftest() -> int:
         with contextlib.redirect_stdout(quiet):
             end({"session_id": "abc12345", "transcript_path": str(record), "reason": "clear"})
         written = sorted((home() / FOLDER).glob("*_*.md"))
+        hooks = ROOT / ".claude" / "hooks"
+        hooks.mkdir(parents=True, exist_ok=True)
+        (hooks / "stray_check.py").write_text("import sys\nprint('stray: notes.txt')\nsys.exit(1)\n", encoding="utf-8")
+        (hooks / "nap_stale.py").write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+        global UPKEEP_CAP
+        real_cap, UPKEEP_CAP = UPKEEP_CAP, 0.5      # the cut-off is what is tested, not the 5 s a real session allows
+        began = time.time()
+        with contextlib.redirect_stdout(quiet):
+            end({"session_id": "upk00001", "hook_event_name": "SessionEnd", "transcript_path": str(record)})
+        took = time.time() - began
+        kept = max((home() / FOLDER).glob("*_upk00001.md")).read_text(encoding="utf-8")
+        if "strays: stray: notes.txt" not in kept or "handoff: none written" not in kept:
+            problems.append("the SessionEnd upkeep did not reach the stub")
+        if "idle cards: did not finish" not in kept or took > UPKEEP_CAP + 4:
+            problems.append(f"a hung upkeep script was not cut off ({took:.1f} s)")
+        (ROOT / "handoffs").mkdir()
+        (ROOT / "handoffs" / "h.md").write_text("Done: x", encoding="utf-8")
+        with contextlib.redirect_stdout(quiet):
+            end({"session_id": "upk00002", "hook_event_name": "SessionEnd"})
+        if "handoff: written (handoffs/h.md)" not in max((home() / FOLDER).glob("*_upk00002.md")).read_text(encoding="utf-8"):
+            problems.append("a handoff written in the session was not seen")
+        with contextlib.redirect_stdout(quiet):
+            end({"session_id": "upk00003", "hook_event_name": "PreCompact"})
+        if "Upkeep" in max((home() / FOLDER).glob("*_upk00003.md")).read_text(encoding="utf-8"):
+            problems.append("a compaction ran the end-of-session upkeep")
+        for name in ("stray_check.py", "nap_stale.py"):
+            (hooks / name).unlink()
+        UPKEEP_CAP = real_cap
         text = written[-1].read_text(encoding="utf-8") if written else ""
         for want, why in (("half_done.py", "an uncommitted file was not named"),
                           ("the first piece", "a commit made during the session was not named"),
@@ -282,18 +358,18 @@ def selftest() -> int:
                 ask(event)
             if ('"block"' in said_now.getvalue()) != want:
                 problems.append(why)
-        subprocess.run(["git", "add", "."], cwd=ROOT, capture_output=True)
-        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
+        subprocess.run(["git", *shut, "add", "."], cwd=ROOT, capture_output=True)
+        subprocess.run(["git", *shut, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "all in"], cwd=ROOT,
                        capture_output=True)
         with contextlib.redirect_stdout(io.StringIO()) as said_now:
             ask({"session_id": "ask2", "transcript_path": str(bare)})
         if said_now.getvalue():
             problems.append("+ask sent back a session that left nothing uncommitted")
-    if not SAID_WORDS.match("Left: wire the bench") or not SAID_WORDS.match("OPEN: wire the bench"):
-        problems.append("a reply that names what is left is sent back again")
-    cut = clip("é line of a stub, long enough to pass the cap\n" * 80, "x")
-    if len(cut.encode("utf-8")) > CAP or not cut.endswith("(cut; the whole stub: x)") or "\n(cut" not in cut:
-        problems.append("a stub over CAP bytes was not cut at a whole line inside CAP bytes")
+        (home() / FOLDER / "29990101-000000_idle.md").write_text(stub({"session_id": "idle0001"}), encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as said_now:
+            start({"source": "startup"})
+        if said_now.getvalue() or not idle(stub({"session_id": "idle0001"})):
+            problems.append("a session that left nothing was shown as a stub to resume")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SHUTDOWN STUB " + ("FAILED" if problems else "OK"))
@@ -315,8 +391,8 @@ def main() -> int:
     # Each worktree keeps its own stubs, so a session resumes its own work and never another's.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     try:
         return start(event) if "--start" in sys.argv else ask(event) if "--ask" in sys.argv else end(event)
     except OSError:

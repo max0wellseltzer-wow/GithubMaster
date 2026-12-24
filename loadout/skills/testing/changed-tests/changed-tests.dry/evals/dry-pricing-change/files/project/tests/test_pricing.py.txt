@@ -1,0 +1,9 @@
+from src.pricing import price, discount
+
+
+def test_price():
+    assert price(2, 3.0) == 6.0
+
+
+def test_discount():
+    assert discount(100.0, 0.1) == 90.0

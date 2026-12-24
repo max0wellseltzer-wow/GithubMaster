@@ -47,7 +47,7 @@ Each kind is one file. A new kind is one new file, with no change to the runner.
 | folder | a file has | there now |
 |---|---|---|
 | `subjects/` | `make(spec, into) -> Path` | `repo` (any path or git URL, `@tag`, `@branch` or `@commit`; a plain folder is copied and made a git repo; cloned with no remote, so nothing can push; the original is never touched), `stack` (`stack:<name> on <repo spec>`: any repo with a GithubMaster stack applied by `applyGHM`), `claude` (a fresh workspace, bare or with a stack), `bench` (`bench:project alone`: the workspace the bench's own incidents replay builds) |
-| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens), `docs` (every command a committed .md names, checked by `docs.commands`; `docs: <git glob>`), `task` (work done by a real session through `benchGHM.exam_ask`; sees cost, tokens, turns; spends tokens) |
+| `probes/` | `run(subject, text) -> dict` | `run` (shell command; sees exit, out, ms, bytes and files changed; `{ghm}` is GithubMaster's folder; `LAB_TIMEOUT` seconds, default 600), `claude` (one tool call by a real session through `benchGHM.replay`; spends tokens), `docs` (every command a committed .md names, checked by `docs.commands`; `docs: <git glob> [!<glob> to leave out]`), `task` (work done by a real session through `benchGHM.exam_ask`; sees cost, tokens, turns; spends tokens) |
 | `judges/` | `judge(seen, arg) -> (ok, said)` | `exit N` / `exit not N`, `has <regex>`, `lacks <regex>`, `under <key> <limit>`, `changed none` / `changed <glob>`, `is <word>` |
 
 ## Trials here
@@ -71,6 +71,24 @@ edited. `test_fleet.py` covers the key, the cap, resuming and the report with a 
 ```
 python workshop/lab/fleetGHM.py --list     # the jobs and their item counts; spends nothing
 python workshop/lab/fleetGHM.py --go       # every job until the cap (default $115)
+```
+
+## The evolver
+
+`evolverGHM.py` is the agent that evolves the context layers. Each cycle has five steps:
+
+1. Code gathers GHM's own evidence: the retire report, the shelf, the parent's pieces and past verdicts.
+2. A read-only Agent SDK session proposes one change to a parent preset: add, delete, swap or mutate.
+3. Code builds the change as a bench arm or a draft preset (`presets/experiments/drafts/evo-*.json`).
+4. `seriesGHM --cap` tests the candidate against its parent.
+5. Code, never the agent, judges it KEEP, DROP or NOT ENOUGH in `workshop/lab/evolver-out/ledger.jsonl`.
+
+It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. It commits
+nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
+
+```
+python -B workshop/lab/evolverGHM.py --cap 120     # cycles until the cap (parent keel, headroom, haiku screening)
+python -B workshop/lab/evolverGHM.py --show        # the ledger; spends nothing
 ```
 
 ## Found by the lab so far
@@ -97,3 +115,11 @@ Each line is a real session: it spends tokens.
 - `trials/contest.txt`: each stack gets the same task on the same repo, done by a real session (`task:`). Then a
   hidden test is run on what the session left. The test is in `hidden/`, outside every copy, so no session could
   read it. The report shows each stack's cost next to its pass or fail. This spends tokens: one session per stack.
+
+## gentle: 16 models of one bet
+
+`gentle/` holds 16 small working models of one bet: that thinking more gently and slowly, with the same budget
+spent more gradually, might use less. Nine run offline in seconds; seven turn real dials on real sessions (effort,
+a pause hook, a read cap, words, effort and stacks on two harder jobs, and a hook that rewrites the settings) and
+spend tokens only when asked. `python -B workshop/lab/gentle/gentleGHM.py` prints the table; `gentle/README.md`
+says how to play with it and what each bet came to; `trials/gentle.txt` keeps it true.

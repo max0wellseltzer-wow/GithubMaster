@@ -33,8 +33,8 @@ def fill(text: str, values: dict[str, str]) -> str:
 def lay_out(repo: Path, values: dict[str, str]) -> list[str]:
     made = []
     for src in sorted(SKELETON.rglob("*")):
-        if not src.is_file():
-            continue
+        if not src.is_file() or "__pycache__" in src.parts or src.suffix == ".pyc":   # a run without -B leaves caches
+            continue                                     # in skeleton/; laid out as text they crashed the start
         rel = fill(src.relative_to(SKELETON).as_posix(), values)
         dest = repo / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -43,7 +43,37 @@ def lay_out(repo: Path, values: dict[str, str]) -> list[str]:
     return made
 
 
+def selftest() -> int:
+    """Start a project in a temp folder: it lays out, applies the stack, passes its own tests, and refuses a folder
+    that is not empty and a name that is no package name."""
+    import tempfile
+    bad, tmp = [], Path(tempfile.mkdtemp()).resolve()   # the piece prints the real path of a folder behind a link
+    me = [sys.executable, "-B", str(Path(__file__).resolve())]
+    made = subprocess.run([*me, str(tmp / "demo"), "--purpose", "a selftest", "--no-graph"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+    repo = tmp / "demo"
+    bad += [f"the start failed: {made.returncode} {(made.stdout + made.stderr)[-200:]}"] * (made.returncode != 0 or f"PROJECT OK {repo}" not in made.stdout)
+    for rel in ("README.md", "src/demo/demo.py", "tests/test_demo.py", "config/checks.txt", ".claude/settings.json", "docs/60-plans/ACTIVE.md"):
+        bad += [f"{rel} was not laid out"] * (not (repo / rel).is_file())
+    left = [p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git/" not in p.as_posix()
+            and any(w in p.read_text(encoding="utf-8", errors="ignore") + p.name for w in ("PROJNAME", "PROJUPPER", "PROJPURPOSE", "PROJSTAMP"))]
+    bad += [f"placeholders left in {left[:3]}"] * bool(left)
+    bad += ["no CLAUDE.md may be written: only the owner writes one"] * (repo / "CLAUDE.md").exists()
+    bad += ["the check list does not run the project's tests"] * ("python -I -B tests/test_demo.py" not in (repo / "config/checks.txt").read_text(encoding="utf-8"))
+    bad += ["the purpose was not written"] * ("a selftest" not in (repo / "README.md").read_text(encoding="utf-8"))
+    bad += ["the start committed"] * bool(subprocess.run(["git", "log", "-1"], cwd=repo, capture_output=True).stdout)
+    again = subprocess.run([*me, str(repo), "--purpose", "x", "--no-graph"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    bad += [f"a folder that is not empty was not refused: {again.returncode}"] * (again.returncode != 1 or "is not empty" not in again.stderr)
+    named = subprocess.run([*me, str(tmp / "bad name"), "--purpose", "x", "--name", "Bad-Name", "--no-graph"], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    bad += [f"a bad package name was not refused: {named.returncode}"] * (named.returncode != 1 or "not a Python package name" not in named.stderr or (tmp / "bad name").exists())
+    for item in bad:
+        print("  " + item)
+    print("PROJECT BASE FAILED" if bad else "PROJECT BASE OK")
+    return 1 if bad else 0
+
+
 def main() -> int:
+    if sys.argv[1:] == ["--selftest"]:
+        return selftest()
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", type=Path)
     ap.add_argument("--purpose", required=True, help="one sentence: what the project is")
@@ -66,8 +96,6 @@ def main() -> int:
               f"is {owner}'s decision: they add `{repo.name}` to {dupes_guard.MACHINE_ALLOWED}.", file=sys.stderr)
         return 1
     name = a.name or re.sub(r"\W", "_", repo.name.lower())
-    if not a.name and name[:1].isdigit():      # a legal folder name such as 2024-app: a package name cannot start with a digit
-        name = "p_" + name
     if not re.fullmatch(r"[a-z_][a-z0-9_]*", name):
         print(f"REFUSED: {name!r} is not a Python package name; pass --name.", file=sys.stderr)
         return 1
@@ -88,7 +116,7 @@ def main() -> int:
         extra += ["--with", "kits/find/graphify/graphify.base --no-graph"]
     subprocess.run([sys.executable, "-B", str(G / "applyGHM.py"), str(repo), STACK, *extra], check=True)
 
-    res = subprocess.run(test.split(), cwd=repo, capture_output=True, text=True)
+    res = subprocess.run(test.split(), cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
     print(res.stdout.strip().splitlines()[-1] if res.stdout.strip() else res.stderr.strip())
     if res.returncode != 0:
         return 1

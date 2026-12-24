@@ -1,0 +1,3 @@
+# command: ghm untrack {ws}
+untracked {ws}
+[exit 0]

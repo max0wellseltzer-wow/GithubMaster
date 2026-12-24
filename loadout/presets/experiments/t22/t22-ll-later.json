@@ -1,6 +1,6 @@
 {
   "name": "t22-ll-later",
-  "for": "Ticket 22 arm: lean-long (as it was when this preset was made) plus caveman.later: nothing for two prompts, then caveman ultracave rules once (UserPromptSubmit). An arm, not a way of working: measured against lean-long on the long task.",
+  "for": "Ticket 22 arm: lean-long plus caveman.later: nothing for two prompts, then caveman ultracave rules once (UserPromptSubmit). An arm, not a way of working: measured against lean-long on the long task.",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -54,7 +54,7 @@
     "3. Wide reading goes to a subagent (haiku) that returns a card, not the files. Library docs through context7.",
     "4. Tests: `pytest -q`; a failing run comes cut to its evidence with a path to the rest. Do not rerun to see more: grep the file.",
     "5. Task changes: /clear. The state packet brings the work back. No model or effort switch mid-task.",
-    "6. End: three lines (RESULT / FILES / OPEN)."
+    "6. End: three lines (RESULT / FILES / OPEN); a reply to a question ends on its answer."
   ],
   "outside": [
     {

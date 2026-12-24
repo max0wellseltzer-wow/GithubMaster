@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the sum is within 5 percent of the measured start size on 5 workspaces.
 - dies if: a hand count by `wc -c` is as quick and as exact.
 
-### 234 `reads.samefile`
+### 234 reads.samefile
 - bred: `reads.once` x `trim.paths`, conjugation (reads.once keys on the path text; trim.paths shortens paths; the child resolves `./a`, `a/../a` and symlinks to one key, so spelling cannot hide a repeat)
 - asks: is this the file I already read under another spelling?
 - runs: PreToolUse, matcher `Read`. Resolves with `os.path.realpath`, then asks reads.once's table.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a changed command is never called a retry (0 in 100).
 - dies if: failed commands repeat identically in fewer than 1 session in 10.
 
-### 237 `trim.rows`
+### 237 trim.rows
 - bred: `trim.chunkptr` x `trim.blob`, crossover (chunkptr works on repeated blocks, blob on one big block; the child folds consecutive rows with the same first 12 characters into one row and a count)
 - asks: can runs of alike rows be said once?
 - runs: PostToolUse, matcher `Bash`, outputs over 3,000 bytes. Folds runs of 4 or more rows that share a prefix into `<row> x n`.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: unfolding gives the original text in 100 of 100 outputs.
 - dies if: bytes saved are under 5 percent on listings and logs.
 
-### 238 `reads.limit`
+### 238 reads.limit
 - bred: `reads.outline` x `context-audit`, heterosis (reads.outline works only when a file has a parser; the child adds a `limit` to any Read that has none, so no file enters whole by accident)
 - asks: did I mean to read the whole file?
 - runs: PreToolUse, matcher `Read`, no `limit`, file over 400 lines. Sets `updatedInput.limit` to 400 and appends 'N lines more'.
@@ -83,7 +83,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no server called even once in the K sessions is listed.
 - dies if: a listed server is called in the next 10 sessions.
 
-### 240 `trim.tree`
+### 240 trim.tree
 - bred: `trim.paths` x `trim.rare`, crossover (trim.paths shortens path strings; the child folds a listing (`ls -R`, `find`, `tree`) into directories with counts and shows the rare names)
 - asks: what does this listing show beyond its shape?
 - runs: PostToolUse, matcher `Bash`, listings over 3,000 bytes. Groups by directory, prints count and the 5 rarest extensions or names.

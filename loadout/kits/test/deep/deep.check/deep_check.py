@@ -34,13 +34,16 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = [p for p in HERE.parents if p.name == "loadout"][:1]
-sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in LOADOUT] + [
-    str(p / "kits/test" / sub) for p in LOADOUT for sub in ("tests/tests.near", "twice/twice.diff", "mutate/mutate.flip")]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folders, after the standard library
+    LOADOUT = [p for p in HERE.parents if p.name == "loadout"][:1]
+    sys.path += [str(p / "kits") for p in LOADOUT] + [
+        str(p / "kits/test" / sub) for p in LOADOUT for sub in ("tests/tests.near", "twice/twice.diff", "mutate/mutate.flip")]
 import hookkit as kit  # noqa: E402
-import mutate_flip  # noqa: E402
-import tests_near  # noqa: E402
-import twice_diff  # noqa: E402
+AS_HOOK = __name__ == "__main__" and sys.argv[1:2] != ["--selftest"]      # a part gone or damaged, as a hook: silence and a logged line
+mutate_flip = kit.part("mutate_flip", AS_HOOK)
+tests_near = kit.part("tests_near", AS_HOOK)
+twice_diff = kit.part("twice_diff", AS_HOOK)
 
 MAX_FILES = 3
 MAX_SEEN = 50       # changed files looked at for tests; the workspace's own .claude/ never counts
@@ -88,17 +91,38 @@ def stamp(top: Path, files: list) -> str:
     return hashlib.sha256(text.encode("utf-8", "replace")).hexdigest()[:16]
 
 
+PYTEST: dict = {}      # {folder: has pytest}: asked once per process (the selftest asked 4 times, 2026-12-13)
+
+
 def has_pytest(top: Path) -> bool:
-    try:
-        return subprocess.run([sys.executable, "-m", "pytest", "--version"], cwd=str(top), capture_output=True,
-                              timeout=60).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+    if top not in PYTEST:
+        try:
+            PYTEST[top] = subprocess.run([sys.executable, "-m", "pytest", "--version"], cwd=str(top),
+                                         capture_output=True, timeout=60).returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            PYTEST[top] = False
+    return PYTEST[top]
+
+
+def first_run(command: str, limit: float) -> tuple | None:
+    """Run 1 of twice.diff, capped like every run here (its whole process group stopped past `limit`): (exit code,
+    masked lines), or None past the cap. It was a separate run before the two compared ones (2026-12-13: one less)."""
+    import tempfile
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:     # files, not pipes: none can fill
+        code = mutate_flip.run_capped(command, limit, outs=(out, err))
+        if code is None:
+            return None
+        text = ""
+        for f in (out, err):
+            f.seek(0)
+            text += f.read().decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n")
+    return code, twice_diff.mask(text)
 
 
 def check(top: Path, files: dict, deadline: float) -> list:
     """The findings, one line each. Each test run is capped so that a file's 2 + LIMIT + 1 runs fit in what is left
-    of the budget; a run past its cap counts as a failure (mutate_flip.run_capped kills its whole process group)."""
+    of the budget; a run past its cap counts as a failure (mutate_flip.run_capped kills its whole process group).
+    Runs per file: two compared (the first capped), then one per flip; no separate baseline (2026-12-13)."""
     found = []
     for rel, tests in files.items():
         left = deadline - time.time()
@@ -111,10 +135,11 @@ def check(top: Path, files: dict, deadline: float) -> list:
         try:
             import os
             os.chdir(top)
-            if mutate_flip.run_capped(command, max(cap, min(left / 3, 120))) is None:
+            run1 = first_run(command, max(cap, min(left / 3, 120)))
+            if run1 is None:
                 found.append(f"{rel}: its tests ran past {int(max(cap, min(left / 3, 120)))} s; not checked further")
                 continue
-            codes, diff = twice_diff.compare(command, 2, timeout=max(cap, min(left / 3, 120)))
+            codes, diff = twice_diff.compare(command, 2, timeout=max(cap, min(left / 3, 120)), first=run1)
             if len(set(codes)) > 1 or diff:
                 found.append(f"{rel}: its tests are not steady over two runs (exit codes {codes}); first difference: "
                              + (diff[0] if diff else "exit code only"))
@@ -122,10 +147,11 @@ def check(top: Path, files: dict, deadline: float) -> list:
             if codes[0] != 0:
                 found.append(f"{rel}: its tests fail ({', '.join(tests)}); fix them first")
                 continue
-            copy = kit.home(top) / BACKUP / rel
+            copy = kit.own_home(top) / BACKUP / rel       # never through a `.claude` that is a link (no git): OSError
             copy.parent.mkdir(parents=True, exist_ok=True)
             copy.write_bytes((top / rel).read_bytes())
-            alive, tried, problem = mutate_flip.flip(top / rel, command, timeout=max(1.0, cap))
+            # passed: both compared runs just passed on this very file, so flip skips its own baseline run
+            alive, tried, problem = mutate_flip.flip(top / rel, command, timeout=max(1.0, cap), passed=True)
             if not problem:
                 copy.unlink()
         finally:

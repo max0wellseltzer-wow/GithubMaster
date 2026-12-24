@@ -61,6 +61,7 @@ def selftest() -> int:
         bad.append("a folder that is not there was not refused")
     except SystemExit:
         pass
+    bad += settings_merge.unmade_repo(Path(__file__))
     shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)
@@ -71,7 +72,6 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    install(Path(sys.argv[1]))
-    print(f"run.hint installed in {Path(sys.argv[1]).resolve()}")
+    repo = settings_merge.repo_arg(sys.argv[1:], __doc__)
+    install(repo)
+    print(f"run.hint installed in {repo.resolve()}")

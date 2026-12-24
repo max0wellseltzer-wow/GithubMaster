@@ -18,9 +18,9 @@ it is the window across every session on the PC, against its own history. Cost e
 window passes SHARE, then one line, once. State: per transcript, its counted rows, in the system temp folder.
 Standard library only.
 """
+from __future__ import annotations
 
 import json
-import os
 import sys
 import tempfile
 import time
@@ -158,11 +158,6 @@ def selftest() -> int:
     later = now + 6 * 3600
     bad += ["a window that is over was told"] * bool(reply(ask, projects, home, later))
     bad += ["another event was answered"] * bool(reply({"hook_event_name": "Stop"}, projects, home, now))
-    import subprocess
-    nobody = tempfile.mkdtemp()                              # `now` with no transcripts must say so, not print nothing
-    shown = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "now"], capture_output=True, text=True,
-                           env={**os.environ, "HOME": nobody, "USERPROFILE": nobody})
-    bad += ["now printed nothing with no transcripts"] * ("no transcripts" not in shown.stdout)
     for item in bad:
         print("  " + item)
     print("USAGE WINDOW FAILED" if bad else "USAGE WINDOW OK")
@@ -173,19 +168,16 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     if sys.argv[1:2] == ["now"]:
-        projects = Path.home() / ".claude" / "projects"
-        found = windows(all_rows(projects))
-        if not found:                                        # say so: silence reads as broken
-            print(f"no transcripts under {projects} in the last {DAYS} days")
+        found = windows(all_rows(Path.home() / ".claude" / "projects"))
         for start, spent in found:
             print(f"{time.strftime('%a %H:%M', time.localtime(start))}  {spent / 1e6:8.2f}M")
         if found and time.time() < found[-1][0] + HOURS * 3600:
             print(f"now: {found[-1][1] / 1e6:.2f}M, resets {time.strftime('%H:%M', time.localtime(found[-1][0] + HOURS * 3600))}")
-        elif found:
-            print("no window open now")
         sys.exit(0)
     try:
-        said = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        said = reply(event)
         if said:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(said)

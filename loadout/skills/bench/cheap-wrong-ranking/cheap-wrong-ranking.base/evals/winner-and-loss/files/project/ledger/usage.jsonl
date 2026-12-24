@@ -1,0 +1,15 @@
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.44, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.46, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.45, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.47, "helpers_usd": 0}
+{"arm": "bare", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.43, "helpers_usd": 0}
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.21, "helpers_usd": 0}
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.22, "helpers_usd": 0}
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.2, "helpers_usd": 0}
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.23, "helpers_usd": 0}
+{"arm": "lean-long", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.21, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.08, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.09, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "WRONG", "cost_list_usd": 0.07, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.08, "helpers_usd": 0}
+{"arm": "short-cut", "sheet": "wide-exam.toml", "model": "sonnet", "q": "wide-01", "verdict": "RIGHT", "cost_list_usd": 0.09, "helpers_usd": 0}

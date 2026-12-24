@@ -14,7 +14,9 @@ once; the preset's rules come first, then the card index, then the state packet,
 CAP takes the least of it; lines meant for the session that started (RTK savings, the doctor's report) are
 left out; a group whose matcher names another source (compact) is not run. Hooks run with GHM_SUBAGENT=1,
 so the ones that write state (the doctor's told stamp, a graph rebuild) can leave it alone. A lean-reader or
-Explore agent gets the card index only. What the hooks said is kept TTL seconds (GHM_SUBAGENT_CACHE,
+Explore agent gets the card index only. Any other part (kind "other": notices, fault lists, reminders) is
+given as its first line only, at most HEADLINE bytes: the subagent learns it exists, the owner's detail stays
+with the owner (idea #11, 2026-12-18: 4,058 B fed '{}' before, measured after in build-A.md). What the hooks said is kept TTL seconds (GHM_SUBAGENT_CACHE,
 default 60, 0 for none) per settings file and mtime, so a fan-out runs them once.
 
     --selftest
@@ -31,12 +33,14 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 CAP = 4_000
 EACH = 1_600
+HEADLINE = 300   # an "other" part is told as its first line, cut here
 
 
 def ttl() -> float:
@@ -48,10 +52,17 @@ def ttl() -> float:
 
 
 TTL = ttl()   # seconds the heard parts are kept; 0 runs the hooks every time
-ORDER = ["preset", "cards", "packet", "other"]   # in order of worth: what is cut at CAP is the least of it
-FOR_TYPE = {"lean-reader": {"cards"}, "Explore": {"cards"}}   # agent types that look things up get the card index only
-MAIN_ONLY = ("RTK is on:", "doctorGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
-             "This worktree's code graph is being built")   # lines for the session that started, not a subagent
+ORDER = ["preset", "cards", "memory", "packet", "other"]   # in order of worth: what is cut at CAP is the least of it
+# Agent types that look things up get the card index only; apex agents carry their own rules in their body, so the
+# preset's again is paid twice. Agents that never work in the repo get nothing: claude-code-guide reads Claude Code's
+# docs on the web, statusline-setup edits ~/.claude settings. Every subagent pays CAP (about 1,000 tokens), and the
+# one quality signal for the hook (cost per right, 0.42 with vs 0.54 without, workshop/research lace-1) is from the
+# repo work those agents do not do.
+FOR_TYPE = {"lean-reader": {"cards", "memory"}, "Explore": {"cards"}, "apex-reader": {"cards", "memory"},
+            "apex-worker": {"cards", "memory"},        # memory: Max 2026-12-18, quality and recall with the savings
+            "claude-code-guide": set(), "statusline-setup": set()}
+MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
+             "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 
@@ -67,7 +78,7 @@ def clip(text: str, limit: int, more: str = "") -> str:
     return (kept.rsplit("\n", 1)[0] if "\n" in kept else kept) + tail
 
 
-def key_of(command: str) -> tuple:
+def sub_key(command: str) -> tuple:
     """What makes two hook commands the same hook: the script's file name and its arguments, wherever the copy
     lives (.claude/hooks/x.py and loadout/kits/.../x.py are one hook, x.py --start and x.py hook are not)."""
     try:
@@ -96,6 +107,8 @@ def part_kind(text: str, script: str) -> str:
         return "preset"
     if text.startswith("@ ") or text.startswith("This repo has a card index"):
         return "cards"
+    if script == "memory.py":
+        return "memory"
     if script == "state_packet.py":
         return "packet"
     return "other"
@@ -114,44 +127,71 @@ def split(text: str) -> list[str]:
     return [part for part in out if part]
 
 
+LISTS = ("settings.json", "settings.local.json", "switchboard.json", "startpack.txt")   # where start hooks are listed
+
+
+def start_commands(settings: dict) -> list[dict]:
+    """[{matcher, command}] for each SessionStart hook the workspace runs, from hookkit.hooks_in_force: the settings,
+    the switchboard's slots that are not off and the start list, less the lines that only run those two. Read alone,
+    the settings name one runner and a subagent was told almost nothing (2026-12-18). hookkit.py is beside this
+    file where a kit put it and in kits/ where this lives; where it is in neither, the settings alone are read."""
+    place = next((p for p in (HERE.parent, *HERE.parents[1:4]) if (p / "hookkit.py").is_file()), None)
+    if place is None:
+        return [{"matcher": group.get("matcher"), "command": hook.get("command")}
+                for group in settings.get("hooks", {}).get("SessionStart", []) for hook in group.get("hooks", [])]
+    if str(place) not in sys.path:
+        sys.path.insert(0, str(place))
+    import hookkit
+    return [row for row in hookkit.hooks_in_force(ROOT, "SessionStart") if not row["runner"]]
+
+
 def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     """(kind, text, command) for each thing the workspace's SessionStart hooks say, each hook run once."""
     payload = json.dumps(dict(event, hook_event_name="SessionStart", source="startup"))
     env = dict(os.environ, CLAUDE_PROJECT_DIR=ROOT.as_posix(), GHM_SUBAGENT="1")
-    ran, parts = set(), []
-    for group in settings.get("hooks", {}).get("SessionStart", []):
-        if not matches(group):
-            continue
-        for hook in group.get("hooks", []):
-            command = str(hook.get("command") or "").strip()
-            key = key_of(command)
-            if not command or not key or "subagent_start.py" in command or key in ran:
-                continue                          # a hook registered twice (two copies of one script) runs once
-            ran.add(key)
+    ran, jobs = set(), []
+    for row in start_commands(settings):
+        command = str(row.get("command") or "").strip()
+        key = sub_key(command)
+        if not matches(row) or not command or not key or "subagent_start.py" in command or key in ran:
+            continue                              # a hook registered twice (two copies of one script) runs once
+        ran.add(key)
+        jobs.append((command, key))
+
+    def one(job: tuple[str, tuple]) -> list[tuple[str, str, str]]:
+        command, key = job
+        try:
+            done = subprocess.run(shlex.split(command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())),
+                                  input=payload, capture_output=True, text=True, cwd=ROOT, env=env, timeout=20,
+                                  encoding="utf-8", errors="replace")
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return []                             # a hook that cannot run tells the subagent nothing; it never stops it
+        text = done.stdout.strip()
+        if text.startswith("{"):                  # a hook may answer in JSON instead of plain text
             try:
-                done = subprocess.run(shlex.split(command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())),
-                                      input=payload, capture_output=True, text=True, cwd=ROOT, env=env, timeout=20,
-                                      encoding="utf-8", errors="replace")
-            except (OSError, ValueError, subprocess.TimeoutExpired):
-                continue                          # a hook that cannot run tells the subagent nothing; it never stops it
-            text = done.stdout.strip()
-            if text.startswith("{"):              # a hook may answer in JSON instead of plain text
-                try:
-                    text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or text
-                except (ValueError, AttributeError):
-                    pass
-            text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()
-            for part in split(text):
-                parts.append((part_kind(part, key[0]), part, command))
+                text = json.loads(text).get("hookSpecificOutput", {}).get("additionalContext") or ""
+                # a JSON answer with only a systemMessage was for the owner, never for a model (brain, 2026-12-06)
+            except ValueError:
+                pass                              # not JSON after all: plain text that starts with {
+            except AttributeError:
+                text = ""                         # JSON not in the hook answer's shape: told to no subagent, owner lines and all
+        text = "\n".join(line for line in text.splitlines() if not line.startswith(MAIN_ONLY)).strip()
+        return [(part_kind(part, key[0]), part, command) for part in split(text)]
+
+    # Side by side, as Claude Code runs one event's hooks: the wait is the slowest hook, not their sum (12 hooks
+    # one after another took 4.4 s, and 42 s while a graph rebuilt, 2026-12-05). The parts keep settings order.
+    with ThreadPoolExecutor(max(1, min(8, len(jobs)))) as pool:
+        parts = [part for found in pool.map(one, jobs) for part in found]
     return parts
 
 
 def cached(settings_file: Path, settings: dict, event: dict) -> list:
     """The parts, heard at most once per TTL seconds for one settings file: a fan-out of ten subagents runs the
-    workspace's hooks once, not ten times. The cache is keyed on the settings file's path and mtime."""
+    workspace's hooks once, not ten times. The cache is keyed on the workspace and the mtime of each file that
+    lists start hooks (LISTS)."""
     if TTL <= 0:
         return heard(settings, event)
-    stamp = str(settings_file.stat().st_mtime_ns)
+    stamp = " ".join(str(f.stat().st_mtime_ns) if f.is_file() else "-" for f in map(settings_file.with_name, LISTS))
     where = ROOT.as_posix() + "\n" + str(event.get("cwd") or "")   # a subagent in a worktree hears that worktree's card
     spot = Path(tempfile.gettempdir()) / ("ghm-subagent-" + hashlib.sha1(where.encode()).hexdigest()[:12] + ".json")
     try:
@@ -168,6 +208,18 @@ def cached(settings_file: Path, settings: dict, event: dict) -> list:
     return parts
 
 
+RECALL = ("MEMORY (what earlier sessions learned; the titles below are the newest): before you conclude, "
+          "`python .claude/hooks/memory.py search <words>` prints the notes that match. Saving a note is the main session's.")
+
+
+def for_subagent(kind: str, text: str) -> str:
+    """A part as a subagent needs it. memory: how to search, and the titles of what was learned; how to add a note
+    and the [working] lines (the main session's own open tasks) are left out. other: its first line only."""
+    if kind == "memory":
+        return "\n".join([RECALL] + [line for line in text.splitlines()[1:] if not line.startswith(("[working]", "(cut"))])
+    return clip(text.splitlines()[0], HEADLINE) if kind == "other" else text
+
+
 def told(event: dict) -> str:
     settings_file = ROOT / ".claude" / "settings.json"
     try:
@@ -177,9 +229,10 @@ def told(event: dict) -> str:
     wanted = FOR_TYPE.get(str(event.get("agent_type") or ""))
     seen, kept = set(), []
     for kind, text, command in sorted(cached(settings_file, settings, event), key=lambda part: ORDER.index(part[0])):
-        if text in seen or (wanted and kind not in wanted):
+        if text in seen or (wanted is not None and kind not in wanted):
             continue                              # the same block printed by two hooks is told once
         seen.add(text)
+        text = for_subagent(kind, text)
         kept.append(clip(text, EACH, "echo '{}' | " + command.replace("$CLAUDE_PROJECT_DIR", ROOT.as_posix())))
     return clip("\n\n".join(kept), CAP)
 
@@ -188,16 +241,28 @@ def selftest() -> int:
     global ROOT
     global TTL
     problems, TTL = [], 0
+    mem = for_subagent("memory", "MEMORY: add `x`\n[working] mine\n[facts] a fact\n(cut; run list)")
+    problems += ["memory for a subagent is not search + learned titles"] * (mem != RECALL + "\n[facts] a fact")
+    problems += ["an other part is not its first line"] * (for_subagent("other", "a\nb") != "a")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ROOT = Path(tmp).resolve()
         say = lambda text: {"hooks": [{"type": "command", "command": f'python -S -B -c "print({text!r})"'}]}
         (ROOT / ".claude").mkdir()
+        (ROOT / "owner.py").write_text("import json\nprint(json.dumps({'systemMessage': 'FOR THE OWNER ONLY'}))\n", encoding="utf-8")
+        (ROOT / "odd.py").write_text("import json\nprint(json.dumps({'systemMessage': 'FOR THE OWNER ONLY', 'hookSpecificOutput': 'x'}))\n",
+                                     encoding="utf-8")
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
-            say("RULE ONE"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
+            {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/owner.py"'}]},
+            {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/odd.py"'}]},
+            say("RULE ONE"), say("RULE TWO"), say("x" * 5000), {"hooks": [{"type": "command", "command": "no-such-program-here"}]},
             {"hooks": [{"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py"'}]},
             {"hooks": [{"type": "command", "command": "   "}]},
         ]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
+        if not 0 <= text.find("RULE ONE") < text.find("RULE TWO"):
+            problems.append("the parts are not in the settings' order")
+        if "FOR THE OWNER ONLY" in text:
+            problems.append("a JSON answer with only a systemMessage (for the owner) reached the subagent")
         if "RULE ONE" not in text:
             problems.append("a SessionStart hook's output did not reach the subagent")
         if len(text.encode()) > CAP or "x" * (EACH + 50) in text:
@@ -223,6 +288,7 @@ def selftest() -> int:
                                               "command": f'python -S -B "$CLAUDE_PROJECT_DIR/{where}/count_hook.py"' + "".join(" " + a for a in args)}]}
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
             say("OTHER FIRST"), run(".claude/hooks"), run("loadout"), say("OTHER FIRST"),
+            say("OTHER HEAD\nOTHER LINE TWO"),
             dict(say("ONLY AT COMPACT"), matcher="compact")]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
         ran = (hooks / "ran.txt").read_text() if (hooks / "ran.txt").is_file() else ""
@@ -234,11 +300,17 @@ def selftest() -> int:
             problems.append("the parts are not in order: preset rules, card index, then the rest")
         if any(f"{n}. " not in text for n in ("1", "2", "3", "4", "5")):
             problems.append("the preset's rules were cut")
+        if "OTHER LINE TWO" in told({"agent_type": "lean-worker"}) or "OTHER HEAD" not in text:
+            problems.append("an 'other' part was given whole, or lost its first line")
         if "RTK is on" in text or "ONLY AT COMPACT" in text:
             problems.append("a main-session line, or a hook matched to compact only, reached the subagent")
         lean = told({"agent_type": "lean-reader"})
         if "card index" not in lean or "PRESET" in lean or "OTHER FIRST" in lean:
             problems.append("a reader was given more than the card index")
+        if told({"agent_type": "claude-code-guide"}) != "":
+            problems.append("an agent that never works in the repo was told about it")
+        if told({"agent_type": "apex-reader"}) != lean:
+            problems.append("an apex reader was not given the card index only")
         TTL = 60
         (hooks / "ran.txt").unlink()
         told({}), told({})
@@ -252,9 +324,44 @@ def selftest() -> int:
             problems.append("a GHM_SUBAGENT_CACHE that is not a number did not keep the default")
         del os.environ["GHM_SUBAGENT_CACHE"]
         TTL = 0
+        # hooks behind the two runners: settings.json then names only them (a subagent was told almost nothing, 2026-12-18)
+        run = lambda line: {"hooks": [{"type": "command", "command": line}]}  # noqa: E731
+        (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+            run("python switchboard.py run SessionStart"), run("python cache_startpack.py --hook")]}}), encoding="utf-8")
+        (ROOT / ".claude/switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", **say("SLOT RULE")["hooks"][0]},
+            {"event": "SessionStart", "mode": "off", **say("OFF RULE")["hooks"][0]},
+            {"event": "Stop", **say("STOP RULE")["hooks"][0]}]}), encoding="utf-8")
+        (ROOT / ".claude/startpack.txt").write_text("# the start list\n" + "\n".join(
+            lead + say(text)["hooks"][0]["command"] for lead, text in (("first ", "LIST RULE"), ("@compact ", "COMPACT RULE"))) + "\n",
+            encoding="utf-8")
+        text = told({})
+        for want, name in (("SLOT RULE", "a switchboard slot"), ("LIST RULE", "a start-list line")):
+            if want not in text:
+                problems.append(f"what {name} says at a start did not reach the subagent")
+        for never, name in (("OFF RULE", "a slot switched off"), ("STOP RULE", "another event's slot"),
+                            ("COMPACT RULE", "a start-list line for compact starts only")):
+            if never in text:
+                problems.append(f"{name} was run for a subagent")
+        for name in ("switchboard.json", "startpack.txt"):
+            (ROOT / ".claude" / name).unlink()
         (ROOT / ".claude/settings.json").unlink()
         if told({}) != "":
             problems.append("a workspace with no settings must tell the subagent nothing, not fail")
+        board = {"hooks": {"SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}, {"command": "python own.py"}]}]}}
+        (ROOT / ".claude/switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "python slot.py"}, {"event": "SessionStart", "command": "python off.py", "mode": "off"},
+            {"event": "Stop", "command": "python stop.py"}, {"event": "SessionStart", "command": "python cache_startpack.py --hook"}]}),
+            encoding="utf-8")
+        (ROOT / ".claude/startpack.txt").write_text("# a note\n@compact python keep.py\nfirst python doctor.py\n", encoding="utf-8")
+        (ROOT / ".claude/settings.json").write_text(json.dumps(board), encoding="utf-8")
+        got = [(row.get("matcher") or "", row["command"]) for row in start_commands(board)]
+        if got != [("", "python own.py"), ("", "python slot.py"), ("compact", "python keep.py"), ("", "python doctor.py")]:
+            problems.append(f"a switchboard's start was not its hooks one by one: {got}")
+        plain = {"hooks": {"SessionStart": [{"hooks": [{"command": "python own.py"}]}]}}
+        (ROOT / ".claude/settings.json").write_text(json.dumps(plain), encoding="utf-8")
+        if [(row.get("matcher") or "", row["command"]) for row in start_commands(plain)] != [("", "python own.py")]:
+            problems.append("settings that run no switchboard were given its slots")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("SUBAGENT START " + ("FAILED" if problems else "OK"))

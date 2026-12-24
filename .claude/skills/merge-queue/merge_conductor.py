@@ -138,6 +138,7 @@ def coverage(base: str, old: str, new: str, cwd: str | None = None) -> list[str]
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     with tempfile.TemporaryDirectory() as d:
         def g(*a: str) -> str:
             return git(*a, cwd=d).stdout.strip()
@@ -176,7 +177,7 @@ def selftest() -> int:
         g("add", "."); g("commit", "-qm", "plain message")
         sneaky = g("rev-parse", "HEAD")
         g("checkout", "-q", "lossy"); g("checkout", "-qb", "mergefix")
-        r = subprocess.run(GIT + ["merge", "-q", "good"], cwd=d, capture_output=True, text=True)
+        subprocess.run(GIT + ["merge", "-q", "good"], cwd=d, capture_output=True, text=True)
         open(f"{d}/a.py", "w").write("one\nkeep\nresolved with merged-only words\n")
         g("add", "."); g("commit", "-qm", "merge")
         mfix = g("rev-parse", "HEAD")

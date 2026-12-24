@@ -1,0 +1,5 @@
+# Many Claude sessions at once, desktop and cloud, run by Max's Deck program (repo deck): one session holds the
+# slot to write and to be instructed mid-response, bloated sessions are reborn from their card. Install Deck first
+# (Install-Deck.bat); this stack wires a repo to it. No saving measured as a stack yet.
+kits/limit/budget/budget.deck
+kits/remember/shutdown/shutdown.stub

@@ -54,6 +54,18 @@ def common(repo: Path) -> Path | None:
     return Path(out.strip()) if code == 0 and out.strip() else None
 
 
+def real(path: Path) -> str:
+    """The path as this system resolves it, the way git names the checkout: a transcript can name a file through a
+    link (macOS: /var is /private/var) or a Windows short name (RUNNER~1), and then no dirty file matched it. A name
+    on another machine's share is left as written: asking about it would be a network request."""
+    if str(path).startswith(("\\\\", "//")):
+        return path.as_posix()
+    try:
+        return path.resolve().as_posix()
+    except (OSError, ValueError, RuntimeError):
+        return path.as_posix()
+
+
 def one(text: str, n: int) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= n else text[: n - 1] + "…"
@@ -141,10 +153,12 @@ def autopsy(path: Path, repo: Path) -> list[str]:
         top = Path(git(repo, "rev-parse", "--show-toplevel")[0] or repo).resolve()
         dirty = []
         for row in git(repo, "status", "--porcelain")[0].splitlines():
-            dirty.append((top / row[3:].split(" -> ")[-1].strip().strip('"')).as_posix())
+            name = row[3:].split(" -> ")[-1].strip().strip('"')
+            # as_posix() drops the "/" git puts after an untracked folder; keep it so the prefix match below works
+            dirty.append((top / name).as_posix() + ("/" if name.endswith("/") else ""))
         hit = []
         for f in dict.fromkeys(files):
-            full = (Path(f) if Path(f).is_absolute() else top / f).as_posix()
+            full = real(Path(f) if Path(f).is_absolute() else top / f)
             if any(full == d or (d.endswith("/") and full.startswith(d)) for d in dirty):
                 hit.append(full[len(top.as_posix()) + 1:] if full.startswith(top.as_posix() + "/") else full)
         if hit:
@@ -204,6 +218,7 @@ def start() -> int:
 
 
 def selftest() -> int:
+    import shutil
     import tempfile
     cases = []
 
@@ -249,10 +264,22 @@ def selftest() -> int:
         f.write_text("x")
         edit = [use("e", "Write", file_path=str(f)), res("e")]
         cases.append(("edits left dirty are orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        try:                                             # the same file named through a link to the repo, as macOS names /var
+            (t / "link").symlink_to(repo, target_is_directory=True)
+            linked = [use("e", "Write", file_path=str(t / "link" / "p.py")), res("e")]
+            cases.append(("an edit named through a link is the same file", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        except OSError:                                  # Windows without the right to make links: its short names are the same case
+            pass
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))
         f.unlink()
+        (repo / "new").mkdir()
+        (repo / "new" / "q.py").write_text("x")
+        inner = [use("n", "Write", file_path=str(repo / "new" / "q.py")), res("n")]
+        cases.append(("an edit inside a new untracked folder is orphaned",
+                      names(inner + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
+        shutil.rmtree(repo / "new")
         cases.append(("edited files no longer dirty are not orphaned", names(edit + [use("z", "Bash", command="ls")]) == ["cut"]))
         dead = write(t / "dead.jsonl", [ask, use("a", "Bash", command="make")])
         found = autopsy(dead, repo)
@@ -267,6 +294,13 @@ def selftest() -> int:
             os.utime(pd / f"{name}.jsonl", (when, when))
         cases.append(("the current session is skipped", previous(repo, skip="bbbb2222").stem == "aaaa1111"))
         cases.append(("a named session is found", previous(repo, session="aaaa").stem == "aaaa1111"))
+        def hook(source):
+            return subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True,
+                                  text=True, input=json.dumps({"cwd": str(repo), "source": source, "session_id": "bbbb2222"}),
+                                  timeout=120)
+        resumed, started = hook("resume"), hook("startup")
+        cases.append(("the SessionStart hook prints the last session's death at startup, not on resume",
+                      resumed.stdout == "" and started.returncode == 0 and "THE LAST SESSION HERE (aaaa1111" in started.stdout))
     problems = [label for label, held in cases if not held]
     for p in problems:
         print("  " + p, file=sys.stderr)

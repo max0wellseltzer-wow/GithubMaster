@@ -17,7 +17,6 @@ involved. This skill builds and shows; it does not add a session hook. For the h
    ```bash
    python3 -S -B {{GHM}}/loadout/kits/find/fractal/fractal.base/fractal.py build <repo>
    ```
-   It prints `fractal: <N> cards over <M> files in <S> s -> graphify-out/fractal-cards.db`.
 4. Print the root card, the one a session is shown at its start:
    ```bash
    python3 -S -B {{GHM}}/loadout/kits/find/fractal/fractal.base/fractal.py root <repo>

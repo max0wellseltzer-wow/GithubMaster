@@ -1,4 +1,4 @@
-"""Weekly retro: commits, most touched files, biggest commit, reverts, unmerged branches, new TODO lines.
+"""Weekly retro: commits, most touched files, biggest commit, reverts, unmerged branches, re-edited files, new TODO lines.
 
     python .claude/hooks/watch_retro.py [repo] [--days 7]
     python watch_retro.py --selftest
@@ -12,7 +12,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "watch.churn"), str(HERE.parent / "watch.todos")] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE), str(HERE.parent / "watch.churn"), str(HERE.parent / "watch.todos")]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 import watch_churn as churn  # noqa: E402
 
@@ -41,6 +43,7 @@ def render(top, days) -> str:
            "  most touched: " + ", ".join(f"{f} x{n}" for f, n in files),
            "  biggest commit: " + (f"{big[0][0]} ({big[0][1]} lines changed)" if big else "none"),
            "  branches with commits not on " + f"{cur}: " + (", ".join(side) or "none"),
+           "  re-edited, likely next to change: " + (", ".join(f"{f} x{n}" for n, f in churn.reedited(top)[:5]) or "none"),
            f"  new TODO lines: {len(todo)}"]
     return "\n".join(out + [f"    {rel} ({s}): {text[:80]}" for s, rel, text in todo[:5]])
 
@@ -59,7 +62,23 @@ def selftest() -> int:
     bad += ["side branch missed"] * ("side (+1)" not in text)
     bad += ["TODO missed"] * ("new TODO lines: 1" not in text or "a.py" not in text)
     bad += ["most touched wrong"] * ("b.py x2" not in text)
+    bad += ["re-edited line wrong"] * ("likely next to change: b.py x2\n" not in text)
     bad += ["empty window not said"] * ("no commits" not in render(Path("/nonexistent-watch"), 7))
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_retro.py', 'hookkit.py', 'watch_churn.py', 'watch_todos.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in [] if "watch_retro.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not [] and bool(wired))
     return kit.report("WATCH RETRO", bad)
 
 

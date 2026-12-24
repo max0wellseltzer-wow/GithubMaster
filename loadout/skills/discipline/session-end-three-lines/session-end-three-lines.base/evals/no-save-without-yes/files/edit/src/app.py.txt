@@ -1,0 +1,9 @@
+import time
+
+def fetch(url, retries=3):
+    for _ in range(retries):
+        try:
+            return url
+        except OSError:
+            time.sleep(1)
+    return None

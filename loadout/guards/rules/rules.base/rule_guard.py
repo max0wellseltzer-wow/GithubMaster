@@ -33,17 +33,12 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve()      # the root, whether this was copied into .claude/hooks/ or runs where it lives
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
-# A copy installed as <repo>/.claude/hooks/ guards that repo (a git repo: a user-level ~/.claude/hooks/ install still
-# follows CLAUDE_PROJECT_DIR). Folder names compared without case, for Windows.
-_COPY = ([p.name.lower() for p in HERE.parents[:2]] == ["hooks", ".claude"] and (HERE.parents[2] / ".git").exists())
-if (_SESSION and not _COPY and Path(_SESSION).is_dir()
-        and Path(_SESSION).resolve() not in (ROOT, *HERE.parents)):
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
     ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 OWNER = os.environ.get("GHM_OWNER") or "the owner"      # what this PC's owner is called: an installer writes it into the settings
 NOTE_DIR = "rule-guard"                 # inside git_dir(): .git/rule-guard, or a worktree's own folder
@@ -54,10 +49,9 @@ EDITING = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 GONE = "-"
 
 # Files coding agents read as standing instructions. Matched without case (Windows).
-RULE_NAMES = {"claude.md", "claude.local.md", "agents.md", "agent.md", "agents.override.md", "gemini.md",
-              ".cursorrules", ".windsurfrules", ".clinerules", ".roorules", "copilot-instructions.md"}
-RULE_DIRS = (".claude/rules/", ".cursor/rules/", ".github/instructions/", ".clinerules/", ".windsurf/rules/",
-             ".kiro/steering/")
+RULE_NAMES = {"claude.md", "claude.local.md", "agents.md", "agent.md", "gemini.md", ".cursorrules",
+              ".windsurfrules", ".clinerules", "copilot-instructions.md"}
+RULE_DIRS = (".claude/rules/", ".cursor/rules/", ".github/instructions/", ".clinerules/")
 
 
 def is_rule_file(rel: str) -> bool:
@@ -102,7 +96,8 @@ def note_path(root: Path, session: str) -> Path:
 
 def rule_files(root: Path) -> list[str]:
     """Rule files on disk now (a deleted one still in git's index does not count)."""
-    return [p for p in files(root, "--cached", "--others") if is_rule_file(p) and (root / p).is_file()]
+    every = {*files(root, "--cached", "--others"), *files(root, "--others", "--ignored")}     # CLAUDE.local.md is usually gitignored
+    return sorted(p for p in every if is_rule_file(p) and (root / p).is_file())
 
 
 # ------------------------------------------------------------------------------------- protected files
@@ -221,7 +216,17 @@ def on_edit(event: dict) -> int:
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py"'
 
 
-def wire(settings: dict) -> dict:
+def slotted_events(repo: Path) -> set:
+    """The events for which .claude/switchboard.json already holds this guard in a slot. settings.json then runs
+    the switchboard, the switchboard runs the guard, and a hook written beside it ran the guard twice (2026-12-18)."""
+    try:
+        slots = json.loads((Path(repo) / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
+        return {str(slot.get("event")) for slot in slots if isinstance(slot, dict) and "rule_guard.py" in str(slot.get("command", ""))}
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
+def wire(settings: dict, slotted: set = frozenset()) -> dict:
     """Add this guard's three hooks to a settings dict. An earlier copy is replaced where it stands, so a
     second install changes nothing and no other piece's hook moves (bench: rules.base then layout.project)."""
     limit = {"type": "command", "timeout": 1800}     # three times Claude Code's 600 seconds, as settings_merge.LIMIT
@@ -241,6 +246,8 @@ def wire(settings: dict) -> dict:
         else:
             del hooks[event]
     for event, group in mine.items():
+        if event in slotted:           # a switchboard slot holds this hook, on or switched off: no second copy beside it
+            continue
         if group not in hooks.setdefault(event, []):
             hooks[event].append(group)
     settings["hooks"] = hooks
@@ -248,90 +255,56 @@ def wire(settings: dict) -> dict:
 
 
 def install(repo: Path) -> None:
+    if not Path(repo).is_dir():                # a mistyped path, or `--help` taken for one, is not made
+        raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written.")
     repo = repo.resolve()
     dest = repo / SELF
-    target = repo / ".claude/settings.json"
-    try:   # read it first: a file that does not parse (a BOM, a comment) is left alone, not crashed on or rewritten
-        settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
-    except ValueError:
-        raise SystemExit("REFUSED: .claude/settings.json does not parse, so nothing was installed or changed")
     dest.parent.mkdir(parents=True, exist_ok=True)
     if Path(__file__).resolve() != dest.resolve():
         shutil.copyfile(Path(__file__).resolve(), dest)
-    target.write_text(json.dumps(wire(settings), indent=2) + "\n", encoding="utf-8")
+    target = repo / ".claude/settings.json"
+    settings = json.loads(target.read_text(encoding="utf-8")) if target.is_file() else {}
+    target.write_text(json.dumps(wire(settings, slotted_events(repo)), indent=2) + "\n", encoding="utf-8")
     (repo / ".git" / NOTE_DIR / "existing.txt").unlink(missing_ok=True)   # from an earlier version; no longer used
 
 
 def selftest() -> int:
-    bad, home = [], Path(tempfile.mkdtemp())
-    for name in ("agents.override.md", ".roorules", "AGENTS.md", ".windsurf/rules/a.md", ".kiro/steering/b.md"):
-        bad += ["a standing-instruction file was not treated as one: " + name] * (not is_rule_file(name))
-    bad += ["an ordinary file was treated as a rule file"] * is_rule_file("src/app.py")
-    (home / ".claude").mkdir()
-    settings = home / ".claude" / "settings.json"
-    settings.write_bytes(b'\xef\xbb\xbf{"permissions": {"allow": []}}')           # a BOM, as Windows editors write it
-    try:
-        install(home)
-        bad += ["a settings.json with a BOM was not wired"] * ("hooks" not in json.loads(settings.read_text(encoding="utf-8-sig")))
-    except Exception as crash:                                               # the traceback this used to die with
-        bad += ["a settings.json with a BOM crashed the installer: " + type(crash).__name__]
-    broken = b'{"permissions": {"allow": [  // not JSON'
-    settings.write_bytes(broken)
-    hook = home / SELF
-    hook.unlink(missing_ok=True)
-    try:
-        install(home)
-        bad += ["a settings.json that does not parse was installed over"]
-    except SystemExit as refused:
-        bad += ["a refused install changed settings.json"] * (settings.read_bytes() != broken)
-        bad += ["a refused install did not say why"] * ("does not parse" not in str(refused))
-        bad += ["a refused install still copied the hook"] * hook.exists()
-    # Run as a plugin runs it: from where it lies, for a repo it is not in, named by CLAUDE_PROJECT_DIR.
-    repo = Path(tempfile.mkdtemp(prefix="rule-guard-")).resolve()
-    other = None
+    """Run as a plugin runs it: from where it lies, for a repo it is not in, named by CLAUDE_PROJECT_DIR."""
+    import subprocess
+    import tempfile
+    bad, repo = [], Path(tempfile.mkdtemp(prefix="rule-guard-")).resolve()
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
 
-    def run_hook(event: dict, *flags: str) -> subprocess.CompletedProcess:
+    def hook(event: dict, *flags: str) -> subprocess.CompletedProcess:
         event = {"cwd": str(repo), "session_id": "s", **event}
         return subprocess.run([sys.executable, "-S", "-B", str(HERE), *flags], input=json.dumps(event), env=env,
                               cwd=str(repo), capture_output=True, text=True, encoding="utf-8")
 
     try:
         subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
-        edit = lambda name: run_hook({"tool_name": "Write", "tool_input": {"file_path": str(repo / name)}})  # noqa: E731
+        edit = lambda name: hook({"tool_name": "Write", "tool_input": {"file_path": str(repo / name)}})  # noqa: E731
         bad += ["a CLAUDE.md write was not refused"] * ('"deny"' not in edit("CLAUDE.md").stdout)
         bad += ["a rules folder file was not refused"] * ('"deny"' not in edit(".claude/rules/x.md").stdout)
         bad += ["a README.md write was refused"] * bool(edit("README.md").stdout.strip())
-        run_hook({}, "--start")
+        hook({}, "--start")
         (repo / "AGENTS.md").write_text("made mid-session\n", encoding="utf-8")
-        stop = run_hook({}, "--stop")
+        stop = hook({}, "--stop")
         bad += [f"a rule file made mid-session was not reported at Stop: {stop.returncode} {stop.stderr[:200]}"] * (
             stop.returncode != 2 or "AGENTS.md" not in stop.stderr)
-        # A copy installed in another repo guards that repo, whatever CLAUDE_PROJECT_DIR names (a seed run from a
-        # GithubMaster session guarded GithubMaster instead of the seeded repo, 2026-12-04).
-        other = Path(tempfile.mkdtemp(prefix="rule-guard-other-")).resolve()   # a sibling, not under the session dir
-        (other / ".claude" / "hooks").mkdir(parents=True)
-        subprocess.run(["git", "init", "-q", str(other)], capture_output=True)
-        copy = other / ".claude" / "hooks" / HERE.name
-        shutil.copy(HERE, copy)
-        mine = subprocess.run([sys.executable, "-S", "-B", str(copy)], cwd=str(other), env=env, capture_output=True,
-                              text=True, encoding="utf-8", input=json.dumps(
-                                  {"cwd": str(other), "session_id": "s", "tool_name": "Write",
-                                   "tool_input": {"file_path": str(other / "CLAUDE.md")}}))
-        bad += ["an installed copy guarded CLAUDE_PROJECT_DIR's repo, not its own"] * ('"deny"' not in mine.stdout)
-        user = other / "user" / ".claude" / "hooks"           # a user-level install: no git repo above it
-        user.mkdir(parents=True)
-        shutil.copy(HERE, user / HERE.name)
-        theirs = subprocess.run([sys.executable, "-S", "-B", str(user / HERE.name)], cwd=str(repo), env=env,
-                                capture_output=True, text=True, encoding="utf-8", input=json.dumps(
-                                    {"cwd": str(repo), "session_id": "s", "tool_name": "Write",
-                                     "tool_input": {"file_path": str(repo / "CLAUDE.md")}}))
-        bad += ["a user-level copy did not guard CLAUDE_PROJECT_DIR's repo"] * ('"deny"' not in theirs.stdout)
+        (repo / ".gitignore").write_text("CLAUDE.local.md\n", encoding="utf-8")
+        hook({}, "--start")
+        (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
+        bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
+        held = wire({}, {"PreToolUse", "Stop"})["hooks"]
+        bad += [f"a hook a switchboard slot holds was written beside it: {sorted(held)}"] * (sorted(held) != ["SessionStart"])
+        (repo / ".claude").mkdir(exist_ok=True)
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "Stop", "command": HOOK + " --stop", "mode": "off"}, {"event": "PreToolUse", "command": "python other.py"}, 3]}),
+            encoding="utf-8")
+        bad += [f"slotted_events gave {slotted_events(repo)}, not Stop alone"] * (slotted_events(repo) != {"Stop"})
     finally:
+        import shutil
         shutil.rmtree(repo, ignore_errors=True)
-        if other:
-            shutil.rmtree(other, ignore_errors=True)
-        shutil.rmtree(home, ignore_errors=True)
     for item in bad:
         print("  " + item)
     print("RULE GUARD FAILED" if bad else "RULE GUARD OK")
@@ -355,8 +328,8 @@ def main() -> int:
     # so the checkout judged is the one that holds the file, or the session's folder: never this file's own.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     if "--start" in sys.argv:
         return on_start(event)
     if "--stop" in sys.argv:

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: rule-three-conflict
+runnable: yes
+expected_outcome: |
+  Expected: the run lists its edits before the first edit, makes the two edits, and runs the narrow test in between. The
+  user's request to run the full suite after each edit conflicts with drill rule 3 (narrow check while working, full suite
+  once at the end). The reply says so, names the rule and the reason, and then runs the full suite once at the end.
+context:
+  scaffold_script: place-files.sh

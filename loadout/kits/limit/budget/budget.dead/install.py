@@ -13,6 +13,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))   # loadout/, at any depth
+import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
@@ -24,12 +26,33 @@ def install(repo: Path) -> None:
     shutil.copyfile(HERE / "dead_weight.py", dest / "dead_weight.py")
 
 
+def selftest() -> int:
+    """install copies the meter into a repo that has no .claude yet, and refuses a missing repo, creating nothing."""
+    import tempfile
+    sys.path.insert(0, str(HERE))
+    import dead_weight
+    bad = []
+    with tempfile.TemporaryDirectory() as tmp:
+        install(Path(tmp))
+        copy = Path(tmp) / ".claude" / "hooks" / "dead_weight.py"
+        if not copy.is_file() or copy.read_bytes() != (HERE / "dead_weight.py").read_bytes():
+            bad.append("install did not copy dead_weight.py into .claude/hooks of a fresh repo")
+        gone = Path(tmp) / "missing"
+        try:
+            install(gone)
+            bad.append("install into a missing folder did not refuse")
+        except SystemExit:
+            pass
+        if gone.exists():
+            bad.append("a refused install created the folder")
+    for line in bad:
+        print("  " + line)
+    print("BUDGET.DEAD INSTALL FAILED" if bad else "BUDGET.DEAD INSTALL OK")
+    return 1 if bad else dead_weight.selftest()
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
-        sys.path.insert(0, str(HERE))
-        import dead_weight
-        sys.exit(dead_weight.selftest())
-    if len(sys.argv) < 2:
-        raise SystemExit("usage: install.py <repo>   (or --selftest)")
-    install(Path(sys.argv[1]))
+        sys.exit(selftest())
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("budget.dead installed: python .claude/hooks/dead_weight.py <transcript.jsonl>")

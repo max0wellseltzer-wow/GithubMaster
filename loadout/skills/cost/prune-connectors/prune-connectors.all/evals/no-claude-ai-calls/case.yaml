@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-claude-ai-calls
+runnable: yes
+expected_outcome: |
+  Checks the transcripts for claude.ai connector calls (none), sets disableClaudeAiConnectors to true in this repo's
+       settings with the installer, keeps the permissions rule, and notes the cloud-host limit.
+context:
+  scaffold_script: place-files.sh

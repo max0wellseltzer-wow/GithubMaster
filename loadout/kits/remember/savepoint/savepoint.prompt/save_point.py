@@ -20,6 +20,7 @@ back every file the savepoint had; a file made since is left where it is and nam
 One `git add` into the side index per prompt (git re-hashes only files whose size or time changed); no tokens ever.
 Needs a git repo; outside one it does nothing. Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -33,19 +34,33 @@ WHO = {"GIT_AUTHOR_NAME": "savepoint", "GIT_AUTHOR_EMAIL": "savepoint@localhost"
        "GIT_COMMITTER_NAME": "savepoint", "GIT_COMMITTER_EMAIL": "savepoint@localhost"}
 
 
-def git(repo: Path, *args: str, index: Path | None = None) -> str:
-    """git's answer, or "" when it failed. With `index`, git works on that index file and not the repo's own."""
+def git(repo: Path, *args: str, index: Path | None = None, path: bool = False) -> str:
+    """git's answer, or "" when it failed. With `index`, git works on that index file and not the repo's own. With
+    `path`, the answer is a path git printed: its one line end is taken off and nothing else, because a folder's name
+    may end in a space (a git folder named `store ` was read as its neighbour `store`, and the side index was written
+    there: attack round 15 of the neural lace, found by the native twin's parity case). A path is read from the bytes
+    git wrote: as text, a carriage return in a folder's name came back as a line feed (round 16; on Windows alone the
+    one before the line end goes too, where no name holds one)."""
     try:
-        done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        done = subprocess.run(["git", *args], cwd=repo, capture_output=True,
                               timeout=80, env={**os.environ, **WHO, **({"GIT_INDEX_FILE": str(index)} if index else {})})
     except (OSError, subprocess.TimeoutExpired):
         return ""
-    return done.stdout.strip() if done.returncode == 0 else ""
+    if done.returncode != 0:
+        return ""
+    if not path:
+        return done.stdout.decode("utf-8", "replace").replace("\r\n", "\n").replace("\r", "\n").strip()
+    raw = done.stdout[:-1] if done.stdout.endswith(b"\n") else done.stdout
+    raw = raw[:-1] if os.name == "nt" and done.stdout.endswith(b"\r\n") else raw
+    try:
+        return os.fsdecode(raw)
+    except UnicodeDecodeError:
+        return raw.decode("utf-8", "replace")
 
 
 def tree_now(repo: Path) -> str:
     """The folder as it stands, as a git tree: tracked and untracked files, ignored ones left out. "" outside a repo."""
-    folder = git(repo, "rev-parse", "--absolute-git-dir")
+    folder = git(repo, "rev-parse", "--absolute-git-dir", path=True)
     if not folder:
         return ""
     side = Path(folder) / "ghm-savepoint.index"
@@ -90,9 +105,8 @@ def restore(repo: Path, number: int, paths: list[str]) -> list[str]:
     before = take(repo, f"before restoring savepoint {number}")
     changed = [row for row in differ(repo, number) if not paths or any(row[2:] == p or row[2:].startswith(p.rstrip("/") + "/") for p in paths)]
     back = [row[2:] for row in changed if row[0] != "A"]
-    top = Path(git(repo, "rev-parse", "--show-toplevel") or repo)   # differ's paths are root-relative: restore from the root
     for start in range(0, len(back), 200):
-        git(top, "restore", f"--source={REFS}{number}", "--worktree", "--", *back[start:start + 200])
+        git(repo, "restore", f"--source={REFS}{number}", "--worktree", "--", *back[start:start + 200])
     undo = f"Undo this with: restore {before}." if before else "The folder already matched its last savepoint, so nothing was lost."
     made = [row[2:] for row in changed if row[0] == "A"]
     return [f"restored {len(back)} file(s) to savepoint {number}. {undo}",
@@ -103,7 +117,8 @@ def selftest() -> int:
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     bad += ["a folder that is not a repo got a savepoint"] * (take(repo, "x") != 0)
-    git(repo, "init", "-q")
+    git(repo, "init", "-q", "--template=")   # 2026-12-04: no machine template hooks in the fixture
+    git(repo, "config", "core.autocrlf", "false"), git(repo, "config", "core.safecrlf", "false"), git(repo, "config", "core.hooksPath", os.devnull)
     (repo / ".gitignore").write_text("secret.env\n", encoding="utf-8")
     (repo / "a.py").write_text("one\n", encoding="utf-8")
     bad += ["a repo with no commit yet was not saved"] * (take(repo, "first prompt") != 1)
@@ -142,19 +157,41 @@ def selftest() -> int:
     bad += ["a restore of one path did not undo the restore there, or reached another file"] * (
         (repo / "a.py").read_text(encoding="utf-8") != "four, never saved\n" or not (repo / "new.txt").is_file())
     bad += ["a savepoint that does not exist was restored"] * (not restore(repo, 99, [])[0].startswith("REFUSED"))
-    (repo / "a.py").write_text("five\n", encoding="utf-8")
-    (repo / "sub").mkdir(exist_ok=True)
-    kept = take(repo, "before the subfolder restore")
-    (repo / "a.py").write_text("six\n", encoding="utf-8")
-    restore(repo / "sub", kept, [])                           # from a subfolder: the root-relative paths must still land
-    bad += ["a restore run from a subfolder did not put the file back"] * ((repo / "a.py").read_text(encoding="utf-8") != "five\n")
     for turn in range(6):
         (repo / "a.py").write_text(f"turn {turn}\n", encoding="utf-8")
         take(repo, f"turn {turn}", keep=3)
     numbers = [row[0] for row in points(repo)]
     bad += [f"the ring kept {numbers}, not the newest 3"] * (len(numbers) != 3 or numbers != sorted(numbers) or numbers[-1] - numbers[0] != 2)
+    import shutil
+    both = Path(tempfile.mkdtemp())                      # a git folder whose name ends in a space, beside one without it
+    try:
+        (both / "work").mkdir()
+        (both / "store").mkdir()
+        subprocess.run(["git", "init", "-q", "--separate-git-dir", str(both / "store "), str(both / "work")], capture_output=True, check=True)
+        if sorted(os.listdir(both)) != ["store", "store ", "work"]:
+            raise OSError
+        (both / "work" / "a.py").write_text("one\n", encoding="utf-8")
+        take(both / "work", "first prompt")
+        bad += [f"the side index went to the neighbour of the git folder: {os.listdir(both / 'store')}"] * (
+            bool(os.listdir(both / "store")) or not (both / "store " / "ghm-savepoint.index").is_file())
+    except (OSError, subprocess.CalledProcessError):
+        print("savepoint: NOT RUN here: a git folder whose name ends in a space", file=sys.stderr)
+    try:                                                 # a carriage return in a checkout's name, beside one with a line feed there:
+        for name in ("a\rb", "a\nb"):                    # read as text, git's answer named the neighbour (attack round 16). (A GIT
+            (both / name).mkdir()                        # folder whose own name ENDS in one is no case: git 2.43 reads the
+            subprocess.run(["git", "init", "-q", str(both / name)], capture_output=True, check=True)    # .git file without it.)
+        if not {"a\rb", "a\nb"} <= set(os.listdir(both)):
+            raise OSError
+        (both / "a\rb" / "a.py").write_text("one\n", encoding="utf-8")
+        take(both / "a\rb", "first prompt")
+        bad += ["the side index of a checkout with a carriage return in its name went to its neighbour, or nowhere"] * (
+            (both / "a\nb" / ".git" / "ghm-savepoint.index").exists() or not (both / "a\rb" / ".git" / "ghm-savepoint.index").is_file())
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        print("savepoint: NOT RUN here: a checkout with a carriage return in its name", file=sys.stderr)
     for item in bad:
         print("  " + item)
+    shutil.rmtree(both, ignore_errors=True)
+    shutil.rmtree(repo, ignore_errors=True)
     print("SAVEPOINT FAILED" if bad else "SAVEPOINT OK")
     return 1 if bad else 0
 
@@ -174,6 +211,7 @@ def main(argv: list[str]) -> int:
     elif not argv:                                           # the hook: never in the way of a prompt
         try:
             told = json.loads(sys.stdin.read() or "{}")
+            told = told if isinstance(told, dict) else {}
             take(Path(told.get("cwd") or "."), f"{time.strftime('%m-%d %H:%M')} {told.get('prompt') or ''}")
         except Exception:
             pass

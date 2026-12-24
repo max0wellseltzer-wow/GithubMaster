@@ -63,7 +63,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    if len(sys.argv) != 2 or sys.argv[1].startswith("-"):
-        sys.exit("usage: install.py <repo>")
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("unsaved.push installed")

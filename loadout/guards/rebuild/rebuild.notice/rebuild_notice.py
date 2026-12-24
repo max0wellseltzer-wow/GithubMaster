@@ -30,11 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
-# A copy installed as <repo>/.claude/hooks/ guards that repo (a git repo: a user-level ~/.claude/hooks/ install still
-# follows CLAUDE_PROJECT_DIR). Folder names compared without case, for Windows.
-_COPY = ([p.name.lower() for p in HERE.parents[:2]] == ["hooks", ".claude"] and (HERE.parents[2] / ".git").exists())
-if (_SESSION and not _COPY and Path(_SESSION).is_dir()
-        and Path(_SESSION).resolve() not in (ROOT, *HERE.parents)):
+if _SESSION and Path(_SESSION).is_dir() and Path(_SESSION).resolve() not in (ROOT, *HERE.parents):
     ROOT = Path(_SESSION).resolve()               # the session's repo, which Claude Code names to every hook
 ROOTS = ("src",)       # where a new folder is a new package
 MOST = 12              # lines shown; older ones are counted
@@ -163,8 +159,8 @@ def main() -> int:
     # Each worktree has its own ledger, so Max is shown what was refused in the session he is typing to.
     asked = event.get("tool_input") if isinstance(event.get("tool_input"), dict) else {}
     at = Path(os.path.abspath(str(asked.get("file_path") or event.get("cwd") or ROOT)))
-    ROOT = next((tree for tree in (Path(os.path.abspath(note.parent / note.read_text(encoding="utf-8", errors="replace").strip())).parent
-                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at or tree in at.parents), ROOT)
+    ROOT = next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
+                                   for note in (ROOT / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), ROOT)
     return hold() if "--prompt" in sys.argv else ask(event)
 
 

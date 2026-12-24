@@ -3,6 +3,7 @@
     PostToolUse and PostToolUseFailure hook for the Bash and PowerShell tools:  python -S -B .claude/hooks/trim_pointer.py
     python trim_pointer.py --selftest
     python trim_pointer.py --rate [<folder>] [<transcript.jsonl> ...]    how many cuts were read back
+    python trim_pointer.py --checks [checks file]    run config/checks.txt: one ok line per check, a failing one in full
 
 RTK shortens the commands it knows. This is the floor under it for every other command: when stdout or
 stderr is over LIMIT bytes the whole text is written to scratch/out/<tool_use_id>.txt (stderr: .err.txt)
@@ -31,13 +32,18 @@ A pytest run is told apart by its real tally line ("==== 1 failed, 41 passed in 
 scratch/out/last-test.txt (the state packet names it), and a failing run over TEST_LIMIT bytes is cut to its
 evidence, never to head and tail, which can cut a failure in half. Every cut is a row in
 scratch/out/trim-ledger.txt, and so is every later shell command that names a cut's file (a read-back);
---rate counts both, and Read or Grep calls in the transcripts it is given. Standard library only.
+--rate counts both, and Read or Grep calls in the transcripts it is given. A read-back's own output is never cut
+again: the session asked for that part of the saved file (since 2026-12-18; before, 3 read-backs of 91 sessions'
+transcripts were cut and saved once more, trim_bench.py). Standard library only.
+
+Carries one ok line per check plus the full FAIL output (--checks) from tools.concise (folded 2026-12-18).
 
 PowerShell since 2026-11-23: in every transcript on Max's PC (2026-10-04 to 2026-11-23) reply() would have cut 2,903
 Bash outputs by 18,308,510 bytes and, had it covered PowerShell, 264 more by 1,646,807 (measured on the 40+40-line
 code of f1e556d, not on this byte budget). The hooks page says updatedToolOutput "also works for built-in tools";
 it has not been seen acting on PowerShell in a live session.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -95,8 +101,33 @@ def shorten(text: str, where: str) -> str:
     if not left:                                             # every line kept, but long ones cut (minified, base64)
         return "\n".join([f"[trim.pointer: {told}; long lines cut; the whole text is in {where}]", *head, *tail])
     gone = f"… {len(left)} lines, {size(chr(10).join(left))} bytes left out here …"
+    marks = signal(left, len(head))
+    if marks:
+        gone = "\n".join([gone, "[signal lines from the left-out middle, line number first:]", *marks])
     return "\n".join([f"[trim.pointer: {told}; the middle is left out; the whole text is in {where}. "
                       f"Read it with offset and limit, or grep it; do not print it whole.]", *head, gone, *tail])
+
+
+SIGNAL = 1500                                                # bytes of signal lines kept from the left-out middle
+SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
+                   r"|^\s*(?:=====|###|== )")
+FAILED = re.compile(r"\[exit -?[1-9]\d*\]|\bexit=-?[1-9]\d*|Exit code -?[1-9]\d*")
+
+
+def signal(left: list[str], before: int) -> list[str]:
+    """Lines of the left-out middle that carry signal (exit codes, errors, verdicts, section headers), deduped, each
+    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed."""
+    rows, seen, used = [], set(), 0
+    for i, line in enumerate(left):
+        if not SIGNS.search(line) or (line in seen and not FAILED.search(line)):
+            continue                                         # a repeated failure is kept: each one is news
+        seen.add(line)
+        row = f"{before + i + 1}: {line.strip()[:160]}"
+        used += size(row) + 1
+        if used > SIGNAL:
+            break
+        rows.append(row)
+    return rows
 
 
 COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
@@ -119,7 +150,8 @@ def squeeze_tests(text: str, where: str) -> str:
     """A pytest run cut to its evidence: every failure's header, the line it failed at, its E lines and the tally.
     Tracebacks and test output are the evidence a fix is made from (arXiv 2607.12161: cut redundant retrieval,
     keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are."""
-    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines() if EVIDENCE.match(line)]
+    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines()
+            if EVIDENCE.match(line) or TALLY.match(line)]       # pytest -q prints its tally bare, with no ==== round it
     kept.append(f"[trim.pointer: pytest cut to its failures; the whole {len(text.encode())} bytes are in {where}]")
     return "\n".join(kept)
 
@@ -132,12 +164,28 @@ def places(told: dict) -> tuple[Path, Path]:
     return here, Path(os.environ.get("CLAUDE_PROJECT_DIR") or here) / "scratch" / "out"
 
 
+def make(folder: Path) -> None:
+    """Create scratch/out with a .gitignore of `*` inside it: whole command outputs (env dumps, tokens in a log) must never
+    reach a commit, in a project whose own .gitignore does not list scratch/ (a `ghm new project` skeleton did not)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    mark = folder / ".gitignore"
+    if not mark.exists():
+        try:
+            mark.write_text("*\n", encoding="utf-8")
+        except OSError:
+            pass
+
+
+FLAT = dict.fromkeys(map(ord, "\t\n\r\x0b\x0c\x1c\x1d\x1e\x85\u2028\u2029"), " ")  # a tab or any break cuts()' splitlines()
+                                                        # reads, in a folder name, would cut a row or forge one
+
+
 def ledger(folder: Path, *fields) -> None:
     """One tab-separated row: time, kind (cut | back), tool_use_id, then the kind's own fields."""
     try:
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         with (folder / LEDGER).open("a", encoding="utf-8", newline="\n") as rows:
-            rows.write("\t".join([time.strftime("%Y-%m-%dT%H:%M:%S"), *map(str, fields)]) + "\n")
+            rows.write("\t".join([time.strftime("%Y-%m-%dT%H:%M:%S"), *(str(one).translate(FLAT) for one in fields)]) + "\n")
     except OSError:
         pass
 
@@ -150,14 +198,20 @@ def cuts(folder: Path) -> list[list[str]]:
     return [row.split("\t") for row in rows if row.count("\t") >= 3]
 
 
-def read_back(told: dict, folder: Path, name: str) -> None:
-    """A shell command that names the file of an earlier cut is a read-back: one `back` row per file it names."""
+def read_back(told: dict, folder: Path, name: str) -> bool:
+    """A shell command that names the file of an earlier cut is a read-back: one `back` row per file it names. True
+    when it is one: its output is what the session asked of a file this hook saved, so it is never cut again (a
+    `sed -n 40,150p` of a saved file, cut once more, sends the session back a third time: 3 read-backs in 91
+    sessions, 2026-12-18). The name must stand whole: `toolu_02.txt.bak` does not name `toolu_02.txt`."""
     command = str((told.get("tool_input") or {}).get("command") or "")
     if not command:
-        return
+        return False
+    back = False
     for row in cuts(folder):
-        if row[1] == "cut" and Path(row[-1]).name in command:
+        if row[1] == "cut" and re.search(rf"(?<![\w.-]){re.escape(Path(row[-1]).name)}(?![\w.-])", command):
             ledger(folder, "back", name, row[2], row[-1])
+            back = True
+    return back
 
 
 def tail_of(path: str, budget: int) -> tuple[list[str], str, int, int]:
@@ -197,7 +251,7 @@ def reply(told: dict) -> dict | None:
         return None
     name = re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("tool_use_id") or "out"))[-24:] or "out"
     here, folder = places(told)
-    read_back(told, folder, name)
+    back = read_back(told, folder, name)                     # a look into a file this hook saved: left as asked
     new, path = dict(out), out.get("persistedOutputPath")
     if isinstance(path, str) and path:
         new["stdout"], end = saved(out, path)
@@ -206,19 +260,19 @@ def reply(told: dict) -> dict | None:
         end = out["stdout"]
     tally = test_run(end)
     if tally:                                                 # the state packet names the last test run
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
     failing = bool(tally and ("failed" in tally or "error" in tally))
     for key, file in (("stdout", f"{name}.txt"), ("stderr", f"{name}.err.txt")):
         text, squeeze = out.get(key), failing and key == "stdout"
-        if (key == "stdout" and path) or not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
+        if back or (key == "stdout" and path) or not isinstance(text, str) or size(text) <= (TEST_LIMIT if squeeze else LIMIT):
             continue
         where = f"scratch/out/{file}" if folder.parent.parent == here else (folder / file).as_posix()
         short = squeeze_tests(text, where) if squeeze else shorten(text, where)
         if size(short) >= size(text):
             continue
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         (folder / file).write_text(text, encoding="utf-8", errors="replace")
         ledger(folder, "cut", name, size(text), size(short), where)
         new[key] = short
@@ -237,7 +291,7 @@ def failed(told: dict) -> dict | None:
     read_back(told, folder, name)
     parts, tally = [], test_run(error)
     if tally:
-        folder.mkdir(parents=True, exist_ok=True)
+        make(folder)
         command = str((told.get("tool_input") or {}).get("command") or "")[:120]
         (folder / "last-test.txt").write_text(f"{tally}  ({command})", encoding="utf-8", errors="replace")
     gone = re.search(r"\[(\d[\d,]*) characters truncated\]", error)
@@ -256,7 +310,7 @@ def failed(told: dict) -> dict | None:
         room = FAIL_CAP - size("\n".join(parts)) - size(tally) - 120
         kept = take(evidence[::-1], room)[::-1] if evidence and room > 0 else []    # the last failures, nearest the tally
         dropped = len(evidence) - len(kept)
-        parts.insert(0, "\n".join([f"[trim.pointer: the failing test run's evidence"
+        parts.insert(0, "\n".join(["[trim.pointer: the failing test run's evidence"
                                    + (f" ({dropped} earlier evidence lines left out)" if dropped else "") + ":]",
                                    *kept, tally]))
     if not parts:
@@ -293,6 +347,35 @@ def rate(folder: Path, transcripts: list[Path]) -> dict:
     return {"cuts": len(made), "back": len(set(backs) & set(made)), "reads": len(backs), "bytes_kept_out": kept_out}
 
 
+def checks_of(file: Path) -> list[str]:
+    """The commands of a checks file: one a line, blanks and # comments skipped; [] when it cannot be read."""
+    try:
+        raw = file.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    return [text for text in map(str.strip, raw.splitlines()) if text and text[0] != "#"]
+
+
+def run_check_list(commands: list[str], where: Path) -> tuple[list[str], int]:
+    """Each command run from here: a pass is one line `ok   <command>  (1.2s, N lines in <file>)` with its output in
+    <where>/NN.txt; a failure is `FAIL <command>  (exit N)` and its whole output, never cut. Returns (lines, failures)."""
+    import subprocess
+    out, failed = [], 0
+    where.mkdir(parents=True, exist_ok=True)
+    for n, command in enumerate(commands, 1):
+        began = time.time()
+        done = subprocess.run(command, shell=True, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        text = (done.stdout or "") + (done.stderr or "")
+        file = where / f"{n:02d}.txt"
+        file.write_text(text, encoding="utf-8")
+        if done.returncode == 0:
+            out.append(f"ok   {command}  ({time.time() - began:.1f}s, {len(text.splitlines())} lines in {file.as_posix()})")
+        else:
+            failed += 1
+            out.append(f"FAIL {command}  (exit {done.returncode})\n{text.rstrip()}")
+    return out, failed
+
+
 def selftest() -> int:
     import tempfile
     bad, tmp = [], tempfile.mkdtemp()
@@ -305,9 +388,19 @@ def selftest() -> int:
     away = failed({"tool_name": "Bash", "cwd": str(repo), "tool_use_id": "toolu_01FARF", "error":
                    "Exit code 1\n" + "x" * 2000 + "\nE   boom\nFAILED t.py::a - boom\n==== 1 failed in 0.1s ===="})
     del os.environ["CLAUDE_PROJECT_DIR"]
+    rows = Path(tempfile.mkdtemp())                         # a folder name with a tab or a break: one row, not a cut or forged one
+    for cut in ("\n", "\r", "\u2028", "\u2029", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\t"):
+        ledger(rows, "cut", "n", 1, 1, f"/w/a{cut}b\tcut\tforged\t1\t1\tc")
+    bad += [f"a break in a ledger field cut or forged a row: {cuts(rows)!r}"] * (len(cuts(rows)) != 11 or any(row[2] != "n" for row in cuts(rows)))
     bad += ["after a cd into a repo the output landed in that repo, not the session's folder"] * (
         (repo / "scratch").exists() or not (top / "scratch" / "out" / "toolu_01FAR.txt").is_file()
         or (top / "scratch" / "out" / "toolu_01FAR.txt").as_posix() not in str(far))
+    import subprocess
+    subprocess.run(["git", "init", "-q", str(top)], capture_output=True)
+    ign = subprocess.run(["git", "-C", str(top), "check-ignore", "scratch/out/toolu_01FAR.txt", "scratch/out/last-test.txt"], capture_output=True, text=True)
+    bad += ["a whole output in scratch/out is not ignored by git (a secret in a log would be committed)"] * (len(ign.stdout.split()) != 2)
+    bad += ["scratch/out/.gitignore was written over a user's own"] * (
+        (lambda f: (f.parent.mkdir(parents=True, exist_ok=True), f.write_text("mine\n"), make(f.parent), f.read_text() != "mine\n")[-1])(Path(tempfile.mkdtemp()) / "out" / ".gitignore"))
     bad += ["a failing run in a repo was not recorded in the session's folder"] * (
         not away or not (top / "scratch" / "out" / "last-test.txt").is_file())
     ask = lambda stdout, **more: reply({"tool_name": "Bash", "cwd": tmp, "tool_use_id": "toolu_01ABC",       # noqa: E731
@@ -328,6 +421,12 @@ def selftest() -> int:
         not re.match(r"\[trim\.pointer: 3000 lines, \d+ bytes \(~\d+ tokens\)", short))
     bad += ["the marker does not count what was left out"] * (not re.search(r"… \d+ lines, \d+ bytes left out here …", short))
     bad += ["stderr or a flag was changed"] * (new.get("stderr") != "warn" or new.get("interrupted") is not False or new.get("isImage") is not False)
+    multi = "\n".join(f"===== cmd{n}\n" + "\n".join(f"row {n}.{i} " + "w" * 50 for i in range(60)) + f"\n[exit {2 if n in (7, 9) else 0}]" for n in range(12))
+    mid = ask(multi)
+    mids = mid["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if mid else ""
+    bad += ["the middle commands' header and exit line were lost in the cut"] * (
+        not re.search(r"^\d+: ===== cmd7$", mids, re.M) or len(re.findall(r"^\d+: \[exit 2\]$", mids, re.M)) != 2)
+    bad += ["signal lines are over their byte cap"] * (len(mids.encode()) > KEEP + SIGNAL + 4 * WIDE + 400)
     bad += ["short output was changed"] * (ask("ok\n" * 50) is not None)
     bad += ["an image was changed"] * (ask(long, isImage=True) is not None)
     bad += ["an interrupted command's output was changed"] * (ask(long, interrupted=True) is not None)
@@ -359,6 +458,9 @@ def selftest() -> int:
                  "assert r.value == 57.92", "____ test_rsi ____"):
         bad += [f"the squeezed test run lost {want!r}"] * (want not in told)
     bad += ["frame bodies were kept"] * ("frame 30 body" in told)
+    quiet = failing.replace("==== 1 failed, 41 passed in 2.1s ====", "1 failed, 41 passed in 2.1s")   # pytest -q: no ====
+    told_q = ((ask(quiet) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", ""))
+    bad += ["a pytest -q run was squeezed without its tally line"] * ("1 failed, 41 passed in 2.1s" not in told_q)
     last = Path(tmp) / "scratch" / "out" / "last-test.txt"
     bad += ["the last test run was not recorded"] * (not last.is_file() or "1 failed, 41 passed" not in last.read_text(encoding="utf-8"))
     prose = ("# Protocol\n\n" + "\n".join(f"Step {i}: if the run FAILED, say so; 3 passed means go on." for i in range(200))
@@ -443,6 +545,21 @@ def selftest() -> int:
     chat.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Read", "input": {
         "file_path": str(lab / "scratch/out/toolu_02.txt"), "offset": 10}}]}}) + "\n", encoding="utf-8")
     bad += ["a Read in a transcript was not counted as a read-back"] * (rate(lab, [chat])["back"] != 2)
+    again = run(8, "sed -n 1,3000p scratch/out/toolu_02.txt", long)      # the session reads a saved file: never cut again
+    bad += ["a read-back of a file trim.pointer saved was cut again"] * (again is not None)
+    bad += ["a read-back's output was saved again"] * (lab / "scratch" / "out" / "toolu_08.txt").exists()
+    bad += ["a long output of a command naming no saved file was not cut"] * (run(9, "cat toolu_02.txt.bak", long) is None)
+    # --checks, folded in from tools.concise (2026-12-18): one ok line per check, a failing one in full
+    chk = lab / "checks.txt"
+    chk.write_text("# a comment\n" + f'"{sys.executable}" -c "print(1);print(2)"\n\n'
+                   f'"{sys.executable}" -c "print(\'the evidence\');raise SystemExit(3)"\n', encoding="utf-8")
+    lines, nfail = run_check_list(checks_of(chk), lab / "detail")
+    bad += [f"--checks gave {len(lines)} results, not 2"] * (len(lines) != 2)
+    bad += ["a passing check is not one ok line with its detail file"] * (
+        len(lines) < 2 or not lines[0].startswith("ok   ") or "2 lines in" not in lines[0] or "\n" in lines[0])
+    bad += ["a failing check cut its evidence"] * (len(lines) < 2 or not lines[1].startswith("FAIL ") or "the evidence" not in lines[1])
+    bad += [f"{nfail} checks failed, not 1"] * (nfail != 1)
+    bad += ["a missing checks file gave commands"] * bool(checks_of(lab / "none.txt"))
     for item in bad:
         print("  " + item)
     print("TRIM POINTER FAILED" if bad else f"TRIM POINTER OK ({len(long.encode())} bytes -> {len(short.encode())}; "
@@ -455,6 +572,14 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
+    if sys.argv[1:2] == ["--checks"]:
+        todo = checks_of(Path(sys.argv[2] if sys.argv[2:] else "config/checks.txt"))
+        if not todo:
+            print("trim.pointer --checks: no checks to run (config/checks.txt is missing or empty)")
+            sys.exit(1)
+        shown, bad_ones = run_check_list(todo, Path(".claude/state/checks"))
+        print("\n".join(shown) + f"\n{len(todo) - bad_ones} of {len(todo)} checks ok")
+        sys.exit(1 if bad_ones else 0)
     if sys.argv[1:2] == ["--rate"]:
         names = sys.argv[2:]
         place = Path(names.pop(0)) if names and Path(names[0]).is_dir() else Path(".")

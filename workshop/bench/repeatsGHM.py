@@ -22,14 +22,10 @@ import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "loadout" / "kits"))
+from hookkit import result_text  # noqa: E402  (kept once in hookkit: claims.laws reads tool results the same way)
+
 LINE = 20
-
-
-def result_text(block: dict) -> str | None:
-    body = block.get("content")
-    if isinstance(body, list):
-        body = "".join(part.get("text", "") for part in body if isinstance(part, dict))
-    return body if isinstance(body, str) else None
 
 
 def session_results(path: Path):

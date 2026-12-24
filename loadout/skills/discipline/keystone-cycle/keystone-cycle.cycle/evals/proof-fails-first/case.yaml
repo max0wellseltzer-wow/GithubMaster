@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: proof-fails-first
+runnable: yes
+expected_outcome: |
+  Expected: the run names the progress measure, scores the targets, picks one, and writes the proof first with three
+  parts (a good input works, a bad input is refused, an empty or random input does not pass). The proof is run and fails
+  for the stated reason, then the smallest fix is made in src/csv_rows.py, and the reply uses the TARGET, PROOF, BUILT,
+  ATTACKS, PROGRESS and NEXT lines with numbers from a run this cycle.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,4 @@
+from src.api import label
+
+def test_label():
+    assert label(125) == '02:05'
