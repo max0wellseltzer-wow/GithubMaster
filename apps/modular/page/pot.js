@@ -119,7 +119,9 @@ function Soup(o) {
     for (let i = kept.length; i < C.start; i++) { const p = kept.length && i < C.start / 2 ? {genes: pick(kept)} : null; add(p ? child(p, {genes: pick(kept)}) : rnd() < .5 ? [gene()] : two()); }
   };
   restart();
-  return Object.assign(S, {tick, add, child, breed, pair, die, trouble, dress, restart, size, rnd,
+  /* go on from an earlier time: a pot that was put away */
+  const at = t => { const d = t - S.t; S.t = t; nextBug += d; nextWork += d; nextTurn += d; nextNew += d; nextWish += d; };
+  return Object.assign(S, {at, tick, add, child, breed, pair, die, trouble, dress, restart, size, rnd,
     remove: m => { S.mods.splice(S.mods.indexOf(m), 1); },
     /* what a scoop is: every module in it that has worked, once, hardest worker first. Its dial comes from the one that worked most */
     scoop: (l, most = 6) => { const all = l.flatMap(m => m.genes), g = new Map(); for (const x of all.filter(x => x.w).sort((a, b) => b.w - a.w)) if (!g.has(x.n)) g.set(x.n, {n: x.n, ...(x.k && {k: x.k}), w: x.w}); return (g.size ? [...g.values()] : all.slice(0, 1)).slice(0, most); }});
