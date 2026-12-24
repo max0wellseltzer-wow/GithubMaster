@@ -1,4 +1,4 @@
-"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh(), untwin()).
+"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh(), untwin(), start_fix()).
 
     python <GithubMaster>/loadout/doctorGHM.py <repo> [<repo> ...]   one line per fault, exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --start <repo>        the same for a SessionStart hook: silent when
@@ -8,7 +8,8 @@
                                                                  puts back each hook copy git does not track that
                                                                  differs from GithubMaster's (refresh()), and takes
                                                                  out of settings.local.json each hook settings.json
-                                                                 already runs (untwin())
+                                                                 already runs (untwin()). A fault `ghm fix` mends
+                                                                 (MEND) it has ghm fix repair, in one line (start_fix())
     python <GithubMaster>/loadout/doctorGHM.py --settings <repo>     only the settings fault below (a key named twice, a
                                                                  core tool denied): fast, for a commit gate; exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
@@ -106,6 +107,32 @@ MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"),
         "tool": (False, "ghm ready {ws} --install-tools"),
         "nothing": (False, "ghm go {ws}"),
         "doctor": (False, "ghm doctor {ws}")}
+
+
+START_FIX = 30                # seconds `ghm fix` may take at a session start before the doctor reports instead
+
+
+def start_fix(repo: Path, found: list[str]) -> str:
+    """`ghm fix` at a session start (Max, 2026-12-18): when a fault is one it mends (MEND) and the workspace records a
+    stack or a preset to apply again, run it, and say so in one line. "" when there is nothing to repair, so a
+    healthy start costs nothing more: the check reads the faults already found. The faults it leaves are reported
+    as before; one it could not mend in START_FIX seconds is left to the report, with its command."""
+    repo = Path(repo)
+    ghm = Path(__file__).resolve().parent / "ghmGHM.py"
+    if not any(remedy(line)[0] for line in found) or not ghm.is_file() or not (
+            (repo / "config" / "stack.txt").is_file() or (repo / ".claude" / "preset.txt").is_file()):
+        return ""
+    try:
+        done = subprocess.run([sys.executable, "-B", str(ghm), "fix", str(repo)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=START_FIX)
+    except (OSError, subprocess.TimeoutExpired):
+        return f"doctorGHM: ghm fix did not finish in {START_FIX} s at this start; run it: ghm fix"
+    lines = done.stdout.splitlines()
+    counts = re.search(r"(\d+) faults?, (\d+) fixed", lines[0] if lines else "")
+    if not counts or counts.group(2) == "0":
+        return ""
+    did = next((" ".join(line.split()) for line in lines[1:] if line.startswith("    ") and not line.startswith("     ")), "")
+    return f"doctorGHM: ghm fix repaired {counts.group(2)} of {counts.group(1)} faults at this start" + (f" ({did})" if did else "")
 
 
 def remedy(fault: str) -> tuple[bool, str]:
@@ -1093,6 +1120,11 @@ def selftest() -> int:
                   ("a slot of an event the settings do not send to the board runs nothing",
                    "a.py" not in slots({**slot, "event": "SessionStart"})),
                   ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
+        # start_fix runs ghm fix only for a fault it mends: a healthy start, or one with only a person's fault, pays nothing
+        # (that it runs and repairs: ghmGHM.py --selftest, the preset-only workspace)
+        cases += [("a start with no fault runs no ghm fix", start_fix(board, []) == ""),
+                  ("a start whose only fault is a person's runs no ghm fix",
+                   start_fix(board, ["differs     .claude/hooks/a.py is not GithubMaster's copy"]) == "")]
         slots(slot)                         # 2026-12-18: twins of slot hooks were told at every start, never taken out
         (board / ".claude" / "settings.json").write_text(json.dumps(entry), encoding="utf-8")
         (board / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
@@ -1159,7 +1191,9 @@ if __name__ == "__main__":
             unrun = unserved(repo) if repo else []
             gone = untwin(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
-            busy = "\n".join(line for line in (
+            mended = start_fix(repo, found) if repo else ""
+            found = faults(repo, starting=True) if mended else found
+            busy = "\n".join(line for line in (mended,
                 f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "",
                 f"doctorGHM: took out {', '.join(unrun)}: an older setup or another preset carried it, and nothing here runs it" if unrun else "",
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "

@@ -73,3 +73,5 @@
 53-bisect-bad | bisect --bogus
 54-rhythm-bad | rhythm --bogus
 48-nightshift   | nightshift
+39-doctor-json   | doctor {ws} --json
+40-help-fix      | help fix
