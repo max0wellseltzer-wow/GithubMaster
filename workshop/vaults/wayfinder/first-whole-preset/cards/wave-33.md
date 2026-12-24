@@ -57,11 +57,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: it disagrees with Max's own "done" on over 3 of 20 finished tasks.
 
 ### 327 `ckpt.mark`
-- bred: `watch.timeline` x `[found] checkpoint skill`, graft (timeline lists events; the child writes the few lines needed to resume)
+- bred: watch.timeline x `[found] checkpoint skill`, graft (timeline lists events; the child writes the few lines needed to resume)
 - asks: what must survive a compaction or a crash?
 - runs: PreCompact and Stop; writes `scratch/ckpt.md` (at most 40 lines: branch, changed files, open todos, last 3 commands).
 - costs: 0 at start; disk only.
-- rests on: `watch.timeline`; brain skill on checkpoints.
+- rests on: watch.timeline; brain skill on checkpoints.
 - floor: file under 2 KB on every run.
 - dies if: after a compaction the next session still asks Max for facts the file held (over 2 of 10).
 
@@ -75,11 +75,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: it prints a stale fact as current on over 1 of 10 resumes.
 
 ### 329 `watch.silence`
-- bred: `watch.rhythm` x `rot-watch-runbook-from-classes`, crossover (rhythm sees the usual beat; the child flags a beat that stopped, per class)
+- bred: watch.rhythm x `rot-watch-runbook-from-classes`, crossover (rhythm sees the usual beat; the child flags a beat that stopped, per class)
 - asks: which file or class that changes every few days has gone quiet?
 - runs: script `silence.py` over `git log --name-only`; per path, gap now against its median gap; lists paths over 4 times median. Prints at most 10 lines.
 - costs: 0 at start; run on demand.
-- rests on: `watch.rhythm`; brain skill `rot-watch-runbook-from-classes`.
+- rests on: watch.rhythm; brain skill `rot-watch-runbook-from-classes`.
 - floor: finishes under 2 s on this repo.
 - dies if: the top 10 holds under 5 paths Max calls truly stale on a sample of 20.
 

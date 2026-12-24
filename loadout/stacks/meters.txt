@@ -21,5 +21,4 @@ kits/limit/budget/budget.conductor
 checks/nap/nap.timings
 kits/limit/cache/cache.hookbytes
 kits/limit/tools/tools.mcpgate
-kits/shrink/trim/trim.zipshare
 kits/limit/cache/cache.twins

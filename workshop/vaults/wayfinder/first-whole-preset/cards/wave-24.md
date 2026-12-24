@@ -12,7 +12,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: saved bytes are under 2 percent over 20 sessions.
 
 ### 232 `trim.jsonkeys`
-- bred: `trim.novel` x `tools.codemode`, grafting (trim.novel keeps new lines; codemode keeps results out of the context; the child keeps the shape of a big JSON result and its first item)
+- bred: trim.novel x `tools.codemode`, grafting (trim.novel keeps new lines; codemode keeps results out of the context; the child keeps the shape of a big JSON result and its first item)
 - asks: what is the shape of this big JSON?
 - runs: PostToolUse, matcher `Bash|mcp__.*`, JSON over 6,000 bytes. Replaces it with keys, types, array lengths and the first item, and stores the whole at `scratch/json/<hash>.json`.
 - costs: one hook run per big result
@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: every key path in the original is listed in the skeleton; 0 missing in 50 files.
 - dies if: the model fetches the stored whole in more than half of the cases.
 
-### 233 `tools.price`
+### 233 tools.price
 - bred: `tools.core` x `context-audit`, heterosis (tools.core names the keepers; context-audit says what is wasteful in prose; the child prints one number per tool, in bytes at start)
 - asks: what does each tool cost me before I type?
 - runs: `price.py`: reads the settings and the tool list and prints bytes per tool, biggest first, with the sum.

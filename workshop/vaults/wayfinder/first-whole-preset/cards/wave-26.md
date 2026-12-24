@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: bytes equal the original prompt (exact).
 - dies if: the summary already quotes the last request.
 
-### 256 `packet.merge`
+### 256 packet.merge
 - bred: `packet.pair` x git merge, conjugation (far: version control merges two lines of work with a common base; two parallel sessions leave two packets)
 - asks: what do two packets from parallel sessions agree on, and where do they clash?
 - runs: `merge.py A B`: takes lines in both, lists lines in only one, and prints clashes where the same key has two values.

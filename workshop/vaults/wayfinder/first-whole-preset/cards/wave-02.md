@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`.
 
-### 011 `budget.startgate`
+### 011 budget.startgate
 - asks: did this commit make a preset's start bigger than its budget?
 - runs: a check line: `benchGHM.py --startload` against a budget written in the preset's json; fails over it.
 - costs: 0 at start. Seconds at commit.
@@ -18,7 +18,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: a connector with one call in the transcripts is never proposed.
 - dies if: `--startload` shows no fewer tokens with it.
 
-### 013 `cache.startfile`
+### 013 cache.startfile
 - asks: is this edit about to rewrite the cached prefix?
 - runs: PreToolUse on Edit and Write, and on Bash commands that write: if the target is a file loaded at start (CLAUDE.md, rules, a start hook's text), it says so once, with the cost from `.claude/price.json`.
 - costs: one hook run a write, under 30 ms. No tokens unless it speaks.
@@ -26,7 +26,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: it warns, it never refuses; one warning a file a session.
 - dies if: no kept transcript holds one such edit.
 
-### 014 `cache.price`
+### 014 cache.price
 - asks: what does it cost to break the warm cache now?
 - runs: before `/compact`, `/model` and a tool-list change: dollars to rebuild, from the meter's file. Extends `cache.keep`; it does not copy it.
 - costs: 0 at start. Runs only at those actions.
@@ -34,7 +34,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: its price is within 10% of the cache write the next request is billed.
 - dies if: Claude Code's own warning already carries the dollar price.
 
-### 015 `cache.tail`
+### 015 cache.tail
 - asks: can what changes every turn sit last, where it breaks nothing?
 - runs: a UserPromptSubmit hook that is the one place other pieces hand their changing text (the recall bundle, the meter's line), best item first and last.
 - costs: one hook run a prompt. What it adds is capped at 1,500 tokens.
@@ -42,7 +42,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: recall on `recall-exam.toml` no worse than the same text loaded at start.
 - dies if: cache writes are not lower than loading the same text at start.
 
-### 016 `cache.headless`
+### 016 cache.headless
 - asks: do one-shot runs pay for prompt sections only a person needs?
 - runs: sets the flag that leaves the per-machine sections out of the system prompt on the bench's and the helpers' `claude -p` calls.
 - costs: none.

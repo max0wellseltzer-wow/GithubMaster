@@ -412,7 +412,7 @@ CLINIC_PIECE = {   # finding kind -> (piece that would act on it, level, what th
     "tall": ("kits/shrink/trim/trim.shell", "tool", "the Read of a file over 2000 lines goes by offset/limit, not the top 2000"),
     "wide": ("kits/shrink/trim/trim.pointer", "hook", "a line over 2000 chars is rewrapped where it is written, or pointed to"),
     "shallow": ("kits/shrink/trim/trim.pointer", "hook", "the largest recurring intake kinds are trimmed to a pointer"),
-    "flare": ("kits/remember/sleep/sleep.brief", "text", "after one failure the brief says change approach"),
+    "flare": ("checks/allergist/allergist.base", "text", "after one failure, another approach"),
     "stiff": ("checks/physiotherapist/physiotherapist.base", "hook", "a slow hook is made async or lighter"),
 }
 

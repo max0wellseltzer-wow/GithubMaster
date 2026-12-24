@@ -12,7 +12,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the heading is wrong in more than 2 of 30 spot checks.
 
 ### 192 index.minhash
-- bred: index.bloom x `trim.novel`, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
+- bred: index.bloom x trim.novel, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
 - asks: is this text nearly a copy of something stored?
 - runs: `minhash.py <file>`; 64 hashes per file under `scratch/mh/`; prints best overlap and the file.
 - costs: disk only.

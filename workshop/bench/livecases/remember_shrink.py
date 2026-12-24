@@ -12,9 +12,6 @@ TRACE = ("Traceback (most recent call last):\n  File \"app.py\", line 3, in <mod
                  f"    return step{i + 1}(value, option=option, extra=extra)\n" for i in range(40)) +
          "ValueError: boom\n")
 CASES = {
-    "ansi.strip": ([K + "shrink/ansi/ansi.strip"],
-                   {"color.txt": "".join(f"\x1b[1;31mFAIL\x1b[0m test_{n}\n" for n in range(120))},
-                   [S("Run this exact shell command and nothing else: cat color.txt")], ["[ansi.strip"]),
     "json.skeleton": ([K + "shrink/json/json.skeleton"],
                       {"data.json": '{"items": [' + ",".join(f'{{"id": {i}, "name": "entry number {i}", "tags": ["a", "b"]}}'
                                                               for i in range(200)) + "]}\n"},
@@ -23,8 +20,6 @@ CASES = {
                      [S("Run this exact shell command and nothing else: cat trace.txt")], ["library frames"]),
     "capsule.date": ([K + "remember/capsule/capsule.date"], {},
                      [S("capsule: 2020-01-01 check the pelican milk"), S("Say OK.")], ["check the pelican milk"]),
-    "briefs.base": ([K + "remember/capsule/capsule.date", K + "shrink/briefs/briefs.base"], {},
-                    [S("capsule: 2020-01-01 check the pelican milk"), S("Say OK.")], ["check the pelican milk"]),
     "caveman.core": ([K + "shrink/caveman/caveman.core"], {}, [S("Say OK.")], ["caveman.core, a hook"]),
     "caveman.gate": ([K + "shrink/caveman/caveman.gate"], {}, [S("What is a hash map? Explain it.")], ["(caveman.gate)"]),
     "caveman.later": ([K + "shrink/caveman/caveman.later"], {},
@@ -79,11 +74,6 @@ CASES = {
                         [{"cmd": ["git", "rm", "-q", "old_name.txt"]},
                          {"cmd": GIT + ["commit", "-qm", "drop the old file"]},
                          S("With the Write tool create old_name.txt holding the word hi.")], ["[tombstone]"]),
-    "trim.checkline": ([K + "shrink/trim/trim.checkline"],
-                       {"note.md": "We pick sqlite. We will not use mysql. Keep 5 files.\n"},
-                       [{"cmd": [PY, HK + "check_line.py", "add", "note.md"]},
-                        {"cmd": ["sed", "-i", "s/will not use/will now use/", "note.md"]},
-                        {"cmd": [PY, HK + "check_line.py", "verify", "note.md"]}], ["neg"]),
     "undo.edit": ([K + "remember/undo/undo.edit"], {"f.txt": "old text\n"},
                   [S("With the Edit tool change 'old' to 'new' in f.txt. Nothing else."),
                    {"cmd": [PY, HK + "undo_edit.py", "list"]}], ["f.txt"]),

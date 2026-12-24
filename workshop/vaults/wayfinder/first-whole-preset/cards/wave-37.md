@@ -39,11 +39,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: Edits to a flagged file still skip the note in more than 1 of 10 runs, or the note is shown twice.
 
 ### 365 `entropy.loop`
-- bred: `watch.rhythm` x `entropy-meter`, mediant (Shannon entropy of the last 20 tool names; a low value is a loop, which a plain repeat counter misses when the loop has three steps)
+- bred: watch.rhythm x `entropy-meter`, mediant (Shannon entropy of the last 20 tool names; a low value is a loop, which a plain repeat counter misses when the loop has three steps)
 - asks: Is the session cycling without progress?
 - runs: PostToolUse, no matcher: keeps the last 20 tool+target pairs in `scratch/loop.json`; if entropy is under 1.2 bits and no file changed, prints one line naming the cycle.
 - costs: 0 at start; one hook run per tool call.
-- rests on: `watch.rhythm`, `entropy-meter`, `breaker.trip`.
+- rests on: watch.rhythm, `entropy-meter`, `breaker.trip`.
 - floor: Zero alerts in a 200-call session that made progress; alert within 8 calls of a planted 3-step loop.
 - dies if: It misses a planted 3-step loop, or fires on a normal edit-test-edit cycle in 2 of 10 runs.
 

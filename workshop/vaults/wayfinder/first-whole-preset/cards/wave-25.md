@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: never calls a live path missing (0 in 200); under 1 s.
 - dies if: a next session meets fewer than 1 dead reference per 20 handoffs without it.
 
-### 242 `handoff.size`
+### 242 handoff.size
 - bred: `handoff-loadout-size` x `packet.brief`, mediant (the first measures the load a handoff asks for; the second caps the brief; the child cuts the named files to the cap)
 - asks: how many bytes will the next session load if it follows this handoff?
 - runs: size.py HANDOFF.md --cap N: sums the bytes of every named file, prints the total and the files to drop, largest first, until under the cap.

@@ -210,8 +210,6 @@ PIECE = {
     "tombstone.names": [],        # a Write that recreates a deleted file gets a warning; a safety, never refuses
     "undo.edit": [],              # each file copied aside before a Write or Edit; an undo, not a slot
     # kits/shrink: caveman (writing), briefs (the start), ansi, glossary, json, rtk, trace and trim (tool output)
-    "ansi.strip": [3],            # shell output without its color codes and progress-bar rewrites
-    "briefs.base": [1, 5],        # every SessionStart hook under one runner and one byte budget, stable text first
     "caveman.core": [7, 5],       # caveman made constant by a hook: the start stays the same, so the cache holds
     "caveman.gate": [7],          # caveman only where a person reads
     "caveman.later": [7],         # caveman once a session is long
@@ -223,11 +221,9 @@ PIECE = {
     "rtk.base": [3],              # a shell command's output shortened by a PreToolUse hook
     "trace.frames": [3],          # a Python traceback with its own frames whole and the library frames counted
     "trim.blob": [3],             # unreadable lines reach the session as a tag and a path
-    "trim.checkline": [7],        # a check line for a compressed note
     "trim.diff": [2, 3],          # a file read again after it changed comes back as its diff
     "trim.echo": [3],             # a shell output that only echoes the session's command: one line
     "trim.install": [3],          # a package install that worked: one line
-    "trim.novel": [3],            # only the new lines of a shell output
     "trim.paths": [3],            # paths shown relative to the working folder
     "trim.pointer": [3],          # a long shell output goes to a file; the session gets its head, tail and path
     "trim.predict": [9],          # a command that says what it expects, and gets it: checked by the command itself
