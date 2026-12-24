@@ -48,12 +48,12 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: git diff on the same files tells the session as cheaply.
 
 ### 266 dusk.weight
-- bred: `budget.startgate` x `graveyard-open-item-idle-days`, heterosis (the gate measures start bytes once; the idle-days half measures change over days; the child shows the start load growing)
+- bred: budget.startgate x `graveyard-open-item-idle-days`, heterosis (the gate measures start bytes once; the idle-days half measures change over days; the child shows the start load growing)
 - asks: is the start load growing from session to session?
 - runs: SessionEnd appends the byte sum of everything loaded at start to `scratch/dusk/weight.csv`. SessionStart prints one line only if growth exceeds 10% over 7 sessions.
 - costs: 0 normally; 90 bytes on growth.
-- rests on: `budget.startgate`; brain `graveyard-open-item-idle-days`.
-- floor: the sum matches `budget.startgate` within 1%.
+- rests on: budget.startgate; brain `graveyard-open-item-idle-days`.
+- floor: the sum matches budget.startgate within 1%.
 - dies if: growth never exceeds 10% in a month, so it never speaks.
 
 ### 267 `nap.gap`

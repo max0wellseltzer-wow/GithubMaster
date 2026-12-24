@@ -75,7 +75,7 @@ cost itself (F5).
 - floor: the grade no worse than opus alone: this term is fixed.
 - dies if: the fable lead costs more than half of opus alone, or the grade drops.
 
-### 050 `budget.thermostat`
+### 050 budget.thermostat
 - asks: what should happen as the next turn's price rises?
 - runs: reads `.claude/price.json`. Under the band: nothing. Inside it: turns on card 041. Above it: tells the session to seal a handbrief (card 051) and /clear.
 - costs: one file read a turn.

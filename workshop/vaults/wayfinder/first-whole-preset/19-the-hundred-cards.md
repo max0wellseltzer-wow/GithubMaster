@@ -60,7 +60,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 15 | `budget.band` | 5 | Does routing by price band cut the bill? | under the band nothing; inside it, wide reading is sent to route.reader; above it, `compact.seal` | one line on a band change | Sys3; F4; round 1's pattern | long task, 3 runs a side: no right answer lost | bands on does not beat bands off |
 | 16 | `budget.helpers` | 5 | What did the helpers cost? | wraps a helper's start: allowance, reply cap and turn limit written into its brief; its spend added beside the lead's row | 0 for the lead | F5; `helpestat` | helper spend in the row within 2% of the helper's own usage | a helper's cost is missing from a row |
 | 17 | `budget.tide` | 6 | After the cache ebbed, is a fresh start cheaper than re-reading? | on a prompt after a gap longer than the cache's life: prices both roads, names the cheaper | one line, only after the gap | `tiche`; S1 | planted 70-minute pause: its advice matches the cheaper billed road 3 of 3 | its advice is the dearer road once |
-| 18 | `budget.forecast` | 7 | Can a task's spend be predicted from its levers? | script: Max's `stackmodel.js` model in Python; compared with the bench row | 0 | A11 | a miss is recorded as a finding | error over 50% on 10 rows after fitting: it moves to lab |
+| 18 | budget.forecast | 7 | Can a task's spend be predicted from its levers? | script: Max's `stackmodel.js` model in Python; compared with the bench row | 0 | A11 | a miss is recorded as a finding | error over 50% on 10 rows after fitting: it moves to lab |
 | 19 | `budget.dispatch` | 8 | Can a script pick the whole loadout before the first request? | reads the task text; applies one preset before the session starts | 0 in session | the preset dispatcher; S2 | its pick is never dearer than lean-long's median on 10 tasks | it is |
 
 ## cache (7): the prefix kept byte-stable
@@ -70,9 +70,9 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 20 | `cache.lint` | 1 | Does anything that loads at start change between sessions? | check: runs each SessionStart hook twice and diffs; names the line that changed | 0 | S4; T16 row 8; Sys1 | names this repo's known changing line (the RTK start line carries a counter) | it finds nothing on 3 real repos |
 | 21 | `cache.probe` | 2 | How much of a start is read from cache across sessions? | bench measure: cached share of request 1, a preset | 0 | ticket 17 (start cached by an earlier run) | equals the row's own counts | none: a measure |
 | 22 | `cache.static` | 2 | Do headless runs still carry per-machine text? | sets the exclude-dynamic-sections switch for the repo's own one-shot calls | 0 | T16 row 5 (-1,234 tokens, probe) | the judge's answers unchanged on its selftest | start tokens do not fall |
-| 23 | `cache.order` | 3 | Does stable text sit before changing text at start? | orders the repo's SessionStart hooks: byte-stable first | 0 | S4, S2 | every hook still runs; same text, new order | cached share of the start does not rise over 5 sessions |
+| 23 | cache.order | 3 | Does stable text sit before changing text at start? | orders the repo's SessionStart hooks: byte-stable first | 0 | S4, S2 | every hook still runs; same text, new order | cached share of the start does not rise over 5 sessions |
 | 24 | cache.edit | 3 | Is a file loaded at start about to be edited mid-task? | PreToolUse on Edit, Write and shell: one warning naming the price | 0 unless it fires | T16 row 10 | never blocks; warns only on files that load at start | it warns on a file that does not load at start |
-| 25 | `cache.price` | 6 | What does breaking the warm cache cost, in dollars, now? | before /compact, a model switch or a tool-list change: the price from `budget.meter` | one line at the decision | `cachekeet` | price within 10% of what the next request then bills | off by more than 10% |
+| 25 | cache.price | 6 | What does breaking the warm cache cost, in dollars, now? | before /compact, a model switch or a tool-list change: the price from `budget.meter` | one line at the decision | `cachekeet` | price within 10% of what the next request then bills | off by more than 10% |
 | 26 | `cache.same` | 6 | Did the tool list change since the last session here? | SessionStart: hash of tools, servers and plugins against the last one; one line only on a change | one hook run; 0 bytes when equal | S2 | byte-stable when nothing changed | it speaks when nothing changed |
 
 ## route (7): which model does which step
@@ -531,7 +531,7 @@ Wave 1 is built. Still owed on it:
   for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
   publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
   reader, with a selftest. Not built: the proof, night and codebook layers.
-- 2026-11-28 (wave 3, ticket 24): card 24 cache.edit built (the piece folder cache.edit (removed 2026-11-30: master's `cache.startfile` does the same job)): OPEN, its trigger
+- 2026-11-28 (wave 3, ticket 24): card 24 cache.edit built (the piece folder cache.edit (removed 2026-11-30: master's cache.startfile does the same job)): OPEN, its trigger
   set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
   SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
   Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
@@ -580,7 +580,7 @@ Kept as corrections, not edited away, so the earlier wording can be seen to have
 | 012 | `kits/limit/tools/tools.connectors` | `deniedMcpServers` and `disableClaudeAiConnectors` written in the documented shape, merged, not doubled | that a start is smaller with it (a paid run) |
 | 011 | `benchGHM.py --startgate` (in the bench) | each preset's own start bytes against a budget its json may name. All 41 presets measured: 0 to 4,265 bytes (`deep-read` the most; `race-all` 4,251; `lean-long` 1,338). No preset has a budget yet: that number is Max's or a later round's | the largest part of a start, the tool definitions, which only a real start shows |
 
-Not built: 013 `cache.startfile`, 014 `cache.price`, 015 `cache.tail`, 016 `cache.headless`. What the docs lookup for
+Not built: 013 cache.startfile, 014 cache.price, 015 cache.tail, 016 cache.headless. What the docs lookup for
 them found (code.claude.com/docs, read 2026-11-24 by a helper; not tried in a session here):
 - Claude Code already hands a status line `prompt_cache.expires_at` and `recache_tokens_if_cold`, and hands
   SessionStart on a resume `prompt_cache_likely_expired` and `estimated_cache_write_usd`. So most of 014 and of 060

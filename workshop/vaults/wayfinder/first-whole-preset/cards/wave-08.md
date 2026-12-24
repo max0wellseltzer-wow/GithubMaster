@@ -58,7 +58,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: silent on the PC, and silent when nothing is at risk.
 - dies if: never fires across ten cloud sessions.
 
-### 078 `budget.forecast`
+### 078 budget.forecast
 - asks: what will this task cost, from its levers?
 - runs: the token cost simulator's model as a script; it prints a forecast, and after the run, how far it missed.
 - costs: none.
@@ -74,10 +74,10 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: it finds a planted bloat turn, 10 of 10.
 - dies if: `budget.bill` already names the same turn.
 
-### 080 `skills.librarian`
+### 080 skills.librarian
 - asks: which three skills does this repo's work need?
 - runs: at session start, `find.py` from the brain repo on the repo's purpose line; three skill names are told. It refuses, loudly, where the brain repo is not cloned.
 - costs: three lines at start.
-- rests on: language assignment 12. Nearest neighbour: `skills.base` (a list kept by hand). The delta: found, not listed.
+- rests on: language assignment 12. Nearest neighbour: skills.base (a list kept by hand). The delta: found, not listed.
 - floor: the same three names on every start (card 009 passes).
 - dies if: sessions never open a named skill.

@@ -12,11 +12,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: loose objects stay under 500 in every session.
 
 ### 272 nap.blur
-- bred: `watch.rhythm` x `bokeh`, far crossover (bokeh partials out other columns; the child partials out turn length before relating hour of day to errors)
+- bred: watch.rhythm x `bokeh`, far crossover (bokeh partials out other columns; the child partials out turn length before relating hour of day to errors)
 - asks: does the hour of day matter once turn length is held fixed?
 - runs: script `blur.py`: reads per-turn rows from transcripts (hour, tool count, errors), prints raw and partial correlation of hour with errors. Run by hand, or by SessionEnd to append to `scratch/nap/blur.csv`.
 - costs: 0 at start.
-- rests on: `watch.rhythm`; brain `bokeh`.
+- rests on: watch.rhythm; brain `bokeh`.
 - floor: partial correlation reproduced by `statistics.correlation` within 0.001.
 - dies if: the raw and partial values differ by under 0.05 on 200 turns.
 
