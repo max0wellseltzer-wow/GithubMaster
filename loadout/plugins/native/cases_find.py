@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import shutil
 import tempfile
 import time
@@ -72,6 +73,20 @@ def aged(top: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(name, encoding="utf-8")
         os.utime(path, (now - age, now - age))
+
+
+def aged_hot(top: Path) -> None:
+    """aged(), and commits: one file in three of them, two in two (a tie, one with a space and an accent), one since
+    deleted, one in a single commit."""
+    aged(top)
+    for n, names in enumerate((["hot.py", "gone.py"], ["b.txt", "caf\u00e9 x.md"], ["hot.py", "gone.py", "b.txt"], ["hot.py", "caf\u00e9 x.md"])):
+        for name in names:
+            (top / name).write_text("x" * (n + 1), encoding="utf-8")      # a new size: git trusts an unchanged time
+            os.utime(top / name, (time.time() - 9 * 86400,) * 2)
+        for ask in (["add", "--", *names], ["commit", "-q", "--no-verify", "-m", f"c{n}"]):
+            subprocess.run(["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                            "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", *ask], check=True, capture_output=True)
+    (top / "gone.py").unlink()
 
 
 def recent_events(t: Path) -> list:
@@ -366,6 +381,7 @@ CASES = {
     "coupling_git (no commits)": ("kits/find/coupling/coupling.git/coupling_git.py", [], lambda t: None,
                                   lambda t: [touched(str(t / "a.py")), touched(str(t / "a.py"), "s2")], {}),
     "recent_files": ("kits/find/recent/recent.files/recent_files.py", [], aged, recent_events, {}),
+    "recent_files (files in several commits)": ("kits/find/recent/recent.files/recent_files.py", [], aged_hot, recent_events, {}),
     "read_once": ("kits/find/reads/reads.once/read_once.py", [], lambda t: None, read_once_events, {}),
     "read_search": ("kits/find/reads/reads.search/read_search.py", [], lambda t: None, read_search_events, {}),
     "again": ("kits/find/recall/recall.again/again.py", [], lambda t: None, again_events, {}),
