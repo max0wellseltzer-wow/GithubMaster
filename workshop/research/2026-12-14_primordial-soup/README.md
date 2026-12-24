@@ -14,7 +14,7 @@ these go below the pieces, to atoms.
 | `WORKFLOW.md` | how to run it all again; the saved workflow is `.claude/workflows/primordial-soup.js` |
 | `LINEAGE.jsonl` | birth records (brain's lineage-ledger format): what was built, from which parents, by whose choice |
 | `soup-*.json`, `run-*.log` | the four history boils; `matter-*.json` and `nursery/` the matter boils (nursery = seed 7's top 40, one per family) |
-| `births/mizueth.py` | the history champion hatched as a draft PostToolUse hook: not installed anywhere |
+| `births/mizueth.py` | the history champion hatched as a draft PostToolUse hook; now the opt-in piece `loadout/checks/streak/streak.return` (backtest in its README) |
 
 ## What was found
 

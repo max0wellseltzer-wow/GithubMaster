@@ -176,7 +176,9 @@ def main(argv: list) -> int:
         want = " ".join(argv[argv.index("--list") + 1:])
         print("\n".join(s for s in subjects if classify(s) == want) or f"no commits of kind {want!r}")
         return 0
-    pieces = (ROOT / "workshop" / "maps" / "PIECES.md").read_text(encoding="utf-8")
+    sys.path[:0] = [p for p in [str(HERE)] if p not in sys.path]
+    import mapGHM          # PIECES.md is generated, not committed: written first when missing
+    pieces = mapGHM.text(ROOT)
     rows = tally(subjects, pieces, ROOT)
     for kind, n, piece, ok in rows:
         print(f"{kind:18} {n:4} commits  {'STANDS' if ok else 'OPEN  '}  {piece}")
