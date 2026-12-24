@@ -103,16 +103,24 @@ def no_runner(runs: list[dict], job_of, tried: set[str]) -> dict[str, int] | Non
 
 
 def rerun_stalled(repo: str, sha: str, tried: set[str]) -> bool:
-    """Re-run the jobs no_runner finds on this sha (each once). True when it asked GitHub to re-run."""
+    """Re-run the jobs no_runner finds on this sha (each once). True when it asked GitHub to re-run, or when GitHub
+    refused because other jobs of that workflow run are still going (PR 494, 2026-12-23: macOS cancelled for runner
+    capacity while Windows still ran); a refused job is not marked tried, so the loop asks again once the run ends."""
     runs = [r for r in gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
             if not any(os_ in r["name"] for os_ in SKIP_OS)]
     stalled = no_runner(runs, lambda jid: gh(f"repos/{repo}/actions/jobs/{jid}"), tried)
     if not stalled:
         return False
     for rid in sorted(set(stalled.values())):
-        run("gh", "api", "-X", "POST", f"repos/{repo}/actions/runs/{rid}/rerun-failed-jobs")
-    tried.update(stalled)
-    print(f"RERUN {', '.join(stalled)}: cancelled before any runner took it (once per job)", flush=True)
+        res = run("gh", "api", "-X", "POST", f"repos/{repo}/actions/runs/{rid}/rerun-failed-jobs", check=False)
+        names = [name for name, r in stalled.items() if r == rid]
+        if res.returncode == 0:
+            tried.update(names)
+            print(f"RERUN {', '.join(names)}: cancelled before any runner took it (once per job)", flush=True)
+        else:
+            why = (res.stderr or res.stdout or "").strip().splitlines()
+            print(f"RERUN REFUSED for run {rid} ({', '.join(names)}): {why[-1] if why else 'no message'}; "
+                  "waiting for the run to finish, then trying again", flush=True)
     return True
 
 
@@ -364,6 +372,29 @@ def selftest() -> int:
               and no_runner(full + [mac, ran], jobs, set()) is None                  # one ran and was cancelled: stop
               and no_runner(full, jobs, set()) is None
               and no_runner([{**mac, "app": {"slug": "other"}}], jobs, set()) is None)
+    # PR 494, 2026-12-23: GitHub refuses rerun-failed-jobs while another job of the run is in progress; the
+    # refusal must not raise, must not mark the job tried, and must keep the loop waiting (True)
+    def fake_run(code: int):
+        def run_(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+            if check and code:
+                raise subprocess.CalledProcessError(code, args)
+            return subprocess.CompletedProcess(args, code, "", "HTTP 403: run is still in progress" if code else "")
+        return run_
+
+    def rerun_with(code: int) -> tuple[bool, set[str]]:
+        saved = globals()["run"], globals()["gh"]
+        globals()["gh"] = lambda path: ({"check_runs": full + [mac]} if "check-runs" in path  # noqa: E731
+                                        else jobs(int(path.rsplit("/", 1)[1])))
+        globals()["run"] = fake_run(code)
+        tried_: set[str] = set()
+        try:
+            return rerun_stalled("o/r", "abc", tried_), tried_
+        except subprocess.CalledProcessError:
+            return False, {"raised"}
+        finally:
+            globals()["run"], globals()["gh"] = saved
+    refusal = rerun_with(1) == (True, set()) and rerun_with(0) == (True, {"checks (macos)"})
+    stalls = stalls and refusal
     ok = ok and stalls
     ok = ok and tallies
     ok = ok and grace and gone_ok
