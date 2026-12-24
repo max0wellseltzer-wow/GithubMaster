@@ -325,7 +325,7 @@ def remove_left_hooks(name: str, repo: Path, stage: Path, root: Path, without: t
 VARIABLE = '"$CLAUDE_PROJECT_DIR/.claude/hooks/'      # how every installer names a copied hook script
 
 
-def hook_paths(settings: dict, repo: Path, fixed: bool) -> dict:
+def local_paths(settings: dict, repo: Path, fixed: bool) -> dict:
     """The hook scripts of a local apply by their full path (`fixed`), or back to $CLAUDE_PROJECT_DIR.
     Claude Code reads the main folder's settings.local.json for a session started in a subfolder or a worktree too,
     but $CLAUDE_PROJECT_DIR is then THAT folder, where no hook file is. `python <no such file>` ends with 2, which
@@ -358,7 +358,7 @@ def local_home(folder: Path) -> Path | None:
 
 def heal_local(folder: Path) -> str:
     """An earlier apply's hooks, named so that they run from every folder of this clone: today's form for a file written
-    before hook_paths, and the new place for a clone that was moved. Only hooks a local apply wrote (RECORD) are
+    before local_paths, and the new place for a clone that was moved. Only hooks a local apply wrote (RECORD) are
     touched, and only where the script is there. In a worktree the main folder's hooks run too, so the same ones
     in the worktree's own file go: both would run. Returns the folders it mended, or ''."""
     folder, repo, said = Path(folder).resolve(), local_home(folder), []
@@ -429,7 +429,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
-        mine = hook_paths(json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}, repo, fixed=False)
+        mine = local_paths(json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}, repo, fixed=False)
         from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
         # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs.
         # settings.json alone names only the runners there, and a local apply wired every hook behind them a
@@ -482,7 +482,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         # and what an earlier preset carried that this one does not run (obsidian_inbox.py after frugal, 2026-12-13)
         from doctorGHM import unserved
         local.parent.mkdir(exist_ok=True)
-        hook_paths(mine, repo, fixed=True)
+        local_paths(mine, repo, fixed=True)
         local.write_text(json.dumps(mine, indent=2) + "\n", encoding="utf-8")   # written below too: unserved reads it
         said += [f"removed    .claude/hooks/{gone}: an earlier preset carried it, and nothing here runs it" for gone in unserved(repo)]
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
@@ -499,7 +499,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
 
 
-def hook_paths_selftest() -> list[str]:
+def local_paths_selftest() -> list[str]:
     """A local apply's hooks run from a subfolder and a worktree; an older file is mended, the owner's own hook is not."""
     import tempfile
     bad = []
@@ -517,9 +517,9 @@ def hook_paths_selftest() -> list[str]:
         local, record = repo / ".claude" / "settings.local.json", repo / RECORD
         record.parent.mkdir(parents=True)
         record.write_text(json.dumps({"settings.json": {"hooks": {"Stop": [run("k.py")]}}, "settings.local.json": {}}), encoding="utf-8")
-        both = hook_paths(hook_paths({"hooks": {"Stop": [run("k.py")]}}, repo, True), repo, False)
+        both = local_paths(local_paths({"hooks": {"Stop": [run("k.py")]}}, repo, True), repo, False)
         if both != {"hooks": {"Stop": [run("k.py")]}}:
-            bad.append(f"hook_paths there and back changed the hook: {both}")
+            bad.append(f"local_paths there and back changed the hook: {both}")
         for at, where in (("$CLAUDE_PROJECT_DIR", repo / "src"), ("/gone/place", repo)):
             local.write_text(json.dumps({"hooks": {"Stop": [run("k.py", at), run("mine.py", at)]}}), encoding="utf-8")
             said, text = heal_local(where), local.read_text(encoding="utf-8")
@@ -547,7 +547,7 @@ def selftest() -> int:
     told = this_shell_only(shells, windows=False)
     assert shells["permissions"] == {"deny": ["Bash(rm -rf*)", "Read(.env)"], "ask": []} and told, "PowerShell rules not trimmed off Windows"
     import tempfile
-    bad, tmp = hook_paths_selftest(), Path(tempfile.mkdtemp())
+    bad, tmp = local_paths_selftest(), Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"
     repo.mkdir()
     for kind, family, piece in [("kits", "a", "a.base"), ("guards", "b", "b.base"), ("kits", "twin", "c.base"), ("guards", "twin", "c.base")]:
