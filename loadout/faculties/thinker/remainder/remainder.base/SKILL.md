@@ -23,6 +23,9 @@ Asked for 7 flaws, Claude finds 7. Asked for 21 in the same file, it finds about
 - For one best idea, take the heaviest in the report, not the one you like.
 - Tests that held go straight to the fixer: each one is the check that the fix worked. Honest tests were right 16 times in 16 (12 real flaws shown, 4 false claims not shown). A helper told to game the code check fooled it 2 times in 4, by feeding inputs the code never promised to handle; with the tests in front of them, two judges held all 12 real flaws and rejected all 4 gamed ones.
 
+## How many are left
+Run 4 or more hunts that are NOT told the finds, each looking a different way (a `Look with` line from the cards), match their finds with the judge, and give `python3 ../../checks/left.py count HUNTS.json`. It refuses to count from fewer than 4 different looks: two plain hunts that saw 26 of 46 known flaws said 37 in all, and any two different looks said 17 to 35. Five different looks said 53. It gives a lower bound; stop when it says most are seen, not when a round comes up dry.
+
 ## Three habits that measured better
 - **Expect half as many again.** Claude's guess of how many faults are left is too low most of the time, by about 1.5 times. Do not plan rounds by the guess, and do not tell Claude to correct it; multiply the guess by 1.5 in code (`python3 ../../checks/sealed.py` keeps the guesses and scores them).
 - **CANNOT TELL is a full answer.** Offer it, in those words, in every question to a judge or a fact finder.

@@ -79,3 +79,21 @@ The thinker brainstormed on itself; strangers' top pick was flaws that ship a fa
 - Two judges who saw every test held all 12 real flaws, rejected all 4 gamed ones and passed none of 3 planted false claims.
 Each held test is also the check the fixer needs.
 
+## Counting what is left (24 December 2026, one private package, 46 flaws found by all hunts together)
+Five blind hunts, each told to look one different way, beside two plain blind hunts. Chao2 and the second-order jackknife, both lower bounds:
+| Hunts used | seen | counted in all |
+|---|---|---|
+| two plain, alike | 26 | 37 |
+| any two different looks (10 pairs) | 14 to 25 | 17 to 35 |
+| any four different looks (5 sets) | 28 on average | 45 to 46 on average |
+| five different looks | 31 | 53 |
+Later hunts of the whole package found one more in the same two files, so the five-look count was not too low. `checks/left.py` refuses to count from fewer than 4 different looks.
+
+## Glue, the check between modules (same package)
+Five helpers each saw one module and tagged what it ensures and what it counts on; code found 66 gaps and clashes; two checkers ran them. Beside it, three plain hunters were told the same 46 known flaws. One blind judge, with 7 planted false claims (none passed):
+| Source | helpers | new real flaws | found by no one else |
+|---|---|---|---|
+| Glue | 7 | 8 (of 8 claimed) | 5, one serious |
+| Plain | 3 | 45 | 42 |
+Glue lost on cost. It is kept as a tool for when plain hunts run dry on a program with many parts.
+
