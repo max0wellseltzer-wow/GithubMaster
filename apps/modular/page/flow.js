@@ -23,8 +23,8 @@ let libIn=0,lookT;const lib=()=>libIn?{}:(libIn=1,{lib:{py:FL.py,blocks:FL.block
 function lookSoon(){clearTimeout(lookT);lookT=setTimeout(async()=>{if(booted!==1)return lookSoon();if(!S.flow.steps.length){fLook=null;return drawFlow()}const id=++fTurn,r=await fq0({op:'look',flow:payload(),...lib()});if(id!==fTurn)return;fLook=r.error?{faults:[r.error],wires:[],price:0}:r;drawFlow()},150)}
 
 /* ---------- the switch ---------- */
-async function setMode(m,quiet){if(job)endJob();if(m==='flow'&&!await needFlow())return;if(S.zoom&&!zooming)foldUp();
- playing=false;playIcon();shut();stopWalk();S.mode=m;document.body.classList.toggle('flow',m==='flow');zbar();document.querySelector('h1 small').textContent=S.zoom?'A flowblock for your workflow':m==='flow'?'A workflow for Claude':'A harness for Claude';
+async function setMode(m,quiet){if(job)endJob();if(soupIs()&&m!=='soup')potKeep();if(m==='flow'&&!await needFlow())return;if(S.zoom&&!zooming)foldUp();
+ playing=false;playIcon();shut();stopWalk();S.mode=m;document.body.classList.toggle('flow',m==='flow');document.body.classList.toggle('soup',m==='soup');zbar();document.querySelector('h1 small').textContent=S.zoom?'A flowblock for your workflow':m==='flow'?'A workflow for Claude':m==='soup'?'A pot that breeds harnesses':'A harness for Claude';if(m==='soup'){$('parts').textContent='+ Stranger';saveLabel();save();return potOpen()}
  if(m==='flow'){$('parts').textContent='+ Blocks';drawFlow();lookSoon();if(!quiet&&!S.flow.steps.length){saveLabel();save();return zoomIn()}if(!quiet&&!S.fSeen){S.fSeen=1;setTimeout(()=>speak('Press Play. I’ll walk it.',4200),500)}}else{changed();panels()}saveLabel();save()}
 
 /* ---------- drawing ---------- */
