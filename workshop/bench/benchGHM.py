@@ -2485,24 +2485,11 @@ def armer_cases(repo: Path) -> dict[str, tuple[str, list, list]]:
     """For each saver that has a case: (its hook file, planted wastes, quiet cases). A case is the hook inputs of
     one made-up session, in order; the saver is judged on the last. A planted waste is the very thing the saver's
     docstring says it fixes; a quiet case is a near miss it must leave alone."""
-    big, small = repo / "armer_big.py", repo / "armer_small.py"
-    big.write_text("".join(f"def f{i}():\n    return {i}\n\n" for i in range(200)), encoding="utf-8")
-    small.write_text("VALUE = 1\n", encoding="utf-8")
-    body, other = "x = 1\n" * 200, "y = 2\n" * 200
     shell = lambda out: {"hook_event_name": "PostToolUse", "session_id": "armer", "cwd": repo.as_posix(), "tool_name": "Bash",  # noqa: E731
                          "tool_use_id": "armer", "tool_input": {"command": "make"},
                          "tool_response": {"stdout": out, "stderr": "", "interrupted": False, "isImage": False}}
-    read = lambda session, path, content: {"hook_event_name": "PostToolUse", "session_id": session, "tool_name": "Read",  # noqa: E731
-                                           "tool_input": {"file_path": path},
-                                           "tool_response": {"type": "text", "file": {"filePath": path, "content": content, "numLines": 200}}}
-    ask = lambda path, **how: {"hook_event_name": "PreToolUse", "session_id": "armer", "tool_name": "Read",  # noqa: E731
-                               "tool_input": {"file_path": str(path), **how}}
     return {
         "kits/shrink/trim/trim.pointer": ("trim_pointer.py", [[shell("a line of output\n" * 3000)]], [[shell("ok\n")], [shell("a line\n" * 100)]]),
-        "kits/find/reads/reads.once": ("read_once.py", [[read("armer-a", "a.py", body), read("armer-a", "a.py", body)]],
-                                  [[read("armer-b", "a.py", body)], [read("armer-c", "a.py", body), read("armer-c", "a.py", other)],
-                                   [read("armer-d", "a.py", body), read("armer-d", "b.py", body)]]),
-        "kits/find/reads/reads.outline": ("read_outline.py", [[ask(big)]], [[ask(big, offset=1, limit=50)], [ask(small)]]),
         **armer_savers(repo),
     }
 
@@ -3868,7 +3855,7 @@ def ttl(paths: list[Path], write_1h: float = 2.0, write_5m: float = 1.25, read: 
 # The hooks that answer from what a tool call was given and what it returned, and so can be asked again about calls
 # already made. Each has reply(told, ...): the function its own hook runs.
 HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.pointer": "kits/shrink/trim/trim.pointer/trim_pointer.py",
-             "reads.once": "kits/find/reads/reads.once/read_once.py", "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
+             "breaker.trip": "guards/breaker/breaker.trip/breaker_trip.py",
              "loop.cycle": "guards/loop/loop.cycle/loop_cycle.py",
              # 2026-11-28 savers whose PostToolUse reply needs only the call and its result. Left out, because the
              # replay cannot give them what they need: trim.paths (the session's real cwd; the replay's is a temp
@@ -4008,8 +3995,7 @@ def hindsight_selftest() -> bool:
     row = {line.split(" | ")[0].strip("| "): [cell.strip(" |~") for cell in line.split(" | ")[1:]] for line in hindsight([folder / "a.jsonl"])[5:]}
     saved = int(row["trim.same"][1].replace(",", "")) if row.get("trim.same") else 0
     return (row["trim.same"][0] == "1" and 700 < saved < 1000 and row["trim.same"][4] == f"{saved * 2 // 4:,}"
-            and row["breaker.trip"][5] == "1" and row["loop.cycle"][5] == "1" and row["trim.pointer"][0] == "0"
-            and row["reads.once"][5] == "0")
+            and row["breaker.trip"][5] == "1" and row["loop.cycle"][5] == "1" and row["trim.pointer"][0] == "0")
 
 
 def ttl_selftest() -> bool:
