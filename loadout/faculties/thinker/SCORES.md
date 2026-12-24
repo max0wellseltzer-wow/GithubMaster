@@ -1,0 +1,31 @@
+# How the eight hives were scored (24 December 2026)
+Same model and effort everywhere. Every judge was a separate Claude that never saw which hive wrote what, with false claims or a well-known old idea planted in each pile.
+
+## On code (two private code projects)
+Each hive was told the flaws already known (28 and 32 at first) and asked for new ones. The rival was one plain Claude with about twice the usual budget, told the same.
+| Hive | package A | package B | Cost in helpers |
+|---|---|---|---|
+| Rival, twice the budget | 9 new (weight 18) | 7 (9) | 1 |
+| Broken Senses: six readers, each with one partial view made by code, then one who checks their leads | 7 (11) | 7 (11) | 7 |
+| Floor: described without the usual words, then a stranger lists what any such thing must guarantee, then a third checks | 9 (12) | 9 (13) | 3 |
+After those, 45 and 50 flaws were known. Then:
+| Rival, same footing | 3 (5) | 3 (4) | 1 |
+| Séance: each value tells its own life, checked against the code | 2 (3) | 3 (6, one serious) | 1 |
+| Other Worlds: three changed laws, failures carried home | 4 (5) | 4 (6) | 1 |
+The Floor found a different set: 11 of its 18 were not found by the rival. Together the Floor and Senses found 13 a target where the rival found 8.
+
+## On ideas (three briefs: a check for AI mistakes in long work, a 20-dollar thing for homes, a game for two)
+Two strangers per brief scored each idea 0 to 4 and picked their top 3.
+| Source | right | new | picked | first pick |
+|---|---|---|---|---|
+| Plain, two helpers | 3.0 | 1.7 | 1 | 0 |
+| Impossible Object | 2.5 | 2.6 | 8 | 5 of 6 |
+| Seeds from the owner's own ideas | 2.5 | 2.5 | 4 | 0 |
+| Dream | 2.5 | 2.0 | 3 | 0 |
+| Drift | 2.7 | 1.8 | 2 | 1 |
+| Known old idea, planted | 2.7 | 0.3 | 0 | 0 |
+In the first idea test: Mirror picks (ideas far from what other copies wrote) new 1.3, picked once; random picks from the same pool 1.75; plain 1.75; seeds 2.3, picked 8 times of 18.
+The Mirror's map: a copy asked to predict another copy's twelve ideas foresaw about a third of them (31 to 42 percent). The deepest grooves: "claim must have a fresh receipt", "naming drift", "heat-leak finder", "damp cards", "finish my sentence", "Schelling picks".
+
+## What it means
+Strangeness that code puts into what Claude starts from works (a contradiction it may not resolve, someone else's ideas as seeds). Strangeness in how it looks at the same material mostly gives the same things by another road, except the Floor, which finds a different set.
