@@ -20,5 +20,14 @@ python3 apps/modular/rack.py build rack.json ../somewhere
 cd ../somewhere && python3 ../GithubMaster/apps/modular/rack.py do "git push origin main"
 ```
 
+Make a rack GHM's default (the page's File section asks a cloud session to do this and open a draft pull request):
+
+```
+python3 apps/modular/rack.py default rack.json my-synth
+```
+
+It writes the preset `my-synth`, points `DEFAULT` in `everywhereGHM.py` at it and prints what is left to do by hand. Run again
+with the same name, it writes a new version of that preset. Folders move only once the change is on the default branch.
+
 Known limits: a browser has no git, so the engine answers a hook's git questions from a small tidy repo. A piece that needs a
 program the machine lacks is reported by `build` as not installed, never skipped in silence.

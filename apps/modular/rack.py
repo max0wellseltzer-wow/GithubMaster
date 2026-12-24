@@ -8,8 +8,9 @@
     python3 rack.py see PATH                       a file read
     python3 rack.py done "the closing message"     the reply that would end the session
     python3 rack.py receipt                        what the rack did, as one JSON object
+    python3 rack.py default RACK.json NAME         write the rack into this GithubMaster clone as the new default preset
 
-Run it inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
+Run all but `build` and `default` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
 import json, os, pathlib, re, shlex, subprocess, sys, time
@@ -104,6 +105,54 @@ def build(rack, ws):
     for n in notes: print("RACK note:", n["m"], n["note"])
 
 
+def preset_of(rack, name, old, has_piece):
+    """The rack as a preset: its pieces in rack order, on top of the old default's limits that still make sense."""
+    options = {p.split()[0].rsplit("/", 1)[-1]: p for p in old["pieces"]}
+    pieces = [options.get(m["n"], m["n"]) for m in rack["mods"] if not m.get("own") and not m.get("skill") and has_piece(m["n"])]
+    names = {p.split()[0].rsplit("/", 1)[-1] for p in pieces}
+    kept = {k: v for k, v in old.get("settings", {}).items()
+            if not (k == "outputStyle" and "skills.skeleton" not in names) and not (k == "autoMemoryEnabled" and "keel.os" not in names)}
+    gone = [p for p in options if p not in names]
+    return {"name": name, "start_bytes": old.get("start_bytes", 3000),
+            "for": "Built by hand in GHM modular (apps/modular): the owner picked these pieces and their order on the rack.",
+            "pieces": pieces, "env": old.get("env", {}), "settings": kept,
+            "workflow": [f"PRESET {name} (built in GHM modular)", "Find before you open; read line ranges. Batch independent calls."],
+            "leaves_out": f"from the version before it ({old['name']}): " + (", ".join(gone) or "nothing"),
+            "measured": "Not measured yet. Bench it: python workshop/bench/soupGHM.py proven " + name}
+
+
+def make_default(rack, name, root=None):
+    root = pathlib.Path(root or LOADOUT.parent); rack = json.loads(pathlib.Path(rack).read_text(encoding="utf-8"))
+    home, switch = root / "loadout/presets", root / "loadout/presets/everywhereGHM.py"
+    if not re.fullmatch(r"[a-z][a-z0-9-]{2,30}", name): sys.exit("REFUSED: a name is 3 to 31 small letters, digits and dashes")
+    text = switch.read_text(encoding="utf-8"); was = re.search(r'(?m)^DEFAULT = "([\w-]+)"$', text).group(1)
+    old = json.loads(next(home.rglob(f"{was}.json")).read_text(encoding="utf-8"))
+    if name != was and list(home.rglob(f"{name}.json")): sys.exit(f"REFUSED: a preset named {name} is there already")
+    new = preset_of(rack, name, old, installer)
+    if not new["pieces"]: sys.exit("REFUSED: no module on this rack is a GithubMaster piece")
+    (home / "use" / f"{name}.json").write_text(json.dumps(new, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    if name != was:                       # the same name again is a new version of today's default: only its preset changes
+        before = re.search(rf'"{was}": \(([^)]*)\)', text)
+        moved = f'"{was}", ' + (before.group(1).rstrip(", ") if before else "")
+        text = text.replace(f'DEFAULT = "{was}"', f'DEFAULT = "{name}"', 1).replace("REPLACES = {", f'REPLACES = {{"{name}": ({moved.rstrip(", ")},),\n            ', 1).replace(",,)", ",)")
+        text = text.replace("\n\n    python <GithubMaster>/loadout/presets/everywhereGHM.py on", f"\n{time.strftime('%Y-%m-%d')}, from GHM modular: {name} is the preset now; {was} folders and the ones it had replaced move.\n\n    python <GithubMaster>/loadout/presets/everywhereGHM.py on", 1)
+        switch.write_text(text, encoding="utf-8")
+    print(f"DEFAULT {was} -> {name}: {len(new['pieces'])} pieces")
+    for m in rack["mods"]:
+        folder = (installer(m["n"]) or pathlib.Path()).parent
+        for const, value, path in m.get("k") or []:
+            f = folder / pathlib.PurePath(path).name
+            if f.is_file() and re.fullmatch(r"\w+", const) and isinstance(value, (int, float)):
+                f.write_text(re.sub(rf"(?m)^({const}\s*=\s*)[\d_.]+", lambda q: q.group(1) + str(value), f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+                print(f"DIAL {m['n']} {const} = {value}, for every folder that uses the piece")
+            else: print(f"BY HAND {m['n']}: dial {const} = {value} (its source file was not found by name)")
+        if m.get("own"): print(f"BY HAND {m['n']}: the owner's own module; make it a piece with workshop/build/makeGHM.py")
+        elif m.get("skill"): print(f"BY HAND {m['n']}: a skill; a preset holds pieces only")
+        elif not installer(m["n"]): print(f"BY HAND {m['n']}: not a piece in loadout/")
+        if m.get("src"): print(f"BY HAND {m['n']}: the owner edited its code: {', '.join(m['src'])}")
+        if m.get("off"): print(f"BY HAND {m['n']}: the owner unplugged it at moments {m['off']} (0 start, 1 ask, 2 before, 3 after, 4 finish)")
+
+
 class Rack:
     def __init__(self):
         self.ws = git(".", "rev-parse", "--show-toplevel").strip() or os.getcwd()
@@ -166,6 +215,7 @@ class Rack:
 def main(a):
     if len(a) < 1 or a[0] in ("-h", "--help"): print(__doc__); return
     if a[0] == "build": return build(a[1], a[2])
+    if a[0] == "default": return make_default(a[1], a[2])
     r, what = Rack(), a[1] if len(a) > 1 else ""
     if a[0] == "start": r.log({"k": "start"}, r.fire("SessionStart", {"source": "startup"})[0])
     elif a[0] == "ask": rows = r.fire("UserPromptSubmit", {"prompt": what})[0]; engine.say("user", what); r.log({"k": "prompt", "text": what[:300]}, rows)

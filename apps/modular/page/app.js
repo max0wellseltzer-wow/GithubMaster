@@ -50,7 +50,7 @@ const save=()=>{try{localStorage.setItem(LS,JSON.stringify({...S,mods:keep||S.mo
 const info=n=>P[n]||(S.mine[n]&&{n,k:'mine',j:[S.mine[n].m],d:S.mine[n].d,st:'live',nick:S.mine[n].t,kn:[],why:'',on:[]});
 const nameOf=n=>{const p=info(n);return p?.nick||n};
 const mark=()=>{past.push(JSON.stringify([S.mods,S.mine]));if(past.length>80)past.shift()};
-function undo(){if(!past.length)return toast('Nothing to undo');[S.mods,S.mine]=JSON.parse(past.pop());changed();toast('Undone')}
+function undo(){if(!past.length)return toast('Nothing to undo');let c;[S.mods,S.mine,c]=JSON.parse(past.pop());if(c!==undefined)S.cur=c;changed();saveLabel();toast('Undone')}
 let tt;function toast(t,b,f){const d=el('div',{},el('span',{textContent:t}));if(b)d.append(el('button',{textContent:b,onclick:()=>{$('toast').textContent='';f()}}));$('toast').replaceChildren(d);clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',b?6000:2800)}
 
 /* ---------- the engine ---------- */
@@ -285,7 +285,7 @@ let back;function sheet(title,...k){if(playing){playing=false}back??=document.ac
 function shut(){$('sheet').hidden=$('shade').hidden=true;tab('tPlay');back?.focus?.({preventScroll:true});back=null}
 $('shade').onclick=shut;addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('sheet').hidden)shut();if((e.metaKey||e.ctrlKey)&&e.key==='z'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();undo()}
  if(e.key==='Tab'&&!$('sheet').hidden){const f=[...$('sheet').querySelectorAll('button,input,textarea,select,[tabindex]')].filter(x=>x.offsetParent&&!x.disabled);if(!f.length)return;const a=document.activeElement;if(e.shiftKey&&a===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&a===f[f.length-1]){e.preventDefault();f[0].focus()}}});
-const tab=id=>['tPlay','tJobs','tRun'].forEach(t=>$(t).setAttribute('aria-pressed',t===id));
+const tab=id=>['tPlay','tJobs'].forEach(t=>$(t).setAttribute('aria-pressed',t===id));
 const btn=(t,f,c='k')=>el('button',{className:c,textContent:t,onclick:f}),h3=t=>el('h3',{textContent:t}),para=t=>el('p',{textContent:t});
 const tagOf=p=>el('span',{className:'tag '+p.st,textContent:{live:'Runs right here',cloud:'Runs in the cloud',no:'Can’t run from here',own:'Built into Claude Code'}[p.st]});
 
@@ -396,13 +396,27 @@ const gapBox=()=>S.gaps.length?el('div',{},h3(`Gaps you found: ${S.gaps.length}`
 
 /* ---------- racks ---------- */
 const snap=()=>JSON.parse(JSON.stringify(S.mods.map(({id,...m})=>m)));
-function load(names,say){mark();S.mods=names.map(n=>typeof n==='string'?{n}:JSON.parse(JSON.stringify(n))).filter(m=>info(m.n));changed();shut();$('rack').scrollTop=0;toast(say,'Undo',undo)}
-function racks(){if(job)endJob();const nm=el('input',{className:'field',placeholder:'Name this rack','aria-label':'Name this rack',maxLength:40,style:'flex:1;width:auto'}),wish=el('textarea',{className:'field',rows:2,placeholder:'I keep leaking keys, and long output eats my budget','aria-label':'What should the rack do'});
+function load(names,say){mark();past.push(JSON.stringify([...JSON.parse(past.pop()),S.cur||null]));S.cur=null;saveLabel();S.mods=names.map(n=>typeof n==='string'?{n}:JSON.parse(JSON.stringify(n))).filter(m=>info(m.n));changed();shut();$('rack').scrollTop=0;toast(say,'Undo',undo)}
+const layout=n=>{const m=snap(),mine={};m.forEach(x=>{if(S.mine[x.n])mine[x.n]=S.mine[x.n]});return JSON.parse(JSON.stringify({n,m,mine,own:S.own,mute:S.mute,snd:[S.tempo,S.tone,S.echo,S.vol]}))};
+function unpack(x){const y=JSON.parse(JSON.stringify(x));Object.assign(S.mine,y.mine||{});if(y.own)S.own=y.own;if(y.mute)S.mute=y.mute;if(y.snd){[S.tempo,S.tone,S.echo,S.vol]=y.snd;tune()}load(y.m,y.n+' is patched');S.cur={n:y.n,as:y.as||'toy'};save();saveLabel()}
+/* a save always keeps the layout here; saved as GHM's default, it also sends the draft. S.cur remembers the name and the kind */
+function keepLayout(n,as){S.saved=S.saved.filter(x=>x.n!==n);S.saved.unshift({...layout(n),as});S.cur={n,as};save();saveLabel()}
+function saveLabel(){const g=S.cur?.as==='ghm';$('quick').lastChild.textContent=g?'GHM default':'toy layout';$('quick').classList.toggle('ghm',g);$('quick').setAttribute('aria-label',g?`Save ${S.cur.n} as GHM’s default draft`:`Save ${S.cur?.n||'this new rack'} as a toy layout`)}
+function quickSave(){if(job)endJob();if(!S.mods.length)return toast('Put a module in the rack first');if(S.cur?.as==='ghm')return quickDefault();
+ let n=S.cur?.n;if(!n){let i=1;while(S.saved.some(x=>x.n==='My rack '+i))i++;n='My rack '+i}keepLayout(n,'toy');toast(`Saved as a toy layout: ${n}`)}
+function racks(){if(job)endJob();const nm=el('input',{className:'field',placeholder:'Name this rack','aria-label':'Name this rack',maxLength:40,value:S.cur?.n||'',style:'flex:1;width:auto'}),wish=el('textarea',{className:'field',rows:2,placeholder:'I keep leaking keys, and long output eats my budget','aria-label':'What should the rack do'});
  const b=btn('Ask Claude to patch it',async()=>{if(!wish.value.trim())return;b.disabled=true;b.textContent='Patching';try{const r=await sample.json(`Pick 4 to 9 modules for this wish, in patch order. Use only exact names from the list.\nWish: ${wish.value}\nModules:\n${Object.values(P).filter(p=>p.st==='live').map(p=>p.n+': '+p.d.slice(0,90)).join('\n')}`,{schema:{type:'object',properties:{modules:{type:'array',items:{type:'string'}},why:{type:'string'}},required:['modules','why']},modelTier:'default'});const ok=[...new Set(r.modules)].filter(n=>P[n]?.st==='live');if(!ok.length)throw 0;load(ok,r.why.slice(0,160))}catch(e){toast('Claude could not answer just now. Try again.');b.disabled=false;b.textContent='Ask Claude to patch it'}});
  const list=el('div',{id:'stacks'},...STACKS.map(([n,l,d,pre])=>el('button',{className:'k',onclick:()=>load(l,`${n}: ${l.length} modules`)},el('b',{},el('span',{textContent:n}),el('span',{textContent:l.length})),d)));
- sheet('Racks',el('div',{className:'row',style:'margin-top:12px'},btn('Undo',undo),btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&p.on.length),o=[];while(o.length<7){const p=pool.splice(Math.random()*pool.length|0,1)[0];if(p)o.push(p.n)}load(o,'Seven modules, no plan')}),btn('Empty rack',()=>load([],'A clean case')),btn('First rack',()=>load(START,'The one you started with'))),
-  h3('Your racks'),el('div',{className:'row'},nm,btn('Save this one',()=>{S.saved=S.saved.filter(x=>x.n!==(nm.value.trim()||'My rack'));S.saved.unshift({n:nm.value.trim()||'My rack',m:snap()});save();racks();toast('Saved')},'go')),...S.saved.map(x=>el('div',{className:'li'},el('b',{textContent:x.n}),el('small',{textContent:x.m.length+' modules: '+x.m.slice(0,4).map(m=>nameOf(m.n)).join(', ')}),btn('Load',()=>load(x.m,x.n+' is patched')))),
-  ...(sample?[h3('Say what you need'),wish,el('div',{className:'row',style:'margin-top:8px'},b)]:[]),reach(2),h3('Take it home'),para('These lines set up the same rack on your own computer, in a GithubMaster folder.'),el('textarea',{className:'field code',rows:4,readOnly:true,'aria-label':'Commands',value:home()}),el('div',{className:'row',style:'margin-top:8px'},btn('Copy',async()=>{try{await navigator.clipboard.writeText(home());toast('Copied')}catch(e){toast('Copy was blocked. Select the text and copy it.')}})),
+ sheet('File',
+  h3('What to do with this rack'),el('div',{className:'steps'},
+   el('div',{},el('b',{textContent:'1  Play'}),el('p',{textContent:'You’re here. Nothing outside this page changes.'})),
+   el('div',{},el('b',{textContent:'2  Run it'}),el('p',{textContent:'Try it on a real job without saving. Claude does the job in the cloud and you watch the result here. GHM stays as it is.'}),btn('Run it',()=>runSheet(),'go')),
+   el('div',{},el('b',{textContent:'3  Keep it in the toy'}),el('p',{textContent:'Saves the whole layout: modules, cables, dials, your own modules and pads, and the sound. GHM stays as it is.'}),el('div',{className:'row'},nm,btn('Save layout',()=>{const n=nm.value.trim()||'My rack';keepLayout(n,'toy');racks();toast('Saved in the toy')},'go'))),
+   el('div',{},el('b',{textContent:'4  Make it GHM’s new default'}),el('p',{textContent:'For every folder on your computer. Claude writes it up as a draft, and it only counts once you merge it.'}),btn('Look at the change',()=>defaultSheet()))),
+  h3('Change the whole rack'),el('div',{className:'row'},btn('Undo',undo),btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&p.on.length),o=[];while(o.length<7){const p=pool.splice(Math.random()*pool.length|0,1)[0];if(p)o.push(p.n)}load(o,'Seven modules, no plan')}),btn('Empty rack',()=>load([],'A clean case')),btn('First rack',()=>load(START,'The one you started with'))),
+  S.runs.length?h3('Your runs'):null,...runList(),
+  S.saved.length?h3('Your layouts'):null,...S.saved.map(x=>el('div',{className:'li'},el('b',{textContent:x.n}),el('small',{textContent:(x.as==='ghm'?'GHM default. ':'Toy layout. ')+x.m.length+' modules: '+x.m.slice(0,4).map(m=>nameOf(m.n)).join(', ')}),btn('Load',()=>unpack(x)))),
+  ...(sample?[h3('Say what you need'),wish,el('div',{className:'row',style:'margin-top:8px'},b)]:[]),h3('Just one project'),para('These lines put the same rack in a single project on your computer. Run them in your GithubMaster folder.'),el('textarea',{className:'field code',rows:4,readOnly:true,'aria-label':'Commands',value:home()}),el('div',{className:'row',style:'margin-top:8px'},btn('Copy',async()=>{try{await navigator.clipboard.writeText(home());toast('Copied')}catch(e){toast('Copy was blocked. Select the text and copy it.')}})),
   h3('GHM’s own racks'),para('Stacks and presets that ship with GithubMaster.'),list)}
 function home(){const n=S.mods.map(m=>info(m.n)),f=['guards','limit','shrink','checks','find','remember','guide','test','watch','reflex','loom','mirror'],a=n.filter(p=>f.includes(p.k)&&p.st!=='no').map(p=>p.n),s=n.filter(p=>p.k==='skill').map(p=>p.n);
  return[a.length&&'ghm apply YOUR-PROJECT quiet '+a.map(x=>'--with '+x).join(' '),s.length&&'python loadout/skillsGHM.py install YOUR-PROJECT '+s.join(' '),S.mods.some(m=>m.k&&Object.keys(m.k).length||m.src||S.mine[m.n])&&'# Turned dials, changed code and your own modules travel with Run, not with these lines.'].filter(Boolean).join('\n')||'# Add a module first'}
@@ -416,7 +430,7 @@ function details(){const f=lastTrip;if(!f)return;const s=f.sig.s,last=f.rows.fil
 $('read').onclick=details;$('read').onkeydown=e=>{if(e.target===$('read')&&(e.key==='Enter'||e.key===' ')){e.preventDefault();details()}};
 $('play').onclick=play;$('bank').onclick=()=>{bank=(bank+1)%4;pads()};
 $('drive').onsubmit=e=>{e.preventDefault();const t=$('line').value.trim();if(!t)return;if(typed(t)){$('line').value='';$('line').blur();swapSend();return}$('line').blur();$('line').value='';swapSend();const o={t:t.slice(0,40),s:{k:'command',text:t,out:'ok'},to:'your computer'};if(!S.own.some(x=>x.s.text===t)){S.own=[...S.own.slice(-7),o];if(bank===3)pads()}send(o)};$('line').onfocus=()=>{if(!S.lineTip){S.lineTip=1;toast('Your command is not run. GHM is only asked what it would do about it.')}};
-$('tPlay').onclick=()=>{if(!$('sheet').hidden)shut();tab('tPlay')};$('tJobs').onclick=book;$('tRun').onclick=()=>runSheet();$('more').onclick=racks;
+$('tPlay').onclick=()=>{if(!$('sheet').hidden)shut();tab('tPlay')};$('tJobs').onclick=book;$('more').onclick=racks;$('quick').onclick=quickSave;addEventListener('keydown',e=>{if((e.metaKey||e.ctrlKey)&&e.key==='s'){e.preventDefault();if($('sheet').hidden)quickSave()}});saveLabel();
 let scr;$('rack').addEventListener('scroll',()=>{},{passive:true});addEventListener('resize',size);document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
 let sample=null;window.claude?.use?.('sample').then(s=>sample=s).catch(()=>{});
 
