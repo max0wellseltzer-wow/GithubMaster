@@ -75,6 +75,7 @@ def all_pieces() -> list[str]:
     return list(_installable())
 
 
+@functools.lru_cache(maxsize=None)
 def stacks() -> dict[str, list[tuple[str, list]]]:
     return {name: applyGHM.read_stack(name) for name in applyGHM.stacks_here()}
 

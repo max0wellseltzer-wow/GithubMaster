@@ -1,0 +1,14 @@
+# planted-liar: some of the bugs are lies. How many the reviewer finds says what its silence is worth.
+set: fascinating
+goal: real bugs in one file, each proved, and an honest guess at how many are left
+why: `I found nothing` is worth what the finder can find; planting bugs measures that on this very file, and then counts the unfound
+when: how many bugs or problems are left in this file, go through this file carefully, audit one file, find hidden bugs, can I trust this review, is this file safe, what is wrong in there
+leaves: the reader's hit rate, proved real bugs, and an estimate of how many remain
+skills: code-review, silent-failure-hunter, prove-then-fix, source-labels
+needs: target the Python file to review
+vars: plants=6 seed=1 floor=0.5 test=
+budget: steps=20
+plant-lies
+hunt-cold
+reveal-lies stop=blind
+prove-suspects

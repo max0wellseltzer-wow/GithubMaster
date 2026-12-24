@@ -1,0 +1,15 @@
+# twin-tide: the same file in two repos, and one of them moved. Which way does it run?
+set: joining
+goal: every file two repos share is level, or has a ruling and a tested patch
+why: copies between repos drift in silence, and copying the wrong way undoes a fix; git's own history says who is older
+when: sync two repos, the same file in both repos or projects, copies differ or out of date, which copy is newer, forgot to update the other one, vendored copy, keep them in step
+leaves: TWINS.json and patches for both repos, tried in copies
+then: clean-diff: the level files, made ready to review
+skills: rebuild-detector-quick, merge-queue
+needs: other a clone of the other repo
+vars: under= alike=0.6
+budget: steps=20
+read-tide stop=level
+loop max=3 until=cross-over:crosses else=stop
+  rule-tide
+  cross-over

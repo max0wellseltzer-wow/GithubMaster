@@ -89,6 +89,7 @@ def faults(text: str) -> list[str]:
     else:
         out += [f"index names [{name}] but L2 has no such section" for name in index if name not in sections]
         out += [f"L2 section [{name}] is not in L1's index" for name in sections if name not in index]
+        out += [f"index names [{name}] {index.count(name)} times: each section once" for name in sorted(set(index)) if index.count(name) > 1]
     out += [f"L2 section [{name}] appears {order.count(name)} times: one section a place"
             for name in sorted(set(order)) if order.count(name) > 1]
     if book["stray"]:

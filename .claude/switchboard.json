@@ -572,6 +572,60 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:flow_works",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/guide/flow/flow.works/flow_works.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:flow_works",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/guide/flow/flow.works/flow_works.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:flow_works",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/guide/flow/flow.works/flow_works.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PreToolUse:guard_frozen",
+      "event": "PreToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/guard/guard.frozen/guard_frozen.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_flow",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/claims/claims.flow/claims_flow.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:goal_drift",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/goal/goal.drift/goal_drift.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }

@@ -1,0 +1,15 @@
+# clean-diff: a branch made fit to review before anyone is asked to.
+set: productive
+goal: the branch holds nothing a reviewer would send back, and its message says what it does
+why: most review rounds go to things code can find; this finds them before the pull request is opened
+when: clean up before a pull request, PR, review my branch, tidy the diff, ready to push or commit, remove debug prints and leftovers, before anyone reviews it, commit message
+leaves: the cleaned branch, FINDINGS.json, WAIVED.json and MESSAGE.md ready to paste
+then: safe-handoff: a note for the next session
+skills: staged-secret-scan, silent-failure-hunter, comment-analyzer, deslop, code-review, code-simplifier, block-no-verify-hook, commit-work, changelog-automation
+vars: base=origin/HEAD suite=
+budget: steps=20
+scan-diff
+loop max=3 until=rescan-diff:pass else=stop
+  clean-findings
+  rescan-diff
+commit-words
