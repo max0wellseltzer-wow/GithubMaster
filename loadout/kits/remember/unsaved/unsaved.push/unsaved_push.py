@@ -586,6 +586,14 @@ def selftest() -> int:
     bad += ["--ask spoke a line (that is --stop's job)"] * ("systemMessage" in again)
     bad += ["--ask sent back a turn already sent back"] * (again.get("decision") == "block")
     bad += ["SessionEnd spoke"] * (reply(ev("SessionEnd", sid="s7")) is not None)
+    tried = lambda: len((origin / "tried.txt").read_text().split()) if (origin / "tried.txt").exists() else 0  # noqa: E731
+    bad += [f"a set refused once was uploaded again by later sessions ({tried()} pushes)"] * (tried() != 1)
+    kept = json.loads((top / ".git" / REFUSED).read_text(encoding="utf-8"))
+    for row in kept.values():
+        row["at"] -= REFUSED_FOR + 1                                                    # a day on: the policy may have changed
+    (top / ".git" / REFUSED).write_text(json.dumps(kept), encoding="utf-8")
+    reply(ev(sid="s7b"))
+    bad += [f"a refusal older than a day was still kept ({tried()} pushes)"] * (tried() != 2)
     pushed = out(origin, "ls-tree", "-r", "--name-only", "refs/heads/claude/x").split()
     bad += ["SessionEnd's last resort did not push to the session's own branch"] * ("late.txt" not in pushed)
     bad += ["the local branch was moved"] * ("late.txt" in out(top, "ls-tree", "-r", "--name-only", "HEAD").split())
