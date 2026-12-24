@@ -2,6 +2,7 @@
 # ledger (append a run and its decision, rerun the reference solutions, mark a stale control, check a saver's hook
 # acts on planted waste), the recall exam's WIN/LOSS/TIE, the start-bytes gate, the fractal-vs-grep bench, memory
 # found through the README's coined words (recall.sugram), and the bench's two logs kept append-only, and no results.jsonl row typed in by a session (guard.grades).
+# sleep.rent is a night job: sleep.runner runs it at session end, and weeklyGHM's page shows its list.
 kits/test/ledger/ledger.run
 kits/test/ledger/ledger.refs
 kits/test/ledger/ledger.control
@@ -21,4 +22,5 @@ kits/test/ledger/ledger.drift
 kits/test/ledger/ledger.grades
 kits/test/ledger/ledger.tries
 kits/test/lift/lift.triage
+kits/remember/sleep/sleep.runner
 kits/remember/sleep/sleep.rent

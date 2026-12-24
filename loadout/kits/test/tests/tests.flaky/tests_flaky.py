@@ -11,7 +11,8 @@ Mondays at 09:xx, 2026-11-30). Only commands that look like a test run are re-ru
 holding `>`, `rm ` or `git push`/`git commit`. The re-run happens in the event's folder, its output is discarded,
 with a time limit of GHM_FLAKY_SECONDS (at most 120, default 120). One re-run per command per 10 minutes. Still
 failing: silent. State: tests-flaky.json in the git folder. Standard library only.
-A command that failed then passed is also appended to flaky.txt in the git folder (never tracked).
+A command that failed then passed is also appended to flaky.txt in the git folder (never tracked); lift.triage --fails
+reads that list and marks a failure seen flaky before.
 `python tests_flaky.py --votes N COMMAND...` runs COMMAND N times by hand and prints "k/N passes: PASS|FLAKY|FAIL"
 (exit 0 on a majority, 2 of 3). Carries the flaky.txt list from rerun.pair and the --votes tally from flaky.vote
 (folded 2026-12-18); cost the same at the hook, +1 small write when a failure proves flaky.

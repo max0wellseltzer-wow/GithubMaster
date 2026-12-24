@@ -5,8 +5,8 @@
 
 Card 276, bred from sleep.fold x bigwrite.cap (heterosis: fold shrinks memory, the cap bounds one write, the child
 bounds the whole folder). Files are ranked newest first by mtime; the newest file is never deleted, even when it is
-over 200 KB; after it, files are kept while both limits hold. Each run appends one line to <git folder>/dusk/rotate.log:
-"<time> <folder> kept=N deleted=M bytes=B". The folders live in the git folder, never tracked. Silent to the session.
+over 200 KB; after it, files are kept while both limits hold. The folders live in the git folder, never tracked.
+Silent to the session, and it keeps no log of its own (rotate.log had no reader: metabolismGHM, 2026-12-23).
 Cost every session: 0 bytes at start; one hook run at session end that stats a few dozen files.
 Measured: not measured.
 """
@@ -14,7 +14,6 @@ Measured: not measured.
 from __future__ import annotations
 
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,21 +51,15 @@ def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") != "SessionEnd":
         return None
     top = kit.root(ev)
-    lines = []
     for name in FOLDERS:
-        folder = kit.home(top) / name
-        kept, deleted = rotate(folder)
-        size = sum(p.stat().st_size for p in folder.iterdir() if p.is_file()) if folder.is_dir() else 0
-        lines.append(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} {name} kept={kept} deleted={deleted} bytes={size}")
-    log = kit.home(top) / "dusk" / "rotate.log"
-    log.parent.mkdir(parents=True, exist_ok=True)
-    with log.open("a", encoding="utf-8") as out:
-        out.write("\n".join(lines) + "\n")
+        rotate(kit.home(top) / name)
     return None
 
 
 def selftest() -> int:
+    import os
     import tempfile
+    import time
     bad, now = [], time.time()
     many = [(f"f{n:02d}", 10, now - n) for n in range(25)]
     drop = plan(many)
@@ -80,6 +73,15 @@ def selftest() -> int:
         (folder / f"s{n}").write_text("x", encoding="utf-8")
     kept, deleted = rotate(folder)
     bad += [f"a folder under the limits lost files ({deleted})"] * (deleted != 0 or kept != 3)
+    top = kit.sandbox()
+    nap = kit.home(top) / "nap"
+    nap.mkdir()
+    for n in range(25):
+        (nap / f"f{n:02d}").write_text("x", encoding="utf-8")
+        os.utime(nap / f"f{n:02d}", (now - n, now - n))
+    bad += ["the hook spoke"] * (reply({"hook_event_name": "SessionEnd", "cwd": str(top)}) is not None)
+    bad += [f"the hook left {len(list(nap.iterdir()))} files in nap, not 20"] * (len(list(nap.iterdir())) != 20)
+    bad += ["the hook made a folder or a file of its own"] * (kit.home(top) / "dusk").exists()
     return kit.report("dusk.rotate", bad)
 
 

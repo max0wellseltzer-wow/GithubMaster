@@ -1,23 +1,23 @@
-"""sleep.cards: a night job that counts the questions kept transcripts asked of each folder and puts the top three on its card.
+"""sleep.cards: counts the questions kept transcripts asked of each folder and prints each folder's top three.
 
-    python -S -B .claude/hooks/sleep_cards.py [transcript.jsonl]    the job sleep.runner runs (GHM_TRANSCRIPT otherwise)
-    python sleep_cards.py check                                     lists card lines whose range changed or is gone
+    python -S -B .claude/hooks/sleep_cards.py [transcripts]    a folder of transcripts, or one transcript in it; without
+                                                               it, this checkout's own folder under ~/.claude/projects
     python sleep_cards.py --selftest
 
 A question is a line of a user message that ends in `?`. The folder it is asked of is the first two path parts of the
 files the session touched (Read, Grep, Glob, Edit, Write) before the next question. An answer is a Read with offset and
-limit in that stretch: `path:first-last`. A question asked in two or more of the transcripts beside the given one counts;
-each folder's top three go to <git folder>/ghm-night/cards/<folder>.md as `N x question` and `  -> path:a-b sha`, the sha
-being 8 hex of the range's text. A range is written only when the file has those lines now; `check` lists each card line
-whose range is gone or whose text changed since (card 024's test, as a hash of the range). Silent with no transcripts.
+limit in that stretch: `path:first-last`. A question asked in two or more of the newest 30 transcripts counts; each
+folder's top three are printed as `N x question` and `  -> path:a-b`. A range is printed only when the file has those
+lines now. It saves nothing: until 2026-12-23 it ran as a night job and kept a card a folder in ghm-night/cards/, which
+only its own check opened (metabolismGHM).
 """
 
 from __future__ import annotations
 
 import collections
-import hashlib
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -52,21 +52,20 @@ def walk(transcript: Path, top: Path):
             yield question, "/".join(parts[:2]) if len(parts) > 2 else (parts[0] if len(parts) == 2 else "."), span
 
 
-def stamp(top: Path, span: str) -> str | None:
-    """8 hex of the text of path:a-b, or None when the file lacks those lines."""
+def there(top: Path, span: str) -> bool:
+    """The file has the lines of path:a-b now."""
     rel, _, rng = span.rpartition(":")
     a, _, b = rng.partition("-")
     try:
-        lines = (top / rel).read_text(encoding="utf-8", errors="replace").splitlines()
-        first, last = int(a), int(b)
+        return 1 <= int(a) <= int(b) <= len((top / rel).read_text(encoding="utf-8", errors="replace").splitlines())
     except (OSError, ValueError):
-        return None
-    return hashlib.sha1("\n".join(lines[first - 1:last]).encode()).hexdigest()[:8] if 1 <= first <= last <= len(lines) else None
+        return False
 
 
-def night(top: Path, transcript: str) -> int:
-    path = Path(transcript) if transcript else None
-    sessions = sorted(path.parent.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-30:] if path and path.is_file() else []
+def cards(top: Path, where: Path) -> dict:
+    """{folder: its card's lines}, from the newest 30 transcripts of the folder `where` (or beside the transcript it names)."""
+    folder = where.parent if where.is_file() else where
+    sessions = sorted(folder.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-30:] if folder.is_dir() else []
     asked, spans = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
     for s in sessions:
         seen = set()
@@ -76,33 +75,26 @@ def night(top: Path, transcript: str) -> int:
                 seen.add((folder, q))
             if span:
                 spans[(folder, q)][span] += 1
-    cards = kit.home(top) / "ghm-night" / "cards"
-    made = 0
-    for folder, counts in asked.items():
+    out = {}
+    for folder, counts in sorted(asked.items()):
         rows = []
         for q, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:3]:
             if n < 2:
                 break
             rows.append(f"{n} x {q}")
-            rows += [f"  -> {s} {h}" for s, _ in spans[(folder, q)].most_common(2) if (h := stamp(top, s))]
+            rows += [f"  -> {s}" for s, _ in spans[(folder, q)].most_common(2) if there(top, s)]
         if rows:
-            cards.mkdir(parents=True, exist_ok=True)
-            (cards / (folder.replace("/", "_") + ".md")).write_text("\n".join(rows) + "\n", encoding="utf-8")
-            made += 1
-    return made
+            out[folder] = rows
+    return out
 
 
-def check(top: Path) -> list:
-    bad = []
-    for card in sorted((kit.home(top) / "ghm-night" / "cards").glob("*.md")):
-        for line in card.read_text(encoding="utf-8").splitlines():
-            if line.startswith("  -> "):
-                span, _, sha = line[5:].partition(" ")
-                bad += [f"{card.name}: {span} changed or gone"] * (stamp(top, span) != sha)
-    return bad
+def own_transcripts(top: Path) -> Path:
+    """Where Claude Code keeps this checkout's transcripts: its path with every other sign as a dash."""
+    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
 
 
 def selftest() -> int:
+    import subprocess
     import tempfile
     top = kit.sandbox().resolve()
     (top / "src").mkdir()
@@ -114,14 +106,14 @@ def selftest() -> int:
     for k in range(3):
         (folder / f"s{k}.jsonl").write_text(asking, encoding="utf-8")
     (folder / "once.jsonl").write_text(say("user", "A one-off question?") + "\n" + use("src/m.py", offset=1, limit=2), encoding="utf-8")
-    bad = ["wrote with no transcript"] * (night(top, "") != 0)
-    bad += ["cards made != 1"] * (night(top, str(folder / "s0.jsonl")) != 1)
-    card = kit.home(top) / "ghm-night" / "cards" / "src.md"
-    text = card.read_text(encoding="utf-8") if card.is_file() else ""
-    bad += [f"card wrong: {text!r}"] * (not text.startswith("3 x where is the parser?\n  -> src/m.py:10-14 ") or "100-104" in text or "one-off" in text)
-    bad += ["fresh card fails check"] * bool(check(top))
-    (top / "src" / "m.py").write_text("changed\n" * 40, encoding="utf-8")
-    bad += ["change not caught"] * (len(check(top)) != 1)
+    bad = ["a folder that is not there gave cards"] * bool(cards(top, folder / "none"))
+    want = {"src": ["3 x where is the parser?", "  -> src/m.py:10-14"]}
+    bad += [f"cards wrong: {cards(top, folder)}"] * (cards(top, folder) != want or cards(top, folder / "s0.jsonl") != want)
+    (top / "src" / "m.py").write_text("short now\n", encoding="utf-8")
+    bad += ["a range the file no longer has was printed"] * (cards(top, folder) != {"src": want["src"][:1]})
+    said = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), str(folder)], cwd=top, capture_output=True, text=True).stdout
+    bad += [f"run by hand it printed {said!r}"] * (said.splitlines() != ["src", *want["src"][:1]])
+    bad += ["it saved something"] * (kit.home(top) / "ghm-night").exists()
     return kit.report("sleep.cards", bad)
 
 
@@ -129,7 +121,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     top = kit.root({"cwd": os.getcwd()})
-    if sys.argv[1:2] == ["check"]:
-        print("\n".join(check(top)) or "sleep.cards: every range still holds")
-    else:
-        print(f"sleep.cards: {night(top, sys.argv[1] if len(sys.argv) > 1 else os.environ.get('GHM_TRANSCRIPT', ''))} cards")
+    where = Path(sys.argv[1]) if len(sys.argv) > 1 else own_transcripts(top)
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    print("\n".join(line for folder, rows in cards(top, where).items() for line in [folder, *rows])
+          or f"sleep.cards: no question asked twice in the transcripts of {where}")
