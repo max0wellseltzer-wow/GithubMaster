@@ -1,6 +1,6 @@
 """Sort every open pull request of a repo into DONE, ONE MORE PASS, STALE or LIVE, with the facts behind each.
 
-    python pr_census.py OWNER/REPO [--base master] [--live-hours 2]
+    python pr_census.py OWNER/REPO [--base BRANCH]   # default: the repo's default branch [--live-hours 2]
     python pr_census.py --selftest
 
 Reads only (gh api, REST). Born 2026-12-15: "which of our sessions are basically done?" was answered by hand from
@@ -27,9 +27,12 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
     checks, behind, state, age = pr["checks"], pr["behind"], pr["state"], pr["tip_hours"]
     red = checks.get("failure", 0) + checks.get("cancelled", 0) + checks.get("timed_out", 0)
     running = checks.get("in_progress", 0) + checks.get("queued", 0)
+    if state == "dirty":     # a conflict wins over age: a fresh PR that cannot merge is not LIVE (GithubMaster #441, 2026-12-19)
+        young = f" (tip is {age:.1f} h old: ask its session first)" if age < live_hours else ""
+        return "STALE", "conflicts with the base: merge the base in (a worktree, keep both sides' value), verify, push; or close if superseded" + young
     if age < live_hours:
         return "LIVE", f"tip is {age:.1f} h old: its session may still be on it; leave it, or ask first"
-    if state == "dirty" or (behind > 40 and age > 48):     # behind alone is not stale: master moved 71 commits in 12 h
+    if behind > 40 and age > 48:     # behind alone is not stale: master moved 71 commits in 12 h
         return "STALE", "merge the base in (a worktree, keep both sides' value), verify, push; or close if superseded"
     if red or behind:
         why = f"{red} red check(s)" if red else f"{behind} behind"
@@ -37,6 +40,11 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
     if running:
         return "DONE", "checks still running: wait for them, then the readiness check" + (" (draft: mark ready)" if pr["draft"] else "")
     return "DONE", "mark ready" if pr["draft"] else "ready: run the merge readiness check, then the owner merges"
+
+
+def github_default_branch(repo: str) -> str:
+    """The repo's own default branch (6 of Max's 7 repos use main, not master: 2026-12-19)."""
+    return gh(f"repos/{repo}")["default_branch"]
 
 
 def facts(repo: str, number: int, base: str) -> dict:
@@ -56,10 +64,11 @@ def facts(repo: str, number: int, base: str) -> dict:
 
 def selftest() -> int:
     base = {"draft": False, "state": "clean", "behind": 0, "checks": {"success": 5}, "tip_hours": 30.0}
-    cases = [({}, "DONE"), ({"draft": True}, "DONE"), ({"tip_hours": 0.5}, "LIVE"), ({"state": "dirty"}, "STALE"),
+    cases = [({}, "DONE"), ({"draft": True}, "DONE"), ({"tip_hours": 0.5}, "LIVE"), ({"state": "dirty"}, "STALE"), ({"state": "dirty", "tip_hours": 0.5}, "STALE"),
              ({"behind": 300, "tip_hours": 100.0}, "STALE"), ({"behind": 71, "tip_hours": 12.0}, "ONE MORE PASS"), ({"behind": 3}, "ONE MORE PASS"), ({"checks": {"failure": 1, "success": 4}}, "ONE MORE PASS"),
              ({"checks": {"queued": 2, "success": 3}}, "DONE")]
     bad = [f"{change} gave {classify({**base, **change})[0]}, not {want}" for change, want in cases if classify({**base, **change})[0] != want]
+    bad += ["a fresh conflicting PR is not told it conflicts"] * ("conflicts" not in classify({**base, "state": "dirty", "tip_hours": 0.5})[1])
     bad += ["a draft that is done is not told to mark ready"] * ("mark ready" not in classify({**base, "draft": True})[1])
     print("\n".join(bad) or f"PR CENSUS OK ({len(cases)} cases)")
     return 1 if bad else 0
@@ -71,9 +80,8 @@ def main(argv: list[str]) -> int:
     if not argv or "/" not in argv[0]:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
-    repo, base, live = argv[0], "master", 2.0
-    if "--base" in argv:
-        base = argv[argv.index("--base") + 1]
+    repo, live = argv[0], 2.0
+    base = argv[argv.index("--base") + 1] if "--base" in argv else github_default_branch(repo)
     if "--live-hours" in argv:
         live = float(argv[argv.index("--live-hours") + 1])
     rows = []

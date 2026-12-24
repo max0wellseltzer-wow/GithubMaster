@@ -112,7 +112,10 @@ def main(argv: list[str]) -> int:
     if cmd == "hookbytes":
         print("\n".join(hookbytes(repo)) or "no .claude/hooks/*.py here")
     elif cmd == "unbenched":
-        print(unbenched(GM / "workshop" / "maps" / "PIECES.md"))
+        sys.path[:0] = [p for p in [str(GM / "workshop" / "bench")] if p not in sys.path]
+        import mapGHM      # PIECES.md is generated, not committed: written first when missing
+        mapGHM.text(GM)
+        print(unbenched(mapGHM.path(GM)))
     elif cmd == "events":
         print("\n".join(events(repo / ".claude" / "settings.json")))
     elif cmd == "decknever":

@@ -1,0 +1,10 @@
+# crown-gauntlet: breed contenders from measured parts and judge them on every panel, GHM's exams and the industry boards (2026-12-19).
+goal: a preset that crownGHM.py verdict calls CROWNED against bare and every past default, or the reason none is yet
+budget: steps=60 usd=120
+pre-register
+breed
+loop max=4 until=crown-verdict:crowned|not
+  arm-tournament
+  industry-bench
+  crown-verdict
+handoff
