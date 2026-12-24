@@ -15,10 +15,11 @@ let cov={},covKey='',covT=0,covRun=0,readUntil=0;
 const count=t=>GHM?t.s.filter(i=>cov[i]?.length).length:0;
 function covBuild(){$('cov').replaceChildren(el('small',{id:'covcap'}),...TG.map(t=>{const b=el('button',{className:'tg',onclick:e=>{e.stopPropagation();target(t)}});b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path class="ic" d="${t.d}"/><path class="cr" d="M13 2l-3 6 4 3-4 5 3 6"/></svg><b></b>`;b.append(el('span',{textContent:t.n}));t.b=b;return b}));covDraw()}
 function covDraw(){for(const t of TG){if(!t.b)return;const c=count(t),n=t.s.length,s=!GHM||!c?'none':c<n?'some':'all';t.b.dataset.s=s;t.b.querySelector('b').textContent=`${c}/${n}`;t.b.setAttribute('aria-label',`${t.full}: protected from ${c} of ${n} dangers`)}$('covcap').textContent=GHM?'What your harness protects, in practice mode':'No harness. Nothing is protected.'}
-function covSoon(){clearTimeout(covT);covT=setTimeout(probe,700)}
-async function probe(){if(booted<1||playing||fx||bending||job)return covSoon();const key=JSON.stringify(S.mods)+JSON.stringify(S.mine);if(key===covKey)return;const run=++covRun,at=busy,next={};$('cov').classList.add('busy');
- let mods;try{mods=await spec()}catch(e){$('cov').classList.remove('busy');return}
- for(const t of TG)for(const i of t.s){if(run!==covRun||at!==busy||playing){$('cov').classList.remove('busy');return covSoon()}const s=SIG[i],r=await ask({do:'play',mods,pre:Array(PRE[i]||0).fill(s.s),step:s.s});specKey=null;next[i]=[...new Set(handled(s,r.rows||[]).map(x=>x.m))]}
+let covDirty=0;function covSoon(){covDirty=1;clearTimeout(covT);covT=setTimeout(probe,700)}
+async function probe(){if(booted<1||playing||fx||bending||job||WK)return covSoon();covDirty=0;const key=JSON.stringify(S.mods)+JSON.stringify(S.mine);if(key===covKey){$('cov').classList.remove('busy');return}const run=++covRun,at=busy,next={};$('cov').classList.add('busy');
+ let mods;try{mods=await spec()}catch(e){$('cov').classList.remove('busy');covT=setTimeout(probe,3000);return}
+ for(const t of TG)for(const i of t.s){if(run!==covRun||at!==busy||playing||WK){$('cov').classList.remove('busy');return covSoon()}const s=SIG[i],r=await ask({do:'play',mods,pre:Array(PRE[i]||0).fill(s.s),step:s.s});if(r.error){covKey='';$('cov').classList.remove('busy');return covSoon()}next[i]=[...new Set(handled(s,r.rows||[]).map(x=>x.m))]}
+ if(key!==JSON.stringify(S.mods)+JSON.stringify(S.mine))return covSoon();
  const was=covKey?Object.fromEntries(TG.map(t=>[t.id,count(t)])):null;cov=next;covKey=key;$('cov').classList.remove('busy');covDraw();
  if(was&&GHM){const ch=TG.filter(t=>count(t)!==was[t.id]);for(const t of ch){const c=count(t)>was[t.id]?'up':'down';t.b.classList.remove('up','down');void t.b.offsetWidth;t.b.classList.add(c)}
   if(ch.length){readUntil=0;const t=ch[0],up=count(t)>was[t.id];speak(`${up?'Safer':'Careful'}: ${t.full} ${was[t.id]} → ${count(t)} of ${t.s.length}${ch.length>1?`, and ${ch.length-1} more`:''}.`,3600);if(ac&&S.vol)osc('triangle',up?hz(24):hz(15),ac.currentTime,.3,.1,up?hz(31):hz(8))}}}

@@ -15,16 +15,22 @@ function join(files) {
   e.setUint32(0, 0x06054b50, true); e.setUint16(8, n, true); e.setUint16(10, n, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
   return new Blob([...parts, ...dir, e.buffer]);
 }
-let api;
+let api, py;
 const ready = (async () => {
   importScripts(at('py/pyodide.js'));
   const [lib, engine] = await Promise.all([fetch(at('py/pylib.json')).then(r => r.json()), fetch(at('engine.txt')).then(r => r.text())]);
   postMessage({boot: .4});
-  const py = await loadPyodide({indexURL: at('py/'), stdLibURL: URL.createObjectURL(join(lib))});
+  py = await loadPyodide({indexURL: at('py/'), stdLibURL: URL.createObjectURL(join(lib))});
   postMessage({boot: .9});
   py.runPython(engine + '\ninstall_shims()');
   api = py.globals.get('api');
   postMessage({boot: 1});
 })().catch(e => postMessage({boot: -1, error: String(e && e.message || e)}));
 let line = ready;
-onmessage = e => { line = line.then(() => { let r; try { r = api ? JSON.parse(api(JSON.stringify(e.data.q))) : {error: 'Python did not start'}; } catch (x) { r = {error: String(x)}; } postMessage({id: e.data.id, r}); }); };
+async function more() {
+  const [lib, so] = await Promise.all([fetch(at('py/more.json')).then(r => r.json()), fetch(at('py/sqlite.wasm')).then(r => r.arrayBuffer())]);
+  api(JSON.stringify({do: 'more', files: lib}));
+  py.FS.writeFile('/more/_sqlite3.cpython-312-wasm32-emscripten.so', new Uint8Array(so));
+}
+let had;
+onmessage = e => { line = line.then(async () => { let r; try { const q = e.data.q; if (q.do === 'tool' || q.do === 'practice' || q.mods?.some(m => m.far || m.lib || m.pre)) await (had ??= more()); r = api ? JSON.parse(api(JSON.stringify(e.data.q))) : {error: 'Python did not start'}; } catch (x) { r = {error: String(x)}; } postMessage({id: e.data.id, r}); }); };

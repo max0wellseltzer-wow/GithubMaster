@@ -4,6 +4,10 @@ Used by a small file per hybrid (hybrid_<name>.py) that names the kind, its numb
 
     import hybrid; hybrid.main("fuse", 0, A, B, "name")        A, B = {"name": ..., "hooks": [[event, matcher, command]]}
 
+Two modules can also stay two and be joined by a cable: what the first did then changes the second. Each has a file of its own:
+
+    import hybrid; hybrid.linked(X, "slug", [["wake", 0, "slug of the first"]])      its cables; [] for one that only sends
+
 Launching a hook, reading its answer, softening, hardening and cutting are GithubMaster's own flow.mod (flow_mod.py).
 At a moment only one parent hears, a kind that is about sharing a moment lets that parent work as it always did.
 A hybrid that fails says nothing, as flow.mod does.
@@ -127,6 +131,41 @@ def mix(kind, n, A, B, ev, st, top):
     if kind == "dub": return stop_with(name, y["words"]) if x["v"] == "stop" and y["words"] else x
     if kind == "short" and x["v"] == y["v"] == "say": return min(x, y, key=lambda r: len(r["words"]))
     return join(name, x, y)      # fuse, smallest
+
+
+def pulled(kind, n, x, src, mine, ev, top):
+    """What a cable makes of a module's answer. `src` is what the module at the other end did so far this session."""
+    name, count = ev["hook_event_name"], src.get("n", 0)
+    if kind == "wake": return x if count else QUIET
+    if kind == "off": return QUIET if count else x
+    if kind == "strikes": return reshape(name, x, {"harden": True}) if count >= n else x
+    if kind == "trust": return x if count else reshape(name, x, {"soften": True})
+    if count == mine.get("heard", 0): return QUIET if kind == "rest" and mine.get("rest", 0) > 0 else x
+    if kind == "rest": mine["rest"] = n + 1; return QUIET
+    if kind == "echo" and src.get("words"): return join(name, x, note(name, f"[again, from {src['name']}] {src['words']}"))
+    return x
+
+
+def linked(X, slug, cables):
+    ev = kit.event()
+    try:
+        top, sid = kit.root(ev), ev.get("session_id")
+        fresh = lambda s: (lambda d: d if d.get("session") == sid else {"session": sid, "n": 0, "cables": {}})(kit.load(top, f"cable-{s}.json"))
+        me, r = fresh(slug), None
+        others = [(k, n, s, fresh(s)) for k, n, s in cables]
+        asleep = any((k == "wake" and not o["n"]) or (k == "off" and o["n"]) for k, _, _, o in others)
+        r = QUIET if asleep else ask(X, ev, top)          # a sleeping module's code does not run at all
+        for k, n, s, o in others:
+            mine = me["cables"].setdefault(s, {})
+            r = r if asleep else pulled(k, n, r, o, mine, ev, top)
+            mine["rest"], mine["heard"] = max(0, mine.get("rest", 0) - 1), o["n"]
+        me["n"] += bool(r["v"]); me["name"] = X["name"]
+        if r["words"]: me["words"] = r["words"][:2000]
+        kit.save(top, f"cable-{slug}.json", me)
+    except Exception as e:
+        kit.swallowed(ev, e); return
+    sys.stdout.write(r["out"]); sys.stderr.write(r["err"])
+    sys.exit(r["code"])
 
 
 def main(kind, n, A, B, name):
