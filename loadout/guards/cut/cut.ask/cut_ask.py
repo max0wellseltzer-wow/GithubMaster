@@ -29,10 +29,11 @@ Watched:
     wiped work      a shell `rm -r` of a whole tree (`.`, `./`, `/*`, `~`, `$HOME`, `*`, `..`), `git reset --hard`, `git clean`
                     with -f or --force (any flag order), `git checkout -f .`, `git restore .` (not --staged), `git stash clear`
                     or `git stash drop`, `git stash pop` or `apply` of work stashed on another branch, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
-                    `find` that deletes (-delete, -exec rm) with no name, path or age filter from a whole tree; an `rm -r`
+                    `find` that deletes (-delete, -exec rm, `| xargs rm`) with no name, path or age filter from a whole tree; an `rm -r`
                     of the project folder itself or a folder holding it, `cd` followed through the command. These skip the refusal: a second thought does not help, so they go
                     straight to the permission prompt ("ask"). `cut: ok` lets them through for that turn too.
-    a skipped hook  a shell `git commit` with `--no-verify` or `-n`, or `git push` with `--no-verify`
+    a skipped hook  a shell `git commit` with `--no-verify` or `-n`, or `git push` with `--no-verify`, or either with
+                    `-c core.hooksPath=` naming no folder that holds hooks
 Git's own options before the command (`git -C <dir>`, `git -c x=y`) are skipped. A test file is judged by its path
 inside the checkout, so a checkout that itself sits in a folder named test/ does not make every file a test.
 
@@ -185,11 +186,22 @@ def readings(ev: dict) -> list:
     return [kit.commands(text)] + ([kit.commands(text, slashes=True)] if "\\" in text else [])
 
 
+def hookless(argv: list, top: Path) -> str:
+    """The `-c core.hooksPath=X` a git command carries when X is no folder with a file in it: git then runs no hook."""
+    for flag, value in zip(argv, argv[1:]):
+        name, _, where = value.partition("=")
+        if flag == "-c" and name.lower() == "core.hookspath":
+            folder = top / os.path.expanduser(where)
+            if not where or not folder.is_dir() or not any(folder.iterdir()):
+                return f"-c {value}"
+    return ""
+
+
 def why_shell(ev: dict, top: Path) -> tuple[str, str]:
     """What a shell command deletes, throws away or skips, said plainly, and a key for it; ("", "") when none."""
     found, keys = [], []
     for argv in [a for reading in readings(ev) for a in reading]:   # through ( ), eval, bash -c, | sh...
-        argv = words(argv)
+        off, argv = hookless(argv, top), words(argv)
         if not argv:
             continue
         files = [a for a in argv if not a.startswith("-")]
@@ -205,9 +217,9 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
             if lost:
                 found.append(f"it throws away the uncommitted edits in {', '.join(lost)}")
                 keys.append("undo|" + "|".join(sorted(lost)))
-        elif argv[:2] in (["git", "commit"], ["git", "push"]) and (any(len(a) > 4 and "--no-verify".startswith(a) for a in argv) or (
+        elif argv[:2] in (["git", "commit"], ["git", "push"]) and (off or any(len(a) > 4 and "--no-verify".startswith(a) for a in argv) or (
                 argv[1] == "commit" and any(re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", a) for a in argv))):
-            found.append(f"`git {argv[1]} --no-verify` skips the checks this repo runs before a {argv[1]}")
+            found.append(f"`git {off + ' ' + argv[1] if off else argv[1] + ' --no-verify'}` skips the checks this repo runs before a {argv[1]}")
             keys.append("noverify|" + argv[1])
     why, key = why_overwrite(ev, top)
     found, keys = found + [why] * bool(why), keys + [key] * bool(key)
@@ -288,10 +300,12 @@ def why_wipe(ev: dict, top: Path | None = None) -> str:
     """What the command wipes for good. Follows `cd` through the command, so `cd .. && rm -rf proj` that deletes the
     project folder itself (or a folder that holds it) is seen; a folder beside it is not."""
     for reading in readings(ev):
-        here = Path(str(ev.get("cwd") or top or ".")).expanduser()
+        here, fed = Path(str(ev.get("cwd") or top or ".")).expanduser(), []
         for argv in reading:                            # through ( ), eval, bash -c, pipes into a shell...
             argv = words(argv)
-            said = wiped(argv)
+            bare = argv[:1] and argv[0] in ERASERS and all(a.startswith("-") for a in argv[1:])     # xargs rm: what find lists
+            said = wiped(argv) or (wiped([*fed, "-delete"]) if bare and fed[:1] == ["find"] else "")
+            fed = argv
             if said:
                 return said
             if argv[:1] == ["cd"]:
@@ -462,6 +476,11 @@ def selftest() -> int:
         "git commit -m x --no-verif", "git push --no-veri", "git reset --har", "git checkout app.py"))
     bad += ["plain checkout, reset --soft or push refused"] * any(tool("Bash", command=c, sid="ab2") is not None for c in (
         "git checkout main", "git reset --soft HEAD~1", "git push origin feature", "git commit -m 'no-verify docs'"))
+    (top / "myhooks").mkdir()
+    bad += ["-c core.hooksPath that switches the hooks off not refused"] * any(decision(tool("Bash", command=c, sid=f"hp{n}")) != "deny" for n, c in enumerate((
+        "git -c core.hooksPath=/dev/null commit -m x", "git -C . -c core.hookspath= push", "git -c core.hooksPath=myhooks commit -m x")))
+    (top / "myhooks" / "pre-commit").write_text("#!/bin/sh\n", encoding="utf-8")
+    bad += ["-c core.hooksPath naming a folder of hooks refused"] * (tool("Bash", command="git -c core.hooksPath=myhooks commit -m x", sid="hq") is not None)
     bad += ["plain commit spoke"] * (tool("Bash", command="git commit -m 'no -n here'") is not None)
     bad += ["rm of untracked test asked"] * (tool("Bash", command="rm tests/test_new.py") is not None)
     bad += ["plain prompt spoke"] * (say("fix the bug") is not None)
@@ -503,7 +522,7 @@ def selftest() -> int:
               "rm -rf -- .", "rm -R .", "rm -r -f ~", "git reset --hard HEAD~3", "git -C /x reset --hard",
               "git clean -fdx", "git -C /x clean -fd", "git clean --force -d", "git clean -xf", "git checkout -f .",
               "git restore .", "git stash clear", "git branch -D old", 'rm -rf "$PWD"', "rm -rf $(pwd)", "rm -rf ${PWD}/",
-              "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
+              "find . | xargs rm -rf", "find . -type f -print0 | xargs -0 rm", "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
               f"cd .. && rm -rf {shlex.quote(top.name)}", f"rm -rf {shlex.quote(str(top))}",
               f"cd {shlex.quote(str(top.parent))} && rm -rf ./{shlex.quote(top.name)}/"):
         bad += [f"wipe not asked: {c}"] * (decision(tool("Bash", command=c, sid="w1")) != "ask")
@@ -511,7 +530,8 @@ def selftest() -> int:
               "git branch -d old", "git stash pop", "git clean -n", "git clean -nd", "git reset --soft HEAD~1",
               "echo rm -rf .", "git reset HEAD file.py", "git restore --staged .", "find . -name '*.pyc' -delete",
               "find build -delete", "find . -type d -empty -delete", "cd .. && rm -rf other-folder",
-              f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +"):
+              f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +",
+              "find . -name '*.pyc' | xargs rm", "find . | grep pyc | xargs rm", "find . | xargs grep rm", "find build | xargs rm -rf"):
         bad += [f"innocent wipe asked: {c}"] * (tool("Bash", command=c, sid="w2") is not None)
     shelf = kit.sandbox()
     (shelf / "a.txt").write_text("one\n", encoding="utf-8")
