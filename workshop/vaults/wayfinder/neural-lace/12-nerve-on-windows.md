@@ -6,7 +6,7 @@ blocked-by: 11
 
 Can the native program be silent on Windows as safely as on Linux and macOS, or does Windows keep the Python hook alone?
 
-Answered by a green `nerve.py --selftest` on the repo's Windows CI machine with the native program built and judged
+Answered by a green nerve.py --selftest on the repo's Windows CI machine with the native program built and judged
 there (the differential's "0 differences" and "ordinary prompts silent natively" at 95% or more), or by Max's
 decision that Windows keeps the Python hook alone. Made 2026-12-04 by makeGHM.py.
 
@@ -14,7 +14,7 @@ decision that Windows keeps the Python hook alone. Made 2026-12-04 by makeGHM.py
 
 Max's own PC is Windows. On 2026-12-04 the repo's CI ran the lace on Windows for the first time (commit 273f418d):
 
-- `route.nerve`: the native program handed EVERY prompt off (`defer:top-path`: it reads a path the POSIX way, so a
+- route.nerve: the native program handed EVERY prompt off (`defer:top-path`: it reads a path the POSIX way, so a
   table whose top is `C:\...` is "not a plain path"). 0 of 300 ordinary prompts were silent natively, and a prompt
   cost 215 ms where the Python hook alone took 130 ms. It was never wrong, only useless and slower.
 - Since then (the commit after a41082bf) the installer builds nothing on Windows, removes what a clone carried under

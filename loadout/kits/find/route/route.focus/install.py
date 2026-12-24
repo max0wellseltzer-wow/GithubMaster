@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/find/route/route.focus/install.py <repo>
     python install.py --selftest      the installer's own checks; the hook's are in route_focus.py --selftest
 
-Copies route_focus.py, hookkit.py (kits/) and synapse.py (from index.synapse, the way index.sessions reaches index.trigram)
+Copies route_focus.py, hookkit.py (kits/) and synapse.py (from index.synapse, found by name)
 to <repo>/.claude/hooks/ and wires one hook entry of its own on UserPromptSubmit (the card) and one on SessionStart (startup: the table is learned
 again in the background when it is missing or 12 hours old). SubagentStart is NOT wired: the hooks
 reference lists what that event carries (the common fields, `agent_id`, `agent_type`) and a prompt is not among them, so a

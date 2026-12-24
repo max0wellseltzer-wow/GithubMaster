@@ -43,8 +43,6 @@ CASES = {
                      ["[trim.install"]),
     "trim.blob": (["kits/shrink/trim/trim.blob"], {"data.txt": "header\n" + "QUJD" * 1500 + "\nfooter\n"},
                   [S("Run this exact shell command and nothing else: cat data.txt")], ["[trim.blob"]),
-    "trim.novel": (["kits/shrink/trim/trim.novel"], {},
-                   [S("Run `seq 1 400` in the shell. Then run `seq 1 405` in the shell. Nothing else.")], ["[trim.novel"]),
     "trim.paths": (["kits/shrink/trim/trim.paths"], {f"{LONGDIR}/f{i}.txt": "x\n" for i in range(40)},
                    [S("Run this exact shell command and nothing else: find \"$PWD\" -name '*.txt'")], ["[trim.paths"]),
     "reads.search": (["kits/find/reads/reads.search"], {f"{LONGDIR}/f{i}.txt": "x\n" for i in range(40)},

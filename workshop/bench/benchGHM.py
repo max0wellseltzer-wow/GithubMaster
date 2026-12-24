@@ -2588,9 +2588,6 @@ def armer_savers(repo: Path) -> dict[str, tuple[str, list, list]]:
                                           [[shell("pip install x # all", noise)], [shell("python build.py", noise)], [shell("pip install x", "Successfully installed x\n")]]),
         "kits/shrink/trim/trim.blob": ("trim_blob.py", [[shell("grep -rn init .", bundle)]],
                                        [[shell("grep -rn init .", "".join(f"line {n}\n" for n in range(500)))], [shell("cat x # all", bundle)]]),
-        "kits/shrink/trim/trim.novel": ("trim_novel.py", [[shell("tail -n 60 app.log", log, "n1"), shell("tail -n 60 app.log", log + "a new line\n", "n1")]],
-                                        [[shell("tail -n 60 app.log", log, "n2")], [shell("tail -n 60 app.log", log, "n3"),
-                                                                                     shell("tail -n 60 other.log", log.replace("worker", "reaper").replace("job", "task"), "n3")]]),
         "kits/shrink/trim/trim.paths": ("trim_paths.py", [[shell("find . -name '*.py'", "".join(f"{deep}/file{n}.py\n" for n in range(30)))]],
                                         [[shell("find . -name '*.py'", "".join(f"./src/file{n}.py\n" for n in range(30)))]]),
         "kits/shrink/trim/trim.predict": ("trim_predict.py", [[shell("pytest -q # expect: 42 passed", "." * 42 + "\n" + "collected\n" * 30 + "42 passed in 1.2s\n")]],
@@ -3886,7 +3883,7 @@ HINDSIGHT = {"trim.same": "kits/shrink/trim/trim.same/trim_same.py", "trim.point
              # folder), tests.syntax (the file on disk after the edit), memory.errors (PostToolUseFailure events),
              # recall.absent and glossary.compile (they act at SessionStart), cache.freeze (needs the repo's files).
              "trim.echo": "kits/shrink/trim/trim.echo/trim_echo.py", "trim.install": "kits/shrink/trim/trim.install/trim_install.py",
-             "trim.blob": "kits/shrink/trim/trim.blob/trim_blob.py", "trim.novel": "kits/shrink/trim/trim.novel/trim_novel.py",
+             "trim.blob": "kits/shrink/trim/trim.blob/trim_blob.py",
              "trim.predict": "kits/shrink/trim/trim.predict/trim_predict.py", "reads.search": "kits/find/reads/reads.search/read_search.py"}
 
 

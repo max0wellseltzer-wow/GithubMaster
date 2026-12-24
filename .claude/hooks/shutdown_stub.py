@@ -15,7 +15,7 @@ last one already knew. A handoff note fixes that, but only when somebody remembe
                OPEN / Next / Not done block of its last reply, else its last lines). The newest KEEP stay.
                At SessionEnd it also runs the end-of-session upkeep (idea #54, 2026-12-18: one sweep instead of
                separate hooks), each script found in .claude/hooks/ or this repo's loadout/checks/, side by side,
-               UPKEEP_CAP seconds each: nap.gitgc (git upkeep when RAM is free), nap.stale (cards idle 30 days),
+               UPKEEP_CAP seconds each: nap.stale (cards idle 30 days),
                sweep.project's stray_check (files outside the layout), and a handoff check (one written in a
                handoff folder since the session began?). What they say goes into the stub, so the next start sees it.
   SessionStart (startup and clear only): print the newest stub once, at most CAP bytes, then never again.
@@ -52,7 +52,7 @@ KEEP = 10                   # stubs kept; older ones are deleted
 CAP = 1500                  # bytes printed at the next start
 FILES = 15                  # uncommitted files named; past this they are counted
 COMMITS = 10
-UPKEEP = (("git upkeep", "nap_gitgc.py", ["--hook"]), ("idle cards", "nap_stale.py", ["--days", "30"]),
+UPKEEP = (("idle cards", "nap_stale.py", ["--days", "30"]),
           ("strays", "stray_check.py", []))
 UPKEEP_CAP = 5              # seconds each; they run side by side
 HANDOFFS = ("handoffs", "docs/80-sessions/handoffs", "brain/handoffs")

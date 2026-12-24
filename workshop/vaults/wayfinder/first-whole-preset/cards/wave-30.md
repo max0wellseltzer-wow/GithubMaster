@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a run with no new marks prints nothing.
 - dies if: no rise is caught on 10 seeded added skips.
 
-### 294 `lift.budget`
+### 294 lift.budget
 - bred: `lift.delta` x `cheapest-falsifier-first`, crossover (delta shows what changed; the child caps the test output at N tokens and keeps failures first)
 - asks: how do I see a red run in under N tokens?
 - runs: PostToolUse on `Bash` with `pytest`: keeps failure headers and the last assert line of each, drops passing lines, cuts to `BUDGET` bytes (default 1200).
@@ -39,7 +39,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a failing node is lost from output, or bytes saved are under 40 percent on red runs.
 
 ### 295 `lift.snapshot`
-- bred: `lift.marks` x `falsifier-view`, grafting (marks tags a point; the child stores the passing set at the tag and lists tests that passed then and fail now)
+- bred: lift.marks x `falsifier-view`, grafting (marks tags a point; the child stores the passing set at the tag and lists tests that passed then and fail now)
 - asks: what stopped passing since the mark?
 - runs: `snap.py save|diff`: writes pass/fail per node to `scratch/snap.json`; `diff` prints newly failing and newly missing nodes.
 - costs: 0 at start; run on demand.
@@ -57,7 +57,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: over half the nodes come out UNTESTED on a repo with good coverage (name matching fails).
 
 ### 297 `lift.mockcount`
-- bred: `lift.cage` x `falsifier-view`, crossover (cage fences edits; the child counts mocks against asserts, since a test of mostly mocks refutes nothing)
+- bred: lift.cage x `falsifier-view`, crossover (cage fences edits; the child counts mocks against asserts, since a test of mostly mocks refutes nothing)
 - asks: is this test checking the code or the mocks?
 - runs: PostToolUse on `Edit|Write` of `test_*.py`: `ast` counts `Mock`, `patch`, `MagicMock` calls and asserts; warns when mocks exceed asserts by 3.
 - costs: one hook run per test edit; 0 bytes when fine.
@@ -74,7 +74,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a clean diff passes at once; blocks at most once a session.
 - dies if: a stub is missed on 10 seeded diffs, or the block fires on a legal `pass` in an except clause more than 1 in 20.
 
-### 299 `lift.ledger`
+### 299 lift.ledger
 - bred: `lift.changed` x `ack-hash-falsifier-count`, conjugation (changed lists edits; the child logs each 'tests pass' claim with its exit code, so said and ran can be compared)
 - asks: did the test run I cited actually exit zero?
 - runs: PostToolUse on `Bash` with `pytest`: appends `time rc cmd` to `scratch/ledger.txt`. Stop hook: if the final message holds 'tests pass' and the last rc is nonzero, prints the mismatch.

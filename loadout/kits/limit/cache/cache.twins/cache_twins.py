@@ -20,9 +20,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "cache.blame")] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
-import cache_blame  # noqa: E402
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
+
+
+def sources(top: Path) -> list[str]:
+    """Start-loaded files that exist, as sorted paths relative to top."""
+    top = Path(top)
+    found = [top / n for n in ("CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md")]
+    found += sorted((top / ".claude" / "rules").glob("*.md")) if (top / ".claude" / "rules").is_dir() else []
+    return sorted({p.relative_to(top).as_posix() for p in found if p.is_file()})
 
 
 def twins(files: list[Path]) -> list[tuple[int, list[str]]]:
@@ -73,10 +80,10 @@ def line_twins(files: list[Path]) -> list[tuple[int, list[str]]]:
 def main(argv: list[str]) -> int:
     top = Path.cwd()
     if argv[:1] == ["--lines"]:
-        for size, where in line_twins([Path(a) for a in argv[1:]] or [top / rel for rel in cache_blame.sources(top)]):
+        for size, where in line_twins([Path(a) for a in argv[1:]] or [top / rel for rel in sources(top)]):
             print(f"{size} bytes line twice: " + " and ".join(where))
         return 0
-    for size, where in twins([Path(a) for a in argv] or [top / rel for rel in cache_blame.sources(top)]):
+    for size, where in twins([Path(a) for a in argv] or [top / rel for rel in sources(top)]):
         print(f"{size} bytes twice: " + " and ".join(where))
     return 0
 

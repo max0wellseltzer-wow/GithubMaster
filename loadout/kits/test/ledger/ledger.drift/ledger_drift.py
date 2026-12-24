@@ -5,7 +5,7 @@
     python ledger_drift.py --compare OLD NEW     DROPPED id / CHANGED id fields between two ledger copies; exit 1 on any
     python ledger_drift.py --selftest
 
-Card 109, bred from `ledger.asof` x `drift-anchor-math-session` (symbiogenesis). Reads config/ledger.jsonl (JSON
+Card 109, bred from ledger.asof x `drift-anchor-math-session` (symbiogenesis). Reads config/ledger.jsonl (JSON
 lines with id, path, sha: the sha1 of the file when the row was written), hashes each path under the checkout,
 and says "[drift] N ledger rows rest on changed files: id1, id2, id3". Silent when the ledger is missing, no row
 has path and sha, or nothing is stale. A row whose file is gone counts as stale.

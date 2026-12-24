@@ -36,7 +36,7 @@ def install(repo: Path) -> Path:
     dest = repo / TOOL
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "sessions.py", dest)
-    shutil.copyfile(settings_merge.find_piece("index.trigram") / "trigram_index.py", dest.parent / "trigram_index.py")
+    shutil.copyfile(HERE / "trigram_index.py", dest.parent / "trigram_index.py")
     settings_merge.ignore(repo, [".claude/sessions.sqlite"], "index.sessions: the index is rebuilt, never committed")
     return dest
 
@@ -89,7 +89,7 @@ def selftest() -> int:
     deep = cli("build", "t1.jsonl", "--db", "new/deeper/s.sqlite")
     bad += ["build into a folder that does not exist yet failed"] * (deep.returncode != 0 or not (repo / "new/deeper/s.sqlite").is_file())
     home = subprocess.run([sys.executable, "-S", "-B", str(HERE / "sessions.py"), "find", "x", "--db", str(repo / "none.sqlite")],
-                          capture_output=True, encoding="utf-8")       # run where it lives: trigram_index from index.trigram
+                          capture_output=True, encoding="utf-8")       # run where it lives: trigram_index lies beside it
     bad += [f"sessions.py run in GithubMaster did not start: {home.stderr[-120:]!r}"] * (home.returncode != 2)
     edges = [("w" * 36 + " ") * 4 + "x" * 12,          # 160 characters, the longest a floor line may be
              "alphabetic words in lines",                # 25 characters and four words: the least

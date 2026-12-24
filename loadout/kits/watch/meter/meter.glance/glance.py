@@ -3,9 +3,9 @@
     statusLine command:  python -S -B .claude/hooks/glance.py        (the statusline JSON on stdin; its cwd is used)
     python glance.py --selftest
 
-Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover). It reads <cwd>/scratch/spend/turns.csv, which
-spend.perturn writes (rows "turn,tokens,tag,session", a header is skipped; meter.spark reads the same file; until
-2026-12-24 both looked for .claude/state/turns.csv, which nothing ever wrote). spent = the newest session's tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
+Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover). It reads <cwd>/scratch/spend/turns.csv (rows
+"turn,tokens,tag,session", a header is skipped), which spend.perturn wrote until it was taken out on 2026-12-24, so
+the spent part shows only for a session that has a writer of its own. spent = the newest session's tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
 ("rising" above 1.1x, "falling" below 0.9x, else "steady"). Prints nothing when there is no file. One short read, no
 state. The installer sets statusLine only when none is set. Cost every session: 0 at start; one run a redraw.
 Measured: not measured.
