@@ -1,0 +1,143 @@
+"""Two GithubMaster modules as one: runs both parents' own hooks, unchanged, and decides what their answers become.
+
+Used by a small file per hybrid (hybrid_<name>.py) that names the kind, its number and the two parents:
+
+    import hybrid; hybrid.main("fuse", 0, A, B, "name")        A, B = {"name": ..., "hooks": [[event, matcher, command]]}
+
+Launching a hook, reading its answer, softening, hardening and cutting are GithubMaster's own flow.mod (flow_mod.py).
+At a moment only one parent hears, a kind that is about sharing a moment lets that parent work as it always did.
+A hybrid that fails says nothing, as flow.mod does.
+"""
+import json, re, sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import flow_mod as fm
+
+kit = fm.kit
+QUIET = {"v": "", "code": 0, "out": "", "err": "", "words": "", "js": None}
+
+
+def understood(name, code, out, err):
+    """What one answer means: stop, swap (a tool's output), rewrite (a tool's input), say, or nothing."""
+    js, words = fm.answer_words(out)
+    spec = (js or {}).get("hookSpecificOutput") or {}
+    if code == 2: return {"v": "stop", "code": 2, "out": out, "err": err, "words": err.strip() or words, "js": js}
+    if code: return QUIET
+    if spec.get("permissionDecision") in ("deny", "ask") or (js or {}).get("decision") == "block": v = "stop"
+    elif "updatedToolOutput" in spec: v = "swap"
+    elif spec.get("updatedInput"): v = "rewrite"
+    elif words and (js is not None or name in ("SessionStart", "UserPromptSubmit")): v = "say"
+    else: return QUIET
+    return {"v": v, "code": 0, "out": out, "err": "", "words": words, "js": js}
+
+
+def hears(side, ev):
+    what = str(ev.get("tool_name") or ev.get("source") or "")
+    return [c for e, m, c in side["hooks"] if e == ev["hook_event_name"] and (not m or m == "*" or re.fullmatch(m, what))]
+
+
+def size(output): return len(output.get("stdout", "") if isinstance(output, dict) else str(output or ""))
+def new_output(r): return r["js"]["hookSpecificOutput"]["updatedToolOutput"]
+
+
+def note(name, text):
+    """A plain note, in the shape its moment allows."""
+    if not text.strip(): return QUIET
+    js = {"systemMessage": text} if name == "Stop" else kit.context(name, text)
+    return {"v": "say", "code": 0, "out": json.dumps(js), "err": "", "words": text, "js": js}
+
+
+def stop_with(name, text):
+    js = {"decision": "block", "reason": text} if name != "PreToolUse" else kit.deny(text)
+    return {"v": "stop", "code": 0, "out": json.dumps(js), "err": "", "words": text, "js": js}
+
+
+def ask(side, ev, top):
+    """A parent's answer at this moment, from all of its hooks there."""
+    got = [understood(ev["hook_event_name"], *fm.launch_hook(c, ev, top)) for c in hears(side, ev)]
+    return got[0] if len(got) == 1 else join(ev["hook_event_name"], *got) if got else QUIET
+
+
+def join(name, *answers):
+    """Several answers as one: a wall wins, then the shortest output, then a changed input; notes are said once each."""
+    for r in answers:
+        if r["v"] == "stop": return r
+    lines = list(dict.fromkeys(l for r in answers for l in r["words"].splitlines() if l.strip()))
+    swaps, edits = [r for r in answers if r["v"] == "swap"], [r for r in answers if r["v"] == "rewrite"]
+    lead = min(swaps, key=lambda r: size(new_output(r))) if swaps else edits[0] if edits else None
+    if not lead: return note(name, "\n".join(lines))
+    js = json.loads(json.dumps(lead["js"]))
+    if lines and sum(bool(r["words"]) for r in answers) > 1: js["hookSpecificOutput"]["additionalContext"] = "\n".join(lines)
+    return {**lead, "js": js, "out": json.dumps(js)}
+
+
+def reshape(name, r, rule):
+    """GithubMaster's own dose and inversion on an answer."""
+    return understood(name, *fm.shaped(name, r["code"], r["out"], r["err"], rule)) if r["v"] else r
+
+
+def mix(kind, n, A, B, ev, st, top):
+    name = ev["hook_event_name"]
+    a_here, b_here = bool(hears(A, ev)), bool(hears(B, ev))
+    a, b = lambda e=ev: ask(A, e, top), lambda e=ev: ask(B, e, top)
+    if not (a_here or b_here): return QUIET
+    # across moments: what one parent did changes what the other does later
+    if kind == "wake":
+        x = a(); st["a"] += bool(x["v"])
+        return join(name, x, b()) if st["a"] else x
+    if kind == "off":
+        x = a(); st["a"] += bool(x["v"])
+        return x if st["a"] else join(name, x, b())
+    if kind == "rest":
+        x = a(); st["rest"] = n if x["v"] else max(0, st.get("rest", 0) - 1)
+        return x if st["rest"] else join(name, x, b())
+    if kind == "strikes":
+        x = a(); st["a"] += bool(x["v"]); y = b()
+        return join(name, x, reshape(name, y, {"harden": True}) if st["a"] >= n else y)
+    if kind == "trust":
+        y = b(); st["b"] += bool(y["v"]); x = a()
+        return join(name, x if st["b"] else reshape(name, x, {"soften": True}), y)
+    if kind == "echo":
+        x = a()
+        if x["words"]: st["echo"] = x["words"]
+        if a_here and not b_here: return x
+        y, again = b(), st.pop("echo", "") if not a_here else ""
+        return join(name, x, y, note(name, f"[again, from {A['name']}] {again}" if again else ""))
+    if kind == "night": return a() if fm.tokens(ev) < n else b()
+    if kind == "size": return a() if fm.tracked(top) <= n else b()
+    if kind == "dose": return reshape(name, join(name, a(), b()), {"cap": n})
+    if kind == "once":
+        r = join(name, a(), b())
+        if r["v"] != "say": return r
+        fresh = [l for l in r["words"].splitlines() if l not in st["said"]]; st["said"] += fresh
+        return note(name, "\n".join(fresh))
+    # sharing a moment
+    if not (a_here and b_here): return a() if a_here else b()
+    if kind == "turns": st["n"] += 1; return a() if st["n"] % 2 else b()
+    if kind == "shift": st["n"] += 1; return a() if st["n"] <= n else b()
+    x = a()
+    if kind == "backup": return x if x["v"] else b()
+    if kind == "relay":
+        y = b({**ev, "tool_response": new_output(x)} if x["v"] == "swap" else ev)
+        return y if y["v"] == "swap" else join(name, x, y)
+    y = b()
+    if kind == "agree": return join(name, x, y) if x["v"] and y["v"] else QUIET
+    if kind == "excuse": return QUIET if x["v"] == "stop" and y["v"] else x
+    if kind == "dub": return stop_with(name, y["words"]) if x["v"] == "stop" and y["words"] else x
+    if kind == "short" and x["v"] == y["v"] == "say": return min(x, y, key=lambda r: len(r["words"]))
+    return join(name, x, y)      # fuse, smallest
+
+
+def main(kind, n, A, B, name):
+    ev = kit.event()
+    try:
+        top, book = kit.root(ev), f"hybrid-{name}.json"
+        st = kit.load(top, book)
+        if st.get("session") != ev.get("session_id"): st = {"session": ev.get("session_id"), "n": 0, "a": 0, "b": 0, "said": []}
+        r = mix(kind, n, A, B, ev, st, top)
+        kit.save(top, book, st)
+    except Exception as e:
+        kit.swallowed(ev, e); return
+    sys.stdout.write(r["out"]); sys.stderr.write(r["err"])
+    sys.exit(r["code"])

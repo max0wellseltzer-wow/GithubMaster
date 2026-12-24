@@ -7,7 +7,8 @@ each dial is a number in its source. Signals (a leaked key, a push to main, 900 
 |---|---|
 | `engine.py` | runs unchanged hook scripts in the browser (Pyodide): the event on stdin, the verdict from stdout and the exit code |
 | `rack.py` | runs the same rack for real: installs the pieces with their own `install.py`, then `do`, `save`, `see`, `ask`, `done` each pass through every hook. `python3 rack.py --help` |
-| `page/` | the page: `app.js` (rack, scope, sound, jobs), `buddy.js` (the little Claude), `music.js` (each module plays its own part; the keyboard), `moments.js` (the rack as five connected moments, and dragging modules), `extras.js` (redo, sharing, favourites, the guide), `flow.js` (the flow workshop: flowblocks as modules, checked and walked by GHM's own `flow.py`; `build_flows.py` lists what stacks on a flow and where), `map.js` (what every part does, from the tests), `cover.js` (tests what the rack protects), `free.js` (trial runs, wishes and the new default, none of it calls Claude), `run.js` (the optional extras that do: a cloud session), `eggs.js`, `worker.js` |
+| `hybrid.py` | two pieces as one module: runs both parents' own hooks unchanged and settles what their answers become, in 20 ways; launching, softening, hardening and cutting are GHM's own `flow_mod.py` |
+| `page/` | the page: `app.js` (rack, scope, sound, jobs), `buddy.js` (the little Claude), `music.js` (each module plays its own part; the keyboard), `moments.js` (the rack as five connected moments, and dragging modules), `extras.js` (redo, sharing, favourites, the guide), `flow.js` (the flow workshop: flowblocks as modules, checked and walked by GHM's own `flow.py`; `build_flows.py` lists what stacks on a flow and where), `hybrids.js` (which of the 20 ways fits a pair, and the button that spins through them), `map.js` (what every part does, from the tests), `cover.js` (tests what the rack protects), `free.js` (trial runs, wishes and the new default, none of it calls Claude), `run.js` (the optional extras that do: a cloud session), `eggs.js`, `worker.js` |
 
 The page also needs data that is built from `loadout/` (the pieces' code, their dials, the stacks) and Pyodide's own files.
 Those are not kept here, so `page/` does not open by itself.
@@ -36,6 +37,12 @@ python3 apps/modular/rack.py flow flow.json ../somewhere
 ```
 
 GHM's `flow.py` checks it first. A flow with faults, or one that would overwrite a different file, is refused and nothing changes.
+
+Put the rack's hybrids in a project, in place of their parents' own hooks:
+
+```
+python3 apps/modular/rack.py mix rack.json ../somewhere
+```
 
 Known limits: a browser has no git, so the engine answers a hook's git questions from a small tidy repo. A piece that needs a
 program the machine lacks is reported by `build` as not installed, never skipped in silence.

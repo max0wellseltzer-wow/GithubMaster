@@ -9,9 +9,10 @@
     python3 rack.py done "the closing message"     the reply that would end the session
     python3 rack.py receipt                        what the rack did, as one JSON object
     python3 rack.py flow FLOW.json|BASE64 PROJECT         put a flow from the flow workshop in a project, checked by GHM's flow.py
+    python3 rack.py mix RACK.json|BASE64 PROJECT          put the rack's hybrids in a project, in place of their parents
     python3 rack.py default RACK.json|BASE64 NAME         write the rack into this GithubMaster clone as the new default preset
 
-Run all but `build`, `flow` and `default` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
+Run all but `build`, `flow`, `mix` and `default` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
 import base64, importlib.util, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
@@ -23,6 +24,7 @@ import engine  # hits, read, rule_hit, size: Claude Code's rules for what a hook
 LOADOUT = HERE.parent.parent / "loadout"
 MOMENT = {"SessionStart": 0, "UserPromptSubmit": 1, "PreModelSwitch": 1, "PreToolUse": 2, "SubagentStart": 2, "PostToolUse": 3,
           "PostToolUseFailure": 3, "Stop": 4, "SubagentStop": 4, "PreCompact": 4, "SessionEnd": 4}
+KINDS = "fuse relay smallest agree backup excuse dub short turns shift size night wake off rest strikes trust echo dose once".split()
 SHOW = 6000
 
 
@@ -67,35 +69,57 @@ def install(name, ws, seen, depth=0):
     return last
 
 
+def place(m, ws):
+    """One module in the workspace with its changed code and dials: (its hooks, its permission rules, what went wrong)."""
+    old_hooks, old_deny = wired(ws)
+    if m.get("own"):
+        own = m["own"]; f = ws / ".claude/hooks" / pathlib.PurePath(own["f"]).name
+        f.parent.mkdir(parents=True, exist_ok=True); f.write_text(own["c"], encoding="utf-8")
+        hooks, deny = [[own["e"], own.get("on", ""), f'python3 -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{f.name}"']], []
+    else:
+        why = install(m["n"], ws, set())
+        if why: return [], [], why
+        now, now_deny = wired(ws)
+        hooks, deny = [h for h in now if h not in old_hooks], [d for d in now_deny if d not in old_deny]
+    for path, text in (m.get("src") or {}).items():
+        f = (ws / path).resolve()
+        if ws in f.parents and f.exists(): f.write_text(text, encoding="utf-8")
+    for const, value, path in m.get("k") or []:
+        f = (ws / path).resolve()
+        if ws in f.parents and f.exists() and re.fullmatch(r"\w+", const) and isinstance(value, (int, float)):
+            f.write_text(re.sub(rf"(?m)^({const}\s*=\s*)[\d_.]+", lambda q: q.group(1) + str(value), f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+    off = m.get("off") or []
+    return [h for h in hooks if MOMENT.get(h[0]) not in off], [] if 2 in off else deny, ""
+
+
+def hybrid_file(name, h, a, b, ws):
+    """The two parents as one module: hybrid.py, GithubMaster's flow_mod.py and hookkit.py, and a small file that names them."""
+    if h["kind"] not in KINDS or not re.fullmatch(r"hy\.\w+", name) or not isinstance(h.get("n", 0), (int, float)): sys.exit(f"REFUSED: {name} is not a hybrid this file knows")
+    hooks, short = ws / ".claude" / "hooks", name[3:60]
+    hooks.mkdir(parents=True, exist_ok=True)
+    for src in (HERE / "hybrid.py", LOADOUT / "kits/guide/flow/flow.mod/flow_mod.py", LOADOUT / "kits/hookkit.py"): (hooks / src.name).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    side = lambda x, got: json.dumps({"name": x.get("name", x["n"]), "hooks": got}, ensure_ascii=False)
+    (hooks / f"hybrid_{short}.py").write_text(f'"""Made in GHM modular."""\nimport hybrid\n\nKIND = "{h["kind"]}"\nN = {h.get("n", 0)}\nA = {side(h["a"], a)}\nB = {side(h["b"], b)}\n\n'
+        f'if __name__ == "__main__":\n    hybrid.main(KIND, N, A, B, "{short}")\n', encoding="utf-8")
+    return [[e, "", f'python3 -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hybrid_{short}.py"'] for e in dict.fromkeys(x[0] for x in a + b)]
+
+
 def build(rack, ws):
     rack, ws = json.loads(pathlib.Path(rack).read_text(encoding="utf-8")), pathlib.Path(ws).resolve()
     if not (ws / ".git").exists(): subprocess.run(["git", "init", "-q", "-b", "work", str(ws)], check=True)
     before, mods, notes = set(git(ws, "status", "--porcelain", "-uall").splitlines()), [], []
-    old_hooks, old_deny = wired(ws)
     for m in rack["mods"]:
-        name, own = m["n"], m.get("own")
-        if own:
-            f = ws / ".claude/hooks" / pathlib.PurePath(own["f"]).name
-            f.parent.mkdir(parents=True, exist_ok=True); f.write_text(own["c"], encoding="utf-8")
-            hooks, deny = [[own["e"], own.get("on", ""), f'python3 -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{f.name}"']], []
-        elif m.get("skill"):
+        name, h = m["n"], m.get("hybrid")
+        if m.get("skill"):
             q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), name], capture_output=True, text=True)
             notes.append({"m": name, "note": "skill installed" if q.returncode == 0 else "skill not installed: " + (q.stdout + q.stderr).strip()[-200:]}); continue
-        else:
-            why = install(name, ws, set())
-            if why: notes.append({"m": name, "note": "not installed: " + why[:200]}); continue
-            now, now_deny = wired(ws)
-            hooks, deny = [h for h in now if h not in old_hooks], [d for d in now_deny if d not in old_deny]
-            old_hooks, old_deny = now, now_deny
-        for path, text in (m.get("src") or {}).items():
-            f = (ws / path).resolve()
-            if ws in f.parents and f.exists(): f.write_text(text, encoding="utf-8")
-        for const, value, path in m.get("k") or []:
-            f = (ws / path).resolve()
-            if ws in f.parents and f.exists() and re.fullmatch(r"\w+", const) and isinstance(value, (int, float)):
-                f.write_text(re.sub(rf"(?m)^({const}\s*=\s*)[\d_.]+", lambda q: q.group(1) + str(value), f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
-        off = m.get("off") or []
-        mods.append({"name": name, "hooks": [h for h in hooks if MOMENT.get(h[0]) not in off], "deny": [] if 2 in off else deny})
+        if h:
+            (a, deny_a, why), (b, deny_b, why_b) = place(h["a"], ws), place(h["b"], ws)
+            why, off = why or why_b, m.get("off") or []
+            hooks, deny = ([], []) if why else ([x for x in hybrid_file(name, h, a, b, ws) if MOMENT.get(x[0]) not in off], [] if 2 in off else deny_a + deny_b)
+        else: hooks, deny, why = place(m, ws)
+        if why: notes.append({"m": name, "note": "not installed: " + why[:200]}); continue
+        mods.append({"name": name, "hooks": hooks, "deny": deny})
     # the rack's own files stay out of the job's commits
     d, new = state_dir(ws), [l[3:] for l in git(ws, "status", "--porcelain", "-uall").splitlines() if l not in before]
     with open(d.parent / "info/exclude", "a", encoding="utf-8") as f: f.writelines("/" + p.strip('"') + "\n" for p in new)
@@ -153,11 +177,39 @@ def make_default(rack, name, root=None):
                 f.write_text(re.sub(rf"(?m)^({const}\s*=\s*)[\d_.]+", lambda q: q.group(1) + str(value), f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
                 print(f"DIAL {m['n']} {const} = {value}, for every folder that uses the piece")
             else: print(f"BY HAND {m['n']}: dial {const} = {value} (its source file was not found by name)")
-        if m.get("own"): print(f"BY HAND {m['n']}: the owner's own module; make it a piece with workshop/build/makeGHM.py")
+        if m.get("hybrid"): print(f"BY HAND {m['n']}: a hybrid of {m['hybrid']['a']['n']} and {m['hybrid']['b']['n']}; put it in a project with rack.py mix")
+        elif m.get("own"): print(f"BY HAND {m['n']}: the owner's own module; make it a piece with workshop/build/makeGHM.py")
         elif m.get("skill"): print(f"BY HAND {m['n']}: a skill; a preset holds pieces only")
         elif not installer(m["n"]): print(f"BY HAND {m['n']}: not a piece in loadout/")
         if m.get("src"): print(f"BY HAND {m['n']}: the owner edited its code: {', '.join(m['src'])}")
         if m.get("off"): print(f"BY HAND {m['n']}: the owner unplugged it at moments {m['off']} (0 start, 1 ask, 2 before, 3 after, 4 finish)")
+
+
+def put_hybrids(given, project):
+    """The rack's hybrids in a real project: both parents by their own installers, their hooks swapped for the hybrid's."""
+    rack, ws = read_rack(given), pathlib.Path(project).resolve()
+    mixes = [m for m in rack["mods"] if m.get("hybrid")]
+    if not (ws / ".git").exists(): sys.exit(f"REFUSED: {ws} is not a git project")
+    if not mixes: sys.exit("REFUSED: there is no hybrid on this rack")
+    for m in mixes:
+        h, off = m["hybrid"], m.get("off") or []
+        with tempfile.TemporaryDirectory() as t:                      # what each parent wires, learned in an empty project
+            empty = pathlib.Path(t).resolve(); subprocess.run(["git", "init", "-q", str(empty)], check=True)
+            (a, _, why), (b, _, why_b) = place(h["a"], empty), place(h["b"], empty)
+        if why or why_b: sys.exit(f"REFUSED: {m['n']}: {why or why_b}")
+        for x in (h["a"], h["b"]):
+            why = place(x, ws)[2]
+            if why: sys.exit(f"REFUSED: {x['n']}: {why}")
+        s, mine = settings(ws), hybrid_file(m["n"], h, a, b, ws)
+        for e, matcher, command in a + b:
+            for g in s["hooks"].get(e, []):
+                if g.get("matcher", "") == matcher: g["hooks"] = [k for k in g["hooks"] if " ".join([k.get("command", "")] + [shlex.quote(z) for z in k.get("args", [])]) != command]
+        for e, _, command in mine:
+            groups = [g for g in s["hooks"].get(e, []) if g.get("hooks") and not any(k.get("command") == command for k in g["hooks"])]
+            s["hooks"][e] = groups + ([{"hooks": [{"type": "command", "command": command}]}] if MOMENT.get(e) not in off else [])
+        s["hooks"] = {e: g for e, g in s["hooks"].items() if g}
+        (ws / ".claude/settings.json").write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
+        print(f"HYBRID {m['n']} ({h['kind']}) is in {ws}: {', '.join(e for e, *_ in mine)}")
 
 
 def put_flow(given, project):
@@ -243,6 +295,7 @@ def main(a):
     if len(a) < 1 or a[0] in ("-h", "--help"): print(__doc__); return
     if a[0] == "build": return build(a[1], a[2])
     if a[0] == "default": return make_default(a[1], a[2])
+    if a[0] == "mix": return put_hybrids(a[1], a[2] if len(a) > 2 else ".")
     if a[0] == "flow": return put_flow(a[1], a[2] if len(a) > 2 else ".")
     r, what = Rack(), a[1] if len(a) > 1 else ""
     if a[0] == "start": r.log({"k": "start"}, r.fire("SessionStart", {"source": "startup"})[0])

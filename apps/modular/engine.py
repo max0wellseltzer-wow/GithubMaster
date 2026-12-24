@@ -52,6 +52,10 @@ def fake_git(a):
 def run(args, *_, **kw):
     argv = shlex.split(args) if isinstance(args, str) else [str(x) for x in args]
     text = bool(kw.get("text") or kw.get("encoding") or kw.get("universal_newlines"))
+    if isinstance(args, str) and kw.get("input") and ".claude/hooks/" in args:      # a hook that runs other hooks, as flow.mod does
+        got = one(args, json.loads(kw["input"])) or (1, "", "")
+        d = Done(args, got[1], got[0], True); d.stderr = got[2]
+        return d
     if not argv or os.path.basename(argv[0]).split(".")[0] != "git":
         raise FileNotFoundError(2, "not on this phone", argv[0] if argv else "")
     out, rc = fake_git(argv[1:])
@@ -122,7 +126,7 @@ def build(spec):
 
 def one(command, event):
     """One hook script, run as its own program."""
-    m = re.search(r'"?\$CLAUDE_PROJECT_DIR/([^"\s]+\.py)"?\s*([^|;&]*)', command)
+    m = re.search(r'"?(?:\$CLAUDE_PROJECT_DIR|/ws)/([^"\s]+\.py)"?\s*([^|;&]*)', command)
     if not m or "githubmaster" in command.lower().replace("ghm", ""): return None
     path = WS + "/" + m.group(1)
     argv = [path] + [a.replace("$CLAUDE_PROJECT_DIR", WS) for a in shlex.split(m.group(2))]
