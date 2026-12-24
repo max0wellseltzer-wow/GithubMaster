@@ -12,7 +12,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
-    ghm fleet census|collisions|leaks  many sessions' pull requests at once: a scoreboard, merge risks, template caches (fleetGHM)
+    ghm fleet census|collisions|leaks|drift  many sessions' pull requests at once: a scoreboard, merge risks, template caches,
+                                     and what each workspace lacks that most of the others have (fleetGHM)
     ghm context [show [<repo>]|adopt|on|quiet|off|cap|budget|move|lever|rent|release ...]   every hook a slot with a switch:
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
@@ -23,6 +24,15 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
     ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
     ghm blocked ["<refusal>"|--paste]   what blocked me: who said no, why and the proper way on; bare: the newest refusal here (blockedGHM)
+    ghm compare <repoA> <repoB> [--all]   why sessions act differently in two workspaces: every difference in
+                                     start text, hooks, permissions, settings, skills, agents, MCP, stack (compareGHM);
+                                     <repo>@<rev> reads a commit, --pr <n> a pull request's base against its head,
+                                     3+ folders a fleet, --set-baseline/--baseline [--brief] your usual workspace
+    ghm bisect <repo> [--fault W|--check C]   the commit that brought a doctor fault in, and what it changed (bisectGHM)
+    ghm surface <repo> propose|add|check|update   pin what any repo's commands print; propose finds them (goldenGHM)
+    ghm quarantine <repo> -- <command>   any installer run on a copy with a throwaway HOME: what it wrote, LEAKED,
+                                     what it would change for every session (quarantineGHM)
+    ghm rhythm [<repo>] [--days 30]  commits against session tokens by hour of day: when work is cheap (rhythmGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 6 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
@@ -1013,6 +1023,8 @@ def main(argv: list | None = None) -> int:
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
                "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "blocked": "blockedGHM.py",
+               "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
+               "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
                "context": "kits/limit/switchboard/switchboard.base/switchboard.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH

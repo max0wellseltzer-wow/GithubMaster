@@ -44,6 +44,13 @@ TOOLS = {
     "ghm_usage": ("What a workspace's Claude sessions spent, as JSON.", WS, lambda a: ["api", "usage", a["ws"]]),
     "ghm_pulse": ("Where the last session in a workspace leaked usage against the norm.", WS,
                   lambda a: ["pulse", a["ws"]]),
+    "ghm_compare": ("Why sessions act differently: every difference in start text, hooks, permissions, settings, skills, "
+                    "agents, MCP servers and stack between two workspaces (a: folder or folder@git-rev), or a pull "
+                    "request's base against its head (pr).",
+                    {"a": (S, "first folder, or folder@rev", False), "b": (S, "second folder, or folder@rev (none: the baseline ghm compare --set-baseline keeps)", False),
+                     "pr": (I, "a pull request number of folder a's GitHub repo", False)},
+                    lambda a: ["compare", str(a.get("a") or a["ws"])] + (["--pr", str(a["pr"])] if a.get("pr") else
+                                                                         [str(a["b"])] if a.get("b") else ["--baseline"])),
     "ghm_find_piece": ("Find GHM pieces by words (searches the pieces map). One line per piece: path | what | stacks.",
                        {"words": (S, "words to look for, e.g. 'cache warm'", True),
                         "limit": (I, "most rows (default 8)", False)}, None),
@@ -53,7 +60,8 @@ DOOR = {  # read-only commands reached through ghm_tool
     "programs": ["api", "programs"], "chains": ["api", "chains"], "contract": ["contract"], "brief": ["brief"],
     "list": ["list"], "version": ["version"], "where": ["where"], "chain_list": ["chain", "list"],
     "chain_show": ["chain", "show", "{name}"], "clinic": ["clinic", "{ws}"], "preset_list": ["preset", "list"],
-    "uninstall_show": ["uninstall", "{ws}"], "sync": ["@ghm_sync.py"],
+    "uninstall_show": ["uninstall", "{ws}"], "sync": ["@ghm_sync.py"], "rhythm": ["rhythm", "{ws}"],
+    "surface_check": ["surface", "{ws}", "check"], "fleet_drift": ["fleet", "drift"], "bisect": ["bisect", "{ws}"],
 }
 GATEWAY = ("Every other read-only ghm command. No name: lists them. name=<command>, args={ws?, name?}.",
            {"name": (S, "command, e.g. stacks, contract, clinic, chain_show", False),
@@ -73,7 +81,7 @@ def run(argv: list) -> tuple[str, bool]:
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"ghm {' '.join(argv)}: {error}", True
     text = (done.stdout.strip() or done.stderr.strip() or "ok")
-    return cut(text), done.returncode not in (0,) and not argv[0] in ("doctor", "clinic")
+    return cut(text), done.returncode not in (0,) and not argv[0] in ("doctor", "clinic", "compare", "fleet", "bisect", "surface")   # exit 1 = found
 
 
 def search_pieces(words: str, limit: int = 8) -> str:

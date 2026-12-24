@@ -1,0 +1,6 @@
+# command: ghm bisect --bogus
+usage: ghm bisect [-h] [--fault FAULT] [--check CHECK] [--timeout TIMEOUT]
+                  [--selftest]
+                  [ws]
+ghm bisect: error: unrecognized arguments: --bogus
+[exit 2]
