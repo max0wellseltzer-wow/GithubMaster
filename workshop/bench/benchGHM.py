@@ -324,8 +324,11 @@ def arm_unknown(arm: str, known: dict) -> bool:
         return limit[0] not in known or limit[1] not in known[limit[0]].get("env", {})
     if "@" in arm:
         return True
-    name, *drop = arm.split("~")      # a piece may carry its installer's options: `tools.core --no-agents` is tools.core
-    return name not in known or bool(set(drop) - {piece.split()[0] for piece in known[name]["pieces"]})
+    name, *drop = arm.split("~")
+    if name not in known:
+        return True
+    # a piece a preset gives arguments (`tools.core --no-agents`) is left out by its name, as presetGHM.apply takes it
+    return bool(set(drop) - {word for piece in known[name]["pieces"] for word in (piece, piece.split()[0])})
 
 
 def apply_arm(arm: str, copy: Path) -> None:
@@ -367,15 +370,17 @@ def apply_arm_now(arm: str, copy: Path) -> None:
 
 def arm_selftest() -> bool:
     import tempfile
-    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a", "b --opt"]}}
+    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
         return False
     if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
-            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
-            or arm_unknown("deep~b", known) or not arm_unknown("deep~c", known):
+            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
+        return False
+    argued = {"deep": {"pieces": ["a --x"]}}
+    if arm_unknown("deep~a", argued) or not arm_unknown("deep~b", argued):
         return False
     with tempfile.TemporaryDirectory() as d:
         copy = Path(d) / "copy"
@@ -1399,6 +1404,15 @@ def forget_session(session_id) -> None:
             pass
 
 
+def paid_purse():
+    """The spend book a capped runner named in the environment (seriesGHM.Purse), or None for an ordinary run."""
+    if not os.environ.get("GHM_PURSE"):
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import seriesGHM
+    return seriesGHM.Purse.of(os.environ)
+
+
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
              settings: dict | None = None, env: dict | None = None, implements: bool = False,
              session: str | None = None, persist: bool = False) -> dict:
@@ -1420,17 +1434,24 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
               "Do not guess. End with one line that holds only the answer."))
     tools = ["Bash", "PowerShell", "Read", "Grep", "Glob"] + (["Edit", "Write"] if build else [])
     there = helper_transcripts(repo)
+    purse, grant = paid_purse(), None
+    if purse:                                  # a capped run (evolverGHM): no session starts without its share of the cap
+        grant = purse.take(f"exam {model}")
+        if not grant:
+            print(f"CAP REACHED: ${purse.total():.2f} of ${purse.cap:.2f} spent or held; no session started", file=sys.stderr)
+            raise SystemExit(3)
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
          *(["--resume", session] if session else []),
-         *(["--max-budget-usd", os.environ["GHM_ASK_BUDGET"]] if os.environ.get("GHM_ASK_BUDGET") else []),  # evolverGHM's
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
+         *(["--max-budget-usd", str(grant[1])] if grant else []),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
-        timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
+        timeout=7200 if build else 1800,
+        env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
@@ -1461,6 +1482,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
                         path = str((block.get("input") or {}).get("file_path"))
                         reads[path] = reads.get(path, 0) + 1
     if not out:
+        if grant and not done.stdout.strip():  # nothing at all was said: the session never began, so it cost nothing
+            purse.settle(grant[0], 0)
         return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0, "usage": {"wall_s": seconds, "error": True, "transcript": kept.as_posix()}}
     used = out.get("usage") or {}
     kinds = {"in": "input_tokens", "out": "output_tokens", "cache_read": "cache_read_input_tokens",
@@ -1487,6 +1510,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
         "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
         **helper_cost(repo, there, out.get("session_id"))})
+    if grant:
+        purse.settle(grant[0], out.get("total_cost_usd"), out.get("session_id"), measures.get("helpers_usd") or 0)
     if not (persist or session):
         forget_session(out.get("session_id"))
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]

@@ -331,7 +331,7 @@ def selftest() -> bool:
                             sit=fake_paid, usage=paid_usage, exams=exams, extra=("--model-x",)) == 3
         billed = (len(envs) == 2 and envs[0]["ANTHROPIC_API_KEY"] == "sk-test" and "CLAUDE_CODE_OAUTH_TOKEN" not in envs[0]
                   and spent(tournament_series(paid.read_text(encoding="utf-8")), paid_usage) == 20.0)
-        return modelled and no_key and broke and checks == ["sk-test"] and capped and billed and gated and passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
+        return purse_selftest() and modelled and no_key and broke and checks == ["sk-test"] and capped and billed and gated and passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
             and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
@@ -440,6 +440,109 @@ def paid_env(environ) -> tuple:
     return env, ""
 
 
+class Purse:
+    """One book of paid sessions that makes a cap a TOTAL: across restarts, clones, days and crashes (2026-12-24: the
+    evolver's `--cap 120` started from $0 at every launch). A session first writes down the most it may cost, which is
+    also its --max-budget-usd; when it ends, the line is settled to what it did cost. One that never reports a price
+    (killed, timed out) stays charged in full, and a line that cannot be read counts as a whole session. The CLI looks
+    at its budget between turns, so MARGIN of the cap is never handed out: it pays for a last turn that runs over."""
+    MARGIN, LEAST, EACH = 2.0, 0.05, 5.0     # $ held back; too little to start on; the most one session may be given
+
+    def __init__(self, path, cap: float):
+        self.path, self.cap = Path(path), float(cap)
+
+    @classmethod
+    def of(cls, environ):
+        """The purse the environment names (GHM_PURSE and GHM_PURSE_CAP), else None. One with no cap raises."""
+        return cls(environ["GHM_PURSE"], environ["GHM_PURSE_CAP"]) if environ.get("GHM_PURSE") else None
+
+    def rows(self) -> dict:
+        """{id: its last line}."""
+        found = {}
+        text = self.path.read_text(encoding="utf-8", errors="replace") if self.path.is_file() else ""
+        for n, line in enumerate(text.splitlines()):
+            if line.strip():
+                try:
+                    row = json.loads(line)
+                    row["usd"] = max(0.0, float(row["usd"]))
+                    found[row["id"]] = row
+                except (ValueError, KeyError, TypeError):
+                    found[f"unreadable-{n}"] = {"usd": self.EACH}
+        return found
+
+    def total(self) -> float:
+        return round(sum(r["usd"] for r in self.rows().values()), 4)
+
+    def left(self) -> float:
+        """What may still be handed out."""
+        return round(self.cap - self.MARGIN - self.total(), 4)
+
+    def write(self, row: dict) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(row) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+
+    def take(self, what: str, most: float = EACH) -> tuple | None:
+        """(id, dollars) for one session, already written down; None when the cap is reached. A lock file keeps two
+        runners from handing out the same dollars."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        lock, until = self.path.with_name(self.path.name + ".lock"), time.time() + 20
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+                break
+            except OSError:                     # held (on Windows also PermissionError, while it is being deleted)
+                if time.time() > until:
+                    raise SystemExit(f"REFUSED: {lock} is held. If no paid run is going, delete that file.") from None
+                time.sleep(0.1)
+        try:
+            usd = round(min(most, self.left()), 4)
+            if usd < self.LEAST:
+                return None
+            name = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{os.urandom(4).hex()}"
+            self.write({"id": name, "what": what, "usd": usd, "state": "held"})
+            return name, usd
+        finally:
+            lock.unlink(missing_ok=True)
+
+    def settle(self, name: str, usd, session: str | None = None, helpers: float = 0.0) -> None:
+        """What the session did cost. None: not known, so it stays charged in full. A resumed session reports its whole
+        life's cost, so what this book already holds for that session is taken off."""
+        if usd is None:
+            return
+        rows, usd = self.rows(), float(usd)
+        before = max((float(r.get("so_far") or 0) for r in rows.values() if session and r.get("session") == session),
+                     default=0.0)
+        self.write({**rows.get(name, {"id": name}), "usd": round(max(0.0, usd - before) + helpers, 6), "state": "paid",
+                    **({"session": session, "so_far": usd} if session else {})})
+
+
+def purse_selftest() -> bool:
+    with tempfile.TemporaryDirectory() as tmp:
+        book = Path(tmp) / "new" / "book.jsonl"
+        purse = Purse(book, 10)                                   # $8 to hand out, $2 held back
+        one, usd = purse.take("a")
+        held = usd == 5.0 and purse.total() == 5.0 and purse.left() == 3.0
+        purse.settle(one, 1.5, "s1")
+        late, _ = purse.take("a, resumed")
+        purse.settle(late, 2.0, "s1", helpers=0.25)               # its whole life: $0.50 of it is this turn's
+        settled = purse.total() == 2.25
+        purse.settle(purse.take("killed")[0], None)               # no price: charged in full, also for a later process
+        again = Purse(book, 10)
+        kept = again.total() == 7.25 and again.take("last")[1] == 0.75 and again.take("none left") is None
+        with book.open("a", encoding="utf-8") as f:
+            f.write('{"id": "torn", "us\n')
+        torn = again.total() == 13.0 and Purse(book, 20).left() == 5.0
+        named = Purse.of({}) is None and Purse.of({"GHM_PURSE": str(book), "GHM_PURSE_CAP": "20"}).left() == 5.0
+        # with a purse its book, not the tournament's own rows, decides whether the next run ($5, no history) starts
+        a, none = argparse.Namespace(sheet="none.toml", model="haiku"), Path(tmp) / "none.txt"
+        gate = all(bool(cap_check(cap, [], a, none, none, lambda text: None, Purse(book, cap))("k")) == stops
+                   for cap, stops in ((20, False), (19, True)))
+        return held and settled and kept and torn and named and gate
+
+
 def spent(plans: list, usage: Path = USAGE) -> float:
     """Dollars the tournament's own runs cost so far: usage rows of its sheets, models and arms after each `since`."""
     total = 0.0
@@ -454,7 +557,7 @@ def spent(plans: list, usage: Path = USAGE) -> float:
             continue
         if isinstance(r, dict) and any(r.get("arm") in a.arm and r.get("model") == a.model and str(r.get("t", "")) > a.since
                                        and str(r.get("sheet", "")).split(" ")[0] == Path(a.sheet).name for a in plans):
-            total += float(r.get("cost_list_usd") or 0) + float(r.get("helpers_usd") or 0)   # helpers bill the key too
+            total += float(r.get("cost_list_usd") or 0) + float(r.get("helpers_usd") or 0)
     return round(total, 4)
 
 
@@ -517,11 +620,12 @@ def key_works(env: dict, sit) -> str:
     return ""
 
 
-def cap_check(cap: float, plans: list, a, usage: Path = USAGE, exams: Path = EXAMS, say=print):
-    """allow(arm) for series(): '' while spent + the next run's price stays within the cap, else CAP REACHED."""
+def cap_check(cap: float, plans: list, a, usage: Path = USAGE, exams: Path = EXAMS, say=print, purse=None):
+    """allow(arm) for series(): '' while spent + the next run's price stays within the cap, else CAP REACHED. With a
+    purse, spent is all its book holds, and the margin it keeps back is not for runs."""
     def allow(arm):
-        now, next_run = spent(plans, usage), run_price(a.sheet, a.model, arm, exams)
-        if now + next_run > cap:
+        now, next_run = purse.total() if purse else spent(plans, usage), run_price(a.sheet, a.model, arm, exams)
+        if now + next_run > cap - (purse.MARGIN if purse else 0):
             return (f"CAP REACHED: ${now:.2f} spent of ${cap:.2f}; the next run ({arm} on {Path(a.sheet).name}, {a.model})"
                     f" would cost about ${next_run:.2f}. Nothing more started.")
         say(f"--- money: ${now:.2f} spent of ${cap:.2f}; next run about ${next_run:.2f}")
@@ -567,7 +671,7 @@ def tournament(path: Path, run=True, repo: str = ".", extra=(), sit=None, cap: f
             code = (sit(cmd, env=env) if env is not None else sit(cmd)).returncode
             write()
             return code
-        allow = cap_check(cap, plans, a, usage, exams, say) if cap is not None else None
+        allow = cap_check(cap, plans, a, usage, exams, say, Purse.of(env)) if cap is not None else None
         stopped = series(a.sheet, a.arm, a.runs, a.since, run_one, exams, say, a.model, allow)
         if stopped:
             write()

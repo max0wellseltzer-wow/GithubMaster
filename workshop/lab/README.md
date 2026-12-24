@@ -78,20 +78,21 @@ python workshop/lab/fleetGHM.py --go       # every job until the cap (default $1
 `evolverGHM.py` is the agent that evolves the context layers. Each cycle has six steps:
 
 1. Code gathers GHM's own evidence: the retire report, the shelf, the parent's pieces and past verdicts.
-2. A read-only Agent SDK session proposes one change to a parent preset: add, delete, swap or mutate.
+2. A read-only Agent SDK session proposes one change to a parent preset: add, delete, swap, shift (load order) or mutate.
 3. Code builds the change as a bench arm or a draft preset (`presets/experiments/drafts/evo-*.json`).
-4. `seriesGHM --cap` tests the candidate against its parent.
-5. Code, never the agent, judges it in `workshop/lab/evolver-out/ledger.jsonl`. KEEP needs a win in the screening round
-   and again in a fresh round of 5 runs an arm.
-6. A KEEP becomes a draft preset and the next cycle's parent. A losing draft is deleted; its pieces stay in the ledger.
+4. `seriesGHM --cap` tests the candidate against its parent. One that looks better sits a second, fresh round (`--confirm`, 5 runs an arm).
+5. Code, never the agent, judges it in `workshop/lab/evolver-out/ledger.jsonl`. KEEP needs both rounds: as often right and at least 5% cheaper, or right more often at under 10% more cost. The other verdicts are NOT CONFIRMED, DROP and NOT ENOUGH.
+6. A KEEP becomes a draft preset and the parent of the next cycle, so wins add up. A losing draft is deleted; its pieces stay in the ledger.
 
-It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. `--cap`
-counts every launch together, and more than $120 is refused. The money record is the checkout's own files, so keep
-`evolver-out/`, the `*_evolver-*.txt` tournament files and the bench's rows. It writes no new piece and commits nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
+It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. `--cap` is
+the total of all launches on this PC, at most $120: every session takes its share from one book
+(`~/.githubmaster/evolver-money.jsonl`) before it starts and is held to it by `--max-budget-usd`. Set the same limit on
+the key at platform.claude.com too: a second PC keeps a book of its own. `test_evolver.py` covers the money path with a
+stand-in `claude`. It commits nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
 
 ```
 python -B workshop/lab/evolverGHM.py --cap 120     # cycles until the cap (parent keel, headroom, haiku screening)
-python -B workshop/lab/evolverGHM.py --show        # the ledger and the dollars so far; spends nothing
+python -B workshop/lab/evolverGHM.py --show        # the ledger; spends nothing
 ```
 
 ## Found by the lab so far
