@@ -230,7 +230,8 @@ def main(argv: list[str]) -> int:
         if last and last[-1][5] != clean(a.decided) and not a.because:
             raise SystemExit(f"REFUSED: this arm was decided '{last[-1][5]}'. A changed decision needs --because.")
         row = [now, "decided", *key, clean(a.decided), "", "", clean(a.because) or "first decision"]
-    print(f"ledger: {write(a.file, [row], stamped=a.verb == "add" and not a.date)} row added")
+    added = write(a.file, [row], stamped=a.verb == "add" and not a.date)
+    print(f"ledger: {added} row added")
     return 0
 
 
