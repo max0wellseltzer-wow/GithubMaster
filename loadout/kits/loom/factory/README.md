@@ -28,14 +28,15 @@ on the issue and the label `factory:working` is added.
 | `/factory stop` | stops the job |
 | `/factory retry` | gives it its runs again |
 | `/factory take` | hands the branch to you; `/factory back` returns it |
-| `python .claude/hooks/factory.py board` | every job on one screen: stage, runs, dollars, what is next |
+| `ghm factory board` | every job on one screen: stage, runs, dollars, what is next |
+| `ghm factory add "<title>"` | files a ticket from a terminal; `ghm factory say N "<text>"` answers job N |
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
 proved at the PR's exact commit, green, small, and outside every high-risk path. Everything else waits for you.
 After a merge it watches the default branch; a red one is reverted by a pull request.
 
-Try it with no GitHub at all: `python .claude/hooks/factory.py --hub <an empty folder> add "a title"`, then the
-same command with `tick` in place of `add "a title"`.
+Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"`, then the same command with
+`tick` in place of `add "a title"`. `ghm factory` alone prints every word it knows.
 
 ## What each part is
 

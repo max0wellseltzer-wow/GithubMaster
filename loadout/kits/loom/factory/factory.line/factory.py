@@ -482,7 +482,10 @@ def main(argv: list) -> int:
         folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
     verb, rest = (argv[0] if argv else ""), argv[1:]
     if verb not in ("plan", "tick", "board", "add", "say", "events") or (verb in ("add", "say", "events") and not rest):
-        print(__doc__.split("\n\n")[1])
+        me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"       # `ghm factory` names itself in its usage
+        long, cut = "python .claude/hooks/factory.py", len("python .claude/hooks/factory.py") - len(me)
+        print("\n".join(line.replace(long, me) if long in line else line[cut:] if not line[:cut + 8].strip() else line
+                        for line in __doc__.split("\n\n")[1].splitlines() if "--selftest" not in line or me == long))
         return 0 if verb in ("", "-h", "--help") else 2
     top = Path(hookkit.git(Path.cwd(), "rev-parse", "--show-toplevel").strip() or Path.cwd())
     place = hub(top, folder)

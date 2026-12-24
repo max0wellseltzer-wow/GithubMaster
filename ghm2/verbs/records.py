@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -126,6 +127,13 @@ def context(args: list) -> int:
     board = place.loadout() / "kits" / "limit" / "switchboard" / "switchboard.base" / "switchboard.py"
     sys.stdout.flush()
     return subprocess.run([sys.executable, "-B", str(board), *(args or ["show"])]).returncode
+
+
+@verb("factory", help='[board|add "<title>"|say N "<text>"|plan|tick|events N]: the ticket line of the repo you are in')
+def factory(args: list) -> int:
+    line = place.loadout() / "kits" / "loom" / "factory" / "factory.line" / "factory.py"
+    sys.stdout.flush()
+    return subprocess.run([sys.executable, "-B", str(line), *args], env={**os.environ, "FACTORY_ME": "ghm factory"}).returncode
 
 
 @verb("latest", help="[<folder>]: is this the newest GithubMaster, and which preset is on")
