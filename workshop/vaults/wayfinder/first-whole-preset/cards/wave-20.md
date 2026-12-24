@@ -12,7 +12,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the heading is wrong in more than 2 of 30 spot checks.
 
 ### 192 index.minhash
-- bred: `index.bloom` x `trim.novel`, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
+- bred: index.bloom x `trim.novel`, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
 - asks: is this text nearly a copy of something stored?
 - runs: `minhash.py <file>`; 64 hashes per file under `scratch/mh/`; prints best overlap and the file.
 - costs: disk only.
@@ -21,7 +21,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: it calls a 90% copy under 70% on 20 pairs.
 
 ### 193 index.cascade
-- bred: `index.bloom` x `index.trigram`, grafting (bloom first, then trigram, so most misses cost one lookup)
+- bred: index.bloom x `index.trigram`, grafting (bloom first, then trigram, so most misses cost one lookup)
 - asks: does this string occur at all, cheaply?
 - runs: `cascade.py <string>`; checks bloom, then trigram only on a maybe.
 - costs: 0 at start.
@@ -84,7 +84,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the top 10 holds no folder that du's top 10 lacks.
 
 ### 200 `index.merge`
-- bred: `index.chunk` x `index.chunks`, meiosis (one merge pass joins small shard files, so file count stays low)
+- bred: index.chunk x `index.chunks`, meiosis (one merge pass joins small shard files, so file count stays low)
 - asks: can I join the many small index files?
 - runs: `merge.py <dir>`; joins files under 4 KB; prints before and after counts.
 - costs: disk only.

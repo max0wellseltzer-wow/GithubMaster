@@ -51,9 +51,9 @@ cost itself (F5).
 - floor: the same answers as one helper.
 - dies if: it costs more than one helper for the same answers.
 
-### 047 `route.dispatch`
+### 047 route.dispatch
 - asks: which preset fits this task, before the first request?
-- runs: `dispatch.py "<task>"`: reads the task and the repo's size, and names one preset from a table of rules; it prints why. No model.
+- runs: dispatch.py "<task>": reads the task and the repo's size, and names one preset from a table of rules; it prints why. No model.
 - costs: one process before a session.
 - rests on: bred child, the preset dispatcher (a later tool change breaks the cache, S2).
 - floor: it names the preset with the lowest median on that sheet in the ledger, or says it has no row.

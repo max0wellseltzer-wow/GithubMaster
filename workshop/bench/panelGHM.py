@@ -91,7 +91,6 @@ PIECE = {
     # reads, recent, words)
     "coupling.git": [2],          # an edit names the files that usually change with it: found without a search
     "entropy.zlib": [2],          # flags generated, minified and data files a session should not read whole
-    "firstlook.repo": [2],        # one-screen orientation for a repo, on demand: a look without reading files
     "fractal.base": [2],          # one small card at every scale: a question costs cards, not files
     "fractal.herdr": [2],         # one subtree out, one card back: a helper reads one subtree
     "fractal.obsidian": [],       # the same cards as an Obsidian vault folder: a view for the owner
@@ -102,22 +101,17 @@ PIECE = {
     "graphify.cloud": [2],        # graphify's MCP server for cloud sessions: queries, not files
     "graphify.nomcp": [1],        # the graph without its MCP server: its tool schemas stay out of the start
     "gravity.fanin": [2],         # ranks code files by how many import them, on demand: where to read first
-    "index.bloom": [3],           # a line already in this context is not given again
-    "index.chunk": [3],           # a text stored once by content, kept by hash
     "index.cold": [2],            # folders nobody has touched in a year are kept out of searches
     "index.count": [12],          # counts a text's real tokens: the meter, not a guess
     "index.defs": [2],            # the most-referred definitions, cut to a budget
     "index.hash": [2],            # which files changed since a job last digested them
     "index.sessions": [2],        # where a past session saw a line: its turn comes back, not a re-read of the file
-    "index.trigram": [2],         # which files hold these words, answered as paths
     "orphans.unref": [],          # lists files no other file names, on demand; a repo-health report, not a slot
     "reads.search": [2],          # a Glob or Grep asked again costs a line
     "recent.files": [6],          # a new session (and after /clear) is shown the files touched last
-    "words.coined": [],           # lists backticked terms the README does not define, on demand; a docs check
     # kits/find/recall, route: what a session looked for, what it knew
     "recall.absent": [2],         # what was searched for and not found, so it is not searched again
     "recall.again": [6, 4],       # a first prompt an earlier session answered is handed that answer
-    "recall.exam": [12],          # WIN, LOSS or TIE for two recall arms from the bench (a bench check)
     "recall.focus": [6],          # memory passages matching the prompt, after a /clear as well
     "recall.ledger": [6],         # what was read and edited, given back after a /clear or compaction
     "recall.situate": [6],        # memory sections that say where they sit
@@ -128,8 +122,7 @@ PIECE = {
     "guide.learn": [],            # the owner's /learn skill, hints one rung at a time; teaching the owner, not a saving
     "guide.steps": [],            # a how-to prompt is told to answer in numbered steps: longer on purpose, not a slot
     "guide.terms": [],            # README-defined words explained when a prompt uses them; a guide, not a saving
-    "guide.why": [],              # why a file exists, from git history, on demand; a guide, not a slot
-    "guide.whyline": [],          # why some lines exist, from git blame, on demand; guide.why's twin
+    "guide.whyline": [],          # why some lines exist, from git blame, on demand
     # kits/limit/budget: the meter, the caps, the cheaper start
     "budget.bill": [12],          # the bill of one finished session, from its transcript
     "budget.cap": [12],           # a Stop hook: the session passed its spending limit

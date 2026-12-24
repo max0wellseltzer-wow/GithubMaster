@@ -12,7 +12,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: spawns with a card need follow-up questions more often than spawns without, over 20 spawns.
 
 ### 172 `route.dupspawn`
-- bred: `route.dispatch` x `route.cardpatch`, mediant (dispatch sends, cardpatch rewrites; the child hashes each brief and stops the same job being sent twice)
+- bred: route.dispatch x `route.cardpatch`, mediant (dispatch sends, cardpatch rewrites; the child hashes each brief and stops the same job being sent twice)
 - asks: was this exact job already sent in this session?
 - runs: PreToolUse matcher `Task`: SHA-256 of the brief with ids and spaces removed, kept in `scratch/route/seen.txt`; a repeat exits 2 with the earlier id.
 - costs: one hook run per spawn; 0 at start.

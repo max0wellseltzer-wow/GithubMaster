@@ -1,7 +1,4 @@
-# Whole-file reads kept in check, to stack on any other stack: a read budget that answers an over-budget read with the
-# file's outline and line ranges (reads.budget, which also caps a whole-file Read and reads a log from its tail), and an
-# unchanged file read twice refused before the read (reads.hash). Kept apart from savers: their three
-# parents (reads.once, reads.outline, reads.fence) saved nothing and were retired 2026-12-24, so these wait on a receipt.
+# An unchanged file read twice refused before the read (reads.hash), to stack on any other stack. Kept apart from savers:
+# reads.once, reads.outline, reads.fence and reads.budget saved nothing and were retired 2026-12-24, so this waits on a receipt.
 # From the 2026-12-18 idle triage (workshop/research/2026-12-18_idle-triage.md). No saving measured.
-kits/find/reads/reads.budget
 kits/find/reads/reads.hash

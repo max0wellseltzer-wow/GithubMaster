@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 161 route.briefsize
-- bred: `route.dispatch` x `subagent-brief-memory`, heterosis (it checks size and needed files in one gate; dispatch only routes, brief-memory only audits after the fact)
+- bred: route.dispatch x `subagent-brief-memory`, heterosis (it checks size and needed files in one gate; dispatch only routes, brief-memory only audits after the fact)
 - asks: how many bytes is this subagent brief, and does it name the files the job needs?
 - runs: PreToolUse, matcher `Task`: counts brief bytes, flags a brief over 4,000 bytes or with no file path in it, prints one line; writes `scratch/route/briefs.tsv`.
 - costs: one hook run per spawn; 0 at start.
@@ -66,7 +66,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: over 20 subagents, the over-length reports it flags are not larger on average than the others.
 
 ### 168 `route.delegid`
-- bred: `approval-under-delegation-gap` x `route.dispatch`, symbiogenesis (dispatch sends work but leaves no id; the gap skill lists delegation ids after the fact; the child stamps each spawn with an id at the moment)
+- bred: `approval-under-delegation-gap` x route.dispatch, symbiogenesis (dispatch sends work but leaves no id; the gap skill lists delegation ids after the fact; the child stamps each spawn with an id at the moment)
 - asks: which delegation was this decision made under?
 - runs: PreToolUse matcher `Task`: writes a row (id, time, first 80 bytes of brief, model) to `scratch/route/delegations.tsv` and adds `[d:<id>]` to the brief.
 - costs: one hook run per spawn; 12 bytes added to each brief.

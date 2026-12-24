@@ -3,7 +3,7 @@
     python -S -B .claude/hooks/guide_whyline.py <file> <first>[-<last>] [repo]
     python guide_whyline.py --selftest
 
-guide.why answers for a whole file; this answers for lines. Reads `git blame --porcelain -L`. One row per commit,
+`git log --follow` answers for a whole file; this answers for lines. Reads `git blame --porcelain -L`. One row per commit,
 newest first: the lines it wrote, short sha, date, author, subject. Lines not committed yet are named as such.
 """
 
