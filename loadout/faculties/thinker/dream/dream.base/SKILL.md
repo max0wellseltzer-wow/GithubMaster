@@ -48,6 +48,8 @@ They tied or lost against plain asking, but they work and some people love them.
 - **Mirror**: one helper predicts the ideas another copy will give; the overlap shows where Claude's mind always goes. Useful as a map; do not pick ideas by distance from it.
 - **Drift**: an idea passes through three helpers, each seeing a damaged copy with about half its words lost, and two survivors are bred. It tends to drift back to the commonest ideas.
 
+- **Glue** (`python3 <this folder>/glue.py`): flaws between modules. `glue.py edges ROOT PKG` lists the calls between modules; one helper per module, seeing only that module, tags every shared thing from a fixed list as "ensure" or "count_on" (`glue.py card`); `glue.py gaps TAGS...` lists what one module counts on and no other ensures. A checker runs each gap. On one package: 8 new flaws, all real, 5 that three plain hunters missed (one serious), but the plain hunters found 45 at less than half the helpers. Use it when plain hunts have run dry and the program has many parts.
+
 ## Without a shell or helpers
 Do the steps yourself, one at a time, and keep each step's output in the conversation before starting the next: deal seeds by picking lines from the user's ideas at random positions they choose, do the Impossible Object card in full, and for the Waking ask the user, or a fresh chat, to pick from the unmarked list.
 
