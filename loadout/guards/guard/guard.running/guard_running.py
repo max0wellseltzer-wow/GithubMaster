@@ -33,9 +33,11 @@ SCHEDULERS = {"cron", "crond", "atd"}
 
 
 def ps_table() -> dict[int, tuple[int, str, str]]:
-    """The same table from ps, for systems with no /proc (macOS); {} where ps is missing too."""
+    """The same table from ps, for systems with no /proc (macOS); {} where ps is missing too. -ww: BSD ps cuts the
+    command at the terminal width (about 80 columns when not a terminal), which cut a long interpreter path before its
+    name on the macOS runner and let a pkill of live work through (CI, 2026-12-19)."""
     try:
-        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
+        out = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
                              encoding="utf-8", errors="replace", timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return {}

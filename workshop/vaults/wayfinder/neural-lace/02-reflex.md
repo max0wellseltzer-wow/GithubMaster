@@ -10,9 +10,9 @@ Answered by a real run: `claude -p "<a reflex phrase>" --output-format json` in 
 installed must show the command's output and report no model request (no `usage`, or zero tokens), against the same
 prompt without the hook. Made 2026-12-04 by makeGHM.py.
 
-## Spec (the piece to build: `loadout/kits/find/route/route.reflex`, script `reflex.py`, a hook on hookkit)
+## Spec (the piece to build: `loadout/kits/reflex/route/route.reflex`, script `reflex.py`, a hook on hookkit)
 
-Make it with `python -B workshop/build/makeGHM.py piece kits/find/route/route.reflex "<one sentence>" --hook UserPromptSubmit`
+Make it with `python -B workshop/build/makeGHM.py piece kits/reflex/route/route.reflex "<one sentence>" --hook UserPromptSubmit`
 and copy moves from `loadout/kits/remember/decide/decide.log/` (a UserPromptSubmit hook on `hookkit.py`).
 
 What it is: a reflex arc. A prompt that code can answer in full never reaches the model. The hooks reference says a
@@ -46,7 +46,7 @@ costs no model request: no start context, no turn.
 ## Resolution
 
 Yes. A prompt that equals a listed phrase is answered by code and no model request is made. `route.reflex` is built
-(`loadout/kits/find/route/route.reflex/reflex.py`, a UserPromptSubmit hook on `hookkit.py`).
+(`loadout/kits/reflex/route/route.reflex/reflex.py`, a UserPromptSubmit hook on `hookkit.py`).
 
 - The real run the Question asks for (2026-12-04, cloud container, Claude Code 2.1.336, twin throwaway repos,
   `claude -p "<phrase>" --output-format json`): with the hook, "status", "which branch" and "Recent commits?" each
@@ -66,7 +66,7 @@ Yes. A prompt that equals a listed phrase is answered by code and no model reque
   read only as a regular file of at most 64 KB. Nothing is written through a link.
 - A limit that stays: the allow list checks the shape of a row. A `python -B <script> list` row runs that script as
   written; listing a script is the owner's trust in it. The selftest pins this.
-- Proof: `python -I -B loadout/kits/find/route/route.reflex/reflex.py --selftest` prints route.reflex OK. Planted
+- Proof: `python -I -B loadout/kits/reflex/route/route.reflex/reflex.py --selftest` prints route.reflex OK. Planted
   bugs (120 drawn by `mutantsGHM.py`, seed 8, 34 of them in the piece's own code): all 34 made the selftest fail.
 - Attack rounds by fresh agents on frozen copies: round 7 found one blocking defect here (a flood down one pipe hid a
   child holding the other), round 8 held under both lenses with no blocking finding. What round 8 did find is

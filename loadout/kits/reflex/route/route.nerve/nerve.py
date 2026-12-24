@@ -121,7 +121,8 @@ def table_text(top: Path) -> str | None:
         return None                # an ls or python row is judged against files that can change without this file changing
     if any(c in str(x) for x in (top, *markers) for c in "\t\n\r") or str(Path(str(top))) != str(top) or unfit(top):
         return None
-    phrases = sorted({x for row in good for x in row["say"] if x and x.isascii()})     # an ASCII prompt never equals another
+    phrases = sorted({x for row in good for x in row["say"] if x and x.isascii()} | set(reflex.SHORTCUTS))   # an ASCII prompt never
+                                                                         # equals another; the built-in list is answered too
     return seal("\n".join(["lace-nerve 4", f"top\t{top}"] + [f"marker\t{m}" for m in dict.fromkeys(markers)]
                           + ["table\tabsent" if before is None else f"table\thex\t{before.hex()}"] + [f"phrase\t{x}" for x in phrases]) + "\n")
 
@@ -601,7 +602,7 @@ def _differential(base: Path, count: int, note: list) -> list:
     paths, born = _transcripts(base / "t"), time.monotonic()
     minutes = re.compile(r"idle about \d+ minutes")     # the one part of the hook's output read off the clock at run time
     table = reflex.DEFAULT + [{"say": ["ping", "/where"], "run": ["git", "branch", "--show-current"]}]   # a phrase may start with /
-    events = _events(count, paths, ["status", "what changed", "recent commits", "which branch", "ping", "/where"])
+    events = _events(count, paths, ["status", "what changed", "recent commits", "which branch", "ping", "/where", "shortcuts"])
     other = _repo(base / "o")                            # a second checkout with its own table: the event's cwd picks the table
     (other / ".claude").mkdir()
     (other / reflex.TABLE).write_text(json.dumps([{"say": ["elsewhere"], "run": ["git", "log", "--oneline", "-n", "1"]}]), encoding="utf-8")
@@ -1831,7 +1832,7 @@ def _python_only(base: Path) -> list:
 def selftest(count: int = 330, only_differential: bool = False) -> int:
     import tempfile
     if not (HERE / "install.py").is_file() or not (HERE / "nerve.rs").is_file():
-        print("route.nerve: the selftest runs from the piece's folder in GithubMaster (loadout/kits/find/route/route.nerve/): "
+        print("route.nerve: the selftest runs from the piece's folder in GithubMaster (loadout/kits/reflex/route/route.nerve/): "
               "it needs install.py and nerve.rs, which an installed .claude/hooks/ does not have")
         return 2
     base, bad, note = Path(tempfile.mkdtemp(prefix="nerve-")).resolve(), [], []
