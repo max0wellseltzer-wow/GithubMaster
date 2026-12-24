@@ -381,6 +381,17 @@ def selftest() -> int:
               and no_runner(full, jobs, set()) is None
               and no_runner([{**mac, "app": {"slug": "other"}}], jobs, set()) is None)
     ok = ok and stalls
+    # #494, 2026-12-23: GitHub refused the re-run while the run's Windows job still ran; that ended the loop
+    pages = {"check-runs": {"check_runs": full + [mac]}}
+    fake = lambda path: pages["check-runs"] if "check-runs" in path else jobs(int(path.rsplit("/", 1)[1]))  # noqa: E731
+    tried_: set = set()
+    REFUSED_RERUNS.clear()
+    waits = rerun_stalled("o/r", "s1", tried_, fake, lambda path: False) and not tried_   # refused: wait, ask again
+    waits = waits and rerun_stalled("o/r", "s1", tried_, fake, lambda path: True) and tried_ == {"checks (macos)"}
+    REFUSED_RERUNS["s2"] = REFUSED_RERUN_MAX
+    waits = waits and not rerun_stalled("o/r", "s2", set(), fake, lambda path: False)       # refused too long: stop
+    stalls = stalls and waits
+    ok = ok and waits
     ok = ok and tallies
     ok = ok and grace and gone_ok
     # #448/#464, 2026-12-18: "#448 INSIDE #464" read as "448 needs no slot", but 464's base was 448's branch
