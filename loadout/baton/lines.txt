@@ -13,12 +13,13 @@ line improve: GHM is checked, its worst finding is fixed and proved here and on 
   ci = run ci -> clear review, found fix, unsure machines
   review = ask 7d "The pull request is proved and green. Merge it, or say redo?" -> yes done, redo fix, no dropped
 
-line heal: The doctor looks at a workspace, a repair is planned, you say yes, and the doctor is asked again until it is quiet.
+line heal: The doctor looks at a workspace, a repair is planned, you say yes, and it is mended by tool or by hand until the doctor is quiet.
   visits 6
   look = run doctor -> clear done, found plan
   plan = run fix-plan -> clear done, found ok
   ok = ask 7d "Repair what the doctor found?" -> yes fix, no dropped
-  fix = run fix -> clear look, found look
+  fix = run fix -> clear look, found hand
+  hand = mind clinic-fix mended|needs-owner -> mended look, needs-owner ok
 
 line promise: Every promise in CONTRACT.md is held against the saved output that should show it, until none is loose.
   visits 6

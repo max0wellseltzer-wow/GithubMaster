@@ -287,6 +287,18 @@ def stand(ws: str) -> dict:
     return {"commit": git(ws, "rev-parse", "HEAD"), **loose}
 
 
+def files(ws: str) -> set:
+    """What this checkout holds beside its commit, new files too (what git ignores is left out)."""
+    raw = subprocess.run(["git", "-C", ws, "status", "--porcelain", "-z", "--no-renames", "-uall"], capture_output=True, text=True, encoding="utf-8",
+                         errors="replace").stdout
+    return {row[3:] for row in raw.split("\0") if len(row) > 3}
+
+
+def unkept(baton: dict, ws: str) -> list:
+    """The files a step of this baton wrote that are in no commit yet: until they are, no commit can be said to be mended."""
+    return sorted(set(baton.get("wrote") or []) & files(ws))
+
+
 def step(baton: dict, by: str, verdict: str, say: str, ws: str, **more) -> None:
     """One more row of the trail: which step, who answered (code, mind, owner, clock), what, and on which commit."""
     baton["trail"].append({"state": baton["at"], "by": by, "verdict": verdict, "say": say[:300], **stand(ws), **more})
@@ -310,9 +322,14 @@ def move(baton: dict, line: dict, word: str) -> None:
 
 def walk(baton: dict, every: dict, known: dict, ws: str, repo: str, yes: bool = False, limit: float = 1800) -> str:
     """Code goes from step to step until something that is not code must answer. Returns why it stopped:
-    done, dropped, mind, ask, wait, broke or visits."""
+    done, dropped, mind, ask, wait, broke, visits or keep (a tool wrote files, and they must be committed before anything is
+    said of them: a repair that put a new file back was handed over as ALIVE at the commit that lacks it, 2026-12-24)."""
     line = every[baton["line"]]
-    while baton["at"] not in ENDS:
+    while True:
+        if unkept(baton, ws):
+            return "keep"
+        if baton["at"] in ENDS:
+            return baton["at"]
         state = line["states"][baton["at"]]
         if state["verb"] != "run":
             return state["verb"]
@@ -321,21 +338,24 @@ def walk(baton: dict, every: dict, known: dict, ws: str, repo: str, yes: bool = 
         name, *args = state["args"]
         args = [one for arg in args for one in (baton["args"] if arg == "{*}" else [arg])]
         paid = yes or bool(baton["trail"]) and baton["trail"][-1]["by"] == "owner"
-        before = stand(ws)                    # a tool may write while it runs: what counts is what it was run on
+        before, had = stand(ws), files(ws)    # a tool may write while it runs: what counts is what it was run on
         got = run(name, args, ws, repo, paid, known, limit)
         print(f"  code  {baton['at']:10} {got['verdict']:7} {got['say'][:110]}  ({got['seconds']} s)", flush=True)
         step(baton, "code", got["verdict"], got["say"], ws, station=name, args=args, exit=got["exit"], receipt=got["receipt"])
         baton["trail"][-1] = {**{k: v for k, v in baton["trail"][-1].items() if k != "loose"}, **before}
+        if "writes" in known[name]["flags"]:
+            baton["wrote"] = sorted(files(ws) - had)
         if got["verdict"] == "broke":
             return "broke"
         move(baton, line, got["verdict"])
-    return baton["at"]
 
 
 def handover(baton: dict, line: dict, why: str, ws: str, here: bool = False) -> dict:
     """What the fab0 step is completed with. Refused while the work is only on this machine, because whoever takes the
     baton next may stand on another one."""
     commit, branch = git(ws, "rev-parse", "HEAD"), git(ws, "rev-parse", "--abbrev-ref", "HEAD")
+    if unkept(baton, ws):
+        raise SystemExit(f"REFUSED: {', '.join(unkept(baton, ws)[:5])}: written by a step and in no commit. Commit and push first")
     if not here and why not in ENDS and git(ws, "status", "--porcelain", "--untracked-files=no"):
         raise SystemExit("REFUSED: uncommitted changes. Commit and push them first, or --here when only this machine goes on")
     if not here and why not in ENDS and not pushed(ws, commit, branch):
@@ -357,6 +377,11 @@ def told(baton: dict, every: dict, why: str, ws: str, here: bool, have: dict) ->
         skill, answers = state["args"][:2]
         print(f"YOURS {baton['at']}: do it with the skill {skill} ({have[skill].relative_to(ROOT).as_posix()})\n"
               f'next: batonGHM.py say {answers} "what you saw" [--proof "command"]')
+        return 0
+    if why == "keep":
+        new = unkept(baton, ws)
+        print(f"KEEP {len(new)} files that a step wrote and no commit holds: {', '.join(new[:5])}{' ...' * (len(new) > 5)}\n"
+              "next: commit them on the job's branch and push, then batonGHM.py go")
         return 0
     if why == "broke":
         print(f"BROKE {baton['at']}: {baton['trail'][-1]['say']}\nnext: mend it, then batonGHM.py go; or batonGHM.py hand --owner")
@@ -519,8 +544,12 @@ def selftest() -> int:
 
 line quiet: nothing to wait for
   look = run count -> clear done, found dropped
+
+line put: a tool puts a file back
+  put = run put -> clear look
+  look = run count -> clear done, found dropped
 """, encoding="utf-8")
-        (top / "stations.txt").write_text("count: here count.py\n  exit 1 found\n  say /bugs/\n\nspend: here count.py\n  pays\n", encoding="utf-8")
+        (top / "stations.txt").write_text("count: here count.py\n  exit 1 found\n  say /bugs/\n\nspend: here count.py\n  pays\n\nput: here put.py\n  writes\n", encoding="utf-8")
         every, tools = lines(top / "lines.txt"), stations(top / "stations.txt")
         ok("the test lines pass", not [f for line in every.values() for f in faults(line, tools, have)])
         (top / "bad.txt").write_text("""line bad: every kind of fault
@@ -584,6 +613,17 @@ line quiet: nothing to wait for
             ok("a clear nobody can repeat is told", recheck(envelope("yes", lie), far, "", 60, tools) == 1 and "FALSE   look" in out.getvalue())
             ok("a line with nothing to wait for needs no runner", walk(quiet, every, tools, ws, "") == "done" and told(quiet, every, "done", ws, False, have) == 0
                and "never needed" in out.getvalue())
+            (there / "put.py").write_text("from pathlib import Path\nPath(__file__).with_name('back.txt').write_text('x')\nprint('put')\n", encoding="utf-8")
+            (there / "scratch.txt").write_text("nobody's", encoding="utf-8")
+            git(ws, "add", "put.py")
+            git(ws, "commit", "-q", "--no-verify", "-m", "put")
+            puts = {"line": "put", "args": [], "at": "put", "trail": [], "fab0": True}
+            ok("a file a tool wrote must be kept first", walk(puts, every, tools, ws, "") == "keep" and puts["at"] == "look" and unkept(puts, ws) == ["back.txt"])
+            ok("no hand-over names a commit without it", "back.txt" in refused(handover, puts, every["put"], "done", ws))
+            git(ws, "add", "back.txt")
+            git(ws, "commit", "-q", "--no-verify", "-m", "back")
+            ok("then the look is at the commit that holds it", walk(puts, every, tools, ws, "") == "done"
+               and puts["trail"][-1]["commit"] == handover(puts, every["put"], "done", ws)["commit"] != puts["trail"][0]["commit"])
             save(1, False)
             loop = {"line": "mend", "args": [], "at": "look", "trail": [], "fab0": False}
             for _ in range(3):
@@ -662,6 +702,7 @@ def main(args: list | None = None) -> int:
         baton = json.loads(held(ws).read_text(encoding="utf-8"))
         why, state = baton.pop("why"), every[baton["line"]]["states"].get(baton["at"], {"verb": "", "args": []})
         if got.do == "hand":
+            why = "keep" if unkept(baton, ws) else why
             return told(baton, every, why, ws, got.here, skills()) if why not in ("mind", "broke") else given_up(baton, every, why, ws, got)
         if got.do == "say":
             if state["verb"] != "mind":
