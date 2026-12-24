@@ -354,6 +354,7 @@ GHM_HOOK(coupling_git) {
     if (mine.kind != Json::Arr) return Json();
     for (auto& f : mine.arr) if (fd_is(f, path.c_str())) return Json();
     mine.arr.push_back(path);
+    const std::vector<Json> edited(mine.arr.begin(), mine.arr.end());                 // a copy: `seen` is cut below
     while (seen.obj.size() > 20) seen.obj.erase(seen.obj.begin());
     kit::save(top, "coupling-seen.json", seen);
     Json commits = coupling_table(top, head);
@@ -376,6 +377,9 @@ GHM_HOOK(coupling_git) {
         if (kv.first != path && kv.second >= 3 && double(kv.second) >= 0.5 * double(total)) best.emplace_back(kv.second, kv.first);
     std::sort(best.begin(), best.end(), [](auto& a, auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
     if (best.size() > 3) best.resize(3);
+    best.erase(std::remove_if(best.begin(), best.end(), [&](auto& b) {           // edited already in this session: not forgotten
+        return std::any_of(edited.begin(), edited.end(), [&](const Json& f) { return fd_is(f, b.second.c_str()); });
+    }), best.end());
     if (best.empty()) return Json();
     std::vector<std::string> lines;
     for (auto& [n, f] : best)

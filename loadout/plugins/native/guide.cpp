@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <set>
 #include <stdexcept>
 #include <sys/stat.h>
 
@@ -1141,21 +1142,29 @@ GHM_HOOK(watch_todos) {
     struct Found { std::string sha, rel, text; };
     std::vector<Found> found;
     std::string sha, rel;
-    for (const std::string& row : splitlines(git_text(kit::root(ev), "log -p --no-color --format=%x01%h -10"))) {
+    fs::path top = kit::root(ev);
+    std::map<std::string, std::set<std::string>> now;          // each file's lines as they are, each told once
+    for (const std::string& row : splitlines(git_text(top, "log -p --no-color --format=%x01%h -10"))) {
         if (row.rfind("\x01", 0) == 0) {
             sha = row.substr(1);
         } else if (row.rfind("+++ ", 0) == 0) {
             if (row.rfind("+++ b/", 0) == 0) rel = row.substr(6);
-        } else if (row.rfind("+", 0) == 0) {
+            while (!rel.empty() && rel.back() == '\t') rel.pop_back();       // git ends a name with a space in a tab
+        } else if (row.rfind("+", 0) == 0 && rel.rfind(".claude/", 0) != 0) {
             Cps t = decode(row);                               // MARK = \b(TODO|FIXME|XXX|HACK)\b
             bool mark = false;
             for (const char* m : {"TODO", "FIXME", "XXX", "HACK"}) mark = mark || search(t, m, false, true);
-            if (mark) found.push_back({sha, rel, strip(row.substr(1))});
+            if (!mark) continue;
+            auto [at, fresh] = now.try_emplace(rel);
+            if (fresh)
+                for (const std::string& line : splitlines(text_of(kit::read_file(top / fs::path(rel))))) at->second.insert(strip(line));
+            std::string text = strip(row.substr(1));
+            if (at->second.erase(text)) found.push_back({sha, rel, text});
         }
     }
     if (found.empty()) return Json();
     std::vector<std::string> lines = {"[watch.todos] " + std::to_string(found.size()) +
-                                      " marker line(s) added in the last 10 commits:"};
+                                      " marker line(s) added in the last 10 commits and still there:"};
     for (size_t k = 0; k < found.size() && k < 8; ++k)
         lines.push_back("  " + found[k].rel + " (" + found[k].sha + "): " + cut(found[k].text, 100));
     if (found.size() > 8) lines.push_back("  ... and " + std::to_string(found.size() - 8) + " more");
