@@ -6,9 +6,11 @@
 Deep Work's shutdown ritual, kept on by a hook instead of by anyone's memory. At SessionEnd (which /clear also
 fires) and before a compaction it writes a stub of facts: the goal, the commits made, the files left
 uncommitted, and the session's own last words on what is open. The next session that starts fresh or after
-/clear is shown it once. The stubs live in the checkout's git folder, so they are never committed, never a
-stray, and each worktree keeps its own. What it writes and when: shutdown_stub.py's docstring. Carries the goal
-when kits/limit/goal/goal.line is installed and does without when it is not. Stacks on anything. Safe to run again.
+/clear is shown it once; what a last reply listed as still open is said again at each fresh start until
+`shutdown_stub.py done ID` closes it (6 showings or 14 days at most). The stubs live in the checkout's git folder, so
+they are never committed, never a stray, and each worktree keeps its own. What it writes and when: shutdown_stub.py's
+docstring. Carries the goal when kits/limit/goal/goal.line is installed and does without when it is not. Stacks on
+anything. Safe to run again.
 """
 
 import shutil
