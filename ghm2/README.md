@@ -4,7 +4,7 @@ ghm2 prints exactly what `ghm` promises in CONTRACT.md, from new code with a new
 (`loadout/ghmGHM.py`) is a thin door into ~30 separate tools; ghm2 is one engine plus a registry of verbs.
 
     python ghm2/ghm.py <command> ...       any command in CONTRACT.md
-    python -B ghm2/bench/surface2.py       proof: the 50 surface snapshots, run against ghm2 (SURFACE2 HOLDS)
+    python -B ghm2/bench/surface2.py       proof: the 51 surface snapshots, run against ghm2 (SURFACE2 HOLDS)
 
 | Folder | Holds |
 |---|---|

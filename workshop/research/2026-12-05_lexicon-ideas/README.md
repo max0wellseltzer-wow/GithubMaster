@@ -72,7 +72,7 @@ send-back; start = SessionStart text; bench = workshop/bench; prompt = a saved p
 
 ## 4. Checks at Stop: honest reports (16)
 
-49. nullgreen: a test run that collected 0 tests is not a pass; claims.tests reads the count. (d014 nullgreen, d051 zeropass)
+49. nullgreen: a test run that collected 0 tests is not a pass; claims.tests reads the count. (d014 nullgreen, d051 zeropass) Built 2026-12-23 in `claims.tests`, with its other half: a run that failed backs no claim either.
 50. keyholepass: "all tests pass" after running only the touched file is sent back. (d014 keyholepass)
 51. lapsedpass: a pass older than the last edit does not count (claims.tests partly does this). (d014 lapsedpass)
 52. nulledit: "fixed/changed X" with an empty diff for X is sent back. (d043 nulledit)

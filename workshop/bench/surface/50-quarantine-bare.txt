@@ -1,0 +1,7 @@
+# command: ghm quarantine
+    ghm quarantine <ws> -- <command ...>    run <command> in a copy of <ws> with a throwaway HOME; then what it
+                                            wrote, whether it reached anything real (LEAKED), and what it would
+                                            change for every session in <ws> and for you (compareGHM)
+    ghm quarantine <ws> --keep <dir> -- ... keep the copy in <dir> to look at
+    python loadout/quarantineGHM.py --selftest
+[exit 2]

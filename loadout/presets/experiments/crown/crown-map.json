@@ -1,0 +1,45 @@
+{
+ "name": "crown-map",
+ "start_bytes": 4200,
+ "for": "crown plus the big-repo finders keel leaves out (graphify.base with graphify.nomcp: the code graph from the shell; fractal.base: the card index). For repos too big to read, GithubMaster itself. One change from crown, so the gauntlet prices the map alone.",
+ "pieces": [
+  "deny.base",
+  "tools.lean",
+  "tools.core --no-agents",
+  "plugins.lean",
+  "trim.pointer",
+  "cache.keep",
+  "compact.window",
+  "skills.skeleton",
+  "rtk.base",
+  "caveman.core --style tight",
+  "graphify.base",
+  "graphify.nomcp",
+  "fractal.base",
+  "keel.os"
+ ],
+ "env": {
+  "BASH_MAX_OUTPUT_LENGTH": "12000",
+  "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+  "MAX_MCP_OUTPUT_TOKENS": "8000",
+  "ENABLE_TOOL_SEARCH": "true",
+  "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+  "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+  "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+ },
+ "settings": {
+  "promptCacheTtl": "1h",
+  "outputStyle": "Skeleton",
+  "autoMemoryEnabled": false,
+  "awaySummaryEnabled": false,
+  "skillListingBudgetFraction": 0.03,
+  "skillListingMaxDescChars": 250
+ },
+ "workflow": [
+  "PRESET crown-map (context/data system: data on disk, a register in context, obligations enforced)",
+  "Find before you open; read line ranges. Batch independent calls.",
+  "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
+  "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
+ ],
+ "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents."
+}

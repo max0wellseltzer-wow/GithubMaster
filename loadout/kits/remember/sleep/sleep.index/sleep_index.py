@@ -1,4 +1,4 @@
-"""sleep.index: a night job that rebuilds the trigram index (and the definition map, when installed) only when the files changed.
+"""sleep.index: a night job that rebuilds the trigram index only when the files changed.
 
     python -S -B .claude/hooks/sleep_index.py [repo]       the job sleep.runner runs; prints one line
     python sleep_index.py --selftest
@@ -6,8 +6,8 @@
 Change test (the card's "only for what card 024 says changed", built as size and mtime of every file git tracks, kept in
 <git folder>/ghm-night/index.json): nothing changed and the index exists -> "fresh", nothing is rebuilt. Any change ->
 trigram_index.build runs over the whole tree (the floor, "equal to a full rebuild, byte for byte", holds because it IS a
-full rebuild); the definition map is rewritten to graphify-out/defs_map.txt when defs_map.py sits beside and a code file
-changed. Core only: skip when fresh; no per-file patching of the index.
+full rebuild). Core only: skip when fresh; no per-file patching of the index. The definition map is not kept: defs_map.py
+builds and prints its own when asked, and nothing opened the copy this job wrote (metabolismGHM, 2026-12-23).
 """
 
 from __future__ import annotations
@@ -21,9 +21,6 @@ HERE = Path(__file__).resolve().parent
 KITS = [p for p in HERE.parents if p.name == "kits"][:1]
 sys.path[:0] = [str(HERE)] + [str(k) for k in KITS] + [str(k / "find" / "index" / "index.trigram") for k in KITS]
 import hookkit as kit  # noqa: E402
-
-CODE = {".py", ".js", ".ts", ".go", ".rs", ".java", ".c", ".h", ".cpp", ".sh"}
-MAP = Path("graphify-out") / "defs_map.txt"
 
 
 def stamps(top: Path) -> dict:
@@ -45,16 +42,8 @@ def night(top: Path, trigram) -> str:
     if not changed and (top / trigram.OUT).is_file():
         return "fresh"
     files, _ = trigram.build(top)
-    note = ""
-    try:
-        import defs_map
-        if any(Path(p).suffix in CODE for p in changed):
-            (top / MAP).write_text(defs_map.build(top, 2000), encoding="utf-8")
-            note = " + defs map"
-    except ImportError:
-        pass
     kit.save(top, "ghm-night/index.json", now)
-    return f"rebuilt {files} files after {len(changed)} changes{note}"
+    return f"rebuilt {files} files after {len(changed)} changes"
 
 
 def dump(top: Path) -> list:

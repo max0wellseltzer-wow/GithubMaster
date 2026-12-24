@@ -5,14 +5,21 @@
     python -B workshop/bench/lawGHM.py ask startcost --bytes 8000 --turns 30 --model sonnet
     python -B workshop/bench/lawGHM.py price --people 5 --sessions-a-day 4 --mix haiku=0.5,sonnet=0.5 --turns 20
     python -B workshop/bench/lawGHM.py bet ARM SHEET --model M [--runs N] [--dry]   the live cost law bets in forecasts.txt
+    python -B workshop/bench/lawGHM.py replicate LAW                     the smallest run plan that settles LAW elsewhere
+    python -B workshop/bench/lawGHM.py replicate LAW --rows F --where W [--dry]   score those runs, one row in replications.txt;
+                                                                         `ask` then says how the law did elsewhere
     python -B workshop/bench/lawGHM.py --selftest
 
 A law record (one JSON line in laws.txt): name, form (loglog: ln y = ln a + b ln x | linlog: y = a + b ln x),
 x, y, stratum (a filter), a, b (fitted on the TRAIN half), b_test (same fit on the TEST half, for agreement),
 a_test, resid_sd (held-out residual sd, in ln y for loglog, in y for linlog), x_range (validity), n_train, n_test,
 skill = 1 - MSE_test / MSE_test_of_train_mean (<= 0 means no better than guessing the average: retired),
+skill_unseen / miss_unseen / exams (the same skill, and how far off 68% of the runs were at most, on an exam the fit
+never saw: each exam is left out in turn, the law is fitted on the others and scored on it; None under MIN_EXAMS exams, which means not judged yet),
 kill (the result that kills it), usage_sha (rows it was fitted on), fitted (date), retired (sticky: never deleted),
 within ({arm|sheet|model: {strata, agree, slopes}}: does the slope hold inside strata with n >= 30).
+A law is retired when either skill is <= 0. The random halves share every exam, so on their own they let a law pass by
+knowing the exam: until 2026-12-23 pright~turns[haiku], pright~turns[sonnet] and startload[sonnet] were live that way.
 Split: a row is TRAIN when md5 of its canonical JSON has an even first hex digit, else TEST. Reuses armsGHM.load/cost
 and forecastGHM.forecast_bet/read; no tokens, no network. Standard library only.
 """
@@ -20,6 +27,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import statistics
 import sys
 import tempfile
@@ -33,6 +41,7 @@ import forecastGHM
 HERE = Path(__file__).resolve().parent
 LAWS = HERE / "laws.txt"
 MIN_STRATUM = 30
+MIN_EXAMS = 3           # fewer exams than this cannot say whether a law reaches a new one
 AGREE = 0.25            # a stratum slope within this of the pooled slope "holds"
 DAYS = 21               # working days a month for price
 # Source: Anthropic list prices per million tokens (in, out, cache_read, cache_write); only the fallback when the rows
@@ -43,6 +52,12 @@ PRICES = {"haiku": (1.0, 5.0, 0.10, 1.25), "sonnet": (3.0, 15.0, 0.30, 3.75), "o
 def split(row):
     """True = train half. Deterministic: md5 of the canonical row JSON."""
     return hashlib.md5(json.dumps(row, sort_keys=True).encode()).hexdigest()[0] in "02468ace"
+
+
+def exam_of(row):
+    """The exam a row ran on: its .toml name whatever the sheet's sha, since two versions of a sheet share their questions."""
+    sheet = str(row.get("sheet") or "?")
+    return next((w for w in sheet.split() if w.endswith(".toml")), sheet)
 
 
 def ols(xs, ys):
@@ -56,7 +71,9 @@ def ols(xs, ys):
 
 
 def usage_sha(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()[:12]
+    """The log's rows hashed: usage.txt is the folder usage.d/ since the row split, so read it through rowsGHM."""
+    import rowsGHM
+    return hashlib.sha256(rowsGHM.text(Path(path), errors="replace").encode("utf-8")).hexdigest()[:12]
 
 
 def _num(r, k):
@@ -95,7 +112,7 @@ def seeds(rows):
                         kill=f"held-out skill <= 0 or the halves' slopes differ by more than 0.1 on {m}"))
     out.append(dict(name="pright~turns", form="linlog", x="turns", y="right", lo=1,
                     kill="held-out Brier skill <= 0: turns do not tell right from wrong (expected retired)"))
-    for m in ("haiku", "sonnet"):   # pooled, the models cancel: haiku's right-rate peaks at 3-7 turns then falls, sonnet's is flat
+    for m in ("haiku", "sonnet"):   # pooled over exams haiku's right-rate falls past 3-7 turns; on one exam it does not
         out.append(dict(name=f"pright~turns[{m}]", form="linlog", x="turns", y="right", model=m, lo=3,
                         kill=f"held-out Brier skill <= 0 on {m} runs of 3+ turns: past the peak, turns say nothing of right"))
     out.append(dict(name="compaction_rate~turns", form="linlog", x="turns", y="compacted", lo=1,
@@ -126,6 +143,46 @@ def _xy(form, x, y):
     return math.log(x), (math.log(y) if form == "loglog" else y)
 
 
+def unseen(rows, s):
+    """(skill, the miss 68% of the runs stay within, exams) with each exam left out in turn: fitted on the other exams, scored on that one, against
+    the other exams' mean. skill and miss are None when fewer than MIN_EXAMS exams could be left out."""
+    exams = {}
+    for r, x, y in points(rows, s):
+        exams.setdefault(exam_of(r), []).append(_xy(s["form"], x, y))
+    err, base, misses, judged = 0.0, 0.0, [], 0
+    for name, mine in exams.items():
+        rest = [p for other, pts in exams.items() if other != name for p in pts]
+        fit = ols(*zip(*rest)) if len(rest) >= MIN_STRATUM else None
+        if not fit:
+            continue
+        mean = sum(y for _, y in rest) / len(rest)
+        off_by = [abs(y - fit[0] - fit[1] * x) for x, y in mine]
+        err += sum(d * d for d in off_by)
+        base += sum((y - mean) ** 2 for _, y in mine)
+        misses += off_by
+        judged += 1
+    if judged < MIN_EXAMS or not base:
+        return None, None, len(exams)
+    return round(1 - err / base, 4), sorted(misses)[math.ceil(0.68 * len(misses)) - 1], len(exams)
+
+
+def dead(rec):
+    """True when the law does no better than an average, on held-out rows or on an exam it never saw."""
+    return rec["skill"] <= 0 or (rec.get("skill_unseen") is not None and rec["skill_unseen"] <= 0)
+
+
+def off(law):
+    """Half the 68% range of one new run: what 68% of runs on an unseen exam stayed within, since a new run is on work
+    nobody fitted; the held-out sd when that was not judged. On 2026-12-23 the sd's range held 52% of cost~turns[sonnet]'s
+    runs on unseen exams and 82% of haiku's, under the name of 68%."""
+    return law.get("miss_unseen") or law["resid_sd"]
+
+
+def skills(law):
+    u = law.get("skill_unseen")
+    return f"skill {law['skill']:+.2f}, on an unseen exam {'not judged' if u is None else format(u, '+.2f')}"
+
+
 def fit_one(rows, s):
     pts = points(rows, s)
     tr = [(x, y) for r, x, y in pts if split(r)]
@@ -147,7 +204,8 @@ def fit_one(rows, s):
            "stratum": {k: s[k] for k in ("model",) if k in s} | {"x_min": s.get("lo", 1), **({"x_max": s["hi"]} if "hi" in s else {})},
            "a": a if f == "linlog" else math.exp(a), "b": b, "a_test": B[0] if f == "linlog" else math.exp(B[0]), "b_test": B[1],
            "resid_sd": math.sqrt(mse), "x_range": [xs[0], xs[-1]], "n_train": len(tr), "n_test": len(te),
-           "skill": round(1 - mse / base, 4) if base > 0 else 0.0, "kill": s["kill"]}
+           "skill": round(1 - mse / base, 4) if base > 0 else 0.0, "kill": s["kill"] + "; or the same on an exam it never saw"}
+    rec["skill_unseen"], rec["miss_unseen"], rec["exams"] = unseen(rows, s)
     return rec
 
 
@@ -212,7 +270,7 @@ def fit_all(rows, usage, path=LAWS, now=None):
             rec["start_tokens"] = round(statistics.median(y / x for _, x, y in points(rows, s)))
         rec["within"] = {by: within(rows, s, rec, by) for by in ("arm", "sheet", "model") if by != "model" or "model" not in s}
         prev = old.get(rec["name"], {})
-        rec["retired"] = bool(rec["skill"] <= 0 or prev.get("retired"))     # sticky: a retired law stays in the book
+        rec["retired"] = bool(dead(rec) or prev.get("retired"))     # sticky: a retired law stays in the book
         if rec["retired"]:
             rec["retired_on"] = prev.get("retired_on") or today
         new[rec["name"]] = rec
@@ -228,12 +286,13 @@ def holds(rec, by=None):
 
 
 def table(laws, by=None):
-    lines = [f"{'law':28}{'slope':>8}{'skill':>8}{'n_tr/te':>12}  status   holds-within"]
+    lines = [f"{'law':28}{'slope':>8}{'skill':>8}{'unseen':>8}{'exams':>7}{'n_tr/te':>12}  status   holds-within"]
     for r in laws:
         h = holds(r, by)
         w = r.get("within", {})
         det = " ".join(f"{k}:{w[k]['agree']}/{w[k]['strata']}" for k in w if w[k].get("agree") is not None)
-        lines.append(f"{r['name']:28}{r['b']:8.3f}{r['skill']:+8.2f}{str(r['n_train']) + '/' + str(r['n_test']):>12}  "
+        u = r.get("skill_unseen")
+        lines.append(f"{r['name']:28}{r['b']:8.3f}{r['skill']:+8.2f}{'-' if u is None else format(u, '+.2f'):>8}{r.get('exams', '-'):>7}{str(r['n_train']) + '/' + str(r['n_test']):>12}  "
                      f"{'RETIRED' if r.get('retired') else 'live':8} {'-' if h is None else 'yes' if h else 'NO'} ({det})")
         if by and by in w:
             sl = w[by]
@@ -281,7 +340,7 @@ def need(laws, name):
 
 def cost_est(law, turns):
     mid = predict(law, turns)
-    sd = law["resid_sd"]
+    sd = off(law)
     return mid, mid * math.exp(-sd), mid * math.exp(sd)
 
 
@@ -289,35 +348,58 @@ def usd(v):
     return f"${v:.3f}" if v < 1 else f"${v:.2f}"
 
 
-def ask(q, laws, rows, model="sonnet", turns=20, nbytes=0):
+def elsewhere(name, path):
+    """What other people's runs said of this law (replications.txt, the newest row a place): '' when none could tell."""
+    newest = {}
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("law") == name and row.get("verdict") != "too-few":
+            newest[str(row.get("where"))[:24]] = str(row.get("verdict"))
+    if not newest:
+        return ""
+    worst = sorted(newest.items(), key=lambda kv: (kv[1] != "refuted", kv[1] == "confirmed"))
+    return "; elsewhere: " + ", ".join(f"{verdict} by {where}" for where, verdict in worst[:3]) + (f" and {len(worst) - 3} more" if len(worst) > 3 else "")
+
+
+def ask(q, laws, rows, model="sonnet", turns=20, nbytes=0, reps=None):
+    """One answer; where a law gives it, with what runs made elsewhere said of that law (elsewhere)."""
+    said = answer(q, laws, rows, model, turns, nbytes)
+    named = re.search(r"\blaw ([^\s,]+)", said)
+    return said + (elsewhere(named.group(1), reps or REPLICATIONS) if named else "")
+
+
+def answer(q, laws, rows, model, turns, nbytes):
     ql = q.lower()
     if "startcost" in ql or "start cost" in ql or "start load" in ql:
         (pi, po, pr, pw), src = prices(rows, model)
         toks = nbytes / 4
         d = toks * turns * pr / 1e6
         sl = laws.get(f"startload[{model}]")
-        base = f"; today's {model} start ~{sl.get('start_tokens', 0):,} tok/turn" if sl and not sl.get("retired") else ""
+        base = f"; today's {model} start ~{sl.get('start_tokens', 0):,} tok/turn" if sl and sl.get("start_tokens") else ""      # a median, not the slope
         return f"{usd(d)} for {nbytes} bytes (~{toks:,.0f} tok) x {turns} turns at ${pr:.3f}/Mtok cache-read ({src}){base}"
     if "right" in ql or "win" in ql or "correct" in ql:
         law = need(laws, "pright~turns")
         p = min(1, max(0, predict(law, turns)))
         tag = " RETIRED: turns do not predict it, quoting the fitted line anyway" if law.get("retired") else ""
-        return f"P(right) {p:.2f} (+-{law['resid_sd']:.2f}), law pright~turns, skill {law['skill']:+.2f}{tag}"
+        return f"P(right) {p:.2f} (+-{off(law):.2f}), law pright~turns, {skills(law)}{tag}"
     if "compact" in ql:
         law = need(laws, "compaction_rate~turns")
         p = min(1, max(0, predict(law, turns)))
-        return f"P(compaction) {p:.2f} (+-{law['resid_sd']:.2f}) at {turns} turns, law compaction_rate~turns, skill {law['skill']:+.2f}"
+        return f"P(compaction) {p:.2f} (+-{off(law):.2f}) at {turns} turns, law compaction_rate~turns, {skills(law)}"
     if "wall" in ql or "time" in ql or "slow" in ql:
         law, unit = need(laws, "wall_s~turns"), "s"
         m, lo, hi = cost_est(law, turns)
-        return f"{m:.0f}s (68% range {lo:.0f}-{hi:.0f}s), law {law['name']}, skill {law['skill']:+.2f}"
+        return f"{m:.0f}s (68% range {lo:.0f}-{hi:.0f}s), law {law['name']}, {skills(law)}"
     name = f"cost~turns[{model}]"
     law = need(laws, name)
     m, lo, hi = cost_est(law, turns)
     t = f" RETIRED" if law.get("retired") else ""
     x0, x1 = law["x_range"]
     out = "" if x0 <= turns <= x1 else f" (outside fitted {x0:g}-{x1:g} turns)"
-    return f"{usd(m)} (68% range {usd(lo)}-{usd(hi)}), law {name}, skill {law['skill']:+.2f}{t}{out}"
+    return f"{usd(m)} (68% range {usd(lo)}-{usd(hi)}), law {name}, {skills(law)}{t}{out}"
 
 
 def payback(rows):
@@ -388,6 +470,86 @@ def bet(laws, rows, arm, sheet, model, runs, dry=False, path=forecastGHM.BETS):
     return f"bet written: lawGHM {arm} {model} p={p:.3f} cost={c:.4f} runs={runs}"
 
 
+REPLICATIONS = HERE / "replications.txt"
+TOL = 0.1               # loglog: the slope agreement the seed kills name
+Z = 1.96                # 95%
+MIN_END = 10            # runs at each end of the range, whatever the arithmetic says
+SENT = {"cost": "cost_list_usd", "cpt": "cost_list_usd", "right": "verdict", "compacted": "compactions"}
+
+
+def law_spec(law):
+    """The seed filter a law record was fitted with, read back from its stratum."""
+    st = law.get("stratum", {})
+    return {"name": law["name"], "form": law["form"], "x": law["x"], "y": law["y"], "lo": st.get("x_min", 1),
+            **({"model": st["model"]} if "model" in st else {}), **({"hi": st["x_max"]} if "x_max" in st else {})}
+
+
+def tol_of(law):
+    """How far the slope there may sit from the slope here and still count as the same law. linlog slopes are in y
+    per ln x (pright: tenths of a point), so 0.1 means nothing there: half the law's own slope, enough to tell its sign."""
+    return TOL if law["form"] == "loglog" else max(abs(law["b"]) / 2, 0.005)
+
+
+def plan(law):
+    """Ticket 06: the smallest set of runs that settles one law in another repo, model or harness. Half the runs at
+    each end of the law's x range (the most slope per run); n so the 95% slope interval is within the law's tolerance:
+    SE(b) = sd / sqrt(n (d/2)^2), d = ln(hi/lo), so n >= (2 Z sd / (tol d))^2."""
+    spec = law_spec(law)
+    lo, hi = max(law["x_range"][0], spec["lo"], 1), min(law["x_range"][1], spec.get("hi", 1e9))
+    d = math.log(hi / lo) if hi > lo else 0
+    if d <= 0:
+        return None
+    tol = tol_of(law)
+    n = max(2 * MIN_END, 2 * math.ceil((2 * Z * law["resid_sd"] / (tol * d)) ** 2 / 2))
+    keys = ([f'"model": "{spec["model"]}"'] if "model" in spec else []) + [f'"{law["x"]}": <number>',
+                                                                          f'"{SENT.get(law["y"], law["y"])}": <its value>']
+    return {"law": law["name"], "n": n, "at": [round(lo, 3), round(hi, 3)], "tol": round(tol, 4), "row": "{" + ", ".join(keys) + "}"}
+
+
+def plan_text(law):
+    if law.get("retired"):
+        return f"{law['name']} is retired ({skills(law)}): nothing to replicate"
+    p = plan(law)
+    if not p:
+        return f"{law['name']}: its x range is one point; no slope to replicate"
+    return (f"{p['law']}: {p['n']} runs, {p['n'] // 2} at {law['x']}={p['at'][0]:g} and {p['n'] // 2} at {law['x']}={p['at'][1]:g}. "
+            f"Kill: slope {law['b']:.3f} +/- {p['tol']:g} or skill <= 0 there. One JSON line a run: {p['row']}. "
+            f"Score: lawGHM.py replicate \"{p['law']}\" --rows FILE --where NAME")
+
+
+def score(law, rows, where, now=None, path=REPLICATIONS, write=True):
+    """One foreign result as one row of replications.txt. confirmed: the slope sits within tol and is measured to
+    within tol; refuted: the slope is outside tol even at the edge of its 95% interval; level-differs: the slope holds
+    but the law's own line predicts worse than the mean there (another price sheet or harness); else unsettled."""
+    spec, tol = law_spec(law), tol_of(law)
+    pts = points(measured(rows), spec)
+    xy = [_xy(law["form"], x, y) for _, x, y in pts]
+    fit = ols(*zip(*xy)) if len(xy) >= 6 else None
+    rec = {"law": law["name"], "where": where, "date": now or datetime.now().strftime("%Y-%m-%d"), "n": len(xy),
+           "b_law": round(law["b"], 4), "tol": round(tol, 4),
+           "rows_sha": hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()[:12]}
+    if not fit:
+        rec["verdict"] = "too-few"
+    else:
+        a, b = fit
+        mx = sum(x for x, _ in xy) / len(xy)
+        sxx = sum((x - mx) ** 2 for x, _ in xy)
+        sd = math.sqrt(sum((y - a - b * x) ** 2 for x, y in xy) / (len(xy) - 2))
+        se = sd / math.sqrt(sxx)
+        la = math.log(law["a"]) if law["form"] == "loglog" else law["a"]
+        my = sum(y for _, y in xy) / len(xy)
+        base = sum((y - my) ** 2 for _, y in xy)
+        skill = 1 - sum((y - la - law["b"] * x) ** 2 for x, y in xy) / base if base > 0 else 0.0
+        gap = abs(b - law["b"])
+        rec |= {"b_there": round(b, 4), "b_se": round(se, 4), "skill_there": round(skill, 4)}
+        rec["verdict"] = ("refuted" if gap - Z * se > tol else "unsettled" if gap > tol or Z * se > tol
+                          else "level-differs" if skill <= 0 else "confirmed")
+    if write:
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(rec) + "\n")
+    return rec
+
+
 def selftest():
     import random
     ok = True
@@ -435,13 +597,56 @@ def selftest():
         bf = Path(d) / "forecasts.txt"
         bet(L, loaded, "bare", "s0", "haiku", 3, path=bf)
         check("bet readable by forecastGHM", len(forecastGHM.forecast_read(bf)) == 1)
+        p = plan(h)
+        check("replication plan is finite, even, inside the range", bool(p) and p["n"] >= 2 * MIN_END and p["n"] % 2 == 0
+              and p["at"][0] >= 1 and p["at"][1] <= h["x_range"][1] and "cost_list_usd" in p["row"] and "haiku" in p["row"])
+        def exams(level, slope, k=8, n=60):          # k exams: each with its own turns and its own level of cost
+            out = []
+            for e in range(k):
+                for i in range(n):
+                    t = rnd.randint(2, 9) * (1 + e % 4)
+                    out.append({"arm": "bare", "sheet": f"e{e}.toml sha{i % 2}", "model": "haiku", "verdict": "RIGHT", "turns": t,
+                                "cost_list_usd": level(e) * 0.01 * t ** slope * math.exp(rnd.gauss(0, 0.1)), "i": i})
+            return out
+        cost_law = seeds([])[0]
+        lucky = fit_one(exams(lambda e: (1, 1, 1, 9)[e % 4] if e < 4 else (9, 9, 9, 0.2)[e % 4], 0), cost_law)
+        real = fit_one(exams(lambda e: 1 + e % 2 / 5, 1.2), cost_law)
+        two = fit_one(exams(lambda e: 1, 1.2, k=2), cost_law)
+        check("a law that only knows its exams is dead, though the random halves pass it",
+              lucky["skill"] > 0 and lucky["skill_unseen"] <= 0 and dead(lucky))
+        check("a law that holds on every exam lives", real["skill_unseen"] > 0.8 and not dead(real))
+        check("two versions of a sheet are one exam; under 3 exams nothing is judged",
+              real["exams"] == 8 and two["exams"] == 2 and two["skill_unseen"] is None and not dead(two))
+        check("a new run's range is what unseen exams missed by; unjudged, the held-out sd", off(lucky) == lucky["miss_unseen"]
+              > lucky["resid_sd"] and 0.07 < off(real) < 0.2 and off(two) == two["resid_sd"])
+        check("retired law has no plan to run", "retired" in plan_text(by["wall_s~turns"]))
+
+        def there(k, slope, level=1.0):
+            ends = [p["at"][0]] * (k // 2) + [p["at"][1]] * (k // 2)
+            return [{"model": "haiku", "turns": t, "cost_list_usd": level * 0.002 * t ** slope * math.exp(rnd.gauss(0, 0.1))}
+                    for t in ends]
+        rp = Path(d) / "replications.txt"
+        verdicts = [score(h, there(p["n"], 1.2), "same", "2026-01-04", rp)["verdict"],
+                    score(h, there(p["n"], 0.6), "flatter", "2026-01-04", rp)["verdict"],
+                    score(h, there(4, 1.2), "small", "2026-01-04", rp)["verdict"],
+                    score(h, there(p["n"], 1.2, level=50), "pricier", "2026-01-04", rp)["verdict"]]
+        check("replication: same law confirmed, flatter refuted, 4 rows too-few, other prices level-differs",
+              verdicts == ["confirmed", "refuted", "too-few", "level-differs"])
+        told = ask("cost", L, loaded, "haiku", 20, reps=rp)
+        check("ask says how the law did elsewhere, the refutation first, and nothing of too few runs",
+              told.startswith(a) and "; elsewhere: refuted by flatter, " in told and "confirmed by same" in told and "small" not in told and len(told) / 3.5 < 100)
+        check("ask is unchanged for a law nobody ran elsewhere", ask("cost", L, loaded, "sonnet", 20, reps=rp) == ask("cost", L, loaded, "sonnet", 20, reps=Path(d) / "none"))
+        check("replication rows come back as JSON lines", [json.loads(x)["where"] for x in rp.read_text().splitlines()]
+              == ["same", "flatter", "small", "pricier"])
     print("OK" if ok else "FAILED")
     return 0 if ok else 1
 
 
 def main(argv):
     ap = argparse.ArgumentParser(description="the lawbook")
-    ap.add_argument("cmd", nargs="?", choices=["fit", "ask", "price", "bet"])
+    ap.add_argument("cmd", nargs="?", choices=["fit", "ask", "price", "bet", "replicate"])
+    ap.add_argument("--rows", help="replicate: a JSONL file of runs made elsewhere")
+    ap.add_argument("--where", help="replicate: the name of the repo, model or harness the rows came from")
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--by", choices=["arm", "sheet", "model"])
     ap.add_argument("--model", default="sonnet")
@@ -473,6 +678,21 @@ def main(argv):
             print("pays back first (dollars saved per RIGHT vs bare, same sheets): "
                   + "; ".join(f"{x[0]} {usd(x[1])} (n={x[4]})" for x in pb[:3]))
         print("missing for a payback date: a row of what each piece costs to install (hours) and sessions it touches")
+        return 0
+    if a.cmd == "replicate" and len(a.rest) == 1:
+        if a.rest[0] not in laws:
+            print(f"no law {a.rest[0]!r}; laws: {', '.join(laws)}")
+            return 2
+        if not a.rows:
+            print(plan_text(laws[a.rest[0]]))
+            return 0
+        there = []      # not armsGHM.load: runs made elsewhere carry no arm or sheet
+        for line in Path(a.rows).read_text(encoding="utf-8").splitlines():
+            try:
+                there.append(json.loads(line))
+            except ValueError:
+                pass
+        print(json.dumps(score(laws[a.rest[0]], there, a.where or Path(a.rows).stem, write=not a.dry)))
         return 0
     if a.cmd == "bet" and len(a.rest) == 2:
         print(bet(laws, rows, a.rest[0], a.rest[1], a.model, a.runs, a.dry))

@@ -7,3 +7,22 @@ status only: add --status. Runs resume from exams.txt.
 series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall --arm lean-long --arm x-apex
 series: --sheet workshop/vaults/wayfinder/first-whole-preset/vague-recall-exam.toml --model haiku --runs 5 --since 2026-12-14T00:00 --arm bare --arm frugal --arm solo-recall --arm lean-long --arm x-apex
 verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-19T13:00Z
+recall-exam.toml (haiku, 5 runs an arm, since 2026-12-14T00:00):
+  bare: 8/5 runs; checks -; cost $0.02, $0.02, $0.02, $0.02, $0.02, $0.02, $0.02, $0.02
+  frugal: 8/5 runs; checks -; cost $0.02, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01
+  solo-recall: 5/5 runs; checks -; cost $0.02, $0.02, $0.01, $0.01, $0.02
+  lean-long: 16/5 runs; checks -; cost $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01, $0.01
+  x-apex: 5/5 runs; checks -; cost $0.01, $0.01, $0.01, $0.01, $0.01
+  NO VERDICT YET: under 5 counted runs for bare, frugal, solo-recall, lean-long, x-apex (rule 2)
+vague-recall-exam.toml (haiku, 5 runs an arm, since 2026-12-14T00:00):
+  bare: 0/5 runs; checks -; cost -
+  frugal: 0/5 runs; checks -; cost -
+  solo-recall: 0/5 runs; checks -; cost -
+  lean-long: 0/5 runs; checks -; cost -
+  x-apex: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for bare, frugal, solo-recall, lean-long, x-apex (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->

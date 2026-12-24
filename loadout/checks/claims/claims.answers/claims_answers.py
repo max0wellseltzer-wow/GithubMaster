@@ -37,7 +37,7 @@ def human(entry: dict) -> str:
     if entry.get("type") == "attachment" and att.get("type") == "queued_command":
         return str(att.get("prompt") or "") if (att.get("origin") or {}).get("kind", "human") == "human" else ""
     msg = entry.get("message") or {}
-    if entry.get("type") != "user" or entry.get("isMeta") or msg.get("role") != "user":
+    if entry.get("type") != "user" or entry.get("isMeta") or entry.get("isCompactSummary") or msg.get("role") != "user":
         return ""
     content = msg.get("content")
     if isinstance(content, list):
@@ -106,6 +106,8 @@ def selftest() -> int:
              "greeting, some text": ([user("hello?"), says("Hi.")], False),
              "greeting, no text": ([user("hello?"), tool], True),
              "old turn ignored": ([user("what about graphs?"), says("x"), user("fix the bug"), says("Fixed.")], False),
+             "a summary's question is not the owner's": ([user("fix the bug"), json.dumps({"type": "user", "isCompactSummary": True, "message": {
+                 "role": "user", "content": "Summary: the owner asked: do I merge PR 87 now?"}}), says("Fixed.")], False),
              "no question": ([user("fix the bug"), says("Done.")], False)}
     for name, (lines, blocked) in cases.items():
         path = top / "t.jsonl"

@@ -84,7 +84,7 @@ def said_in(item: dict) -> str:
 
 def last_request(msgs: list[dict]) -> str:
     for item in reversed(msgs):
-        if item["type"] == "user" and not item.get("isMeta") and not any(p.get("type") == "tool_result" for p in parts(item)):
+        if item["type"] == "user" and not item.get("isMeta") and not item.get("isCompactSummary") and not any(p.get("type") == "tool_result" for p in parts(item)):
             text = said_in(item).strip()
             if text and not text.startswith("<"):
                 return text
@@ -152,8 +152,13 @@ def autopsy(path: Path, repo: Path) -> list[str]:
     if files and not committed:
         top = Path(git(repo, "rev-parse", "--show-toplevel")[0] or repo).resolve()
         dirty = []
-        for row in git(repo, "status", "--porcelain")[0].splitlines():
-            name = row[3:].split(" -> ")[-1].strip().strip('"')
+        rows = iter(git(repo, "status", "--porcelain", "-z")[0].split("\0"))     # -z: without it a name with a space or an accent comes quoted
+        for row in rows:
+            name = row[3:]
+            if "R" in row[:2] or "C" in row[:2]:
+                next(rows, "")                           # the name it had before
+            if not name:
+                continue
             # as_posix() drops the "/" git puts after an untracked folder; keep it so the prefix match below works
             dirty.append((top / name).as_posix() + ("/" if name.endswith("/") else ""))
         hit = []
@@ -252,6 +257,9 @@ def selftest() -> int:
         cases.append(("answered tool_use is not cut", names([use("a", "Bash", command="ls"), res("a"), say("ok")]) == []))
         lim = autopsy(write(t / "l.jsonl", [ask, say("You have hit your usage limit")]), repo)
         cases.append(("limit quotes the last request", len(lim) == 1 and lim[0].startswith("limit") and "fix the parser" in lim[0]))
+        lim = autopsy(write(t / "l2.jsonl", [ask, line("user", "This session is being continued", isCompactSummary=True),
+                                             say("You have hit your usage limit")]), repo)
+        cases.append(("a compaction summary is not the last request", len(lim) == 1 and "fix the parser" in lim[0]))
         cases.append(("api error flag is a limit", names([line("assistant", [{"type": "text", "text": "x"}], isApiErrorMessage=True)]) == ["limit"]))
         fail = [x for i in "abc" for x in (use(i, "Bash", command=i), res(i, "boom\nmore", True))]
         got = autopsy(write(t / "f.jsonl", [ask] + fail), repo)
@@ -270,6 +278,11 @@ def selftest() -> int:
             cases.append(("an edit named through a link is the same file", names(linked + [use("z", "Bash", command="ls")]) == ["cut", "orphaned"]))
         except OSError:                                  # Windows without the right to make links: its short names are the same case
             pass
+        odd = repo / ("caf\u00e9 notes.md" if sys.getfilesystemencoding() == "utf-8" else "two words.md")     # an ASCII locale has no such name
+        odd.write_text("x", encoding="utf-8")
+        spaced = [use("e", "Write", file_path=str(odd)), res("e"), use("z", "Bash", command="ls")]
+        cases.append(("a dirty name that git would quote is orphaned", names(spaced) == ["cut", "orphaned"]))
+        odd.unlink()
         cases.append(("a clean end ignores dirty files", names(edit + [say("done")]) == []))
         commit = [use("g", "Bash", command="git commit -m x"), res("g")]
         cases.append(("a commit after the edit clears orphaned", names(edit + commit + [use("z", "Bash", command="ls")]) == ["cut"]))

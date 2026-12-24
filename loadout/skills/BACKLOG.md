@@ -214,7 +214,7 @@ before moving to the next idea, then tick the line here in the same commit.
 
 ## N. Full use (2026-12-18, `workshop/research/2026-12-18_full-use/IDEAS.md`, builder E)
 
-- [x] ghm-start [base] (carry): deck brief + ghm brief + clinic + fulluse in one pass, 5-line plan (#29)
+- [x] ghm-start [base] (carry): deck brief + ghm brief + clinic + fulluse in one pass, 5-line plan (#29); 2026-12-19: + ghm_start.py brief, the Autotrade start ritual ported (NEEDS Max first, mailbox, decision clashes, one writer)
 - [x] leak-hunt [base] (cost): top 3 leaks from pulse/usage/clinic/hookbytes, each with its fix (#30)
 - [x] piece-pick [base] (setup): "I want X" to 3 pieces with bench standing (#31)
 - [x] stack-tune [base] (setup): retireGHM + fulluse evidence, plan --without, apply after a yes, doctor (#32)

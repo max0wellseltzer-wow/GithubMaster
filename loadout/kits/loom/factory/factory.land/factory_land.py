@@ -1,0 +1,492 @@
+"""factory land: what happens to a run's result. The only part of the factory that writes to GitHub, and it never
+runs the worker's code. Pushing, the PR and the look at its checks are ship.py's (breath.ship); this file decides.
+
+    python .claude/hooks/factory_land.py deliver --issue N --from DIR   take DIR/result.json (and DIR/job.bundle) of
+                                                                       factory_work.py: ledger, push, PR
+    python .claude/hooks/factory_land.py look --issue N                 one look at job N's PR (plan does this)
+    python .claude/hooks/factory_land.py watch --issue N                one look at main after job N's merge
+    python factory_land.py --selftest
+
+deliver   the run is written to the ledger (state, cost, tokens). Then one of:
+            a question        the job waits at needs-you and the owner is asked on the issue; the branch is pushed
+            a red proof       the job goes back to a run with the failing check's last lines; the branch is pushed
+            a green proof     the branch is pushed and a PR opened (or its body renewed) with the proof and the risk
+look      merged by a person: recorded. Closed unmerged: the owner is asked. Checks red (ship.look says STOP, after
+          its one re-run of a flake): back to a run with what failed. Green: merged by the factory only when the
+          recipe says `merge.auto: "low"`, the change was graded low, the PR body's proof is for the PR's head commit
+          (a commit pushed by anyone after the proof ends that) and GitHub calls it mergeable; else the owner is told
+          once that it is ready, with the risk and why.
+watch     after a merge: main's checks at the merge commit. Green closes the ticket. Red (not a flake, re-run once)
+          makes a revert branch and PR; `revert: "merge"` merges it and sends the job back to a run with main's
+          failure, `revert: "pr"` (default) asks the owner to merge it. No check within `watch_minutes` closes the
+          ticket and says main was not proved.
+A PR opened with the workflow's own token starts no workflow (GitHub's rule), so when the recipe names
+`ci.dispatch` (a workflow file with `workflow_dispatch`), it is started on the branch after each push and on the
+trunk after a merge. Never force-pushes; never pushes to the trunk: a revert is a PR like any other change.
+Cost: 0 model calls of its own (ship.look asks the small model once for a red job: flake or real).
+"""
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)
+sys.path[:0] = [str(HERE)] + ([str(LOADOUT / "kits"), str(LOADOUT / "kits" / "loom" / "factory" / "factory.line")] if LOADOUT else [])
+import hookkit  # noqa: E402
+import factory  # noqa: E402
+
+PORTS = {"gives": [], "needs": ["result.json", "job.bundle", "factory.json"]}
+NO_CI = 20          # minutes a PR may show no check at all before it is handed to the owner as it is (never merged here)
+WHO = ("-c", "user.name=factory", "-c", "user.email=factory@users.noreply.github.com", "-c", "commit.gpgsign=false")
+
+
+def tools():
+    ship, recipe = factory.beside("ship", "kits/limit/breath/breath.ship"), factory.beside("factory_recipe")
+    if not ship or not recipe:
+        raise SystemExit(f"factory land: {'ship.py (breath.ship)' if not ship else 'factory.recipe'} is not installed")
+    return ship, recipe
+
+
+def wait(job, question: str, said: str = "") -> None:
+    """Hand the job to the owner: the stage, and one comment that says what is asked of them."""
+    job.add("asked", question=question)
+    job.tell(said or f"**The factory needs you on this one** (nothing runs, and nothing is billed, until you answer here):\n\n> {question}")
+
+
+def kick(ship, top: Path, recipe: dict, ref: str) -> None:
+    name = recipe["ci"]["dispatch"]
+    if name:
+        ship.api(f"repos/{'/'.join(ship.slug(top))}/actions/workflows/{name}/dispatches", "-f", f"ref={ref}", method="POST")
+
+
+def keep(ship, top: Path, branch: str) -> str:
+    """Push a branch that is not ready for a PR, so a run's work outlives the machine it ran on."""
+    if not branch:
+        return ""
+    try:
+        with factory.checkout(top, branch) as tree:
+            ship.push(tree)
+    except (ship.Stop, OSError) as stop:
+        return str(stop)
+    return ""
+
+
+def words(job, result: dict, recipe_mod) -> str:
+    said = "\n".join("> " + line for line in (result.get("said") or "").splitlines()[-8:])
+    return "\n\n".join([f"Refs #{job.id}. Made by the factory's worker in an isolated run; pushed and opened by code.",
+                        recipe_mod.block(result["proof"], tuple(result["risk"])),
+                        f"<details><summary>the worker's last words (a claim, not a proof)</summary>\n\n{said}\n</details>" if said else "",
+                        f"Run {job.state['tries']} · ${job.state['cost']:.2f} · {job.state['tokens']:,} tokens so far"])
+
+
+def mine(job, branch: str) -> bool:
+    """Is this the job's own branch? A run's result names the branch to push, and the run's machine is the worker's."""
+    return bool(re.fullmatch(rf"factory/{job.id}-[a-z0-9-]+", branch or ""))
+
+
+def deliver(job, top: Path, result: dict) -> str:
+    """asked, red, landed or stopped. The ledger holds everything said here. The result comes from the machine the
+    worker ran on, so what code here can know for itself it does not take from it: the branch must be the job's own,
+    the proof must be for the commit the branch holds, and the risk is graded again here, from the change."""
+    ship, recipe_mod = tools()
+    branch = result.get("branch") or ""
+    if branch and not mine(job, branch):
+        result = {**result, "branch": "", "proof": None, "why": f"the run named a branch that is not this job's: {branch[:80]!r}"}
+        branch = ""
+    job.add("worked", state=result.get("state", "failed"), why=result.get("why", ""), cost=result.get("cost", 0),
+            tokens=result.get("tokens", 0), branch=branch, commits=result.get("commits", 0))
+    if result.get("asked"):
+        keep(ship, top, branch)
+        wait(job, result["asked"])
+        return "asked"
+    proof = result.get("proof")
+    if not proof or not proof.get("ok"):
+        keep(ship, top, branch)
+        job.add("proved", ok=False, sha=(proof or {}).get("sha", ""),
+                red=(proof or {}).get("red") or result.get("why") or f"the run ended {result.get('state')} and left nothing to prove")
+        return "red"
+    job.add("proved", ok=True, sha=proof["sha"])
+    try:
+        with factory.checkout(top, branch) as tree:
+            if hookkit.git(tree, "rev-parse", "HEAD").strip() != proof["sha"]:
+                raise ship.Stop("the proof is for another commit than the branch holds")
+            result = {**result, "risk": list(recipe_mod.risk(recipe_mod.touched(tree, factory.trunk(top, ref=True)), recipe_mod.load(top), proof))}
+            ship.push(tree)
+            body = words(job, result, recipe_mod)
+            pr = ship.pr(tree, title=f"{' '.join(job.ticket['title'].split())} (#{job.id})", body=body)
+            if (pr.get("body") or "") != body:
+                ship.api(f"repos/{'/'.join(ship.slug(top))}/pulls/{pr['number']}", "-f", f"body={body}", method="PATCH")
+    except ship.Stop as stop:
+        wait(job, f"the proved branch `{branch}` could not be delivered: {stop}")
+        return "stopped"
+    job.add("landed", pr=pr["number"], url=pr.get("html_url", ""), sha=proof["sha"], risk=result["risk"][0])
+    kick(ship, top, recipe_mod.load(top), branch)
+    return "landed"
+
+
+def look(job, top: Path) -> str:
+    """One look at the job's PR. Returns what it found: merged, closed, waiting, red, ready or told."""
+    ship, recipe_mod = tools()
+    state, recipe = job.state, recipe_mod.load(top)
+    repo = "/".join(ship.slug(top))
+    pr = ship.api(f"repos/{repo}/pulls/{state['pr']}")
+    if not isinstance(pr, dict) or "head" not in pr:
+        return "waiting"                                     # GitHub did not answer: the next plan looks again
+    if pr.get("merged"):
+        job.add("merged", sha=pr.get("merge_commit_sha") or "", by=(pr.get("merged_by") or {}).get("login", ""))
+        kick(ship, top, recipe, factory.trunk(top))
+        return "merged"
+    if pr.get("state") == "closed":
+        wait(job, f"PR #{state['pr']} was closed without a merge. Say what should change and it gets another run, or `/factory stop`.")
+        return "closed"
+    branch, head = pr["head"]["ref"], pr["head"]["sha"]
+    hookkit.git(top, "fetch", "-q", "origin", f"+{branch}:{branch}")
+    with factory.checkout(top, branch) as tree:
+        verdict, text = ship.look(tree)
+    flakes = sum(1 for e in job.events if e.get("ev") == "ci" and e.get("state") == "flake" and e.get("sha") == head)
+    unchecked = verdict == "WAITING" and text.startswith("no checks") and job.now() - state["since"] > NO_CI * 60
+    if verdict == "WAITING" and "re-run once" in text:
+        verdict = "STOP" if flakes else verdict             # ship's memory of a re-run does not outlive a runner: the ledger's does
+        job.add("ci", state="red" if flakes else "flake", sha=head, detail=text)
+        return "red" if flakes else "waiting"
+    if verdict == "STOP":
+        job.add("ci", state="red", sha=head, detail=text)
+        return "red"
+    if verdict == "WAITING" and not unchecked:
+        return "waiting"
+    vouched = recipe_mod.vouched(pr.get("body"), head) and state["sha"] == head
+    blocks = [why for why, bad in (("the recipe says `merge.auto` is \"never\"", recipe["merge"]["auto"] != "low"),
+                                   (f"the change was graded {state['risk'] or 'high'} risk", state["risk"] != "low"),
+                                   ("the PR's head is not the commit the proof is for", not vouched),
+                                   ("no check ran on it but the factory's own, made on the worker's machine", unchecked),
+                                   ("it is a draft", bool(pr.get("draft"))),
+                                   ("GitHub does not call it mergeable (yet)", pr.get("mergeable") is not True)) if bad]
+    if not blocks:
+        made = ship.api(f"repos/{repo}/pulls/{state['pr']}/merge", "-f", f"sha={head}", "-f",
+                        f"merge_method={recipe['merge']['method']}", method="PUT") or {}
+        if made.get("merged"):
+            job.add("merged", sha=made.get("sha", ""), by="factory")
+            kick(ship, top, recipe, factory.trunk(top))
+            return "merged"
+        blocks = ["GitHub refused the merge (a branch rule, or the head moved)"]
+    if any(e.get("ev") == "ci" and e.get("state") == "green" and e.get("sha") == head for e in job.events):
+        return "ready"                                       # told once already for this commit
+    job.add("ci", state="green", sha=head, detail="no check ran on the PR; the factory's proof is the only one" if unchecked else text)
+    job.tell(f"**Ready for you:** {pr.get('html_url', 'the PR')} is proved{'' if unchecked else ' and its checks are green'}. "
+             f"The factory did not merge it because {'; '.join(blocks)}. Merge it when you are satisfied; the factory then watches main.")
+    return "told"
+
+
+def revert(job, top: Path, sha: str, detail: str) -> str:
+    """A red main after a merge: a revert branch and PR. Merged here only when the recipe says so."""
+    ship, recipe_mod = tools()
+    state, recipe, trunk = job.state, recipe_mod.load(top), factory.trunk(top)
+    branch, repo = f"factory/revert-{job.id}-{sha[:7]}", "/".join(ship.slug(top))
+    job.add("main", state="red", sha=sha, detail=detail)
+    try:
+        ship.git(top, "fetch", "-q", "origin", trunk, check=True)
+        ship.git(top, "branch", "-f", branch, "FETCH_HEAD", check=True)
+        with factory.checkout(top, branch) as tree:
+            parents = len(ship.git(tree, "rev-list", "--parents", "-n", "1", sha, check=True).stdout.split()) - 1
+            ship.git(tree, *WHO, "revert", "--no-edit", *(["-m", "1"] if parents > 1 else []), sha, check=True)
+            ship.push(tree)
+            pr = ship.pr(tree, title=f"Revert \"{' '.join(job.ticket['title'].split())}\" (#{job.id}): main went red",
+                         body=f"Refs #{job.id}. Main went red after PR #{state['pr']} merged as `{sha[:10]}`:\n\n> {detail}\n\n"
+                              "This takes that merge out again. Opened by the factory; the job goes on with the failure as its brief.")
+    except ship.Stop as stop:
+        wait(job, f"main went red after PR #{state['pr']} merged ({detail}), and the revert could not be made: {stop}")
+        return "stopped"
+    if recipe["revert"] == "merge":
+        made = ship.api(f"repos/{repo}/pulls/{pr['number']}/merge", "-f", "merge_method=squash", method="PUT") or {}
+        if made.get("merged"):
+            job.add("reverted", pr=pr["number"], why=f"main went red after the merge and it was reverted (PR #{pr['number']}): {detail}")
+            job.tell(f"**Main went red after the merge, so it was taken out again** (PR #{pr['number']}).\n\n> {detail}\n\n"
+                     "The job goes back to a run with that failure.")
+            kick(ship, top, recipe, trunk)
+            return "reverted"
+    wait(job, f"main went red after PR #{state['pr']} merged ({detail}). The revert is PR #{pr['number']}: merge it (or fix main "
+              "another way), then answer here and the job goes on with the failure as its brief.")
+    return "asked"
+
+
+def watch(job, top: Path) -> str:
+    """One look at main after the job's merge: green, red, flake or waiting."""
+    ship, recipe_mod = tools()
+    state, recipe = job.state, recipe_mod.load(top)
+    owner, name = ship.slug(top)
+    sha = state["merged"]
+    runs = (ship.api(f"repos/{owner}/{name}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or [] if sha else []
+    failed = [r for r in runs if r.get("conclusion") in ship.FAILED]
+    if failed:
+        verdicts = [ship.judge(owner, name, r) for r in failed]
+        again = [r for r in failed if "/actions/runs/" in (r.get("details_url") or "")]
+        if all(v.startswith("FLAKE") for v in verdicts) and len(again) == len(failed) and not any(
+                e.get("ev") == "main" and e.get("state") == "flake" for e in job.events):
+            for r in again:
+                run_id = r["details_url"].split("/actions/runs/")[1].split("/")[0]
+                ship.api(f"repos/{owner}/{name}/actions/runs/{run_id}/rerun-failed-jobs", method="POST")
+            job.add("main", state="flake", sha=sha, detail=verdicts[0])
+            return "flake"
+        detail = "; ".join(f"{r.get('name', 'a check')}: {v or 'failed'}" for r, v in zip(failed, verdicts))[:500]
+        return revert(job, top, sha, detail)
+    if runs and all(r.get("status") == "completed" for r in runs):
+        job.add("main", state="green", sha=sha)
+        job.tell(f"**Done.** Merged as `{sha[:10]}`, and main's {len(runs)} check(s) are green there.")
+        job.add("closed")
+        return "green"
+    if job.now() - state["since"] > recipe["watch_minutes"] * 60:
+        job.add("main", state="unwatched", sha=sha)
+        job.tell(f"**Merged** as `{sha[:10]}`. No check finished on main within {recipe['watch_minutes']} minutes, so main was not "
+                 "proved by anything; the ticket is closed.")
+        job.add("closed")
+        return "unwatched"
+    return "waiting"
+
+
+def main(argv: list) -> int:
+    if argv[:1] == ["--selftest"]:
+        return selftest()
+    verb = argv[0] if argv else ""
+    if verb not in ("deliver", "look", "watch") or "--issue" not in argv:
+        print(__doc__.split("\n\n")[1])
+        return 0 if verb in ("", "-h", "--help") else 2
+    top = Path(hookkit.git(Path.cwd(), "rev-parse", "--show-toplevel").strip() or Path.cwd())
+    place, number = factory.hub(top), int(argv[argv.index("--issue") + 1])
+    ticket = next((t for t in place.tickets() if t["id"] == number), None)
+    if not ticket:
+        print(f"factory land: no open ticket #{number} carries the label")
+        return 1
+    job = factory.Job(place, ticket)
+    if verb != "deliver":
+        print(f"factory land: #{number} {globals()[verb](job, top)}")
+        return 0
+    folder = Path(argv[argv.index("--from") + 1]) if "--from" in argv else top / ".git" / "factory-out"
+    try:
+        result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        result = {"state": "failed", "why": "the run left no result (it crashed, or was cancelled)"}
+    if mine(job, result.get("branch") or "") and (folder / "job.bundle").is_file():
+        got = subprocess.run(["git", "fetch", "-q", str(folder / "job.bundle"), f"+{result['branch']}:{result['branch']}"],
+                             cwd=str(top), capture_output=True, text=True)
+        if got.returncode:
+            result = {**result, "branch": "", "proof": None, "why": f"the run's branch could not be read: {got.stderr.strip()[-200:]}"}
+    print(f"factory land: #{number} {deliver(job, top, result)}")
+    return 0
+
+
+class Fake:
+    """GitHub, as far as ship.py and this file ask it, over a bare repo on disk: the selftest's `gh`."""
+
+    def __init__(self, top: Path, scratch: Path):
+        self.top, self.scratch, self.prs, self.runs, self.said, self.log_text = top, scratch, {}, {}, [], ""
+
+    def __call__(self, args: list) -> str:
+        method, path = args[2], args[3]
+        fields = dict(a.split("=", 1) for a in args[4:] if a != "-f")
+        self.said.append(f"{method} {path}")
+        got = self.answer(method, path.split("?")[0].split("/")[3:], path, fields)
+        return json.dumps(got) if got is not None else ""
+
+    def answer(self, method, parts, path, fields):
+        if not parts:
+            return {"default_branch": "main"}
+        if parts[0] == "pulls" and len(parts) == 1 and method == "GET":
+            branch = path.split("head=")[1].split("&")[0].split(":")[1]
+            return [p for p in self.prs.values() if p["head"]["ref"] == branch and p["state"] == "open"]
+        if parts[0] == "pulls" and len(parts) == 1:
+            number = len(self.prs) + 1
+            self.prs[number] = {"number": number, "html_url": f"https://example.test/pull/{number}", "state": "open", "merged": False,
+                                "draft": False, "mergeable": True, "body": fields["body"], "title": fields["title"],
+                                "head": {"ref": fields["head"], "sha": self.tip(fields["head"])}}
+            return self.prs[number]
+        if parts[0] == "pulls" and len(parts) == 2:
+            pr = self.prs[int(parts[1])]
+            pr["head"]["sha"] = self.tip(pr["head"]["ref"]) if pr["state"] == "open" else pr["head"]["sha"]
+            pr.update(fields if method == "PATCH" else {})
+            return pr
+        if parts[0] == "pulls" and parts[2:] == ["merge"]:
+            pr = self.prs[int(parts[1])]
+            git = lambda *a: subprocess.run(["git", *WHO, *a], cwd=self.scratch, capture_output=True, text=True, check=True).stdout   # noqa: E731
+            git("fetch", "-q", "origin")
+            git("checkout", "-q", "-B", "main", "origin/main")
+            git("merge", "-q", "--squash", f"origin/{pr['head']['ref']}")
+            git("commit", "-q", "-m", f"{pr['title']} (squash)")
+            git("push", "-q", "origin", "main")
+            pr.update(state="closed", merged=True, merge_commit_sha=git("rev-parse", "HEAD").strip())
+            return {"merged": True, "sha": pr["merge_commit_sha"]}
+        if parts[0] == "commits":
+            return {"check_runs": self.runs.get(parts[1], [])}
+        if parts[:2] == ["actions", "jobs"]:
+            return None
+        return {}
+
+    def tip(self, branch: str) -> str:
+        return subprocess.run(["git", "ls-remote", "origin", f"refs/heads/{branch}"], cwd=self.top, capture_output=True, text=True).stdout.split()[0]
+
+
+def whole(tmp: Path, top: Path, place, hub, clock) -> list:
+    """The line from end to end in one process (factory.tick): a ticket in; triage, a run by awayGHM with a stand-in
+    claude, proof, PR, green checks, the factory's own merge, a green main; the ticket closed. Three ticks."""
+    import os
+    work = factory.beside("factory_work")
+    ghm = work.home() if work else None
+    if not ghm:
+        return ["factory.work or GithubMaster's awayGHM is not here: the whole line was not run"]
+    sys.path.insert(0, str(ghm / "loadout"))
+    import awayGHM
+    fake = tmp / "fake_claude.py"
+    fake.write_text(work.FAKE, encoding="utf-8")
+    quiet = lambda share, usage=None, probe=False: ""           # noqa: E731
+    runner = type("Away", (), {"tail": staticmethod(awayGHM.tail),
+                               "run": staticmethod(lambda task, repo, **kw: awayGHM.run(task, repo, **{**kw, "plan_check": quiet}))})
+    run, asker = work.run, work.ask
+    work.run, work.ask = (lambda job, folder: run(job, folder, runner)), (lambda text, system="": "CLEAR")
+    os.environ.update(AWAY_CLAUDE=f'"{sys.executable}" "{fake}"', FAKE_WORK="good")
+    bad, now = [], (lambda: clock[0])
+    try:
+        number = place.file("Count the votes", "Add vote.py with ok = True.")
+        state = lambda: factory.Job(place, place._read(number), now).state       # noqa: E731
+        factory.tick(place, top, number, now)
+        bad += [f"tick 1 did not end with a PR: {state()['stage']}"] * (state()["stage"] != "pr")
+        pr = hub.prs[max(hub.prs)]
+        hub.runs[pr["head"]["sha"]] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+        factory.tick(place, top, number, now)
+        bad += [f"tick 2 did not merge the green, proved, low-risk PR: {state()['stage']}"] * (state()["stage"] != "merged" or not pr["merged"])
+        hub.runs[state()["merged"]] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+        factory.tick(place, top, number, now)
+        end = place._read(number)
+        bad += ["tick 3 did not close the ticket on a green main"] * (end["open"] or "factory:done" not in end["labels"])
+        kinds = [e["ev"] for e in factory.parse(next(c["body"] for c in end["comments"] if c["body"].startswith(factory.LEDGER)))]
+        bad += [f"the ledger does not tell the whole story: {kinds}"] * (kinds != ["filed", "picked", "worked", "proved", "landed", "merged", "main", "closed"])
+    finally:
+        work.run, work.ask = run, asker
+        for name in ("AWAY_CLAUDE", "FAKE_WORK"):
+            os.environ.pop(name, None)
+    return bad
+
+
+def selftest() -> int:
+    import os
+    import tempfile
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    ship, recipe_mod = tools()
+    bad, clock = [], [1000.0]
+    real, ship.sleep = ship.gh, (lambda seconds: None)
+    with tempfile.TemporaryDirectory(prefix="factory-land-", ignore_cleanup_errors=True) as tmp:
+        tmp = Path(tmp)
+        top, origin, scratch = tmp / "repo", tmp / "acme" / "proj.git", tmp / "scratch"
+        git = lambda *args: subprocess.run(["git", *WHO, *args], cwd=top, capture_output=True, text=True).stdout     # noqa: E731
+        origin.parent.mkdir()
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(top)], check=True)
+        (top / ".claude").mkdir()
+        check = f'"{sys.executable}" -c "import vote"'
+        recipe_file = top / ".claude" / "factory.json"
+        recipe_file.write_text(json.dumps({"checks": {"tests": check}, "merge": {"auto": "low"}, "revert": "merge", "ci": {"dispatch": "ci.yml"}}), encoding="utf-8")
+        git("add", ".claude/factory.json")
+        git("commit", "-q", "-m", "base")
+        git("remote", "add", "origin", str(origin))
+        git("push", "-q", "-u", "origin", "main")
+        subprocess.run(["git", "clone", "-q", str(origin), str(scratch)], check=True)
+        hub = Fake(top, scratch)
+        ship.gh = hub
+        try:
+            place = factory.Folder(tmp / "hub", None)
+            number = place.file("Add a vote label")
+            job = factory.Job(place, place.tickets()[0], now=lambda: clock[0])
+            job.add("picked")
+
+            def worked(text: str) -> dict:                   # what factory_work.run would hand over, made by hand
+                git("checkout", "-q", *([] if git("branch", "--list", "factory/1-add-a-vote-label") else ["-b"]), "factory/1-add-a-vote-label")
+                (top / "vote.py").write_text(text, encoding="utf-8")
+                git("add", "vote.py")
+                git("commit", "-q", "-m", "vote: " + text.strip())
+                git("checkout", "-q", "main")
+                with factory.checkout(top, "factory/1-add-a-vote-label") as tree:
+                    proof = recipe_mod.prove(tree, recipe_mod.load(top))
+                    grade = recipe_mod.risk(recipe_mod.touched(tree, "main"), recipe_mod.load(top), proof)
+                return {"state": "done", "cost": 0.25, "tokens": 900, "branch": "factory/1-add-a-vote-label", "commits": 1,
+                        "proof": proof, "risk": list(grade), "said": "all done, trust me"}
+
+            # a red proof never becomes a PR, and the work is still pushed
+            bad += ["a red proof was delivered as a PR"] * (deliver(job, top, worked("import nothing_here\n")) != "red" or bool(hub.prs))
+            bad += ["a red run's branch was not kept on origin"] * (not hub.tip("factory/1-add-a-vote-label"))
+            bad += ["a red proof did not send the job back to a run"] * (factory.due(job.state, clock[0], factory.knobs(top))[0] != "work")
+            # a green proof: pushed, a PR with the proof for its commit, CI started on the branch
+            job.add("picked")
+            result = {**worked("ok = True\n"), "risk": ["high", ["said by the run"]]}     # the run's own grade is not taken
+            bad += ["a green proof did not land"] * (deliver(job, top, result) != "landed" or job.state["stage"] != "pr")
+            pr = hub.prs.get(1) or {"body": "", "head": {"sha": ""}}
+            bad += ["the PR does not carry the proof for its head commit"] * (not recipe_mod.vouched(pr["body"], pr["head"]["sha"]) or "Risk: LOW" not in pr["body"])
+            bad += ["the PR closes the issue by itself (main must be watched first)"] * ("closes #" in pr["body"].lower() or "Refs #1" not in pr["body"])
+            bad += ["CI was not started on the branch"] * (not any("workflows/ci.yml/dispatches" in line for line in hub.said))
+            # no check yet: wait. A red check: back to a run with what failed.
+            bad += ["a PR with no checks yet was not waited on"] * (look(job, top) != "waiting")
+            clock[0] += (NO_CI + 1) * 60                      # no CI ever came: the owner's to merge, never the factory's
+            bad += ["a PR that no CI checked was merged on the word of the worker's machine"] * (look(job, top) != "told" or hub.prs[1]["merged"])
+            hub.runs[pr["head"]["sha"]] = [{"name": "tests", "status": "completed", "conclusion": "failure", "details_url": ""}]
+            bad += ["a red check did not send the job back"] * (look(job, top) != "red" or job.state["stage"] != "working" or "tests failed" not in job.state["red"])
+            # the fix run: same PR, new proof; green and low risk: merged by the factory, then main is watched
+            job.add("picked")
+            bad += ["the fix did not land on the same PR"] * (deliver(job, top, worked("ok = True\nfixed = True\n")) != "landed" or len(hub.prs) != 1)
+            head = hub.prs[1]["head"]["sha"] = hub.tip("factory/1-add-a-vote-label")
+            bad += ["the PR body's proof was not renewed for the new commit"] * (not recipe_mod.vouched(hub.prs[1]["body"], head))
+            hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+            hub.prs[1]["mergeable"] = None
+            bad += ["a PR GitHub has not called mergeable was merged"] * (look(job, top) != "told" or hub.prs[1]["merged"])
+            bad += ["the owner was told twice for one commit"] * (look(job, top) != "ready")
+            hub.prs[1]["mergeable"] = True
+            bad += ["a proved, green, low-risk PR was not merged"] * (look(job, top) != "merged" or job.state["stage"] != "merged")
+            merged = job.state["merged"]
+            bad += ["main was called green before any check ran"] * (watch(job, top) != "waiting")
+            # main goes red: a revert PR, merged because the recipe says so; the job goes back with main's failure
+            hub.runs[merged] = [{"name": "tests", "status": "completed", "conclusion": "failure", "details_url": ""}]
+            bad += ["a red main was not reverted"] * (watch(job, top) != "reverted" or job.state["stage"] != "working" or job.state["reverts"] != 1)
+            tree_now = subprocess.run(["git", "ls-tree", "--name-only", "-r", hub.tip("main")], cwd=scratch, capture_output=True, text=True)
+            subprocess.run(["git", "fetch", "-q", "origin"], cwd=scratch)
+            names = subprocess.run(["git", "ls-tree", "--name-only", "-r", "origin/main"], cwd=scratch, capture_output=True, text=True).stdout
+            bad += [f"main still holds the reverted change: {names} {tree_now.stderr}"] * ("vote.py" in names)
+            bad += ["the revert was pushed to main instead of merged as a PR"] * (len(hub.prs) != 2 or "Revert" not in hub.prs[2]["title"])
+            bad += ["the job did not keep main's failure for the next run"] * ("main went red" not in job.state["red"])
+            # a commit nobody proved: never merged by the factory, even green
+            job.add("picked")
+            deliver(job, top, worked("ok = True\nfixed = 2\n"))
+            git("checkout", "-q", "factory/1-add-a-vote-label")
+            (top / "sneak.py").write_text("x = 1\n", encoding="utf-8")
+            git("add", "sneak.py")
+            git("commit", "-q", "-m", "pushed by hand after the proof")
+            git("push", "-q", "origin", "factory/1-add-a-vote-label")
+            git("checkout", "-q", "main")
+            hub.runs[hub.tip("factory/1-add-a-vote-label")] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+            bad += ["a commit pushed after the proof was merged by the factory"] * (look(job, top) != "told" or hub.prs[3]["merged"])
+            # merged by the owner, main green: the ticket closes
+            hub.prs[3].update(state="closed", merged=True, merge_commit_sha="f" * 40, merged_by={"login": "max"})
+            bad += ["the owner's merge was not recorded"] * (look(job, top) != "merged")
+            hub.runs["f" * 40] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+            bad += ["a green main did not close the ticket"] * (watch(job, top) != "green" or place._read(number)["open"])
+            # a question: the job waits, and says so once on the issue
+            two = place.file("Let people comment")
+            job2 = factory.Job(place, place.tickets()[0], now=lambda: clock[0])
+            job2.add("picked")
+            bad += ["a question did not make the job wait"] * (deliver(job2, top, {"state": "done", "asked": "Where do comments show?", "cost": 0.01}) != "asked"
+                                                              or job2.state["stage"] != "needs-you")
+            bad += ["the owner was not asked on the issue"] * (sum("Where do comments show?" in c["body"] and c["body"].startswith(factory.MARK)
+                                                                   for c in place.comments(two)) != 1)
+            # a result that names a branch that is not the job's: nothing of it is pushed
+            tip = hub.tip("main")
+            forged = {"state": "done", "branch": "main", "commits": 1, "proof": {"ok": True, "sha": tip, "checks": []}, "risk": ["low", []]}
+            bad += ["a run that named main as its branch was delivered"] * (deliver(job2, top, forged) != "red" or hub.tip("main") != tip or mine(job2, "factory/1-x")
+                                                                             or not mine(job, "factory/1-add-a-vote-label"))
+            bad += ["the spend is not in the ledger"] * (abs(job.state["cost"] - 1.0) > 1e-9)
+            bad += whole(tmp, top, place, hub, clock)
+        finally:
+            ship.gh = real
+    return hookkit.report("factory land", bad)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -82,8 +82,10 @@ def report(rows: list[dict]) -> str:
              for r in rows]
     versions = {k: sorted({r["version"] for r in rows if r["kind"] == k}) for k in ("ghm", "deck")}
     split = [f"{k} clones disagree on version: {', '.join(v)}" for k, v in versions.items() if len(v) > 1]
-    lines += split or [f"SYNC: {len(rows)} clones; versions agree ({', '.join(f'{k} {v[0]}' for k, v in versions.items() if v)})"]
-    return "\n".join(lines)
+    # the verdict first: the MCP door cuts at 6,000 characters, and on a machine with 29 clones (2026-12-24) a
+    # verdict printed last was cut off, so the door answered with rows and no answer (and its selftest failed there)
+    verdict = split or [f"SYNC: {len(rows)} clones; versions agree ({', '.join(f'{k} {v[0]}' for k, v in versions.items() if v)})"]
+    return "\n".join(verdict + lines)
 
 
 def compare(mine: list[dict], theirs: list[dict]) -> list[str]:
@@ -141,6 +143,7 @@ def selftest() -> int:
         said = report(rows)
         bad += ["a version split was not told"] * ("ghm clones disagree on version: 0.1.0, 0.2.0" not in said)
         bad += ["no upstream not told"] * ("no upstream" not in said)
+        bad += ["the verdict is not the first line (a cut answer lost it)"] * (not said.startswith("ghm clones disagree"))
         (top / "deck" / "deck" / "__init__.py").write_text('__version__ = "0.4.1"\n', encoding="utf-8")
         bad += ["an edited clone not told"] * ("commit or stash 1 edited" not in advice(state("deck", top / "deck")))
         other = [dict(r, commit="0000000000") if r["kind"] == "deck" else r for r in rows]

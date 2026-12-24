@@ -1,6 +1,6 @@
 """graphify.cloud: graphify's MCP server (query_graph, get_neighbors, ...) working on Linux and in cloud sessions.
 
-    python "<GithubMaster>/loadout/kits/find/graphify/graphify.cloud/install.py" <folder> [--build]
+    python "<GithubMaster>/loadout/kits/find/graphify/graphify.cloud/install.py" <folder> [--build] [--no-mcp]
     python "<GithubMaster>/loadout/kits/find/graphify/graphify.cloud/install.py" --selftest
 
 The repo's own .mcp.json names Max's Windows python (C:/Users/Max/...), so in the cloud the server never
@@ -13,6 +13,8 @@ It finds the python graphify runs on (graph_serve's own finder) and registers on
     .mcp.json server waits "pending approval" even when enabledMcpjsonServers names it, seen 2026-11-25)
     and it wins over a project .mcp.json of the same name. No .mcp.json is ever written (they are
     edit-denied in Max's settings). ~/.claude.json is per machine: run again on each new container
+--no-mcp registers no server and takes out the ones this piece registered (cloudGHM passes it when the preset holds
+graphify.nomcp): the graphs are still built, and `graphify query` works from the shell.
 --build builds each repo's graph that is missing (GithubMaster ~4 s) and hides graphify-out/ in that clone's
 .git/info/exclude. Safe to run again. The servers are registered first, and all the builds together get
 BUILD_SECONDS (a build still running then is stopped, and the repos after it are left):
@@ -74,7 +76,7 @@ def build(repo: Path, command: tuple = ("graphify", "update", ".", "--force"), s
     return "built" if (repo / "graphify-out" / "graph.json").is_file() else f"FAILED (exit {done.returncode})"
 
 
-def install(folder: Path, py: str, home: Path, do_build: bool = False, build=build) -> list:
+def install(folder: Path, py: str, home: Path, do_build: bool = False, build=build, mcp: bool = True) -> list:
     folder = folder.resolve()
     repos = repos_in(folder)
     if not repos:
@@ -87,12 +89,17 @@ def install(folder: Path, py: str, home: Path, do_build: bool = False, build=bui
                          "args": ["-m", "graphify.serve", (repo / "graphify-out" / "graph.json").as_posix()]}
     conf = home / ".claude.json"           # local scope: needs no approval, wins over a project .mcp.json
     data = json.loads(conf.read_text(encoding="utf-8")) if conf.is_file() else {}
-    data.setdefault("projects", {}).setdefault(folder.as_posix(), {}).setdefault("mcpServers", {}).update(servers)
+    have = data.setdefault("projects", {}).setdefault(folder.as_posix(), {}).setdefault("mcpServers", {})
+    if mcp:
+        have.update(servers)
+    else:   # --no-mcp: a preset with graphify.nomcp asks the graph from the shell; servers rode in every request (-22% $)
+        for name in [n for n in have if n in servers]:
+            del have[name]
     tmp = conf.with_suffix(".graphify-tmp")
     tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
     tmp.replace(conf)
     left = " (the tracked .mcp.json is left as it is)" if tracked(folder, ".mcp.json") else ""
-    said.append(f"local      {', '.join(servers)} in {conf}{left}")
+    said.append(f"local      {', '.join(servers)} in {conf}{left}" if mcp else f"no MCP     graphify servers kept out of {conf} (--no-mcp)")
     end = time.monotonic() + BUILD_SECONDS
     return said + [f"graph      {repo.name}: {build(repo, seconds=min(BUILD_SECONDS, end - time.monotonic()))}" for repo in repos if do_build]
     # min: (now + 120) - now is not always 120 in floats. Where the clock had not moved yet (Windows moves it every 16 ms) the
@@ -115,6 +122,10 @@ def selftest() -> int:
         install(one, py, home)
         local = json.loads((home / ".claude.json").read_text())["projects"][one.resolve().as_posix()]["mcpServers"]
         assert local["graphify"]["command"] == py, local
+        install(one, py, home, mcp=False)
+        gone = json.loads((home / ".claude.json").read_text())["projects"][one.resolve().as_posix()]["mcpServers"]
+        assert "graphify" not in gone, gone
+        install(one, py, home)
         assert "C:/x.exe" in (one / ".mcp.json").read_text()          # the tracked file is untouched
         many = t / "many"                                     # a folder of repos: one server per repo
         for r in ("Alpha", "beta"):
@@ -194,5 +205,5 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if not args or args[0].startswith("--"):
         sys.exit(__doc__)
-    for line in install(Path(args[0]), mcp_python(), Path.home(), "--build" in args):
+    for line in install(Path(args[0]), mcp_python(), Path.home(), "--build" in args, mcp="--no-mcp" not in args):
         print(line)

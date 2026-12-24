@@ -850,6 +850,21 @@ def selftest() -> int:
         (home / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash|PowerShell", "hooks": [
             {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/herdr_guard.py"'}]}]}}), encoding="utf-8")
         (fake / ".claude" / "settings.json").write_text('{"note": "herdr_guard.py is named here and wired nowhere"}', encoding="utf-8")
+        deck = Path(tmp) / "deck"                      # a workspace whose hooks a switchboard runs
+        (deck / ".claude" / "hooks").mkdir(parents=True)
+        shutil.copyfile(HERE, deck / ".claude" / "hooks" / "herdr_guard.py")
+        (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Bash|Edit|PowerShell", "hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'}]}]}}), encoding="utf-8")
+
+        def slot(mode: str, matcher: str = "Bash|PowerShell") -> bool:
+            (deck / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [{
+                "id": "PreToolUse:herdr_guard", "event": "PreToolUse", "matcher": matcher, "mode": mode,
+                "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/herdr_guard.py"'}]}), encoding="utf-8")
+            return wired(deck)
+
+        problems += ["a guard run as a switchboard slot is called not wired"] * (not slot("on") or not slot("quiet"))
+        problems += ["a guard whose slot is off is called wired"] * slot("off")
+        problems += ["a guard whose slot covers Bash only is called wired"] * slot("on", "Bash")
         ours = {os.path.normcase(os.path.realpath(folder)) for folder in (home, fake)}
         live = {"look": look, "roles": lambda: {"reviewer"}, "homes": lambda: ours}
         for label, tool, command, me, passes in CASES:

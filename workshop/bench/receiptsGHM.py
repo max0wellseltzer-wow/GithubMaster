@@ -2,6 +2,7 @@
 
     python -B <GithubMaster>/workshop/bench/receiptsGHM.py            # the table: every installable piece, one line each
     python -B <GithubMaster>/workshop/bench/receiptsGHM.py --disagree  # only the places the hand-kept list differs
+    python -B <GithubMaster>/workshop/bench/receiptsGHM.py --shelf     # tested pieces that no stack uses (`ghm shelf`)
     python -B <GithubMaster>/workshop/bench/receiptsGHM.py --selftest
 
 Standing, in four words:
@@ -147,6 +148,24 @@ def void_reason(sheet: str) -> str:
     return ""
 
 
+VOID_SPANS = {   # (sheet label, first t, last t): rows of that sheet in that window graded a spoiled copy
+    ("d0d6ea331103", "2026-12-18T09:50:00", "2026-12-18T10:26:00"):
+        "[void-3]: doctorGHM's whole path walked exam sessions into the real GHM, and later copies held their answers (2026-12-18)",
+}
+
+
+def void_row(row: dict) -> str:
+    """Why one usage.txt row cannot decide anything, or "": its sheet is void, it lies in a void window, or the session
+    worked in the real checkout instead of its copy (`escaped`, benchGHM.escaped)."""
+    sheet, t = str(row.get("sheet") or ""), str(row.get("t") or "")
+    if row.get("escaped"):
+        return f"[escaped]: {row['escaped']} tool calls named the real checkout"
+    for (label, first, last), why in VOID_SPANS.items():
+        if label in sheet and first <= t <= last:
+            return why
+    return void_reason(sheet)
+
+
 def preset_standing(bench, rows: list[dict]) -> dict:
     """{preset name: {standing, rests_on}}: RECEIPT, COSTS or no receipt yet from rent's whole-preset rows (against
     bare); a preset with rows but no whole-preset comparison is no receipt yet; a preset no row names is never run."""
@@ -253,6 +272,33 @@ def proof_queue(bench, rows: list[dict], result: dict, presets_in_use: dict | No
     return out
 
 
+def stack_names() -> set[str]:
+    """Every short piece name a stack file names (the last path part of a line's first word)."""
+    out = set()
+    for path in sorted((REPO / "loadout" / "stacks").glob("*.txt")):
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            word = line.split("#")[0].split()
+            out.update([word[0].split("/")[-1]] if word else [])
+    return out
+
+
+def shelf(result: dict, stacked: set[str], in_use: dict) -> list[str]:
+    """The pieces a run has tested and no stack names, best standing first, with the presets in use that hold each.
+    Tested is any standing but `never run`; only RECEIPT means the bench showed that the piece itself pays."""
+    order = ["RECEIPT", "no receipt yet", "COSTS"]
+    found = sorted((order.index(s["standing"]), p) for p, s in result.items() if s["standing"] in order and p not in stacked)
+    held = {p: sorted(n for n, pieces in in_use.items() if p in pieces) for _, p in found}
+    out = [f"{len(found)} tested pieces are in no stack; {sum(not v for v in held.values())} of them are in no preset in use either."]
+    for rank, title in enumerate(("RECEIPT: the bench showed it pays", "no receipt yet: it ran, and nothing is decided",
+                                  "COSTS: the bench showed it costs; leave it on the shelf")):
+        mine = [p for r, p in found if r == rank]
+        if mine:
+            out += ["", f"{title} ({len(mine)})"]
+            out += [f"  {p}" + (f"  in presets: {', '.join(held[p][:4])}{f' +{len(held[p]) - 4}' if len(held[p]) > 4 else ''}" if held[p] else "  in no preset in use")
+                    for p in mine]
+    return out
+
+
 def _groups(rows: list[dict], by: str) -> dict:
     """Rows grouped: by arm name (returns {arm: rows}), or by (sheet, model) (returns {key: rows})."""
     groups = {}
@@ -287,6 +333,9 @@ def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         return selftest(bench)
     result = standing(bench)
+    if "--shelf" in argv:
+        print("\n".join(shelf(result, stack_names(), use_presets())))
+        return 0
     if "--disagree" in argv:
         print("\n".join(hand_disagreements(result)) or "no disagreements")
         return 0
@@ -346,9 +395,18 @@ def selftest(bench) -> int:
           and result["tools.lean"]["named"] == [])
     check("a sheet TESTS.md voids is void; an ordinary one is not",
           bool(void_reason("wide-exam.toml b3d04fd9397b")) and not void_reason("wide-exam.toml c8fc1f123a30"))
+    check("a row is void by its sheet, its window or its escape; an ordinary row is not",
+          bool(void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:03:27"})) and bool(void_row({"escaped": 3}))
+          and bool(void_row({"sheet": "wide-exam.toml b3d04fd9397b"})) and not void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:36:13"}))
     parsed = parse_rent(["| tools.lean | lean-long 7291 | momentum (sonnet) | 6/5 | +0.079 | 0.16-0.54 | 0.21-0.54 | +10,210 | +4.8 | 6/6 / 5/5 | COSTS (STALE: x) |"])
     check("a rent row parses to its piece, preset and verdict without the STALE note",
           parsed and parsed[0]["pieces"] == ["tools.lean"] and parsed[0]["verdict"] == "COSTS" and parsed[0]["stale"])
+    said = shelf({"paid": {"standing": "RECEIPT"}, "open": {"standing": "no receipt yet"}, "dear": {"standing": "COSTS"},
+                  "new": {"standing": "never run"}, "stacked": {"standing": "RECEIPT"}}, {"stacked"}, {"p1": {"open"}, "p2": {"stacked"}})
+    check("the shelf holds tested pieces in no stack, best first, and says which no preset uses",
+          said[0].startswith("3 tested pieces are in no stack; 2 of them") and [x.split()[0] for x in said if x.startswith("  ")] == ["paid", "open", "dear"]
+          and "in presets: p1" in "\n".join(said) and "new" not in " ".join(said).split() and "stacked" not in " ".join(said).split())
+    check("stack files are read", len(stack_names()) > 20)
     print("receipts selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 

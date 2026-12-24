@@ -1,0 +1,68 @@
+{
+ "name": "forge-cycle",
+ "description": "One turn of the stackable forge: rank presets, cross the fittest, widen pieces with flow.mod operators, replay the hook bill, and with go write the children as drafts (not benched)",
+ "intent": "children that are cheaper or righter than their parents by a measured margin; every gene comes from a bench row, a soupGHM fitness line or a cache_hookbytes --rent bill, and a child no number backs is dropped. Modelled on the 2026-12-18 forge session, which also showed that start text naming another checkout's whole path voids a bench",
+ "task": "the exam to breed for and at most three parent presets, e.g. headroom-exam with bone-ledger, x-apex and spark-long; with none named, the top three by `soupGHM.py rank`",
+ "steps": [
+  {
+   "op": "ledger",
+   "rules": [
+    "a piece may be in a child only once",
+    "never edit a preset in loadout/presets/use/",
+    "a child is a draft in loadout/presets/experiments/drafts/ until `soupGHM.py proven <child>` passes",
+    "no start text, hook line or recipe names a whole path into another checkout: a session follows it out of its folder"
+   ]
+  },
+  {
+   "op": "hunt",
+   "title": "Genes",
+   "model": "sonnet",
+   "job": "list one gene per item from the parents: a piece they differ on (`soupGHM.py cross A B`), a hook line whose rent tops `cache_hookbytes.py --rent` on a recent transcript, or a flow.mod operator (wrap, fuse, quorum, jit, graft) that would widen a piece's range; evidence is the line that says so",
+   "rounds": 2,
+   "cap": 24
+  },
+  {
+   "op": "fan",
+   "title": "Splice",
+   "model": "sonnet",
+   "job": "say which child the gene goes in and how (take, drop, or a flow.mod spec such as `--wrap save_ladder.py=once`), with the number that backs it; keep=false if no number does"
+  },
+  {
+   "op": "dedup"
+  },
+  {
+   "op": "refute",
+   "title": "Disprove",
+   "skeptics": 2
+  },
+  {
+   "op": "bracket",
+   "title": "Fittest",
+   "top": 3
+  },
+  {
+   "op": "critic",
+   "title": "Missing"
+  },
+  {
+   "op": "gate"
+  },
+  {
+   "op": "prove",
+   "title": "Red first"
+  },
+  {
+   "op": "act",
+   "title": "Write",
+   "job": "write each surviving child as loadout/presets/experiments/drafts/forge-<name>.json, with any flow.mod recipe under loadout/kits/guide/flow/flow.mod/recipes/, copying the parents' JSON shape",
+   "check": "python -B workshop/build/makeGHM.py check-preset <child>"
+  },
+  {
+   "op": "sweep",
+   "title": "Recheck"
+  },
+  {
+   "op": "report"
+  }
+ ]
+}

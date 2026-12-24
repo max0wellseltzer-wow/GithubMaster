@@ -34,6 +34,7 @@ def install(repo: Path) -> None:
     repo = Path(repo).resolve()
     if not repo.is_dir() or memory_clock.git(repo, "rev-parse", "--git-dir").returncode:
         raise SystemExit(f"REFUSED: memory.clock needs a git repo, and {repo} is not one. Nothing written.")
+    settings_merge.repo_folder(repo)
     if memory_clock.selftest():                              # a tool that fails its own test is never installed
         raise SystemExit("REFUSED: memory.clock failed its selftest. Nothing written.")
     (repo / FILE).parent.mkdir(parents=True, exist_ok=True)

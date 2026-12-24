@@ -136,12 +136,17 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
 | `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
 | `start-price` | check | each arm's start context: first-request tokens, tool and skill counts |
+| `breed` | do | the next contender from measured parts: the soup's champion, a cross of the two best, or the last winner with its losing gene fixed |
+| `crown-verdict` | decide | a contender on every panel at once, by crownGHM's bar set beforehand; exits crowned, missing, not |
 | `arm-tournament` | check | every arm on the held-out exam for N shuffled rounds, one row per run |
 | `ceiling-check` | decide | every arm passes every check? the exam cannot rank: harden it (fail) or go on (pass) |
 | `industry-bench` | check | arms on a seeded SWE-bench Verified subset, graded by the official harness |
 | `paired-verdict` | decide | per task, arm minus control, paired; a winner only past the noise rule: keep, drop |
 | `tool-rent` | check | one tool's start tokens per turn against what it saves on real tasks |
 | `promote` | carry | a kept winner becomes the default for new sessions, with Max's yes and an undo |
+| `free-play` | play | simulated people with their own goals and habits use the thing unscripted; transcripts, no score |
+| `play-read` | check | every fault, friction, delight, surprise use and idea in the transcripts, each with its quote |
+| `play-more` | decide | play again (more), the round found nothing new of ours (none), a fault survived two fixes (stuck) |
 
 | Flow | Steps |
 |---|---|
@@ -159,11 +164,13 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `stale-claims` | gather PROOF.md and memory claims; loop until pick-next none: pick-next, recheck; receipts, seeds, handoff |
 | `whole-session` | use pickup; the bursts steps (its handoff left to the finale); claim release; use finale |
 | `fleet-sweep` | census, refresh, census, save-gate: every open PR sorted, stale ones brought up to date; no merging |
+| `discover` | free-play, play-read; loop until play-more none or stuck: inspire, work, first-hand, free-play, play-read, play-more; save-gate, harvest, handoff |
 | `fleet-wave` | ask-once, mine, work, integrate, no-bloat, save-gate: N bounded fixes the repo asks for, as one checked PR |
 | `preset-tournament`, `layer-evolution`, `memory-gauntlet`, `tool-rent`, `crown-default` | the bench flows: pre-register, price, race arms, paired verdict, promote |
 
 Which to reach for: a session opens, `pickup`. A new tool, guard or check, `forge`. Something broke or a session
 erred, `fix`. A quiet hour, `undone-sweep` or `stale-claims`. PRs piling up, `land-prs`. A big ask, `bursts`.
+A thing people will use (a plugin, a skill, an app), and no idea what to improve next: `discover`.
 
 ## Bursts: a big ask, one subject at a time
 

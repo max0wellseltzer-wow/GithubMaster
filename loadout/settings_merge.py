@@ -114,6 +114,8 @@ def save(target: Path, settings: dict) -> None:
     if target.parent.name == ".claude":
         own_file(target.parent.parent, target)
     board = target.with_name("switchboard.json")
+    if target.name == "settings.json":
+        unlist(target, settings)
     slots = None
     if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
         slots = json.loads(board.read_text(encoding="utf-8-sig"))
@@ -126,6 +128,28 @@ def save(target: Path, settings: dict) -> None:
     if slots is not None:
         swap_in(board, json.dumps(slots, indent=2) + "\n")
     swap_in(target, text)
+
+
+def unlist(target: Path, settings: dict) -> None:
+    """Take out of `settings` each SessionStart hook the workspace's start list already runs (.claude/startpack.txt,
+    read by kits/hookkit.hooks_in_force: the one reader of where hooks are listed). An installer sees its start hook
+    missing from settings.json, adds it, and the hook then ran twice at every start: once from the list and once as
+    a new hook or slot (found 2026-12-18 with doctor.base's start_hook on GithubMaster)."""
+    starts = settings.get("hooks", {}).get("SessionStart") if isinstance(settings.get("hooks"), dict) else None
+    if not starts or not target.with_name("startpack.txt").is_file():
+        return
+    source = lambda matcher: "" if matcher in (None, "*") else matcher  # noqa: E731
+    listed = {(source(row["matcher"]), row["command"]) for row in piece(LOADOUT / "kits" / "hookkit.py").hooks_in_force(
+        target.parent.parent, "SessionStart") if row["source"] == "startpack.txt"}
+    kept = []
+    for group in starts:
+        left = [hook for hook in group.get("hooks", []) if (source(group.get("matcher")), hook.get("command")) not in listed]
+        if left:
+            kept.append({**group, "hooks": left})
+    if kept:
+        settings["hooks"]["SessionStart"] = kept
+    else:
+        del settings["hooks"]["SessionStart"]
 
 
 def usage_lines(doc: str | None) -> str:
@@ -160,6 +184,7 @@ def repo_folder(repo: Path) -> Path:
         ran = sys.modules.get("__main__")
         by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
         raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written." + (usage_lines(ran.__doc__) if by_hand else ""))
+    sound(Path(repo))                   # and when its settings are damaged, before the piece writes its first file
     return Path(repo)
 
 
@@ -497,6 +522,22 @@ def unhook_scripts(repo: Path, needle: str, matcher: str | None = None, script: 
     return removed
 
 
+def unpermit(repo: Path, kind: str, rules: list) -> int:
+    """Take rules out of permissions.<kind> in the repo's settings.json (a piece that stopped writing them).
+    Returns how many went; the file is not written when none did."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    have = settings.get("permissions", {}).get(kind, [])
+    kept = [rule for rule in have if rule not in rules]
+    if len(kept) == len(have):
+        return 0
+    settings["permissions"][kind] = kept
+    save(target, settings)
+    return len(have) - len(kept)
+
+
 def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
     """Remove every hook group whose command mentions `needle`. For a piece retiring its OWN old hook
     when it is run on an older workspace; never for another piece's. Returns how many were removed.
@@ -747,6 +788,8 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
             os.chmod(hooks / name, 0o755)
     (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
     env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
+    # A cloud session's own variables can hold an em dash; an ASCII Python raises before it starts any child with one.
+    env = {key: value for key, value in env.items() if value.isascii()}
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
             "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
         del env[key]
@@ -758,10 +801,12 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
 def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
     """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
     flag (`--help` is not a folder to make) or a path that is no folder; with `flags` (the options the piece has),
-    a later argument that starts with `-` and is none of them too. The piece's own usage lines (the indented
+    a later argument that starts with `-` and is none of them too, and a repo whose settings are damaged (sound: half
+    of the installers copied their files in first and only then met them, 2026-12-24). The piece's own usage lines (the indented
     `python ...` lines of its docstring) are printed instead."""
     odd = [arg for arg in args[1:] if arg.startswith("-") and arg not in flags] if flags is not None else []
     if args and not args[0].startswith("-") and Path(args[0]).is_dir() and not odd:
+        sound(Path(args[0]))            # damaged settings are refused here, before the piece copies its first file
         return Path(args[0])
     why = f"{odd[0]} is not an option of this piece" if odd else f"{args[0]} is not a folder" if args else "no repo was given"
     raise SystemExit(f"REFUSED: {why}. Nothing was written." + usage_lines(doc))
@@ -769,7 +814,8 @@ def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
 
 def unmade_repo(script: Path, usage: bool = True) -> list:
     """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
-    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
+    is no folder, each from an empty folder, and with a repo whose settings do not parse. A refused run exits 1, prints
+    its usage (or what is damaged) and leaves nothing behind.
     usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
     import tempfile
     if str(LOADOUT) not in sys.path:
@@ -785,6 +831,13 @@ def unmade_repo(script: Path, usage: bool = True) -> list:
             bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
             bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
             bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as hurt:       # a repo whose settings do not parse
+        (Path(hurt) / ".claude").mkdir()
+        (Path(hurt) / ".claude" / "settings.json").write_text('{"hooks": {', encoding="utf-8")
+        done = warmrun.shared().run([sys.executable, "-B", str(script), hurt], cwd=hurt, capture=True)
+        left = sorted(path.relative_to(hurt).as_posix() for path in Path(hurt).rglob("*") if path.is_file())
+        bad += [f"damaged settings were not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "does not parse" not in done.stderr))
+        bad += [f"a repo with damaged settings was half installed: {', '.join(left)}"] * (done.returncode != 0 and left != [".claude/settings.json"])     # one that needs no settings may finish
     return bad
 
 
@@ -1635,6 +1688,8 @@ def selftest() -> int:
             print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
         if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
             problems.append("hostile() kept a git key the caller's environment passed")
+        if "NOTE" in hostile(Path(tmp) / "machine", {"NOTE": "a \u2014 b"}):
+            problems.append("hostile() kept a variable its ASCII locale cannot hand to a child process")
         if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
             problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
         lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})
@@ -1685,6 +1740,21 @@ def selftest() -> int:
         command = start_hook(repo, own)
         if not command.startswith('python -B "$CLAUDE_PROJECT_DIR/loadout/toolGHM.py"'):
             problems.append(f"a tool inside the repo is not named under a live $CLAUDE_PROJECT_DIR (escaped, it never runs): {command}")
+        # the start list already runs the tool: settings.json then names only cache_startpack.py --hook (2026-12-18)
+        target = repo / ".claude" / "settings.json"
+        held = target.read_text(encoding="utf-8")
+        target.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}]}}), encoding="utf-8")
+        (repo / ".claude" / "startpack.txt").write_text(f"# list\nfirst {command}\n", encoding="utf-8")
+        start_hook(repo, own)
+        if "toolGHM.py" in target.read_text(encoding="utf-8"):
+            problems.append("a start hook the start list already runs was added to settings.json: it runs twice")
+        (repo / ".claude" / "startpack.txt").write_text("# list\n", encoding="utf-8")
+        start_hook(repo, own)
+        if "toolGHM.py" not in target.read_text(encoding="utf-8"):
+            problems.append("a start hook the start list does not run was not added")
+        (repo / ".claude" / "startpack.txt").unlink()
+        target.write_text(held, encoding="utf-8")
     with tempfile.TemporaryDirectory() as tmp:            # Windows, planted: PATH names the WSL launcher first
         git_exe, bash_exe = Path(tmp) / "Git" / "cmd" / "git.exe", Path(tmp) / "Git" / "bin" / "bash.exe"
         wsl = {"bash": r"C:\Windows\System32\bash.exe", "git": str(git_exe)}

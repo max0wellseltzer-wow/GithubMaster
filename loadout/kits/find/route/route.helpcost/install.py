@@ -2,7 +2,8 @@
 
 Card 042, resting on F5 (a helper's cost was outside the row). Why: without it no routing piece can be judged.
 `python .claude/hooks/helpcost.py run --arm A --task T -- <start line>` appends the helper's usage to
-.claude/state/helper-ledger.txt. Core only: the line is not yet joined to card 001's ledger_run.py (not built).
+.claude/state/helper-ledger.txt; `helpcost.py verdict RIGHT|WRONG` then moves the run, with its cost, into the ledger of
+runs (card 001's ledger_run.py: install ledger.run too, as stack helpers does).
 Cost every session: 0 at start, no hook.
 Measured: not measured.
 

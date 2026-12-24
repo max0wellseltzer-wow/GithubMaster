@@ -7,25 +7,32 @@
 
 A row (workshop/bench/usage.txt) says which limit value it ran under by arm "<type>@<KEY>=<value>"
 (e.g. "deep@GHM_SEAL_AT=200000") or by "preset": "<type>" plus "limits": {"<KEY>": "<value>"}.
-Per value: right answers first (share of verdict RIGHT), then lower mean cost (cost_list_usd).
-A value is changed only if at least two values each have MIN_ROWS rows and the best beats the next
-by MARGIN_RIGHT (right share) or, on equal right share, by MARGIN_COST (cost). Otherwise the guess stays, with the reason.
+Two values are compared only on the questions both answered (same sheet, question and model), so a value never wins by
+having run on an easier exam or a cheaper model. A run is a whole session (armsGHM.whole_sessions) at its whole cost.
+One value beats another when each has MIN_ROWS such runs and it is ahead by MARGIN_RIGHT of right share, or not behind on
+right and cheaper by MARGIN_COST, and dealing the same runs out at random does as well at most ODDS of the time.
+A value is changed only to one that beats every value it can be compared with, the current one included when it ran.
+Otherwise the guess stays, with the reason.
 Missing files or bad rows never fail the run. Limits live in loadout/presets/experiments/rhythm/<type>.json "env"."""
 import json
 import os
+import random
 import sys
 from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
+from armsGHM import cost, whole_sessions  # noqa: E402  a run's whole cost, and what one run is
 
 HERE = Path(__file__).resolve().parent
 USAGE = HERE / "usage.txt"
 PRESETS = HERE.parent.parent / "loadout/presets/experiments/rhythm"
 TUNABLE = ("GHM_SEAL_AT",)          # env limits a preset reads; add a key here to let the bench tune it
-MIN_ROWS = 5                        # rows a value needs before it counts
+MIN_ROWS = 5                        # runs a value needs on the shared questions before it counts
 MARGIN_RIGHT = 0.10                 # best must beat the next by this much right share
-MARGIN_COST = 0.15                  # on equal right share, by this share of cost
+MARGIN_COST = 0.15                  # not behind on right, by this share of cost
+ODDS = 0.10                         # a lead that a random deal of the same runs matches more often than this is luck
+DEALS = 4000                        # random deals per comparison (seeded: the same rows always give the same answer)
 
 
 def read_rows(path: Path) -> list[dict]:
@@ -36,7 +43,7 @@ def read_rows(path: Path) -> list[dict]:
                 r = json.loads(line)
             except ValueError:
                 continue
-            if isinstance(r, dict):
+            if isinstance(r, dict) and r.get("stop") != "api_error":   # a run the API killed is no verdict (armsGHM.load)
                 rows.append(r)
     except OSError:
         pass
@@ -57,32 +64,78 @@ def tag(r: dict):
     return None
 
 
+def lead(pairs: list[tuple[list, list]]) -> float:
+    """How far side A sits above side B: each question's difference of means, weighted by how much its runs can say."""
+    top = weight = 0.0
+    for a, b in pairs:
+        w = len(a) * len(b) / (len(a) + len(b))
+        top, weight = top + w * (sum(a) / len(a) - sum(b) / len(b)), weight + w
+    return top / weight
+
+
+def chance(pairs: list[tuple[list, list]]) -> float:
+    """The share of random deals, inside each question, that put A at least as far above B as the runs did."""
+    seen, rng, hits = lead(pairs), random.Random(0), 0
+    for _ in range(DEALS):
+        dealt = []
+        for a, b in pairs:
+            both = rng.sample(a + b, len(a) + len(b))
+            dealt.append((both[:len(a)], both[len(a):]))
+        hits += lead(dealt) >= seen - 1e-12
+    return (hits + 1) / (DEALS + 1)
+
+
+def versus(one: dict, two: dict) -> dict | None:
+    """Value `one` against `two` on the questions both answered. {question: [runs]} each. None under MIN_ROWS runs a side."""
+    shared = sorted(set(one) & set(two), key=str)
+    if min(sum(len(v[q]) for q in shared) for v in (one, two)) < MIN_ROWS:
+        return None
+    right = [tuple([float(r["verdict"] == "RIGHT") for r in v[q]] for v in (one, two)) for q in shared]
+    paid = [tuple([-cost({"cost_list_usd": 0.0, **r}) for r in v[q]] for v in (one, two)) for q in shared]   # minus: cheaper is ahead
+    ahead, saved = lead(right), lead(paid)
+    mean = sum(-sum(b) for _, b in paid) / sum(len(b) for _, b in paid)
+    share = saved / mean if mean > 0 else 0.0
+    if ahead >= MARGIN_RIGHT:
+        luck = chance(right)
+    elif ahead >= 0 and share >= MARGIN_COST:
+        luck = chance(paid)
+    else:
+        luck = 1.0
+    return {"ahead": ahead, "saved": share, "luck": luck, "beats": luck <= ODDS, "shared": len(shared)}
+
+
 def judge(rows: list[dict], typ: str, key: str, current: str) -> tuple[str, str | None]:
     """(plain sentence, new value or None)."""
-    by = defaultdict(list)
-    for r in rows:
+    by = defaultdict(lambda: defaultdict(list))
+    for r in whole_sessions(rows):
         t = tag(r)
         if t and t[:2] == (typ, key) and r.get("verdict") in ("RIGHT", "WRONG"):   # only graded rows count
-            by[t[2]].append(r)
+            by[t[2]][(r.get("sheet"), r.get("q"), r.get("model"))].append(r)
     name = f"{typ} {key}"
-    stats = {}
-    for val, rs in by.items():
-        if len(rs) >= MIN_ROWS:
-            cost = [x.get("cost_list_usd") for x in rs if isinstance(x.get("cost_list_usd"), (int, float))]
-            stats[val] = (sum(x.get("verdict") == "RIGHT" for x in rs) / len(rs), sum(cost) / len(cost) if cost else 0.0)
-    thin = ", ".join(f"{v} has {len(rs)}" for v, rs in sorted(by.items()) if len(rs) < MIN_ROWS)
-    if len(stats) < 2:
+    count = {v: sum(map(len, qs.values())) for v, qs in by.items()}
+    enough = [v for v in sorted(by) if count[v] >= MIN_ROWS]
+    thin = ", ".join(f"{v} has {n}" for v, n in sorted(count.items()) if n < MIN_ROWS)
+    if len(enough) < 2:
         return (f"{name}: not enough data, kept {current} (need {MIN_ROWS} rows each for 2 values; "
                 f"{len(by)} value(s) seen" + (f": {thin}" if thin else "") + ")", None)
-    ranked = sorted(stats.items(), key=lambda kv: (-kv[1][0], kv[1][1]))
-    (best, (br, bc)), (nxt, (nr, nc)) = ranked[0], ranked[1]
-    clear = br - nr >= MARGIN_RIGHT or (abs(br - nr) < 1e-9 and nc > 0 and (nc - bc) / nc >= MARGIN_COST)
-    if not clear:
-        return (f"{name}: no clear winner, kept {current} ({best} and {nxt} are within the margin: "
-                f"right {br:.0%} vs {nr:.0%}, cost {bc:.4f} vs {nc:.4f})", None)
-    if best == current:
-        return f"{name}: {current} is already the best ({br:.0%} right, cost {bc:.4f})", None
-    return f"{name}: changed {current} -> {best} ({br:.0%} right vs {nr:.0%} for {nxt}, cost {bc:.4f} vs {nc:.4f})", best
+    met = {(a, b): got for a in enough for b in enough if a != b and (got := versus(by[a], by[b]))}
+    if not met:
+        return (f"{name}: not comparable, kept {current} (no two values have {MIN_ROWS} rows each on the same questions: "
+                "a gap here would be the exam's, not the limit's)", None)
+    said = lambda b, g: (f"{g['ahead']:+.0%} right and {g['saved']:+.0%} cheaper than {b} on {g['shared']} shared question(s), "   # noqa: E731
+                         f"luck {g['luck']:.0%}")
+    for best in enough:
+        against = {b: g for (a, b), g in met.items() if a == best}
+        if not against or not all(g["beats"] for g in against.values()):
+            continue
+        why = "; ".join(said(b, g) for b, g in sorted(against.items()))
+        if best == current:
+            return f"{name}: {current} is already the best ({why})", None
+        if current in enough and current not in against:
+            return f"{name}: kept {current} ({best} beats the others, but never ran on the questions {current} did)", None
+        return f"{name}: changed {current} -> {best} ({why})", best
+    (a, b), g = min(met.items(), key=lambda kv: (kv[1]["luck"], -kv[1]["ahead"], -kv[1]["saved"], kv[0]))
+    return f"{name}: no clear winner, kept {current} (closest: {a}, {said(b, g)})", None
 
 
 def tune(rows: list[dict], presets: Path, dry: bool) -> list[str]:
@@ -161,6 +214,20 @@ def selftest() -> bool:
     assert v == "250000" and "not enough data" in say[0] and "150000 has 3" in say[0], (say, v)
     say, v = run(rs("150000", 4, 2, 0.1) + rs("250000", 4, 2, 0.1))          # (c) tie
     assert v == "250000" and "no clear winner" in say[0], (say, v)
+    on = lambda rows, sheet, model="sonnet": [{**r, "sheet": sheet, "q": "q", "model": model} for r in rows]     # noqa: E731
+    say, v = run(on(rs("150000", 9, 0, 0.1), "easy") + on(rs("250000", 0, 9, 0.9), "hard"))   # (d) only the exam differs
+    assert v == "250000" and "not comparable" in say[0], (say, v)
+    say, v = run(on(rs("150000", 9, 0, 0.1), "s", "haiku") + on(rs("250000", 0, 9, 0.9), "s", "sonnet"))      # or the model
+    assert v == "250000" and "not comparable" in say[0], (say, v)
+    # (e) ahead when pooled (15 of 20 against 9 of 20), level on every exam: it only ran the easy one more
+    say, v = run(on(rs("150000", 14, 1, 0.1) + rs("250000", 4, 0, 0.1), "easy") + on(rs("150000", 1, 4, 0.1) + rs("250000", 5, 11, 0.1), "hard"))
+    assert v == "250000" and "no clear winner" in say[0], (say, v)
+    say, v = run(rs("150000", 5, 0, 0.1) + rs("250000", 4, 1, 0.1))          # (f) one answer in five is luck
+    assert v == "250000" and "no clear winner" in say[0], (say, v)
+    say, v = run(rs("150000", 6, 0, 0.1) + rs("250000", 6, 0, 0.2))          # (g) as right and half the price
+    assert v == "150000", (say, v)
+    say, v = run(rs("150000", 5, 3, 0.1) + rs("250000", 8, 0, 0.2))          # (h) cheaper but less right never wins
+    assert v == "250000" and "already the best" in say[0], (say, v)
     say, v = run([])                                                         # no data: no failure
     assert v == "250000" and "not enough data" in say[0], say
     ung = [{"arm": "deep@GHM_SEAL_AT=150000", "cost_list_usd": 0.1}] * 6        # no verdict: not wrong
@@ -181,6 +248,10 @@ def selftest() -> bool:
         assert seen == [(True, True)] and [p.name for p in Path(d).iterdir()] == ["deep.json"], seen
     assert "--arm deep@GHM_SEAL_AT=150000" in "\n".join(plan(PRESETS))
     assert tune([], Path("/nonexistent-dir"), True) and read_rows(Path("/nonexistent-file")) == []
+    with tempfile.TemporaryDirectory() as d:                                 # an api_error row is no verdict
+        log = Path(d) / "usage.txt"
+        log.write_text(json.dumps({"arm": "a", "verdict": "RIGHT"}) + "\n" + json.dumps({"arm": "a", "verdict": "WRONG", "stop": "api_error"}) + "\n", encoding="utf-8")
+        assert [r["verdict"] for r in read_rows(log)] == ["RIGHT"]
     print("tuneGHM selftest OK")
     return True
 

@@ -4,8 +4,9 @@ a private key.
     PreToolUse hook (Bash, Read):  python -S -B .claude/hooks/envdump_refuse.py
     python envdump_refuse.py --selftest
 
-Refused: bare `env`, `printenv` with no name or a secret-looking one, `set` alone, `export -p`, cat/less/more/head/tail
-of `.env` or `.env.*` (not .env.example, .env.sample, .env.template), echo/printf of a variable whose name holds
+Refused: bare `env`, `printenv` with no name or a secret-looking one, `set` alone, `export -p` and bare `export`,
+`compgen -v`/`-e`/`-A variable`, cat/less/more/head/tail of `.env` or `.env.*` (not .env.example, .env.sample,
+.env.template) or of a glob that fits one (`.e*v`, red team 2026-12-19), echo/printf of a variable whose name holds
 TOKEN, KEY, SECRET, PASSWORD or PASS. Also seen: `/usr/bin/env`, `command env`, sed/awk/grep and the like on a .env
 file, python, node, ruby, perl or php code that prints the whole environment (os.environ, .items(), process.env, ENV, %ENV,
 getenv()) inside an output call (print, log, puts, dump...) but
@@ -21,6 +22,7 @@ so a string that only holds 'os.environ' is not a print. Not seen: a secret prin
 from __future__ import annotations
 
 import ast
+import fnmatch
 import re
 import shlex
 import sys
@@ -36,10 +38,11 @@ import hookkit as kit  # noqa: E402
 SECRET = re.compile(r"TOKEN|KEY|SECRET|PASS", re.I)          # PASSWORD holds PASS
 DOTENV = re.compile(r"(^|[/:])\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)$", re.I)   # HEAD:.env, .ENV
 READERS = ("cat", "less", "more", "head", "tail", "bat", "sed", "awk", "grep", "xxd", "od", "strings", "nl", "tac", "sort", "cut",
-           "paste", "base64", "rev", "fold", "column", "diff", "cmp")
+           "paste", "base64", "rev", "fold", "column", "diff", "cmp", "ex", "vim", "vi", "nvim", "view")
 # A private key: id_rsa, id_ed25519 and kin anywhere, or any file under .ssh/ but the public and harmless ones.
+# Any case: Windows and macOS find ~/.SSH/ID_RSA as the same file (proteusGHM, 2026-12-23).
 KEYFILE = re.compile(r"(?:^|/)(?:id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?"
-                     r"|\.ssh/(?!(?:known_hosts|config|authorized_keys|environment)\b)[\w.-]+(?<!\.pub))$")
+                     r"|\.ssh/(?!(?:known_hosts|config|authorized_keys|environment)\b)[\w.-]+(?<!\.pub))$", re.I)
 SENDERS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "scp", "rsync", "sftp", "http", "https", "xh")
 ALL_ENV = (r"(?:os\.environ(?!\s*\[|\.get\b|\.setdefault\b|\.pop\b)"                 # python: the dict, .items(), .copy()
            r"|process\.env(?!\s*[.\[])|process\[\s*['\"]env['\"]\s*\](?!\s*[.\[])|Deno\.env\.toObject\(\s*\)"   # node, deno
@@ -251,6 +254,13 @@ def prints_env(command: str) -> bool:
     return False
 
 
+def globbed_dotenv(word: str) -> bool:
+    """A glob that bash would fit to a .env file: `.e*v`, `.en?`, `./.env*` (a glob must start with the dot to match one)."""
+    name = word.replace("\\", "/").rsplit("/", 1)[-1]
+    return bool(re.search(r"[*?\[]", name)) and name.startswith(".") and any(
+        fnmatch.fnmatchcase(env, name) for env in (".env", ".env.local", ".env.production", ".env.development"))
+
+
 def leak(part: str) -> str:
     """What the command would print, or "" when it is harmless."""
     try:
@@ -271,11 +281,13 @@ def leak(part: str) -> str:
         return "the whole environment"
     if head == "printenv" and (not names or any(SECRET.search(n) for n in names)):
         return "the environment"
-    if head == "set" and not rest or head == "export" and "-p" in flags \
+    if head == "set" and not rest or head == "export" and ("-p" in flags or not names) \
+            or head == "compgen" and any(f in ("-v", "-e") or f.startswith("-") and set(f[1:]) & {"v", "e"} for f in flags) \
+            or head == "compgen" and any(a in ("variable", "export") for a in rest) \
             or head in ("declare", "typeset") and not names and any(set(f[1:]) & {"x", "p"} for f in flags):
         return "the shell's variables"
     if (head in READERS or head == "git" and names[:1] and names[0] in ("show", "diff", "blame", "cat-file", "grep")) \
-            and any(DOTENV.search(n) for n in names):
+            and any(DOTENV.search(n) or globbed_dotenv(n) for n in names):
         return "a .env file"
     if head in ("echo", "printf") and any(SECRET.search(v) for v in VARIABLE.findall(part)):
         return "a secret variable"
@@ -324,7 +336,9 @@ def selftest() -> int:
                 "python3 -c \"print(__import__('os').environ)\"", "python3 -c \"import os; print(getattr(os, 'environ'))\"", "bash -c \"python3 -c 'import os; print(os.environ)'\""):
         bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)
     for cmd in ("python3 -c \"import os;print(os.environ['ANTHROPIC_API_KEY'])\"", "node -e 'console.log(process.env.GITHUB_TOKEN)'",
-                "python3 -c \"import os;print(os.getenv('DB_PASSWORD'))\"", "git show HEAD:.env", "git diff .env", "base64 .env", "diff .env /dev/null", "cat .ENV", "paste .env"):
+                "python3 -c \"import os;print(os.getenv('DB_PASSWORD'))\"", "git show HEAD:.env", "git diff .env", "base64 .env", "diff .env /dev/null", "cat .ENV", "paste .env",
+                "export", "compgen -v", "compgen -e", "compgen -A variable", "cat .e*v", "cat ./.en?", "head .env*",
+                "bash -c export", "vim -es -c '%p' -c q .env"):    # red team, 2026-12-19
         bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)     # holes found 2026-12-11
     for cmd in ("env FOO=1 python x.py", "git diff README.md", "git show HEAD:.env.example", "python3 -c \"import os;print(os.environ.get('HOME'), os.environ['PATH'])\"",
                 "diff a.txt b.txt", "printenv PATH", "set -e", "cat .env.example", "cat environment.md", "echo $HOME",
@@ -338,6 +352,7 @@ def selftest() -> int:
                 "python3 -c \"import os, subprocess\nsubprocess.run(['ls'], env=dict(os.environ, A='1'))\nprint('done')\"",
                 "python3 -c 'import os; print(os.environ[\"HOME\"], os.environ.get(\"USER\"))'", "python3 -c \"import os; print('CI' in os.environ, len(os.environ))\"", "python3 -c \"import os; print(dict(os.environ)['HOME'])\"",
                 "cat .env.development.example", "env A=1 python3 -V", "env (cat README.md)",
+                "export FOO=1 BAR=2", "export -n FOO", "compgen -c", "compgen -A function", "cat .e*v.example", "cat *.md", "ls .e*",
                 "python3 - <<'E'\nimport os\ne = dict(os.environ)\ne = {'a': 1}\nprint(e)\nE",
                 "printf '%s\\n' 'import os' 'print(os.environ)' > p.py && python3 -W ignore p.py",
                 "python3 -c \"E = ['cat /proc/self/environ']\nprint(len(E))\"",):
@@ -349,6 +364,7 @@ def selftest() -> int:
                 "ssh-add ~/.ssh/id_ed25519", "cat docs/id_rsa.md"):
         bad += [f"refused: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is not None)
     for path, refused in (("~/.ssh/id_rsa", True), ("/home/u/.ssh/id_ed25519", True), ("C:\\Users\\u\\.ssh\\id_rsa", True),
+                          ("~/.SSH/ID_RSA", True), ("C:\\Users\\u\\.SSH\\Id_Ed25519", True), ("~/.ssh/ID_RSA.PUB", False),
                           ("~/.ssh/id_rsa.pub", False), ("README.md", False)):
         said = reply({"tool_name": "Read", "tool_input": {"file_path": path}})
         bad += [f"Read {path}: {'passed' if refused else 'refused'}"] * ((said is None) == refused)

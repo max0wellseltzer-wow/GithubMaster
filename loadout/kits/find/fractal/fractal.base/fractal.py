@@ -303,6 +303,13 @@ def build(repo: Path) -> dict:
     nodes = [n for n in listed if n.get("source_file")]
     if not nodes:
         raise SystemExit(f"fractal: {GRAPH} has {len(listed)} nodes and none with a source_file: nothing to index")
+    # graphify names a community after its hub; when the hub is a docstring (a `rationale` node) the name is that
+    # docstring again, not a topic, and it rode on every start card (2026-12-19: hookkit's 95 B docstring put the
+    # spark-savers presets over their start budget). Notes' headings stay topics.
+    docstrings = {n.get("label") for n in nodes if n.get("file_type") == "rationale"}
+    for n in nodes:
+        if n.get("community_name") in docstrings:
+            n["community_name"] = ""
     file_of = {n["id"]: ident(posix_path(n["source_file"])) for n in nodes}           # a card id: # and % escaped
     degree, between = Counter(), defaultdict(Counter)       # between[file][(other file, relation)]
     near = defaultdict(Counter)                             # near[symbol id][(relation, other label)]
@@ -1301,6 +1308,24 @@ def named_selftest(tmp: Path) -> list:
             + [f"exam did not count a twin's path or the named file: {right}/3"] * (right != 3))
 
 
+def docstring_topic_selftest(tmp: Path) -> list:
+    """A community graphify named after a docstring is no topic on any card; one named after a note's heading is."""
+    doc = "One command of a shell line as the shell reads it: its words"
+    nodes = [{"id": "k", "label": "kit.py", "source_file": "hooks/kit.py"},
+             {"id": "k_d", "label": doc, "file_type": "rationale", "source_file": "hooks/kit.py", "community_name": doc},
+             {"id": "k_f", "label": "run_kit", "source_file": "hooks/kit.py", "_callable": True, "community_name": "Session hooks here"},
+             {"id": "n", "label": "Session hooks here", "file_type": "document", "source_file": "notes/hooks.md", "community_name": "Session hooks here"}]
+    links = [{"source": "k", "target": "k_d", "relation": "contains"}, {"source": "k", "target": "k_f", "relation": "contains"}]
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": links}), encoding="utf-8")
+    build(tmp)
+    db = connect(tmp)
+    cards = card(db, "hooks/") + card(db, ".") + card(db, "hooks/kit.py")
+    db.close()
+    return (["a docstring's community name rode on a card as a topic"] * ("[One command of a shell" in cards)
+            + ["a note heading's community name was dropped as a topic"] * ("Session hooks here" not in cards))
+
+
 def rank_selftest(tmp: Path) -> list:
     """rank: PageRank restarts at its seeds and flows along def-ref edges; the map fits its token budget; exam --by rank."""
     bad = []
@@ -1403,6 +1428,7 @@ def selftest() -> int:
     bad += ["find on nonsense claims a hit"] * ("nothing" not in find(db, "zzzqqq"))
     bad += named_selftest(Path(tempfile.mkdtemp()))
     bad += rank_selftest(Path(tempfile.mkdtemp()))
+    bad += docstring_topic_selftest(Path(tempfile.mkdtemp()))
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()

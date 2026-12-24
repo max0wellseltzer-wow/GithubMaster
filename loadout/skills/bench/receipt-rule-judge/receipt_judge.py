@@ -9,7 +9,8 @@ sheet, question and model. Reads usage.txt through armsGHM.load. Reads only. No 
 
 Verdicts: RECEIPT (cheaper on every run, and every arm run RIGHT); NOT ALL RIGHT (cheaper, but an arm run was
 WRONG: a loss, as armsGHM counts it); NO RECEIPT (the costs overlap); TOO FEW (under 3 runs a side).
-NO KEY rows are left out, as evolveGHM leaves them out. Standard library only.
+NO KEY rows are left out, as evolveGHM leaves them out, and so is a run the API killed (stop api_error), as
+model_route.py leaves it out: it measured the outage, not the arm. Standard library only.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def verdict(bare: list, arm: list) -> str:
 def judge(rows: list, arm_only: str = "", sheet_only: str = "") -> list[str]:
     groups = defaultdict(lambda: defaultdict(list))
     for row in rows:
-        if row.get("verdict") == "NO KEY" or (sheet_only and sheet_only not in row["sheet"]):
+        if row.get("verdict") == "NO KEY" or row.get("stop") == "api_error" or (sheet_only and sheet_only not in row["sheet"]):
             continue
         groups[(row["sheet"], row.get("q", ""), row.get("model", ""))][row["arm"]].append(row)
     lines = []
@@ -70,12 +71,14 @@ def selftest() -> int:
     rows += [row("under", c, q="q5") for c in (0.99, 0.5, 0.6)] + [row("bare", c, q="q5") for c in (1.0, 1.1, 1.2)]  # just under bare min: a receipt
     rows += [row("short", c, q="q2") for c in (0.1, 0.2)] + [row("bare", c, q="q2") for c in (1.0, 1.0, 1.0)]
     rows += [row("good", 9.0, "NO KEY", q="q3")]
+    rows += [row(a, c, q="q6") for a, cs in (("bare", (1.0, 1.1, 1.2)), ("outage", (0.5, 0.6, 0.7))) for c in cs]
+    rows += [dict(row(a, 0.01, "WRONG", q="q6"), stop="api_error") for a in ("bare", "outage")]       # an outage is no loss of the arm, and no cheap bare run
     out = "\n".join(judge(rows))
     bad = []
     for want in ("RECEIPT", "NOT ALL RIGHT", "NO RECEIPT", "TOO FEW"):
         bad += [] if want in out else [f"missing verdict {want}"]
     got = {line[15:37].strip(): line[:14].strip() for line in judge(rows) if "runs 3/3" in line}
-    for arm_, want_ in (("good", "RECEIPT"), ("wrong", "NOT ALL RIGHT"), ("overlap", "NO RECEIPT"), ("tie", "NO RECEIPT"), ("under", "RECEIPT")):
+    for arm_, want_ in (("good", "RECEIPT"), ("wrong", "NOT ALL RIGHT"), ("overlap", "NO RECEIPT"), ("tie", "NO RECEIPT"), ("under", "RECEIPT"), ("outage", "RECEIPT")):
         bad += [] if got.get(arm_) == want_ else [f"arm {arm_}: want {want_}, got {got.get(arm_)}"]
     bad += [] if "NO KEY" not in out else ["a NO KEY row was judged"]
     print("\n".join(bad) or "RECEIPT JUDGE OK")

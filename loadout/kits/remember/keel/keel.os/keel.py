@@ -45,6 +45,8 @@ CHECK = re.compile(r"\b(pytest|unittest|tox|nox|npm (run )?test|yarn test|pnpm t
 FAILED = re.compile(r"\b(FAILED|FAIL:|ERROR:|Traceback|AssertionError|\d+ failed|npm ERR)", re.I)
 CUES = re.compile(r"\b(instead|replaces?|replaced|wrong|no longer|not|rather|actually|changes?|changed|now|correction|"
                   r"override|anymore|stays?|only)\b", re.I)
+SELF = re.compile(r"\b(i (should|meant to|wanted to) (have )?(say|said)|i meant|what i meant|scratch that|correction:|to correct "
+                  r"myself|i misspoke|let me rephrase)\b", re.I)   # the owner correcting their own last words
 COMMON = set("the a an and or of to in on for is are be it this that with as at by from not no but if then than so do does "
              "was were will shall must should may can any all each only also into per its their them they you your we our "
              "use used when what which who where how have has had been being there here these those very more most less "
@@ -64,7 +66,7 @@ def journal(top: Path) -> list:
     p = keel_dir(top) / "journal.jsonl"
     out = []
     if p.is_file():
-        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in p.read_text(encoding="utf-8", errors="replace").split("\n"):       # not splitlines: U+2028 in a text is no new row
             try:
                 out.append(json.loads(line))
             except ValueError:
@@ -131,8 +133,9 @@ def register(recs: list, sid: str = "") -> str:
                 text = f"[{len(a['text'])} chars; {KEEL} show {a['n']}]"
             elif len(text) > max(budget, ASK_CAP):
                 text = text[:ASK_CAP] + f" ... [cut; whole: {KEEL} show {a['n']}]"
-            budget -= len(text)
-            shown.append(f"#{a['n']} ({a['t'][:16]}, session {a.get('sid', '')[:6]}):\n{text}")
+            entry = f"#{a['n']} ({a['t'][:16]}, session {a.get('sid', '')[:6]}):\n{text}"
+            budget -= len(entry)                                     # the header line counts too
+            shown.append(entry)
         lines += list(reversed(shown)) + [""]
     opn = [(n, o) for n, o in obl.items() if o["status"] == "open"]
     if opn:
@@ -172,6 +175,11 @@ def overrides(prompt: str, earlier: list, limit: int = 3) -> list:
     found = []
     for s in clauses(prompt):
         ts = salient(s)
+        if SELF.search(s) and earlier:          # a self-correction names no rule: it amends the newest earlier ask
+            last = earlier[-1]
+            o = max(clauses(last["text"]) or [last["text"]], key=lambda c: len(ts & salient(c)))
+            found.append((s, last["n"], o, 1.0))
+            continue
         if not CUES.search(s) or len(ts) < 3:
             continue
         best, score = None, 0.0
@@ -196,7 +204,7 @@ def answer(ev: dict):
     st = hookkit.load(top, "keel/state.json")
     st["sid"] = sid or st.get("sid", "")
     ss = st.setdefault("sessions", {}).setdefault(sid, {"blocks": 0, "last": "", "nudged": False})
-    recs = journal(top)
+    recs = journal(top) if name != "PostToolUse" else []     # the busiest hook only appends: it never reads the log
     reply = None
     if name == "SessionStart":
         append(top, kind="session", sid=sid, source=ev.get("source", ""))
@@ -349,6 +357,9 @@ def selftest() -> int:
                          "One change: amounts in the CSV export are written with a decimal comma like 12,34 instead; the separator stays a semicolon."}))
         assert "CONFLICT" in c and "earlier #1" in c, c
         assert fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s2", "prompt": "please run the linter on src"}) == {}
+        selfc = ctx(fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s2",
+                             "prompt": "context /data system I should say, not all data has to be used as context."}))
+        assert "CONFLICT" in selfc and "linter" in selfc, selfc      # paired with the newest earlier ask
         # an inherited obligation holds a stop at most MAX_BLOCKS times with no progress, then lets go
         for _ in range(MAX_BLOCKS):
             assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}).get("decision") == "block"
@@ -369,6 +380,7 @@ def selftest() -> int:
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s5", "source": "startup"}))
         assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
+        assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     print("keel selftest OK")
     return 0

@@ -28,14 +28,15 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-SPLIT = re.compile(r"\|\||&&|[;|\n]")
 SCHEDULERS = {"cron", "crond", "atd"}
 
 
 def ps_table() -> dict[int, tuple[int, str, str]]:
-    """The same table from ps, for systems with no /proc (macOS); {} where ps is missing too."""
+    """The same table from ps, for systems with no /proc (macOS); {} where ps is missing too. -ww: BSD ps cuts the
+    command at the terminal width (about 80 columns when not a terminal), which cut a long interpreter path before its
+    name on the macOS runner and let a pkill of live work through (CI, 2026-12-19)."""
     try:
-        out = subprocess.run(["ps", "-A", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
+        out = subprocess.run(["ps", "-A", "-ww", "-o", "pid=,ppid=,ucomm=,command="], capture_output=True, text=True,
                              encoding="utf-8", errors="replace", timeout=20).stdout
     except (OSError, subprocess.SubprocessError):
         return {}
@@ -126,16 +127,14 @@ def live_work(table: dict, session: int) -> set[int]:
 
 def targets(command: str) -> list[tuple[str, str]]:
     """(kind, value) for each kill or taskkill /PID (pid), pkill, taskkill /IM or systemctl stop (name) and
-    crontab -r in a command line. taskkill's switches are read as cmd writes them (/PID) and as Git Bash does (//PID)."""
+    crontab -r in a command line, read with kit.commands as guard.forcepush reads it. taskkill's switches are read as cmd writes them (/PID) and as Git Bash does (//PID)."""
     out = []
-    for part in SPLIT.split(command):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            continue
+    for words in kit.commands(command, slashes=os.name == "nt"):
+        while words[:1] == ["rtk"]:
+            words = words[2:] if words[1:2] == ["proxy"] else words[1:]
         if not words:
             continue
-        head, args = words[0].rsplit("/", 1)[-1], [w for w in words[1:] if not w.startswith("-")]
+        head, args = words[0], [w for w in words[1:] if not w.startswith("-")]
         if head == "kill":
             probe = "-0" in words or "--signal=0" in words or any(a in ("-s", "-n", "--signal") and b == "0" for a, b in zip(words, words[1:]))
             if probe:
@@ -160,10 +159,12 @@ def judge(command: str, session: int) -> str:
     table = proc_table()
     alive = live_work(table, session)
     cronned = under(table, {pid for pid, (_, comm, _) in table.items() if comm in SCHEDULERS})
+    # a name is matched without case: macOS runs python as Python (Python.app) and Windows names ignore case, so a
+    # case-exact match let `pkill -f python` stop live work on macOS (CI, 2026-12-19)
     for kind, value in targets(command):
         for pid in sorted(alive):
             _, comm, line = table[pid]
-            hit = ((kind == "pid" and int(value) == pid) or (kind == "name" and (value in comm or value in line))
+            hit = ((kind == "pid" and int(value) == pid) or (kind == "name" and value.lower() in (comm + "\n" + line).lower())
                    or (kind == "cron" and pid in cronned))
             if hit:
                 return (f"guard.running: pid {pid} ({comm}) is live work started by this session or a scheduled job. "
@@ -187,14 +188,21 @@ def selftest() -> int:
     child = subprocess.Popen([sys.executable, "-S", "-c", "import time; time.sleep(30)"])
     done = subprocess.Popen([sys.executable, "-S", "-c", ""])
     done.wait()
-    name = Path(sys.executable).name
+    # the child's name as this system's table shows it: macOS's framework Python runs as `Python`, never `python3.12`
+    name = proc_table().get(child.pid, (0, Path(sys.executable).name, ""))[1]
     name = name[:-4] if name.lower().endswith(".exe") else name
     try:
         bad += ["a kill of live work was allowed"] * (str(child.pid) not in judge(f"kill {child.pid}", os.getpid()))
         bad += ["a pkill by the name of live work was allowed"] * ("guard.running" not in judge(f"pkill -f {name}", os.getpid()))
+        bad += ["a pkill by the name of live work in other case was allowed"] * (    # macOS's python is Python
+            "guard.running" not in judge(f"pkill -f {name.swapcase()}", os.getpid()))
         bad += ["a taskkill of live work was allowed"] * (str(child.pid) not in judge(f"taskkill //F //PID {child.pid}", os.getpid())
                                                           or "guard.running" not in judge(f"taskkill /IM {name}* /F", os.getpid()))
         bad += ["taskkill's targets were misread"] * (targets("taskkill.exe /F /PID 12 /T; taskkill //IM a.exe") != [("pid", "12"), ("name", "a.exe")])
+        bad += [f"live work was not protected: {line.replace(str(child.pid), 'PID')}" for line in
+                kit.disguised(f"kill -9 {child.pid}") + kit.disguised(f"pkill -f {name}") if not judge(line, os.getpid())]
+        bad += [f"a line that only names a kill was refused: {line}" for line in (f"echo kill {child.pid}", f"git commit -m 'kill {child.pid}'")
+                if judge(line, os.getpid())]
         bad += ["a kill by a name no live work has was refused"] * (judge("pkill no-such-program-here", os.getpid()) != "")
         bad += ["a kill of a dead pid was refused"] * (judge(f"kill {done.pid}", os.getpid()) != "")
         bad += ["a kill outside the session was refused"] * (judge(f"kill {os.getppid()}", os.getpid()) != "")

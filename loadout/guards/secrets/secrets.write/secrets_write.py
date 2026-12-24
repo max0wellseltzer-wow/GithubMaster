@@ -7,12 +7,17 @@ Kinds named: private key, AWS key, GitHub token, Slack token, Anthropic key, Ope
 URL (postgres://user:pw@host). Let through: AWS's documented example keys (...EXAMPLE) and URL placeholders
 (user:password@, user:${VAR}@, user:<pw>@, user:PASSWORD@, postgres:postgres@, a password saying example,
 dummy, fake or test). Also caught: a key split
-across MultiEdit edits, and one a shell joins from quotes (AKIA"ABC"DEF). The refusal
+across MultiEdit edits, and one a shell joins from quotes (AKIA"ABC"DEF). And one that is hidden: pieces joined in code
+("ghp_" + "abc", "ghp_" "abc", "".join([...])), \\x escapes, base64 and hex. A hidden one that is plainly made up (one
+letter over and over, or the alphabet in order) passes, so a test can still build a fake key. Not seen: a key taken apart
+into variables, reversed, or encrypted. The refusal
 names the kind and never echoes the secret. Only the text being written is read, not the file it lands in.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 import sys
 from pathlib import Path
@@ -46,9 +51,44 @@ def texts(ask: dict) -> list:
     return [t for t in got if isinstance(t, str)]
 
 
+JOINED = re.compile(r"""(["'`])\s*(?:\+|\.|\\?\r?\n|\\)?\s*(?:\\?\r?\n\s*)?[rbuf]{0,2}(["'`])""", re.I)       # "a" + "b", "a" "b", over a line end too
+LISTED = re.compile(r"join\(\s*[\[(]([^\])]{8,2000})[\])]")
+RUNS = re.compile(r"(?<![A-Za-z0-9+/_-])(?:[A-Za-z0-9+/]{24,}|[A-Za-z0-9_-]{24,})={0,2}")
+MOST = 2000             # encoded runs read in one text: a file of data does not slow the write
+MADE_UP = re.compile(r"abcdefgh|12345678|(.)\1{7}|(..)\2{5}|(...)\3{4}", re.I)
+
+
+def hidden(text: str) -> list:
+    """The texts `text` hides: its string pieces joined, its \\x escapes read, its base64 and hex runs decoded."""
+    out = []
+    if JOINED.search(text):
+        out.append(JOINED.sub("", text))
+    out += [re.sub(r"""["'`\s,]""", "", m) for m in LISTED.findall(text)]
+    if "\\x" in text:
+        out.append(re.sub(r"\\x([0-9a-fA-F]{2})", lambda m: chr(int(m.group(1), 16)), text))
+    for n, m in enumerate(RUNS.finditer(text)):
+        if n >= MOST:
+            break
+        run = m.group().rstrip("=")
+        try:
+            if len(run) % 2 == 0 and re.fullmatch(r"[0-9a-fA-F]+", run):
+                out.append(bytes.fromhex(run).decode("latin-1"))
+            out.append(base64.b64decode(run.replace("-", "+").replace("_", "/") + "=" * (-len(run) % 4)).decode("latin-1"))
+        except (ValueError, binascii.Error):
+            pass
+    return out
+
+
 def kind(text: str) -> str:
     bare = text.replace('"', "").replace("'", "")
-    return next((name for name, pattern in KINDS if re.search(pattern, text) or re.search(pattern, bare)), "")
+    plain = next((name for name, pattern in KINDS if re.search(pattern, text) or re.search(pattern, bare)), "")
+    if plain:
+        return plain
+    for shown in hidden(text):
+        for name, pattern in KINDS:
+            if name != "password in a URL" and any(not MADE_UP.search(m.group()) for m in re.finditer(pattern, shown)):
+                return name
+    return ""
 
 
 def reply(ev: dict) -> dict | None:
@@ -89,6 +129,20 @@ def selftest() -> int:
     for want, (pre, ch, n) in edge.items():     # the shortest token each pattern takes, and one char under
         bad += [f"missed at minimum {want}"] * (reply({"tool_input": {"content": pre + ch * n}}) is None)
         bad += [f"flagged below minimum {want}"] * (reply({"tool_input": {"content": pre + ch * (n - 1)}}) is not None)
+    real = "ghp_" + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo"             # made for this test; no server ever gave it out
+    head, tail = real[:4], real[4:]
+    coded = base64.b64encode(real.encode()).decode()
+    pem = "-----BEGIN RSA " + "PRIVATE KEY-----\nMIIEow"
+    for shape in (f'k = "{head}" + "{tail}"', f"k = '{head}' '{tail}'", f'k = ("{head}"\n     "{tail}")', f'k = "{head}" + \\\n  "{tail}"',
+                  f'k = "".join(["{head}", "{tail[:20]}", "{tail[20:]}"])', f"k = '{coded}'", f"data: {base64.urlsafe_b64encode(real.encode()).decode()}",
+                  real.encode().hex(), "\\x67\\x68\\x70_" + tail, "tls.key: " + base64.b64encode(pem.encode()).decode(),
+                  "x" + base64.b64encode(("token=" + real).encode()).decode()[:0] + " " + base64.b64encode(("token=" + real).encode()).decode()):
+        said = reply({"tool_input": {"content": shape}})
+        bad += [f"missed a hidden key: {shape[:12]}"] * (said is None) + ["echoed a hidden key"] * (real in str(said))
+    for fine in ('"ghp_" + "a" * 36', '"AKIA" + "ABCDEFGHIJKLMNOP"', '["alpha", "beta", "gamma"]', "sha: " + "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+                 "integrity sha512-" + base64.b64encode(bytes(range(64))).decode(), base64.b64encode(b"just some plain words, nothing in them").decode(),
+                 'print("a" + "b")', "data:image/png;base64," + base64.b64encode(bytes(range(256)) * 40).decode()):
+        bad += [f"flagged {fine[:30]}"] * (reply({"tool_input": {"content": fine}}) is not None)
     secret = "ghp_" + "a" * 36
     bad += ["flagged a secret only in old_string"] * (reply({"tool_input": {"old_string": secret, "new_string": "x"}}) is not None)
     bad += ["missed a secret in a later edit"] * (reply({"tool_input": {"edits": [{"new_string": "x"}, {"new_string": "y"}, {"new_string": secret}]}}) is None)

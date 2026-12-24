@@ -5,7 +5,7 @@
 
 Card 081, bred from the night layer (system 8) and S12 (work done while nobody waits is cheap). Copies sleep_runner.py
 and hookkit.py to .claude/hooks/, wires SessionEnd, names config/night.txt as a file the repo may hold. The other
-sleep.* pieces (index, fold, brief, cards, rent, preanswer) each add their own line there.
+sleep.* pieces that run at night (index, fold, rent, preanswer) each add their own line there.
 Why: the work that makes the next session start warm must run when nobody waits, and a failing job must never hold a
 session's end: each job has its own time limit, a failure is logged, the hook never answers.
 Cost every session: no bytes at start; one SessionEnd run that lasts as long as the jobs, no tokens unless a job calls

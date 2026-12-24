@@ -36,8 +36,7 @@ FILE = "config/ledger.md"
 
 def install(repo: Path) -> Path:
     repo = Path(repo).resolve()
-    if not repo.is_dir():
-        raise SystemExit(f"ledger.record: {repo} is not a folder; nothing installed")
+    settings_merge.repo_folder(repo)
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         failed = ledger.selftest()

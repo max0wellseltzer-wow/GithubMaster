@@ -9,6 +9,9 @@ held-out, code-graded three-session exam (workshop/research/2026-12-17_start-lay
 frugal and sure-quality folders move.
 The same day, a second paired bench: bone-ledger (the ledger layer only) matched bone-layers on the three-session
 exam (7, 9, 7 both) at less cost (GHM proof 0.53x bare against 0.61x), so it is the preset now; bone-layers folders move.
+Max, 2026-12-18 ("yes", if it passes the default bar): keel is the preset now. Eight paired rounds of the three-session
+exam: keel 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029
+(workshop/research/2026-12-18_keel/RESULTS.md); bone-ledger, bone-layers, soup-champion, frugal and sure-quality folders move.
 
     python <GithubMaster>/loadout/presets/everywhereGHM.py on [<preset>] [--without <piece>]...
         puts one SessionStart hook in the user's own settings (~/.claude/settings.json): every session, in any folder
@@ -54,14 +57,15 @@ HERE = Path(__file__).resolve()
 # A preset that replaces another (Max, 2026-12-10: "yes replace", frugal for sure-quality): a folder that records the
 # old one is moved, not left alone. Its GithubMaster hooks and the old preset's settings come out of
 # .claude/settings.local.json first (a copy is kept beside it), because a local apply never overwrites what is there.
-REPLACES = {"bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
+REPLACES = {"keel": ("bone-ledger", "bone-layers", "soup-champion", "frugal", "sure-quality"),
+            "bone-ledger": ("bone-layers", "soup-champion", "frugal", "sure-quality"),
             "bone-layers": ("soup-champion", "frugal", "sure-quality"),
             "soup-champion": ("frugal", "sure-quality"), "spark-long": ("frugal", "sure-quality"),
             "frugal": ("sure-quality",)}
 # The default follows GithubMaster, not the day `on` ran: `on` with no name writes `--start default`, read here at every
 # start. A hook written before (`--start frugal`, `--start sure-quality`) names an old default, so it moves to this one
 # too; a preset chosen by name with `on <name>` is written with `--keep` and stays. Max, 2026-12-12: "every session".
-DEFAULT = "bone-ledger"
+DEFAULT = "keel"
 TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook: the script's own name in its command
 # The one place a kind of folder leaves pieces out (undo: delete its entry). Max, 2026-12-07: in deck "don't ruin
 # anything about deck only add stuff that increases decks quality"; Q11, 2026-12-09. A read of both hook sets found
@@ -71,7 +75,8 @@ TAG = "everywhereGHM.py"                  # how `off` and `status` know the hook
 SKIP = {
     "deck": {"marker": "deck/hookrun.py",
              "pieces": ["trim.pointer", "lift.changed", "lift.decider", "deep.check", "cache.handoff", "compact.base",
-                        "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base"]},
+                        "compact.indra", "packet.state", "memory.fractal", "decide.log", "subagents.base",
+                        "keel.os"]},     # a second Stop block and a second start brief beside deck's own
 }
 
 # Kept in GithubMaster's own data folder, not in the folder applied to: there git would see them.
@@ -430,11 +435,23 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
         lock.unlink(missing_ok=True)
 
 
-def hook_output(said: str, folder: Path) -> str:
+def newest(folder: Path) -> str:
+    """latestGHM's line for the owner. Like start, it never raises."""
+    try:
+        sys.path.insert(0, str(HERE.parents[1]))
+        import latestGHM
+        return latestGHM.line(folder, DEFAULT, latestGHM.EVERY)
+    except Exception as error:                                    # noqa: BLE001 told to the owner, never a crash
+        return f"GHM CHECK: could not tell whether this is the newest ({type(error).__name__}: {error})"
+
+
+def hook_output(said: str, folder: Path, latest: str = "") -> str:
+    """`latest` goes to the owner's systemMessage only, never to additionalContext: it must cost the model nothing."""
     if not said:
-        return ""
+        return json.dumps({"systemMessage": latest}) if latest else ""
     steps = folder / ".claude" / "preset.md"
-    out = {"systemMessage": said}
+    # latest names a chosen preset itself, so the older line that says only that is not shown twice
+    out = {"systemMessage": latest if latest and said.endswith(" not applied over it") else "\n".join(filter(None, (said, latest)))}
     if " applied to " in said and "NOT applied" not in said and steps.is_file():
         out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext":
                                      said + ". Its steps:\n" + steps.read_text(encoding="utf-8", errors="replace")}
@@ -667,6 +684,13 @@ def selftest() -> int:
     bad += ["parse: another preset was moved"] * (parse(["lean-bone"])[0] != "lean-bone")
     bad += ["command: the default was written by name, not as `default`"] * ("--start default" not in command(DEFAULT, []))
     bad += ["command: a chosen old default was not kept"] * ("--start frugal --keep" not in command("frugal", []))
+    with tempfile.TemporaryDirectory() as tmp:                    # the newest-line is the owner's alone: 0 tokens
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "preset.md").write_text("steps\n", encoding="utf-8")
+        for said in ("", "everywhere: this folder records preset x; y not applied over it", "everywhere: y applied to z"):
+            out = json.loads(hook_output(said, Path(tmp), "GHM OK: newest"))
+            bad += [f"latest: not shown to the owner after {said!r}"] * ("GHM OK" not in out.pop("systemMessage"))
+            bad += [f"latest: reached the model after {said!r}"] * ("GHM OK" in json.dumps(out))
     print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
     return 1 if bad else 0
 
@@ -701,7 +725,7 @@ if __name__ == "__main__":
                 event = {}
             folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
         said = start(preset, without, folder)
-        print(hook_output(said, folder.resolve()) if not rest else said)
+        print(hook_output(said, folder.resolve(), newest(folder.resolve())) if not rest else said)
         sys.exit(0)
     if args[:1] == ["on"]:
         preset, without, _ = parse(args[1:] + ["--keep"])        # a name typed here is a choice: never moved

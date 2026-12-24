@@ -14,6 +14,7 @@ shell turns an unquoted ~ into the home folder and ? into file names, and bash r
     ^   family        wavewant^                           the tree of saved words it was built from, all the way down
     %   drift         flowtime% --reading "<how it was just used>"   word overlap of that use with the saved meaning
     ?   find          ?-clock = flowtime, river-clock = ?   one unknown, anywhere: spells in the book that fit
+                      ? streak                            words after ? : spells that hold them all, in any part
 
 A spell's parts: meaning (one line; Claude works it out in the session, Max confirms it), button (optional: a ghm button
 the word runs, made through chainGHM, same fence), proof (told = saved; checked = a blind reader got the meaning from
@@ -162,6 +163,8 @@ def parse(text: str) -> dict:
             if law:
                 raise SystemExit(f"REFUSED: a law goes on a saved spell, not on {mark}")
             return {"what": what, "chain": [], "target": "", "word": word, "law": "", "stands": ""}
+    if re.fullmatch(r"\?\s+[^=>?]+", text) and not law:
+        return {"what": "search", "chain": [], "target": "", "word": text[1:].strip().lower(), "law": "", "stands": ""}
     left, eq, word = (s.strip() for s in text.partition("="))
     left, gt, target = (s.strip() for s in left.partition(">"))
     chain = chain_of(left)
@@ -227,6 +230,8 @@ def solve(rows: list[dict], text: str) -> list[dict]:
     """Spells that fit a pattern: one ? in the chain (any one word) or as the word; no ? lists the exact chain."""
     spell = parse(text)
     parts, word = spell["chain"], spell["word"]
+    if spell["what"] == "search":
+        return [row for row in rows if all(w in f"{row['word']} {row['chain']} {row['meaning']} {row['stands']}".lower() for w in word.split())]
     def fits(row):
         have = row["chain"].split(" > ")[0].split("-")
         return (len(have) == len(parts) and all(p in ("?", h) for p, h in zip(parts, have))
@@ -355,23 +360,37 @@ STOP = SMALL | set("i you we they he she was were are am been has have had do do
                    "down about after before all any each our your their his her my me us them these those".split())
 
 
+BOILER_FILES, BOILER_TIMES = 3, 5     # a clause in this many files, this many times over, is a template line
+
+
 def propose(root: Path, top: int = 10, book: Path | None = None) -> list[dict]:
     """Recurring 2-4 word phrases in the repo's own prose (handoffs/, memory/, workshop/vaults/sessions/; never
-    archived/) that would make good ~ shorthands. Writes nothing. Each: phrase, count, saved (tokens a use), word, cmd."""
-    seen: dict = {}
+    archived/) that would make good ~ shorthands. Writes nothing. Each: phrase, count, saved (tokens a use), word, cmd.
+    Left out: paths, URLs and handles (owner/repo, a@b), words with digits (ids), and template lines: a clause written
+    word for word into BOILER_FILES files and BOILER_TIMES times is a generator's, not prose anyone types."""
+    clauses = []
     for sub in ("handoffs", "memory", "workshop/vaults/sessions"):
         for path in sorted((root / sub).rglob("*")) if (root / sub).is_dir() else []:
             if not path.is_file() or "archived" in path.parts or path.suffix not in (".md", ".txt", ".tsv") \
                     or path.stat().st_size > 2_000_000:
                 continue
-            for sentence in re.split(r"[.!?;:,()\[\]{}|\"\n\t`*#>]+", path.read_text(encoding="utf-8", errors="replace").lower()):
-                words = re.findall(r"[a-z][a-z0-9']*", sentence)
-                for n in (2, 3, 4):
-                    for i in range(len(words) - n + 1):
-                        gram = words[i:i + n]
-                        if gram[0] in STOP or gram[-1] in STOP or sum(w not in STOP for w in gram) < 2:
-                            continue
-                        seen[" ".join(gram)] = seen.get(" ".join(gram), 0) + 1
+            text = re.sub(r"\S*[/@\\]\S*", " ", path.read_text(encoding="utf-8", errors="replace").lower())
+            clauses += [(path, c.strip()) for c in re.split(r"[.!?;:,()\[\]{}|\"\n\t`*#>]+", text) if c.strip()]
+    files: dict = {}
+    for path, c in clauses:
+        files.setdefault(c, []).append(path)
+    seen: dict = {}
+    for _, sentence in clauses:
+        if len(set(files[sentence])) >= BOILER_FILES and len(files[sentence]) >= BOILER_TIMES:
+            continue
+        words = re.findall(r"[a-z][a-z0-9']*", sentence)
+        for n in (2, 3, 4):
+            for i in range(len(words) - n + 1):
+                gram = words[i:i + n]
+                if gram[0] in STOP or gram[-1] in STOP or sum(w not in STOP for w in gram) < 2 \
+                        or any(ch.isdigit() for w in gram for ch in w):
+                    continue
+                seen[" ".join(gram)] = seen.get(" ".join(gram), 0) + 1
     have = {r["word"] for r in read(book)} if book else set()
     stands = {r["stands"].lower() for r in read(book)} if book else set()
     kept = {p: c for p, c in seen.items() if c >= 3 and p not in stands}
@@ -684,8 +703,14 @@ def selftest() -> int:
             (prose / sub).mkdir(parents=True, exist_ok=True)
             (prose / sub / name).write_text("Run the verify gate before you commit. " * (9 if "archived" in sub else 4)
                                             + "The pre-commit gate is slow.\n", encoding="utf-8")
+        for name in ("b1.md", "b2.md", "b3.md"):     # a generator's line in three files, and a handle
+            (prose / "memory/facts" / name).write_text("Transcript truncated: older asks may be missing\n" * 2
+                                                       + "see max0wellseltzer-wow/githubmaster and session abc123def now\n",
+                                                       encoding="utf-8")
         before = sorted(p.name for p in prose.rglob("*"))
         found = propose(prose, 5, book)
+        expect("propose skips template lines, handles and ids",
+               [r["phrase"] for r in found if re.search(r"asks|truncated|wow|githubmaster|\d", r["phrase"])], [])
         expect("propose finds the phrase", found[0]["phrase"] == "gate before you commit", True)
         expect("propose counts only live prose", {r["count"] for r in found}, {8})
         expect("propose gives the save line", found[0]["cmd"].startswith("ghm spell '") and " ~ " in found[0]["cmd"], True)
@@ -694,6 +719,8 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()):
             expect("cli propose", main(["propose", "--folder", str(prose), "--book", str(book)]), 0)
         expect("fuzz holds its invariants", fuzz(60), [])
+        expect("? word searches every part", [r["word"] for r in solve(read(book), "? TIMED waves")], ["wavewant"])
+        expect("? word with no match", solve(read(book), "? zebra"), [])
         # the command line, quietly
         with contextlib.redirect_stdout(io.StringIO()) as said:
             expect("cli list", main(["list", "--book", str(book)]), 0)

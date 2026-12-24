@@ -1,0 +1,6 @@
+# command: ghm agents {ws}
+<!-- mirror.agents:start -->
+## Rules every agent here follows (the same ones Claude Code is held to)
+
+<!-- mirror.agents:end -->
+[exit 0]
