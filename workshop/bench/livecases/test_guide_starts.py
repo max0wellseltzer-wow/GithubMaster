@@ -56,7 +56,7 @@ CASES = {
                   [S(RUN + "python -S -B .claude/hooks/guide_why.py notes.txt")], ["notes.txt was created in", "seed"]),
     "guide.yes": (["kits/guide/guide/guide.yes"], {}, [S("yes")], ["[guide.yes] The owner answered with a bare yes"]),
     "ledger.armer": (["kits/test/ledger/ledger.armer"], {},
-                     [S(RUN + "python3 .claude/hooks/armer.py reads.fence")], ["REFUSED", _NO_BENCH]),
+                     [S(RUN + "python3 .claude/hooks/armer.py trim.pointer")], ["REFUSED", _NO_BENCH]),
     "ledger.cite": (["kits/test/ledger/ledger.cite --usage workshop/bench/usage.txt"],
                     {"workshop/bench/usage.txt": _WRONG_ROW + "\n",
                      "notes.md": "The run cost 0.999 {row 2026-11-24T07:26:37 race-denytools cost_list_usd} dollars.\n"},
