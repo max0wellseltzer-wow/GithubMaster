@@ -9,6 +9,9 @@ Each hive was told the flaws already known (28 and 32 at first) and asked for ne
 | Broken Senses: six readers, each with one partial view made by code, then one who checks their leads | 7 (11) | 7 (11) | 7 |
 | Floor: described without the usual words, then a stranger lists what any such thing must guarantee, then a third checks | 9 (12) | 9 (13) | 3 |
 After those, 45 and 50 flaws were known. Then:
+
+| Hive | package A | package B | Cost in helpers |
+|---|---|---|---|
 | Rival, same footing | 3 (5) | 3 (4) | 1 |
 | Séance: each value tells its own life, checked against the code | 2 (3) | 3 (6, one serious) | 1 |
 | Other Worlds: three changed laws, failures carried home | 4 (5) | 4 (6) | 1 |
