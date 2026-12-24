@@ -800,7 +800,7 @@ def fixture(folder, extra=0, cards=FIX_CARDS, meta=FIX_META):
     (folder / "SESSION-META.tsv").write_text("# id\trepos\tbranches\tunpushed_work\n" + "".join(
         f"{sid}\tGithubMaster\tb\t{flag}\t\t\t\t\t\n" for sid, flag in meta.items()), encoding="utf-8")
     (folder / "PR-STATE.tsv").write_text("# repo\tpr\tstate\nbrain\t35\topen-draft\nGithubMaster\t7\tmerged\n", encoding="utf-8")
-    (folder / "ANSWERS.tsv").write_text(TSV_HEAD, encoding="utf-8")
+    (folder / "ANSWERS.tsv").write_text(TSV_HEAD, encoding="utf-8", newline="\n")
 
 
 def fixture_talk(path, line, typed, at="2026-12-10T08:00:00.000Z"):
