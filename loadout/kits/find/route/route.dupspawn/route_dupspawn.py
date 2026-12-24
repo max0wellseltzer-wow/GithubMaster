@@ -1,6 +1,6 @@
 """route.dupspawn: refuses a Task whose brief was already sent in this session.
 
-    PreToolUse hook (matcher Task):  python -S -B .claude/hooks/route_dupspawn.py --hook
+    PreToolUse hook (matcher Task|Agent):  python -S -B .claude/hooks/route_dupspawn.py --hook
     python route_dupspawn.py --selftest
 
 Card 172, bred from route.dispatch x route.cardpatch (mediant): dispatch sends, cardpatch rewrites; this child hashes each
@@ -8,7 +8,7 @@ brief and stops the same job going out twice. The key is the SHA-256 of the brie
 every newline removed, so a re-stamp or a reflow does not hide a repeat. Keys, with the id each first got (its [d:<id>]
 tag, else the first 8 characters of the key), are kept in route/seen.json in the git folder. A repeat gets a PreToolUse
 deny that names the earlier id. The card says exit 2; this build answers with hookkit's deny reply instead, which the
-session reads the same way. Silent for any tool but Task and for a brief sent for the first time. Standard library only;
+session reads the same way. Silent for any tool but Agent (called Task before) and for a brief sent for the first time. Standard library only;
 never calls a model or the network. Cost every session: one hook run per spawn; 0 at start. Measured: not measured.
 """
 
@@ -33,7 +33,7 @@ def key(brief: str) -> str:
 
 
 def reply(ev: dict) -> dict | None:
-    if ev.get("tool_name") != "Task":
+    if ev.get("tool_name") not in ("Task", "Agent"):
         return None
     top = kit.root(ev)
     ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
@@ -60,6 +60,8 @@ def selftest() -> int:
     tagged = reply(ev("Task", prompt="Read src/a.py. [d:0a1b2c3d]"))
     bad += ["a repeat with an id tag was let through"] * (tagged is None)
     bad += ["a different brief was refused"] * (reply(ev("Task", prompt="Read src/b.py.")) is not None)
+    bad += ["a repeat sent through the tool's new name, Agent, was let through"] * (
+        reply(ev("Agent", prompt="Read src/c.py.")) is not None or reply(ev("Agent", prompt="Read src/c.py.")) is None)
     bad += ["a non-Task tool was judged"] * (reply(ev("Bash", command="ls")) is not None)
     return kit.report("route.dupspawn", bad)
 

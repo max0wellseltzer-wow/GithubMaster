@@ -4,7 +4,7 @@
     python -B kits/find/route/route.dupspawn/route_dupspawn.py --selftest   the proof: must print OK and exit 0
 
 Card 172. Bred from route.dispatch x route.cardpatch (mediant). Why: the same job sent twice doubles its cost and its answers disagree. Copies the script and kits/hookkit.py to .claude/hooks/ and wires
-PreToolUse: Task. State lives in the git folder through hookkit load/save, never tracked. Cost every session: one hook run per spawn; 0 at start.
+PreToolUse: Task|Agent. State lives in the git folder through hookkit load/save, never tracked. Cost every session: one hook run per spawn; 0 at start.
 Measured: not measured.
 """
 
@@ -17,7 +17,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "route_dupspawn.py", {'PreToolUse': 'Task'}, "--hook")
+    settings_merge.kit(HERE, repo, "route_dupspawn.py", {'PreToolUse': 'Task|Agent'}, "--hook")
 
 
 if __name__ == "__main__":
