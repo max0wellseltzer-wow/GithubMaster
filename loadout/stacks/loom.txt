@@ -5,6 +5,7 @@
 # and the GHM MCP server in the workspace's .mcp.json. Every advice piece is silent without its program (deck, graphify).
 stack frugal
 kits/loom/bus/bus.base
+kits/remember/compact/compact.rejected
 kits/loom/bridge/bridge.deck
 kits/find/graphify/graphify.route
 kits/find/reads/reads.deckx
