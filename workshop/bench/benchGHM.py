@@ -278,7 +278,8 @@ def arm_unknown(arm: str, known: dict) -> bool:
         return limit[0] not in known or limit[1] not in known[limit[0]].get("env", {})
     if "@" in arm:
         return True
-    return arm.split("~")[0] not in known or bool(set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))
+    name, *drop = arm.split("~")      # a piece may carry its installer's options: `tools.core --no-agents` is tools.core
+    return name not in known or bool(set(drop) - {piece.split()[0] for piece in known[name]["pieces"]})
 
 
 def apply_arm(arm: str, copy: Path) -> None:
@@ -320,14 +321,15 @@ def apply_arm_now(arm: str, copy: Path) -> None:
 
 def arm_selftest() -> bool:
     import tempfile
-    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
+    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a", "b --opt"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
         return False
     if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
-            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
+            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
+            or arm_unknown("deep~b", known) or not arm_unknown("deep~c", known):
         return False
     with tempfile.TemporaryDirectory() as d:
         copy = Path(d) / "copy"
@@ -1370,6 +1372,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
          *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
          *(["--resume", session] if session else []),
+         *(["--max-budget-usd", os.environ["GHM_ASK_BUDGET"]] if os.environ.get("GHM_ASK_BUDGET") else []),  # evolverGHM's
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),

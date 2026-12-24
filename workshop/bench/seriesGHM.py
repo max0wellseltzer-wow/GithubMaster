@@ -17,7 +17,7 @@ has --runs. Relaunching it after a restart is all a session has to do.
     python workshop/bench/seriesGHM.py --tournament <file> --cap 70
                                                paid runs: every run bills the API key in CONSOLE_API_KEY (or
                                                ANTHROPIC_API_KEY), never the plan, and none starts once the
-                                               tournament's spend plus the next run's price would pass $190 (exit 3).
+                                               tournament's spend plus the next run's price would pass the cap (exit 3).
                                                No key: refused before any run. A series line counts only its --model.
 
 In a cloud session, keep the session's turn busy while it runs, or the container is reclaimed: a scheduled check-in
@@ -317,7 +317,7 @@ def selftest() -> bool:
                 f.write("2026-06-03T00:00 | r | opus | 1/1 right | $5.00 | m.toml abc | arm k\n")
             with paid_usage.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({"t": "2026-06-03T00:00", "arm": "k", "model": "opus", "sheet": "m.toml abc",
-                                    "q": "q", "cost_list_usd": 5.0}) + "\n")
+                                    "q": "q", "cost_list_usd": 4.0, "helpers_usd": 1.0}) + "\n")
             return subprocess.CompletedProcess(cmd, 0)
         no_key = tournament(paid, cap=20, environ={"PATH": "x"}, sit=fake_paid, usage=paid_usage, exams=exams) == 2 \
             and envs == [] and paid_env({"CONSOLE_API_KEY": "k", "CLAUDE_CODE_REMOTE": "true"})[0] is None
@@ -454,7 +454,7 @@ def spent(plans: list, usage: Path = USAGE) -> float:
             continue
         if isinstance(r, dict) and any(r.get("arm") in a.arm and r.get("model") == a.model and str(r.get("t", "")) > a.since
                                        and str(r.get("sheet", "")).split(" ")[0] == Path(a.sheet).name for a in plans):
-            total += float(r.get("cost_list_usd") or 0)
+            total += float(r.get("cost_list_usd") or 0) + float(r.get("helpers_usd") or 0)   # helpers bill the key too
     return round(total, 4)
 
 
