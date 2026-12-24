@@ -22,7 +22,7 @@ code, for Claude to pass on as is:
     with who fixes it, and what the merge ships;
   - "merged", "I merged it", "done merging": GitHub is asked. Merged: owner.todo's merge items are ticked off and
     Claude is told to restart the branch from the base. Not merged: the owner is told it is still open;
-  - "can I close", "ready to close", "can we stop": the same checklist for ending the session (committed, pushed,
+  - "can I close", "ready to close", "can we stop", "can we archive?", "archive?": the same checklist for ending the session (committed, pushed,
     no workers, nothing left for the owner, the PR merged or its merge left as the one open item).
 State: watch-merge.json in the git folder. Never blocks; at Stop silent unless ready; silent without `gh` or a
 github.com remote, and on any error.
@@ -48,7 +48,9 @@ ASKS = re.compile(r"\b(can (i|we) merge|merge (it )?(yet|now)|ready to merge|(do
                   r"time to merge|is it mergeable)\b", re.I)
 MERGED = re.compile(r"^\W*(i\s+)?(merged|i merged it|merged it|done merging|it'?s merged)\W*$", re.I)
 CLOSE = re.compile(r"\b(can (i|we) (close|end|stop)( (it|this|the session|now))?|ready to (close|end)|"
-                   r"close (the|this) session)\b", re.I)
+                   r"(close( out)?|archive) (the|this) (session|sesh))\b|"             # archive: his most used word for it
+                   r"\b((can|should|shall) (i|we)|(i|we) can|(ready|time) to) (just )?archive( (it|this|now|soon))?\s*([^\w\s]|$)|"
+                   r"(?<!the )(?<!an )(?<!our )(?<!your )\barchive\s*\?", re.I)
 STARTED = re.compile(r"agentId: ([0-9a-z]{8,})|running in background with ID: ([0-9a-z]{6,})")
 # a real notification: task-id, then tool-use-id, then a final status (a quote of the tag in code is not one)
 ENDED = re.compile(r"<task-id>([0-9a-z]{6,})</task-id>(?:\\n|\n)<tool-use-id>[^<]{0,80}</tool-use-id>.{0,600}?"
@@ -296,8 +298,11 @@ def closing(top, ev: dict) -> str:
     keep = [r for r in rows if r[1].split(":")[0] in ("committed", "pushed", "no workers", "no workers running",
                                                      "owner first", "no other 👉 YOU items open")]
     merge_left = owner_items(top, merge=True)
-    keep.append((OK, f"left for the owner: the merge of PR #{pr.get('number')}") if pr else
-                (OK, "no open PR waiting"))
+    gone = None if pr else branch_pr(top, "closed")[2]
+    if gone and not gone.get("merged_at") and ships(top, gone):
+        keep.append((NO, f"PR #{gone.get('number')} was closed without a merge: its commits are not in the base"))
+    else:
+        keep.append((OK, f"left for the owner: the merge of PR #{pr.get('number')}" if pr else "no open PR waiting"))
     if merge_left and not pr:
         keep.append((NO, f"{len(merge_left)} merge item(s) open with no open PR: say \"merged\" or \"done all\""))
     ok = all(m == OK for m, _ in keep)
@@ -346,6 +351,22 @@ def selftest() -> int:
                                                   "feature" not in got)
     got = said(dict(ask, prompt="can I close the session?"))
     bad += [f"close not answered yes: {got}"] * ("YES, the session can end" not in got or "merge of PR #12" not in got)
+    for asks_it in ("archive?", "so archive? do not be lazy", "can we archive?", "can we archive this session?", "archive??",
+                    "ok we can archive this sesh now?", "should we archive or what are the next steps? archive?", "good time to archive?",
+                    "so can we close out this session?"):
+        bad += [f"not read as a closing question: {asks_it}"] * ("the session can end" not in said(dict(ask, prompt=asks_it)))
+    for other in ("what is in the archive?", "can we archive the old notes?", "keep its archives updated", "the files got archived yes?"):
+        bad += [f"read as a closing question: {other}"] * (reply(dict(ask, prompt=other)) is not None)
+    # closed without a merge: the work is in no base, so "no open PR waiting" is no yes
+    held = dict(answers)
+    answers.update({"feat&state=open": "[]", "feat&state=closed": json.dumps([{"number": 12}]),
+                    "pulls/12": json.dumps(dict(pr, merged_at=None, base={"ref": "main"}))})
+    got = said(dict(ask, prompt="archive?"))
+    bad += [f"a PR closed unmerged let the session end: {got}"] * ("NOT YET" not in got or "#12 was closed without a merge" not in got)
+    answers["pulls/12"] = json.dumps(dict(pr, merged_at="2026-11-30T10:00:00Z", base={"ref": "main"}))
+    bad += ["a merged PR held the session"] * ("YES, the session can end" not in said(dict(ask, prompt="archive?")))
+    answers.clear()
+    answers.update(held)
     # "merged" while GitHub says it is still open: the owner is told it did not go through
     got = said(dict(ask, prompt="merged"))
     bad += [f"unmerged claim not caught: {got}"] * ("NOT merged yet" not in got)
