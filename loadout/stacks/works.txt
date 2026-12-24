@@ -1,0 +1,8 @@
+# you want proven workflows that come up when they fit, whose checks cannot be edited, and whose results nobody can talk up
+# Max, 2026-12-24. flow.works offers a workflow when a prompt is about one (`works: <plain words>` picks one by hand) and keeps a run
+# from being left half done; guard.frozen keeps the run's check, log and sealed key out of reach; claims.flow sends back a reply that
+# calls a stopped run done; goal.drift names three commits in a row off the outcome. The 21 workflows: loadout/skills/flow/flow-blocks/WORKS.md
+kits/guide/flow/flow.works
+guards/guard/guard.frozen
+checks/claims/claims.flow
+kits/limit/goal/goal.drift

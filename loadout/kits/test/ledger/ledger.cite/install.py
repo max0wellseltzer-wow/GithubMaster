@@ -123,6 +123,19 @@ def selftest() -> int:
     bad += [f"--quote with no limit: {q2.stdout!r}"] * (q2.stdout.strip() != "c2: works | limit: NO LIMIT")
     lin = run("--lineage", "claims.jsonl")
     bad += [f"--lineage: {lin.returncode} {lin.stdout!r}"] * (lin.returncode != 1 or "c3: src.txt written" not in lin.stdout or "c4" in lin.stdout)
+    import datetime
+    import os
+    none = run("--quote", "c9", "claims.jsonl")
+    bad += [f"--quote of an id no row has: {none.returncode} {none.stdout!r}"] * (none.returncode != 1 or none.stdout.strip() != "no row c9")
+    (repo / "cut.jsonl").write_text('{"id":"c0","cla\n[1]\n{"id":"c1","claim":"fast","limit":"here"}\n', encoding="utf-8")
+    cut = run("--quote", "c1", "cut.jsonl")
+    bad += [f"--quote in a ledger with a damaged line: {cut.stdout!r}"] * (cut.stdout.strip() != "c1: fast | limit: here")
+    (repo / "day.jsonl").write_text('{"id":"d1","source":"src.txt","date":"2026-01-02"}\n', encoding="utf-8")
+    for day, wanted in ((2, 0), (3, 1)):                # a date alone ends that day: written on it is not after it
+        noon = datetime.datetime(2026, 1, day, 12).timestamp()
+        os.utime(repo / "src.txt", (noon, noon))
+        aged = run("--lineage", "day.jsonl")
+        bad += [f"--lineage, a row of January 2 and its source written January {day}: {aged.returncode} {aged.stdout!r}"] * (aged.returncode != wanted)
     for item in bad:
         print("  " + item)
     print("LEDGER CITE FAILED" if bad else f"LEDGER CITE OK (a real line tagged and passed, {len(wrong)} of {len(wrong)} planted wrong numbers caught)")
