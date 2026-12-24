@@ -122,8 +122,6 @@ def fields(path: Path) -> dict[str, str]:
 def notes(only: str = "") -> list[dict]:
     out = []
     for name, folder in types().items():
-        if only and name != only:
-            continue
         for path in sorted((ROOT / folder).rglob("*.md")) if (ROOT / folder).is_dir() else []:
             if path.name.lower() == "readme.md":
                 continue
@@ -140,6 +138,7 @@ def notes(only: str = "") -> list[dict]:
     for note in out:
         note["replaced"] = note["path"] in replaced
         note["stale"] = bool(note["stale_after"]) and note["stale_after"][:10] < today and not note["replaced"]
+    out = [note for note in out if not only or note["type"] == only]      # last: a note of another type can replace one
     return sorted(out, key=lambda note: note["date"], reverse=True)
 
 
@@ -990,6 +989,12 @@ def selftest() -> int:
             problems.append("list <type> did not show only that type")
         if "First fact" in cli("list").stdout:
             problems.append("list showed a replaced note without --all")
+        third = cli("add", "facts", "Third fact", "--body", "b").stdout.strip()
+        heir = cli("add", "working", "Its heir", "--body", "b", "--replaces", third).stdout.strip()
+        if "Third fact" in cli("list", "facts").stdout or "Second fact" not in cli("list", "facts").stdout:
+            problems.append("list <type> showed a note that a note of another type replaced")
+        for path in (third, heir):
+            (ROOT / path).unlink()
         if [n["title"] for n in search_notes(["second", "fact"])] != ["Second fact"]:
             problems.append("a search did not find the note holding its words")
         if (ROOT / MISSES).exists():
