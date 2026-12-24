@@ -99,8 +99,7 @@ def false_receipts(repo: Path, blessings: list) -> list:
     if not named:
         return []
     ev, bench = evolve(), repo / "workshop/bench"
-    bets, rows = ev.read_changes(bench / "changes.txt"), (ev.sibling("armsGHM").load(bench / "usage.txt")
-                                                         if (bench / "usage.txt").is_file() else [])
+    bets, rows = ev.read_changes(bench / "changes.txt"), ev.sibling("armsGHM").load(bench / "usage.txt")   # none: []
     return [f"{name}: {fault}" for name, receipt in named for fault in ev.receipt_faults(receipt, bets, rows)]
 
 
