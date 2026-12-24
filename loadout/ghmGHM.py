@@ -41,6 +41,10 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm quarantine <repo> -- <command>   any installer run on a copy with a throwaway HOME: what it wrote, LEAKED,
                                      what it would change for every session (quarantineGHM)
     ghm rhythm [<repo>] [--days 30]  commits against session tokens by hour of day: when work is cheap (rhythmGHM)
+    ghm upstream <repo> [--write]    its hook copies brought level with GithubMaster's in one checked sync, each
+                                     ruling in kept-local.txt kept; without --write, only what it would do (upstreamGHM)
+    ghm gauntlet <repo>... [--quick] its hooks run on a copy under the PC's conditions (cp1252, Windows paths, a space
+                                     in the path, CRLF, many at once, killed part way, python3) (gauntletGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
@@ -1306,7 +1310,8 @@ def main(argv: list | None = None) -> int:
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
                "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
-               "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
+               "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
+               "gauntlet": "gauntletGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH

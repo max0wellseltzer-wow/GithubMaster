@@ -90,6 +90,8 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm surface <ws> check` | folder | reruns every command pinned in `<ws>/tests/golden/` (the golden.snap kit's place); ends `SURFACE HOLDS: N pinned commands print what they did` or a diff and `SURFACE CHANGED` | nothing | 0 holds, 1 changed | 49-surface-none |
 | `ghm bisect --bogus`, `ghm rhythm --bogus` | a flag it does not know | argparse usage and the error line | nothing | 2 | 53-bisect-bad, 54-rhythm-bad |
 | `ghm quarantine` (no command) | nothing | its usage lines | nothing | 2 | 50-quarantine-bare |
+| `ghm upstream` (no folder) | nothing | its usage lines | nothing | 2 | 55-upstream-bare |
+| `ghm gauntlet` (no folder) | nothing | its usage lines | nothing | 2 | 56-gauntlet-bare |
 | `ghm fleet drift <a> <b>` (fewer than 3) | folders | `REFUSED: a fleet is three folders or more ...` | nothing | 2 | 52-fleet-few |
 | `ghm preset apply ...` | preset, folder | like apply; in a git repo with uncommitted files, a last line `next       commit what was installed, ...` with the commit command | like apply | 0 | not pinned |
 
@@ -117,6 +119,8 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm surface <ws> propose [--add]\|add <name> -- <command>\|update <name>` | runs the repo's own programs; add, update and `propose --add` write `<ws>/tests/golden/` |
 | `ghm quarantine <ws> [--keep <dir>] -- <command>` | runs any command (in a copy of `<ws>`, HOME a throwaway copy of ~/.claude's settings, CLAUDE.md, skills, agents, hooks); ends `QUARANTINED` or `LEAKED`, exit 1 |
 | `ghm rhythm [<ws>] [--days 30]` | reads this PC's transcripts and the git history: commits and session tokens per 3-hour band, the cheapest and dearest |
+| `ghm upstream <ws> [--write] [--all]` | its answer depends on GithubMaster's own git history and on the workspace's hook copies: one line per copy (`level`, `kept`, `behind N`, `merge`, `upstream`, `unruled`, `no ruling`, `conflict`, `lost base`), then `UPSTREAM <ws>: ...`; exit 0 when every copy is level or kept, 1 otherwise. `--write` runs the workspace's hooks and their selftests, asks Assay where a checkout is beside GithubMaster, writes `.claude/hooks/` and `kept-local.txt`, and takes every file back (`TAKEN BACK`) when a selftest or a hook that worked before does not after |
+| `ghm gauntlet <ws>... [--quick] [--only <strain>] [--no-own]`, `ghm gauntlet --list` | runs the workspace's hooks (in a copy, HOME a throwaway) and its own `tests/test_gauntlet*.py` and `tests/test_replays*.py` (in the workspace); timings in its last line. `FOUND <strain> <hook>: ...` per finding, `not judged <hook>: ...` for a hook its plain event already fails, then `GAUNTLET <ws>: HELD: ...` or `N FOUND: ...`; exit 0 held, 1 found |
 | `ghm away ... --max-usd auto [--turns N] [--model M] [--price]` | clone only: the cap is the lawbook's 95% top of cost~turns; `--price` prints it and runs nothing |
 | `ghm mcp` | stays running (stdio MCP server: ghm_here (state and the next command, the call to start with), ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
 

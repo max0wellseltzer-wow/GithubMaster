@@ -72,4 +72,6 @@
 52-fleet-few | fleet drift {ws} {ws}
 53-bisect-bad | bisect --bogus
 54-rhythm-bad | rhythm --bogus
+55-upstream-bare | upstream
+56-gauntlet-bare | gauntlet
 48-nightshift   | nightshift
