@@ -509,8 +509,10 @@ GHM_HOOK(read_search) {
     else if (names.kind == Json::Obj) listed = static_cast<long long>(names.obj.size());
     else if (names.kind == Json::Str) listed = static_cast<long long>(fd_len(names.str));
     else throw 0;
-    std::string files = out.has("numFiles") ? fd_str(out["numFiles"]) : std::to_string(listed);
-    std::string note = "[reads.search: this " + tool.str + " gave exactly this answer (" + files + " files) " +
+    std::string files = out["content"].kind == Json::Str       // a Grep that shows lines: its numFiles is 0 whatever it found
+        ? std::to_string(fd_splitlines(out["content"].str).size()) + " lines"
+        : (out.has("numFiles") ? fd_str(out["numFiles"]) : std::to_string(listed)) + " files";
+    std::string note = "[reads.search: this " + tool.str + " gave exactly this answer (" + files + ") " +
                        std::to_string(ago) + " search" + (ago > 1 ? "es" : "") +
                        " ago in this context: nothing changed. Use that copy. If it is not in your context, ask again "
                        "with another head_limit.]";

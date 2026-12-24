@@ -41,7 +41,7 @@ def imports(text: str) -> set:
     return found
 
 
-def files_of(module: str, importer: str, ends: dict) -> list:
+def importers_of(module: str, importer: str, ends: dict) -> list:
     """The tracked files a module name means, seen from the file that imports it. `ends` holds every module's dotted
     name and each of its tails (a.b.c, b.c, c), so `import core` finds pkg/core.py."""
     here = importer.split("/")[:-1]
@@ -75,7 +75,7 @@ def ranking(top: Path) -> list:
         if f.endswith(".py"):
             for mod, name in imports(text):
                 dot = "" if mod.endswith(".") else "."
-                hits.update((name and files_of(f"{mod}{dot}{name}", f, ends)) or files_of(mod, f, ends))
+                hits.update((name and importers_of(f"{mod}{dot}{name}", f, ends)) or importers_of(mod, f, ends))
         else:
             for rel in JS.findall(text):
                 base = posixpath.normpath(posixpath.join(posixpath.dirname(f), rel))

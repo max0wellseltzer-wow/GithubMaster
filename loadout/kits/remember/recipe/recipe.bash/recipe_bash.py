@@ -248,6 +248,7 @@ def selftest() -> int:
 
 def replay_selftest() -> list:
     """The script does what the session did: run on the same start, it leaves the same files."""
+    import shutil
     import subprocess
     bad, top = [], kit.sandbox()
     for name in ("sub", "made"):
@@ -262,7 +263,9 @@ def replay_selftest() -> list:
     reply({"cwd": str(top), "session_id": "r", "tool_name": "Edit", "tool_input": {"file_path": str(top / "README.md")}, "tool_response": {"filePath": "x"}})
     del os.environ["CLAUDE_PROJECT_DIR"]
     text = script(kit.load(top, STATE)["runs"]["r"])
-    done = subprocess.run(["bash", "-c", text], capture_output=True, text=True, cwd=str(top / "made"))
+    git = Path(shutil.which("git") or "git").resolve()      # Windows' own `bash` is WSL's: Git's sits beside git.exe
+    shell = next((str(b) for up in list(git.parents)[1:3] for b in [up / "bin" / "bash.exe"] if os.name == "nt" and b.is_file()), "bash")
+    done = subprocess.run([shell, "-c", text], capture_output=True, text=True, cwd=str(top / "made"))
     missing = [n for n in ("sub/in-sub", "in-top", "after-ls") if not (top / n).is_file()]
     bad += [f"the replay left out {missing}, exit {done.returncode}: {done.stderr[-200:]}"] * (bool(missing) or done.returncode != 0)
     bad += [f"a read-only line was kept: {text}"] * ("git log" in text or "grep" in text)

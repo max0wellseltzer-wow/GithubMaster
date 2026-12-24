@@ -127,7 +127,7 @@ def selftest() -> int:
                     "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
-        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {shlex.quote(shlex.split(command)[-1])}, or" not in told)
+        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {shlex.quote(shell_words(command)[-1])}, or" not in told)
     sub = tmp / "sub"
     sub.mkdir()
     (sub / "big.py").write_text(body.replace("def f", "def g"), encoding="utf-8")
@@ -156,7 +156,7 @@ def selftest() -> int:
     # the command it suggests names the file as the session typed it, so it runs from the same folder
     for command, file in (("cat sub/big.py", "sub/big.py"), (f"cat {shlex.quote(str(big))}", str(big)), ("cat ../" + tmp.name + "/big.py", f"../{tmp.name}/big.py")):
         told = (ask(command) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
-        bad += [f"{command!r}: the suggested command does not name the file as typed"] * (f"sed -n 'A,Bp' {shlex.quote(file)}, or" not in told)
+        bad += [f"{command!r}: the suggested command does not name the file as typed"] * (f"sed -n 'A,Bp' {shlex.quote(shell_words(shlex.quote(file))[0])}, or" not in told)
     short = len(json.dumps(ask("cat big.py")).encode())
     for item in bad:
         print("  " + item)

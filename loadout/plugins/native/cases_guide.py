@@ -88,6 +88,10 @@ def breathing(top: Path) -> None:
                                      "s5": "not a mark", "s6": {"turns": 1}})
 
 
+def used(session: str) -> dict:
+    return {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": session}
+
+
 def boxes(top: Path) -> None:
     now = time.time()
     state(top, "timebox-minutes.json", {
@@ -187,7 +191,13 @@ CASES = {
         say("hello"), say("timebox: 30"), *[say("go") for _ in range(5)], say("TIMEBOX: OFF"), say("go"),
         say("timebox: 15min"), say("  timebox:007 go"), say("timebox: off2"), say("timebox: off"),
         say("timebox: \u0663", "s4"), say("TİMEBOX: 2", "s3"), say("go", "s8"), say("go", "s9"), say("go", "s7"),
-        say("go", "s6"), say("go", "s5"), say("timebox: 0", "s2"), say("go", "s2")], {}),
+        say("go", "s6"), say("go", "s5"), say("timebox: 0", "s2"), say("go", "s2"),
+        *[say(f"timebox: {a}", f"t{n}") for n, a in enumerate((
+            "1h", "90m", "1h30", "1.5h", "2 hours", "45 minutes of cleanup", "20, then stop", "30 fix it", "soon", "1.5", "1h 30m",
+            "2 HOURS 5 min.", "off.", "Off;", "it's \"no\" time at all, really", "\u0661h\u0663", "h", "1hx", "1h 5", "5 h", "00h07", "é"))],
+        used("s9"), used("s9"), used("s8"),
+        used("s7"), used("s6"), used("none"),
+        say("go", "s9")], {}),
     "capsule_date": ("kits/remember/capsule/capsule.date/capsule_date.py", ["--hook"], capsules, lambda t: [
         say("capsule: 2000-01-02 old note"), say("capsule: 2999-01-01 future"), say("capsule: 2026-02-30 bad"),
         say("capsule: 0000-01-01 bad"), say("capsule: \u0662\u0660\u0662\u0666-01-01 arabic"),
