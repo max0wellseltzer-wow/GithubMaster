@@ -41,6 +41,7 @@ import hookkit as kit  # noqa: E402
 SECRET = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_[a-z0-9]+|credentials.*|.*secret.*)$", re.I)
 BUSY = ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+BURST = 2           # seconds a push waits, so a burst of edits goes up in one (the selftest waits less)
 TRAILER = "\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
 
 
@@ -167,7 +168,7 @@ def background_push(top: str, branch: str, gitdir: str) -> None:
     open(lock, "w").close()
     # the lock goes before the push begins: a save made while one is under way needs a pusher of its own. Held to the end,
     # it kept that commit here until the next edit, and a session's last edit has none (2026-12-24)
-    script = (f"sleep 2; rm -f '{lock}'; for i in 1 2 4 8; do git push -q -u origin 'refs/heads/{branch}:refs/heads/{branch}' "
+    script = (f"sleep {BURST}; rm -f '{lock}'; for i in 1 2 4 8; do git push -q -u origin 'refs/heads/{branch}:refs/heads/{branch}' "
               f"&& break; sleep $i; done")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     subprocess.Popen(["bash", "-c", script], cwd=top, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -272,6 +273,8 @@ def stop_and_start_selftest() -> list:
 def held_and_pushing_selftest() -> list:
     """The index held by another git for a moment, and an edit saved while an earlier save is still being pushed."""
     import threading
+    global BURST
+    BURST = 0.1
     top = kit.sandbox()
     t, bad = str(top), []
     kit.git(top, "checkout", "-q", "-B", "claude/z")
@@ -279,7 +282,7 @@ def held_and_pushing_selftest() -> list:
     f.write_text("1", encoding="utf-8")
     held = Path(place(t)[1]) / "index.lock"
     held.write_text("", encoding="utf-8")
-    freed = threading.Timer(0.5, held.unlink)
+    freed = threading.Timer(0.25, held.unlink)
     freed.start()
     bad += ["an edit made while another git held the index was not saved"] * (save(str(f), push=False) != "saved")
     freed.join()
@@ -290,14 +293,14 @@ def held_and_pushing_selftest() -> list:
     begun, go_on = far / "begun", far / "go-on"
     hook = far / "hooks" / "pre-receive"
     hook.parent.mkdir(exist_ok=True)
-    hook.write_text(f"#!/bin/sh\n: > '{begun.as_posix()}'\nfor i in $(seq 100); do [ -e '{go_on.as_posix()}' ] && exit 0; sleep 0.1; done\n",
+    hook.write_text(f"#!/bin/sh\n: > '{begun.as_posix()}'\nfor i in $(seq 500); do [ -e '{go_on.as_posix()}' ] && exit 0; sleep 0.02; done\n",
                     encoding="utf-8", newline="\n")
     hook.chmod(0o755)
 
     def until(what, seconds: float) -> bool:
         end = time.time() + seconds
         while not what() and time.time() < end:
-            time.sleep(0.05)
+            time.sleep(0.02)
         return bool(what())
     kit.git(top, "-C", str(far), "config", "core.hooksPath", (far / "hooks").as_posix())
     f.write_text("2", encoding="utf-8")
