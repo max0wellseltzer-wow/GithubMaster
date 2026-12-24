@@ -409,6 +409,8 @@ def selftest():
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     a = sys.argv[1:]
     if "--selftest" in a:
         selftest()

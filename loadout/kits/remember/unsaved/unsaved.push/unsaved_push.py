@@ -598,7 +598,7 @@ def selftest() -> int:
     bad += [f"a branch behind master was not named: {text!r}"] * ("side is 1 behind origin/master" not in text)
 
     ran = top / ".git" / "prepush-ran"                   # the repo's pre-push hook runs: no --no-verify
-    (top / ".git" / "hooks" / "pre-push").write_bytes(f"#!/bin/sh\ntouch '{ran.as_posix()}'\n".encode())
+    (top / ".git" / "hooks" / "pre-push").write_bytes(b"#!/bin/sh\ntouch .git/prepush-ran\n")
     (top / ".git" / "hooks" / "pre-push").chmod(0o755)
     git(top, "checkout", "-q", "-b", "mine")
     (top / "p.txt").write_text("p\n", encoding="utf-8")

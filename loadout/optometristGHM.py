@@ -295,6 +295,8 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")] or ["."]

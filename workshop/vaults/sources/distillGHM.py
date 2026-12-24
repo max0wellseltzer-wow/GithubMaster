@@ -56,4 +56,6 @@ def distill(source: Path) -> str:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     print("\n".join(distill(Path(arg)) for arg in sys.argv[1:]) or __doc__)

@@ -8,9 +8,11 @@ A PR that is ready waits until someone notices; a PR that is not ready gets merg
   2. pushed         HEAD is the upstream commit
   3. PR open        an open PR has this branch as head (the `gh` CLI, 15 seconds per call at most)
   4. no conflicts   GitHub calls it mergeable (unknown while GitHub is still computing: wait)
-  5. CI             every check run on HEAD passed, was skipped or is neutral. Runs GitHub never started for
+  5. CI             every check run on HEAD passed or is neutral. A skipped one is never counted as passed: on a
+                    draft, or when all were skipped, the full check has not run. Runs GitHub never started for
                     billing ("spending limit", "payments have failed") do not block: CI did not run, it is said so.
-                    A run still going: wait. A run that failed on the code: Claude fixes it first.
+                    A run still going: wait. A run that failed on the code: Claude fixes it first. No run at all
+                    after 10 minutes, or on a PR with conflicts, is said as such: waiting does not start one.
   6. no workers     no background agent or command the session started is still running (read from the transcript)
   7. owner first    no other 👉 YOU item is open in owner-todo.json (the owner.todo piece), except ones about merging
 At Stop, when all 7 hold, the owner is shown, once per HEAD commit, what the merge ships (commits, files, lines)
@@ -20,7 +22,7 @@ code, for Claude to pass on as is:
     with who fixes it, and what the merge ships;
   - "merged", "I merged it", "done merging": GitHub is asked. Merged: owner.todo's merge items are ticked off and
     Claude is told to restart the branch from the base. Not merged: the owner is told it is still open;
-  - "can I close", "ready to close", "can we stop": the same checklist for ending the session (committed, pushed,
+  - "can I close", "ready to close", "can we stop", "can we archive?", "archive?": the same checklist for ending the session (committed, pushed,
     no workers, nothing left for the owner, the PR merged or its merge left as the one open item).
 State: watch-merge.json in the git folder. Never blocks; at Stop silent unless ready; silent without `gh` or a
 github.com remote, and on any error.
@@ -46,7 +48,9 @@ ASKS = re.compile(r"\b(can (i|we) merge|merge (it )?(yet|now)|ready to merge|(do
                   r"time to merge|is it mergeable)\b", re.I)
 MERGED = re.compile(r"^\W*(i\s+)?(merged|i merged it|merged it|done merging|it'?s merged)\W*$", re.I)
 CLOSE = re.compile(r"\b(can (i|we) (close|end|stop)( (it|this|the session|now))?|ready to (close|end)|"
-                   r"close (the|this) session)\b", re.I)
+                   r"(close( out)?|archive) (the|this) (session|sesh))\b|"             # archive: his most used word for it
+                   r"\b((can|should|shall) (i|we)|(i|we) can|(ready|time) to) (just )?archive( (it|this|now|soon))?\s*([^\w\s]|$)|"
+                   r"(?<!the )(?<!an )(?<!our )(?<!your )\barchive\s*\?", re.I)
 STARTED = re.compile(r"agentId: ([0-9a-z]{8,})|running in background with ID: ([0-9a-z]{6,})")
 # a real notification: task-id, then tool-use-id, then a final status (a quote of the tag in code is not one)
 ENDED = re.compile(r"<task-id>([0-9a-z]{6,})</task-id>(?:\\n|\n)<tool-use-id>[^<]{0,80}</tool-use-id>.{0,600}?"
@@ -154,22 +158,42 @@ def how_long(owner: str, repo: str, going: list, base: str) -> str:
         f": about {max(round(left), 1)} min more" if left > 0.5 else ": should end any moment")
 
 
-def ci(owner: str, repo: str, head: str, top, base: str = "") -> tuple:
-    """(mark, line) for check runs on HEAD; `base` (the PR's base commit) says how long a running CI usually takes."""
+def never_ran(top, head: str, pr: dict) -> tuple:
+    """(mark, line) when the repo has workflows and HEAD has no check run: just pushed (wait), or it will never start."""
+    if pr.get("mergeable") is False:
+        return NO, "CI: no checks ran on this commit: GitHub starts none on a PR with conflicts"
+    from datetime import datetime, timezone
+    made = kit.git(top, "log", "-1", "--format=%cI", head).strip()
+    ages = [m for m in (minutes({"started_at": t}, datetime.now(timezone.utc)) for t in (made, pr.get("updated_at")))
+            if m is not None]                # the PR's own time too: a commit can be pushed hours after it was made
+    if ages and min(ages) > 10:
+        return NO, "CI: no checks ran on this commit, and waiting starts none: Claude looks why (workflow triggers)"
+    return WAIT, "CI: not started yet: wait a minute"
+
+
+def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
+    """(mark, line) for check runs on HEAD; the PR's base commit says how long a running CI usually takes."""
+    base = str((pr.get("base") or {}).get("sha") or "") if isinstance(pr.get("base"), dict) else ""
     runs = asked(["api", f"repos/{owner}/{repo}/commits/{head}/check-runs?per_page=100"])
     if not isinstance(runs, dict) or not isinstance(runs.get("check_runs"), list):
         return WAIT, "CI: GitHub did not answer: ask again in a minute"
     runs = [r for r in runs["check_runs"] if isinstance(r, dict)]
     if not runs:
         if (Path(top) / ".github" / "workflows").is_dir():
-            return WAIT, "CI: not started yet: wait a minute"
+            return never_ran(top, head, pr)
         return OK, "CI: this repo has none"
     going = [r for r in runs if r.get("status") != "completed"]
     if going:
         return WAIT, f"CI: {len(going)} of {len(runs)} jobs still running{how_long(owner, repo, going, base)}: wait"
     failed = [r for r in runs if r.get("conclusion") not in GOOD]
     if not failed:
-        return OK, f"CI: {len(runs)} jobs passed"
+        skipped = sum(r.get("conclusion") == "skipped" for r in runs)
+        line = f"CI: {len(runs) - skipped} jobs passed" + (f", {skipped} skipped" if skipped else "")
+        if skipped and pr.get("draft"):
+            return WAIT, line + ': the full check runs after "Ready for review": click it, then wait'
+        if skipped == len(runs):
+            return NO, line + ": nothing was tested: Claude looks why"
+        return OK, line
     notes = asked(["api", f"repos/{owner}/{repo}/check-runs/{failed[0].get('id')}/annotations"])
     notes = " ".join(str(n.get("message")) for n in notes if isinstance(n, dict)) if isinstance(notes, list) else ""
     if BILLING.search(notes):
@@ -193,8 +217,7 @@ def check(top, ev: dict) -> tuple:
             rows.append((OK, f"PR open: #{pr.get('number')}" + (" (a draft)" if pr.get("draft") else "")))
             rows.append({True: (OK, "no conflicts"), False: (NO, "no conflicts: there are: tell Claude \"fix conflicts\"")}
                         .get(pr.get("mergeable"), (WAIT, "no conflicts: GitHub is still checking: ask again in a minute")))
-            base = str((pr.get("base") or {}).get("sha") or "") if isinstance(pr.get("base"), dict) else ""
-            rows.append(ci(owner, repo, head, top, base) if head == pushed else (WAIT, "CI: waits for the push"))
+            rows.append(ci(owner, repo, head, top, pr) if head == pushed else (WAIT, "CI: waits for the push"))
     else:
         rows.append((NO, "PR open: no github.com origin or no branch"))
     running = workers(ev)
@@ -275,8 +298,11 @@ def closing(top, ev: dict) -> str:
     keep = [r for r in rows if r[1].split(":")[0] in ("committed", "pushed", "no workers", "no workers running",
                                                      "owner first", "no other 👉 YOU items open")]
     merge_left = owner_items(top, merge=True)
-    keep.append((OK, f"left for the owner: the merge of PR #{pr.get('number')}") if pr else
-                (OK, "no open PR waiting"))
+    gone = None if pr else branch_pr(top, "closed")[2]
+    if gone and not gone.get("merged_at") and ships(top, gone):
+        keep.append((NO, f"PR #{gone.get('number')} was closed without a merge: its commits are not in the base"))
+    else:
+        keep.append((OK, f"left for the owner: the merge of PR #{pr.get('number')}" if pr else "no open PR waiting"))
     if merge_left and not pr:
         keep.append((NO, f"{len(merge_left)} merge item(s) open with no open PR: say \"merged\" or \"done all\""))
     ok = all(m == OK for m, _ in keep)
@@ -305,10 +331,10 @@ def selftest() -> int:
     answers = {}
     gh = lambda args: next((v for k, v in answers.items() if k in args[-1]), "")  # noqa: E731
     pr = {"number": 12, "html_url": "https://github.com/acme/app/pull/12", "mergeable": True, "draft": True}
+    green = {"status": "completed", "conclusion": "success"}
+    skip = {"status": "completed", "conclusion": "skipped"}
     answers.update({"feat&state=open": json.dumps([{"number": 12}]), "pulls/12": json.dumps(pr),
-                    "check-runs?": json.dumps({"check_runs": [
-                        {"status": "completed", "conclusion": "success"},
-                        {"status": "completed", "conclusion": "skipped"}]})})
+                    "check-runs?": json.dumps({"check_runs": [green]})})
     log = Path(str(top) + "-t.jsonl")                     # outside the repo: inside, it would make the tree dirty
     log.write_text("", encoding="utf-8")
     ev = {"cwd": str(top), "hook_event_name": "Stop", "transcript_path": str(log)}
@@ -325,6 +351,22 @@ def selftest() -> int:
                                                   "feature" not in got)
     got = said(dict(ask, prompt="can I close the session?"))
     bad += [f"close not answered yes: {got}"] * ("YES, the session can end" not in got or "merge of PR #12" not in got)
+    for asks_it in ("archive?", "so archive? do not be lazy", "can we archive?", "can we archive this session?", "archive??",
+                    "ok we can archive this sesh now?", "should we archive or what are the next steps? archive?", "good time to archive?",
+                    "so can we close out this session?"):
+        bad += [f"not read as a closing question: {asks_it}"] * ("the session can end" not in said(dict(ask, prompt=asks_it)))
+    for other in ("what is in the archive?", "can we archive the old notes?", "keep its archives updated", "the files got archived yes?"):
+        bad += [f"read as a closing question: {other}"] * (reply(dict(ask, prompt=other)) is not None)
+    # closed without a merge: the work is in no base, so "no open PR waiting" is no yes
+    held = dict(answers)
+    answers.update({"feat&state=open": "[]", "feat&state=closed": json.dumps([{"number": 12}]),
+                    "pulls/12": json.dumps(dict(pr, merged_at=None, base={"ref": "main"}))})
+    got = said(dict(ask, prompt="archive?"))
+    bad += [f"a PR closed unmerged let the session end: {got}"] * ("NOT YET" not in got or "#12 was closed without a merge" not in got)
+    answers["pulls/12"] = json.dumps(dict(pr, merged_at="2026-11-30T10:00:00Z", base={"ref": "main"}))
+    bad += ["a merged PR held the session"] * ("YES, the session can end" not in said(dict(ask, prompt="archive?")))
+    answers.clear()
+    answers.update(held)
     # "merged" while GitHub says it is still open: the owner is told it did not go through
     got = said(dict(ask, prompt="merged"))
     bad += [f"unmerged claim not caught: {got}"] * ("NOT merged yet" not in got)
@@ -342,6 +384,14 @@ def selftest() -> int:
     kit.save(top, "owner-todo.json", {})
     bad += ["other prompt answered"] * (reply(dict(ask, prompt="merge these two lists")) is not None)
     kit.save(top, STATE, {})
+    # a skipped job is no passed job: a draft's checks were mostly skipped, and "6 jobs passed" got it merged unchecked
+    for draft, runs, mark, want in ((True, [green] * 2 + [skip] * 4, WAIT, "CI: 2 jobs passed, 4 skipped: the full check runs after"),
+                                    (False, [green] * 2 + [skip] * 4, OK, "CI: 2 jobs passed, 4 skipped"),
+                                    (False, [skip] * 3, NO, "CI: 0 jobs passed, 3 skipped: nothing was tested")):
+        answers["pulls/12"], answers["check-runs?"] = json.dumps(dict(pr, draft=draft)), json.dumps({"check_runs": runs})
+        got = said(ask)
+        bad += [f"skipped jobs, draft {draft}: {got}"] * (f"{mark} {want}" not in got or ("YES, merge" in got) != (mark == OK))
+    answers["pulls/12"] = json.dumps(pr)
     # billing: failed runs that never started do not block
     answers["check-runs?"] = json.dumps({"check_runs": [{"id": 7, "status": "completed", "conclusion": "failure"}]})
     answers["7/annotations"] = json.dumps([{"message": "The job was not started because recent account payments "
@@ -358,6 +408,20 @@ def selftest() -> int:
     answers["check-runs?"] = json.dumps({"check_runs": []})
     (top / ".github" / "workflows").mkdir(parents=True)
     bad += ["no runs with workflows told ready"] * (reply(ev) is not None)
+    from datetime import datetime, timedelta, timezone
+    bad += ["a commit just pushed is not told to wait"] * ("not started yet: wait" not in said(ask))
+    # no check ever started: said as such, not "wait a minute" for ever (sessions waited overnight on it)
+    answers["pulls/12"] = json.dumps(dict(pr, mergeable=False))
+    got = said(ask)
+    bad += [f"no checks for a conflict reads as a wait: {got}"] * ("no checks ran on this commit: GitHub starts none on a PR "
+                                                                   "with conflicts" not in got or "wait a minute" in got)
+    answers["pulls/12"] = json.dumps(pr)
+    past = "2026-11-01T10:00:00+00:00"
+    aged = kit.git(top, "commit-tree", "HEAD^{tree}", "-m", "old", given={"GIT_COMMITTER_DATE": past}).strip()
+    for seen, want in ((past, (NO, "no checks ran on this commit, and waiting")), (None, (NO, "no checks ran")),
+                       (datetime.now(timezone.utc).isoformat(), (WAIT, "wait a minute"))):       # an old commit pushed just now
+        got = ci("acme", "app", aged, top, {"mergeable": True, "updated_at": seen})
+        bad += [f"an old commit without checks, PR updated {seen}: {got}"] * (got[0] != want[0] or want[1] not in got[1])
     (top / ".github" / "workflows").rmdir()
     (top / ".github").rmdir()
     bad += ["no runs without workflows not told"] * (reply(ev) is None)
@@ -399,7 +463,6 @@ def selftest() -> int:
     answers["feat&state=open"] = "[]"
     bad += ["no PR told ready"] * (reply(ev) is not None)
     # a running CI says how long: minutes so far, and what the same jobs took on the base (idea of 2026-11-30)
-    from datetime import datetime, timedelta, timezone
     stamp = lambda m: (datetime.now(timezone.utc) - timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
     answers.clear()
     answers.update({"feat&state=open": json.dumps([{"number": 12}]), "pulls/12": json.dumps(dict(pr, base={"sha": "b45e"})),

@@ -723,6 +723,26 @@ def drive_command(prompt: str, model: str, usd: float, session: str, allow: str 
     return command + (["--resume", session] if session else [])
 
 
+def one_driver(repo: Path, state: dict):
+    """The run's driver.lock, held open while this process drives it: a second driver is refused, not run beside the
+    first (each kept its own count: six paid calls, one on the books). The system lets go of it when the driver dies."""
+    seat = open(Path(repo) / ".flow" / state["id"] / "driver.lock", "a+", encoding="utf-8")
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            seat.seek(0)
+            msvcrt.locking(seat.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(seat, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, PermissionError):
+        seat.close()
+        raise SystemExit(f"REFUSED: run {state['id']} has a driver at work; `flow.py log` shows how far it is")
+    except (ImportError, OSError):          # a disk that has no locks: go on as before
+        pass
+    return seat
+
+
 def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: str = "", again: bool = False) -> int:
     """Each block in its own `claude -p` turn on one session; a decide block ends its reply with EXIT: <name>.
     `again` (--resume) goes on with this repo's current run where it stopped, on its own session, its $ counted."""
@@ -730,11 +750,14 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
         state = load(repo)
         if state["flow"] != name:
             raise SystemExit(f"REFUSED: the current run is {state['flow']}, not {name}")
+        seat = one_driver(repo, state)
+        state = load(repo)                   # as the last driver left it
         if state["status"] == "done":
             raise SystemExit(f"REFUSED: run {state['id']} is done already")
         state["status"] = "running"
     else:
         state = start(repo, name, goal)
+        seat = one_driver(repo, state)
     cap = max_usd or float(state["budget"].get("usd", 0))
     if not cap:
         raise SystemExit("REFUSED: drive needs a $ cap: --max-usd N or budget: usd=N in the flow")
@@ -769,6 +792,8 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
             command = drive_command(f"Your last reply had no EXIT line. Reply with only the one line: EXIT: <one of "
                                     f"{', '.join(b['exits'])}>, the one your step's work came to.", model,
                                     max(cap - state["usd"] - usd, 0.01), state["session"], allow)
+        if reply is None or b["exits"] and exit not in b["exits"]:
+            state["usd"] += usd              # record() is not reached: what the step cost is counted here
         if reply is None:
             state["status"] = "stopped: claude -p gave no JSON: " + (done.stdout + done.stderr).strip()[-200:]
             break
@@ -784,6 +809,7 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
         if state["status"] == "running" and state["usd"] >= cap:
             state["status"] = f"stopped: ${cap} cap reached"
     save(repo, state)
+    seat.close()
     print(f"drive {state['id']}: {state['status']}, ${state['usd']:.4f}, {state['steps']} steps")
     return 0 if state["status"] == "done" else 1
 
@@ -1169,6 +1195,26 @@ def selftest() -> int:
             after = load(repo)
             bad += ["drive --resume did not go on with the same run"] * (after["id"] != state["id"] or "--resume" not in asked[-1]
                                                                         or abs(after["usd"] - 0.03) > 1e-9)
+            # a step that ends without its EXIT line was paid for too
+            after["status"], after["pc"] = "stopped: test", after["pc"] - 1
+            save(repo, after)
+            fake[:] = [json.dumps({"session_id": "s1", "total_cost_usd": 0.01, "result": "no line"})] * 2
+            drive(repo, "drive-t", "", "haiku", 1, again=True)
+            bad += [f"drive: a step without its EXIT line cost nothing: {load(repo)['usd']}"] * (abs(load(repo)["usd"] - 0.05) > 1e-9)
+            # one driver per run: while the first is at work, a second --resume from another process is refused and pays nothing
+            second, script = [], Path(repo) / "second.py"
+            script.write_text("import subprocess, sys\nfrom pathlib import Path\nsys.path.insert(0, sys.argv[1])\nimport flow\n"
+                              "flow.subprocess = type('P', (), {'DEVNULL': 0, 'run': staticmethod(lambda *a, **k: "
+                              "subprocess.CompletedProcess(a, 0, '', ''))})\nflow.drive(Path(sys.argv[2]), 'drive-t', '', 'haiku', 1, again=True)\n",
+                              encoding="utf-8")
+
+            def first(command, **kw):
+                second.append(real_run([sys.executable, "-B", str(script), str(HERE), str(repo)], capture_output=True, text=True))
+                return subprocess.CompletedProcess(command, 0, json.dumps({"session_id": "s1", "total_cost_usd": 0.01, "result": "EXIT: pass"}), "")
+            subprocess.run = first
+            bad += ["drive: the first driver did not finish"] * (drive(repo, "drive-t", "", "haiku", 1, again=True) != 0)
+            bad += [f"drive: a second driver ran beside the first: {second[0].stdout}{second[0].stderr[-300:]}"] * (
+                "has a driver at work" not in second[0].stderr or second[0].returncode == 0)
     except SystemExit as stop:
         bad.append(f"drive test stopped: {stop}")
     finally:

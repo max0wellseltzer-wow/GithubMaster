@@ -68,7 +68,7 @@ def head_args(words: list[str]) -> tuple[int, str | None] | None:
 
 def printed(command: str, cwd: str) -> tuple[Path, int | None] | None:
     """The file `command` prints from line 1, and how many of its lines (None: all of them), or None."""
-    lead = re.match(r"\s*cd\s+(\"[^\"$`\\]*\"|'[^']*'|\S+)\s*&&\s*", command)   # a quoted path may hold spaces, never a $( or ` the shell would run (2026-12-04)
+    lead = re.match(r"\s*cd\s+((?:\"[^\"$`\\]*\"|'[^']*'|\\')+|\S+)\s*&&\s*", command)   # a quoted path may hold spaces and ' (then it is quoted in parts), never a $( or ` the shell would run (2026-12-04)
     rest = command[lead.end():] if lead else command
     cut = None                                               # `cat FILE | head -N`: the first N lines of FILE
     if rest.count("|") == 1:
@@ -168,7 +168,8 @@ def selftest() -> int:
     body = big.read_text(encoding="utf-8")
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
+    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "cd 'Max'\"'\"'s x' && cat big.py",
+                    "cd 'Max'\\''s x' && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
                     "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")

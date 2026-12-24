@@ -18,7 +18,7 @@ Each took turns of a large model. Here they are one command; the session reads o
 The last line says what is next, and the exit code says the same:
     SHIP READY: <url>             every check green. This never merges; a session merges when Max asks, before CI
                                   when it recommends an immediate merge, or on READY (merge-self).                        exit 0
-    SHIP WAITING: <what>          checks still running, or a flake re-run once. Look again later.          exit 0
+    SHIP WAITING: <what>          checks still running or skipped on a draft, or a flake re-run once.     exit 0
     SHIP STOP: <why>              a person or a real fix is needed; the lines above say which.             exit 2
 Never waits or polls: one look per call (a session is woken by PR events instead).
 
@@ -277,7 +277,13 @@ def look(top: Path) -> tuple[str, str]:
     if not failed and pending:
         return "WAITING", f"{len(pending)} of {len(runs)} checks still running ({', '.join(pending[:4])})"
     if not failed:
-        return "READY", f"{len(runs)} checks green: {url}"
+        skipped = sum(r.get("conclusion") == "skipped" for r in runs)
+        text = f"{len(runs) - skipped} checks green" + (f", {skipped} skipped" if skipped else "")
+        if skipped and open_[0].get("draft"):
+            return "WAITING", f"{text}: the full check runs once the draft is marked ready for review: {url}"
+        if skipped == len(runs):
+            return "WAITING", f"no checks ran on {sha[:8]}: all {skipped} were skipped ({url})"     # "no checks": factory.land reads it
+        return "READY", f"{text}: {url}"
     memo = hookkit.load(top, STATE, {})
     reruns = memo.setdefault("reruns", [])
     for bad in failed:
@@ -520,6 +526,15 @@ def selftest() -> int:
             replies["repos/me/proj/commits"] = {"check_runs": runs}
             got = look(top)[0]
             bad += [f"look gave {got}, wanted {want}"] * (got != want)
+        # a skipped check is no green one: a draft skips most jobs, and "5 checks green" was said of 1 (4 skipped)
+        won, skip = {**job, "conclusion": "success"}, {**job, "conclusion": "skipped"}
+        for draft, runs, want in ((True, [won] + [skip] * 4, ("WAITING", "1 checks green, 4 skipped: the full")),
+                                  (False, [won] + [skip] * 4, ("READY", "1 checks green, 4 skipped: u/7")),
+                                  (False, [skip] * 3, ("WAITING", "no checks ran on")), (True, [won], ("READY", "1 checks green: u/7"))):
+            replies["repos/me/proj/pulls?head"][0]["draft"], replies["repos/me/proj/commits"] = draft, {"check_runs": runs}
+            got = look(top)
+            bad += [f"look, draft {draft}, {len(runs)} checks: {got}"] * (got[0] != want[0] or not got[1].startswith(want[1]))
+        replies["repos/me/proj/pulls?head"][0]["draft"] = False
         bad += ["the flake was not re-run"] * (not any("rerun-failed-jobs" in a for c in calls for a in c))
         hookkit.save(top, STATE, {})
         os.environ["GHM_ASK_STUB"] = "REAL: test_x failed"

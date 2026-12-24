@@ -208,6 +208,28 @@ def cut(text, most=300):
     return text + note
 
 
+def live_state(repo, num):
+    """A PR's state as GitHub gives it now, in PR-STATE.tsv's words; "" when GitHub does not answer (no gh, no network)."""
+    try:
+        from hookkit import gh
+        pr = json.loads(gh(["api", f"repos/{OWNER}/{repo}/pulls/{num}"]) or "{}")
+    except (ImportError, ValueError):
+        return ""
+    return "merged" if pr.get("merged_at") else "open-draft" if pr.get("draft") and pr.get("state") == "open" else pr.get("state") or ""
+
+
+def dated_states(here, shown, look):
+    """{(repo, number): "its state (when that was seen)"} for the PRs the shown bullets name: asked now through
+    `look`, else PR-STATE.tsv's word with the day it was fetched. The first ask without an answer ends the asking."""
+    saved, out = pr_states(here), {}
+    day = re.search(r"fetched (\d{4}-\d\d-\d\d)", (here / "PR-STATE.tsv").read_text(encoding="utf-8")) if saved else None
+    for ref in dict.fromkeys(ref for r in shown for ref in pr_refs(r["text"]) if ref in saved and not r["held"]):
+        now = look(*ref) if look else ""
+        look = look if now else None
+        out[ref] = f"{now} (checked now)" if now else f"{saved[ref]} (saved copy{f' of {day.group(1)}' if day else ''}, not looked up now)"
+    return out
+
+
 def menu_item(i, r, states):
     """One waiting bullet -> its block of menu lines."""
     c, text, words = r["card"], r["text"], r["words"]
@@ -248,15 +270,16 @@ def menu_rows(rows, n, start):
                                            else "Nothing waits on Max in the session cards.")
 
 
-def ask_menu(here=HERE, n=7, start=1, today=None, lint_here=HERE):
+def ask_menu(here=HERE, n=7, start=1, today=None, lint_here=HERE, look=None):
     """-> (menu text, the lint verdict or None when no brain checkout is found). start: the place in the list of
     the first item shown, counted from 1; the items are numbered from 1 in every menu. lint_here: the folder
-    brain_lint starts from; it is this file's own, whichever vault `here` names (the selftest gives a made-up one)."""
+    brain_lint starts from; it is this file's own, whichever vault `here` names (the selftest gives a made-up one).
+    look: (repo, number) -> a PR's state now (live_state); without one the menu dates the saved state."""
     rows, lost = vault(here, today)
     first, shown, none = menu_rows(rows, n, start)
     if none:
         return none, None
-    states = pr_states(here)
+    states = dated_states(here, shown, look)
     head = [f"# Waits on Max: {len(shown)} of {len(rows)} shown"
             + (f" (places {first + 1} to {first + len(shown)} of the list; answer with the numbers printed here)" if first else ""),
             f"Each item also takes `N later` (ask me again in {LATER_DAYS} days), `N done` (you did it) or `N forget` "
@@ -1154,8 +1177,15 @@ def selftest():
                 "- When: NOW\n") in item[4], item[4]
         assert ("- Kind: anywhere, but its session reports unpushed work; if the act needs those files, answer there: "
                 + collect.SESSION_URL + "session_whoA\n") in item[4], item[4]
-        assert (f" brain#35 is open-draft: https://github.com/{OWNER}/brain/pull/35 The bullet names your PC: that part is yours "
+        assert (f" brain#35 is open-draft (saved copy, not looked up now): https://github.com/{OWNER}/brain/pull/35 The bullet names your PC: that part is yours "
                 "to do there, then `5 done`.\n") in item[5] and "- Kind: anywhere (any session" in item[5], item[5]
+        # a saved state is never said as today's: #161 was asked for on 2026-12-24 as `open-draft`, merged 11 days before
+        asked = []
+        fresh = ask_menu(who, today=DAY, look=lambda *ref: asked.append(ref) or "merged")[0]
+        assert "brain#35 is merged (checked now): https" in fresh and asked == [("brain", 35)], (asked, fresh)
+        table = (who / "PR-STATE.tsv").read_text(encoding="utf-8")
+        (who / "PR-STATE.tsv").write_text(table.replace("\tstate\n", "\tstate\t(fetched 2026-12-05; refresh)\n"), encoding="utf-8")
+        assert "brain#35 is open-draft (saved copy of 2026-12-05, not looked up now): " in ask_menu(who, today=DAY, look=lambda *ref: "")[0]
         assert "Autotrade#7 is" not in wm and wm.count("names your PC") == 1, wm          # a PR with no known state gets no line
         wcode = wm.splitlines()[-1].split('"')[1].split(":")[0]
         rc, out = say(who, f"{wcode}: 1 go; 2 go; 4 Forge", "2026-12-10T09:00:00Z")
@@ -1784,7 +1814,7 @@ def main(argv, here=HERE):
             rc, out = deck_job(deck_push, here, n=n, start=start)
             print("\n".join(out))
             return rc
-        text, verdict = ask_menu(here, n, start)
+        text, verdict = ask_menu(here, n, start, look=live_state if here == HERE else None)     # a made-up vault asks no one
         print(text)
         return 1 if verdict == "FAIL" else 0
     if argv == ["deck", "pull"]:

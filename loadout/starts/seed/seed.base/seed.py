@@ -530,9 +530,8 @@ DENY = [
     "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)",
     # The guard and its lists are the owner's. A protection a session can rewrite is a
     # preference, and the hook that denies this cannot be the only thing denying it.
-    "Edit(.claude/guard.py)", "Write(.claude/guard.py)",
-    "Edit(.claude/settings.json)", "Write(.claude/settings.json)",
-    "Edit(config/do-not-edit.txt)", "Write(config/do-not-edit.txt)",
+    # (An Edit rule covers every tool that edits; Claude Code matches no Write(path) rule and warns of each at start.)
+    "Edit(.claude/guard.py)", "Edit(.claude/settings.json)", "Edit(config/do-not-edit.txt)",
 ]
 
 
