@@ -206,7 +206,7 @@ def cross(job: Job) -> None:
             mate = next((t["here"] if side is theirs else t["there"] for t in twins.values() if t["there" if side is theirs else "here"] == name), name)
             roots = [x.strip()[:80] for x in now.splitlines() if ROOTS.search(x) and x not in before.splitlines()] if name.endswith(".py") and mate.count("/") != name.count("/") else []
             why = next((r.get("paths") for r in job.load("RULING.json") if name in (r["here"], twins[r["here"]]["there"])), "")
-            bad += [f"{label} would find its root by counting folders up, and it lies at another depth there: `{''.join(roots[:1])}`: write it for that repo in merged/ with `only`, or say in `paths` why that is right"] * bool(roots and not why)
+            bad += [f"{label} would find its root by counting folders up, and it lies at another depth there: `{(roots or [''])[0]}`: write it for that repo in merged/ with `only`, or say in `paths` why that is right"] * bool(roots and not why)
             bad += [f"{label} would name {', '.join(lost[:3])}, which is not there: write it for that repo in merged/ with `only`: here or there, or say in `paths` why that is right"] * bool(lost and not why)
     done("sinks" if bad else "crosses", *bad, *[f"{x}: it did before the crossing too, so this run says nothing about it" for x in old], f"{len(moves)} files moved in copies, {len(bad)} do not hold; patches in {(job.dir / 'out').as_posix()}. Neither repo was written to"
          if moves else "every pair is left as it is: nothing crossed, and no patch")
