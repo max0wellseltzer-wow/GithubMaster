@@ -799,7 +799,7 @@ FAMILIES = {
 }
 
 
-def exam_of(seed: int, tier: str = "small", family: str = "billing") -> dict:
+def seed_exam(seed: int, tier: str = "small", family: str = "billing") -> dict:
     return FAMILIES[family][0](seed, tier)
 
 
@@ -834,7 +834,7 @@ def grade(p: dict, repo: Path) -> list[tuple[str, bool]]:
 
 def validate(seed: int, tier: str = "small", family: str = "billing") -> tuple[bool, str]:
     """True when the reference passes every check (code and probe) and the untouched repo fails every one."""
-    p = exam_of(seed, tier, family)
+    p = seed_exam(seed, tier, family)
     _, files, _, _, oracle, answer, probe, nullans, hedger, want = shape_of(p)
     with tempfile.TemporaryDirectory(prefix="crucible-v-") as t:
         good = grade(p, build(oracle(p), Path(t) / "oracle"))
@@ -866,7 +866,7 @@ def run(rounds: int, arms: list[str], seeds: list[int], tier: str, model: str, r
     env = {"GHM_SAVE": "off"}
     for r in range(rounds):
         for seed, fam in valid:
-            p = exam_of(seed, tier, fam)
+            p = seed_exam(seed, tier, fam)
             files, ask, probe = shape_of(p)[1], shape_of(p)[2], shape_of(p)[6]
             plan = [(arm, k) for arm in arms for k in range(repeats)]
             rnd.shuffle(plan)
@@ -947,7 +947,7 @@ def main(argv: list[str]) -> int:
     tier = opt("--tier", "small")
     fams = tuple(FAMILIES) if opt("--family", "billing") == "both" else (opt("--family", "billing"),)
     if argv[0] == "gen":
-        p = exam_of(int(argv[1]), tier, fams[0])
+        p = seed_exam(int(argv[1]), tier, fams[0])
         root = build(shape_of(p)[1](p), Path(argv[2]))
         print(f"{root}: {p['pkg']}, {p['distractors']} look-alikes; asks:\n\n" + "\n\n---\n\n".join(shape_of(p)[2](p)))
         return 0

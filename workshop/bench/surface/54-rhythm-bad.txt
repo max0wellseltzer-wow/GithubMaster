@@ -1,0 +1,4 @@
+# command: ghm rhythm --bogus
+usage: ghm rhythm [-h] [--days DAYS] [--json] [--selftest] [ws]
+ghm rhythm: error: unrecognized arguments: --bogus
+[exit 2]

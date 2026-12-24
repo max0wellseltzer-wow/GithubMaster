@@ -1,0 +1,8 @@
+# command: ghm blocked "PreToolUse:Bash hook error: guard.curlpipe: a download is run unread. Download it to a file, read the file, then run that file." --repo {new}
+PROVEN
+
+  who   GithubMaster's guard guard.curlpipe
+  why   a download is run unread.
+  do    Download it to a file, read the file, then run that file.
+  from  its own words, in loadout/guards/guard/guard.curlpipe/guard_curlpipe.py
+[exit 0]

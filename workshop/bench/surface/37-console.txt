@@ -11,6 +11,8 @@ GithubMaster console. Workspace: {ws}
   9  rebuild       Rebuild what is missing
   10  memory-check  Memory and handoffs
   11  token-check   Token leaks
+  12  drift         Drift from my usual
+  13  why-broke     Why is it broken
 Type a number, a name, a phrase or a ghm command. help, exit.
 ghm> 
 [exit 0]
