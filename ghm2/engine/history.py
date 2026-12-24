@@ -54,8 +54,14 @@ def _log(repo: Path, rev: str) -> list[dict]:
     return commits
 
 
+def cut_short(repo: Path) -> bool:
+    """Does this copy hold only recent history (a shallow clone)? Then no count, streak or oldest file can be told."""
+    return _git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+
+
 def commits_of(repo: Path) -> tuple[list[dict], set]:
-    """Commits newest first, and the files git tracks now. Parsed commits are cached by HEAD."""
+    """Commits newest first, and the files git tracks now. Parsed commits are cached by HEAD, a shallow clone's never:
+    HEAD stays the same when the rest is fetched."""
     born = _git(repo, "rev-parse", "--verify", "-q", "HEAD")
     if born.returncode:
         return [], set()
@@ -64,6 +70,8 @@ def commits_of(repo: Path) -> tuple[list[dict], set]:
     old, base = [], ""
     try:
         saved = json.loads(cache.read_text())
+        if not saved["whole"]:
+            raise ValueError
         if saved["head"] == head:
             old, base = saved["commits"], head
         elif _git(repo, "merge-base", "--is-ancestor", saved["head"], head).returncode == 0:
@@ -72,9 +80,9 @@ def commits_of(repo: Path) -> tuple[list[dict], set]:
         pass
     new = _log(repo, f"{base}..{head}" if base else head) if base != head else []
     commits = new + old
-    if new or not old:
+    if (new or not old) and not cut_short(repo):
         try:
-            cache.write_text(json.dumps({"head": head, "commits": commits}))
+            cache.write_text(json.dumps({"head": head, "commits": commits, "whole": True}))
         except OSError:
             pass
     return commits, set(_git(repo, "ls-files", "-z").stdout.split("\x00")) - {""}
@@ -86,6 +94,8 @@ def _top(counter: Counter, key):
 
 def almanac(repo: Path, today: datetime.date | None = None) -> dict:
     today = today or datetime.date.today()
+    if cut_short(repo):
+        return {"commits": None, "cut_short": True}
     commits, tracked = commits_of(repo)
     r: dict = {"commits": len(commits)}
     if not commits:
@@ -144,6 +154,8 @@ def almanac(repo: Path, today: datetime.date | None = None) -> dict:
 def almanac_lines(r: dict) -> list[str]:
     if r["commits"] == 0:
         return ["GithubMaster almanac: no commits yet."]
+    if r.get("cut_short"):
+        return ["GithubMaster almanac: cannot tell, this copy holds only recent history: run git fetch --unshallow, then ask again."]
     out = [f'GithubMaster almanac ({r["commits"]} commits)']
     if r.get("busiest_day"):
         out.append(f'Busiest day: {r["busiest_day"]["date"]} with {r["busiest_day"]["commits"]} commits; busiest hour: '

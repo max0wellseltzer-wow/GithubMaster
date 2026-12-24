@@ -8,6 +8,7 @@ import datetime
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from engine import fleet, history, ledgerbook, place, spells
@@ -71,6 +72,21 @@ def fleet_verb(args: list) -> int:
     return fleet.main(args)
 
 
+def _cut_short_told() -> bool:
+    """A one-commit copy of a two-commit repo is told "cannot tell"; with the rest fetched it counts 2."""
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, short = Path(tmp) / "repo", Path(tmp) / "short"
+        history._git(Path(tmp), "init", "-q", str(repo))
+        for name in ("one", "two"):
+            history._git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q",
+                         "--allow-empty", "--no-verify", "-m", name)
+        history._git(repo, "clone", "-q", "--depth", "1", repo.resolve().as_uri(), str(short))
+        told = history.almanac_lines(history.almanac(short))
+        history.commits_of(short)
+        history._git(short, "fetch", "-q", "--unshallow")
+        return "cannot tell" in told[0] and history.almanac(short)["commits"] == 2
+
+
 @verb("almanac", help="[--json] [--repo <folder>]: records from a repo's git history")
 def almanac(args: list) -> int:
     ap = argparse.ArgumentParser(prog="almanacGHM.py", description="GithubMaster's almanac, from its own git history.")
@@ -80,9 +96,9 @@ def almanac(args: list) -> int:
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args(args)
     if a.selftest:
-        said = history.almanac_lines({"commits": 0})
-        print("ALMANAC OK" if said == ["GithubMaster almanac: no commits yet."] else "ALMANAC FAILED")
-        return 0 if said == ["GithubMaster almanac: no commits yet."] else 1
+        ok = history.almanac_lines({"commits": 0}) == ["GithubMaster almanac: no commits yet."] and _cut_short_told()
+        print("ALMANAC OK" if ok else "ALMANAC FAILED")
+        return 0 if ok else 1
     r = history.almanac(Path(a.repo), datetime.date.fromisoformat(a.today) if a.today else None)
     print(json.dumps(r, indent=1) if a.json else "\n".join(history.almanac_lines(r)))
     return 0

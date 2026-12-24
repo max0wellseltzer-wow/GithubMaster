@@ -18,7 +18,9 @@ followed kept the branch's OLD copies of files master had changed, silently reve
 parents P1 (ours) and P2 (theirs): every file P2 changed since merge-base(P1, P2) that P1 did not change must be the
 same in M as in P2. Each file that is not is named.
 """
+import contextlib
 import hashlib
+import io
 import os
 import re
 import subprocess
@@ -59,15 +61,16 @@ def changed(repo, a, b) -> set[str]:
     return {f for f in git(repo, "diff", "--no-renames", "--name-only", "-z", a, b).split("\0") if f}
 
 
-def lost_files(repo, merge) -> list[str]:
-    """Files theirs changed and ours did not, that the merge commit does not carry as theirs has them."""
+def lost_files(repo, merge) -> list[str] | None:
+    """Files theirs changed and ours did not, that the merge commit does not carry as theirs has them. None when this
+    copy holds only recent history (a shallow clone) and the two sides' common commit is not in it: nobody can tell."""
     parents = git(repo, "rev-list", "--parents", "-n", "1", merge).split()[1:]
     if len(parents) < 2:
         return []
     ours, theirs = parents[0], parents[1]
     base = git(repo, "merge-base", ours, theirs).strip()
     if not base:
-        return []
+        return None if git(repo, "rev-parse", "--is-shallow-repository").strip() == "true" else []
     only_theirs = changed(repo, base, theirs) - changed(repo, base, ours)
     return sorted(only_theirs & changed(repo, theirs, merge))
 
@@ -76,7 +79,11 @@ def lossy(repo, span: list[str]) -> list[str]:
     """'<short sha>: <file>' for every file lost by a merge commit in the rev-list span."""
     out = []
     for merge in git(repo, "rev-list", "--merges", *span).split():
-        out += [f"{merge[:7]}: {f}" for f in lost_files(repo, merge)]
+        lost = lost_files(repo, merge)
+        if lost is None:
+            print(f"pushcheck: cannot tell whether merge {merge[:7]} lost files: this copy holds only recent history "
+                  "(git fetch --unshallow, then push)", file=sys.stderr)
+        out += [f"{merge[:7]}: {f}" for f in lost or []]
     return out
 
 
@@ -130,8 +137,14 @@ def lossy_selftest() -> bool:
         run("merge", "-q", "--no-verify", "--no-edit", bad)                              # a branch that merges it in
         tip = git(repo, "rev-parse", "HEAD").strip()
         theirs_old = spans(tip, other) == [] and spans(tip, "0" * 40) == []              # not this push's to redo
+        # a copy cut short before the two sides part: "cannot tell", said, not "nothing lost"
+        run("branch", "lossy", bad)
+        run("clone", "-q", "--depth", "2", "--branch", "lossy", repo.resolve().as_uri(), str(repo / "short"))
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            untold = lost_files(repo / "short", bad) is None and lossy(repo / "short", ["HEAD"]) == []
+        untold = untold and f"cannot tell whether merge {bad[:7]}" in said.getvalue()
         return (lost_files(repo, good) == [] and lost_files(repo, bad) == ["a.py", "new.md"]
-                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"] and mine and theirs_old)
+                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"] and mine and theirs_old and untold)
 
 
 def selftest() -> bool:

@@ -34,9 +34,15 @@ def _git(repo: Path, *a: str) -> subprocess.CompletedProcess:
                           errors="replace", env=_clean_env())
 
 
+def cut_short(repo: Path) -> bool:
+    """Does this copy hold only recent history (a shallow clone)? Then no count, streak or oldest file can be told."""
+    return _git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
+
+
 def parse(repo: Path) -> tuple[list[dict], set[str]]:
     """Commits newest first. git's numstat pass is slow on a big history (~15 s here), so the parsed commits are
-    cached in the git dir keyed by HEAD; a later run only reads the commits since the cached head."""
+    cached in the git dir keyed by HEAD; a later run only reads the commits since the cached head. A shallow clone's
+    are never cached: once the rest is fetched, HEAD is the same and the short list would stay the answer."""
     born = _git(repo, "rev-parse", "--verify", "-q", "HEAD")
     if born.returncode:                                  # `git init` and no commit yet: git log HEAD would fail
         return [], set()
@@ -47,6 +53,8 @@ def parse(repo: Path) -> tuple[list[dict], set[str]]:
     base = ""
     try:
         d = json.loads(cache.read_text())
+        if not d["whole"]:                               # written before 2026-12-24: maybe from a shallow clone
+            raise ValueError
         if d["head"] == head:
             old, base = d["commits"], head
         elif _git(repo, "merge-base", "--is-ancestor", d["head"], head).returncode == 0:
@@ -55,9 +63,9 @@ def parse(repo: Path) -> tuple[list[dict], set[str]]:
         pass
     new = _parse_log(repo, f"{base}..{head}" if base else head) if base != head else []
     commits = new + old
-    if new or not old:
+    if (new or not old) and not cut_short(repo):
         try:
-            cache.write_text(json.dumps({"head": head, "commits": commits}))
+            cache.write_text(json.dumps({"head": head, "commits": commits, "whole": True}))
         except OSError:
             pass
     tracked = set(_git(repo, "ls-files", "-z").stdout.split("\x00")) - {""}
@@ -146,6 +154,8 @@ def compute(commits, tracked, today):
 def lines(r) -> list[str]:
     if r["commits"] == 0:
         return ["GithubMaster almanac: no commits yet."]
+    if r.get("cut_short"):
+        return ["GithubMaster almanac: cannot tell, this copy holds only recent history: run git fetch --unshallow, then ask again."]
     o = [f'GithubMaster almanac ({r["commits"]} commits)']
     g = r.get
     if g("busiest_day"):
@@ -172,6 +182,8 @@ def lines(r) -> list[str]:
 
 
 def almanac(repo: Path, today=None) -> dict:
+    if cut_short(repo):
+        return {"commits": None, "cut_short": True}
     c, t = parse(repo)
     return compute(c, t, today or datetime.date.today())
 
@@ -213,6 +225,15 @@ def selftest() -> int:
         assert r["median_commit_lines"] == 5, r
         assert r["on_this_day"]["count"] == 1 and "2026-11-10" in r["on_this_day"]["examples"][0], r
         assert len(lines(r)) == 11
+        # a copy with only recent history is told so, and the short list does not stay after the rest is fetched
+        short = repo / "short"
+        git("clone", "-q", "--depth", "1", repo.resolve().as_uri(), str(short))
+        got = lines(almanac(short, datetime.date(2026, 12, 10)))
+        assert len(got) == 1 and "cannot tell" in got[0], got
+        assert len(parse(short)[0]) == 1
+        _git(short, "fetch", "-q", "--unshallow")
+        got = almanac(short, datetime.date(2026, 12, 10))
+        assert got["commits"] == 5, got
     print("almanacGHM selftest OK")
     return 0
 
