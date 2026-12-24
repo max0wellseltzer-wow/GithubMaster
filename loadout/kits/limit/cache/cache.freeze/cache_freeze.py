@@ -109,7 +109,7 @@ def prompts(transcript: str) -> int:
                     told = json.loads(line)
                 except ValueError:
                     continue
-                count += told.get("type") == "user" and not told.get("isMeta") and not told.get("isSidechain")
+                count += told.get("type") == "user" and not any(told.get(k) for k in ("isMeta", "isCompactSummary", "isSidechain"))
     except OSError:
         return 0
     return count
@@ -153,10 +153,11 @@ def selftest() -> int:
         {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/packet.py"'}]}]}}), encoding="utf-8")
     old = repo / "old.jsonl"
     old.write_text("\n".join(json.dumps(x) for x in [{"type": "user", "message": {"content": "go"}}] * 5
+                   + [{"type": "user", "isCompactSummary": True, "message": {"content": "This session is being continued"}}]
                    + [{"type": "user", "message": {"content": [{"type": "tool_result"}]}}] * 9), encoding="utf-8")
     young = repo / "young.jsonl"
     young.write_text(json.dumps({"type": "user", "message": {"content": "go"}}), encoding="utf-8")
-    bad += [f"prompts counted {prompts(str(old))}, not 5 (tool results are no prompts)"] * (prompts(str(old)) != 5)
+    bad += [f"prompts counted {prompts(str(old))}, not 5 (tool results and a summary are no prompts)"] * (prompts(str(old)) != 5)
 
     def ask(tool: str, given: dict, transcript: Path = old, session: str = "s1") -> dict | None:
         return reply({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": given,

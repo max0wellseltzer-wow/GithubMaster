@@ -25,6 +25,7 @@ import hookkit as kit  # noqa: E402
 
 SKIP = {".git", "node_modules", "graphify-out", "__pycache__"}
 SHOWN = 6
+MOST = 20_000               # files looked at: a session started in a home folder walked the whole disk before its first word
 WINDOW = 10                 # commits: a file in 2+ of them changed next 19x as often as one in 1 (this repo, 2,195 commits)
 
 
@@ -36,15 +37,19 @@ def ago(secs: float) -> str:
 
 
 def newest(top: Path) -> list:
-    found = []
+    """The files changed last among the first MOST in the tree, folder by folder in name order (the native twin's order)."""
+    found, left = [], MOST
     for here, dirs, names in os.walk(top):
         rel = Path(here).relative_to(top).as_posix()
-        dirs[:] = [d for d in dirs if d not in SKIP and f"{rel}/{d}".lstrip("./") != "scratch/out"]
-        for name in names:
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and f"{rel}/{d}".lstrip("./") != "scratch/out")
+        for name in sorted(names)[:left]:
             try:
                 found.append((os.stat(os.path.join(here, name)).st_mtime, (Path(rel) / name).as_posix()))
             except OSError:
                 pass
+        left -= min(left, len(names))
+        if not left:
+            break
     return sorted(found, reverse=True)[:SHOWN]
 
 
@@ -94,6 +99,11 @@ def selftest() -> int:
     shown = reply({"cwd": str(many)})["hookSpecificOutput"]["additionalContext"].splitlines()[1:]
     bad += [f"{len(shown)} files shown, not 6"] * (len(shown) != 6)
     bad += ["the newest file was not first"] * (not shown[0].endswith("f0.txt"))
+    global MOST
+    MOST, kept = 4, MOST
+    capped = [name for _, name in newest(many)]
+    MOST = kept
+    bad += [f"the walk looked past its limit: {capped}"] * (sorted(capped) != ["README.md", "f0.txt", "f1.txt", "f2.txt"])
     hot = kit.sandbox()
     for n, names in enumerate((["hot.py", "a.txt"], ["b.txt"], ["hot.py", "c.txt"], ["hot.py"])):
         for name in names:

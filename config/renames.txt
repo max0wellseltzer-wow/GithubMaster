@@ -45,7 +45,7 @@ loadout/checks/claims/claims.label -> (deleted)
 loadout/checks/claims/claims.never -> (deleted)
 loadout/checks/dusk/dusk.exitkind -> (deleted)
 loadout/checks/dusk/dusk.leaks -> (deleted)
-loadout/checks/dusk/dusk.promises -> (deleted)
+# dusk.promises was on this list and came back 2026-12-24 (Max: "Yes"), fixed to drop promises already kept.
 loadout/checks/nap/nap.blur -> (deleted)
 loadout/checks/nap/nap.hotlist -> (deleted)
 loadout/checks/nap/nap.slice -> (deleted)

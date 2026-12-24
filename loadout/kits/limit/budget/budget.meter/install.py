@@ -43,8 +43,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/budget_meter.py"'
 
 def install(repo: Path, threshold: int | None = None) -> int:
     repo = Path(repo).resolve()
-    if not repo.is_dir():
-        raise SystemExit(f"REFUSED: {repo} is not a folder.")
+    settings_merge.repo_folder(repo)
     if threshold is not None and threshold < 1:
         raise SystemExit(f"REFUSED: a threshold of {threshold} tokens would speak at every prompt; give 1 or more.")
     dest = repo / ".claude" / "hooks" / "budget_meter.py"
