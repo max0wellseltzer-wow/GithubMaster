@@ -880,6 +880,17 @@ def selftest() -> int:
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
         cases += [("a graph behind names the command that rebuilds it, and fix leaves it to the owner", remedy(
             "tool        the code graph is missing, or a commit newer than it changed code") == (False, "graphify update {ws} --force"))]
+        deck = Path(tmp) / "deck"                      # the hooks behind a switchboard: a twin of a slot runs twice too
+        (deck / ".claude").mkdir(parents=True)
+        (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}), encoding="utf-8")
+        (deck / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"id": "Stop:slotted", "event": "Stop", "matcher": "", "mode": "on", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/slotted.py"'}]}), encoding="utf-8")
+        (deck / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -B "/elsewhere/hooks/slotted.py"'}]}]}}), encoding="utf-8")
+        cases += [("a twin of a switchboard slot is told", [key[:3] for key in twice(deck, json.loads((deck / ".claude" / "settings.json").read_text()), home=Path(tmp) / "nobody")]
+                   == [("Stop", "*", "slotted.py")]),
+                  ("and a session start takes it out of settings.local.json", untwin(deck) == ["Stop slotted.py"])]
         boarded = Path(tmp) / "boarded"                     # settings.json hands SessionStart to a switchboard slot
         (boarded / ".claude").mkdir(parents=True)
         (boarded / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command",

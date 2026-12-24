@@ -40,7 +40,8 @@ def read(path: Path) -> dict:
 
 
 def items(repo: Path) -> list[tuple[str, str]]:
-    """(kind, name) of every hook script, MCP server and statusline the workspace sets."""
+    """(kind, name) of every hook script, MCP server and statusline the workspace sets. Where a switchboard runs the
+    hooks, its slots are the hook scripts: settings.json names only the board."""
     out = []
     for row in kit.hooks_in_force(repo):       # switchboard slots and startpack lines too, not the line that runs them
         if not row["runner"]:
@@ -97,6 +98,16 @@ def selftest() -> int:
     import tempfile
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
+        deck = Path(tmp) / "deck"                       # the hooks behind a switchboard: its slots are the hook scripts
+        (deck / ".claude").mkdir(parents=True)
+        (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
+            {"type": "command", "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}), encoding="utf-8")
+        (deck / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "Stop", "matcher": "", "mode": mode, "command": f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}.py"'}
+            for name, mode in (("slotted", "on"), ("silenced", "off"))]}), encoding="utf-8")
+        listed = [name for kind, name in items(deck) if kind == "hook"]
+        bad += [f"a switchboard's slots are not listed as its hook scripts: {listed}"] * (
+            not any("slotted.py" in name for name in listed) or any("silenced.py" in name or "switchboard.py" in name for name in listed))
         repo, plugins = Path(tmp) / "ws", Path(tmp) / "plugins"
         (repo / ".claude").mkdir(parents=True)
         (plugins / "ghm-x").mkdir(parents=True)

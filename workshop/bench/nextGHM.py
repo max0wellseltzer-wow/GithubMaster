@@ -214,8 +214,9 @@ def worth(arm: str, cells: dict, questions: list, s: float, draws: dict, seed: i
     return max(0.0, statistics.mean(removed))
 
 
-def judge(sheet: str, model: str, rows: list[dict], shas: dict | None = None, seed: int = SEED) -> dict:
-    """One sheet on one model: who leads, how sure, what picking now risks, and what one more run of each arm is worth."""
+def judge(sheet: str, model: str, rows: list[dict], shas: dict | None = None, seed: int = SEED, value: bool = True) -> dict:
+    """One sheet on one model: who leads, how sure, what picking now risks, and what one more run of each arm is worth.
+    `value=False` leaves that last part at 0: it is nearly all of the time, and a caller that wants only prices skips it."""
     arms = arms_of(rows)
     questions = core(arms)
     racing = {a: v for a, v in arms.items() if questions and all(q in v["cells"] for q in questions)}
@@ -238,7 +239,7 @@ def judge(sheet: str, model: str, rows: list[dict], shas: dict | None = None, se
                state="SETTLED" if best[lead] >= SETTLED_BEST or loss / price < SETTLED_RISK else "OPEN")
     for i, a in enumerate(order):
         cells, ranked = racing[a]["cells"], sorted(draws[a])
-        gain = 0.0 if out["state"] == "SETTLED" else worth(a, cells, questions, s, draws, seed + 101 * (i + 1)) / price
+        gain = 0.0 if out["state"] == "SETTLED" or not value else worth(a, cells, questions, s, draws, seed + 101 * (i + 1)) / price
         out["arms"][a] = {"price": statistics.mean(draws[a]), "low": ranked[len(ranked) // 20], "high": ranked[-1 - len(ranked) // 20],
                           "best": best[a], "worth": gain, "run_usd": sum(statistics.mean(cells[q][2]) for q in questions),
                           "runs": min(len(cells[q][2]) for q in questions), "right": sum(cells[q][0] for q in questions),

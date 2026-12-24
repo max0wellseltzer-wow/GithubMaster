@@ -9,3 +9,4 @@ kits/limit/cache/cache.keep
 guards/paidfuse/paidfuse.fuse
 kits/limit/deny/deny.junk
 kits/limit/deny/deny.widesearch
+kits/limit/subagents/subagents.card

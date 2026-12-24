@@ -17,7 +17,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
     ghm pulse [<repo>]               where the last session leaked usage against the workspace's norm (pulseGHM)
-    ghm fleet census|collisions|leaks  many sessions' pull requests at once: a scoreboard, merge risks, template caches (fleetGHM)
+    ghm fleet census|collisions|leaks|drift  many sessions' pull requests at once: a scoreboard, merge risks, template caches,
+                                     and what each workspace lacks that most of the others have (fleetGHM)
     ghm context [show [<repo>]|adopt|on|quiet|off|cap|budget|move|lever|rent|release ...]   every hook a slot with a switch:
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch; changes nothing
@@ -25,9 +26,20 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
+    ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
     ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
     ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
+    ghm blocked ["<refusal>"|--paste]   what blocked me: who said no, why and the proper way on; bare: the newest refusal here (blockedGHM)
+    ghm compare <repoA> <repoB> [--all]   why sessions act differently in two workspaces: every difference in
+                                     start text, hooks, permissions, settings, skills, agents, MCP, stack (compareGHM);
+                                     <repo>@<rev> reads a commit, --pr <n> a pull request's base against its head,
+                                     3+ folders a fleet, --set-baseline/--baseline [--brief] your usual workspace
+    ghm bisect <repo> [--fault W|--check C]   the commit that brought a doctor fault in, and what it changed (bisectGHM)
+    ghm surface <repo> propose|add|check|update   pin what any repo's commands print; propose finds them (goldenGHM)
+    ghm quarantine <repo> -- <command>   any installer run on a copy with a throwaway HOME: what it wrote, LEAKED,
+                                     what it would change for every session (quarantineGHM)
+    ghm rhythm [<repo>] [--days 30]  commits against session tokens by hour of day: when work is cheap (rhythmGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
@@ -629,6 +641,28 @@ def unwire(settings: dict, written: dict) -> tuple[dict, int]:
     return settings, taken
 
 
+def drop_dead(settings: dict, gone: list) -> int:
+    """Take out the hooks that run a file this uninstall deletes (repo-relative paths): a stack stopped half way leaves
+    a hook that a later piece of the rehearsal takes over, so the rehearsal's settings no longer name it."""
+    import re
+    dead = [re.compile(r"(?<![\w./\\-])(?:[\"']?\$\{?CLAUDE_PROJECT_DIR\}?[\"']?/|\./)?" + re.escape(rel) + r"(?![\w.-])") for rel in gone]
+    taken = 0
+    for event, groups in list(settings.get("hooks", {}).items()):
+        kept = []
+        for group in groups:
+            hooks = [h for h in group.get("hooks", []) if not any(d.search(str(h.get("command", "")).replace("\\", "/")) for d in dead)]
+            taken += len(group.get("hooks", [])) - len(hooks)
+            if hooks or not group.get("hooks"):
+                kept.append({**group, "hooks": hooks} if hooks else group)
+        if kept:
+            settings["hooks"][event] = kept
+        else:
+            del settings["hooks"][event]
+    if "hooks" in settings and not settings["hooks"]:
+        del settings["hooks"]
+    return taken
+
+
 def uninstall(argv: list) -> int:
     ap = argparse.ArgumentParser(prog="ghm uninstall", description="Take GithubMaster out of a workspace, or off this PC.")
     ap.add_argument("repo", nargs="?", type=Path)
@@ -687,8 +721,9 @@ def take_out(repo: Path, really: bool) -> int:
             kept.append(rel)
     for name, wrote in settings_written.items():
         path = repo / name
-        if path.is_file() and wrote:
+        if path.is_file():
             settings, taken = unwire(read_json(path), wrote)
+            taken += drop_dead(settings, [p.relative_to(repo).as_posix() for p in delete])
             if taken:
                 edit[path] = json.dumps(settings, indent=2) + "\n"
                 changes.append(f"{taken} hook groups, rules and settings GithubMaster wrote taken out of {name}")
@@ -1268,7 +1303,9 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "blocked": "blockedGHM.py",
+               "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
+               "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
@@ -1286,7 +1323,8 @@ def main(argv: list | None = None) -> int:
         if measured:
             print(measured)
         return code
-    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
+    clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []),
+                  "shelf": ("workshop/bench/receiptsGHM.py", ["--shelf"]), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
                   "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", []),
                   "nightshift": ("cloud-environment/nightshift/nightshift.py", [])}
     if word in clone_only:
@@ -1583,6 +1621,12 @@ def selftest() -> int:
     left, taken = unwire({"hooks": {"Stop": [group(theirs), group("python -B .claude/hooks/a.py"), group(wrote_line)]}}, {"hooks": {"Stop": [group(wrote_line)]}})
     if taken != 2 or left.get("hooks") != {"Stop": [group(theirs)]}:
         problems.append(f"unwire took {taken} hook groups and left {left.get('hooks')}: a person's tools/a.py is not the rehearsal's a.py")
+    # a half-applied stack: the hook of a file uninstall deletes goes too, and a person's own hooks stay
+    mine = [group("python tools/.claude/hooks/a.py"), group("python .claude/hooks/a.pyw"), group("echo hi")]
+    left = {"hooks": {"Stop": [group(wrote_line), group("python ./.claude/hooks/a.py"), *mine], "Start": [group(wrote_line)]}}
+    taken = drop_dead(left, [".claude/hooks/a.py"])
+    if taken != 3 or left != {"hooks": {"Stop": mine}}:
+        problems.append(f"drop_dead took {taken} hooks and left {left}")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))

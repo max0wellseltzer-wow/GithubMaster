@@ -1,8 +1,8 @@
 {
   "name": "ghm-free",
   "displayName": "GithubMaster Jr (for free Claude accounts)",
-  "version": "3.1.0",
-  "description": "GithubMaster Jr for free Claude accounts: a usage saver. Every 8 messages the reply ends with a short handoff block you paste into a new chat (measured: a 24-turn project cost 61% less, 31% fewer tokens, every fact kept). 2 skills installed, 74 playbooks opened only on request.",
+  "version": "3.3.0",
+  "description": "GithubMaster Jr, for free Claude accounts only. Does nothing until a chat starts with 'ghm'; then it keeps your taste, design details and every version, and hands the work to a fresh chat every 8 messages (measured in Claude Code: a 24-turn project cost 61% less, every fact kept). 1 skill, 39 playbooks opened only on request.",
   "author": {
     "name": "GithubMaster",
     "url": "https://github.com/max0wellseltzer-wow/GithubMaster"
@@ -16,6 +16,11 @@
     "usage",
     "tokens",
     "handoff",
-    "sonnet"
+    "sonnet",
+    "creative",
+    "memory",
+    "design",
+    "video",
+    "writing"
   ]
 }

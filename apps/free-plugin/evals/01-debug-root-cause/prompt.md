@@ -4,7 +4,7 @@ allowed_tools: [Skill, Read]
 tags: [coding]
 ---
 
-My Python script crashes and I don't get why. Here's the code and the error:
+ghm My Python script crashes and I don't get why. Here's the code and the error:
 
 ```python
 def average(scores):

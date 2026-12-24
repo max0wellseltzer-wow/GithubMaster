@@ -76,7 +76,8 @@ RUNS_KEPT = 200           # lines of chain-runs.txt: the newest runs on this PC
 START_BUDGET = 240        # seconds all of one workspace's start buttons may take together (the hook's own limit is 1800)
 STEP_TIMEOUT = 3600       # seconds one step may take with nobody to answer it (ghmGHM.ALONE_TIMEOUT's reason)
 
-CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update", "deck", "fit", "prune", "pulse")      # the fence: a step's first word
+CHAINABLE = ("doctor", "clinic", "usage", "ready", "plan", "apply", "update", "deck", "fit", "prune", "pulse", "compare",
+             "surface", "rhythm", "bisect")      # the fence: a step's first word
 DECK_STEPS = ("brief", "board", "tasks", "recall", "history", "log", "handoff", "note")   # `deck <one of these>` only (#16)
 DECK_WRITES = ("log", "handoff", "note")        # deck steps that add to Deck's state: a second click, never a trigger
 EXAMINERS = ("doctor", "clinic", "ready")       # these exit 1 when they FOUND something; that is not a failure to run
@@ -116,6 +117,11 @@ PHRASES = (
     ("check token leaks", ("clinic", WS, "--only", "pulmonologist,acupuncturist,optometrist"),
      "where context and usage leak: blocked flow, hot spots, files the agent cannot read whole"),
     ("where the last session leaked", ("pulse", WS), "where the last session spent more than this workspace usually does; reads only"),
+    ("what differs from my usual", ("compare", WS, "--baseline", "--brief"),
+     "one line when this workspace hands a session something your usual one does not (ghm compare --set-baseline)"),
+    ("check the pinned surface", ("surface", WS, "check"), "every pinned command of the repo prints what it did (ghm surface)"),
+    ("when is work cheap", ("rhythm", WS), "commits against session tokens by hour of day, the cheapest and dearest hours"),
+    ("find the commit that broke it", ("bisect", WS), "the commit that brought the doctor's first fault in, and what it changed"),
 )
 STARTERS = {
     "morning": ("Morning check", ("check health", "full checkup", "what did I spend")),
@@ -131,6 +137,9 @@ STARTERS = {
     "rebuild": ("Rebuild what is missing", ("install missing programs", "bring the stack up to date", "check health")),
     "memory-check": ("Memory and handoffs", ("check memory and handoffs",)),
     "token-check": ("Token leaks", ("check token leaks", "where the last session leaked", "what did I spend")),
+    # compare at every session start: `ghm chain on drift <ws>` (after `ghm compare --set-baseline <usual ws>`)
+    "drift": ("Drift from my usual", ("what differs from my usual",)),
+    "why-broke": ("Why is it broken", ("check health", "find the commit that broke it")),
 }
 NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 HEAD = "# Your buttons (ghm chain list). One block per button: [name] Label, then one ghm command per line. {ws} is the\n" \

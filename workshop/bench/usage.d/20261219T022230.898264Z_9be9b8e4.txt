@@ -1,0 +1,1 @@
+{"t": "2026-12-19T02:22:30", "repo": "/home/user/GithubMaster", "model": "haiku", "q": "startload", "part": "no skills or commands", "start_tokens": 15315, "cost_list_usd": 0.0016805000000000001, "tools": 8, "mcp_servers": 0, "skills": 0, "slash_commands": 0, "plugins": 17, "agents": 11}

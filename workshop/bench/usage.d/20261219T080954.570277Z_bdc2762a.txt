@@ -1,0 +1,1 @@
+{"t": "2026-12-19T08:09:54", "repo": "/home/user", "model": "haiku", "q": "startload", "part": "no user settings", "start_tokens": 21834, "cost_list_usd": 0.0021853999999999997, "tools": 36, "mcp_servers": 0, "skills": 17, "slash_commands": 43, "plugins": 6, "agents": 7}
