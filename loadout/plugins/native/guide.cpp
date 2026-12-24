@@ -738,12 +738,43 @@ bool isdigit(const std::string& s) {                        // str.isdigit(): Nu
 }
 }  // namespace py
 
+// hookkit.own_words: a prompt over ASK_LONG characters is a paste with the person's ask around it; its first and last
+// paragraphs are kept, without list, table, quote, heading and code lines.
+static std::string own_words(const std::string& text) {
+    if (decode(text).size() <= 1200) return text;
+    auto listed = [](const std::string& line) {              // ^\s*(\d+[.)]\s|[-*•>|]\s?|#)
+        Cps t = decode(line);
+        size_t i = 0;
+        while (i < t.size() && space(t[i])) ++i;
+        if (i < t.size() && (t[i] == '-' || t[i] == '*' || t[i] == 0x2022 || t[i] == '>' || t[i] == '|' || t[i] == '#')) return true;
+        size_t from = i;
+        while (i < t.size() && digit(t[i])) ++i;
+        return i > from && i + 1 < t.size() && (t[i] == '.' || t[i] == ')') && space(t[i + 1]);
+    };
+    std::string kept;
+    bool fenced = false, first = true;
+    for (const std::string& line : splitlines(text)) {
+        if (strip(line, false).rfind("```", 0) == 0) { fenced = !fenced; continue; }
+        kept += (first ? "" : "\n") + (fenced || listed(line) ? std::string() : line);
+        first = false;
+    }
+    std::vector<std::string> paras;
+    for (size_t a = 0;;) {
+        size_t b = kept.find("\n\n", a);
+        std::string p = strip(kept.substr(a, b == std::string::npos ? std::string::npos : b - a));
+        if (!p.empty()) paras.push_back(p);
+        if (b == std::string::npos) break;
+        a = b + 2;
+    }
+    return paras.empty() ? "" : paras.size() == 1 ? paras[0] : paras.front() + "\n\n" + paras.back();
+}
+
 // ---- kits/guide/guide/guide.steps ----------------------------------------------------------------------------
 GHM_HOOK(guide_steps) {
     if (!args.empty() && args[0] == "--selftest") return Json();
     static const char* asks[] = {"how do i", "how to", "how can i", "steps", "setup", "set up", "install",
                                  "walk me through"};
-    Cps said = decode(kit::prompt(ev));
+    Cps said = decode(own_words(kit::prompt(ev)));
     for (const char* a : asks)
         if (search(said, a, true, true))
             return kit::context("UserPromptSubmit",
@@ -1054,7 +1085,7 @@ GHM_HOOK(watch_mood) {
     }
     if (!mine.is_obj() || !mine.has("seen")) raise();
     std::string norm = kit::join(split(lower(text)));
-    Cps t = decode(text);
+    Cps t = decode(own_words(text));
     bool upset = false;
     // SIGNS, re.I: still broken|doesn'?t work|does not work|not working|same error|\bagain\b|\bwtf\b|why does|!!
     for (const char* s : {"still broken", "doesnt work", "doesn't work", "does not work", "not working", "same error",

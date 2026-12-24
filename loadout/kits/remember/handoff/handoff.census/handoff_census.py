@@ -7,7 +7,8 @@
 Card 241, bred from `handoff-link-census` x `packet.receipts` (crossover: it counts the parts a handoff names and
 checks each one on disk; each parent does half). The census pulls every path ending in a known extension and every
 `sha:<hex>` token from the handoff, tests each path with os.path.exists under the checkout, and each sha with
-`git cat-file -t`. It prints `named N, reachable M` and lists up to 10 misses. The Stop hook runs it on HANDOFF.md at
+`git cat-file -t`. A full path (/x/y.md, C:/x/y.md) is looked up as written, and one that lives in a temp folder is
+named on its own: it is gone at the next restart. It prints `named N, reachable M` and lists up to 10 misses. The Stop hook runs it on HANDOFF.md at
 the checkout's root when that file was written in the last 15 minutes, and says the misses through systemMessage; it
 is silent when nothing is missing. Floor (card): never calls a live path missing; under 1 second.
 Cost every session: 0 at start; one run when a handoff is written.
@@ -19,6 +20,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -28,27 +30,44 @@ import hookkit as kit  # noqa: E402
 
 FILE = Path("HANDOFF.md")
 FRESH = 15 * 60
-PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.(?:py|md|json|jsonl|txt|toml|yml|yaml|sh|js|ts|fzm|cfg|ini))(?![\w/-])")
+KINDS = r"\.(?:py|md|json|jsonl|txt|toml|yml|yaml|sh|js|ts|fzm|cfg|ini))(?![\w/-])"
+PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+" + KINDS)
+FULL = re.compile(r"(?<![\w/\\.:~$>}*-])((?:[A-Za-z]:[\\/]|/)(?:[\w.@+-]+[\\/])*[\w.@+-]+" + KINDS)       # never part of a web address
+QUOTED = re.compile(r"([`\"])((?:[A-Za-z]:[\\/]|/)[^`\"\n]*?" + KINDS + r"\1")       # `/home/a b/x.md`: spaces and all
+TEMP = re.compile(r"^(?:/private)?/(?:tmp|var/tmp|var/folders)/|[\\/]AppData[\\/]Local[\\/]Temp[\\/]|[\\/]scratchpad[\\/]", re.I)
 SHA = re.compile(r"\bsha:([0-9a-f]{7,40})\b")
 
 
-def named_in(text: str) -> tuple[set[str], set[str]]:
-    return set(PATH.findall(text)), set(SHA.findall(text))
+def named_in(text: str) -> tuple[set[str], set[str], set[str]]:
+    full, rest = {path for _, path in QUOTED.findall(text)}, QUOTED.sub(" ", text)
+    return set(PATH.findall(FULL.sub(" ", rest))), full | set(FULL.findall(rest)), set(SHA.findall(text))
 
 
-def census_of(top: Path, text: str) -> tuple[int, int, list[str]]:
-    paths, shas = named_in(text)
+def in_temp(top: Path, path: str) -> bool:
+    """A full path in a temp folder, but not in this checkout (which may itself stand in one)."""
+    here = [os.path.normcase(os.path.realpath(p)) + os.sep for p in (path, top, tempfile.gettempdir())]
+    return not here[0].startswith(here[1]) and (bool(TEMP.search(path)) or here[0].startswith(here[2]))
+
+
+def census_of(top: Path, text: str) -> tuple[int, int, list[str], list[str]]:
+    """(names, names that exist now, the missing ones, the ones that exist but only in a temp folder)"""
+    paths, full, shas = named_in(text)
     misses = sorted(p for p in paths if not os.path.exists(top / p))
+    gone = sorted(p for p in full if not os.path.exists(p) and not os.path.exists(top / p.lstrip("/")))      # /docs/x.md: from the checkout's root
+    misses += gone
+    temps = sorted(p for p in full - set(gone) if os.path.exists(p) and in_temp(top, p))
     for sha in sorted(shas):
         if kit.git(top, "cat-file", "-t", sha).strip() != "commit":
             misses.append(f"sha:{sha}")
-    named = len(paths) + len(shas)
-    return named, named - len(misses), misses
+    named = len(paths) + len(full) + len(shas)
+    return named, named - len(misses), misses, temps
 
 
-def census_line(named: int, reachable: int, misses: list[str]) -> str:
-    tail = (" missing: " + ", ".join(misses[:10]) + (" ..." if len(misses) > 10 else "")) if misses else ""
-    return f"named {named}, reachable {reachable}{tail}"
+def census_line(named: int, reachable: int, misses: list[str], temps: list[str]) -> str:
+    line = f"named {named}, reachable {reachable}"
+    for word, names in ((" missing: ", misses), (" in a temp folder, gone at the next restart: ", temps)):
+        line += (word + ", ".join(names[:10]) + (" ..." if len(names) > 10 else "")) if names else ""
+    return line
 
 
 def reply(ev: dict) -> dict | None:
@@ -58,17 +77,17 @@ def reply(ev: dict) -> dict | None:
     where = top / FILE
     if not where.is_file() or time.time() - where.stat().st_mtime > FRESH:
         return None
-    named, reachable, misses = census_of(top, where.read_text(encoding="utf-8", errors="replace"))
-    if not misses:
+    found = census_of(top, where.read_text(encoding="utf-8", errors="replace"))
+    if not found[2] and not found[3]:
         return None
-    return {"systemMessage": f"[handoff.census] {FILE.as_posix()} {census_line(named, reachable, misses)}"}
+    return {"systemMessage": f"[handoff.census] {FILE.as_posix()} {census_line(*found)}"}
 
 
 def cli(path: Path) -> int:
     top = kit.root({"cwd": str(path.resolve().parent)})
-    named, reachable, misses = census_of(top, path.read_text(encoding="utf-8", errors="replace"))
-    print(census_line(named, reachable, misses))
-    return 1 if misses else 0
+    found = census_of(top, path.read_text(encoding="utf-8", errors="replace"))
+    print(census_line(*found))
+    return 1 if found[2] or found[3] else 0
 
 
 def selftest() -> int:
@@ -77,7 +96,7 @@ def selftest() -> int:
     head = kit.git(top, "rev-parse", "HEAD").strip()
     text = f"Read present.py and gone/missing.md. Head is sha:{head}. Old one sha:abcdef1 is gone.\n"
     (top / FILE).write_text(text, encoding="utf-8")
-    named, reachable, misses = census_of(top, text)
+    named, reachable, misses = census_of(top, text)[:3]
     bad = []
     bad += ["named count is wrong"] * (named != 4)
     bad += ["a live path was called missing or the head sha was"] * (reachable != 2)
@@ -90,6 +109,17 @@ def selftest() -> int:
     (top / FILE).write_text("Read gone/missing.md.\n", encoding="utf-8")
     spoke = reply({"hook_event_name": "Stop", "cwd": str(top)}) or {}
     bad += ["the Stop hook did not name the missing path"] * ("gone/missing.md" not in spoke.get("systemMessage", ""))
+    other = kit.sandbox() / "a plan"                      # a folder beside the checkout, in the machine's temp folder
+    other.mkdir()
+    (other / "plan.md").write_text("the plan\n", encoding="utf-8")
+    plan = (other / "plan.md").as_posix()
+    live = f"See /present.py, `{(top / 'present.py').as_posix()}`, https://x.test/a/b.md and ~/c.md.\n"
+    (top / FILE).write_text(live, encoding="utf-8")
+    bad += ["a web address or a live full path was called missing"] * (reply({"hook_event_name": "Stop", "cwd": str(top)}) is not None)
+    (top / FILE).write_text(f"The plan is in `{plan}`; the rest in /no/such/x.md and Q:/x/y.md and Q:\\x\\z.md.\n", encoding="utf-8")
+    line = (reply({"hook_event_name": "Stop", "cwd": str(top)}) or {}).get("systemMessage", "")
+    bad += [f"full paths were not looked up: {line!r}"] * (
+        f"named 4, reachable 1 missing: /no/such/x.md, Q:/x/y.md, Q:\\x\\z.md in a temp folder, gone at the next restart: {plan}" not in line)
     bad += ["a handoff that is not there was checked"] * (reply({"hook_event_name": "Stop", "cwd": str(kit.sandbox())}) is not None)
     return kit.report("HANDOFF CENSUS", bad)
 
