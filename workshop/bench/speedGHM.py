@@ -158,6 +158,9 @@ def alone(budget: dict, offenders: list) -> tuple[list, float]:
             took["hooks"] = hook_times(lambda key: key in hooks)
     factor = max(FASTEST, sampler.seconds() / budget["calibration"])
     still = judge(budget, took, factor, budget.get("rule", RULE))[0]
+    # one run is a guess: graph_fresh.py takes 2.5 s or 4.5 s, on master and here alike, and was called slower for it (2026-12-24)
+    again = {name: min(seconds, best(ROOT, name, 2)) for kind, name, seconds, _ in still if kind == "selftests"}
+    still = [one for one in still if one[0] == "hooks"] + judge(budget, {"selftests": again}, factor, budget.get("rule", RULE))[0]
     past = before([name for kind, name, _, _ in still if kind == "selftests"])
     kept = []
     for kind, name, seconds, allowed in still:
@@ -177,6 +180,11 @@ def seconds_of(root: Path, name: str, limit: float = 600) -> float:
     except subprocess.TimeoutExpired:
         return limit
     return round(time.monotonic() - began, 2)
+
+
+def best(root: Path, name: str, runs: int = 3) -> float:
+    """The shortest of some runs: what the test takes when nothing holds it up."""
+    return min(seconds_of(root, name) for _ in range(runs))
 
 
 def alone_times(names: list, root: Path = ROOT, limit: float = 600) -> tuple[dict, float]:
@@ -202,7 +210,7 @@ def before(names: list, root: Path = ROOT, base: str = "origin/master") -> dict:
         if git("worktree", "add", "--detach", "--quiet", str(tree), there).returncode:
             return {}
         try:
-            return {name: seconds_of(tree, name) for name in names if (tree / name).is_file()}
+            return {name: best(tree, name) for name in names if (tree / name).is_file()}
         finally:
             git("worktree", "remove", "--force", str(tree))
 
@@ -393,6 +401,14 @@ def selftest() -> bool:
         if bool(still) != want:
             print(f"FAIL {took_s} s against master's {past_s} s: flagged {bool(still)}, want {want}")
             ok = False
+    runs = iter([9.0, 9.0, 1.9])                          # held up twice, and quick once: not slower
+    globals().update(seconds_of=lambda *_: next(runs), before=lambda names: {name: 1.9 for name in names})
+    with contextlib.redirect_stdout(io.StringIO()):
+        still = alone({"calibration": 1000.0, "rule": RULE, "selftests": {"p.py": 2.1}, "hooks": {}}, [("selftests", "p.py", 9.0, 0)])[0]
+    globals().update(real)
+    if still:
+        print("FAIL a self-test that was quick once in three runs is called slower")
+        ok = False
     cases = [   # (budget, took, factor, an offender?)
         (1.0, 2.9, 1.0, False),     # 2.9x but only 1.9 s over: noise on a short test
         (1.0, 3.1, 1.0, True),      # 3.1x and 2.1 s over
