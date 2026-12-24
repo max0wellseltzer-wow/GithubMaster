@@ -1,0 +1,8 @@
+2026-12-15T05:06 | /home/user/GithubMaster/.claude/worktrees/agent-ad82f3d60691965c0 | haiku | 1/1 right | 0 no key | 0 no answer | 4,798,318 tokens | 888 s | $0.19 | headroom-exam.toml d0d6ea331103 | arm soup-champion
+2026-12-15T05:15 | /home/user/GithubMaster/.claude/worktrees/agent-ad82f3d60691965c0 | haiku | 1/1 right | 0 no key | 0 no answer | 2,370,507 tokens | 489 s | $0.09 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-12-15T05:31 | /home/user/GithubMaster/.claude/worktrees/agent-ad82f3d60691965c0 | haiku | 1/1 right | 0 no key | 0 no answer | 4,192,085 tokens | 721 s | $0.16 | headroom-exam.toml d0d6ea331103 | arm soup-champion
+2026-12-15T05:32 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,270,182 tokens | 431 s | $1.42 | wide-exam.toml 9447a9c52134 | arm lean-deep~reads.outline
+2026-12-15T05:40 | /home/user/GithubMaster/.claude/worktrees/agent-ad82f3d60691965c0 | haiku | 0/1 right | 0 no key | 0 no answer | 2,245,110 tokens | 486 s | $0.09 | headroom-exam.toml d0d6ea331103 | arm x-apex
+2026-12-15T05:49 | /home/user/GithubMaster | opus | 1/1 right | 0 no key | 0 no answer | 1,513,703 tokens | 737 s | $1.50 | wide-exam.toml 9447a9c52134 | arm lean-deep
+2026-12-15T05:58 | /home/user/GithubMaster/.claude/worktrees/agent-ad82f3d60691965c0 | haiku | 1/1 right | 0 no key | 0 no answer | 3,836,000 tokens | 908 s | $0.14 | headroom-exam.toml d0d6ea331103 | arm soup-champion
+2026-12-15T06:07 | /home/user/GithubMaster/.claude/worktrees/agent-ad82f3d60691965c0 | haiku | 1/1 right | 0 no key | 0 no answer | 2,892,825 tokens | 560 s | $0.10 | headroom-exam.toml d0d6ea331103 | arm x-apex
