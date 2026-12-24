@@ -4,10 +4,11 @@
     python -S -B .claude/hooks/entropy_zlib.py [repo] --file graphify-out/graph.json   one file, tracked or not
     python entropy_zlib.py --selftest
 
-A file is flagged when its compressed size is under 15% of its size (generated, repetitive data; not asked of source
-code: 11 of 11 code files it flagged in three repos were tests written by hand), its average line is over 300
-characters, or one line is over 5000 (minified code, embedded data). Prints the flagged files, worst first, and the
-Read deny rule for each. (No .claudeignore: Claude Code does not read one.)
+A file is flagged when its compressed size is under 15% of its size (generated, repetitive data), its average line
+is over 300 characters, or one line is over 5000 (minified code, embedded data). Prints the SHOWN largest flagged
+files and how the rule is written that keeps a session from reading one: "Read(./<file>)" under "permissions" / "deny"
+in .claude/settings.json. Claude Code then refuses a Read of it, and cat, head and grep of it too (seen 2026-12-24), so
+it is for a file nobody needs a slice of. It only prints: the settings are the owner's to change.
 """
 
 from __future__ import annotations
@@ -25,12 +26,15 @@ import hookkit as kit  # noqa: E402
 
 CODE = (".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".rb", ".c", ".cpp", ".h", ".cs", ".sh", ".php")
 MIN = 2000                  # bytes: smaller files cost little however they compress
+SHOWN = 20                  # the largest flagged files are printed, the rest counted
 
 
 def flagged(top: Path, files: list | None = None) -> list:
     """Tracked files, or only the files named (tracked or not: graphify-out/graph.json is git-ignored)."""
     rows = []
     for f in files if files is not None else kit.git(top, "ls-files").splitlines():
+        if files is None and f.startswith(".claude/moments/"):         # GithubMaster's own, no part of the project
+            continue
         try:
             raw = (top / f).read_bytes()
         except OSError:
@@ -45,6 +49,18 @@ def flagged(top: Path, files: list | None = None) -> list:
         if why:
             rows.append((ratio, f, len(raw), ", ".join(why)))
     return sorted(rows)
+
+
+def advice(rows: list) -> str:
+    """What is printed: the largest flagged files, how many smaller ones there are, and the deny rule, written for the largest."""
+    big = sorted(rows, key=lambda row: -row[2])
+    out = [f"[entropy] {len(rows)} file(s) likely generated, minified or data; do not read whole:"]
+    out += [f"  {f}  {size // 1024} KB  ({why})" for _, f, size, why in big[:SHOWN]]
+    out += [f"  and {len(big) - SHOWN} smaller"] * (len(big) > SHOWN)
+    if big:
+        out += ["Read a slice (offset, limit) or grep. To shut one off for every session (Read, cat, head and grep), its line in "
+                f'.claude/settings.json: "permissions": {{"deny": ["Read(./{big[0][1]})"]}}']
+    return "\n".join(out)
 
 
 def selftest() -> int:
@@ -86,6 +102,13 @@ def selftest() -> int:
     bad += ["an ignored file was looked at without --file"] * ("out/graph.json" in {f for _, f, _, _ in flagged(top)})
     bad += ["an ignored file named by --file was not flagged"] * (
         "out/graph.json" not in {f for _, f, _, _ in flagged(top, ["out/graph.json"])})
+    said = advice(flagged(top))
+    bad += ["the advice is no Read deny rule for the largest file"] * ('"deny": ["Read(./data.json)"]' not in said or "claudeignore" in said)
+    many = [(0.1, f"gen/f{k}.json", 5000 + k, "ratio 0.10") for k in range(50)]
+    said = advice(many)
+    bad += ["the largest files were not the ones shown"] * ("gen/f49.json" not in said or "gen/f30.json" not in said or "gen/f29.json" in said)
+    bad += ["the files left out were not counted"] * ("50 file(s)" not in said or "30 smaller" not in said)
+    bad += ["advice with nothing flagged"] * ("Read(" in advice([]))
     return kit.report("ENTROPY ZLIB", bad)
 
 
@@ -96,10 +119,4 @@ if __name__ == "__main__":
     ask.add_argument("repo", nargs="?", default=".")
     ask.add_argument("--file", action="append", help="measure this file (relative to repo), tracked or not; repeatable")
     got = ask.parse_args()
-    rows = flagged(Path(got.repo).resolve(), got.file)
-    print(f"[entropy] {len(rows)} file(s) likely generated, minified or data; do not read whole:")
-    for _, f, size, why in rows:
-        print(f"  {f}  {size // 1024} KB  ({why})")
-    if rows:
-        print("to fence one off, add it to permissions.deny in .claude/settings.json:")
-        print("\n".join(f'  "Read(./{f})"' for _, f, _, _ in rows))
+    print(advice(flagged(Path(got.repo).resolve(), got.file)))

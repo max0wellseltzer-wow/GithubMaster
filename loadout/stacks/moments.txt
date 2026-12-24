@@ -1,0 +1,5 @@
+# Every useful piece that nobody turned on, asleep: 127 of them behind one hook, 0 bytes at session start. Each wakes at
+# its own moment (after an edit, a failed test, a reply that promises work ...) or when you ask for what it does ("which
+# files keep changing?", or `ghm do "..."`). `ghm moments` lists them; `ghm moments off <piece>` silences one. A piece
+# another stack here already runs is left to it, so this stacks on anything. Its table: moments.base's rows.jsonl.
+kits/reflex/moments/moments.base

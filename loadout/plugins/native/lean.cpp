@@ -282,6 +282,43 @@ std::string trim_quotes(const std::string& s) {                   // str.strip("
     return s.substr(a, b - a);
 }
 
+// says(): 1 the line holds the piece as whole words and numbers, 0 it does and turns it round, -1 it does not hold it
+int says(const std::string& line_text, const std::string& piece_text) {
+    static const char* const turns[] = {"0", "no", "not", "never", "without", "zero", "cannot", "can't", "isn't",
+                                        "wasn't", "aren't", "weren't", "didn't"};
+    static const char* const empty[] = {"0", "no", "false", "none", "null", "never"};
+    const py::Cps line = py::decode(line_text), piece = py::decode(piece_text);
+    auto digit = [](int32_t c) { return c >= '0' && c <= '9'; };
+    auto dot = [](int32_t c) { return c == '.' || c == ','; };
+    int met = -1;
+    for (size_t at = 0; at + piece.size() <= line.size(); ++at) {
+        if (!std::equal(piece.begin(), piece.end(), line.begin() + long(at))) continue;
+        size_t end = at + piece.size();
+        if ((at > 0 && py::word(line[at - 1]) && py::word(piece[0])) ||
+            (end < line.size() && py::word(line[end]) && py::word(piece.back())) ||
+            (digit(piece[0]) && at > 1 && dot(line[at - 1]) && digit(line[at - 2])) ||
+            (digit(piece.back()) && end + 1 < line.size() && dot(line[end]) && digit(line[end + 1])))
+            continue;
+        size_t from = at;                                          // the clause before it, back to a mark
+        while (from > 0 && !(line[from - 1] < 128 && std::strchr(",;:.|(", int(line[from - 1])) && line[from - 1] != 0)) --from;
+        std::vector<std::string> before = py::split(py::encode(py::Cps(line.begin() + long(from), line.begin() + long(at))));
+        for (size_t k = before.size() > 3 ? before.size() - 3 : 0; k < before.size(); ++k)
+            for (const char* w : turns) if (before[k] == w) return 0;
+        size_t next = end;
+        while (next < line.size() && (line[next] == '"' || line[next] == '\'' || line[next] == ' ')) ++next;
+        if (next < line.size() && (line[next] == ':' || line[next] == '=')) {
+            std::vector<std::string> after = py::split(py::encode(py::Cps(line.begin() + long(next) + 1, line.end())));
+            std::string value = after.empty() ? "" : after[0];
+            auto mark = [](char c) { return c != 0 && std::strchr("\"',;.}", c) != nullptr; };
+            while (!value.empty() && mark(value.back())) value.pop_back();
+            while (!value.empty() && mark(value.front())) value.erase(0, 1);
+            for (const char* w : empty) if (value == w) return 0;
+        }
+        met = 1;
+    }
+    return met;
+}
+
 }  // namespace
 
 GHM_HOOK(trim_predict) {
@@ -313,29 +350,41 @@ GHM_HOOK(trim_predict) {
     for (size_t at = 0;;) {
         size_t next = found.find(";;", at);
         std::string piece = found.substr(at, next == std::string::npos ? std::string::npos : next - at);
-        if (!py::strip(piece).empty()) pieces.push_back(py::lower(trim_quotes(py::strip(piece))));
+        std::string bare = py::lower(trim_quotes(py::strip(piece)));
+        if (!bare.empty()) pieces.push_back(bare);
         if (next == std::string::npos) break;
         at = next + 2;
     }
     std::string err;
     if (!py_text(out["stderr"], err)) return Json();
-    std::string text = out["stdout"].str + "\n" + err, low = py::lower(text);
+    std::string text = out["stdout"].str + "\n" + err;
     size_t size = kit::encoded(text).size();                       // encode("utf-8", "replace"): a lone surrogate is one "?"
     if (pieces.empty() || size < 300) return Json();
-    for (auto& p : pieces) if (low.find(p) == std::string::npos) return Json();
-    std::vector<std::string> lines = splitlines(text);
+    std::vector<std::string> lines = splitlines(text), met;
+    for (auto& p : pieces) {
+        bool turned = false, held = false;
+        std::string last_said;                                     // the last line that says it: a tally stands at the end
+        for (auto& line : lines) {
+            int said = says(py::lower(line), p);
+            if (said == 0) turned = true;
+            if (said == 1) { held = true; last_said = kit::cut_chars(py::strip(line), 160); }
+        }
+        if (turned || !held) return Json();
+        if (std::find(met.begin(), met.end(), last_said) == met.end()) met.push_back(last_said);
+    }
     for (auto& line : lines) {
         if (!names_failure(line)) continue;
         std::string l = py::lower(line);
         bool foreseen = false;
-        for (auto& p : pieces) if (l.find(p) != std::string::npos) { foreseen = true; break; }
+        for (auto& p : pieces) if (says(l, p) == 1) { foreseen = true; break; }
         if (!foreseen) return Json();                              // something it did not foresee
     }
     std::string joined;
     for (size_t k = 0; k < pieces.size(); ++k) joined += (k ? "; " : "") + pieces[k];
     std::string note = "[trim.predict: as predicted (" + kit::cut_chars(joined, 200) + "): " +
                        std::to_string(lines.size()) + " lines (" + std::to_string(size) +
-                       " bytes) not shown. The whole output: the same command with ` # all` on the end.]";
+                       " bytes) not shown; it said: " + kit::cut_chars(kit::join(met, " | "), 400) +
+                       ". The whole output: the same command with ` # all` on the end.]";
     Json updated = out;
     updated.set("stdout", Json(note));
     updated.set("stderr", Json(""));

@@ -3,7 +3,8 @@
     python -S -B .claude/hooks/gravity_fanin.py [repo]
     python gravity_fanin.py --selftest
 
-Python `import x` and `from x import y` are resolved to tracked files by module path or stem; JS and TS relative
+Python `import x` and `from x import y` are resolved to tracked files: a relative import by path, another by module
+path or stem. `from pkg import name` counts for pkg/name.py when there is one, else for pkg. JS and TS relative
 `import ... from './x'` and `require('./x')` by path. Prints the top 15. A file many others import is a
 file whose change reaches far: read it first.
 """
@@ -22,31 +23,48 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-PY = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import\s+([^#\n]+)|import\s+([\w., ]+))", re.M)
+PY = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import\s+(\([^)]*\)|(?:\\\n|[^#\n])+)|import\s+([\w., ]+))", re.M)
+STDLIB = getattr(sys, "stdlib_module_names", frozenset())
 JS = re.compile(r"""(?:from\s*|import\s*|require\(\s*)['"](\.[^'"]*)['"]""")
 JSEXT = (".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs")
 TOP = 15
 
 
-def modules(text: str) -> set:
+def imports(text: str) -> set:
+    """(module, name) for each import; name is "" for a plain `import module`."""
     found = set()
     for frm, names, plain in PY.findall(text):
-        if frm:
-            found.add(frm.lstrip("."))
-            found.update(frm.lstrip(".") + "." + n.strip(" ()\\").split(" as ")[0] for n in names.split(","))
-        else:
-            found.update(n.strip().split(" as ")[0] for n in plain.split(","))
-    return {m.strip(".") for m in found if m.strip(".")}
+        for n in re.sub(r"#.*", "", names or plain).split(","):
+            word = (n.strip(" ()\\\n\t").split() or [""])[0]
+            if word:
+                found.add((frm, word) if frm else (word, ""))
+    return found
+
+
+def importers_of(module: str, importer: str, ends: dict) -> list:
+    """The tracked files a module name means, seen from the file that imports it. `ends` holds every module's dotted
+    name and each of its tails (a.b.c, b.c, c), so `import core` finds pkg/core.py."""
+    here = importer.split("/")[:-1]
+    if module.startswith("."):
+        up = len(module) - len(module.lstrip(".")) - 1
+        return [f for whole, f in ends.get(module.lstrip(".") or (here[len(here) - up - 1] if len(here) > up else ""), [])
+                if whole == ".".join([*here[:len(here) - up], *filter(None, module.lstrip(".").split("."))])]
+    known = ends.get(module, [])
+    near = [f for whole, f in known if whole in (module, ".".join([*here, module]))]
+    return near or ([] if module.split(".")[0] in STDLIB else [f for _, f in known])
 
 
 def ranking(top: Path) -> list:
-    files = [f for f in kit.git(top, "ls-files").splitlines() if f.endswith((".py",) + JSEXT)]
+    files = [f for f in kit.git(top, "ls-files").splitlines() if f.endswith((".py",) + JSEXT)
+             and not f.startswith(".claude/moments/")]        # GithubMaster's own, no part of the project
     have = set(files)
-    dotted = {}
+    ends = {}
     for f in files:
         if f.endswith(".py"):
-            name = f[:-3].replace("/", ".")
-            dotted.setdefault(name[:-9] if name.endswith(".__init__") else name, []).append(f)
+            parts = f[:-3].split("/")
+            parts = parts[:-1] if parts[-1] == "__init__" and parts[1:] else parts
+            for n in range(len(parts)):
+                ends.setdefault(".".join(parts[n:]), []).append((".".join(parts), f))
     counts = {}
     for f in files:
         try:
@@ -55,8 +73,9 @@ def ranking(top: Path) -> list:
             continue
         hits = set()
         if f.endswith(".py"):
-            for mod in modules(text):
-                hits.update(g for name, gs in dotted.items() if name == mod or name.endswith("." + mod) for g in gs)
+            for mod, name in imports(text):
+                dot = "" if mod.endswith(".") else "."
+                hits.update((name and importers_of(f"{mod}{dot}{name}", f, ends)) or importers_of(mod, f, ends))
         else:
             for rel in JS.findall(text):
                 base = posixpath.normpath(posixpath.join(posixpath.dirname(f), rel))
@@ -82,6 +101,19 @@ def selftest() -> int:
     bad += ["u.js fan-in not 2"] * (got.get("web/u.js") != 2)
     bad += ["the index a test takes with require('..') was not counted"] * (got.get("index.js") != 1)
     bad += ["unimported file listed"] * ("c.py" in got or "web/v.js" in got)
+    # `from pkg import module` is an import of the module, not of the package's __init__.py; `from pkg import NAME` is
+    for name, text in {"kit/__init__.py": "NAME = 1\n", "kit/one.py": "", "kit/two.py": "from . import one\n", "one.py": "",
+                       "u1.py": "from kit import one\n", "u2.py": "from kit import one, NAME\n", "u3.py": "from kit import (one,\n    two)\n",
+                       "u4.py": "import kit.one\n"}.items():
+        (top / name).parent.mkdir(exist_ok=True)
+        (top / name).write_text(text, encoding="utf-8")
+    kit.git(top, "add", ".")
+    got = dict(ranking(top))
+    bad += [f"kit/__init__.py has {got.get('kit/__init__.py')} importers, not 1"] * (got.get("kit/__init__.py") != 1)
+    bad += [f"kit/one.py has {got.get('kit/one.py')} importers, not 5"] * (got.get("kit/one.py") != 5)
+    bad += ["`from kit import one` counted for another one.py"] * ("one.py" in got)
+    bad += ["a name on the second line of a bracketed import was lost"] * (got.get("kit/two.py") != 1)
+    kit.git(top, "rm", "-rqf", "kit", "one.py", "u1.py", "u2.py", "u3.py", "u4.py")
     # a package is imported by its folder name; only the top 15 are listed, equal counts by path
     (top / "aapkg").mkdir()
     (top / "aapkg" / "__init__.py").write_text("Y = 1\n", encoding="utf-8")

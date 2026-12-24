@@ -85,7 +85,7 @@ def literal_in(lit: str, text: str) -> bool:
     return re.search(pat, text) is not None
 
 
-def held_in(lit: str, code: str) -> bool:
+def fixed_parts_in(lit: str, code: str) -> bool:
     """Is every fixed part of the literal (between `N`, `M`, `...`, [x], and a label's colon) in the programs' own text?"""
     parts = [p.strip(" .") for p in re.split(r"\.\.\.|\[\w+\]|(?<![A-Za-z])[NM](?![A-Za-z])|(?<=[a-z]:) ", lit)]
     return all(p in code for p in parts if len(p) > 1)
@@ -139,7 +139,7 @@ def findings(contract: str, cases_text: str, surface: Path, door_text: str, code
             lit = lit.replace("\\|", "|")        # a table cell escapes its pipes; the output does not
             if shots and not any(literal_in(lit, t) for t in shots):
                 line = f"row `{r['cmd']}` says it prints `{lit}`; no output of {', '.join(r['cases'])} holds it"
-                (unseen if unseen is not None and held_in(lit, source) else out).append(line)
+                (unseen if unseen is not None and fixed_parts_in(lit, source) else out).append(line)
     prefixes = [row_words(r["cmd"]) for r in rows]
     for name, args in cases.items():
         words = args.split()

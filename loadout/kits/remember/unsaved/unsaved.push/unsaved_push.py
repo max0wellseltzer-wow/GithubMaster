@@ -170,7 +170,7 @@ def worktrees(repo: Path) -> list[dict]:
     return rows
 
 
-def held_back(tree: Path, keeping: list[str]) -> list[str]:
+def kept_unsaved(tree: Path, keeping: list[str]) -> list[str]:
     """The files `keep` hides from git status (hookkit.kept) that differ from what is committed: a new one it lists in
     .git/info/exclude, a tracked one it marks skip-worktree."""
     if not keeping:
@@ -191,7 +191,7 @@ def dirty(tree: Path, keeping: list[str] = ()) -> list[str]:
             continue
         paths.append(part[3:])
         skip = part[0] in "RC"
-    return paths + [p for p in held_back(tree, list(keeping)) if p not in paths]
+    return paths + [p for p in kept_unsaved(tree, list(keeping)) if p not in paths]
 
 
 def changed_names(repo: Path, sha: str, base: str = "") -> list[str]:
@@ -357,7 +357,7 @@ SPLIT_FOR = 30      # seconds in which a refused push is still halved; after tha
 
 def push_parts(repo: Path, remote: str, specs: list[str]) -> tuple[list[str], str]:
     """(the refspecs that did not arrive, git's words on the last refusal). One push for all of them; refused by a rule,
-    each half again, so one bad ref does not keep the others here (38 were, 2026-12-24). A 403 is the remote refusing
+    each half again, so one bad ref does not keep the others here. A 403 is the remote refusing
     every backup and a network failure is no refusal: neither is halved."""
     left, words, until, waiting = [], "", time.time() + SPLIT_FOR, [specs]
     while waiting:

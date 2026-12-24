@@ -10,7 +10,8 @@ the wait (a context rebuilt, files read again). Claude Code shows no window. Thi
 transcripts every session on this PC wrote (~/.claude/projects/*/, subagents too, the last DAYS days): each
 request's usage, weighed by its list price relative to plain input (input 1, cache write 1.25, cache read 0.1,
 output 5: "input-token equivalents"), the windows walked from the first request on. Its limit is not known, so the
-yardstick is this PC's own: the largest window of the last week. When the window now passes SHARE of it, the session
+yardstick is this PC's own: the largest window of the last week. A week whose largest window is under FLOOR (5M) says
+nothing about the limit, so there the hook stays silent and budget.price has no yardstick. When the window now passes SHARE of it, the session
 is told once per window: spent so far, the week's largest, and the time it resets, so a heavy task can wait for the
 reset or be cut smaller. Silent otherwise. A request's own lines are counted once (by message id).
 nearest: budget.meter (what the next turn of this session costs) and budget.cap (this session's limit); delta: here
@@ -30,6 +31,7 @@ from pathlib import Path
 HOURS = 5
 DAYS = 7
 SHARE = 0.8
+FLOOR = 5_000_000
 WEIGHT = {"input_tokens": 1.0, "cache_creation_input_tokens": 1.25, "cache_read_input_tokens": 0.1, "output_tokens": 5.0}
 HOME = Path(tempfile.gettempdir()) / "ghm-usage-window"
 
@@ -102,13 +104,15 @@ def windows(found: list[list]) -> list[list]:
 
 
 def current(projects: Path | None = None, home: Path = HOME, now: float | None = None) -> tuple[float, float, float]:
-    """(start, spent, the last week's largest window) of the window now; (0, 0, 0) when none is open.
+    """(start, spent, the last week's largest window) of the window now; (0, 0, 0) when none is open, and 0 for the
+    largest when it is under FLOOR: a light week is no measure of the limit.
     budget.price reads it too: a task whose usual cost is more than the window has left is told the reset time."""
     now = now or time.time()
     found = windows(all_rows(projects or Path.home() / ".claude" / "projects", DAYS, home, now))
     if not found or now >= found[-1][0] + HOURS * 3600:
         return 0.0, 0.0, 0.0
-    return found[-1][0], found[-1][1], max((w[1] for w in found[:-1]), default=0)
+    largest = max((w[1] for w in found[:-1]), default=0)
+    return found[-1][0], found[-1][1], largest if largest >= FLOOR else 0
 
 
 def reply(told: dict, projects: Path | None = None, home: Path = HOME, now: float | None = None) -> str:
@@ -143,15 +147,19 @@ def selftest() -> int:
         return json.dumps({"type": "assistant", "timestamp": datetime.fromtimestamp(stamp).astimezone().isoformat(),
                            "message": {"id": ident, "usage": usage}}) + "\n"
     old = now - 2 * 86400
-    big = "".join(line(old + n * 60, f"o{n}", input_tokens=10, cache_read_input_tokens=1_000_000) for n in range(10))
-    (folder / "old.jsonl").write_text(big, encoding="utf-8")       # a window of 10 x 100,010
+    big = "".join(line(old + n * 60, f"o{n}", input_tokens=10, cache_read_input_tokens=10_000_000) for n in range(10))
+    (folder / "old.jsonl").write_text(big.replace("10000000", "1000000"), encoding="utf-8")   # a light week: 10 x 100,010
+    (folder / "light.jsonl").write_text(line(now - 3600, "l1", cache_read_input_tokens=9_500_000), encoding="utf-8")
+    bad += ["95% of a light week's largest window was called near the limit"] * bool(reply({"hook_event_name": "UserPromptSubmit"}, projects, home, now))
+    (folder / "light.jsonl").unlink()
+    (folder / "old.jsonl").write_text(big, encoding="utf-8")       # a window of 10 x 1,000,010
     small = line(now - 3600, "n1", output_tokens=1) + line(now - 3600, "n1", output_tokens=1000) * 2   # one message, three lines
     (folder / "new.jsonl").write_text(small, encoding="utf-8")
     got = rows(folder / "new.jsonl")
     bad += ["a message's lines were counted more than once"] * (got != [[got[0][0], 5000]] if got else True)
     ask = {"hook_event_name": "UserPromptSubmit"}
     bad += ["a small window was called near its limit"] * bool(reply(ask, projects, home, now))
-    more = "".join(line(now - 1800 + n, f"m{n}", cache_read_input_tokens=900_000) for n in range(10))
+    more = "".join(line(now - 1800 + n, f"m{n}", cache_read_input_tokens=9_000_000) for n in range(10))
     (folder / "more.jsonl").write_text(more, encoding="utf-8")
     said = reply(ask, projects, home, now)
     bad += ["a window past its share was not told"] * ("resets at" not in said)

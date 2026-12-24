@@ -103,7 +103,7 @@ depend on them. Start from them; extend, do not rebuild:
 ${out.graph.map(g => `- ${g}`).join('\n')}` : ''
 const LEARNED = out.lessons.length ? `Past forge runs were sent back for these. Plan and build so they cannot happen again:
 - ${out.lessons.join('\n- ')}` : ''
-// The plan's agent alone had the notes, so a later one put back defaults Max had overruled: every agent from the plan on gets them.
+// The plan's agent alone had the notes, so a later one could undo what they say: every agent from the plan on gets them.
 const NOTES = A.notes ? `Max's notes on the last plan, which win over anything above:\n"""${A.notes}"""` : ''
 const done = stage => (log(`stopped after ${stage} (stop_after=${STOP})`), Object.assign(out, { stage }))
 

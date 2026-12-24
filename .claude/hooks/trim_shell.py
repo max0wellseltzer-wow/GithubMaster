@@ -1,5 +1,4 @@
-"""A whole big file printed through the shell (`cat`, `sed -n '1,$p'`) reaches the session as its outline, and so does the
-first part of one (`head -N`, `cat FILE | head -N`, `sed -n '1,Np'`) when that part is 6,000 bytes or more.
+"""A whole big file printed through the shell (`cat`, `sed -n '1,$p'`) reaches the session as its outline.
 
     PostToolUse hook for Bash and PowerShell:  python -S -B .claude/hooks/trim_shell.py
     python trim_shell.py --selftest
@@ -7,18 +6,12 @@ first part of one (`head -N`, `cat FILE | head -N`, `sed -n '1,Np'`) when that p
 A big file printed through the shell stays in the context for every later turn. This hook acts after the command ran: one `cat [-n] FILE` or `sed -n 'Xp'` from line 1
 to the end (`1,$p`, `p`, or `1,Np` with N past the last line), alone or after one `cd DIR &&` (DIR is not joined again: the cwd Claude Code passes is the one after the cd), of a text file over
 BIG lines. The model is given its outline (`read_outline.outline`, copied beside this file) and
-how to print the lines it needs; stderr and the flags are kept, the command is never changed. Anything else passes
-untouched: a range that starts past line 1, two commands, a redirect, a file with fewer than 3 marks.
-Prefix (2026-12-04): `head -N FILE`, `head -n N FILE`, `cat FILE | head -N` (cat without -n) and `sed -n '1,Np' FILE`
-with N short of the end act too, when the printed lines are exactly the file's first N lines and they are PREFIX_BYTES
-(6,000) or more. The session then gets the outline and, for Python, the module docstring's first paragraph in one line.
-Measured on workshop/build/makeGHM.py (50,644 bytes, 806 lines), by running the hook on the printed output: head -150
-11,203 bytes became 2,264; sed -n 1,140p 10,209 became 2,264; head -120 8,070 became 2,263. Passed whole: `cat -n ... |
-head`, `head` with no N, any other pipe, and a compound such as `cat FILE | head -150; echo; wc -l FILE` (its second
-part is not covered). Saving: ESTIMATE, not counted; about 2,000 tokens per acted call at 4 bytes a token, a gain only
-if the model does not need the printed head in more than about 80% of acted calls. Miss rate in a live session: NOT
-MEASURED.
-The bytes are one call away: the same command with ` # all` on the end passes untouched (a prefix: as it printed).
+how to print the lines it needs, the file named as the command named it, so the line it is given runs from the same
+folder; stderr and the flags are kept, the command is never changed. Anything else passes
+untouched: a part of a file (`head -N`, `sed -n '1,Np'` with N short of the end: a session that names its lines wants those;
+outlined from 2026-12-04 to 2026-12-24, that cost 12% more when the lines were needed and saved 4% when not), two
+commands, a pipe, a redirect, a file with fewer than 3 marks.
+The bytes are one call away: the same command with ` # all` on the end passes untouched.
 Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
 saves 3,134 B net of trim.pointer, standing after it, and hides no error line; installed here.
 """
@@ -36,9 +29,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))                                # read_outline.py sits beside it, here and where installed
 from read_outline import BIG, CAP, TEXT, outline  # noqa: E402
 
-PREFIX_BYTES = 6000                                          # a printed prefix this long or longer is worth its outline
 SPECIAL = re.compile(r"[|;&<>`#\n]|\$\(")
-SED = re.compile(r"(?:1,(\$|\d+))?p")                        # `p`, `1,$p` (whole) or `1,Np` (a prefix of N lines)
+SED = re.compile(r"(?:1,(\$|\d+))?p")                        # `p`, `1,$p` or `1,Np`: the whole file when N reaches its end
 
 
 def shell_words(text: str) -> list[str] | None:
@@ -50,33 +42,10 @@ def shell_words(text: str) -> list[str] | None:
         return None
 
 
-def head_args(words: list[str]) -> tuple[int, str | None] | None:
-    """(lines, file or None) for `head -N [FILE]` or `head -n N [FILE]`; None for any other command."""
-    if words[:1] != ["head"]:
-        return None
-    args = words[1:]
-    if args[:1] == ["-n"] and len(args) >= 2 and args[1].isdigit():
-        count, rest = int(args[1]), args[2:]
-    elif args and re.fullmatch(r"-n?\d+", args[0]):
-        count, rest = int(args[0].lstrip("-n")), args[1:]
-    else:
-        return None
-    if count < 1 or len(rest) > 1:
-        return None
-    return count, (rest[0] if rest else None)
-
-
-def printed(command: str, cwd: str) -> tuple[Path, int | None] | None:
-    """The file `command` prints from line 1, and how many of its lines (None: all of them), or None."""
+def printed(command: str, cwd: str) -> tuple[Path, str, int | None] | None:
+    """The file `command` prints from line 1, its name as typed, and the last line asked for (None: the file's last), or None."""
     lead = re.match(r"\s*cd\s+((?:\"[^\"$`\\]*\"|'[^']*'|\\')+|\S+)\s*&&\s*", command)   # a quoted path may hold spaces and ' (then it is quoted in parts), never a $( or ` the shell would run (2026-12-04)
     rest = command[lead.end():] if lead else command
-    cut = None                                               # `cat FILE | head -N`: the first N lines of FILE
-    if rest.count("|") == 1:
-        rest, pipe = rest.split("|")
-        got = None if SPECIAL.search(pipe) else head_args(shell_words(pipe) or [])
-        if got is None or got[1] is not None:
-            return None
-        cut = got[0]
     if SPECIAL.search(rest):
         return None
     words = shell_words(rest)
@@ -86,20 +55,19 @@ def printed(command: str, cwd: str) -> tuple[Path, int | None] | None:
         where = Path(cwd) if cwd else Path(shlex.split(lead.group(1))[0] if lead else ".")  # Claude Code's cwd already has the cd
     except ValueError:
         return None
+    keep = None
     if words[:1] == ["cat"] and len(words) == 2:
-        name, keep = words[1], cut
-    elif words[:1] == ["cat"] and len(words) == 3 and words[1] == "-n" and cut is None:
-        name, keep = words[2], None
-    elif words[:2] == ["sed", "-n"] and len(words) == 4 and cut is None and (hit := SED.fullmatch(words[2])):
+        name = words[1]
+    elif words[:1] == ["cat"] and len(words) == 3 and words[1] == "-n":
+        name = words[2]
+    elif words[:2] == ["sed", "-n"] and len(words) == 4 and (hit := SED.fullmatch(words[2])):
         name, keep = words[3], (int(hit.group(1)) if hit.group(1) and hit.group(1).isdigit() else None)
-    elif cut is None and (got := head_args(words)) and got[1] is not None:
-        keep, name = got[0], got[1]
     else:
         return None
     path = where / name
     if path.suffix.lower() not in TEXT or not path.is_file() or path.stat().st_size > 1 << 25:   # over 32 MB: not worth re-reading
         return None
-    return path, keep
+    return path, name, keep
 
 
 def module_doc(path: Path, text: str) -> str | None:
@@ -121,42 +89,29 @@ def reply(told: dict) -> dict | None:
     if told.get("tool_name") not in ("Bash", "PowerShell") or not isinstance(out, dict) or not isinstance(out.get("stdout"), str):
         return None
     stdout = out["stdout"]
-    if out.get("interrupted") or out.get("isImage") or (stdout.count("\n") < BIG and len(stdout.encode()) < PREFIX_BYTES):
+    if out.get("interrupted") or out.get("isImage") or stdout.count("\n") < BIG:
         return None
     command = str((told.get("tool_input") or {}).get("command") or "")
     got = printed(command, str(told.get("cwd") or ""))
     if got is None:
         return None
-    path, keep = got
+    path, name, keep = got
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None
     lines = text.splitlines()
-    if keep is not None and keep >= len(lines):
-        keep = None                                          # a range that reaches the end is the whole file
-    if len(lines) < BIG:
-        return None
-    if keep is None:
-        if stdout.count("\n") < BIG:
-            return None
-    elif keep < 1 or len(stdout.encode()) < PREFIX_BYTES or "\n".join(lines[:keep]).rstrip("\n") != stdout.rstrip("\n"):
-        return None                                          # not the file's first lines as printed: not a prefix
+    if len(lines) < BIG or keep is not None and keep < len(lines):
+        return None                                          # a small file, or lines the session named: as printed
     marks = outline(path, text)
     if len(marks) < 3:
         return None
     doc = module_doc(path, text)
     shown = ([doc] if doc else []) + marks[:CAP] + ([f"... {len(marks) - CAP} more"] if len(marks) > CAP else [])
     size = len(stdout.encode())
-    if keep is None:
-        head = (f"[trim.shell: {path.name} has {len(lines)} lines ({size} bytes printed); a whole file stays in the context "
-                f"for every later turn. Its outline is below: print the lines you need with sed -n 'A,Bp' "
-                f"{shlex.quote(path.name)}, or run the same command with ' # all' on the end for all of it.]")
-    else:
-        head = (f"[trim.shell: the first {keep} of {len(lines)} lines of {path.name} were printed ({size} bytes); they stay in "
-                f"the context for every later turn. Its outline is below: print a range with sed -n 'A,Bp' "
-                f"{shlex.quote(path.name)} (a range that starts after line 1 passes untouched), or run the same command "
-                f"with ' # all' on the end to get the printed lines as they were.]")
+    head = (f"[trim.shell: {name} has {len(lines)} lines ({size} bytes printed); a whole file stays in the context "
+            f"for every later turn. Its outline is below: print the lines you need with sed -n 'A,Bp' "
+            f"{shlex.quote(name)}, or run the same command with ' # all' on the end for all of it.]")
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": "\n".join([head, *shown])}}}
 
 
@@ -173,7 +128,7 @@ def selftest() -> int:
                     "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
-        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or "sed -n 'A,Bp' big.py" not in told)
+        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {shlex.quote(shell_words(command)[-1])}, or" not in told)
     sub = tmp / "sub"
     sub.mkdir()
     (sub / "big.py").write_text(body.replace("def f", "def g"), encoding="utf-8")
@@ -192,26 +147,17 @@ def selftest() -> int:
     flat.write_text("row\n" * 1000, encoding="utf-8")
     bad += ["a file with no outline was changed"] * (ask("cat data.txt", stdout=flat.read_text()) is not None)
     bad += ["another tool was changed"] * (reply({"tool_name": "Read", "tool_response": {"stdout": body}}) is not None)
-    # prefixes: the first lines of a long file, printed by head or sed, reach the session as its outline
+    # a printed prefix (head, sed 1,Np) is the lines the session asked for: it passes as printed
     wide = tmp / "wide.py"
-    wide.write_text('"""Wide: a test module for the prefix path.\n\nThe rest of this text is not in the summary.\n"""\n' + "".join(
-        f"def w{i}():\n    '''Does {i}.'''\n    return {i}  # {'pad' * 30}\n\n" for i in range(150)), encoding="utf-8")
-    wide_lines = wide.read_text(encoding="utf-8").splitlines()
-    first = lambda n: "\n".join(wide_lines[:n]) + "\n"           # noqa: E731  what head -n prints
-    for command in ("head -200 wide.py", "head -n 200 wide.py", "cat wide.py | head -200", "cat wide.py | head -n 200",
-                    "sed -n 1,200p wide.py", f"cd {shlex.quote(str(tmp))} && head -200 wide.py"):
-        told = json.dumps(ask(command, stdout=first(200)) or {})
-        bad += [f"{command!r} printed a prefix and was not outlined"] * (
-            "the first 200 of " not in told or "lines of wide.py were printed" not in told or "def w0" not in told
-            or "module: Wide: a test module" not in told)
-    for command, stdout in (("head -200 wide.py # all", first(200)), ("head -100 wide.py", first(100)), ("head wide.py", first(200)),
-                            ("cat -n wide.py | head -200", first(200)), ("cat wide.py | head -200 | wc -l", first(200)),
-                            ("cat wide.py | grep def", first(200)), ("sed -n 100,200p wide.py", first(200)),
-                            ("cat wide.py | head -200; echo; wc -l wide.py", first(200) + "\n300 wide.py\n"),
-                            ("head -200 wide.py", "not the head\n"), ("head -200 a.py", first(200)), ("sed -n 1,300p big.py", body)):
-        bad += [f"{command!r} was changed"] * (ask(command, stdout=stdout) is not None)
-    bad += ["a prefix that is a whole file is outlined as a prefix"] * (
-        "the first" in json.dumps(ask("head -n 900 wide.py", stdout="".join(l + "\n" for l in wide_lines)) or {}))
+    wide.write_text("".join(f"def w{i}():\n    '''Does {i}.'''\n    return {i}  # {'pad' * 30}\n\n" for i in range(150)), encoding="utf-8")
+    first = lambda n: "\n".join(wide.read_text(encoding="utf-8").splitlines()[:n]) + "\n"           # noqa: E731
+    for command, n in (("head -200 wide.py", 200), ("head -n 450 wide.py", 450), ("cat wide.py | head -200", 200), ("sed -n 1,450p wide.py", 450),
+                       ("cat wide.py | grep def", 200), ("sed -n 100,200p wide.py", 200)):
+        bad += [f"{command!r} was changed"] * (ask(command, stdout=first(n)) is not None)
+    # the command it suggests names the file as the session typed it, so it runs from the same folder
+    for command, file in (("cat sub/big.py", "sub/big.py"), (f"cat {shlex.quote(str(big))}", str(big)), ("cat ../" + tmp.name + "/big.py", f"../{tmp.name}/big.py")):
+        told = (ask(command) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+        bad += [f"{command!r}: the suggested command does not name the file as typed"] * (f"sed -n 'A,Bp' {shlex.quote(shell_words(shlex.quote(file))[0])}, or" not in told)
     short = len(json.dumps(ask("cat big.py")).encode())
     for item in bad:
         print("  " + item)
