@@ -33,6 +33,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -125,6 +126,13 @@ def detect(top: Path) -> dict:
             checks.setdefault("tests", "python -m pytest -q")
         if "[tool.ruff" in text:
             checks.setdefault("lint", "ruff check .")
+    tests = sorted((top / "tests").glob("test_*.py")) if (top / "tests").is_dir() else []
+    if tests and "tests" not in checks:       # no project file, and the test files say which runner they are written for
+        heads = "\n".join(path.read_text(encoding="utf-8", errors="replace")[:4000] for path in tests[:20])
+        if re.search(r"^\s*(import|from) pytest\b", heads, re.M):
+            checks["tests"] = "python -m pytest -q"
+        elif re.search(r"^\s*(import|from) unittest\b", heads, re.M):
+            checks["tests"] = "python -m unittest discover -s tests" + (" -t ." if (top / "tests" / "__init__.py").is_file() else "")
     return {"label": "factory", "setup": setup, "checks": checks, "merge": {**DEFAULT["merge"]}}
 
 
@@ -255,6 +263,12 @@ def selftest() -> int:
         found = detect(top)
         bad += ["detect did not read the repo's own scripts"] * (found["checks"] != {"tests": "npm test", "lint": "npm run lint", "build": "npm run build"}
                                                                  or found["setup"] != ["npm ci"])
+        plain = Path(tempfile.mkdtemp())
+        (plain / "tests").mkdir()
+        (plain / "tests" / "__init__.py").write_text("", encoding="utf-8")
+        (plain / "tests" / "test_one.py").write_text("import unittest\n", encoding="utf-8")
+        bad += ["a repo whose tests are unittest files got no check (the first real try, 2026-12-24)"] * (
+            detect(plain)["checks"] != {"tests": "python -m unittest discover -s tests -t ."})
         bad += ["a repo with no recipe did not say so"] * (not faults(top)[0].startswith("no .claude/factory.json"))
         ok, no = f'"{sys.executable}" -c "print(1)"', f'"{sys.executable}" -c "import os,sys; print(os.environ.get(\'GH_TOKEN\',\'none\')); sys.exit(3)"'
         (top / ".claude" / "factory.json").write_text(json.dumps({"checks": {"a": ok}, "attempts": "many", "odd": 1,

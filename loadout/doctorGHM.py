@@ -89,7 +89,8 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
            "guide_whyline.py",     # guide.whyline: a tool run on demand
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
-ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
+ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad",     # copied by its installer outside .claude/hooks/
+             "ship.py": ".claude/bin"}     # breath.ship: every workspace with it was called NOT ALIVE (seen 2026-12-24, stack factory)
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py

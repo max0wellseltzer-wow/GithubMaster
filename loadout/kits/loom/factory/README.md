@@ -50,8 +50,14 @@ same command with `tick` in place of `add "a title"`.
 
 ## Not proved yet, and not built
 
-- No real ticket has gone through it on GitHub: the proof so far is each piece's `--selftest`, with a stand-in
-  worker and a stand-in GitHub.
+- Proved with the real worker (2026-12-24, a small Python repo, tickets in a folder, a local origin): a vague ticket
+  was asked about in 3 s for $0.00 and, after the owner's answer, done in 27 s for $0.23; a clear ticket was done in
+  16 s for $0.15. Both came back proved, graded low and pushed. That try found four faults, all fixed: a workspace
+  that asks before `git commit` left the work uncommitted (code now commits what a run leaves), `say` did not speak
+  as the owner in a folder, the workflow file changed with the recipe's minutes, and the doctor called `ship.py`
+  missing.
+- Not proved: the PR, the look at CI, the merge and the revert against the real GitHub, and the workflow on
+  GitHub Actions. Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.
 - The checks run on the machine the worker ran on. The landing job trusts that result only for the job's own
   branch and the exact commit, and grades the risk again itself. Your CI is the proof that machine cannot touch:
