@@ -54,3 +54,18 @@ Same briefs, same judging prompt, two fresh strangers per brief, one old idea pl
 | planted old idea | 6 | 2.67 | 0.17 | 0 | 0 |
 Fascination won on both newness and picks. The fascinated helpers also had 80 seeds to choose from against 3, so choosing by reason from 80 might do as well: not tried.
 
+### Mend, and seeds picked by reason (24 December 2026, three strangers per brief)
+The strange ideas were rated less likely to work than plain ones. A helper who had not written them mended each idea only where it would fail, keeping its core. Two more helpers chose 3 of the same 80 seeds by reason, with a reason for each.
+
+| Source | ideas | right | new | picked | first |
+|---|---|---|---|---|---|
+| Impossible Object, mended | 18 | 2.78 | 2.50 | 13 | 6 |
+| seeds by fascination, mended | 18 | 2.78 | 2.50 | 8 | 3 |
+| seeds by reason from 80 | 18 | 2.44 | 2.06 | 4 | 0 |
+| seeds by fascination | 18 | 2.06 | 2.44 | 2 | 0 |
+| plain, twice the budget | 18 | 2.67 | 1.67 | 0 | 0 |
+| Impossible Object | 18 | 1.83 | 2.44 | 0 | 0 |
+| planted old idea | 9 | 2.56 | 0.33 | 0 | 0 |
+
+Each mended idea against its own unmended version, right and new together: better in 11 of 12, worse in 1 (sign test, two-sided, 0.006). Fascination against reason on the same 80 seeds: newer by 0.4 and less right by 0.4, a tie on the two together. Fascination stays, because the mend repairs rightness and nothing repairs newness. Reason with mend was not tried.
+

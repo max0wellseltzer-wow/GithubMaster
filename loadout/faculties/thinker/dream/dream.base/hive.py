@@ -2,6 +2,7 @@
 """hive.py: code that changes what Claude sees, so that it thinks differently by thinking normally. Standard library only.
   deal N [SEEDS]          N seed lines from SEEDS, else $HIVE_SEEDS, else ~/.hive-seeds.txt, else the built-in list
   impossible              the Impossible Object card
+  mend                    the Mend card: makes strange ideas work without making them ordinary
   scene BRIEF [SEEDS]     a dream scene: pieces of BRIEF (a text file) mixed with seed lines
   worlds N                N changed laws of reality, for Other Worlds
   floor FILE              checks a Floor description: none of the banned words, at most 420 words
@@ -43,6 +44,12 @@ LAWS = ["every call is carried out twice, the second a moment after the first", 
         "whatever is written is read back by someone who trusts it completely", "it runs for a different person, folder and machine each time",
         "every promise in a comment or a name is read as a legal contract", "being wrong costs nothing and being vague costs everything", "every function forgets who called it"]
 BANNED = "file folder path error exception bug test function class method code python json lock hook setting config write read cache process thread string list dict".split()
+MEND = """For each idea you are given (the brief it answers comes with it):
+1. Find the one or two places where it would fail in practice as described: a step that cannot be done, a number that is wrong, a part that costs too much, a signal too weak to see.
+2. Change only those places so that it would really work. Keep its core mechanism, the thing that makes it unlike the usual answers.
+3. Do not make it more ordinary. If the only fix is to make it ordinary, keep it as it was and add one sentence on the risk instead.
+Keep its length and form, and the result that would show it does not work."""
+
 IMPOSSIBLE = """For the brief:
 1. List six things people who work in that field firmly believe. Pick two that cannot both be true, or that everyone treats as a trade-off.
 2. Refuse to give up either. Build the smallest thing in which both hold at once. Most tries fail: say why, and try another pair, up to three pairs.
@@ -255,6 +262,7 @@ def score(keyfile, verdicts):
     return "\n".join(out)
 
 def selftest():
+    assert 'core mechanism' in MEND and 'more ordinary' in MEND
     import tempfile
     d = tempfile.mkdtemp(); r = random.Random(1)
     os.environ["HIVE_SEEDS"] = os.path.join(d, "mine.txt"); open(os.environ["HIVE_SEEDS"], "w").write("1. my own private seed line here\n")
@@ -284,6 +292,7 @@ def main(a):
     c = a[0] if a else ""
     if c == "deal" and len(a) in (2, 3): return "\n".join(deal(int(a[1]), a[2] if len(a) == 3 else None))
     if c == "impossible": return IMPOSSIBLE
+    if c == "mend": return MEND
     if c == "scene" and len(a) in (2, 3): return scene(a[1], a[2] if len(a) == 3 else None)
     if c == "worlds" and len(a) == 2: return "\n".join(random.sample(LAWS, min(int(a[1]), len(LAWS))))
     if c == "floor" and len(a) == 2: return floor_words_ok(a[1])

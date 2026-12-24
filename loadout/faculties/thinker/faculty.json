@@ -10,14 +10,16 @@
   "waking": "a stranger picks from an unmarked pile with an old idea planted: hive.py pile / score",
   "luck": "would luck have won too: python3 checks/luck.py best SCORES.json",
   "sealed": "say the range before looking, score it after: python3 checks/sealed.py say LOG QUESTION LOW HIGH",
-  "exam": "an exam a judge can fail: python3 checks/judge.py pack ITEMS FAKES OUT"
+  "exam": "an exam a judge can fail: python3 checks/judge.py pack ITEMS FAKES OUT",
+  "mend": "make strange ideas work without making them ordinary, always before strangers judge: hive.py mend"
  },
  "hives": {
   "use": [
    "remainder",
    "impossible",
    "seeds",
-   "floor"
+   "floor",
+   "mend"
   ],
   "edge": [
    "worlds",
@@ -48,7 +50,8 @@
   "remainder": "83 real flaws held against 56 from plain asking, on code no helper had read; lost on 1 of 3 file sets",
   "impossible": "first pick of 5 of 6 strangers; new 2.6 against 1.7 for plain",
   "floor": "9 and 9 new flaws against 9 and 7 for a plain Claude with twice the budget; 11 of 18 were ones it missed",
-  "seeds": "chosen by fascination: new 2.5 against 2.2 for Impossible Object and 1.5 for plain; new 2.6 against 1.8 for seeds dealt at random"
+  "seeds": "chosen by fascination: new 2.5 against 2.2 for Impossible Object and 1.5 for plain; new 2.6 against 1.8 for seeds dealt at random",
+  "mend": "right 2.8 against 1.8 to 2.1 unmended, as new as before; better in 11 of 12 paired ideas"
  },
  "tests": {
   "remembers": ".remainder/state.json and the six-line show",
