@@ -1,0 +1,260 @@
+{"prompt": "read through the dockerfile and flag anything sketchy security-wise", "label": "review"}
+{"prompt": "is there a maintained alternative to moment.js and how do they compare on bundle size", "label": "research"}
+{"prompt": "which MQTT broker is best for 500 esp32 devices, mosquitto or emqx?", "label": "research"}
+{"prompt": "these three handlers copy-paste the same validation, pull it into one helper", "label": "refactor"}
+{"prompt": "does my plan for splitting the monolith have gaps? doc is in docs/split.md", "label": "review"}
+{"prompt": "write a Dockerfile and compose file so the whole stack comes up with one command", "label": "setup"}
+{"prompt": "can u make a skill for claude code that summarizes the day's commits", "label": "build"}
+{"prompt": "the loss goes nan at step 340 every single run, lr is 3e-4. find out why", "label": "debug"}
+{"prompt": "i need a mascot concept and name for our test runner", "label": "creative"}
+{"prompt": "quick q: does this repo use tabs or spaces", "label": "question"}
+{"prompt": "ship it: bump version, tag, push, publish to npm", "label": "gitops"}
+{"prompt": "can you critique this README, it feels bloated", "label": "review"}
+{"prompt": "turn these meeting bullets into proper release notes", "label": "docs"}
+{"prompt": "count how often each error code shows up in this pasted log:\n E101 E101 E204 E101 E500 E204", "label": "data"}
+{"prompt": "awesome", "label": "none"}
+{"prompt": "why would someone write `while(!done) yield;` instead of an await here", "label": "question"}
+{"prompt": "which file registers the slash commands", "label": "question"}
+{"prompt": "break the 'add save system' epic into tasks with estimates", "label": "plan"}
+{"prompt": "what changed between pydantic v1 and v2 that would hit us", "label": "research"}
+{"prompt": "set up github actions to run tests on every PR", "label": "setup"}
+{"prompt": "walk me through how the tokenizer pads batches, i just want to understand it", "label": "question"}
+{"prompt": "convert the callback hell in loadAssets() to async/await", "label": "refactor"}
+{"prompt": "write a fuzzer harness for the packet parser", "label": "build"}
+{"prompt": "bump node to 22 in .nvmrc and the dockerfile and the ci image", "label": "setup"}
+{"prompt": "great job on that", "label": "none"}
+{"prompt": "make a CLI that tails a log and pings slack when it sees ERROR 3 times in a minute", "label": "build"}
+{"prompt": "turn this giant switch statement in the enemy ai into a state machine", "label": "refactor"}
+{"prompt": "here's the csv of signups, which week had the biggest drop and by how much?", "label": "data"}
+{"prompt": "find patterns in the crash reports in /data/crashes, group by cause", "label": "data"}
+{"prompt": "invent a new onboarding flow for our app that isn't a tour, surprise me", "label": "creative"}
+{"prompt": "squash my last 4 commits into one", "label": "gitops"}
+{"prompt": "configure nginx to proxy /api to the node server", "label": "setup"}
+{"prompt": "/commit", "label": "gitops"}
+{"prompt": "simplify the plugin loader, too many layers of indirection", "label": "refactor"}
+{"prompt": "dedupe the two nearly identical shader files", "label": "refactor"}
+{"prompt": "what's the license situation for using llama weights commercially", "label": "research"}
+{"prompt": "write a python script that renames all my screenshots to yyyy-mm-dd_hhmm.png", "label": "build"}
+{"prompt": "setup a .env.example and load it with dotenv", "label": "setup"}
+{"prompt": "make the ci cache node_modules so builds stop taking 10 minutes", "label": "setup"}
+{"prompt": "draft a troubleshooting section for the common install errors", "label": "docs"}
+{"prompt": "suggest unconventional ways to make a code review bot less annoying", "label": "creative"}
+{"prompt": "merge develop into release/1.8 but don't push yet", "label": "gitops"}
+{"prompt": "sounds good to me", "label": "none"}
+{"prompt": "is it legal to ship a font licensed under OFL inside a paid mobile app", "label": "research"}
+{"prompt": "what's a weird way to visualize git history that isn't a graph?", "label": "creative"}
+{"prompt": "find out which godot version added the new tilemap layers api", "label": "research"}
+{"prompt": "which claude code plugins exist for linting, and are any well maintained", "label": "research"}
+{"prompt": "add docstrings to all public functions in api/client.py", "label": "docs"}
+{"prompt": "map out how claude code subagents should split a big refactor of this repo", "label": "plan"}
+{"prompt": "git stash is a mess, drop the old entries and keep the one tagged wip-ui", "label": "gitops"}
+{"prompt": "create a branch called fix/login-redirect and switch to it", "label": "gitops"}
+{"prompt": "ESP32 reboots with Guru Meditation Error: LoadProhibited as soon as wifi connects. backtrace in /tmp/bt.txt", "label": "debug"}
+{"prompt": "find the changelog for next.js 15 and list breaking changes", "label": "research"}
+{"prompt": "how come the build takes 6 minutes, what steps are in the pipeline", "label": "question"}
+{"prompt": "what do other projects use for feature flags, give me the main contenders", "label": "research"}
+{"prompt": "look over my diff on branch feat/payments and tell me what's risky", "label": "review"}
+{"prompt": "install the deps and get the dev server running", "label": "setup"}
+{"prompt": "lol ok", "label": "none"}
+{"prompt": "organize the docs folder, it's a junk drawer. propose and do a structure", "label": "docs"}
+{"prompt": "survey options for cross-platform game save sync (steam cloud, custom, etc)", "label": "research"}
+{"prompt": "write up a rollout plan for the db failover drill", "label": "plan"}
+{"prompt": "/debug the nightly cron on the box stopped sending the digest email sometime tuesday", "label": "debug"}
+{"prompt": "revert the last commit on master, it broke prod", "label": "gitops"}
+{"prompt": "fix typos and broken links in docs/", "label": "docs"}
+{"prompt": "alright alright", "label": "none"}
+{"prompt": "roll back the production deploy to the previous release", "label": "gitops"}
+{"prompt": "configure the mcp server for postgres in my claude settings", "label": "setup"}
+{"prompt": "how many rows in orders.csv have a null customer_id, and are they clustered by date", "label": "data"}
+{"prompt": "why does my hook never fire?? settings.json has PreToolUse matcher Bash and nothing happens", "label": "debug"}
+{"prompt": "parse server.log and count 5xx errors per hour", "label": "data"}
+{"prompt": "pytest passes locally and dies in CI with ModuleNotFoundError: No module named 'app.core'", "label": "debug"}
+{"prompt": "wow ok that was fast", "label": "none"}
+{"prompt": "ok", "label": "none"}
+{"prompt": "off by one somewhere in the pagination, last page shows 0 items when total is a multiple of 20", "label": "debug"}
+{"prompt": "undo my accidental commit to main but keep the file changes", "label": "gitops"}
+{"prompt": "rename UserMgr to UserService everywhere, including tests and imports", "label": "refactor"}
+{"prompt": "right, carry on", "label": "none"}
+{"prompt": "write a pytorch dataset class for my folder of wav files with labels in a json", "label": "build"}
+{"prompt": "go through src/ble/ and point out any buffer overflows waiting to happen", "label": "review"}
+{"prompt": "new component: sortable table with sticky header and column resize", "label": "build"}
+{"prompt": "docker compose up hangs on 'waiting for db' forever, but the db container is healthy", "label": "debug"}
+{"prompt": "write api docs for the /orders endpoints from the code", "label": "docs"}
+{"prompt": "check my unity scripts for garbage allocation in Update loops", "label": "review"}
+{"prompt": "add usage examples to the cli --help text and the readme", "label": "docs"}
+{"prompt": "add a dark mode toggle to the settings page, persist in localStorage", "label": "build"}
+{"prompt": "we have 2 weeks. what's the minimum viable path to launch the beta?", "label": "plan"}
+{"prompt": "summarize the stats of this dataset: class balance, missing values, ranges", "label": "data"}
+{"prompt": "build a small flask app to upload a csv and show the first 20 rows", "label": "build"}
+{"prompt": "is the error handling in fetch_all() any good? be harsh", "label": "review"}
+{"prompt": "explain in the readme how to run the sheets script, with screenshots placeholders", "label": "docs"}
+{"prompt": "cherry-pick abc1234 onto the hotfix branch", "label": "gitops"}
+{"prompt": "TypeError: Cannot read properties of undefined (reading 'map') at CartList.jsx:42 \u2014 only happens after refresh on /checkout", "label": "debug"}
+{"prompt": "histogram of response times from latency.txt please", "label": "data"}
+{"prompt": "change the config from a dict of dicts to dataclasses, same behavior", "label": "refactor"}
+{"prompt": "add a how-to for flashing the firmware onto the board, with the wiring", "label": "docs"}
+{"prompt": "review my CLAUDE.md, is anything in it contradictory or useless", "label": "review"}
+{"prompt": "write a README for this repo, it has none", "label": "docs"}
+{"prompt": "my player falls through the floor whenever he lands on a moving platform, unity 2022, rigidbody2d", "label": "debug"}
+{"prompt": "what's the safest strategy to change the primary key type on a 200M row table?", "label": "plan"}
+{"prompt": "look up best practice for storing refresh tokens in a SPA", "label": "research"}
+{"prompt": "think of a fresh approach to dedupe near-identical images without embeddings", "label": "creative"}
+{"prompt": "imagine a claude code statusline that is a tiny pet. what would it do?", "label": "creative"}
+{"prompt": "got it", "label": "none"}
+{"prompt": "remove dead code in src/legacy, nothing calls it afaik, check first", "label": "refactor"}
+{"prompt": "install godot export templates and set the android sdk path", "label": "setup"}
+{"prompt": "make the api client typed, replace the any's with real types", "label": "refactor"}
+{"prompt": "which endpoints are slowest in the benchmark output? sort by p95", "label": "data"}
+{"prompt": "lets figure out how to test the bootloader without hardware. options and a recommendation", "label": "plan"}
+{"prompt": "implement a ring buffer for the sensor samples, fixed size 256, interrupt safe", "label": "build"}
+{"prompt": "create a status bar line for claude code showing branch and context percent", "label": "build"}
+{"prompt": "k", "label": "none"}
+{"prompt": "what percent of players quit before level 3, from events.json", "label": "data"}
+{"prompt": "/docs describe the mcp tools we expose and their params", "label": "docs"}
+{"prompt": "what if the error page was a tiny text adventure? sketch the idea", "label": "creative"}
+{"prompt": "get rid of the unused imports and the commented out blocks across the repo", "label": "refactor"}
+{"prompt": "give me some wild ideas for what an esp32 and a cheap mic could do on a farm", "label": "creative"}
+{"prompt": "help me decide: monorepo or keep the 4 repos", "label": "plan"}
+{"prompt": "rename the project, current name 'thingdoer' is awful. 15 options", "label": "creative"}
+{"prompt": "can you tell me what git rebase --onto does in plain words", "label": "question"}
+{"prompt": "eyeball the spreadsheet formulas in the Budget tab for circular or hardcoded stuff", "label": "review"}
+{"prompt": "add a drag and drop reorder to the kanban columns", "label": "build"}
+{"prompt": "never mind, i figured it out", "label": "none"}
+{"prompt": "how does the retry decorator in utils/net.py decide when to stop?", "label": "question"}
+{"prompt": "add dependabot config for npm and docker weekly", "label": "setup"}
+{"prompt": "perfect, appreciate it", "label": "none"}
+{"prompt": "hmm ok", "label": "none"}
+{"prompt": "make up a fictional programming language feature that would make my life easier", "label": "creative"}
+{"prompt": "brainstorm 10 mechanics for a puzzle game where gravity is a resource", "label": "creative"}
+{"prompt": "need to set OPENAI_API_KEY for the tests but not commit it, how do i wire that up", "label": "setup"}
+{"prompt": "the comments in the pid loop are outdated, rewrite them to match the code", "label": "docs"}
+{"prompt": "what is this repo even for? just got added to it", "label": "question"}
+{"prompt": "delete all local branches that are already merged", "label": "gitops"}
+{"prompt": "put together a tiny tilemap editor, just paint and export json", "label": "build"}
+{"prompt": "i need a step by step for upgrading react 17 to 19 in this repo, risks included", "label": "plan"}
+{"prompt": "open a draft pr titled 'WIP: tilemap layers' with a short description from the diff", "label": "gitops"}
+{"prompt": "what's the lifetime of the jwt, where is it set", "label": "question"}
+{"prompt": "need a pause menu for the game with resume, options and quit buttons", "label": "build"}
+{"prompt": "is the mcp spec's streamable http transport stable yet? look at the latest spec", "label": "research"}
+{"prompt": "alternative metaphors for explaining a message queue to kids, weird ones welcome", "label": "creative"}
+{"prompt": "vlookup in Summary!C2 returns #N/A even though the key is clearly in the sheet, trailing space maybe?", "label": "debug"}
+{"prompt": "vercel vs fly vs render for a small django app, pricing and cold starts", "label": "research"}
+{"prompt": "how are people doing eval for rag systems these days, tools and papers", "label": "research"}
+{"prompt": "my teammate's PR touches the cache layer. what would you push back on?", "label": "review"}
+{"prompt": "force push is rejected, help me get my branch up to date without losing work", "label": "gitops"}
+{"prompt": "rate the test coverage quality of tests/api, not the percent, the actual quality", "label": "review"}
+{"prompt": "tidy my CLAUDE.md, group the rules by topic and cut duplicates", "label": "docs"}
+{"prompt": "put a header comment on every file saying what it's for", "label": "docs"}
+{"prompt": "split utils.py into modules by topic, nothing should change behavior", "label": "refactor"}
+{"prompt": "sanity check my loss function implementation against the paper's equations", "label": "review"}
+{"prompt": "configure the google sheets api credentials for the script", "label": "setup"}
+{"prompt": "cool, that worked", "label": "none"}
+{"prompt": "write a CONTRIBUTING.md, keep it short", "label": "docs"}
+{"prompt": "analyze the sensor readings, are there outliers or drift over the 3 days?", "label": "data"}
+{"prompt": "write an architecture overview page, boxes and arrows in mermaid", "label": "docs"}
+{"prompt": "draft the approach for making the spreadsheet import idempotent. no code yet", "label": "plan"}
+{"prompt": "what are the current recommended settings for lora finetuning on a 24gb gpu?", "label": "research"}
+{"prompt": "all good here", "label": "none"}
+{"prompt": "jot down in NOTES.md the decisions we made today about the schema", "label": "docs"}
+{"prompt": "compute the median session length per level from telemetry.parquet", "label": "data"}
+{"prompt": "add a pre-commit hook that runs ruff and blocks on failure", "label": "setup"}
+{"prompt": "tests that mention 'refactor' in the name are all red after I merged, help me find the actual breakage", "label": "debug"}
+{"prompt": "segfault in the audio mixer when two sounds end on the same frame", "label": "debug"}
+{"prompt": "deploy to staging", "label": "gitops"}
+{"prompt": "move all the sql strings out of the views into a repository layer", "label": "refactor"}
+{"prompt": "which of these functions are called from the frontend? i only want a list, dont touch anything", "label": "question"}
+{"prompt": "add inline comments to the shader explaining the math", "label": "docs"}
+{"prompt": "/build a POST /api/invites endpoint that emails a signed link, expires in 48h", "label": "build"}
+{"prompt": "which hyperparams mattered most across the 40 sweeps in wandb_export.csv", "label": "data"}
+{"prompt": "reorganize the training script: separate data, model, loop into files", "label": "refactor"}
+{"prompt": "correlate battery voltage with the reboot events in the device log", "label": "data"}
+{"prompt": "timer in my game runs faster on the 144hz monitor. frame dependent probably", "label": "debug"}
+{"prompt": "trade-offs of server-side rendering vs static export for our marketing site", "label": "plan"}
+{"prompt": "give me a code review of the last 3 commits", "label": "review"}
+{"prompt": "how might we turn build failures into something fun for the team", "label": "creative"}
+{"prompt": "check the stripe docs: do they retry webhooks and for how long", "label": "research"}
+{"prompt": "clean up this 400 line function in main.c, break it into pieces", "label": "refactor"}
+{"prompt": "pull the pin definitions into one board.h instead of scattered defines", "label": "refactor"}
+{"prompt": "document the env vars the app reads, in a table", "label": "docs"}
+{"prompt": "/setup add the eslint plugin and the prettier config", "label": "setup"}
+{"prompt": "what does the `??=` operator do in this file on line 57", "label": "question"}
+{"prompt": "audit the auth middleware for holes, especially token refresh", "label": "review"}
+{"prompt": "merge PR #88 once checks pass and delete the branch", "label": "gitops"}
+{"prompt": "fine by me", "label": "none"}
+{"prompt": "/review PR 214, focus on concurrency", "label": "review"}
+{"prompt": "look at this terraform plan output and tell me if anything scary is being destroyed", "label": "review"}
+{"prompt": "does google sheets have any official api rate limit i should know about", "label": "research"}
+{"prompt": "novel ideas for caching that dont use ttl", "label": "creative"}
+{"prompt": "get platformio working for the esp32 board, it can't find the toolchain", "label": "setup"}
+{"prompt": "ideas for a game jam entry with the theme 'low battery'", "label": "creative"}
+{"prompt": "compare sqlite vs duckdb vs postgres for a local analytics tool, what do people actually use", "label": "research"}
+{"prompt": "pitch me 5 side project ideas mixing rust and music", "label": "creative"}
+{"prompt": "merge the duplicated helper functions in the two sheet scripts", "label": "refactor"}
+{"prompt": "make a chart of daily active users from the sqlite db", "label": "data"}
+{"prompt": "/refactor turn the class components in /components into hooks", "label": "refactor"}
+{"prompt": "scaffold a terraform module for an s3 bucket with versioning and a lifecycle rule", "label": "build"}
+{"prompt": "approach for adding offline mode to the app?", "label": "plan"}
+{"prompt": "set up a python venv with the pinned requirements and cuda torch", "label": "setup"}
+{"prompt": "enable the lsp plugin in claude code for typescript", "label": "setup"}
+{"prompt": "git bisect says the bad commit is the lockfile bump, can you figure out what in it broke the build", "label": "debug"}
+{"prompt": "update the changelog with what went in since 1.4", "label": "docs"}
+{"prompt": "how should we migrate from REST to graphql without breaking the mobile app? just a plan", "label": "plan"}
+{"prompt": "ah i see", "label": "none"}
+{"prompt": "read up on how FreeRTOS tickless idle compares to deep sleep on stm32", "label": "research"}
+{"prompt": "add rate limiting to the login route", "label": "build"}
+{"prompt": "rebase feat/inventory onto main and resolve conflicts", "label": "gitops"}
+{"prompt": "grep the nginx access log for the top 20 ips by request count", "label": "data"}
+{"prompt": "think through how to roll out the new pricing with feature flags, phases and rollback", "label": "plan"}
+{"prompt": "whats the difference between the two reducers in store/", "label": "question"}
+{"prompt": "create a google sheets script that colors overdue rows red", "label": "build"}
+{"prompt": "stage only the changes in src/audio, commit them as 'tune reverb'", "label": "gitops"}
+{"prompt": "compare the two benchmark runs and tell me if the speedup is real or noise", "label": "data"}
+{"prompt": "should we go with redis or postgres for the job queue? weigh it for me", "label": "plan"}
+{"prompt": "audit our dependencies list for stuff that looks abandoned or risky", "label": "review"}
+{"prompt": "design the architecture for a real-time dashboard fed by 50 sensors", "label": "plan"}
+{"prompt": "does the ISR on pin 2 block the main loop while it runs?", "label": "question"}
+{"prompt": "rewrite this nested ternary mess so a human can read it, same output", "label": "refactor"}
+{"prompt": "is the pivot table in Sheet2 reading from the raw tab or the cleaned one", "label": "question"}
+{"prompt": "nice one", "label": "none"}
+{"prompt": "are there race conditions in this worker pool? just report, dont patch", "label": "review"}
+{"prompt": "where does the score get saved when the player quits", "label": "question"}
+{"prompt": "pivot sales.xlsx by region and month and show the trend", "label": "data"}
+{"prompt": "/plan moving our cron jobs to a proper queue", "label": "plan"}
+{"prompt": "the deploy script says success but the site is still serving old css. cache or script bug?", "label": "debug"}
+{"prompt": "add i18n support, english and german to start", "label": "build"}
+{"prompt": "CORS error on POST /api/upload from localhost:5173, GET works fine", "label": "debug"}
+{"prompt": "name for my cli that cleans up docker junk. something funny, not 'dockclean'", "label": "creative"}
+{"prompt": "configure claude code permissions so it can run pytest and git status without asking", "label": "setup"}
+{"prompt": "what order should i do these 6 tickets in? dependencies are fuzzy", "label": "plan"}
+{"prompt": "set up husky and commitlint", "label": "setup"}
+{"prompt": "yep that's what i expected", "label": "none"}
+{"prompt": "commit this with a good message", "label": "gitops"}
+{"prompt": "push the branch and open a PR against main", "label": "gitops"}
+{"prompt": "build a /healthz endpoint", "label": "build"}
+{"prompt": "how do the hooks in .claude/settings.json get merged with the user-level ones", "label": "question"}
+{"prompt": "outline an approach for splitting the firmware into bootloader and app", "label": "plan"}
+{"prompt": "look at the token usage logs and tell me which sessions burned the most", "label": "data"}
+{"prompt": "Traceback (most recent call last): File \"etl.py\", line 88, in load\n KeyError: 'order_date'\nit worked yesterday", "label": "debug"}
+{"prompt": "/brainstorm things a spreadsheet could do that nobody thinks of", "label": "creative"}
+{"prompt": "before touching code, lay out the steps to add multiplayer to this game", "label": "plan"}
+{"prompt": "why is there a second copy of the config loader in legacy/?", "label": "question"}
+{"prompt": "review this sql migration before I run it on prod", "label": "review"}
+{"prompt": "the mcp server connects then drops after ~30s with EPIPE, logs in ~/.cache/mcp.log", "label": "debug"}
+{"prompt": "come up with an unusual loss function idea for class imbalance", "label": "creative"}
+{"prompt": "design a boss fight where the arena itself is the enemy, give me concepts only", "label": "creative"}
+{"prompt": "explain what happens to a request between nginx and the gunicorn worker in this setup, no changes", "label": "question"}
+{"prompt": "button click handler runs twice. its the stupid useEffect again isnt it", "label": "debug"}
+{"prompt": "a webhook receiver for stripe that verifies the signature and stores events", "label": "build"}
+{"prompt": "extract constants for all the magic numbers in the physics code", "label": "refactor"}
+{"prompt": "set up a local postgres and seed it with the fixtures", "label": "setup"}
+{"prompt": "the model's eval accuracy is 99.9% which is obviously wrong, something leaks. track it down", "label": "debug"}
+{"prompt": "plan the data pipeline for retraining the model weekly", "label": "plan"}
+{"prompt": "is numpy 2.x compatible with the opencv wheel i'm pinning", "label": "research"}
+{"prompt": "that makes sense now", "label": "none"}
+{"prompt": "move tests next to the code they test, update the paths in the config", "label": "refactor"}
+{"prompt": "dedupe-check: how many duplicate emails are in contacts.xlsx", "label": "data"}
+{"prompt": "what does exit code 137 mean for our worker container", "label": "question"}
+{"prompt": "is `shared_ptr` here overkill or does the ownership really cross threads", "label": "question"}
+{"prompt": "plot training loss vs val loss from runs/exp7/metrics.json", "label": "data"}
+{"prompt": "i wrote a regex for emails, poke holes in it: ^[\\w.]+@[\\w.]+$", "label": "review"}
+{"prompt": "tag v2.3.0 and draft the github release", "label": "gitops"}
