@@ -7,10 +7,12 @@ needs, to a file, while reading its own conversation is still cheap.
     python idle_handoff.py start <transcript.jsonl> [repo]                  start a note by hand from any transcript
     python idle_handoff.py --selftest
 
-Idle: a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
+Idle (only with GHM_HANDOFF_WAKE=1 since 2026-12-19; off, the timer exits at once): a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
 message has arrived by then and the conversation is FLOOR tokens or more, it wakes the session with one instruction:
 finish the handoff. That leaves ten minutes of cheap reads to write it in. A timer whose session moved on ends in
-silence, so only the last stop's timer can speak. Measured on Max's transcripts 2026-11-23: 294 returns after an hour
+silence, so only the last stop's timer can speak. A session that already has a note is not woken again while Max
+has typed nothing since and the work outside the handoff folder has not moved (four notes in twelve hours were seen
+from a session that only waited). Measured on Max's transcripts 2026-11-23: 294 returns after an hour
 or more wrote 91,760,705 tokens again; a handoff at that point with a fresh session after it prices at 25.0% of all
 cost saved, idle compaction at 23.1% (simulated).
 Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 window was seen to compact at
@@ -224,8 +226,37 @@ def start(told: dict, why: str) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     path.write_text(text, encoding="utf-8")
-    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False)
+    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False,
+         typed=len(typed), work=work_state(repo, path.parent))
     return path
+
+
+def work_state(repo: Path, notes: Path) -> str:
+    """The state of the work, leaving out the handoff folder: HEAD's tree outside it, and what is uncommitted outside it.
+    A commit that only adds a note does not change it; a code commit or an edit does."""
+    try:
+        rel = notes.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        rel = ""
+    spec = ["--", ".", f":(exclude){rel}"] if rel else []
+    out = []
+    for args in (["ls-tree", "-r", "HEAD", *spec], ["status", "--short", "--untracked-files=all", *spec]):
+        try:
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+            out.append(done.stdout if done.returncode == 0 else "?")
+        except (OSError, subprocess.TimeoutExpired):
+            out.append("?")
+    return hashlib.sha256("\0".join(out).encode()).hexdigest()
+
+
+def nothing_new(told: dict, have: dict) -> bool:
+    """True when a note was already started this session and since then Max typed nothing and the work did not move:
+    a second note would repeat the first (seen live: four notes in twelve hours while a session only waited)."""
+    if not have.get("file") or "typed" not in have:
+        return False
+    if len(session_facts(told.get("transcript_path"))[0]) != have["typed"]:
+        return False
+    return work_state(Path(told.get("cwd") or "."), Path(have["file"]).parent) == have.get("work")
 
 
 def by_code(text: str) -> str:
@@ -315,6 +346,8 @@ def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
         waited += STEP
         if newest(told.get("transcript_path"))[0] != first:
             return None
+    if nothing_new(told, note(session)):
+        return None
     note(session, spoke=time.time())
     return ask(told, f"nothing has been said for {wait // 60} minutes and the prompt cache is lost at 60.")
 
@@ -393,6 +426,20 @@ def selftest() -> int:
     bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
     os.environ.pop("GHM_HANDOFF_DIR")
     said(told["session_id"]).unlink(missing_ok=True)
+    subprocess.run(["git", "init", "-q", str(tmp)], capture_output=True)      # the repeat check: a note, then idle again
+    log.write_text(asked + row("a", 300000), encoding="utf-8")
+    quiet = lambda: note(told["session_id"], spoke=0)  # noqa: E731     the earlier note's turn is long over
+    bad += ["the first idle spell wrote no note"] * (when_idle(told, 60, lambda s: None) is None)
+    quiet()
+    bad += ["a second note was started with nothing new"] * (when_idle(told, 60, lambda s: None) is not None)
+    (Path(note(told["session_id"])["file"]).parent / "extra.md").write_text("another note", encoding="utf-8")
+    bad += ["a new note in the handoff folder counted as work"] * (when_idle(told, 60, lambda s: None) is not None)
+    (tmp / "code.py").write_text("x = 1", encoding="utf-8")
+    bad += ["an idle session whose work moved was not woken"] * (when_idle(told, 60, lambda s: None) is None)
+    quiet()
+    log.write_text(asked + row("a", 300000) + json.dumps({"type": "user", "uuid": "v", "message": {"content": "now the blue one"}}) + "\n" + row("d", 300000), encoding="utf-8")
+    bad += ["an idle session where Max spoke again was not woken"] * (when_idle(told, 60, lambda s: None) is None)
+    said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
         print("  " + item)
     print("CACHE HANDOFF FAILED" if bad else f"CACHE HANDOFF OK (idle after {WAIT} s over {FLOOR:,} tokens; held at {SIZE:,}; {len(SECTIONS)} sections)")
@@ -413,6 +460,10 @@ if __name__ == "__main__":
     if not isinstance(told, dict):
         sys.exit(0)
     if sys.argv[1:2] == ["--wait"]:
+        # Off unless asked: a wake is a model turn nobody typed (Max, 2026-12-19: "cut down on what claude can use
+        # automatically with no user command"). GHM_HANDOFF_WAKE=1 brings the idle timer back.
+        if os.environ.get("GHM_HANDOFF_WAKE") != "1":
+            sys.exit(0)
         text = when_idle(told)
         if text:
             sys.stderr.write(text)
