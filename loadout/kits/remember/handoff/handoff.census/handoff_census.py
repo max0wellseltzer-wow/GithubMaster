@@ -33,12 +33,14 @@ FRESH = 15 * 60
 KINDS = r"\.(?:py|md|json|jsonl|txt|toml|yml|yaml|sh|js|ts|fzm|cfg|ini))(?![\w/-])"
 PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+" + KINDS)
 FULL = re.compile(r"(?<![\w/\\.:~$>}*-])((?:[A-Za-z]:[\\/]|/)(?:[\w.@+-]+[\\/])*[\w.@+-]+" + KINDS)       # never part of a web address
+QUOTED = re.compile(r"([`\"])((?:[A-Za-z]:[\\/]|/)[^`\"\n]*?" + KINDS + r"\1")       # `/home/a b/x.md`: spaces and all
 TEMP = re.compile(r"^(?:/private)?/(?:tmp|var/tmp|var/folders)/|[\\/]AppData[\\/]Local[\\/]Temp[\\/]|[\\/]scratchpad[\\/]", re.I)
 SHA = re.compile(r"\bsha:([0-9a-f]{7,40})\b")
 
 
 def named_in(text: str) -> tuple[set[str], set[str], set[str]]:
-    return set(PATH.findall(FULL.sub(" ", text))), set(FULL.findall(text)), set(SHA.findall(text))
+    full, rest = {path for _, path in QUOTED.findall(text)}, QUOTED.sub(" ", text)
+    return set(PATH.findall(FULL.sub(" ", rest))), full | set(FULL.findall(rest)), set(SHA.findall(text))
 
 
 def in_temp(top: Path, path: str) -> bool:
@@ -107,13 +109,14 @@ def selftest() -> int:
     (top / FILE).write_text("Read gone/missing.md.\n", encoding="utf-8")
     spoke = reply({"hook_event_name": "Stop", "cwd": str(top)}) or {}
     bad += ["the Stop hook did not name the missing path"] * ("gone/missing.md" not in spoke.get("systemMessage", ""))
-    other = kit.sandbox()                                 # a folder beside the checkout, in the machine's temp folder
+    other = kit.sandbox() / "a plan"                      # a folder beside the checkout, in the machine's temp folder
+    other.mkdir()
     (other / "plan.md").write_text("the plan\n", encoding="utf-8")
     plan = (other / "plan.md").as_posix()
-    live = f"See /present.py, {(top / 'present.py').as_posix()}, https://x.test/a/b.md and ~/c.md.\n"
+    live = f"See /present.py, `{(top / 'present.py').as_posix()}`, https://x.test/a/b.md and ~/c.md.\n"
     (top / FILE).write_text(live, encoding="utf-8")
     bad += ["a web address or a live full path was called missing"] * (reply({"hook_event_name": "Stop", "cwd": str(top)}) is not None)
-    (top / FILE).write_text(f"The plan is in {plan}; the rest in /no/such/x.md and Q:/x/y.md and Q:\\x\\z.md.\n", encoding="utf-8")
+    (top / FILE).write_text(f"The plan is in `{plan}`; the rest in /no/such/x.md and Q:/x/y.md and Q:\\x\\z.md.\n", encoding="utf-8")
     line = (reply({"hook_event_name": "Stop", "cwd": str(top)}) or {}).get("systemMessage", "")
     bad += [f"full paths were not looked up: {line!r}"] * (
         f"named 4, reachable 1 missing: /no/such/x.md, Q:/x/y.md, Q:\\x\\z.md in a temp folder, gone at the next restart: {plan}" not in line)
