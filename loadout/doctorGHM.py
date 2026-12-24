@@ -146,7 +146,7 @@ def remedy(fault: str, repo: Path | None = None) -> tuple[bool, str]:
     kind = next((kind for kind in MEND if fault.startswith(kind)), "")
     if repo and MEND.get(kind) == (True, "ghm apply {ws}") and not (
             (Path(repo) / "config" / "stack.txt").is_file() or (Path(repo) / ".claude" / "preset.txt").is_file()):
-        return False, 'add "timeout": 60 to that hook in .claude/settings.json' if kind == "no limit" else "ghm fit {ws}, then ghm apply {ws} <stack>"
+        return False, 'add "timeout": 1800 to that hook in .claude/settings.json' if kind == "no limit" else "ghm fit {ws}, then ghm apply {ws} <stack>"
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
     if kind == "tool" and "code graph is missing" in fault:
