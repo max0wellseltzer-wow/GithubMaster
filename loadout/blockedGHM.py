@@ -159,7 +159,7 @@ def refusals_in(source: str) -> list[tuple[int, list[str]]]:
     return said
 
 
-def piece_name(path: Path) -> str:
+def piece_label(path: Path) -> str:
     """layout/guard.py is `layout`, dupes.graph/dupes_guard.py is `dupes.graph`, a file of loadout/ is its own name."""
     folder = path.parent.name
     return folder if "." in folder[1:] or folder == "layout" else path.stem
@@ -201,7 +201,7 @@ def place(parts: list[str], text: str) -> int:
 def owner_of(path: Path) -> str:
     if not path.is_relative_to(HERE):
         return f"This workspace's own hook {path.name}"
-    return f"GithubMaster's {'guard' if 'guards' in path.parts else 'piece'} {piece_name(path)}"
+    return f"GithubMaster's {'guard' if 'guards' in path.parts else 'piece'} {piece_label(path)}"
 
 
 def shown(path: Path, repo: Path) -> str:
@@ -340,7 +340,7 @@ def explain(raw: str, repo: Path) -> list[dict]:
 
     for _, path, line, _ in top:
         guess(path, "Several pieces say these same words.", f"the same words at {shown(path, repo)}:{line}")
-    named = {piece_name(p): p for p in folder.values() if any(d in p.parts for d in ("guards", "checks", "kits", "hooks"))}
+    named = {piece_label(p): p for p in folder.values() if any(d in p.parts for d in ("guards", "checks", "kits", "hooks"))}
     for hit in TAG.finditer(text):
         path = named.get(next(g for g in hit.groups() if g))
         if path:

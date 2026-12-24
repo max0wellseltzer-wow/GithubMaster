@@ -30,6 +30,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "subagent_start.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "subagent_start.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # the hook asks it which start hooks are in force
     settings_merge.merge(repo, {"SubagentStart": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 
 
@@ -45,6 +46,7 @@ def selftest() -> int:
     bad += [f"SubagentStart holds {starts} after two installs, not the hook once"] * (starts != [HOOK])
     bad += ["the repo's own SessionStart hook was lost"] * (len(hooks.get("SessionStart", [])) != 1)
     bad += ["subagent_start.py was not copied"] * (not (repo / ".claude" / "hooks" / "subagent_start.py").is_file())
+    bad += ["hookkit.py, which the hook reads the wiring with, was not put beside it"] * (not (repo / ".claude" / "hooks" / "hookkit.py").is_file())
     bad += settings_merge.unmade_repo(Path(__file__))    # `install.py --help` once made ./--help/.claude/hooks/
     for item in bad:
         print("  " + item)

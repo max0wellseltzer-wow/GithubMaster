@@ -1,0 +1,6 @@
+Bet, written 2026-12-19 before law.py's first run:
+- Article 11 (tokens are rent) will be the most over-policed: most kits are about saving context. Article 1 (claims) next.
+- Articles 4, 6, 7, 9 (bench economics) will sit only in the offline column: no hook holds them in a live session.
+- Article 16 (Max's words win) and 17 (judged from outside) will have almost no pieces.
+- About a third of kits will be lawless (tools with no law behind them: find/, watch/).
+- Explicit "Article N" citations will be rare (a quick grep before the run saw about 10 across loadout and bench).
