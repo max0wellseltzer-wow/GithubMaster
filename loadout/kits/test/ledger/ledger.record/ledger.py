@@ -82,8 +82,10 @@ def render(rows: list[list[str]]) -> str:
             + "\n".join(lines) + f"\n\n{L2}\n" + "\n".join("|".join(row) for row in rows) + "\n")
 
 
-def write(path: Path, new: list[list[str]]) -> int:
-    """Append rows under a lock; a row already in the log (same date, kind, task, model, arm, value) is not added twice."""
+def write(path: Path, new: list[list[str]], stamped: bool = False) -> int:
+    """Append rows under a lock; a row already in the log (same date, kind, task, model, arm, value) is not added twice.
+    `stamped`: the date is this program's own clock, so an equal row is another run (Windows' clock stands still for up
+    to 16 ms: 7 of 9 runs kept, CI 2026-12-24), and the new one is dated a microsecond later."""
     lock = path.with_suffix(".lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     for _ in range(600):
@@ -104,6 +106,8 @@ def write(path: Path, new: list[list[str]]) -> int:
         have = {tuple(row[:6]) for row in rows}
         fresh = []
         for row in new:                                   # a row given twice in one batch is kept once too
+            while stamped and tuple(row[:6]) in have:
+                row = [(datetime.datetime.fromisoformat(row[0]) + datetime.timedelta(microseconds=1)).isoformat(timespec="microseconds"), *row[1:]]
             if tuple(row[:6]) not in have:
                 have.add(tuple(row[:6]))
                 fresh.append(row)
@@ -226,7 +230,7 @@ def main(argv: list[str]) -> int:
         if last and last[-1][5] != clean(a.decided) and not a.because:
             raise SystemExit(f"REFUSED: this arm was decided '{last[-1][5]}'. A changed decision needs --because.")
         row = [now, "decided", *key, clean(a.decided), "", "", clean(a.because) or "first decision"]
-    print(f"ledger: {write(a.file, [row])} row added")
+    print(f"ledger: {write(a.file, [row], stamped=a.verb == "add" and not a.date)} row added")
     return 0
 
 
@@ -314,6 +318,9 @@ def selftest() -> int:
     told = [p.communicate(timeout=60)[0].decode() for p in nine]
     kept = len(log_rows(work / "loop.md"))
     bad += [f"9 equal runs added in the same second: {kept} kept, {sum('1 row' in t for t in told)} said to be"] * (kept != 9 or any("1 row" not in t for t in told))
+    still = [["2026-01-01T00:00:00.999999", "run", "t", "m", "a", "RIGHT", "", "", ""]]
+    bad += ["two runs in one tick of the clock were one"] * (sum(write(work / "tick.md", still, stamped=True) for _ in range(3)) != 3
+                                                             or len(log_rows(work / "tick.md")) != 3)
     calls = [{"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "Bash"},
                                                           {"type": "tool_use", "id": "b", "name": "Edit"}, {"type": "tool_use", "id": "c", "name": "Bash"}]}},
              {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "is_error": True},
