@@ -177,8 +177,8 @@ def seconds_of(root: Path, name: str) -> float:
 
 def before(names: list, root: Path = ROOT, base: str = "origin/master") -> dict:
     """{name: seconds} for the same selftests as the branch point with master has them, on this machine, now. The factor
-    knows how fast this machine runs Python, not how fast it starts git: in one cloud session git went through a guard, 31
-    selftests nobody had touched were two to thirty times over, and every branch failed there (2026-12-24). Nothing to
+    knows how fast this machine runs Python, not how fast it starts git: in one cloud session git went through a guard,
+    selftests nobody had touched were far over their budget, and the branch failed for them (2026-12-24). Nothing to
     compare when the tree is master's own: {}."""
     git = lambda *words: subprocess.run(["git", "-C", str(root), *words], capture_output=True, text=True, encoding="utf-8")
     there = git("merge-base", base, "HEAD").stdout.strip()

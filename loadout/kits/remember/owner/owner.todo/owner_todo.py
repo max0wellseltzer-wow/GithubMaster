@@ -52,7 +52,7 @@ def last_reply(ev: dict) -> str:
             continue
         msg = (entry.get("message") or {}) if isinstance(entry, dict) else {}
         content = msg.get("content")
-        if msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta"):
+        if msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta") and not entry.get("isCompactSummary"):
             break
         if msg.get("role") == "assistant" and isinstance(content, list):
             texts += [str(p.get("text") or "") for p in reversed(content) if isinstance(p, dict) and p.get("type") == "text"]
@@ -138,6 +138,9 @@ def selftest() -> int:
     items = kit.load(top, STATE).get("items", [])
     bad += [f"items not kept as said: {items}"] * ([i["text"] for i in items] !=
                                                     ["👉 **YOU:** merge #109 1. Open the PR 2. Click Merge", "👉 YOU: make 4 repos"])
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(lines[:4] + [json.dumps({"isCompactSummary": True, "message": {"role": "user", "content": "Summary"}})] + lines[4:]), encoding="utf-8")
+    bad += ["a compaction summary was taken for the owner's next prompt: what was said before it is lost"] * ("make 4 repos" not in last_reply(ev))
     stop()
     bad += ["an item kept twice"] * (len(kit.load(top, STATE)["items"]) != 2)
     stop(last_assistant_message="done.\n👉 YOU: " + "x" * 500)

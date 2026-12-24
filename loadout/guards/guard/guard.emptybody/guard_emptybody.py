@@ -7,7 +7,8 @@ Why: 2026-12-18, a session's script failed and left its body file empty; the nex
 `gh api -X PATCH ... -F body=@file` and wiped a pull request's text. Refused: in a gh or curl command, a body or input
 file (`-F body=@F`, `--field body=@F`, `--body-file F`, `--input F`, `-d @F`, `--data @F`) that is missing or holds
 only spaces, and an empty `--body ""` or `-f body=`. A file the same command writes first is missing when this runs:
-write the file in one call, send it in the next. Stdin (`-`) is let through.
+write the file in one call, send it in the next. Stdin (`-`) is let through. The line is read with kit.commands, as
+guard.forcepush reads it.
 Cost every session: 0 at start; one parse per shell command that holds gh or curl.
 Measured: not measured.
 """
@@ -24,7 +25,6 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-SPLIT = re.compile(r"\|\||&&|[;|\n]")
 FILE_FLAGS = ("--body-file", "--input", "-d", "--data", "--data-binary", "--data-raw")
 FIELD_FLAGS = ("-F", "--field", "-f", "--raw-field")
 BODY_KEYS = ("body", "description")
@@ -56,15 +56,14 @@ def body_files(words: list[str]) -> list[str]:
 
 def empty_body(command: str, cwd: Path) -> str:
     """Why a gh or curl call in the command would send an empty body, or "" when none would."""
-    for part in SPLIT.split(command):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            continue
+    for words in kit.commands(command, slashes=os.name == "nt"):
+        while words[:1] == ["rtk"]:
+            words = words[2:] if words[1:2] == ["proxy"] else words[1:]
         if words[:1] == ["cd"] and len(words) > 1:
             cwd = (cwd / os.path.expanduser(words[1])).resolve()
             continue
-        if not words or Path(words[0]).name not in ("gh", "curl"):
+        words = [re.sub(r"\.exe$", "", words[0].lower()), *words[1:]] if words else words
+        if words[:1] not in (["gh"], ["curl"]):
             continue
         for item in body_files(words):
             if ": " in item:
@@ -107,6 +106,9 @@ def selftest() -> int:
                    "gh api repos/o/r/pulls/1 -f body='real text'", "gh api repos/o/r/pulls -F draft=true",
                    "gh api repos/o/r/pulls/1 --input -", "gh pr create --body-file full.md", "git status",
                    "curl -s https://example.com -d @full.md", "gh api repos/o/r/pulls/1 -F title=@gone.md"]
+        refused += kit.disguised("gh pr edit 1 --body-file gone.md") + kit.disguised("curl -X PATCH https://api.github.com/x -d @blank.md")
+        allowed += ["gh pr edit 1 --body \"$(cat full.md)\"", "gh pr edit 1 --body \"$TEXT\"", "echo gh pr edit 1 --body-file gone.md",
+                    "gh pr edit 1 --body \"$(cat <<'EOF'\nreal text\nEOF\n)\"", "gh api x --input - <<'E'\n{}\nE", *kit.disguised("gh pr edit 1 --body-file full.md")]
         bad += [f"not refused: {line}" for line in refused if not empty_body(line, top)]
         bad += [f"refused: {line} ({empty_body(line, top)})" for line in allowed if empty_body(line, top)]
     return kit.report("guard.emptybody", bad)

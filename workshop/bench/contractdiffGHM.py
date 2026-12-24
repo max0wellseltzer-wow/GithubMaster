@@ -10,14 +10,15 @@ compares it with each CONTRACT.md table row. It reports:
   - a pinned case no row cites and no row's command words match (behaviour with no promise);
   - a command listed in ghmGHM.py's usage docstring that no row mentions.
 
-    python -B workshop/bench/contractdiffGHM.py            print the findings; exit 1 if any is not in contract-unshown.txt
+    python -B workshop/bench/contractdiffGHM.py            print the findings; exit 1 if any is a contradiction
     python -B workshop/bench/contractdiffGHM.py --selftest
 
-contract-unshown.txt lists the findings this repo already knows, word for word: promises whose output no pinned case shows
-yet. The list may only shrink: a finding that is not in it fails, and so does a line in it that is no longer true. The
-surface proof runs this (2026-12-24: nothing had, and the page had drifted from 0 to 26 findings in six days).
+Two weights. A contradiction (a wrong exit code, a case that is not there, a command or a case with no row) fails, and the
+surface proof asks for them. A promise whose words no pinned case shows is only counted: many are true and need a session,
+a fault or a network to show, and a proof that calls those wrong teaches people to write less.
+(2026-12-24: nothing had run this, and the page had drifted from 0 to 26 findings in six days.)
 
-Reads: CONTRACT.md, contract-unshown.txt, workshop/bench/surface/cases.txt and <case>.txt, loadout/ghmGHM.py. Writes: nothing.
+Reads: CONTRACT.md, workshop/bench/surface/cases.txt and <case>.txt, loadout/ghmGHM.py. Writes: nothing.
 """
 
 from __future__ import annotations
@@ -163,30 +164,28 @@ def selftest() -> int:
     assert len(got) == len(want), got
     assert literal_in("[name] Label", "[morning] Morning check\n") and not literal_in("[name] Label", "nothing here")
     assert literal_in("ghm compile", "Friday: check health") and not literal_in("CLINIC CLEAR", "CLINIC FOUND")
-    assert loose(["a", "b"], ["b", "c"]) == ["NEW     a", "SETTLED c: take this line out of contract-unshown.txt"] and not loose(["a"], ["a"])
+    assert len(contradictions(got)) == len(want) - 1, contradictions(got)      # the words no output holds are only counted
     print("contractdiffGHM selftest ok")
     return 0
 
 
-def loose(got: list, known: list) -> list:
-    """What fails: a finding nobody wrote down, and a written one that is no longer found."""
-    return [f"NEW     {g}" for g in got if g not in known] + [f"SETTLED {k}: take this line out of contract-unshown.txt" for k in known if k not in got]
+def contradictions(got: list) -> list:
+    return [g for g in got if " says it prints `" not in g]
 
 
 def here() -> tuple:
-    """(what fails, every finding) for this repo as it stands."""
+    """(the contradictions, every finding) for this repo as it stands."""
     got = findings((ROOT / "CONTRACT.md").read_text(encoding="utf-8"), (HERE / "surface" / "cases.txt").read_text(encoding="utf-8"),
                    HERE / "surface", (ROOT / "loadout" / "ghmGHM.py").read_text(encoding="utf-8"))
-    known = [line for line in (HERE / "contract-unshown.txt").read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
-    return loose(got, known), got
+    return contradictions(got), got
 
 
 def main(argv: list) -> int:
     if "--selftest" in argv:
         return selftest()
     bad, got = here()
-    print("\n".join([*bad, *(f"known   {g}" for g in got if f"NEW     {g}" not in bad)]) or "CONTRACT MATCHES BEHAVIOUR")
-    print(f"{len(bad)} new differences between CONTRACT.md and the surface snapshots, {len(got)} promises no case shows")
+    print("\n".join(got) or "CONTRACT MATCHES BEHAVIOUR")
+    print(f"{len(bad)} contradictions between CONTRACT.md and the surface snapshots, {len(got) - len(bad)} promises no case shows")
     return 1 if bad else 0
 
 

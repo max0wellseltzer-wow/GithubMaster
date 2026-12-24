@@ -51,7 +51,7 @@ surface: bench surfaceGHM.py
 contract: bench contractdiffGHM.py
   exit 1 found
   found /[1-9]\d* promises no case shows/
-  say /differences between/
+  say /contradictions between/
   count /(\d+) promises no case shows/
 
 drift: ghm fleet drift {*}

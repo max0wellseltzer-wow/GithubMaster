@@ -195,7 +195,7 @@ loadout/kits/test/receipts/receipts.pair -> (deleted)
 loadout/kits/test/lab/lab.glyph -> (deleted)
 ```
 
-Why, in short: claims.label (twin of claims.numbers), claims.never (crude), dusk.exitkind/leaks/promises (write files nothing reads),
+Why, in short: claims.label (twin of claims.numbers), claims.never (crude), dusk.exitkind/leaks/promises (write files nothing reads; wrong for dusk.promises, whose start hook read its file: back since 2026-12-24),
 nap.blur/hotlist/slice (no consumer or no input), nap.gitgc (git does it), nap.stale (git log), index.bits (9 s), index.ring/minhash/vocab
 (no caller), index.cascade (= git grep, slower), recall.leitner (hook on every call), recall.aftershock/expiry/halflife (no input exists),
 recall.pathcheck (56 flags, 0 real), route.cheapfirst/rolecard (inert without hand tables), route.preamble (placeholder text),

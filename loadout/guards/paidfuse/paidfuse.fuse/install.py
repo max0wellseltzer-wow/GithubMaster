@@ -3,8 +3,8 @@
     python -B install.py <repo>
 
 Why: the same words as the docstring of paidfuse_fuse.py; it holds for the session what Forge held as a piece.
-Copies paidfuse_fuse.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse on Bash. Cost every session: nothing read
-at start; one hook run per Bash call; no state. Measured: not measured. Stacks on anything. Safe to run again.
+Copies paidfuse_fuse.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse on Bash and PowerShell. Cost every session: nothing read
+at start; one hook run per shell call; no state. Measured: not measured. Stacks on anything. Safe to run again.
 """
 
 import sys
@@ -16,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "paidfuse_fuse.py", {'PreToolUse': 'Bash'}, "--hook")
+    settings_merge.kit(HERE, repo, "paidfuse_fuse.py", {'PreToolUse': 'Bash|PowerShell'}, "--hook")
 
 
 if __name__ == "__main__":

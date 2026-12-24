@@ -119,6 +119,7 @@
   "loadout/checks/dupes/dupes.hooks/dupes_hooks.py": 0.2,
   "loadout/checks/dusk/dusk.branch/dusk_branch.py": 0.4,
   "loadout/checks/dusk/dusk.dirty/dusk_dirty.py": 0.4,
+  "loadout/checks/dusk/dusk.promises/dusk_promises.py": 0.4,
   "loadout/checks/dusk/dusk.exitkind/dusk_exitkind.py": 0.6,
   "loadout/checks/dusk/dusk.fingerprint/dusk_fingerprint.py": 0.4,
   "loadout/checks/dusk/dusk.leaks/dusk_leaks.py": 0.9,

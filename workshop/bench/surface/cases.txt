@@ -76,3 +76,4 @@
 57-baton-list   | baton list
 58-baton-check  | baton check
 59-json-unsure  | --json fleet drift {ws} {ws}
+57-doctor-json   | doctor {ws} --json
