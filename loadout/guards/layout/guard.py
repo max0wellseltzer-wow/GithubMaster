@@ -1690,18 +1690,22 @@ def more_problems() -> list:
     import io
     import tempfile
 
+    global main_refusal
+    held_rule = main_refusal                                # the main folder's own rule has its own cases in selftest(), in a
+    main_refusal = lambda *a, **k: ""                       # throwaway repo; here it would refuse free commands in a plain clone
+
     def refused(command):
         said = io.StringIO()
         with contextlib.redirect_stdout(said):
             guard_bash(command)
         return said.getvalue()
     problems = []
-    for label, command in MORE_REFUSED:
-        if not refused(command):
-            problems.append("hole is open: " + label)
     held_home = os.environ.get("HOME")
-    os.environ["HOME"] = tempfile.gettempdir()
     try:
+        for label, command in MORE_REFUSED:
+            if not refused(command):
+                problems.append("hole is open: " + label)
+        os.environ["HOME"] = tempfile.gettempdir()
         for label, command in MORE_FREE:
             if (said := refused(command)):
                 problems.append("false refusal: " + label + " -> " + said[-160:])
@@ -1715,6 +1719,7 @@ def more_problems() -> list:
                 for k, v in held.items():
                     os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
     finally:
+        main_refusal = held_rule
         if held_home is None:
             os.environ.pop("HOME", None)
         else:
