@@ -11,7 +11,7 @@ const about=({k,x})=>k==='flows'?`Flow, ${x.steps.length} step${x.steps.length==
 const findIn=({k,x})=>[x.n,x.goal,k==='flows'?'flow workflow':'rack layout',...(k==='flows'?JSON.stringify(x.steps).match(/"n":"[^"]*"/g)||[]:x.m.flatMap(m=>[m.n,info(m.n)?nameOf(m.n):'']))].join(' ').toLowerCase();
 function openSheet(){const all=projects(),list=el('div',{id:'openlist'}),q=el('input',{className:'field',type:'search',placeholder:'Search your projects','aria-label':'Search your projects',oninput:()=>fill()}),
  row=p=>savedRow(p.x,p.k,()=>openProject(p),[about(p),ago(worked(p))].filter(Boolean).join(' · ')),
- file=el('input',{type:'file',accept:'.txt,.json,text/plain',hidden:true,'aria-label':'Open a toy file',onchange:async()=>{const f=file.files[0];if(f)openShared(await f.text())}}),
+ file=el('input',{type:'file',accept:'.txt,.json,.png,.wav,text/plain',hidden:true,'aria-label':'Open a toy file',onchange:async()=>{const f=file.files[0];if(f)openShared(await f.text())}}),
  inp=el('textarea',{className:'field',rows:3,placeholder:'Paste a setup here','aria-label':'Paste a setup'});
  function fill(){const w=q.value.toLowerCase().split(/\s+/).filter(Boolean);if(!all.length)return list.replaceChildren(para('Nothing saved yet. Press Save and it lands here.'));
   const hit=w.length?all.filter(p=>{const t=findIn(p);return w.every(x=>t.includes(x))}):all,rec=w.length||all.length<9?[]:all.slice(0,3);
@@ -27,10 +27,10 @@ let cloudP=null,syncT=0,syncing=0;const tooBig={};
 /* h: the versions a save was made on top of. A version it never saw is somebody's work, so it is kept as a copy */
 const past3=r=>r?[...(r.h||[]),r.at].slice(-20):[],unseen=(r,at)=>at!=null&&Array.isArray(r.h)&&!r.h.includes(at);
 const bare=x=>JSON.stringify({...x,at:0});
-function syncStart(d){try{d.collection('projects').onSnapshot(s=>{if(s.metadata?.fromCache)return;cloudP={d,m:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))};merge()},()=>{cloudP=null})}catch(e){}}
+function syncStart(d){try{d.collection('projects').onSnapshot(s=>{if(s.metadata?.fromCache)return;cloudP={d,m:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))};takeIn()},()=>{cloudP=null})}catch(e){}}
 function syncSoon(){if(!cloudP)return;clearTimeout(syncT);syncT=setTimeout(push,900)}
 /* take in what other devices saved */
-function merge(){const syn=S.syn??={};let ch=0;for(const[id,r]of Object.entries(cloudP.m)){if(!['saved','flows'].includes(r?.k)||typeof r.n!=='string'||syn[id]===r.at)continue;const L=S[r.k]??=[],me=L.find(x=>x.n===r.n);
+function takeIn(){const syn=S.syn??={};let ch=0;for(const[id,r]of Object.entries(cloudP.m)){if(!['saved','flows'].includes(r?.k)||typeof r.n!=='string'||syn[id]===r.at)continue;const L=S[r.k]??=[],me=L.find(x=>x.n===r.n);
    if(r.del){if(me&&(me.at||1)===syn[id]&&!unseen(r,syn[id])){L.splice(L.indexOf(me),1);ch=1}syn[id]=r.at;continue}
    let x;try{x=JSON.parse(r.x)}catch(e){continue}if(!Array.isArray(r.k==='flows'?x.steps:x.m))continue;x.n=r.n;x.at=r.at;
    if(me){if(((me.at||1)!==syn[id]||unseen(r,syn[id]))&&bare(me)!==bare(x)){const o=me.n;me.n=freeName(r.k,o);me.at=Date.now();if(r.k==='saved'&&S.cur?.n===o)S.cur.n=me.n;if(r.k==='flows'&&S.flow?.n===o)S.flow.n=me.n;L.push(x)}else L[L.indexOf(me)]=x}else L.push(x);syn[id]=r.at;ch=1}
