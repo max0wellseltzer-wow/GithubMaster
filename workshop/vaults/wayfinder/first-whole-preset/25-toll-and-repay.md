@@ -221,7 +221,7 @@ lean-short stays for runs nobody pauses (scheduled tasks, bench copies, headless
 ## Applied 2026-12-03 (Max: "Do all 7 steps now")
 
 - The 5-minute cache is now the default for GithubMaster's own one-shot launchers, the runs nobody pauses:
-  `run.lean` (leanp.py, in lean-long), `cache.headless` and `budget.lean`. A value already set in
+  `run.lean` (leanp.py, in lean-long), cache.headless and `budget.lean`. A value already set in
   CLAUDE_CODE_PROMPT_CACHE_TTL wins (Claude Code reads that variable before any settings file).
   `judge_check`, `index.count` and the bench's own calls already used it.
 - Max has no recurring scheduled task: his two scheduled tasks are one-shot check-ins that wake a session

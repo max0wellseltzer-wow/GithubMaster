@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 121 `spend.perturn`
+### 121 spend.perturn
 - bred: `budget.meter` x `turn-cost-by-tag`, graft (gives the meter a per-turn figure; the meter gives only a session total, the skill only tagged turns)
 - asks: what did this one turn cost?
 - runs: a Stop hook; reads the transcript tail, estimates tokens as bytes/4 since the last prompt, appends `turn,tokens` to `scratch/spend/turns.csv`
@@ -11,10 +11,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the estimate is within 25% of the logged usage on 20 turns
 - dies if: no turn's estimate is within 25% of the logged usage in 15 of 20 turns
 
-### 122 `spend.tags`
+### 122 spend.tags
 - bred: `budget.bill` x `turn-cost-by-tag`, crossover (takes the bill's session sum and the skill's tag split, so META cost shows as a share of the bill)
 - asks: what share of the bill was process work, not task work?
-- runs: `tags.py` reads `turns.csv` and the prompt tags (META, WORK); prints cost per tag and the META share
+- runs: tags.py reads `turns.csv` and the prompt tags (META, WORK); prints cost per tag and the META share
 - costs: 0 at start; one script run
 - rests on: budget.bill; brain `turn-cost-by-tag`
 - floor: tag shares sum to the bill within 1%
@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: counts match a hand count on 3 logs
 - dies if: a plain grep for digits gives the same counts
 
-### 126 `spend.subagent`
+### 126 spend.subagent
 - bred: `budget.count` x `budget.stop`, crossover (counts what a subagent returned and stops at a limit; neither parent sees subagent results)
 - asks: how much did subagents return to the main thread?
 - runs: a PostToolUse hook, matcher `Task`; adds result bytes to `scratch/spend/sub.json`; at the limit it prints a stop note
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the sum equals the sum of result bytes on 10 Task calls
 - dies if: the main meter already includes the figure
 
-### 127 `spend.reads`
+### 127 spend.reads
 - bred: `budget.window` x `budget.lean`, mediant (sits between the window's size and the lean rule: a running total of bytes read, with a warning at a share of the window)
 - asks: how much of the window have reads used?
 - runs: a PostToolUse hook, matcher `Read`; adds file bytes to a total; at 40% of the window prints one line
@@ -65,8 +65,8 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the warning fires once, not on every read
 - dies if: reads under 40% on 10 sessions, so it never fires
 
-### 128 `spend.burn`
-- bred: `budget.forecast` x `budget.meter`, mediant (the forecast gives a total, the meter a past; the burn rate gives turns left at the current pace)
+### 128 spend.burn
+- bred: budget.forecast x `budget.meter`, mediant (the forecast gives a total, the meter a past; the burn rate gives turns left at the current pace)
 - asks: how many turns are left at this pace?
 - runs: a UserPromptSubmit hook; reads `turns.csv`; prints `turns left: N` from the mean of the last 5 turns
 - costs: about 20 bytes a prompt; 1 hook run a prompt

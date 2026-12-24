@@ -2,7 +2,7 @@
 
     python <GithubMaster>/loadout/kits/limit/cache/cache.twins/install.py <repo>
 
-Plain piece: copies cache_twins.py, the helpers it imports and kits/hookkit.py to .claude/hooks/. No hook, no
+Plain piece: copies cache_twins.py and kits/hookkit.py to .claude/hooks/. No hook, no
 setting: run it by hand (`python .claude/hooks/cache_twins.py ...`). Cost every session: 0 at start. Measured: not measured.
 Stacks on anything. Safe to run again. `install.py --selftest` runs the script's selftest.
 """
@@ -17,7 +17,6 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.place(HERE.parent / "cache.blame", repo, "cache_blame.py")
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")
     settings_merge.place(HERE, repo, "cache_twins.py")
 

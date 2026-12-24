@@ -1,0 +1,13 @@
+# prophecy: which files will the next commits touch? Sealed first, scored after, against plain habit.
+set: fascinating
+goal: a scored answer to: can anyone here foresee where this repo's work goes next?
+why: a plan is a forecast nobody scores; hiding the real future gives the score today, and back=0 seals a bet on tomorrow
+when: predict, forecast, guess, what will change next, which files will we touch next week, where is this repo going, what breaks next, what will I be editing next week
+leaves: SCORE.json: forecast, habit and coin, and the calls that were furthest off
+then: drift-seismograph: is that future the one the goal wants?
+skills: bet-first
+vars: back=40 span=40 files=24 seed=1
+budget: steps=20
+hide-future
+foretell
+settle-forecast

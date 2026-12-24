@@ -1,0 +1,15 @@
+# true-tests: do the tests notice when the code is wrong? Bugs are planted until they do.
+set: productive
+goal: the tests catch the bugs that matter in one file, measured before and after
+why: green tests say nothing about what they would miss; this counts it, then closes it
+when: are these tests any good, do tests or specs catch mistakes, tests pass but bugs get through, weak tests, coverage means nothing, break the code on purpose and see if the suite notices, strengthen tests, fill the holes in tests, tests worth anything or just for show
+leaves: new tests, and the share of planted bugs caught before and after
+then: clean-diff: the new tests, made ready to review
+skills: flaky-test-verdict, python-testing-patterns, brittle-test-audit, tdd
+needs: target the Python file under test, test the command that runs its tests
+vars: n=0 seed=1 floor=0.7
+budget: steps=20
+plant-bugs stop=clean|refused
+loop max=3 until=retest-bugs:pass else=stop
+  kill-survivors
+  retest-bugs

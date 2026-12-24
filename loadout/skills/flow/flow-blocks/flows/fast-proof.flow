@@ -1,0 +1,15 @@
+# fast-proof: a slow command made faster, and shown to be, past the noise.
+set: productive
+goal: the command gives the same answer in less time, shown by a race against the old code
+why: `it feels faster` is noise until old and new run turn by turn; a changed answer is caught too
+when: slow, speed it up, takes too long, takes forever, minutes, seconds, make it faster, performance, hangs, benchmark before and after
+leaves: the change, CLOCK.json, PROFILE.txt and the race's figures
+then: clean-diff: the faster code, made ready to review
+skills: profile-first, python-performance-optimization
+needs: command the slow command as you type it in the repo
+vars: n=7 gain=10 base=HEAD mask= code=0 also=
+budget: steps=20
+clock-it
+loop max=3 until=race-it:faster else=stop
+  one-speedup
+  race-it

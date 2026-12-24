@@ -1,6 +1,6 @@
 """recall.edges: Orders a packed bundle with the best passages first and last, the single best at both ends.
 
-Card 028 (S6; child edgecus). Copies edges.py and recall.pack's pack.py to .claude/hooks/ (no hook, no setting).
+Card 028 (S6; child edgecus). Copies edges.py and pack.py to .claude/hooks/ (no hook, no setting).
 Cost every session: 0 at start; one passage repeated when used. Measured: not measured.
 
     python -B install.py <repo>          adds; safe to run twice
@@ -20,7 +20,7 @@ import settings_merge  # noqa: E402
 
 def install(repo: Path) -> None:
     settings_merge.place(HERE, repo, "edges.py")
-    settings_merge.place(settings_merge.find_piece("recall.pack"), repo, "pack.py")
+    settings_merge.place(HERE, repo, "pack.py")
 
 
 def selftest() -> int:

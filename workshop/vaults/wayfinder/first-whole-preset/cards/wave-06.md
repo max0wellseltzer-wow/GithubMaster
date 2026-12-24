@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`.
 
-### 051 `packet.brief`
+### 051 packet.brief
 - asks: can a handoff be held to 600 tokens by code?
 - runs: the state packet takes the handbrief's shape; a checker counts it (card 008) and fails over 600; it uses the keywords Max's test found read right ("closed", "never").
 - costs: at most 600 tokens at a resume.
@@ -10,7 +10,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: session 2 of the resume task is right as often as with `packet.state`.
 - dies if: session 2 costs more turns than with `packet.state`.
 
-### 052 `lift.marks`
+### 052 lift.marks
 - asks: how does the reader know how a line is known?
 - runs: a card or handoff line carries `saw` or `recall` and a receipt number; a hook refuses a `did` with no receipt.
 - costs: a few characters a line; one script run a card.
@@ -34,7 +34,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: session 2 is right on the resume task.
 - dies if: session 2 costs more than with a summary.
 
-### 055 `packet.pair`
+### 055 packet.pair
 - asks: where do two independent handoffs disagree?
 - runs: one handoff by code, one by a small model; a script lines them up; only the lines that disagree are marked for the next session to check.
 - costs: the small model's handoff, printed.
@@ -42,7 +42,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: a planted false line shows up as a disagreement, 8 of 10.
 - dies if: the second handoff costs more than the errors it catches save.
 
-### 056 `packet.parity`
+### 056 packet.parity
 - asks: can a reader tell it misread a compressed note?
 - runs: a note ends with one line made by code: how many decisions, the sum of its numbers, its negations listed. `parity.py check` recomputes it.
 - costs: one line a note.
@@ -58,7 +58,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: any fact in the full chain is found from the tail in at most three hops.
 - dies if: session 2 has to read the whole chain.
 
-### 058 `lift.cage`
+### 058 lift.cage
 - asks: does the final report claim something the session's log does not show?
 - runs: receipt-cage's `cage.py` as a Stop check: a report that fails is sent back.
 - costs: one script run at the end. A failing report costs a turn.

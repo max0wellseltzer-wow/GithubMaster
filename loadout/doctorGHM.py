@@ -70,6 +70,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from difflib import SequenceMatcher
 from pathlib import Path
 
 sys.dont_write_bytecode = True     # it loads other tools to examine them, and must leave no cache among the code
@@ -82,11 +83,11 @@ import graph_fresh as fresh  # noqa: E402
 
 BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
            # commands, by no hook: each installer's docstring names the command (stacks meters, memory-lab, toolbox)
-           "budget_count.py", "cache_lint.py", "changelog.py", "check_line.py", "chunk_store.py", "defs_map.py",
+           "budget_count.py", "cache_lint.py", "changelog.py", "defs_map.py",
            "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py",
-           "sleep_brief.py", "sleep_cards.py",     # sleep.brief, sleep.cards: print when asked, no night job since 2026-12-23
+           "sleep_cards.py",     # sleep.cards: prints when asked, no night job since 2026-12-23
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
-           "guide_why.py", "guide_whyline.py",     # guide.why, guide.whyline: tools run on demand
+           "guide_whyline.py",     # guide.whyline: a tool run on demand
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
 ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
@@ -473,6 +474,37 @@ def already_run(repo: Path) -> set:
     return hook_keys({"hooks": shared})
 
 
+def hook_bytes(command: str, repo: Path) -> bytes | None:
+    """The bytes of the .py a hook command runs, or None when it cannot be found."""
+    found = re.search(r'"([^"]+\.py)"|(\S+\.py)\b', command)
+    if not found:
+        return None
+    path = Path((found[1] or found[2]).replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo)))
+    try:
+        return (path if path.is_absolute() else repo / path).read_bytes().replace(b"\r\n", b"\n")
+    except OSError:
+        return None
+
+
+def owners_own(repo: Path, settings: dict) -> set:
+    """(event, matcher, file) of every hook in `settings` (a settings.local.json) whose script is another program than
+    the one the repo runs under that file name: the owner's own, not a second copy. Until 2026-12-24 a session start
+    took it out, because the name was the same. A script that is GithubMaster's own by content, an older copy
+    included, or that cannot be read stays a twin."""
+    runs = {}
+    for row in in_force(repo):
+        if row["source"] != "settings.local.json" and (file := re.search(r"([\w.+-]+\.py)\b", row["command"])):
+            runs.setdefault(file[1], []).append(hook_bytes(row["command"], repo))
+    mine = set()
+    for event, matcher, command in exact(settings):
+        file = re.search(r"([\w.+-]+\.py)\b", command) if isinstance(command, str) else None
+        text = hook_bytes(command, repo) if file else None
+        others = [t for t in runs.get(file[1], []) if t] if file else []
+        if text and others and not any(SequenceMatcher(None, text.splitlines(), t.splitlines(), False).ratio() > 0.5 for t in others):
+            mine.add((event, matcher, file[1]))
+    return mine
+
+
 def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
     """`settings` (a settings.local.json) less every hook whose (event, matcher, file) is in `committed`, the
     hook_keys of the repo's settings.json: that file runs it already, and a second copy by another path runs it
@@ -531,7 +563,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     # What settings.json runs is also what its switchboard and its start list run: a cloud setup wrote a preset's
     # hooks into settings.local.json beside the slots that already ran them, and each ran twice (2026-12-18).
-    pruned, dropped = prune(mine, already_run(Path(repo)))
+    pruned, dropped = prune(mine, already_run(Path(repo)) - owners_own(Path(repo), mine))
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -756,13 +788,25 @@ def report(repo: Path | None, found: list[str], event: dict, now: float | None =
 
 
 def occupied(repo: Path | None, event: dict) -> str:
-    """What a new session is told when its checkout already holds uncommitted work: the work may be another
-    session's, and two sessions in one folder overwrite each other. A resumed or compacted session is told
-    nothing: there the work is its own."""
-    return occupied_says(git(repo, ("status", "--porcelain"))[0].splitlines() if repo and event.get("source") == "startup" else [])
+    """What a new session is told when its checkout already holds uncommitted work: whose it may be, and to keep it.
+    A resumed or compacted session is told nothing: there the work is its own."""
+    return occupied_says(git(repo, ("status", "--porcelain"))[0].splitlines() if repo and event.get("source") == "startup" else [],
+                         neighbour(event))
 
 
-def occupied_says(changed: list[str]) -> str:
+def neighbour(event: dict, now: float | None = None) -> int | None:
+    """Minutes since another session of this folder last wrote its transcript, when that is under 15: it is at work
+    here. None otherwise. Until 2026-12-24 every start on unsaved files was told not to write here, with nobody there."""
+    try:
+        mine = Path(str(event.get("transcript_path") or "")).resolve()
+        times = [p.stat().st_mtime for p in mine.parent.glob("*.jsonl") if p != mine] if mine.suffix == ".jsonl" else []
+    except OSError:
+        return None
+    ago = int(((now or time.time()) - max(times)) // 60) if times else 99
+    return max(0, ago) if ago < 15 else None
+
+
+def occupied_says(changed: list[str], other: int | None = None) -> str:
     """occupied()'s words for `git status --porcelain`'s lines. A .claude/ folder git has never seen is not another
     session's work: the pieces were installed here and not committed, so the words are how to commit them. Until
     2026-12-18 every first session after `ghm apply` was told another session might be writing here
@@ -774,9 +818,11 @@ def occupied_says(changed: list[str]) -> str:
         # the spark-savers presets 5-20 bytes over their start budget of 2,800)
         return (f"doctorGHM: the GHM pieces here are uncommitted ({len(changed)} entries, .claude/ among them); commit them "
                 'first, or sessions take them for unsaved work: `git add -A && git commit -m "ghm pieces"`.')
-    return (f"doctorGHM: THIS FOLDER ALREADY HOLDS UNCOMMITTED WORK ({len(changed)} files, first: {changed[0].split(maxsplit=1)[-1]}). "
-            "If another session is working here, do not write here: two sessions in one folder overwrite each other. "
-            "Start this one in its own worktree (`claude -w <name>`).")
+    held = f"doctorGHM: THIS FOLDER ALREADY HOLDS UNCOMMITTED WORK ({len(changed)} files, first: {changed[0].split(maxsplit=1)[-1]}). "
+    if other is None:
+        return held + "It is from before this session: build on it, never reset, stash or overwrite it unasked."
+    return held + (f"ANOTHER SESSION WROTE HERE {other} MIN AGO, so it may be its work: two sessions in one folder overwrite "
+                   "each other. Start this one in its own worktree (`claude -w <name>`), or ask the owner.")
 
 
 def refresh(repo: Path) -> list[str]:
@@ -839,6 +885,15 @@ def selftest() -> int:
     two = '{"hooks": {"SessionEnd": [], "Stop": [], "SessionEnd": []}}'
     core = '{"permissions": {"deny": ["Grep", "Task", "Bash(rm -rf*)"]}}'
     problems += ["a clean folder was called occupied"] * bool(occupied_says([]))
+    problems += ["with nobody else there, the session was sent away from its folder"] * (
+        "worktree" in occupied_says([" M a.py"]) or "ANOTHER SESSION WROTE HERE 3 MIN" not in occupied_says([" M a.py"], 3))
+    with tempfile.TemporaryDirectory() as rows:
+        mine, theirs = Path(rows) / "a.jsonl", Path(rows) / "b.jsonl"
+        mine.write_text("{}")
+        alone = neighbour({"transcript_path": str(mine)})
+        theirs.write_text("{}")
+        beside, later = neighbour({"transcript_path": str(mine)}), neighbour({"transcript_path": str(mine)}, time.time() + 3600)
+        problems += [f"another session at work here was misjudged: {alone} {beside} {later}"] * ((alone, beside, later) != (None, 0, None))
     problems += ["uncommitted work is not told as possibly another session's"] * (
         "ALREADY HOLDS UNCOMMITTED WORK (2 files, first: a.py)" not in occupied_says([" M a.py", "?? b.py"]))
     fresh = occupied_says([" M README.md", "?? .claude/", "?? config/"])
@@ -936,6 +991,14 @@ def selftest() -> int:
                   ("and keeps the old file beside it", (plain / ".claude" / "settings.local.json.bak").is_file()),
                   ("and the next start finds nothing to take out", untwin(plain) == []),
                   ("so the doctor tells no twin after it", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        for at, body in (("loadout/kits/x/x.y/fractal.py", "import sys\nprint('the map')\nsys.exit(0)\n"),
+                         (".claude/hooks/fractal.py", "import os\nos.system('my own thing')\n")):
+            (plain / at).parent.mkdir(parents=True, exist_ok=True)
+            (plain / at).write_text(body, encoding="utf-8")
+        (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
+        cases += [("the owner's own script under the same file name is not a twin", untwin(plain) == [])]
+        (plain / ".claude" / "hooks" / "fractal.py").write_text("import sys\nprint('the older map')\nsys.exit(0)\n", encoding="utf-8")
+        cases += [("an older copy of the same script is", untwin(plain) == ["SessionStart fractal.py"])]
         only_twins = start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")
         pruned, dropped = prune(only_twins, hook_keys(json.loads((plain / ".claude" / "settings.json").read_text())))
         cases += [("a local file of twins only is left with no hooks key at all", "hooks" not in pruned and dropped == ["SessionStart fractal.py"])]
