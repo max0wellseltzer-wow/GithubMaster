@@ -1,0 +1,11 @@
+{
+ "22d0d63a-25a9-4ec6-8eea-61804e7bcd71": {
+  "pushed": {
+   "C:\\GithubMaster": {
+    "digest": "0bc21d391b36d5fd8ce17512b16b3e54561abae1",
+    "outcome": "refused (refused)"
+   }
+  },
+  "said": "[unsaved] GithubMaster: refused (refused), so 143 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 3 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/.claude_startpack.txt.md, .claude/rules/memory/.claude_switchboard.json.md and 31 more ; outside any repo, changed this session: pagefile.sys, swapfile.sys"
+ }
+}

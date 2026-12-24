@@ -1,0 +1,12 @@
+{
+  "useMarkdownLinks": true,
+  "newLinkFormat": "relative",
+  "alwaysUpdateLinks": true,
+  "newFileLocation": "folder",
+  "newFileFolderPath": "docs/70-research/ideas",
+  "showUnsupportedFiles": false,
+  "userIgnoreFilters": [
+    "graphify-out/",
+    ".github/"
+  ]
+}
