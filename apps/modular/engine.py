@@ -1,6 +1,6 @@
 """Runs GithubMaster's own hook scripts the way Claude Code does: the event's JSON on stdin, the answer read from
 stdout, stderr and the exit code. The scripts are GHM's, unchanged except for the knobs the player turns."""
-import builtins, io, json, os, re, shlex, shutil, subprocess, sys, time, traceback, types
+import builtins, glob, io, json, os, re, shlex, shutil, subprocess, sys, tempfile, time, traceback, types
 
 WS, HOME = "/ws", "/home/you"
 SID = "0a0a0a0a-1111-2222-3333-444444444444"
@@ -104,6 +104,7 @@ def build(spec):
     """spec: [{name, files:{path:text}, hooks:[[event, matcher, command]], deny:[rule]}] in patch order."""
     global mods
     for d in (WS, HOME): shutil.rmtree(d, ignore_errors=True)
+    for p in glob.glob(tempfile.gettempdir() + "/*"): shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)   # modules keep notes here
     os.chdir("/"); os.makedirs(WS + "/.git/info"); os.makedirs(HOME + "/.claude")
     put(WS + "/.git/HEAD", "ref: refs/heads/work\n"); put(WS + "/README.md", "# My project\n"); put(WS + "/app.py", "def hello():\n    return 'hello'\n"); put(TR, "")
     seen, settings = {}, {"hooks": {}, "permissions": {"deny": []}}
@@ -126,7 +127,6 @@ def one(command, event):
     path = WS + "/" + m.group(1)
     argv = [path] + [a.replace("$CLAUDE_PROJECT_DIR", WS) for a in shlex.split(m.group(2))]
     with open(path, encoding="utf-8") as f: src = f.read()
-    if codes.get(path, ("",))[0] != src: codes[path] = src, compile(src, path, "exec")
     here = os.path.dirname(path)
     keep = sys.argv, sys.path[:], sys.stdin, sys.stdout, sys.stderr, os.environ.copy(), set(sys.modules)
     out, err = io.TextIOWrapper(io.BytesIO(), "utf-8", write_through=True), io.TextIOWrapper(io.BytesIO(), "utf-8", write_through=True)
@@ -134,7 +134,9 @@ def one(command, event):
     sys.stdin, sys.stdout, sys.stderr = io.TextIOWrapper(io.BytesIO(json.dumps(event).encode()), "utf-8"), out, err
     os.chdir(WS)
     main = types.ModuleType("__main__"); main.__file__ = path; old = sys.modules["__main__"]; sys.modules["__main__"] = main
-    try: exec(codes[path][1], main.__dict__)
+    try:
+        if codes.get(path, ("",))[0] != src: codes[path] = src, compile(src, path, "exec")
+        exec(codes[path][1], main.__dict__)
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else 0 if e.code is None else 1
         if isinstance(e.code, str): err.write(e.code)
@@ -195,8 +197,10 @@ def rule_hit(rules, tool, given):
 
 
 def fire(event, extra):
+    """One moment. Claude Code runs the hooks of a moment side by side, so each gets the signal as it came and none sees
+    another's change; when several rewrite the same thing one version is kept. Which one is not documented: here, the last."""
     ev = {"session_id": SID, "transcript_path": TR, "cwd": WS, "hook_event_name": event, "permission_mode": "default", **extra}
-    rows, stop = [], False
+    rows, stop, kept = [], False, {}
     for m in mods:
         if event == "PreToolUse" and m.get("deny"):
             r = rule_hit(m["deny"], extra["tool_name"], extra["tool_input"])
@@ -208,8 +212,9 @@ def fire(event, extra):
             if got is None: continue
             r = read(*got, event); r.update(m=m["name"], e=event, ms=round((time.perf_counter() - t) * 1000, 1)); rows.append(r)
             if r["v"] in ("refuse", "ask"): stop = True
-            if r["v"] == "swap": ev["tool_response"] = r["new"] if isinstance(r["new"], dict) else {**ev["tool_response"], "stdout": str(r["new"])}
-            if r["v"] == "rewrite": ev["tool_input"] = {**ev["tool_input"], **r["new"]}
+            if r["v"] in ("swap", "rewrite"):
+                if r["v"] in kept: kept[r["v"]].update(v="lost", by=m["name"])
+                kept[r["v"]] = r
     return rows, stop, ev
 
 
@@ -240,7 +245,7 @@ def step(s):
     else:
         before = size(resp); more, _, ev = fire("PostToolUse", {"tool_name": tool, "tool_input": given, "tool_response": resp, "tool_use_id": tid})
         for r in more:
-            if r["v"] == "swap": r["from"], r["to"] = before, size(r["new"]); r["new"] = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"])[:1500]
+            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); r["new"] = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"])[:1500]
     say("user", [{"type": "tool_result", "tool_use_id": tid, **({"is_error": True} if failed else {}), "content": s.get("out", "") or s.get("text", "")[:2000]}])
     return rows + more
 

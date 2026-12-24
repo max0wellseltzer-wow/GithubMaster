@@ -105,6 +105,20 @@ label{display:block;font-weight:600;margin:12px 0 4px}
 .li b{font:700 20px/1.1 var(--cond)}
 .li small{font-size:14px;color:var(--soft);font-weight:400;display:block}
 .li button{grid-column:2;grid-row:1/3}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:baseline}
+summary .dot{width:9px;height:9px;margin:0 2px 0 0}
+.li.wide{grid-template-columns:1fr}
+.score.two{grid-template-columns:1fr 1fr}
+.seg{display:flex;gap:6px;margin:12px 0 4px}.seg button{flex:1;min-height:44px;font:700 18px/1 var(--cond);background:var(--panel2);color:inherit;border:0;border-radius:8px}.seg button[aria-pressed=true]{background:#2b2620;color:#fff6e4}
+.keyrow{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:6px 0 10px}
+.grid{overflow:auto;max-height:56vh;margin-top:10px;border:1px solid var(--line);border-radius:9px;overscroll-behavior:contain}
+.grid table{border-collapse:separate;border-spacing:0}.grid button{border:0;background:none;color:inherit;font:600 14px/1.1 var(--cond);text-align:left;cursor:pointer}
+.grid thead th{position:sticky;top:0;z-index:2;background:var(--panel);height:124px;vertical-align:bottom;padding:0 0 6px}.grid thead button{writing-mode:vertical-rl;text-orientation:sideways;min-height:0;transform:rotate(180deg);width:34px;height:116px;padding:0 9px;white-space:nowrap;overflow:hidden}.grid thead button.on{color:#d8361f}
+.grid tbody th{position:sticky;left:0;z-index:1;background:var(--panel);width:112px;min-width:112px;max-width:112px}.grid thead th:first-child{left:0;z-index:3}
+.grid tbody th button{width:112px;min-height:34px;padding:4px 8px;overflow-wrap:anywhere}
+.grid td{width:34px;min-width:34px;height:34px;padding:0;text-align:center;border-left:1px solid var(--line);border-top:1px solid var(--line)}.grid td button{width:22px;height:22px;min-height:0;min-width:0;border-radius:50%;padding:0;display:block;margin:auto}
+.cell{margin:10px 0}.cell:not(:empty){background:var(--panel2);border-radius:9px;padding:12px}.cell>b{font:700 20px/1.1 var(--cond)}.cell p{overflow-wrap:anywhere}.cell>button{margin:4px 6px 0 0}
+.matter .tag{grid-column:2;grid-row:1/3;align-self:start;margin-top:2px}
 .tag{font:600 14px/1 var(--cond);padding:4px 7px;border-radius:5px;background:var(--panel2);display:inline-block}
 .tag.live{background:#12a765;color:#fff}.tag.no{background:#7a7b80;color:#fff}
 .io{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
@@ -223,5 +237,5 @@ header{padding:4px 10px}#more,nav button{min-height:40px}#quick{min-height:40px}
 <main id="rackwrap"><div id="shelf" aria-label="All modules"></div><div id="rack"><div id="mods"></div></div><div id="src"></div><canvas id="cables" aria-hidden="true"></canvas></main>
 <div id="bar"><div id="keys"><form id="drive"><input id="line" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Type a command to send" placeholder="Or type any command"><button class="k" id="send" hidden>Send</button><button type="button" class="k" id="bend">Bend it</button><button type="button" class="k" id="bank" aria-label="More signals"></button></form><div id="pads"></div></div><div id="dock"><button type="button" id="play" class="go" aria-label="Play"></button><button id="v-screen" class="v">Screen</button><button id="v-keys" class="v">Keys</button><button id="v-cables" class="v">Cables</button></div></div>
 <div id="toast" role="status"></div><div id="shade" hidden></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
-<script src="eggs.js"></script><script src="buddy.js"></script><script src="cover.js"></script><script src="music.js"></script><script src="free.js"></script><script src="run.js"></script><script src="app.js"></script>
+<script src="eggs.js"></script><script src="buddy.js"></script><script src="cover.js"></script><script src="music.js"></script><script src="free.js"></script><script src="map.js"></script><script src="run.js"></script><script src="app.js"></script>
 </body></html>
