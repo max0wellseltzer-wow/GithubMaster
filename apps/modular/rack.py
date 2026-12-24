@@ -383,6 +383,7 @@ def put_rack(given, project):
     put(part, ws)
     for m in rack["mods"]:
         if m.get("own") or m.get("hybrid"): print("IN", m["n"], "(yours)")
+        elif not m.get("skill") and not installer(m["n"]) and not any(x["m"] == m["n"] for x in notes): print("IN", m["n"], "(retired, from GithubMaster's history)")
         if m.get("steps"): print("FOLDED", m["n"], "works during:", ", ".join(m["steps"]))
         for c in m.get("links") or []: print(f"CABLE {c['from']} -> {m['n']}: {c['kind']}")
         if m.get("skill"):
