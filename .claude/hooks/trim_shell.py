@@ -4,10 +4,9 @@ first part of one (`head -N`, `cat FILE | head -N`, `sed -n '1,Np'`) when that p
     PostToolUse hook for Bash and PowerShell:  python -S -B .claude/hooks/trim_shell.py
     python trim_shell.py --selftest
 
-reads.outline answers a whole Read of a big file with its outline; a session that prints the file through the shell
-walks past it. This hook sees the same thing after the command ran: one `cat [-n] FILE` or `sed -n 'Xp'` from line 1
+A big file printed through the shell stays in the context for every later turn. This hook acts after the command ran: one `cat [-n] FILE` or `sed -n 'Xp'` from line 1
 to the end (`1,$p`, `p`, or `1,Np` with N past the last line), alone or after one `cd DIR &&` (DIR is not joined again: the cwd Claude Code passes is the one after the cd), of a text file over
-BIG lines. The model is given reads.outline's outline of it (`read_outline.outline`, copied beside this file) and
+BIG lines. The model is given its outline (`read_outline.outline`, copied beside this file) and
 how to print the lines it needs; stderr and the flags are kept, the command is never changed. Anything else passes
 untouched: a range that starts past line 1, two commands, a redirect, a file with fewer than 3 marks.
 Prefix (2026-12-04): `head -N FILE`, `head -n N FILE`, `cat FILE | head -N` (cat without -n) and `sed -n '1,Np' FILE`
@@ -34,11 +33,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-LOADOUT = None if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed (in .claude/hooks), None: all sits beside HERE and no folder above is asked
-if LOADOUT:
-    sys.path.append(str(LOADOUT))
-    import settings_merge                                         # the one lookup: a piece by its name, at any depth
-sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('reads.outline',)] if LOADOUT else [])   # installed, then in GithubMaster
+sys.path.insert(0, str(HERE))                                # read_outline.py sits beside it, here and where installed
 from read_outline import BIG, CAP, TEXT, outline  # noqa: E402
 
 PREFIX_BYTES = 6000                                          # a printed prefix this long or longer is worth its outline

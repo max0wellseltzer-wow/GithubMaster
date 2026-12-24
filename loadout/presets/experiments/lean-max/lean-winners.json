@@ -1,6 +1,6 @@
 {
   "name": "lean-winners",
-  "for": "The cheapest stack the 5v5 bench proved (2026-11-27, haiku, long-cloud exam, 5 runs each, medians): lean-max plus memory.recipes, budget.fresh, reads.outline, packet.delta, trim.quiet, effort low, thinking off. -38% billed $ ($0.071 vs lean-long $0.114) and -31% raw tokens (2.56M vs 3.72M). Quality: 10/10 checks in 4 of 5 runs (lean-long 5 of 5). Ticket: workshop/vaults/wayfinder/first-whole-preset/22-lean-max.md",
+  "for": "The cheapest stack the 5v5 bench proved (2026-11-27, haiku, long-cloud exam, 5 runs each, medians): lean-max plus memory.recipes, budget.fresh, reads.outline, packet.delta, trim.quiet, effort low, thinking off. -38% billed $ ($0.071 vs lean-long $0.114) and -31% raw tokens (2.56M vs 3.72M). Quality: 10/10 checks in 4 of 5 runs (lean-long 5 of 5). Ticket: workshop/vaults/wayfinder/first-whole-preset/22-lean-max.md (held reads.outline until 2026-12-24, when they were retired; any figure here was measured with them)",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -16,7 +16,6 @@
     "compact.base",
     "memory.recipes",
     "budget.fresh",
-    "reads.outline",
     "packet.delta",
     "trim.quiet"
   ],

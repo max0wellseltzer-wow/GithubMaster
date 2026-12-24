@@ -6,8 +6,7 @@
 IDEAS.md #9 (2026-12-18): Deck's `x` commands are the cheap reader (`deck x outline` gives every def/heading with its
 line, `deck x show FILE NAME` one body) but sessions still Read whole files. When a Read has no offset and no limit
 and the file is over LINES lines (GHM_DECKX_LINES, default 300), this adds one line of advice naming both commands
-with the file's line count. It never blocks: the Read runs (reads.outline is the piece that refuses; this is its
-advice-only partner for repos that run Deck). Silent when `deck` is not on PATH, for a read with offset or limit,
+with the file's line count. It never blocks: the Read runs (advice only, for repos that run Deck). Silent when `deck` is not on PATH, for a read with offset or limit,
 a short, missing or binary file, an image/PDF/notebook, and for a file already advised in this session
 (state in the git folder, last 20 sessions).
 Cost every session: one hook run per Read (counts the file's lines); ~200 bytes per advised file.

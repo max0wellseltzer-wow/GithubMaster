@@ -3,12 +3,11 @@
     python <GithubMaster>/loadout/kits/shrink/trim/trim.diff/install.py <repo>
     python install.py --selftest
 
-Copies trim_diff.py and reads.once's read_once.py (its ledger and loader) to .claude/hooks/ and adds trim_diff.py as
+Copies trim_diff.py to .claude/hooks/ and adds it as
 a PostToolUse hook on Read and as a SessionStart (compact, clear) and PreCompact hook; trim_diff.py's docstring says
 exactly what it replaces. Why: every byte that enters the context is written to the prompt cache and read back on
-every later turn, and the lines of a changed file that did not change are already there. nearest: reads.once (an
-unchanged re-read is one line); delta: a changed re-read is its diff. They never answer the same read: one acts only
-when the text is the same, the other only when it differs. Stacks on anything, reads.once included.
+every later turn, and the lines of a changed file that did not change are already there. It acts only when the text differs from
+the kept copy. Stacks on anything.
 Cost every session: nothing at start; one hook process after every Read, no tokens unless it acts, then fewer. Its
 state holds the text of every file the session read, one file per read, in the system temp folder.
 Quality floor (card 64 of ticket 19): edits after a diff-read still apply first time. Kill test: an edit fails for
@@ -40,7 +39,6 @@ def install(repo: Path) -> None:
     hooks = repo / ".claude" / "hooks"
     hooks.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "trim_diff.py", hooks / "trim_diff.py")
-    shutil.copyfile(settings_merge.find_piece("reads.once") / "read_once.py", hooks / "read_once.py")
     hook = [{"type": "command", "command": HOOK}]
     settings_merge.merge(repo, {"PostToolUse": [{"matcher": "Read", "hooks": hook}],
                                 "SessionStart": [{"matcher": "compact|clear", "hooks": hook}],
@@ -58,7 +56,7 @@ if __name__ == "__main__":
         made = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
         said = [(event, group.get("matcher"), h["command"].count("trim_diff.py")) for event, groups in made.items() for group in groups for h in group["hooks"]]
         want = [("PostToolUse", "Read", 1), ("SessionStart", "compact|clear", 1), ("PreCompact", None, 1)]
-        if sorted(said, key=str) != sorted(want, key=str) or not all((repo / ".claude" / "hooks" / f).is_file() for f in ("trim_diff.py", "read_once.py")):
+        if sorted(said, key=str) != sorted(want, key=str) or not (repo / ".claude" / "hooks" / "trim_diff.py").is_file():
             print(f"TRIM DIFF INSTALL FAILED: hooks {said}, files {sorted(x.name for x in (repo / '.claude' / 'hooks').iterdir())}")
             sys.exit(1)
         sys.exit(subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "trim_diff.py"), "--selftest"]).returncode)

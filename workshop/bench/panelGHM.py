@@ -111,9 +111,6 @@ PIECE = {
     "index.sessions": [2],        # where a past session saw a line: its turn comes back, not a re-read of the file
     "index.trigram": [2],         # which files hold these words, answered as paths
     "orphans.unref": [],          # lists files no other file names, on demand; a repo-health report, not a slot
-    "reads.fence": [2],           # reads of what no session should read (venvs, caches) are denied
-    "reads.once": [2],            # a file read again, unchanged, costs a line
-    "reads.outline": [2],         # a whole read of a big file is its outline
     "reads.search": [2],          # a Glob or Grep asked again costs a line
     "recent.files": [6],          # a new session (and after /clear) is shown the files touched last
     "words.coined": [],           # lists backticked terms the README does not define, on demand; a docs check

@@ -1,6 +1,6 @@
 {
   "name": "heir-all-short",
-  "for": "Contest entry (2026-11-24), built after round 1. OUT of ticket 17's contest by rule 3: lowest median ($0.259, -42%) but one wrong answer in five, the only one in 82 clean runs; the cause is not known. Kept as the record; do not use.",
+  "for": "Contest entry (2026-11-24), built after round 1. OUT of ticket 17's contest by rule 3: lowest median ($0.259, -42%) but one wrong answer in five, the only one in 82 clean runs; the cause is not known. Kept as the record; do not use. (held reads.once, reads.outline, reads.fence until 2026-12-24, when they were retired; any figure here was measured with them)",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -11,9 +11,6 @@
     "fractal.rules",
     "fractal.herdr",
     "trim.pointer",
-    "reads.once",
-    "reads.outline",
-    "reads.fence",
     "packet.state",
     "memory.recipes",
     "cache.keep",

@@ -30,6 +30,7 @@ Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is
 | leave-ready | Max is leaving a long run: get every approval now, plan the waits. Typed: /leave-ready | this repo |
 | merge-queue | merging many sessions' PRs into master one at a time; `queue_status.py` says which PR is READY | this repo |
 | triangulate | what to build beside a thing: its opposite, adjacent, perpendicular, parallel, triangulated pieces. Typed only: /triangulate | this repo |
+| twenty-two | somebody wants a card trick, a whodunit, a word maze, a new game, a tune from a name, a dinner timetable, a fair split, a sundial and 14 more: one entry, 22 finished Node programs that check themselves; `twenty_two.py --selftest` runs them all. Any repo: `/plugin install twenty-two@githubmaster` | this repo |
 | steward | a PR of yours is red, conflicted or waiting: `ci_triage.py` sorts every check (never ran, red on base, external, macOS-only, Windows-only) with the next step | this repo |
 | profile-first | a command is slow or "hangs": `hot.py` names where the time goes before anything is parallelized | this repo |
 | already-done | before a fix: `already.py FILE...` lists base commits and open PRs already touching those files | this repo |

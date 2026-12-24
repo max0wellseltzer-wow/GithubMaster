@@ -4,7 +4,8 @@
 # moves goes through); a file that no longer parses (or holds a merge-conflict marker) after an edit is named at once; the working tree is saved in git at every prompt; the cheapest test that could prove a change
 # wrong is named first (193 bytes a prompt; on 7 real transcripts 5 sessions would have been sent back once);
 # only the tests of what changed run at the end (0.7 s against 24.8 s for all 21); the commit that broke a
-# command is found by code in one call. Quality floors are in each docstring; none has a bench row.
+# command is found by code in one call; an Edit that would fail gets the file's own lines back first; a
+# stop with a call that no longer fits a changed Python function is sent back. Quality floors are in each docstring; none has a bench row.
 guards/breaker/breaker.trip
 guards/loop/loop.cycle
 guards/loop/loop.repeat
@@ -12,7 +13,9 @@ kits/remember/savepoint/savepoint.prompt
 kits/test/lift/lift.decider
 kits/test/lift/lift.changed
 kits/test/bisect/bisect.gallop
+guards/edit/edit.near
 kits/test/tests/tests.syntax
+kits/find/callers/callers.sig
 kits/test/lift/lift.reach
 kits/test/lift/lift.ledger
 kits/test/lift/lift.mockcount

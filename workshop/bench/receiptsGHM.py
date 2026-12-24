@@ -57,9 +57,6 @@ HAND = {
     "trim.quiet": ("no receipt yet", "23 section 2: lead, no billed row"),
     "tools.unused": ("no receipt yet", "23 section 2: lead, one start"),
     "lift.changed": ("no receipt yet", "23 section 2: lead"),
-    "reads.once": ("COSTS", "TESTS.md L1 [reads]: COSTS, opus, 3 runs a side"),
-    "reads.fence": ("COSTS", "TESTS.md L1 [reads]: COSTS, opus, 3 runs a side"),
-    "reads.outline": ("no receipt yet", "TESTS.md L1 [reads]: no receipt yet"),
 }
 
 

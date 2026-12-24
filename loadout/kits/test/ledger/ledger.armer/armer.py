@@ -1,6 +1,6 @@
 """ledger.armer: Feed a saver's hook one planted waste and one quiet transcript; report BREACHED if it acts on the quiet one.
 
-    python .claude/hooks/armer.py <piece>          e.g. reads.fence; exit 0 only when the bench calls it ARMED
+    python .claude/hooks/armer.py <piece>          e.g. trim.pointer; exit 0 only when the bench calls it ARMED
     python armer.py --selftest
 
 Why: card 004 (bred from the far parent `armer` and the EVO harness rule 3(e): run on pure noise, and if noise wins
@@ -38,20 +38,20 @@ def main(piece: str, here: Path) -> int:
 
 def selftest() -> int:
     import tempfile                              # the selftest's alone: a run does not pay its import
-    table = "reads.fence    ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2\n" \
+    table = "trim.pointer    ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2\n" \
             "eager.saver    BREACHED: acted on the quiet case\n" "17 savers have a case"
-    bad = [f"armed saver failed: {verdict('reads.fence', table)}"] * (verdict("reads.fence", table)[0] != 0)
+    bad = [f"armed saver failed: {verdict('trim.pointer', table)}"] * (verdict("trim.pointer", table)[0] != 0)
     bad += ["a breached saver passed"] * (verdict("eager.saver", table)[0] != 1)
     bad += ["a saver with no case passed"] * (verdict("nothing.here", table)[0] != 1)
     bad += ["ran with no bench"] * (main("x", Path(tempfile.mkdtemp())) != 2)
     tmp = Path(tempfile.mkdtemp())
     me = [sys.executable, "-B", str(Path(__file__).resolve())]
     cli = lambda *w: subprocess.run([*me, *w], cwd=tmp, capture_output=True, text=True)  # noqa: E731
-    gone = cli("reads.fence")
+    gone = cli("trim.pointer")
     bad += [f"no bench: {gone.returncode} {gone.stdout!r}"] * (gone.returncode != 2 or gone.stdout.strip() != "REFUSED: no workshop/bench/benchGHM.py above here")
     (tmp / "workshop" / "bench").mkdir(parents=True)
     (tmp / "workshop" / "bench" / "benchGHM.py").write_text("import sys\nassert sys.argv[1:] == ['--armer']\nprint(%r)\n" % table)
-    for name, code in (("reads.fence", 0), ("eager.saver", 1), ("nothing.here", 1)):
+    for name, code in (("trim.pointer", 0), ("eager.saver", 1), ("nothing.here", 1)):
         got = cli(name)
         said = got.stdout.strip()
         bad += [f"{name}: exit {got.returncode}, said {said!r}"] * (got.returncode != code or not said.startswith(name) or

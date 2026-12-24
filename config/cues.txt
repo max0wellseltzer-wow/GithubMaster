@@ -1,0 +1,7 @@
+# cue | reminder: said once a session, when the cue comes up (capsule.cue). Add one with `python .claude/hooks/memory.py add <type> "<title>" --when <cue>`.
+cmd:git\s+add\s+(-A|--all|\.)(\s|$) | git add -A is refused here, and a commit chained to it with it: stage by name (memory/failures/2026/2026-12-18_0920_git-add-a-is-refused-stage-by-name.md)
+cmd:\b(while|until)\b.*\bsleep\b | Waiting on a PR's CI: never write a polling loop (memory/procedures/2026/2026-12-18_1016_waiting-on-a-pr-s-ci-never-write-a-polling-loop.md)
+fail:GATE FAILED|REFUSED|rejected | A refused commit or push is fixed, never tried again in another form (memory/failures/2026/2026-12-18_2058_a-refused-commit-or-push-was-retried-in-another-form.md)
+file:.claude/switchboard.json | Which hooks run is asked of hookkit.hooks_in_force(top), the one reader of hook wiring (memory/procedures/2026/2026-12-19_0151_switchboard-effective-was-not-kept-hookkit-hooks-in-force-to.md)
+file:workshop/bench/exams.d/* | A bench arm named raw must pin what raw is (memory/failures/2026/2026-12-18_2009_a-bench-arm-named-raw-must-pin-what-raw-is.md)
+prompt:\b(hand ?off|next session)\b | Max: a handoff is a verb, start the next session unasked (memory/decisions/2026/2026-12-23_2209_max-pref-a-handoff-is-a-verb-start-the-next-session-unasked.md)
