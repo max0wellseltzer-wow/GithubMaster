@@ -144,6 +144,15 @@ def todos(top: Path) -> None:
         lines = marks[n % len(marks)] + "\n" + (marks[(n + 5) % len(marks)] + "\n" if n % 2 else "")
         put(top, f"src/m{n}.py", lines.encode("utf-8", "surrogateescape").replace(b"\xc3\xbf", b"\xff"))
         commit(top, f"m{n}")
+    put(top, "src/m3.py", "that one is done\n")               # gone from its file; a name with a space; a piece's own source
+    put(top, "src/a b.md", "- TODO twice\n")
+    put(top, "src/café.md", "  TODO an accent in the name\n")
+    put(top, ".claude/hooks/p.py", "# TODO not this project's\n")
+    commit(top, "m10")
+    put(top, "src/a b.md", "\n")
+    commit(top, "m11")
+    put(top, "src/a b.md", "  - TODO twice\n")
+    commit(top, "m12")
 
 
 SAYS = ["how do I install it", "HOW TO fix", "footsteps", "setup the db", "set up the db", "set  up", "installation",
