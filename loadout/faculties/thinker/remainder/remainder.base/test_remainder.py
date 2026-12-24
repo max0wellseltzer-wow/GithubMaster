@@ -11,7 +11,7 @@ def st(): return json.load(open(os.path.join(D, ".remainder", "state.json")))
 r("show", ok=False); r("start", "a", "b", ok=False); r("start", "x", "--kind", "zzz", ok=False)
 r("start", "find what breaks", "--max", "5"); r("start", "again", ok=False)
 r("add", "-", inp=F(("a", "early")), ok=False); r("close", ok=False)
-o = r("next"); assert "ROUND 1" in o and "Already found" not in o and "up to 7" in o
+o = r("next"); assert "ROUND 1" in o and "Already found" not in o and "no limit" in o
 r("add", "-", inp="[{\"where\": 1}]", ok=False)
 r("add", "-", inp=F(("f.py:one", "timeout reached while reading slow answers"), ("f.py:two", "empty list returns wrong total amount")))
 o = r("add", "-", inp=F(("F.py:one", "timeout reached while reading very slow answers"))); assert "already known as f1" in o
@@ -21,7 +21,7 @@ assert "f4 saved" in r("add", "-", inp=z) and "different" not in st()["found"][3
 o = r("add", "-", inp=F(("zzz.py", "empty list returns wrong total amount"))); assert "already known as f2" in o  # moved, same words
 # stopped mid-round: a new Claude sees the open round and what is in it
 o = r("show"); assert o.startswith("Next: remainder.py next") and "round 1 is half done" in o and "[4]" in o
-o = r("next"); assert "ROUND 1 (already begun, 4 in)" in o and "up to 3" in o and "f1 f.py:one" in o
+o = r("next"); assert "ROUND 1 (already begun, 4 in)" in o and "no limit" in o and "f1 f.py:one" in o
 assert len(st()["rounds"]) == 1
 o = r("close"); assert "4 new, 2 already known" in o and "Go on" in o
 a = r("next"); assert "ROUND 2" in a and "one past each" in a

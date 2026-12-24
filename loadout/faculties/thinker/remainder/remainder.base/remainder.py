@@ -104,7 +104,7 @@ def start(goal, kind="break", passes="", each=0, top=6):
     if kind not in ASK:
         raise SystemExit(f"--kind is one of {', '.join(ASK)}")
     write(path("state.json"), {"goal": goal, "kind": kind, "pass": passes or DEFAULT_PASS[kind],
-                               "each": each or (7 if kind == "break" else 12), "max": top,
+                               "each": each or (7 if kind == "break" else 12), "each_set": bool(each), "max": top,
                                "rounds": [], "found": [], "judged": 0})
     return "started. Now: next"
 
@@ -131,7 +131,9 @@ def card(s):
     if s["found"]:
         out += ["Already found. These, and rewordings of them, no longer count:"]
         out += [f"  {f['id']} {f['where']}: {f['claim'][:160]}" for f in s["found"]]
-    out += [f"Look with: {ask}", f"Bring up to {max(s['each'] - mine, 1)} more. Touch the real thing for each one before it goes in. Then: add, close."]
+    # the first, plain round has no limit: a cap there throttled a file set full of plain flaws (16 held against 21 for one plain ask)
+    bring = "Bring every one you can show: there is no limit this round." if n == 1 and s["kind"] == "break" and not s.get("each_set") else f"Bring up to {max(s['each'] - mine, 1)} more."
+    out += [f"Look with: {ask}", f"{bring} Touch the real thing for each one before it goes in. Then: add, close."]
     return "\n".join(out)
 
 

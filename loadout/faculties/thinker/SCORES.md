@@ -69,3 +69,6 @@ The strange ideas were rated less likely to work than plain ones. A helper who h
 
 Each mended idea against its own unmended version, right and new together: better in 11 of 12, worse in 1 (sign test, two-sided, 0.006). Fascination against reason on the same 80 seeds: newer by 0.4 and less right by 0.4, a tie on the two together. Fascination stays, because the mend repairs rightness and nothing repairs newness. Reason with mend was not tried.
 
+## Remainder's one loss, found and fixed (24 December 2026)
+On one of three file sets Remainder held 16 flaws to a plain ask's 21. Its first round was told to bring up to 7, while the plain ask, with no number, brought 21 at once; the later rounds, each looking one particular way, found 1 or 2 more each. The first, plain round now has no limit. Rerun on the same files for three rounds, two blind judges with four planted false claims (none let through) held 26 for the rounds against 21 for the plain ask, weight 46 and 48 against 36 and 37. 14 were found only by the rounds, 9 only by the plain ask.
+
