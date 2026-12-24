@@ -346,8 +346,7 @@ def backup(repo: Path, found: dict, done: dict, session: str = "") -> None:
     # --force: the refs are this session's own backups, moved as the work moves. No --no-verify: the repo's pre-push
     # hook (GithubMaster's refuses a retired address) has its say on every push.
     code, text = git(repo, "push", "--force", "--quiet", found["remote"], *found["specs"])
-    why = next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
-                or "rejected" in line), "")[:80]
+    why = policy(text)
     refused = why or next((line.strip() for line in text.splitlines() if "error" in line.lower()), "refused")[:80]
     found["outcome"] = "pushed" if code == 0 else f"refused ({refused})"
     done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
