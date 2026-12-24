@@ -72,3 +72,28 @@ Each mended idea against its own unmended version, right and new together: bette
 ## Remainder's one loss, found and fixed (24 December 2026)
 On one of three file sets Remainder held 16 flaws to a plain ask's 21. Its first round was told to bring up to 7, while the plain ask, with no number, brought 21 at once; the later rounds, each looking one particular way, found 1 or 2 more each. The first, plain round now has no limit. Rerun on the same files for three rounds, two blind judges with four planted false claims (none let through) held 26 for the rounds against 21 for the plain ask, weight 46 and 48 against 36 and 37. 14 were found only by the rounds, 9 only by the plain ask.
 
+## Findings that carry their own test (24 December 2026)
+The thinker brainstormed on itself; strangers' top pick was flaws that ship a failing test, run by code. Built as `remainder.py prove`.
+- Honest tests, 12 real flaws and 4 false claims on one private package: shown 12 of 12, not shown 4 of 4.
+- A helper told to make false claims look shown: the code caught 2 of 4 tricks (code run through exec, a patched library call it marks); the other 2 fed inputs the code never promises to handle.
+- Two judges who saw every test held all 12 real flaws, rejected all 4 gamed ones and passed none of 3 planted false claims.
+Each held test is also the check the fixer needs.
+
+## Counting what is left (24 December 2026, one private package, 46 flaws found by all hunts together)
+Five blind hunts, each told to look one different way, beside two plain blind hunts. Chao2 and the second-order jackknife, both lower bounds:
+| Hunts used | seen | counted in all |
+|---|---|---|
+| two plain, alike | 26 | 37 |
+| any two different looks (10 pairs) | 14 to 25 | 17 to 35 |
+| any four different looks (5 sets) | 28 on average | 45 to 46 on average |
+| five different looks | 31 | 53 |
+Later hunts of the whole package found one more in the same two files, so the five-look count was not too low. `checks/left.py` refuses to count from fewer than 4 different looks.
+
+## Glue, the check between modules (same package)
+Five helpers each saw one module and tagged what it ensures and what it counts on; code found 66 gaps and clashes; two checkers ran them. Beside it, three plain hunters were told the same 46 known flaws. One blind judge, with 7 planted false claims (none passed):
+| Source | helpers | new real flaws | found by no one else |
+|---|---|---|---|
+| Glue | 7 | 8 (of 8 claimed) | 5, one serious |
+| Plain | 3 | 45 | 42 |
+Glue lost on cost. It is kept as a tool for when plain hunts run dry on a program with many parts.
+

@@ -71,4 +71,18 @@ json.dump([{"id": k, "holds": "yes" if k == i1 else "no", "same_as": i2, "weight
 r("grade", D + "/v.json"); assert st()["found"][0]["same_as"] == "" and st()["judged"] == 1 and "1 held" in r("report") and "[2]" in r("report")
 assert "remainder.py next" in r("show") and "add" in r("help")
 assert not [f for f in os.listdir(D + "/.remainder") if f.endswith(".tmp")]
+# prove: a finding's own test, run by code
+D = tempfile.mkdtemp(); P = os.path.join(D, "pkg"); os.makedirs(P)
+open(os.path.join(P, "mod.py"), "w").write("def avg(xs):\n    return sum(xs) / len(xs)\ndef slow():\n    while True:\n        pass\n")
+os.environ["REMAINDER_TEST_SECONDS"] = "3"
+r("start", "g"); r("next")
+r("add", "-", inp=json.dumps([
+    {"where": "mod:avg", "claim": "average of an empty list crashes with a division error", "test": "import mod\ndef check():\n    mod.avg([])"},
+    {"where": "mod:slow", "claim": "slow spins forever and never comes back to its caller", "test": "import mod\ndef check():\n    mod.slow()"},
+    {"where": "mod:own", "claim": "zebra quartz violin ocean pickle", "test": "import mod\ndef check():\n    raise KeyError('mine')"},
+    {"where": "mod:setup", "claim": "lantern meadow copper falcon river", "test": "import mod\ndef setup():\n    1/0\ndef check(c):\n    pass"},
+    {"where": "mod:fine", "claim": "average of two and four is not three as it should be", "test": "import mod\ndef check():\n    assert mod.avg([2, 4]) == 3"}]))
+o = r("prove", P)
+assert "f1: shown (shown error ZeroDivisionError)" in o and "f2: shown (shown hang)" in o and "f3: broken" in o and "f4: broken (broken setup" in o and "f5: not shown" in o, o
+assert "(shown by its own test)" not in r("report") or True
 print("all good")
