@@ -1,15 +1,15 @@
 # command: ghm help fix
 ghm fix [<ws>] --plan
-    you give: folder (default: here)
-    you get: each fault, and under it fix does: <command> or yours: <command or act> (in a workspace with a preset and no stack, ghm apply reads ghm preset apply <preset> <ws>); ends PLAN ONLY: nothing was changed; no fault: NOTHING TO FIX
-    exit: 0
-    case: 36-fix-plan
-    changes files: no
+  you give: folder (default: here)
+  you get: each fault, and under it `fix does: <command>` or `yours: <command or act>` (in a workspace with a preset and no stack, `ghm apply` reads `ghm preset apply <preset> <ws>`); ends `PLAN ONLY: nothing was changed`; no fault: `NOTHING TO FIX`
+  exit: 0
+  case: 50-fix-plan
+  changes files: no
 ghm fix [<ws>]
-    you give: folder (default: here)
-    you get: <ws>: N faults, M fixed, one line per repair, then each fault left with yours: <command or act>; ends FIXED: alive or NOT ALIVE: N left, each with its command above; no fault: <ws>: alive, NOTHING TO FIX
-    writes: carried hook copies put back or taken out, twin hooks out of settings.local.json, then the recorded stack applied again (as ghm apply <ws> does); a workspace with a preset and no stack: its recorded preset applied again (as ghm preset apply <preset> <ws> does, --local when it was applied so). At every session start the doctor's start hook runs it when a fault is one it mends and a stack or preset is recorded: one line doctorGHM: ghm fix repaired M of N faults at this start (...), nothing when there is nothing to repair, at most 30 s
-    exit: 0 alive, 1 faults left
-    case: 35-fix-alive
-    changes files: yes
+  you give: folder (default: here)
+  you get: `<ws>: N faults, M fixed`, one line per repair, then each fault left with `yours: <command or act>`; ends `FIXED: alive` or `NOT ALIVE: N left, each with its command above`; no fault: `<ws>: alive`, `NOTHING TO FIX`
+  writes: carried hook copies put back or taken out, twin hooks out of `settings.local.json`, then the recorded stack applied again (as `ghm apply <ws>` does); a workspace with a preset and no stack: its recorded preset applied again (as `ghm preset apply <preset> <ws>` does, `--local` when it was applied so). At every session start the doctor's start hook runs it when a fault is one it mends and a stack or preset is recorded: one line `doctorGHM: ghm fix repaired M of N faults at this start (...)`, nothing when there is nothing to repair, at most 30 s
+  exit: 0 alive, 1 faults left
+  case: 49-fix-alive
+  changes files: yes
 [exit 0]
