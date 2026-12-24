@@ -17,6 +17,7 @@ Findings (each line reads `<point>  <what>  needle: <command>`):
   ghost       a worktree registered but its folder is gone
   rested      local branches fully merged into the default branch, checked out nowhere (RESTED_NAMED named)
   drifted     a local branch whose upstream is gone
+              (neither when the branch was made or moved in the last SLEEP_DAYS: that is new work)
   dreaming    a folder under .claude/worktrees/ that is no registered worktree (a leftover copy)
   heavy sleep sleeping worktrees and dreaming folders together over HEAVY bytes
 --start skips the size scan (and so `heavy sleep`) when there are more than FAST_MAX worktrees.
@@ -121,6 +122,15 @@ def default_branch(repo: Path) -> str | None:
     return None
 
 
+def moved(shared: Path | None, name: str, tip: str) -> float:
+    """When a branch last moved or was made: the last line of its reflog, else its tip's commit date."""
+    try:
+        return float((shared / "logs" / "refs" / "heads" / name).read_text(encoding="utf-8", errors="replace")
+                     .splitlines()[-1].partition("\t")[0].split()[-2])
+    except (OSError, IndexError, ValueError, TypeError):
+        return float(tip) if tip.isdigit() else 0.0
+
+
 def points(repo: Path, now: float | None = None, fast: bool = False) -> list[str]:
     """Every sleeper in one repository, one line each. fast=True skips the size scan when there are many worktrees."""
     now = time.time() if now is None else now
@@ -153,9 +163,14 @@ def points(repo: Path, now: float | None = None, fast: bool = False) -> list[str
                           + (f", {mb(disk)}" if sizes else "") + (", has uncommitted changes" if dirty else ""),
                           f"`git worktree remove {path}`" + (f" after checking `git -C {path} status`" if dirty else "")))
     base = default_branch(repo)
-    out_, code = git(repo, "for-each-ref", "--format=%(refname:short) %(upstream:track)", "refs/heads")
-    gone = [row.split()[0] for row in out_.splitlines() if code == 0 and "[gone]" in row]
-    held = {w.get("branch") for w in wts}
+    out_, code = git(repo, "for-each-ref", "--format=%(refname:short) %(committerdate:unix) %(upstream:track)", "refs/heads")
+    rows = [row.split() for row in out_.splitlines()] if code == 0 else []
+    shared = common(repo)
+    # a branch made or moved in the last days is someone's new work, not a leftover: a merged tip is also what a
+    # branch made a second ago looks like
+    awake = {row[0] for row in rows if (now - moved(shared, row[0], row[1])) / 86400 <= SLEEP_DAYS}
+    gone = [row[0] for row in rows if row[-1] == "[gone]" and row[0] not in awake]
+    held = {w.get("branch") for w in wts} | awake
     for name in gone:
         found.append(line("drifted", f"{name} has lost its upstream", f"`git branch -D {name}` after checking it"))
     if base:
@@ -275,17 +290,26 @@ def selftest() -> int:
                       and "git worktree prune" in got[0]))
         git(repo, "worktree", "prune")
         git(repo, "branch", "-D", "gh")
-        git(repo, "branch", "done")
+        aged = lambda name: subprocess.run(["git", *c, "branch", name], cwd=repo, env=env, capture_output=True)  # noqa: E731
+        git(repo, "branch", "feature-next")
+        cases.append(("a branch made just now for new work is not asleep", names() == []))
+        git(repo, "branch", "-D", "feature-next")
+        aged("done")
         got = points(repo)
         cases.append(("a merged branch is rested", [p[:12].strip() for p in got] == ["rested"] and "done" in got[0]))
         git(repo, "branch", "-d", "done")
         git(repo, "push", "-q", "origin", "main:gone")
         git(repo, "branch", "--track", "lost", "origin/gone")
         git(repo, *c, "checkout", "-q", "lost")
-        git(repo, *c, "commit", "-q", "--allow-empty", "-m", "l")
+        subprocess.run(["git", *c, "commit", "-q", "--allow-empty", "-m", "l"], cwd=repo, env=env, capture_output=True)
         git(repo, "checkout", "-q", "main")
         git(remote, "branch", "-D", "gone")
         git(repo, "fetch", "-q", "-p")
+        kept = (common(repo) / "logs/refs/heads/lost").read_bytes()
+        git(repo, "update-ref", "--create-reflog", "refs/heads/lost", "lost~1")
+        git(repo, "update-ref", "--create-reflog", "refs/heads/lost", "lost@{1}")
+        cases.append(("a branch still worked on has not drifted", names() == []))
+        (common(repo) / "logs/refs/heads/lost").write_bytes(kept)
         got = points(repo)
         cases.append(("a branch whose upstream is gone has drifted", [p[:12].strip() for p in got] == ["drifted"]
                       and "branch -D lost" in got[0]))
@@ -296,8 +320,7 @@ def selftest() -> int:
         first, second = report(repo, got), report(repo, got)
         later = report(repo, got, now=time.time() + REMIND + 1)
         cases.append(("a start tells a finding once, and again a day later", bool(first) and second == "" and bool(later)))
-        common = Path(git(repo, "rev-parse", "--git-common-dir")[0])
-        (common if common.is_absolute() else repo / common).joinpath(TOLD).unlink(missing_ok=True)
+        (common(repo) / TOLD).unlink(missing_ok=True)
         hook = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True, text=True,
                               input=json.dumps({"cwd": str(repo / ".claude"), "source": "startup"}), timeout=120)
         cases.append(("the SessionStart hook (stdin event, a subfolder's cwd) prints the finding",
