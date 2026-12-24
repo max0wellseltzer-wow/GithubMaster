@@ -747,6 +747,8 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
             os.chmod(hooks / name, 0o755)
     (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
     env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
+    # A cloud session's own variables can hold an em dash; an ASCII Python raises before it starts any child with one.
+    env = {key: value for key, value in env.items() if value.isascii()}
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
             "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
         del env[key]
@@ -1635,6 +1637,8 @@ def selftest() -> int:
             print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
         if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
             problems.append("hostile() kept a git key the caller's environment passed")
+        if "NOTE" in hostile(Path(tmp) / "machine", {"NOTE": "a \u2014 b"}):
+            problems.append("hostile() kept a variable its ASCII locale cannot hand to a child process")
         if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
             problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
         lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})
