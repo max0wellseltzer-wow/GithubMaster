@@ -212,3 +212,6 @@ loadout/kits/find/reads/reads.outline -> (deleted)
 loadout/kits/find/reads/reads.once -> (deleted)
 loadout/kits/find/reads/reads.fence -> (deleted)
 loadout/presets/experiments/race/race-reads.json -> (deleted)
+# 2026-12-24, Max: "Yes" (PR 538: renumber one test file, delete a duplicate; 39 was taken by 39-preset, and 40-help-fix ran the same command as 55-help-command with the same output)
+workshop/bench/surface/39-doctor-json.txt -> workshop/bench/surface/57-doctor-json.txt
+workshop/bench/surface/40-help-fix.txt -> (deleted)
