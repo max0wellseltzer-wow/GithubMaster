@@ -4,7 +4,8 @@ One-word starts. Type `deep` (or `batch`, `plan`, `review`, `away`) as the whole
 steps and asks for your one goal. Case and spaces do not matter. `deep please`, `hello` or an unknown word: nothing happens
 and nothing is spent. A prompt is never blocked.
 
-What it does: injects the type's steps as context and writes the type to `.claude/session-type.txt`.
+What it does: injects the type's steps as context and writes the type to `.claude/session-type.txt`. With `packet.state` installed, the type and
+where its steps are come back after a `/clear` or a compaction.
 
 What it cannot do, plainly: a hook cannot change settings in a running session. Typing the word does NOT apply the
 preset's pieces or limits (env, cache TTL). It switches the steps the session follows. For the limits too, run

@@ -1,7 +1,8 @@
 """triage.py <file>: every numeric claim in a file, listed by code, with the five-bin sheet for a second reader.
 
     python triage.py <file>           one row per number: line, column, number, the line's words
-    python triage.py --fails [--known scratch/known_fails.txt] [--save] < pytest.log     failures split novel vs known
+    python triage.py --fails [--known scratch/known_fails.txt] [--flaky FILE] [--save] < pytest.log     failures split
+                                                                novel vs known, each novel one seen flaky before marked
     python triage.py --selftest
 
 Builds the core only: the extractor and the sheet. It starts no reader; the second reader is a session the owner
@@ -12,11 +13,14 @@ wrong), uncheckable (nothing here can decide it), open (not sorted yet; the card
 unsorted visible). Exit 0; the last line says how many numbers on how many lines.
 Carries the novel-vs-known split of a pytest log's failing tests (--fails; --save records the novel ones as known; the
 known file is the `node<TAB>label` table) from bins.five (folded 2026-12-18). Silent when the log has no failure.
+A novel failure whose test file is in a command tests.flaky saw fail and then pass unchanged (its list, flaky.txt in the
+git folder) is marked `flaky before`: look for what varies before changing code.
 """
 
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -56,13 +60,28 @@ def split(nodes: list, known: set) -> tuple:
     return [n for n in nodes if n not in known], [n for n in nodes if n in known]
 
 
-def fails_report(log: str, path: Path, save: bool = False) -> str:
-    """One counts line and up to five novel nodes; "" when the log has no failure. `save` records novel ones as known."""
+def flaky_list() -> Path:
+    """Where tests.flaky keeps the commands it saw fail and then pass unchanged: flaky.txt in the git folder here."""
+    done = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
+    return Path(done.stdout.strip() or ".claude") / "flaky.txt"
+
+
+def flaky_before(node: str, commands: list) -> bool:
+    """One of the commands names this very test, or its whole file; a command that named another test of it does not count."""
+    file = node.split("::")[0]
+    return any(word == file or node == word or node.startswith((word + "::", word + "["))
+               for command in commands for word in command.replace('"', " ").replace("'", " ").split())
+
+
+def fails_report(log: str, path: Path, save: bool = False, commands: list = ()) -> str:
+    """One counts line and up to five novel nodes, those seen flaky before marked; "" when the log has no failure.
+    `save` records novel ones as known."""
     nodes = red_nodes(log)
     if not nodes:
         return ""
     fresh, old = split(nodes, known_nodes(path))
-    out = [f"failures {len(nodes)}: novel {len(fresh)} known {len(old)}"] + [f"  novel: {n}" for n in fresh[:5]]
+    out = [f"failures {len(nodes)}: novel {len(fresh)} known {len(old)}"] + [
+        f"  novel: {n}" + ("  (flaky before: failed, then passed unchanged)" if flaky_before(n, commands) else "") for n in fresh[:5]]
     out += [f"  ... {len(fresh) - 5} more novel"] * (len(fresh) > 5)
     if save and fresh:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -95,6 +114,11 @@ def selftest() -> int:
     fresh, old = split(red_nodes(log), known_nodes(known_file))
     bad += [f"novel/known split wrong: {fresh} {old}"] * (fresh != ["t/a.py::one", "t/c.py::three"] or old != ["t/b.py::two"])
     bad += ["silent case: no failures gave a split"] * (red_nodes("3 passed\n") != [])
+    seen = ["pytest -q t/c.py", "pytest 't/a.py::two'"]           # t/c.py whole, and another test of t/a.py
+    marked = [n for n in ("t/a.py::one", "t/a.py::two", "t/a.py::two[1]", "t/c.py::three", "t/cc.py::x") if flaky_before(n, seen)]
+    bad += [f"seen flaky before: {marked}"] * (marked != ["t/a.py::two", "t/a.py::two[1]", "t/c.py::three"])
+    told = fails_report(log, known_file, commands=seen)
+    bad += [f"the report does not mark a flaky failure: {told!r}"] * ("t/c.py::three  (flaky before" not in told or "t/a.py::one  (" in told)
     first = fails_report(log, known_file, save=True)
     bad += [f"failure report wrong: {first!r}"] * ("failures 3: novel 2 known 1" not in first or "novel: t/a.py::one" not in first)
     bad += ["after save a failure was still novel"] * ("novel 0 known 3" not in fails_report(log, known_file))
@@ -108,7 +132,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--fails"]:
         arg = sys.argv[2:]
         known = Path(arg[arg.index("--known") + 1]) if "--known" in arg else Path("scratch/known_fails.txt")
-        said = fails_report(sys.stdin.read(), known, "--save" in arg)
+        flaky = Path(arg[arg.index("--flaky") + 1]) if "--flaky" in arg else flaky_list()
+        said = fails_report(sys.stdin.read(), known, "--save" in arg,
+                            flaky.read_text(encoding="utf-8", errors="replace").splitlines() if flaky.is_file() else [])
         print(said) if said else None
         sys.exit(0)
     if len(sys.argv) != 2 or not Path(sys.argv[1]).is_file():

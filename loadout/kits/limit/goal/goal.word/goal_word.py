@@ -4,6 +4,7 @@ called and nothing is ever refused.
 When the whole prompt is exactly one word that names a session type (deep, batch, plan, review, away, ...;
 case and surrounding space ignored), the hook puts that type's rules in front of the model, records the choice
 in .claude/session-type.txt and tells the model to ask the user for one goal. Any other prompt: no output.
+packet.state reads that file and names the type again after a /clear or a compaction, where the rules said here are lost.
 
 The honest limit: a hook cannot change settings mid-session. The pieces and environment limits a preset
 sets (`presetGHM.py apply <type> .`) stay as they are; this switches the steps the session follows, for this

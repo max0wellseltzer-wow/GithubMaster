@@ -20,4 +20,6 @@ kits/find/recall/recall.blindspot
 kits/find/recall/recall.cited
 kits/find/recall/recall.diffnote
 kits/find/recall/recall.dupe
+# memory.decay reads what recall.cited keeps (`memory_decay.py cold`: notes nobody reads, notes read and never used).
+kits/remember/memory/memory.decay
 kits/remember/memory/memory.commitclock

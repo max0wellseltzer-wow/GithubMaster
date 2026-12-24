@@ -7,7 +7,7 @@ a part it cannot read (no network, no gh, no transcripts) is named on the page a
     python <GithubMaster>/loadout/weeklyGHM.py --selftest
 
 Where it reads. Landed: git log of master (local, works offline). Waiting: open pull requests through `gh api` (REST
-only) and handoff lines in workshop/vaults/perm handoffs/. Sessions: scoreGHM.py's own board, not recounted here.
+only), handoff lines in workshop/vaults/perm handoffs/, and the pieces sleep.rent proposes for removal (its night list). Sessions: scoreGHM.py's own board, not recounted here.
 """
 
 from __future__ import annotations
@@ -102,6 +102,12 @@ def read_score(repo: Path) -> list[str]:
     return scoreGHM.board(scoreGHM.scored(paths, usageGHM.stubs(repo)), 8)
 
 
+def read_rent(repo: Path) -> list[str]:
+    """The pieces sleep.rent proposes for removal: ghm-night/rent.txt in the git folder, without its heading."""
+    listed = Path(run(["git", "rev-parse", "--absolute-git-dir"], repo).strip()) / "ghm-night" / "rent.txt"
+    return [line.strip() for line in listed.read_text(encoding="utf-8").splitlines()[1:] if line.strip()] if listed.is_file() else []
+
+
 def part(read, *args):
     """(value, None) or (None, why): one unreadable part never stops the page."""
     try:
@@ -129,7 +135,7 @@ def sentence(rows: list[str]) -> str:
     return text + "."
 
 
-def page(log, prs, handoffs, score, days: int = 7) -> str:
+def page(log, prs, handoffs, score, days: int = 7, rent=((), None)) -> str:
     """Each argument is (value, why-not). Plain short sentences."""
     out = ["# Your week", "", "## What landed this week", ""]
     if log[1]:
@@ -156,6 +162,12 @@ def page(log, prs, handoffs, score, days: int = 7) -> str:
         out += [f"- From a handoff: {line}" for line in handoffs[0]]
         if not handoffs[0]:
             out.append("No handoff asks for you.")
+    if rent[1]:
+        out.append(f"I could not read which pieces have no proof. ({rent[1]})")
+    elif rent[0]:
+        many = "s have no fresh proof that they help" if len(rent[0]) != 1 else " has no fresh proof that it helps"
+        out += ["", f"{len(rent[0])} installed piece{many}. "
+                "Nothing was removed; you decide.", ""] + [f"- {line}" for line in rent[0]]
     out += ["", "## How sessions are going", ""]
     if score[1]:
         out.append(f"I could not read the sessions. ({score[1]})")
@@ -209,6 +221,20 @@ def selftest() -> int:
             problems.append(f"the page does not say {want!r}")
     if "Half done" in text:
         problems.append("a draft pull request was listed")
+    if "no fresh proof" in text:
+        problems.append("a week with no list from sleep.rent speaks of one")
+    with_rent = page(log, prs, hand, score, rent=(["old_piece: no receipt"], None))
+    if "1 installed piece has no fresh proof" not in with_rent or "- old_piece: no receipt" not in with_rent:
+        problems.append("the pieces sleep.rent proposes are not on the page")
+    import tempfile
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+        none = read_rent(repo)
+        (repo / ".git" / "ghm-night").mkdir()
+        (repo / ".git" / "ghm-night" / "rent.txt").write_text("Proposed for removal:\na: no receipt\nb: old\n", encoding="utf-8")
+        if none != [] or read_rent(repo) != ["a: no receipt", "b: old"]:
+            problems.append(f"sleep.rent's list was read as {none} and {read_rent(repo)}")
     bad = page(log, (None, "gh failed"), hand, (None, "no transcripts"))
     for want in ("I could not read the open pull requests. (gh failed)", "I could not read the sessions.", "- Merge PR 152"):
         if want not in bad:
@@ -233,7 +259,7 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=7)
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
-    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days)
+    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days, part(read_rent, repo))
     out = Path(a.out) if a.out else repo / "weekly.md"
     out.write_text(text, encoding="utf-8")
     print(out.as_posix())
