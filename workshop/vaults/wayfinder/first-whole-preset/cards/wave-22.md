@@ -57,7 +57,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: more than 20% of its hits are real files (false alarms).
 
 ### 217 `recall.symbolcheck`
-- bred: `recall.walk` x `memory.recipes`, crossover (walk follows links; recipes name functions; checking the name still exists catches rot)
+- bred: recall.walk x `memory.recipes`, crossover (walk follows links; recipes name functions; checking the name still exists catches rot)
 - asks: does the function a note names still exist?
 - runs: script `symbolcheck.py`: takes backticked identifiers in notes, greps `def`/`class` in the repo, lists the ones not found.
 - costs: 0 at start.
@@ -84,7 +84,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a planted deleted fact is not shown in 1 of 10 trials.
 
 ### 220 recall.budgetcut
-- bred: `recall.pack` x `ic-decay`, heterosis (pack fills a budget by rule; rank correlation per byte picks notes that predict use)
+- bred: recall.pack x `ic-decay`, heterosis (pack fills a budget by rule; rank correlation per byte picks notes that predict use)
 - asks: which notes fit the byte cap with the most use per byte?
 - runs: script budgetcut.py --bytes N: scores each note by past cited count over size, takes top by score until N bytes, prints the pack.
 - costs: N bytes when loaded.

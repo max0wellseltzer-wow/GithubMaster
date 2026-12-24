@@ -132,18 +132,13 @@ PIECE = {
     "budget.lean": [8],           # one headless run with the lean stack: a helper of the cheap kind
     "budget.meter": [12],         # the price of the next turn
     "budget.price": [12],         # a price tag on a task before it starts
-    "budget.startgate": [1],      # fails when a preset's start bytes pass its budget: the start capped
     "budget.window": [12],        # the five-hour usage window
     # kits/limit/cache
     "cache.freeze": [5],          # a session well under way asks before editing a file its prompt prefix is made of
     "cache.handoff": [5, 10],     # a handoff written before the cache is lost, at the size where it would compact
-    "cache.headless": [5],        # claude -p without the per-machine prompt sections: the same start, the cache holds
     "cache.keep": [5],            # asks before a model switch throws a warm cache away
     "cache.lint": [5],            # exits 1 when a session's start changes from one start to the next
-    "cache.price": [5],           # says what breaking the warm cache costs before /compact, /model or a tool change
     "cache.probe": [5],           # how much of a start was read from a cache
-    "cache.startfile": [5],       # warns once a file before an edit rewrites a file loaded at start
-    "cache.tail": [5],            # one place for changing text, with the prompt, capped: the prefix stays the same
     # kits/limit: breath, deny, dry, goal, plugins, run, scope, skills, slow, subagents, timebox, tools, wip
     "breath.commit": [],          # after 8 turns of uncommitted work, told to commit a savepoint; an undo, not a slot
     "deny.base": [],              # rules for what cannot be taken back: a safety, not a slot
@@ -155,7 +150,6 @@ PIECE = {
     "plugins.on": [],             # switches plugins on; the slot depends on the plugin, see PLUGIN below
     "run.lean": [8],              # a headless run that starts small: the cheap model does the step
     "scope.path": [11],           # a prompt `scope: <path>` limits the session's edits to that path: one area kept
-    "skills.base": [1],           # SessionStart hook for skills: the listing is kept small
     "skills.cap": [2],            # a skill's body small enough to read whole
     "skills.forced": [7],         # the forced saving languages' rules, every session
     "skills.harness": [1],        # one harness on a workspace, costing nothing until needed
@@ -272,12 +266,10 @@ PIECE = {
     "watch.mood": [11],           # the owner sounds frustrated or repeats: stop, restate the ask, change approach
     "watch.retro": [],            # a weekly retro of commits, hot files and reverts, on demand; for the owner
     "watch.reverts": [],          # what was tried and backed out, on demand; a report for the owner
-    "watch.rhythm": [],           # a weekday by hour grid of when commits happen, on demand; for the owner
     "watch.selfmood": [4],        # replies that keep apologizing or agreeing are sent back once to change approach
     "watch.silence": [],          # after 5 silent minutes the session tells the owner what it is doing; for the owner
     "watch.since": [6],           # a new session is told which commits arrived since the last one ended
     "watch.swallowed": [],        # hooks whose errors were swallowed are named at start; a setup fault, not a slot
-    "watch.timeline": [],         # a sparkline of commits per day, on demand; a report for the owner
     "watch.todos": [6],           # a new session is told which TODO lines the last 10 commits added
 }
 

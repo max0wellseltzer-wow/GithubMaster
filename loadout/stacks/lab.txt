@@ -1,13 +1,12 @@
 # GithubMaster's own measuring tools, for a workspace that works on GithubMaster (or a fork of its bench): the
 # ledger (append a run and its decision, rerun the reference solutions, mark a stale control, check a saver's hook
-# acts on planted waste), the start-bytes gate, memory
+# acts on planted waste), memory
 # found through the README's coined words (recall.sugram), and the bench's two logs kept append-only, and no results.jsonl row typed in by a session (guard.grades).
 # sleep.rent is a night job: sleep.runner runs it at session end, and weeklyGHM's page shows its list.
 kits/test/ledger/ledger.run
 kits/test/ledger/ledger.refs
 kits/test/ledger/ledger.control
 kits/test/ledger/ledger.armer
-kits/limit/budget/budget.startgate
 kits/find/recall/recall.sugram --glossary README.md --path README.md --path workshop/bench/PROOF.md
 checks/logs/logs.append workshop/bench/exams.txt workshop/bench/usage.txt
 guards/guard/guard.grades

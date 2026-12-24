@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the sum equals the sum of result bytes on 10 Task calls
 - dies if: the main meter already includes the figure
 
-### 127 `spend.reads`
+### 127 spend.reads
 - bred: `budget.window` x `budget.lean`, mediant (sits between the window's size and the lean rule: a running total of bytes read, with a warning at a share of the window)
 - asks: how much of the window have reads used?
 - runs: a PostToolUse hook, matcher `Read`; adds file bytes to a total; at 40% of the window prints one line

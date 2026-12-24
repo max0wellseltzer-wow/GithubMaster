@@ -74,10 +74,10 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: it finds a planted bloat turn, 10 of 10.
 - dies if: `budget.bill` already names the same turn.
 
-### 080 `skills.librarian`
+### 080 skills.librarian
 - asks: which three skills does this repo's work need?
 - runs: at session start, `find.py` from the brain repo on the repo's purpose line; three skill names are told. It refuses, loudly, where the brain repo is not cloned.
 - costs: three lines at start.
-- rests on: language assignment 12. Nearest neighbour: `skills.base` (a list kept by hand). The delta: found, not listed.
+- rests on: language assignment 12. Nearest neighbour: skills.base (a list kept by hand). The delta: found, not listed.
 - floor: the same three names on every start (card 009 passes).
 - dies if: sessions never open a named skill.

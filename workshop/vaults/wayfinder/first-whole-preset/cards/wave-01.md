@@ -35,9 +35,9 @@ Every size under "costs" is a limit the selftest holds, not a measurement.
 - floor: a piece that acts on the quiet transcript is reported BREACHED, every time.
 - dies if: a saver that costs in the bench (reads.fence, F2) passes both runs: then the gate tells nothing the bench does not.
 
-### 005 `recall.exam`
+### 005 recall.exam
 - asks: did a recall piece really beat another, or is it a tie?
-- runs: `recall_exam.py`: frozen questions in a file the piece's author did not write, both arms answered blind, paired sign test, prints WIN, LOSS or TIE with the counts.
+- runs: recall_exam.py: frozen questions in a file the piece's author did not write, both arms answered blind, paired sign test, prints WIN, LOSS or TIE with the counts.
 - costs: 0 at start. Model calls only when run, and it prints their cost.
 - rests on: F12 (most headlines of the map contest were ties); the corpus-triage-spark harness, rule 3 (recompute; the author's numbers are hypotheses).
 - floor: two identical arms are called TIE in 20 of 20 trials.

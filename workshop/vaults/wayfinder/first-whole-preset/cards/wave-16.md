@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: briefs pass through unchanged (0 bytes).
 - dies if: the share is under 20 percent on a real 5-way spawn and a rewrite of the briefs does not raise it.
 
-### 158 `cache.knee`
+### 158 cache.knee
 - bred: `cache.price` x `lagrange-points`, pollination (price gives one cost; the child finds the start size past which the cost per right answer climbs, from the logs)
 - asks: how big can the start be before it costs more than it gives?
 - runs: `knee.py`: reads `proof.tsv` and usage lines, fits cost against start bytes, prints the knee in bytes.

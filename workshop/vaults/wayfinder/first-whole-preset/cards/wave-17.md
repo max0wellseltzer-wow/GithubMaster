@@ -11,8 +11,8 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: right answers on the wide task, no worse; spawns not blocked, only flagged.
 - dies if: briefs flagged by it are not later re-sent with a fix more often than unflagged ones, over 20 spawns.
 
-### 162 `route.stamp`
-- bred: `route.ladder` x `model-at-resume-check`, crossover (ladder picks a setting but never records it; resume-check records nothing at start; the child stores and compares)
+### 162 route.stamp
+- bred: route.ladder x `model-at-resume-check`, crossover (ladder picks a setting but never records it; resume-check records nothing at start; the child stores and compares)
 - asks: was this resumed session started on the model and effort the job was priced for?
 - runs: SessionStart (all sources): writes model and effort to `scratch/route/stamp.json`; on source `resume` prints one line naming a mismatch with the stamp.
 - costs: one hook run at start; about 200 bytes printed only on mismatch.
@@ -29,7 +29,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: right answers on the wide task no worse; bytes per spawn up by at most 600.
 - dies if: spawns with the block break the rules (heredoc writes, wrong paths) no less often than spawns without it, over 20 spawns.
 
-### 164 `route.pastecap`
+### 164 route.pastecap
 - bred: `subagents.base` x `subagent-loadout-trim`, crossover (base passes the brief through; loadout-trim says paste less; the child finds pasted blocks and names the path to send instead)
 - asks: is the brief pasting file text the worker could read itself?
 - runs: PreToolUse, matcher `Task`: finds fenced blocks or runs of over 40 lines in the brief that match a file under the cwd; prints the path and the saved bytes.
@@ -57,7 +57,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the printed rate differs from a hand count by more than 1 in 20 rows.
 
 ### 167 route.echo
-- bred: `route.reader` x `subagent-preamble`, crossover (reader makes the parent read a report cheaply; the preamble tells the worker its format; the child checks the report matched the format)
+- bred: route.reader x `subagent-preamble`, crossover (reader makes the parent read a report cheaply; the preamble tells the worker its format; the child checks the report matched the format)
 - asks: did the worker report in the length and shape its brief asked?
 - runs: SubagentStop: compares report lines to the `at most N lines` in the brief (read from the transcript) and prints one line when it is over.
 - costs: one hook run per subagent stop; 0 at start.
@@ -65,7 +65,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no report altered or dropped.
 - dies if: over 20 subagents, the over-length reports it flags are not larger on average than the others.
 
-### 168 `route.delegid`
+### 168 route.delegid
 - bred: `approval-under-delegation-gap` x route.dispatch, symbiogenesis (dispatch sends work but leaves no id; the gap skill lists delegation ids after the fact; the child stamps each spawn with an id at the moment)
 - asks: which delegation was this decision made under?
 - runs: PreToolUse matcher `Task`: writes a row (id, time, first 80 bytes of brief, model) to `scratch/route/delegations.tsv` and adds `[d:<id>]` to the brief.
@@ -75,7 +75,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a later tool call cannot be traced to an id by `grep` on the file in 10 spawn trees.
 
 ### 169 route.cheapfirst
-- bred: `route.ladder` x `openrouter-model-routing`, far crossover (ladder is a fixed table; the routing skill classifies by task kind; the child classifies a prompt by words and prints the cheapest setting that kept the result)
+- bred: route.ladder x `openrouter-model-routing`, far crossover (ladder is a fixed table; the routing skill classifies by task kind; the child classifies a prompt by words and prints the cheapest setting that kept the result)
 - asks: for this prompt, what is the cheapest model and effort the ladder says held the answer?
 - runs: UserPromptSubmit: counts verbs (find, list, rename vs design, debug) and long-word ratio, looks up `route/ladder.json`, prints one line of at most 120 bytes.
 - costs: one hook run a prompt; at most 120 bytes.

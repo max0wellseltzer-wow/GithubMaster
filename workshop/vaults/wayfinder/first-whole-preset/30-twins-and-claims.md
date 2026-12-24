@@ -41,7 +41,7 @@ Two things were checked that the brief named and that do not exist: `ledger.run`
 
 Bench flags (`benchGHM.py`, 24 `add_argument` flags; the other `*GHM.py` bench tools, `armsGHM.py` and `evolveGHM.py`, parse argv by hand and were not listed): `--stack PIECE...` (install and report) and `--stacks` (only the named stacks, keep the grid) are two flags for one "apply and report" job with different units. Name-alike, not a twin: rename one.
 
-Card names that collide with what is built (`workshop/vaults/wayfinder/first-whole-preset/19-the-hundred-cards.md`): the two card sets (top, and "The second set of cards") both name `budget.bill` and `cache.lint`, which are already built, and `budget.tide` and `cache.price`, which are not. The second set also names `fractal.herdr` (built). Names only in the cards, not in `PIECES.md`: `budget.tide`, `cache.price`, `skills.scoped`, `memory.codebook`, `recall.page`, `recall.edges`, `route.reader`. This is the failure the brief describes: a card names a piece that exists, and a second session writes it again.
+Card names that collide with what is built (`workshop/vaults/wayfinder/first-whole-preset/19-the-hundred-cards.md`): the two card sets (top, and "The second set of cards") both name `budget.bill` and `cache.lint`, which are already built, and `budget.tide` and `cache.price`, which are not. The second set also names `fractal.herdr` (built). Names only in the cards, not in `PIECES.md`: `budget.tide`, `cache.price`, `skills.scoped`, `memory.codebook`, `recall.page`, `recall.edges`, route.reader. This is the failure the brief describes: a card names a piece that exists, and a second session writes it again.
 
 ## Part 2. The claim audit
 

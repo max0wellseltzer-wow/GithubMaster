@@ -39,11 +39,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: two weeks with no leak found on real sessions.
 
 ### 265 dusk.fingerprint
-- bred: `sleep.index` x `precommit-bundle`, grafting (index = hash table of memory; the gate half = check only what changed; child hashes settings and hook files)
+- bred: sleep.index x `precommit-bundle`, grafting (index = hash table of memory; the gate half = check only what changed; child hashes settings and hook files)
 - asks: did settings or hooks change while nobody watched?
 - runs: SessionEnd stores SHA-256 of `.claude/settings.json`, every hook file and `CLAUDE.md` in `scratch/dusk/fp.json`. SessionStart prints names that differ.
 - costs: 0 when unchanged.
-- rests on: `sleep.index`; brain `precommit-bundle`.
+- rests on: sleep.index; brain `precommit-bundle`.
 - floor: one changed byte always reported (0 missed in 200 flips).
 - dies if: git diff on the same files tells the session as cheaply.
 
@@ -75,11 +75,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a plain runner with a fixed 10 s cap blocks no more often.
 
 ### 269 nap.hotlist
-- bred: `sleep.index` x `idle-load-sweeper`, pollination (sweeper groups what ate resources; the child groups which files were read most)
+- bred: sleep.index x `idle-load-sweeper`, pollination (sweeper groups what ate resources; the child groups which files were read most)
 - asks: which files get read every session?
 - runs: Stop hook counts Read calls per path from `transcript_path` into `scratch/nap/reads.json`. `hot.py --top 10` prints them. A preset may preload the top three.
 - costs: 0 at start; one hook run a turn.
-- rests on: `sleep.index`; brain `idle-load-sweeper`.
+- rests on: sleep.index; brain `idle-load-sweeper`.
 - floor: counts equal a grep of the transcripts on 10 sessions.
 - dies if: the top ten change every session, so nothing is stable to preload.
 

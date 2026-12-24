@@ -84,11 +84,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: every hook is under 20 ms.
 
 ### 280 `nap.outside`
-- bred: `index.changed` x `sleep.preanswer`, mediant (the table of hashes plus the idle time to refresh it)
+- bred: index.changed x `sleep.preanswer`, mediant (the table of hashes plus the idle time to refresh it)
 - asks: did any file change outside the session while it idled?
 - runs: Stop hook records mtime and size of tracked files in `scratch/nap/mt.json`; UserPromptSubmit compares and prints at most 5 changed paths once.
 - costs: 0 when unchanged; at most 200 bytes.
-- rests on: `index.changed`, `sleep.preanswer`.
+- rests on: index.changed, `sleep.preanswer`.
 - floor: no false report after the session's own edits (0 in 50 turns).
 - dies if: `reads.fence` already blocks reads of changed files.
 

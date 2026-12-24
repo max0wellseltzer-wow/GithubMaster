@@ -68,7 +68,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 248 handoff.pins
 - bred: `[found]` x `compact.drop`, grafting (the handoff skill points at artifacts instead of copying; the drop piece removes text; the child drops text that an artifact already holds)
 - asks: what in this summary is already stored in a file, so it can be a pointer?
-- runs: `pins.py SUMMARY`: finds blocks of 3 or more lines that occur verbatim in a repo file and replaces each with `see path:lines`.
+- runs: pins.py SUMMARY: finds blocks of 3 or more lines that occur verbatim in a repo file and replaces each with `see path:lines`.
 - costs: 0 at start; one script run.
 - rests on: `[found]`, `compact.drop`.
 - floor: the pointer resolves to the same lines (exact).

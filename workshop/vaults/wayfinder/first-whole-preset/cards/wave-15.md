@@ -7,7 +7,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - asks: which line of which start file broke the prefix?
 - runs: SessionStart (no matcher): `blame.py` hashes each start-loaded source, stores new blobs by sha256 under `scratch/cache/blobs/`, writes a line diff against the last start to `scratch/cache/blame.txt`.
 - costs: 0 at start (it prints nothing); one hook run per start; disk only.
-- rests on: `cache.lint`, `index.chunks`; brain `content-store`.
+- rests on: `cache.lint`, index.chunks; brain `content-store`.
 - floor: start bytes unchanged; hook under 200 ms on a 20-file start.
 - dies if: the diff names the wrong file on 10 planted one-line edits, or a person finds the culprit as fast with `git diff`.
 
@@ -41,7 +41,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 145 `cache.pins`
 - bred: `cache.startfile` x `context-version-premortem`, symbiogenesis (startfile guards edits; the child finds claims in start files that go stale by themselves (versions, dates, counts) before they break the prefix)
 - asks: which lines in the start files will change without anyone editing them?
-- runs: `pins.py FILE...`: regex for version numbers, dates, counts and `latest`; prints line, kind. Run by hand or at SessionStart with no output.
+- runs: pins.py FILE...: regex for version numbers, dates, counts and `latest`; prints line, kind. Run by hand or at SessionStart with no output.
 - costs: 0 at start.
 - rests on: `cache.startfile`; brain `context-version-premortem`.
 - floor: false alarms at most 2 per 100 lines on the repo's CLAUDE.md files.
@@ -74,7 +74,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: none; read only.
 - dies if: it calls a hook stable that the next session shows to differ, on 5 hooks.
 
-### 149 `cache.fence`
+### 149 cache.fence
 - bred: `cache.startfile` x `cache.tail`, graft (startfile warns on edits and tail moves text; the child adds one marker line in a start file, and any edit above it is warned, below it is allowed)
 - asks: where does the stable part of this file end?
 - runs: PreToolUse `Edit|Write`: if the file has the line `<!-- volatile below -->`, an edit above it prints one warning line; below it, nothing.
