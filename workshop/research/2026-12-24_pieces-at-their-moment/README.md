@@ -286,7 +286,7 @@ counted as they are billed (cache reads at a tenth), so it says what the pieces 
 | | cost of 38 everyday steps | cost of 41 steps full of trouble | refused wrongly | time a step |
 |---|---|---|---|---|
 | nothing else installed: without, with | 262,610, 264,664 (+0.8%) | 823,593, 691,774 (-16%) | 0 | +0.2 s |
-| `keel`: without, with | 113,496, 115,015 (+1.3%) | 598,081, 557,287 (-7%) | 0 | +0.2 s |
+| `keel` with its repairs of the same day: without, with | 113,396, 115,053 (+1.5%) | 598,081, 557,287 (-7%) | 0 | +0.2 s |
 
 - The everyday rise is one step: `git show` on the commit that set the pieces up lists their files. The steps after it repeat it.
 - "Trouble" is a file read three times, a test that keeps failing, an edit going back and forth, coloured output and big JSON.
