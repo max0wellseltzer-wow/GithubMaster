@@ -10,7 +10,8 @@ A PR that is ready waits until someone notices; a PR that is not ready gets merg
   4. no conflicts   GitHub calls it mergeable (unknown while GitHub is still computing: wait)
   5. CI             every check run on HEAD passed, was skipped or is neutral. Runs GitHub never started for
                     billing ("spending limit", "payments have failed") do not block: CI did not run, it is said so.
-                    A run still going: wait. A run that failed on the code: Claude fixes it first.
+                    A run still going: wait. A run that failed on the code: Claude fixes it first. No run at all
+                    after 10 minutes, or on a PR with conflicts, is said as such: waiting does not start one.
   6. no workers     no background agent or command the session started is still running (read from the transcript)
   7. owner first    no other 👉 YOU item is open in owner-todo.json (the owner.todo piece), except ones about merging
 At Stop, when all 7 hold, the owner is shown, once per HEAD commit, what the merge ships (commits, files, lines)
@@ -154,15 +155,29 @@ def how_long(owner: str, repo: str, going: list, base: str) -> str:
         f": about {max(round(left), 1)} min more" if left > 0.5 else ": should end any moment")
 
 
-def ci(owner: str, repo: str, head: str, top, base: str = "") -> tuple:
-    """(mark, line) for check runs on HEAD; `base` (the PR's base commit) says how long a running CI usually takes."""
+def never_ran(top, head: str, pr: dict) -> tuple:
+    """(mark, line) when the repo has workflows and HEAD has no check run: just pushed (wait), or it will never start."""
+    if pr.get("mergeable") is False:
+        return NO, "CI: no checks ran on this commit: GitHub starts none on a PR with conflicts"
+    from datetime import datetime, timezone
+    made = kit.git(top, "log", "-1", "--format=%cI", head).strip()
+    ages = [m for m in (minutes({"started_at": t}, datetime.now(timezone.utc)) for t in (made, pr.get("updated_at")))
+            if m is not None]                # the PR's own time too: a commit can be pushed hours after it was made
+    if ages and min(ages) > 10:
+        return NO, "CI: no checks ran on this commit, and waiting starts none: Claude looks why (workflow triggers)"
+    return WAIT, "CI: not started yet: wait a minute"
+
+
+def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
+    """(mark, line) for check runs on HEAD; the PR's base commit says how long a running CI usually takes."""
+    base = str((pr.get("base") or {}).get("sha") or "") if isinstance(pr.get("base"), dict) else ""
     runs = asked(["api", f"repos/{owner}/{repo}/commits/{head}/check-runs?per_page=100"])
     if not isinstance(runs, dict) or not isinstance(runs.get("check_runs"), list):
         return WAIT, "CI: GitHub did not answer: ask again in a minute"
     runs = [r for r in runs["check_runs"] if isinstance(r, dict)]
     if not runs:
         if (Path(top) / ".github" / "workflows").is_dir():
-            return WAIT, "CI: not started yet: wait a minute"
+            return never_ran(top, head, pr)
         return OK, "CI: this repo has none"
     going = [r for r in runs if r.get("status") != "completed"]
     if going:
@@ -193,8 +208,7 @@ def check(top, ev: dict) -> tuple:
             rows.append((OK, f"PR open: #{pr.get('number')}" + (" (a draft)" if pr.get("draft") else "")))
             rows.append({True: (OK, "no conflicts"), False: (NO, "no conflicts: there are: tell Claude \"fix conflicts\"")}
                         .get(pr.get("mergeable"), (WAIT, "no conflicts: GitHub is still checking: ask again in a minute")))
-            base = str((pr.get("base") or {}).get("sha") or "") if isinstance(pr.get("base"), dict) else ""
-            rows.append(ci(owner, repo, head, top, base) if head == pushed else (WAIT, "CI: waits for the push"))
+            rows.append(ci(owner, repo, head, top, pr) if head == pushed else (WAIT, "CI: waits for the push"))
     else:
         rows.append((NO, "PR open: no github.com origin or no branch"))
     running = workers(ev)
@@ -358,6 +372,20 @@ def selftest() -> int:
     answers["check-runs?"] = json.dumps({"check_runs": []})
     (top / ".github" / "workflows").mkdir(parents=True)
     bad += ["no runs with workflows told ready"] * (reply(ev) is not None)
+    from datetime import datetime, timedelta, timezone
+    bad += ["a commit just pushed is not told to wait"] * ("not started yet: wait" not in said(ask))
+    # no check ever started: said as such, not "wait a minute" for ever (sessions waited overnight on it)
+    answers["pulls/12"] = json.dumps(dict(pr, mergeable=False))
+    got = said(ask)
+    bad += [f"no checks for a conflict reads as a wait: {got}"] * ("no checks ran on this commit: GitHub starts none on a PR "
+                                                                   "with conflicts" not in got or "wait a minute" in got)
+    answers["pulls/12"] = json.dumps(pr)
+    past = "2026-11-01T10:00:00+00:00"
+    aged = kit.git(top, "commit-tree", "HEAD^{tree}", "-m", "old", given={"GIT_COMMITTER_DATE": past}).strip()
+    for seen, want in ((past, (NO, "no checks ran on this commit, and waiting")), (None, (NO, "no checks ran")),
+                       (datetime.now(timezone.utc).isoformat(), (WAIT, "wait a minute"))):       # an old commit pushed just now
+        got = ci("acme", "app", aged, top, {"mergeable": True, "updated_at": seen})
+        bad += [f"an old commit without checks, PR updated {seen}: {got}"] * (got[0] != want[0] or want[1] not in got[1])
     (top / ".github" / "workflows").rmdir()
     (top / ".github").rmdir()
     bad += ["no runs without workflows not told"] * (reply(ev) is None)
@@ -399,7 +427,6 @@ def selftest() -> int:
     answers["feat&state=open"] = "[]"
     bad += ["no PR told ready"] * (reply(ev) is not None)
     # a running CI says how long: minutes so far, and what the same jobs took on the base (idea of 2026-11-30)
-    from datetime import datetime, timedelta, timezone
     stamp = lambda m: (datetime.now(timezone.utc) - timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
     answers.clear()
     answers.update({"feat&state=open": json.dumps([{"number": 12}]), "pulls/12": json.dumps(dict(pr, base={"sha": "b45e"})),
