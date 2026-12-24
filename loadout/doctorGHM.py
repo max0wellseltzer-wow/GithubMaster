@@ -815,14 +815,19 @@ def refresh(repo: Path) -> list[str]:
     return put
 
 
-def unserved(repo: Path) -> list[str]:
+def unserved(repo: Path, settled: float = 0) -> list[str]:
     """Take out each carried hook copy nothing here runs. A preset applied --local carries the hook files of its
     pieces; a later preset, or a cloud setup run on an older checkout, leaves the ones it does not want behind, and
     every session after was told `<name> is installed and nothing runs it` (graph_serve.py, card 2026-11-28_BKGcobXG;
     obsidian_inbox.py, after a cloud setup applied frugal and the checkout moved on to spark-long, 2026-12-13).
     Only GithubMaster's copy byte for byte, not kept local on purpose, and only when git does not track it: a tracked
-    or edited copy is the repo's own, and stays told. A command the recorded stack brings stays (asked_by_hand)."""
+    or edited copy is the repo's own, and stays told. A command the recorded stack brings stays (asked_by_hand).
+    `settled`: seconds the settings must have been left alone. A session keeps the hooks it read when it opened: a
+    script taken out while it starts is a hook that ends with 2, and every message is refused (seen 2026-12-24)."""
     repo = Path(repo)
+    if settled and any(time.time() - path.stat().st_mtime < settled for path in
+                       (repo / ".claude" / name for name in ("settings.json", "settings.local.json")) if path.is_file()):
+        return []
     hooks, gone = repo / ".claude" / "hooks", []
     if not hooks.is_dir():
         return gone
@@ -1131,6 +1136,8 @@ def selftest() -> int:
         local.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command":
                          'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py"'}]}]}}), encoding="utf-8")
         wired_stays = "obsidian_inbox.py" not in unserved(repo) and inbox.is_file()
+        local.write_text("{}", encoding="utf-8")
+        settling = unserved(repo, settled=600) == [] and inbox.is_file()      # changed just now: the session still runs it
         local.unlink()
         left_taken = "obsidian_inbox.py" in unserved(repo) and not inbox.exists()
         library_stays = kit.is_file()
@@ -1138,6 +1145,7 @@ def selftest() -> int:
         kit.unlink(missing_ok=True)
         cases += [("a hook another preset left, which a hook here runs, stays", wired_stays),
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
+                  ("a hook the settings dropped a moment ago stays for the session that opened with it", settling),
                   ("a library another hook imports stays", library_stays)]
         (repo / ".claude" / "startpack.txt").write_text('# the start list\nfirst python -S -B "x/graph_map.py"\n', encoding="utf-8")
         unrun = "graph_map.py" not in runners(repo)        # no hook runs cache_startpack.py --hook yet
@@ -1264,7 +1272,7 @@ if __name__ == "__main__":
             repo = repo and next((tree for tree in ((note.parent / note.read_text(encoding="utf-8", errors="replace").strip()).resolve().parent
                                                     for note in (repo / ".git" / "worktrees").glob("*/gitdir")) if tree == at.resolve() or tree in at.resolve().parents), repo)
             put = refresh(repo) if repo else []
-            unrun = unserved(repo) if repo else []
+            unrun = unserved(repo, settled=600) if repo else []
             gone = untwin(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
             mended = start_fix(repo, found) if repo else ""

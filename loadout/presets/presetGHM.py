@@ -29,6 +29,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import json
@@ -321,6 +322,78 @@ def remove_left_hooks(name: str, repo: Path, stage: Path, root: Path, without: t
     return said
 
 
+VARIABLE = '"$CLAUDE_PROJECT_DIR/.claude/hooks/'      # how every installer names a copied hook script
+
+
+def local_paths(settings: dict, repo: Path, fixed: bool) -> dict:
+    """The hook scripts of a local apply by their full path (`fixed`), or back to $CLAUDE_PROJECT_DIR.
+    Claude Code reads the main folder's settings.local.json for a session started in a subfolder or a worktree too,
+    but $CLAUDE_PROJECT_DIR is then THAT folder, where no hook file is. `python <no such file>` ends with 2, which
+    Claude Code reads as "refused": no message got through at all (seen 2026-12-24, 2.1.358). The file is this
+    clone's own and never in git, so it may name this clone. Every caller reads and compares the variable's form."""
+    here = '"' + Path(repo).resolve().as_posix() + "/.claude/hooks/"
+    old, new = (VARIABLE, here) if fixed else (here, VARIABLE)
+    for groups in (settings.get("hooks") or {}).values():
+        for group in groups if isinstance(groups, list) else []:
+            for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
+                if isinstance(hook, dict) and isinstance(hook.get("command"), str):
+                    hook["command"] = hook["command"].replace(old, new)
+    return settings
+
+
+HOOK_FILE = re.compile(r'"([^"]*)/\.claude/hooks/([\w.+-]+\.py)"')
+
+
+def local_home(folder: Path) -> Path | None:
+    """The folder whose local apply Claude Code reads for a session in `folder`: itself, one above it in the same
+    clone, or a worktree's main folder. None where no local apply was made."""
+    folder = Path(folder).resolve()
+    said = subprocess.run(["git", "-C", str(folder), "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.splitlines()
+    top, common = (Path(said[0]).resolve(), Path(said[1]).resolve()) if len(said) == 2 else (folder, None)
+    inside = [at for at in (folder, *folder.parents) if at == top or top in at.parents]
+    main = [common.parent] if common and common.name == ".git" else []
+    return next((at for at in [*main, *inside] if (at / RECORD).is_file() and (at / ".claude" / "settings.local.json").is_file()), None)
+
+
+def heal_local(folder: Path) -> str:
+    """An earlier apply's hooks, named so that they run from every folder of this clone: today's form for a file written
+    before local_paths, and the new place for a clone that was moved. Only hooks a local apply wrote (RECORD) are
+    touched, and only where the script is there. In a worktree the main folder's hooks run too, so the same ones
+    in the worktree's own file go: both would run. Returns the folders it mended, or ''."""
+    folder, repo, said = Path(folder).resolve(), local_home(folder), []
+    if not repo:
+        return ""
+    local = repo / ".claude" / "settings.local.json"
+    try:
+        mine, ours = json.loads(local.read_text(encoding="utf-8-sig")), (repo / RECORD).read_text(encoding="utf-8")
+        hooks = [hook for groups in (mine.get("hooks") or {}).values() for group in groups for hook in group.get("hooks") or []]
+    except (ValueError, AttributeError, TypeError):
+        return ""
+    for hook in hooks:
+        found = HOOK_FILE.search(hook.get("command") or "") if isinstance(hook, dict) else None
+        if not found or found[1] == repo.as_posix() or found[2] not in ours or not (repo / ".claude" / "hooks" / found[2]).is_file():
+            continue
+        if found[1] == "$CLAUDE_PROJECT_DIR" or not Path(found[1]).is_dir():
+            hook["command"] = hook["command"].replace(found[0], f'"{repo.as_posix()}/.claude/hooks/{found[2]}"')
+            said = [str(repo)]
+    if said:
+        settings_merge.swap_in(local, json.dumps(mine, indent=2) + "\n")
+    own = next((at for at in (folder, *folder.parents) if at != repo and repo not in at.parents and (at / RECORD).is_file()
+                and (at / ".claude" / "settings.local.json").is_file()), None)
+    if own:                                             # a worktree with an apply of its own, from before
+        from doctorGHM import hook_keys, prune
+        theirs = own / ".claude" / "settings.local.json"
+        try:
+            kept, gone = prune(json.loads(theirs.read_text(encoding="utf-8-sig")), hook_keys(mine))
+        except (ValueError, AttributeError, TypeError):
+            return "; ".join(said)
+        if gone:
+            settings_merge.swap_in(theirs, json.dumps(kept, indent=2) + "\n")
+            said.append(str(own))
+    return "; ".join(said)
+
+
 def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) -> list[str]:
     """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
     cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
@@ -356,7 +429,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         subprocess.run(["git", "init", "-q", "--template=", str(stage)], check=True)
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
-        mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
+        mine = local_paths(json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}, repo, fixed=False)
         from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
         # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs.
         # settings.json alone names only the runners there, and a local apply wired every hook behind them a
@@ -409,6 +482,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         # and what an earlier preset carried that this one does not run (obsidian_inbox.py after frugal, 2026-12-13)
         from doctorGHM import unserved
         local.parent.mkdir(exist_ok=True)
+        local_paths(mine, repo, fixed=True)
         local.write_text(json.dumps(mine, indent=2) + "\n", encoding="utf-8")   # written below too: unserved reads it
         said += [f"removed    .claude/hooks/{gone}: an earlier preset carried it, and nothing here runs it" for gone in unserved(repo)]
         left = sorted({p.relative_to(stage).parts[0] + ("/" if p.is_dir() else "") for p in stage.iterdir()
@@ -425,13 +499,55 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         + [f"left out   {path} (a local apply writes nothing git would see)" for path in left] + outside(presets()[name], repo)
 
 
+def local_paths_selftest() -> list[str]:
+    """A local apply's hooks run from a subfolder and a worktree; an older file is mended, the owner's own hook is not."""
+    import tempfile
+    bad = []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = (Path(tmp) / "a repo").resolve()
+        (repo / "src").mkdir(parents=True)
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t.invalid", *a], capture_output=True, text=True)   # noqa: E731
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "--no-verify", "-m", "x")
+        hooks = repo / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        for name in ("k.py", "mine.py"):
+            (hooks / name).write_text("print(1)\n", encoding="utf-8")
+        run = lambda name, at="$CLAUDE_PROJECT_DIR": {"hooks": [{"type": "command", "command": f'python -S -B "{at}/.claude/hooks/{name}" --x'}]}   # noqa: E731
+        local, record = repo / ".claude" / "settings.local.json", repo / RECORD
+        record.parent.mkdir(parents=True)
+        record.write_text(json.dumps({"settings.json": {"hooks": {"Stop": [run("k.py")]}}, "settings.local.json": {}}), encoding="utf-8")
+        both = local_paths(local_paths({"hooks": {"Stop": [run("k.py")]}}, repo, True), repo, False)
+        if both != {"hooks": {"Stop": [run("k.py")]}}:
+            bad.append(f"local_paths there and back changed the hook: {both}")
+        for at, where in (("$CLAUDE_PROJECT_DIR", repo / "src"), ("/gone/place", repo)):
+            local.write_text(json.dumps({"hooks": {"Stop": [run("k.py", at), run("mine.py", at)]}}), encoding="utf-8")
+            said, text = heal_local(where), local.read_text(encoding="utf-8")
+            if said != str(repo) or f"{repo.as_posix()}/.claude/hooks/k.py" not in text or f"{at}/.claude/hooks/mine.py" not in text:
+                bad.append(f"heal_local from {where.name} with {at}: said {said!r}, left {text}")
+            if heal_local(where):
+                bad.append("heal_local changed a mended file again")
+        git("worktree", "add", "-q", str(Path(tmp) / "wt"), "-b", "w")
+        local.write_text(json.dumps({"hooks": {"Stop": [run("k.py")]}}), encoding="utf-8")
+        tree = Path(tmp).resolve() / "wt"
+        if heal_local(tree) != str(repo) or local_home(tree) != repo:
+            bad.append("heal_local did not find a worktree's main folder")
+        (tree / RECORD).parent.mkdir(parents=True)
+        (tree / RECORD).write_text(record.read_text(encoding="utf-8"), encoding="utf-8")
+        (tree / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [run("k.py"), run("mine.py")]}}), encoding="utf-8")
+        said, text = heal_local(tree), (tree / ".claude" / "settings.local.json").read_text(encoding="utf-8")
+        if said != str(tree) or "k.py" in text or "mine.py" not in text:
+            bad.append(f"a worktree kept its own copy of a hook the main folder runs there: {said!r} {text}")
+    return bad
+
+
 def selftest() -> int:
     shells = {"permissions": {"deny": ["Bash(rm -rf*)", "PowerShell(rm -rf*)", "Read(.env)"], "ask": ["PowerShell(git push*)"]}}
     assert this_shell_only(dict(shells), windows=True) == [] and len(shells["permissions"]["deny"]) == 3, "Windows lost PowerShell rules"
     told = this_shell_only(shells, windows=False)
     assert shells["permissions"] == {"deny": ["Bash(rm -rf*)", "Read(.env)"], "ask": []} and told, "PowerShell rules not trimmed off Windows"
     import tempfile
-    bad, tmp = [], Path(tempfile.mkdtemp())
+    bad, tmp = local_paths_selftest(), Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"
     repo.mkdir()
     for kind, family, piece in [("kits", "a", "a.base"), ("guards", "b", "b.base"), ("kits", "twin", "c.base"), ("guards", "twin", "c.base")]:

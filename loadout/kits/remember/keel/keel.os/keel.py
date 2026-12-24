@@ -11,9 +11,14 @@ The idea (Max, 2026-12-18: "a context / data system: not all data has to be used
     - UserPromptSubmit: silent, unless the new prompt looks like it overrides earlier owner words; then the earlier
       sentence is set beside it (CONFLICT CHECK), so the newer ruling wins on purpose, not by luck.
   ACTION (a hook acting, not a line asking):
-    - Stop: refused while an obligation is open: one for now, or one a session before this one left for later
-      (at most 3 refusals with no progress, so a stuck session is never trapped). A session that edited files and
-      recorded nothing is asked, once, to leave what a later session needs.
+    - Stop: refused while an obligation of this session is open (at most 3 refusals with no progress, so a stuck
+      session is never trapped). What an earlier session left is asked for once, and only of a session that edited
+      files; a session that only answers is not held. An item another session is working on right now is never asked
+      for here (2026-12-24: two sessions in one folder were held for each other's items). A session that edited files
+      and recorded nothing is asked, once, to leave what a later session needs.
+  A check that ends in failure reaches a hook as PostToolUseFailure, never as PostToolUse: both are wired, or a run
+  that failed is told to the next session as the one before it, "passed" (2026-12-24).
+  What looks like a password, a key or a token is left out of the journal and of all that is shown from it.
 
     python keel.py todo [--later] TEXT     an obligation; --later: the owner gave it to a later session
     python keel.py done N [EVIDENCE]       close it, saying what shows it is done
@@ -22,7 +27,7 @@ The idea (Max, 2026-12-18: "a context / data system: not all data has to be used
     python keel.py note TEXT               a decision or fact a later session needs
     python keel.py show N | list | find WORDS | register
     python keel.py --selftest
-As a hook it reads the event on stdin (SessionStart, UserPromptSubmit, PostToolUse, Stop). Stdlib and hookkit only.
+As a hook it reads the event on stdin (SessionStart, UserPromptSubmit, PostToolUse, PostToolUseFailure, Stop). Stdlib and hookkit only.
 """
 from __future__ import annotations
 
@@ -42,7 +47,19 @@ ASK_CAP = 1500                                                   # an old ask pa
 MAX_BLOCKS = 3
 CHECK = re.compile(r"\b(pytest|unittest|tox|nox|npm (run )?test|yarn test|pnpm test|go test|cargo test|make (test|check)"
                    r"|jest|vitest|mocha|rspec|phpunit|ctest|gradlew? test|mvn test|dotnet test|selftest|verify\w*\.py)\b")
-FAILED = re.compile(r"\b(FAILED|FAIL:|ERROR:|Traceback|AssertionError|\d+ failed|npm ERR)", re.I)
+FAILED = re.compile(r"\b(FAILED(?! *[=:]? *0\b)|FAIL:|ERROR:|Traceback|AssertionError|npm ERR)|\b[1-9]\d* failed")
+QUOTED = re.compile(r"\"[^\"]*\"|'[^']*'")
+LOOKS = re.compile(r"^\s*(?:(?:sudo|command)\s+)?(?:grep|egrep|rg|cat|less|head|tail|sed|awk|echo|printf|git|ls|find|which|"
+                   r"man|wc|diff|file|(?:\S+ )*?(?:pip3?|uv|poetry|conda|npm|yarn|pnpm|brew|apt|apt-get) (?:\S+ )*?"
+                   r"(?:install|add|remove|uninstall|show|i))\b")     # names a test tool, runs none
+# A secret by its own shape, or a value with a digit, a sign or mixed case right after the word that names it
+SHAPED = re.compile(r"(?:ghp|gho|ghs|ghu)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}"
+                    r"|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}|eyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]+"
+                    r"|-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|\Z)", re.S)
+NAMED = re.compile(r"(?i)\b((?:pass(?:word|wd|phrase|code)|pwd|secret|token|api[ _-]?key|access[ _-]?key|login)s?"
+                   r"(?:\s+(?:is|was|to|now)\b|\s*[:=])*\s*[\"'`]?)([^\s\"'`]{6,})")
+LEFT_OUT = "[secret left out]"
+LIVE = 2 * 3600                                                  # seconds since a session's last row: it may still be at work
 CUES = re.compile(r"\b(instead|replaces?|replaced|wrong|no longer|not|rather|actually|changes?|changed|now|correction|"
                   r"override|anymore|stays?|only)\b", re.I)
 SELF = re.compile(r"\b(i (should|meant to|wanted to) (have )?(say|said)|i meant|what i meant|scratch that|correction:|to correct "
@@ -51,7 +68,9 @@ COMMON = set("the a an and or of to in on for is are be it this that with as at 
              "was were will shall must should may can any all each only also into per its their them they you your we our "
              "use used when what which who where how have has had been being there here these those very more most less "
              "same other such some one two three now stays instead change changes".split())
-KEEL = "python3 .claude/hooks/keel.py"
+# By its whole path: `cd src` and the relative one finds nothing. From the piece's own folder it is the installed one's name.
+ME = Path(__file__).resolve()
+KEEL = ("python " if os.name == "nt" else "python3 ") + (f'"{ME.as_posix()}"' if ME.parent.name == "hooks" else ".claude/hooks/keel.py")
 
 
 # ---------- the journal (data) ----------
@@ -62,20 +81,37 @@ def keel_dir(top: Path) -> Path:
     return d
 
 
+def clean(text: str) -> str:
+    """`text` without what looks like a secret. Every row passes here when it is written and when it is read, so one
+    kept before 2026-12-24 is not shown either."""
+    def named(m):
+        v = m[2].rstrip(".,;:!?)")
+        odd = re.search(r"\d|[^\w.,;:!?()/<>\[\]-]", v) or (re.search(r"[a-z][A-Z]", v) and "." not in v)
+        if m[1].lower().startswith("token") and re.fullmatch(r"[\d,.]+k?", v):
+            return m[0]                                          # "tokens: 12,000": a count
+        return m[1] + LEFT_OUT + m[2][len(v):] if odd and not re.match(r"(?i)[\w.]+\(|\$|<|https?:", v) else m[0]
+    return NAMED.sub(named, SHAPED.sub(LEFT_OUT, text))
+
+
 def journal(top: Path) -> list:
     p = keel_dir(top) / "journal.jsonl"
     out = []
     if p.is_file():
         for line in p.read_text(encoding="utf-8", errors="replace").split("\n"):       # not splitlines: U+2028 in a text is no new row
             try:
-                out.append(json.loads(line))
+                rec = json.loads(line)
             except ValueError:
                 continue
+            if isinstance(rec, dict):
+                out.append({k: clean(v) if k in TEXTS and isinstance(v, str) else v for k, v in rec.items()})
     return out
 
 
+TEXTS = ("text", "cmd", "tail")
+
+
 def append(top: Path, **rec) -> dict:
-    rec = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), **rec}
+    rec = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), **{k: clean(v) if k in TEXTS else v for k, v in rec.items()}}
     with (keel_dir(top) / "journal.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
@@ -102,10 +138,24 @@ def obligations(recs: list) -> dict:
     return out
 
 
-def owed(recs: list, sid: str) -> list:
-    """Open obligations a stop must wait for: one for now, or one for later that an earlier session left."""
-    return [(n, o) for n, o in obligations(recs).items()
-            if o["status"] == "open" and (not o["later"] or o["sid"] != sid)]
+def live(recs: list, sid: str) -> set:
+    """The other sessions that wrote a row within LIVE seconds: they may be at work in this folder right now."""
+    since = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - LIVE))
+    return {x["sid"] for x in recs if x.get("sid") and x["sid"] != sid and x.get("t", "") >= since}
+
+
+def owed(recs: list, sid: str) -> tuple[list, list]:
+    """(this session's own open obligations for now, those an earlier session left). An item for now of a session
+    that may still be at work is that session's own: it is in neither."""
+    mine, left, busy = [], [], live(recs, sid)
+    for n, o in obligations(recs).items():
+        if o["status"] != "open":
+            continue
+        if o["sid"] == sid:
+            mine += [(n, o)] if not o["later"] else []
+        elif o["later"] or o["sid"] not in busy:
+            left.append((n, o))
+    return mine, left
 
 
 def owner_words(recs: list) -> list:
@@ -117,7 +167,7 @@ def register(recs: list, sid: str = "") -> str:
     use = (f"KEEL: this folder's working memory is kept by code (owner's words, edits, checks, obligations), shown to "
            f"every later session. Work left for a later session: `{KEEL} todo --later \"...\"`; close one: "
            f"`{KEEL} done N \"evidence\"`; a decision a later session needs: `{KEEL} note \"...\"`. "
-           "A stop is refused while an obligation is open.")
+           "Your own open todo holds your stop.")
     earlier = [a for a in owner_words(recs) if a.get("sid") != sid]
     obl = obligations(recs)
     notes = [x for x in recs if x.get("kind") == "note"]
@@ -137,7 +187,11 @@ def register(recs: list, sid: str = "") -> str:
             budget -= len(entry)                                     # the header line counts too
             shown.append(entry)
         lines += list(reversed(shown)) + [""]
-    opn = [(n, o) for n, o in obl.items() if o["status"] == "open"]
+    busy = live(recs, sid)
+    opn = [(n, o) for n, o in obl.items() if o["status"] == "open" and (o["later"] or o["sid"] not in busy)]
+    theirs = [n for n, o in obl.items() if o["status"] == "open" and not o["later"] and o["sid"] in busy]
+    if theirs:
+        lines.append("ANOTHER SESSION may be at work here on " + ", ".join(f"#{n}" for n in theirs) + ": leave those to it.")
     if opn:
         lines.append(f"OPEN OBLIGATIONS (yours now unless the owner says otherwise; close each with `{KEEL} done N`):")
         lines += [f"  #{n} {o['text']}" + (f" ({o['note'][:160]})" if o["note"] else "") for n, o in opn]
@@ -160,6 +214,21 @@ def register(recs: list, sid: str = "") -> str:
             lines.append(f"ITS LAST CHECK: `{c['cmd'][:160]}` -> {'FAILED' if c.get('failed') else 'passed'}"
                          + (f": {c['tail'][-200:]}" if c.get("failed") else ""))
     return "\n".join(lines).strip()
+
+
+def ran(cmd: str) -> str:
+    """The part of a shell command that runs a test, "" when it only names one (`grep -rn pytest`, `pip install pytest`)."""
+    text = cmd if re.search(r"sh -l?c\b", cmd) else QUOTED.sub("''", cmd)
+    return next((part.strip() for part in re.split(r"&&|\|\|?|;|\n", text) if CHECK.search(part) and not LOOKS.match(part)), "")
+
+
+def ended_badly(name: str, cmd: str, out: str) -> bool:
+    """Did the check fail? The exit code says it where it is the check's own; behind a pipe, `;` or `|| true` the
+    output has to."""
+    if name == "PostToolUseFailure":
+        return True
+    masked = re.search(r"\||;|\n", QUOTED.sub("''", cmd).strip().split(ran(cmd))[-1])
+    return bool(masked and FAILED.search(out))
 
 
 def salient(text: str) -> set:
@@ -204,7 +273,7 @@ def answer(ev: dict):
     st = hookkit.load(top, "keel/state.json")
     st["sid"] = sid or st.get("sid", "")
     ss = st.setdefault("sessions", {}).setdefault(sid, {"blocks": 0, "last": "", "nudged": False})
-    recs = journal(top) if name != "PostToolUse" else []     # the busiest hook only appends: it never reads the log
+    recs = journal(top) if not name.startswith("PostToolUse") else []     # the busiest hook only appends: it never reads the log
     reply = None
     if name == "SessionStart":
         append(top, kind="session", sid=sid, source=ev.get("source", ""))
@@ -212,7 +281,7 @@ def answer(ev: dict):
         reply = hookkit.context(name, register(recs, own))
     elif name == "UserPromptSubmit":
         text = hookkit.prompt(ev).strip()
-        if len(text) >= 3 and not text.startswith("/"):
+        if len(text) >= 3 and (not text.startswith("/") or len(text.split()) > 3):      # `/model x` is no ask; `/skill do this so` is
             rec = append(top, kind="ask", n=fresh_number(recs), sid=sid, text=text[:20000])
             hits = overrides(hookkit.own_words(text), owner_words(recs))
             if hits:
@@ -220,9 +289,9 @@ def answer(ev: dict):
                                               "words win; name the earlier rule that changed and keep the rest of it:\n"
                                         + "\n".join(f"- new: \"{s[:300]}\"\n  earlier #{n}: \"{o[:300]}\"" for s, n, o, _ in hits)
                                         + f"\n(this ask is kept as #{rec['n']})")
-    elif name == "PostToolUse":
+    elif name in ("PostToolUse", "PostToolUseFailure"):
         tool, ti = ev.get("tool_name", ""), ev.get("tool_input") or {}
-        if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
+        if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit") and name == "PostToolUse":
             path = ti.get("file_path") or ti.get("notebook_path") or ""
             try:
                 path = Path(path).resolve().relative_to(top.resolve()).as_posix()
@@ -232,13 +301,14 @@ def answer(ev: dict):
                 append(top, kind="edit", sid=sid, path=path)
         elif tool == "Bash":
             cmd = ti.get("command", "")
-            if CHECK.search(cmd) and "keel.py" not in cmd:
+            if ran(cmd) and "keel.py" not in cmd and not ev.get("is_interrupt"):
                 resp = ev.get("tool_response")
-                out = (resp.get("stdout") or "") + "\n" + (resp.get("stderr") or "") if isinstance(resp, dict) else str(resp or "")
-                append(top, kind="check", sid=sid, cmd=cmd, failed=bool(FAILED.search(out)), tail=out.strip()[-400:])
+                out = (resp.get("stdout") or "") + "\n" + (resp.get("stderr") or "") if isinstance(resp, dict) else str(resp or ev.get("error") or "")
+                append(top, kind="check", sid=sid, cmd=cmd, failed=ended_badly(name, cmd, out), tail=out.strip()[-400:])
     elif name == "Stop":
-        due = owed(recs, sid)
+        due, left = owed(recs, sid)
         mine = [x for x in recs if x.get("sid") == sid]
+        edited = any(x.get("kind") == "edit" for x in mine)
         if due:
             key = json.dumps(sorted(n for n, _ in due))
             ss["blocks"] = ss["blocks"] + 1 if ss["last"] == key else 1
@@ -248,7 +318,14 @@ def answer(ev: dict):
                                       + f"\nDo them now, run the tests, then `{KEEL} done N \"what shows it\"` for each. Only "
                                         f"if the owner gave one to a later session: `{KEEL} defer N \"why\"` (it stays open for "
                                         f"that session). Only if the owner cancelled one: `{KEEL} drop N \"why\"`.")
-        elif (any(x.get("kind") == "edit" for x in mine) and not ss["nudged"]
+        elif left and edited and not ss.get("told"):
+            ss["told"] = ss["nudged"] = True
+            reply = hookkit.block("KEEL, once: an earlier session left these open:\n"
+                                  + "\n".join(f"  #{n} {o['text'][:300]}" for n, o in left)
+                                  + f"\nIf one is due now, do it, run the tests, then `{KEEL} done N \"what shows it\"`. One "
+                                    "that waits for a date, an answer or other work stays open: say so and stop. Anything "
+                                    f"of today's asks not finished: `{KEEL} todo --later \"<the change, precisely>\"`.")
+        elif (edited and not ss["nudged"]
               and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)):
             ss["nudged"] = True
             reply = hookkit.block("KEEL, once: a later session will not see this conversation. Each part of the owner's "
@@ -261,10 +338,21 @@ def answer(ev: dict):
 
 # ---------- the command line ----------
 
+def here() -> tuple[Path, str]:
+    """(the folder whose journal this command is for, the session that types it). Claude Code names the session in the
+    shell's environment; the state file knows only which session's hook ran last, and with two at work that was the
+    wrong one. After a `cd` into another repository the session's own folder is the one the script lies in."""
+    top, sid = hookkit.root({}), os.environ.get("CLAUDE_CODE_SESSION_ID", "")
+    own = ME.parents[2] if ME.parent.name == "hooks" else top
+    if own != top and sid in hookkit.load(own, "keel/state.json").get("sessions", {}) \
+            and sid not in hookkit.load(top, "keel/state.json").get("sessions", {}):
+        top = own
+    return top, sid or hookkit.load(top, "keel/state.json").get("sid", "")
+
+
 def command_line(argv: list) -> int:
-    top = hookkit.root({})
+    top, sid = here()
     recs = journal(top)
-    sid = hookkit.load(top, "keel/state.json").get("sid", "")
     verb, rest = (argv[0], argv[1:]) if argv else ("register", [])
     if verb == "todo":
         later = "--later" in rest
@@ -318,6 +406,7 @@ def selftest() -> int:
     import subprocess
     import tempfile
     me = Path(__file__).resolve()
+    os.environ.pop("CLAUDE_CODE_SESSION_ID", None)            # a selftest run by a session is not that session's word
 
     def fire(r, ev):
         p = subprocess.run([sys.executable, "-S", "-B", str(me)], input=json.dumps({"cwd": str(r), **ev}),
@@ -325,9 +414,9 @@ def selftest() -> int:
         assert p.returncode == 0, p.stderr
         return json.loads(p.stdout) if p.stdout.strip() else {}
 
-    def say(r, *a):
+    def say(r, *a, sid=""):
         return subprocess.run([sys.executable, "-S", "-B", str(me), *a], capture_output=True, text=True, cwd=r,
-                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(r)}).stdout
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(r), **({"CLAUDE_CODE_SESSION_ID": sid} if sid else {})}).stdout
 
     def ctx(out):
         return out.get("hookSpecificOutput", {}).get("additionalContext", "")
@@ -341,8 +430,8 @@ def selftest() -> int:
         assert fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": ask1}) == {}
         fire(r, {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Edit",
                  "tool_input": {"file_path": str(r / "tally" / "csv.py")}})
-        fire(r, {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Bash",
-                 "tool_input": {"command": "python -m unittest discover"}, "tool_response": {"stdout": "", "stderr": "FAILED (failures=1)"}})
+        fire(r, {"hook_event_name": "PostToolUseFailure", "session_id": "s1", "tool_name": "Bash",
+                 "tool_input": {"command": "python -m unittest discover"}, "error": "Exit code 1\nFAILED (failures=1)"})
         stop = fire(r, {"hook_event_name": "Stop", "session_id": "s1"})
         assert stop.get("decision") == "block" and "todo --later" in stop["reason"], stop
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s1", "stop_hook_active": True}) == {}       # once only
@@ -360,17 +449,52 @@ def selftest() -> int:
         selfc = ctx(fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s2",
                              "prompt": "context /data system I should say, not all data has to be used as context."}))
         assert "CONFLICT" in selfc and "linter" in selfc, selfc      # paired with the newest earlier ask
-        # an inherited obligation holds a stop at most MAX_BLOCKS times with no progress, then lets go
-        for _ in range(MAX_BLOCKS):
-            assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}).get("decision") == "block"
+        # an earlier session's item: never held in a session that only answers, asked for once in one that edited
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}) == {}
-        assert "#2 defer" in say(r, "defer", "2", "owner: change 3 only this session")   # handed on, not closed
+        edit = {"hook_event_name": "PostToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(r / "a.py")}}
+        fire(r, {**edit, "session_id": "s2"})
+        stop = fire(r, {"hook_event_name": "Stop", "session_id": "s2"})
+        assert stop.get("decision") == "block" and "#2 change 4" in stop["reason"], stop
+        assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}) == {}
+        assert "#2 defer" in say(r, "defer", "2", "owner: change 3 only this session", sid="s2")   # handed on, not closed
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s2"}) == {}
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s3", "source": "startup"}))
         assert "#2 change 4" in reg.split("OPEN OBLIGATIONS")[1] and "handed on" in reg, reg
-        assert fire(r, {"hook_event_name": "Stop", "session_id": "s3"}).get("decision") == "block"
-        assert "#2 done" in say(r, "done", "2", "tests pass")
+        # two sessions at once: s3's own item holds s3 (at most MAX_BLOCKS times), never s2, whoever's hook ran last
+        fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s2", "prompt": "what is in the README file"})
+        assert "kept #" in say(r, "todo", "rename the flag", sid="s3")
+        fire(r, {**edit, "session_id": "s2b"})
+        assert "rename the flag" not in json.dumps(fire(r, {"hook_event_name": "Stop", "session_id": "s2b"}))
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s2c", "source": "startup"}))
+        assert "ANOTHER SESSION" in reg and "rename the flag" not in reg.split("OPEN OBLIGATIONS")[1], reg
+        for _ in range(MAX_BLOCKS):
+            assert "rename the flag" in fire(r, {"hook_event_name": "Stop", "session_id": "s3"}).get("reason", "")
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s3"}) == {}
+        old = [{**x, "t": "2026-01-01T00:00:00"} if x.get("sid") == "s3" else x for x in journal(r)]
+        assert any("rename" in o["text"] for _, o in owed(old, "s2b")[1])            # its session is long gone: it is left work now
+        assert "#2 done" in say(r, "done", "2", "tests pass")
+        # a check that ends in failure comes as PostToolUseFailure; the next session is told FAILED, not the pass before it
+        run = {"session_id": "s3", "tool_name": "Bash", "tool_input": {"command": "python -m pytest -q"}}
+        fire(r, {**run, "hook_event_name": "PostToolUse", "tool_response": {"stdout": "12 passed, 0 failed\nlogged ERROR: retry", "stderr": ""}})
+        assert not journal(r)[-1]["failed"], journal(r)[-1]
+        fire(r, {**run, "hook_event_name": "PostToolUseFailure", "error": "Exit code 1\n1 failed, 11 passed"})
+        assert journal(r)[-1]["kind"] == "check" and journal(r)[-1]["failed"]
+        fire(r, {**run, "hook_event_name": "PostToolUse", "tool_input": {"command": "pytest -q | tail -3"},
+                 "tool_response": {"stdout": "1 failed, 11 passed", "stderr": ""}})
+        assert journal(r)[-1]["failed"]
+        for cmd in ("grep -rn pytest .", "pip install pytest", 'git commit -m "x; pytest passes"', "cat tox.ini"):
+            assert not ran(cmd), cmd
+        for cmd in ("cd a && python -m unittest", "uv run pytest -q", 'bash -c "npm test"', "FOO=1 go test ./..."):
+            assert ran(cmd), cmd
+        # a secret is not kept, plain words about one are
+        for text, gone in (("the db password is Hunter2xyz, use it", "Hunter2xyz"), ("token: ghp_" + "a1" * 18, "ghp_"),
+                           ("api_key=\"s3cr3t-Value\"", "s3cr3t"), ("-----BEGIN RSA PRIVATE KEY-----\nMIIab\n", "MIIab")):
+            assert gone not in clean(text) and LEFT_OUT in clean(text), text
+        for text in ("the password is wrong on the login page", "token: refresh it hourly", "secret = os.getenv(\"KEY_2\")",
+                     "login page: see docs/login.md", "tokens: 12,000 at start"):
+            assert clean(text) == text, clean(text)
+        fire(r, {"hook_event_name": "UserPromptSubmit", "session_id": "s3", "prompt": "/deploy with password Hunter2xyz to the test box"})
+        assert "Hunter2xyz" not in (keel_dir(r) / "journal.jsonl").read_text() and "to the test box" in journal(r)[-1]["text"]
         # after a compaction the session's own words come back too
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s2", "source": "compact"}))
         assert "decimal comma" in reg and "CLOSED: #2 done" in reg, reg
