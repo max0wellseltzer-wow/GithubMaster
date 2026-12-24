@@ -19,7 +19,8 @@ Watched:
                     existing file of CUT or more lines that keeps less than half of them; a shell `>` redirect or
                     `tee` (not -a) over such a file counts as that Write (its heredoc's lines, else 1)
     a weaker test   in a test file (test_*.py, *_test.py, *.test.*, *.spec.*, or under tests/, test/, __tests__/):
-                    a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests
+                    a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests; a Python
+                    assert made looser in place (`assert x == 5` to `assert x`, `is not None` or `>=`, x the same)
     a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa`, `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
                     `eslint-disable`, `|| true`, `continue-on-error: true` or `--deselect` than before
     a deleted file  a shell `rm`, `unlink` or `git rm` naming a file git tracks (a test file is said as one), also
@@ -44,8 +45,8 @@ no click lets such an edit through, only a typed `cut: ok` line. Max, 2026-11-30
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
 Not seen: files changed by a shell command other than those above (sed, cp, mv, a script), paths a
-command reaches after its own `cd`, and a test weakened in a
-way that keeps every count (an assert loosened to a weaker one). Where permissions are bypassed the question may
+command reaches after its own `cd`, and a test weakened in another
+way that keeps every count (`expect(x).toBe(5)` to `toBeTruthy()`). Where permissions are bypassed the question may
 not be shown. Silent while nothing is cut. Cost: no model, no network, no output on a clean edit; one small JSON
 file per checkout in its git folder (cut-ask.json: the turns `cut: ok` allows, and the cuts already refused once,
 for the last SESSIONS (20) sessions only). A malformed event leaves the guard silent, never the session stuck.
@@ -78,6 +79,33 @@ ASSERTS = re.compile(r"\bassert\b|\bexpect\(|\.assert[A-Z]\w*\(|\bassert_\w+\(")
 SILENCE = re.compile(r"except[^:\n]*:\s*(\n\s*)?pass\b|#\s*noqa\b|#\s*type:\s*ignore|@ts-(ignore|nocheck)"
                      r"|eslint-disable|\|\|\s*true\b|continue-on-error:\s*true|--deselect\b")
 TESTS = re.compile(r"^\s*(async\s+)?def\s+test\w*|\b(it|test)\(\s*['\"`]", re.M)
+
+
+ASSERTED = re.compile(r"^\s*assert\s+(.+)")
+PINS = ((3, re.compile(r"\s(?:==|is(?!\s+not\b))\s")), (2, re.compile(r"\s(?:<=|>=|<|>|!=|not\s+in|in|is\s+not)\s")))      # how much a comparison pins down; none: 1
+
+
+def pinned(line: str) -> tuple[str, int]:
+    """(what a Python assert line looks at, how much it pins that down): `assert x == 5` is ("x", 3), `assert x` ("x", 1)."""
+    found = ASSERTED.match(line)
+    said = re.split(r"\s+#|,\s*f?['\"]", found.group(1))[0].strip() if found else ""
+    for much, compare in PINS:
+        hit = compare.search(said)
+        if hit:
+            return said[:hit.start()].strip().lstrip("("), much
+    return said, 1 if said else 0
+
+
+def looser(old: str, new: str) -> list[str]:
+    """`old assert` -> `new assert` for each one that still looks at the same thing but pins it down less."""
+    was, now = [x.strip() for x in old.splitlines()], [x.strip() for x in new.splitlines()]
+    came: dict[str, tuple] = {}
+    for line in now:
+        what, much = pinned(line)
+        if much:
+            came[what] = max(came.get(what, (0, "")), (much, line))
+    gone = [(line, *pinned(line)) for line in was if line not in now]
+    return [f"`{line}` to `{came[what][1]}`" for line, what, much in gone if what in came and came[what][0] < much]
 
 
 def cut_lines() -> int:
@@ -146,6 +174,10 @@ def why_edit(ev: dict, top: Path) -> tuple[str, str]:
             if worse(o, n):
                 found.append(f"it changes the test file's {what} from {o} to {n}")
                 kinds.append(what.split()[0].strip(","))
+        weaker = looser(old, new)
+        if weaker:
+            found.append(f"it loosens {weaker[0][:200]}" + (f" and {len(weaker) - 1} more" if len(weaker) > 1 else ""))
+            kinds.append("looser")
     return "; ".join(found), f"{path.resolve().as_posix()}|{'+'.join(kinds)}" if found else ""
 
 
@@ -427,6 +459,12 @@ def selftest() -> int:
                                                         old_string="def test_b():\n    assert True is True\n")))
     bad += ["added assert asked"] * (tool("Edit", file_path=tf, old_string="    assert 2 == 2\n",
                                           new_string="    assert 2 == 2\n    assert 3 == 3\n") is not None)
+    for n, (a, b) in enumerate((("x == 5", "x"), ("f(1) == 5, 'm'", "f(1) is not None"), ("len(x) == 3", "len(x) >= 3"), ("x > 5", "x"))):
+        soft = tool("Edit", sid=f"soft{n}", file_path=tf, old_string=f"    assert {a}\n", new_string=f"    assert {b}\n")
+        bad += [f"`assert {a}` loosened to `assert {b}` not refused"] * (decision(soft) != "deny" or "loosens" not in str(soft))
+    for a, b in (("x == 5", "x == 6"), ("x", "x == 5"), ("x is None", "y"), ("x >= 5", "x == 5"), ("x == 5", "x == 5  # why")):
+        bad += [f"`assert {a}` changed to `assert {b}` asked"] * (
+            tool("Edit", sid="hard", file_path=tf, old_string=f"    assert {a}\n", new_string=f"    assert {b}\n") is not None)
     redir = tool("Bash", sid="r1", command="printf '%s' '{}' > big.py")
     bad += ["a redirect over a big file not refused"] * (decision(redir) != "deny" or "60 lines to 1" not in str(redir))
     bad += ["a tee over a big file not refused"] * (decision(tool("Bash", sid="r2", command="echo x | tee big.py")) != "deny")
