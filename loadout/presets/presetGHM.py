@@ -28,6 +28,7 @@ Applying a second preset replaces the steps and the limits. It does not remove t
 """
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import json
@@ -259,6 +260,23 @@ def forget(mine: dict, before: dict, now: dict, trimmed) -> list[str]:
     return said
 
 
+def this_shell_only(mine: dict, windows: bool | None = None) -> list[str]:
+    """settings.local.json is this machine's alone, so its shell rules need only this machine's shell. Off Windows
+    the PowerShell twin of every rule goes: no PowerShell runs there, and auto mode repeats every deny rule to the
+    session, so 119 rules were sent where 60 do the same (cloud /home/user, 2026-12-19). Committed settings.json
+    keeps both forms: the PC reads it too."""
+    windows = (os.name == "nt") if windows is None else windows
+    if windows:
+        return []
+    gone = 0
+    for part, items in mine.get("permissions", {}).items():
+        if isinstance(items, list):
+            kept = [item for item in items if not (isinstance(item, str) and item.startswith("PowerShell("))]
+            gone += len(items) - len(kept)
+            items[:] = kept
+    return [f"trimmed    {gone} PowerShell rules from settings.local.json (no PowerShell on this machine)"] if gone else []
+
+
 def merge_wanted(mine: dict, wanted: dict, trimmed) -> None:
     """Merge what the staged preset wants (its settings.json, then its settings.local.json) into `mine`, in place:
     hooks not run already (trimmed), permissions not there yet, env and other keys only where `mine` has none."""
@@ -339,11 +357,11 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         said = [line for line in apply(name, stage, root, without) if not line.startswith("outside")]
         local = repo / ".claude" / "settings.local.json"
         mine = json.loads(local.read_text(encoding="utf-8-sig")) if local.is_file() else {}
-        from doctorGHM import hook_keys, prune, through_board        # one key for a hook: event, matcher, script by name
-        shared = repo / ".claude" / "settings.json"          # the repo's own, committed: its hooks already run, and
-        # through its switchboard too: read alone, settings.json's `switchboard.py run <event>` lines hid 7 hooks its
-        # slots run, and every cloud session ran them twice (doctor "twice", 2026-12-18)
-        committed = hook_keys(through_board(repo, json.loads(shared.read_text(encoding="utf-8-sig")))) if shared.is_file() else set()
+        from doctorGHM import already_run, hook_keys, prune         # one key for a hook: event, matcher, script by name
+        # the repo's own hooks already run: settings.json's, and the ones a switchboard slot or the start list runs.
+        # settings.json alone names only the runners there, and a local apply wired every hook behind them a
+        # second time (2026-12-18)
+        committed = already_run(repo)
         def trimmed(event: str, group: dict) -> dict:        # a script settings.json already runs is not wired again:
             return {**group, "hooks": [h for h in group.get("hooks", [])   # by another path both copies run (22-mine.md)
                                        if not hook_keys({"hooks": {event: [{**group, "hooks": [h]}]}}) & committed]}
@@ -358,6 +376,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
             said += forget(mine, combined(before), combined(wanted), trimmed)
         merge_wanted(mine, wanted, trimmed)
         mine, _ = prune(mine, committed)                     # and a twin an older apply left here: it runs twice too
+        said += this_shell_only(mine)
         record.parent.mkdir(parents=True, exist_ok=True)
         record.write_text(json.dumps(wanted, indent=1) + "\n", encoding="utf-8")
         carried = [".claude/settings.local.json", RECORD]
@@ -407,6 +426,10 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
 
 
 def selftest() -> int:
+    shells = {"permissions": {"deny": ["Bash(rm -rf*)", "PowerShell(rm -rf*)", "Read(.env)"], "ask": ["PowerShell(git push*)"]}}
+    assert this_shell_only(dict(shells), windows=True) == [] and len(shells["permissions"]["deny"]) == 3, "Windows lost PowerShell rules"
+    told = this_shell_only(shells, windows=False)
+    assert shells["permissions"] == {"deny": ["Bash(rm -rf*)", "Read(.env)"], "ask": []} and told, "PowerShell rules not trimmed off Windows"
     import tempfile
     bad, tmp = [], Path(tempfile.mkdtemp())
     root, repo = tmp / "loadout", tmp / "repo"
@@ -577,6 +600,21 @@ def selftest() -> int:
     apply_local("one", shared, root)
     wired = json.dumps(json.loads((shared / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
     bad += ["a local apply wired again, by another path, a script the repo's settings.json already runs"] * ("readyGHM.py" in wired)
+    ready = 'python -B "$CLAUDE_PROJECT_DIR/loadout/readyGHM.py" --start "$CLAUDE_PROJECT_DIR"'
+    run = lambda line: [{"hooks": [{"type": "command", "command": line}]}]  # noqa: E731
+    for name, lists in (("a switchboard slot", {"switchboard.json": json.dumps({"slots": [{"event": "SessionStart", "command": ready}]})}),
+                        ("the start list", {"startpack.txt": f"# list\nfirst {ready}\n"})):
+        behind = tmp / ("behind-" + name.split()[-1])     # the repo's settings.json names only the runner of readyGHM
+        (behind / ".claude").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "--template=", str(behind)], check=True)
+        (behind / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": run(
+            'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart') + run(
+            'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook')}}), encoding="utf-8")
+        for file, text in lists.items():
+            (behind / ".claude" / file).write_text(text, encoding="utf-8")
+        apply_local("one", behind, root)
+        wired = json.dumps(json.loads((behind / ".claude" / "settings.local.json").read_text(encoding="utf-8")).get("hooks", {}))
+        bad += [f"a local apply wired again a script {name} of the repo already runs"] * ("readyGHM.py" in wired)
     boarded = tmp / "boarded"                            # the same, but run through a switchboard slot (doctor "twice", 2026-12-18)
     (boarded / ".claude").mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "--template=", str(boarded)], check=True)

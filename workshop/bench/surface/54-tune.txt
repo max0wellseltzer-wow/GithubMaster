@@ -1,0 +1,3 @@
+# command: ghm tune {ws}
+{ws}: no session transcript with hook output to rank: run a session here first
+[exit 0]

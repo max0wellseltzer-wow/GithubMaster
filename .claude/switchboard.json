@@ -9,7 +9,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:guard",
@@ -18,7 +19,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:rtk_guard",
@@ -27,7 +29,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:rtk.hook",
@@ -45,7 +48,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/herdr/herdr.verbs/herdr_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:skill_cue.edit",
@@ -169,6 +173,24 @@
       "event": "PreModelSwitch",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/cache/cache.keep/cache_keep.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_ansi.hook",
+      "event": "PostToolUse",
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_ansi.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_paths",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell|Glob|Grep",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_paths.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0
@@ -354,6 +376,15 @@
       "cap": 800
     },
     {
+      "id": "SessionStart:rtk_guard.start",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\" --start",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "Stop:sweep_hookfiles",
       "event": "Stop",
       "matcher": "",
@@ -404,7 +435,7 @@
       "matcher": "Bash|PowerShell",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -413,7 +444,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -422,7 +453,7 @@
       "matcher": "compact|clear",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -448,6 +479,33 @@
       "event": "Stop",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py\" --receipt workshop/bench/sessions.csv",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:config_seal.hook",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/config_seal.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:config_seal.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/config_seal.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_shell",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_shell.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0

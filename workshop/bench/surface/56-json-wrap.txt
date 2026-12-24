@@ -1,0 +1,3 @@
+# command: ghm --json doctor {ws}
+{"command": ["ghm", "doctor", "{ws}"], "exit": 0, "ok": true, "verdict": "ALIVE: 0 faults", "lines": ["{ws}: alive", "ALIVE: 0 faults"], "errors": []}
+[exit 0]

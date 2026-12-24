@@ -1,0 +1,16 @@
+# discover: discovery through play (Max, 2026-12-19). Simulated people use the thing unscripted; their transcripts
+# show faults, friction, delights and uses nobody planned. Fix the top finding, play again, until play stops paying.
+goal: (give one with --goal)
+budget: steps=40
+free-play
+play-read
+loop max=4 until=play-more:none|stuck
+  inspire
+  work
+  first-hand
+  free-play
+  play-read
+  play-more
+save-gate
+harvest
+handoff

@@ -1,0 +1,2 @@
+# command: ghm compare {ws} --baseline --brief
+[exit 0]

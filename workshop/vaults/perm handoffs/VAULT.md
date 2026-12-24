@@ -39,6 +39,7 @@ filled ends in `_handoff.md`.
 It sits under `workshop/vaults/` because GithubMaster's layout allows a new page only there. A folder at the
 root needs a line in `config/allowed-new.txt`, which is Max's to add.
 | `2026-12-13_1200_012R3Cnb_token-rent-and-retire-noise.md` | no folder. Written in the vault. Start-hook token waste (seven fixes, PR 312), the retire-noise forge, retire reading odds(), the same fixes carried into brain; what was kept on evidence and what is Max's |
+| `2026-12-18_1201_012R3Cnb_ghm-says-what-to-run-next.md` | no folder. PR #443: bare `ghm` with `next:`, `ghm fix`, `ghm go`, `ghm tune`, `ghm agents`, `ghm api here`; the doctor reads the switchboard. Its Open list is what the three waves left |
 | `2026-11-25_0450_012R3Cnd_great-loadout-waves-and-the-four-sessions.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
 | `2026-11-27_1825_012R3CnZ_kits-regroup.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
 | `2026-11-28_0623_012R3CnZ_kits-regroup-done.md` | index line only (added 2026-12-15 by the docs sweep); open the note for what it holds. |
