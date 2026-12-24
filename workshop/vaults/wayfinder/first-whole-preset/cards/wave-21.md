@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 201 `recall.antigen`
+### 201 recall.antigen
 - bred: `memory.errors` x `immune-memory`, crossover (remembers error signatures and flags a repeat at once; memory.errors only lists, immune-memory is not wired to tools)
 - asks: has this exact failure happened before, and what fixed it?
 - runs: PostToolUse, matcher Bash, on non-zero exit: hashes command head plus last stderr line, looks it up in `scratch/antigens.jsonl`, prints the stored fix if seen, else stores it. Reads and writes that file.
@@ -75,7 +75,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: orphans are found at under 90% of a planted set of 10.
 
 ### 209 `recall.dupe`
-- bred: `memory.recipes` x `recall.seen`, heterosis (recipes repeat by hand; seen knows what was read; shingles catch near copies)
+- bred: `memory.recipes` x recall.seen, heterosis (recipes repeat by hand; seen knows what was read; shingles catch near copies)
 - asks: are two notes saying the same thing?
 - runs: script `dupe.py`: 5-word shingles per note, Jaccard of 0.6 or more pairs, prints each pair with line counts.
 - costs: 0 at start.

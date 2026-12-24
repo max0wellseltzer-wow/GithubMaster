@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: a failing job never blocks the session's end.
 - dies if: the jobs do not finish inside the limit on a real repo.
 
-### 082 `sleep.index`
+### 082 sleep.index
 - asks: are the indexes fresh at the next start?
 - runs: a night job rebuilds the trigram index (021) and the definition map (022), only for what card 024 says changed.
 - costs: seconds at session end.
@@ -67,7 +67,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: the questions are held out from the variant's writer.
 - dies if: the winner is no better than the starting form on a second, unseen set.
 
-### 089 `recall.walk`
+### 089 recall.walk
 - asks: can an answer two links away be found in one step?
 - runs: a walk over graphify's graph from the nodes a question names (Personalized PageRank, a few lines of code); the top nodes' chunks go to the packer.
 - costs: one process a question.

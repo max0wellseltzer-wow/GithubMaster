@@ -7,7 +7,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - asks: which line of which start file broke the prefix?
 - runs: SessionStart (no matcher): `blame.py` hashes each start-loaded source, stores new blobs by sha256 under `scratch/cache/blobs/`, writes a line diff against the last start to `scratch/cache/blame.txt`.
 - costs: 0 at start (it prints nothing); one hook run per start; disk only.
-- rests on: `cache.lint`, `index.chunks`; brain `content-store`.
+- rests on: `cache.lint`, index.chunks; brain `content-store`.
 - floor: start bytes unchanged; hook under 200 ms on a 20-file start.
 - dies if: the diff names the wrong file on 10 planted one-line edits, or a person finds the culprit as fast with `git diff`.
 

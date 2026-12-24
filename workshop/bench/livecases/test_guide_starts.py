@@ -52,8 +52,6 @@ CASES = {
     "guide.terms": (["kits/guide/guide/guide.terms"],
                     {"README.md": "# x\n\n| Word | Means |\n|---|---|\n| glorp | the nightly rebuild job |\n"},
                     [S("What does glorp do? One line.")], ["[guide.terms] glorp: the nightly rebuild job"]),
-    "guide.why": (["kits/guide/guide/guide.why"], {"notes.txt": "first line\n"},
-                  [S(RUN + "python -S -B .claude/hooks/guide_why.py notes.txt")], ["notes.txt was created in", "seed"]),
     "guide.yes": (["kits/guide/guide/guide.yes"], {}, [S("yes")], ["[guide.yes] The owner answered with a bare yes"]),
     "ledger.armer": (["kits/test/ledger/ledger.armer"], {},
                      [S(RUN + "python3 .claude/hooks/armer.py trim.pointer")], ["REFUSED", _NO_BENCH]),

@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no repeated output is turned into a pointer to something not in the context; 0 in 500 pointers.
 - dies if: a flat pointer saves the same bytes on 5 long sessions.
 
-### 222 `reads.budget`
+### 222 reads.budget
 - bred: `reads.outline` x `reads.once`, crossover (reads.outline always shortens, reads.once only skips repeats; the child lets the first reads run whole and shortens only after a byte budget is spent, so early work loses nothing)
 - asks: how many file bytes may a session read whole before reads turn to outlines?
 - runs: PreToolUse, matcher `Read`. Keeps a running total in `scratch/reads_spent.json`. Under N bytes it lets the Read pass; over N it hands back the outline.

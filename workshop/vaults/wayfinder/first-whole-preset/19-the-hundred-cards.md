@@ -57,7 +57,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 12 | `budget.bill` | 1 | What did a finished session cost by kind of token, and where did the cache break? | script over a transcript | 0 | S1, S2, S4 | total within 1% of `cost_list_usd` on 10 kept rows | over 1% off on any |
 | 13 | `budget.meter` | 2 | What will the next turn cost? | Stop hook writes one number to a fixed file under `.claude/` (the price layer's file); a status line shows it | 0 bytes in context; one hook run a turn | S1, S3; Sys3; the price layer | adds no token; within 5% of the next request's billed input on 20 turns | off by more than 5% |
 | 14 | `budget.cap` | 2 | Did the task pass its limit? | reads the meter's file; past the limit the Stop hook says so once and names the handbrief | one line, once | family 1 of ticket 18 | never speaks under the limit; right answers unchanged under it | it stops a run under its limit |
-| 15 | `budget.band` | 5 | Does routing by price band cut the bill? | under the band nothing; inside it, wide reading is sent to `route.reader`; above it, `compact.seal` | one line on a band change | Sys3; F4; round 1's pattern | long task, 3 runs a side: no right answer lost | bands on does not beat bands off |
+| 15 | `budget.band` | 5 | Does routing by price band cut the bill? | under the band nothing; inside it, wide reading is sent to route.reader; above it, `compact.seal` | one line on a band change | Sys3; F4; round 1's pattern | long task, 3 runs a side: no right answer lost | bands on does not beat bands off |
 | 16 | `budget.helpers` | 5 | What did the helpers cost? | wraps a helper's start: allowance, reply cap and turn limit written into its brief; its spend added beside the lead's row | 0 for the lead | F5; `helpestat` | helper spend in the row within 2% of the helper's own usage | a helper's cost is missing from a row |
 | 17 | `budget.tide` | 6 | After the cache ebbed, is a fresh start cheaper than re-reading? | on a prompt after a gap longer than the cache's life: prices both roads, names the cheaper | one line, only after the gap | `tiche`; S1 | planted 70-minute pause: its advice matches the cheaper billed road 3 of 3 | its advice is the dearer road once |
 | 18 | `budget.forecast` | 7 | Can a task's spend be predicted from its levers? | script: Max's `stackmodel.js` model in Python; compared with the bench row | 0 | A11 | a miss is recorded as a finding | error over 50% on 10 rows after fitting: it moves to lab |
@@ -79,13 +79,13 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
-| 27 | `route.reader` | 3 | Does handing wide reading to one cheap helper pay? | counts files read through any tool, the shell included; past N says "hand it to the helper"; the helper is `fractal.herdr`'s | one line past N | F4, F1, F5 | the 29-installer question: same 29 answers; helper cost counted | lead plus helper is not cheaper 3 of 3 |
+| 27 | route.reader | 3 | Does handing wide reading to one cheap helper pay? | counts files read through any tool, the shell included; past N says "hand it to the helper"; the helper is `fractal.herdr`'s | one line past N | F4, F1, F5 | the 29-installer question: same 29 answers; helper cost counted | lead plus helper is not cheaper 3 of 3 |
 | 28 | `route.card` | 4 | Is a patch to the card index a better return than prose? | the helper returns a patch to `fractal`'s cards; a script applies it | 0 at start | `calper` | the lead answers the same questions from the patched index | the lead re-reads a file the patch covered |
 | 29 | `route.proof` | 5 | Can a lead trust a card without re-reading? | each card line is marked `saw` or `recall` with a receipt; a hook checks receipts against the helper's log and refuses a failing card | one script run a card | Sys4; A5 | planted false claim acted on less often with the check than without, 10 trials | no difference |
 | 30 | `route.commit` | 5 | Does a failed card cost the lead nothing? | the card is checked outside the lead; only a passing card is shown | 0 for a refused card | `colper` | lead tokens spent on cards later found false: 0 | a refused card's text reaches the lead |
 | 31 | `route.pool` | 6 | Do several helpers over subtrees beat one? | script: one helper a subtree, one merged card | 0 at start | F4 | same answers as one helper | total billed is not lower than one helper, 3 runs |
 | 32 | `route.life` | 6 | Do helper calls stay inside the helper's 5-minute cache? | the helper script batches its questions into one run; reports gaps over 5 minutes | 0 | S2 | none lost | helper cache reads do not rise |
-| 33 | `route.bargain` | 7 | Is a fable lead with haiku helpers as right as opus alone, for less? | bench arms on the long task and the headroom task | bench cost only | Max's answer 1 | no significant drop: right-answer rate not below opus alone | it is below |
+| 33 | route.bargain | 7 | Is a fable lead with haiku helpers as right as opus alone, for less? | bench arms on the long task and the headroom task | bench cost only | Max's answer 1 | no significant drop: right-answer rate not below opus alone | it is below |
 
 ## index (9): search structures built by code (Rust where a hot path pays, Python fallback always)
 
@@ -95,11 +95,11 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 35 | `index.hash` | 2 | Which files changed since they were last digested? | program: content hash a file, kept in one small file; Rust, Python fallback | 0 at start | restic's design; `bloon`'s second half | same answer as the fallback on a real repo | Rust is not at least 5x the fallback |
 | 36 | `index.trigram` | 3 | Where is this substring, with no model and no re-read? | program: positional trigram index, lookup by the two rarest trigrams; built at session end | 0 at start; index about 3x the corpus on disk | S20, S22; Sys2, Sys6 | every hit `grep -F` finds, it finds | Rust lookup is not at least 5x the fallback |
 | 37 | `index.defs` | 3 | Can a parser-built map of definitions fit a token budget? | script: definitions ranked by how often they are referred to, cut to N tokens | 0 unless a preset shows it | S21 | finds what graphify's map finds on 20 names | more start tokens than graphify's map for the same finds |
-| 38 | `index.chunk` | 4 | Can output be stored once by content? | program: content-defined cuts, chunks kept by hash | 0 at start | restic; Sys2; `chumpointer` | a one-line edit re-stores under 10% of a file | it re-stores more |
+| 38 | index.chunk | 4 | Can output be stored once by content? | program: content-defined cuts, chunks kept by hash | 0 at start | restic; Sys2; `chumpointer` | a one-line edit re-stores under 10% of a file | it re-stores more |
 | 39 | `index.sessions` | 4 | Where did a past session see that line? | trigram index over kept transcripts and the chunk store | 0 at start | Sys2 | a line seen 30 turns earlier found exactly, 20 of 20 | under 20 of 20 |
-| 40 | `index.bloom` | 5 | Has this exact content been in the context already? | PostToolUse on every tool: a few kilobytes, no copy kept | one hook run a call | `bloon` | stated false "seen" rate under 1%, measured | over 1% |
+| 40 | index.bloom | 5 | Has this exact content been in the context already? | PostToolUse on every tool: a few kilobytes, no copy kept | one hook run a call | `bloon` | stated false "seen" rate under 1%, measured | over 1% |
 | 41 | index.bits | 7 | Do one-bit codes rerank a shortlist well enough? | program: sign codes of hashed features, compared by bit counts; first bits usable alone | 0 at start | S16, S17; Sys6 | blind set: not below the trigram shortlist alone | below it |
-| 42 | `index.finder` | 8 | Can one finder stand in for every list at start? | one index over tools, skills, pieces and memory sections; a start that lists only the finder | start falls; one call a find | Sys9; S9 | right item found 18 of 20 tasks | under 18, or start tokens do not fall |
+| 42 | index.finder | 8 | Can one finder stand in for every list at start? | one index over tools, skills, pieces and memory sections; a start that lists only the finder | start falls; one call a find | Sys9; S9 | right item found 18 of 20 tasks | under 18, or start tokens do not fall |
 
 ## recall (9): answering from stored context
 
@@ -135,7 +135,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 |---|---|---|---|---|---|---|---|---|
 | 61 | `trim.shell` | 2 | Can a whole-file read through the shell be answered with an outline? | PostToolUse on the shell: `cat` or a whole `sed -n` of a big file returns outline and line ranges | one hook run a shell call | F1 | wide task on sonnet: right 3 of 3 | adds a turn on average |
 | 62 | `trim.quiet` | 3 | Do the repo's own commands print one line when they pass? | a wrapper for tests, lint and the gate: one line each on pass, evidence on fail | 0 at start | S8; T16 row 30 | a failure's evidence is whole | a failure is hidden |
-| 63 | `trim.chunk` | 4 | Is a repeated output just a pointer? | PostToolUse, every tool: large output stored by hash (`index.chunk`); a repeat is "seen above as X" | one hook run a call | Sys2; `chumpointer` | long task: right answers equal | re-reads rise |
+| 63 | `trim.chunk` | 4 | Is a repeated output just a pointer? | PostToolUse, every tool: large output stored by hash (index.chunk); a repeat is "seen above as X" | one hook run a call | Sys2; `chumpointer` | long task: right answers equal | re-reads rise |
 | 64 | `trim.diff` | 4 | Does a changed file re-enter as its diff? | on a re-read of a changed file: the diff against the stored copy | one hook run a read | T16 row 15; Sys2 | edits after a diff-read still apply first time | an edit fails for a stale anchor |
 | 65 | `trim.rare` | 7 | Are near-identical outputs one output? | outputs sharing their rarest trigrams: only the diff enters | one hook run a call | `trigrare` | no line the model later needed was withheld | one was |
 | 66 | `trim.promote` | 7 | Should an output asked for twice become a kept note? | a pointer opened twice is distilled to a note by code | 0 at start | `corbage` (what Pichay leaves) | the note holds every line that was asked for | a third open still happens |
@@ -164,7 +164,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
 | 81 | `sleep.runner` | 4 | Can end-of-session jobs share one runner? | SessionEnd: runs the jobs pieces registered, in order, with a time limit; says what is uncommitted | 0 at start | Sys8; the night layer | a failing job stops no session from ending | it delays a session's end past its limit |
-| 82 | `sleep.index` | 4 | Are the indexes fresh at the next start? | night job: rebuilds `index.trigram` and `index.defs` for changed files only | 0 at start | Sys8; S12 | index equals a full rebuild | it differs |
+| 82 | sleep.index | 4 | Are the indexes fresh at the next start? | night job: rebuilds `index.trigram` and `index.defs` for changed files only | 0 at start | Sys8; S12 | index equals a full rebuild | it differs |
 | 83 | `sleep.answers` | 6 | Can the questions every start asks be answered before it? | night job: branch, last commit, failing tests, what changed, in a card under 300 tokens | under 300 tokens at start | S12 | the card is true at the next start, or says it is stale | start turns do not fall |
 | 84 | `sleep.digest` | 7 | Can a session be folded into memory by code? | night job: files touched, commands, tests, decisions into the tiers and the ledger | 0 at start | Sys8; S12 | `memory.indra` still passes | it writes a second value for a fact |
 | 85 | `sleep.evolve` | 9 | Can a handoff be bred for score a token? | night job: handoff variants scored by a cheap fresh reader on held-out questions | the reader's cost, reported | `sleeptif` | the kept variant scores at least the first | it does not beat `packet.handbrief` |
@@ -186,13 +186,13 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
 | 93 | lab.glyph | 8 | Does bulk reference prose pay as images? | a check holds it under 2.5 text tokens an image token | image tokens | A10; S19; F11 | digits and names read back exactly on 20 samples | one misread |
-| 94 | `lab.lex` | 8 | Does a coined word recover its meaning? | LEX words as pointers for states described at length | the glossary's bytes | A9 | a fresh reader recovers every word's meaning | one is not recovered |
+| 94 | lab.lex | 8 | Does a coined word recover its meaning? | LEX words as pointers for states described at length | the glossary's bytes | A9 | a fresh reader recovers every word's meaning | one is not recovered |
 | 95 | `lab.words` | 9 | Are word-named chunks easier to refer to than hex? | chunk ids from a list of words chosen far apart | 0 | word-named chunks | no two ids confused in 100 references | one confusion |
 | 96 | `lab.notation` | 9 | How close to the 40% ceiling does a notation get? | counts candidate notations with the real counter | 0 | F11 | facts recovered by a fresh reader | under 30% saved |
 | 97 | `lab.rot` | 9 | At what context size does fable's recall fall? | bench: `compact.probe` at several windows | bench cost only | S5; T16 row 13 | none: a measure | no fall is seen up to the largest window |
 | 98 | `lab.escalate` | 10 | Does a cheap start with a hand-off rule pay? | a preset that starts on haiku and hands off on a named failure | hand-off cost | T16 row 34 | headroom task: not below the strong model alone | below |
 | 99 | `lab.clear` | 10 | Can stale tool results be cleared in Claude Code at all? | a probe of settings and env, nothing more | 0 | S7; T16 row 22 | none | no switch reaches it: recorded as not reachable |
-| 100 | `lab.geo` | 10 | Do tree coordinates find the right card faster? | each card gets its place in the folder tree as a code; nearest cards by tree distance, then bit codes | 0 at start | S15; Poincaré embeddings; Max: "geometric" | blind set: not below `index.finder` | below |
+| 100 | `lab.geo` | 10 | Do tree coordinates find the right card faster? | each card gets its place in the folder tree as a code; nearest cards by tree distance, then bit codes | 0 at start | S15; Poincaré embeddings; Max: "geometric" | blind set: not below index.finder | below |
 
 ## Built so far (the piece's docstring holds what the card would; `workshop/maps/PIECES.md` lists it)
 
@@ -222,8 +222,8 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 46 | `recall.situate` | built 2026-11-24; 16 misses vs 19 bare on 72 blind questions; 5 one-way, not separable; on today's loadout/ 15 bare, 11 situated |
 | 45 | `recall.edges` | not built: experiment 03 found no support for the best passage at both ends |
 | 35 | `index.hash` | built 2026-11-24; its list equals `git diff --name-status` on brain and this repo; 0.16 s a check. Fixed: symlinks as links, the record never lists itself, root-anchored. Python only |
-| 38 | `index.chunk` | built 2026-11-24; kill test fires over all files: a one-line edit re-stores a median 15.1% (8,209 files); the floor holds from 100 lines (8.3% at 100-199, 4.1% at 500+) |
-| 40 | `index.bloom` | built 2026-11-24; counts only. False "seen" 0.297% (2,391 of 805,918 lines), none missed. Fixed: a lock so parallel hooks cannot lose the state |
+| 38 | index.chunk | built 2026-11-24; kill test fires over all files: a one-line edit re-stores a median 15.1% (8,209 files); the floor holds from 100 lines (8.3% at 100-199, 4.1% at 500+) |
+| 40 | index.bloom | built 2026-11-24; counts only. False "seen" 0.297% (2,391 of 805,918 lines), none missed. Fixed: a lock so parallel hooks cannot lose the state |
 | 37 | `index.defs` | built 2026-11-24; the 20 defined names real transcripts searched for: graphify's start map 20 of 20 in 6,471 tokens, this map 20 of 20 in 2,375 (37%). Weak ranking on brain |
 | 76 | `packet.delta` | built 2026-11-24; the chain's answer equals git's for 187 of 187 files; a fresh haiku session from the start text only found the range 5 of 5 |
 | 77 | `packet.receipts` | built 2026-11-24; 0 true lines refused, 10 of 10 planted false lines refused. Fixed: the header line, line order and count are checked; checks transcript lines after a compaction |
