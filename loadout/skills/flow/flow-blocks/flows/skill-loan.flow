@@ -1,0 +1,14 @@
+# skill-loan: one skill out of the brain's thousands, borrowed for one job and sent home if it did not help.
+set: joining
+goal: (give the job with --goal)
+why: the brain holds more skills than any session can list; a loan costs nothing on other requests and only stays if it is shown to have helped
+when: is there a skill for this, borrow a skill from my brain, find the right skill in the library, someone must have made or already written a skill for this, ready made, is there an existing one out there
+leaves: the job done, and .claude/skill-loans.json with what stayed and why
+then: clean-diff: the job, made ready to review
+skills: librarian, skill-maestro, skill-dupe-check-quick, skill-shelf
+vars: brain=
+budget: steps=20
+shortlist-skills
+borrow-skill
+use-loan
+settle-loan

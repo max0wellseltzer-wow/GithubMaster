@@ -360,6 +360,8 @@ def reply(ev: dict) -> dict | None:
     rungs = measure(top, mark["turns"])
     if "merge" in rungs and freshen(top, marks):
         rungs = measure(top, mark["turns"])
+    for k in [k for k in mark if k.startswith("key")]:       # a rung that went away is forgotten: when it comes back (new work after a commit) that is news
+        mark[k] = ",".join(f"{part[:-1]}{min(int(part[-1]), rungs[part[:-1]]['level'])}" for part in str(mark[k]).split(",") if part[:-1] in rungs)
     hard = mode not in ("soft", "owner") and head != "" and any(r["level"] == 2 for r in rungs.values()) and not midway(top) and not unsavable(top)
     answer = None
     if name == "PreToolUse" and hard:
@@ -492,6 +494,18 @@ def _selftest() -> int:
     os.environ["GHM_SAVE"] = "on"
     commit("save")
     bad += ["silent after a commit on the default branch (no remote)"] * bool(stop() or prompt())
+    os.environ["GHM_SAVE"] = "soft"
+    for i in range(9):
+        (top / f"again{i}.txt").write_text("x\n", encoding="utf-8")
+    first = str(stop())
+    commit("saved again")
+    stop()
+    for i in range(9):
+        (top / f"more{i}.txt").write_text("x\n", encoding="utf-8")
+    bad += ["new unsaved files after a commit are not named until 8 turns later"] * ("commit: 9 files" not in first or "commit: 9 files" not in str(stop()))
+    bad += ["the same pile is named twice in a row"] * bool(stop())
+    commit("and again")
+    os.environ["GHM_SAVE"] = "on"
     base = git(top, "rev-parse", "--abbrev-ref", "HEAD")
     kit.git(top, "checkout", "-q", "-b", "feat")
     for i in range(16):
