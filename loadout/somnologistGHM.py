@@ -307,6 +307,9 @@ def selftest() -> int:
         plain = Path(tmp) / "plain"
         plain.mkdir()
         cases.append(("a folder that is no git checkout is examined without error", points(plain) == []))
+        gone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(Path(tmp) / "gone")], capture_output=True, text=True, timeout=120)
+        cases.append(("a folder that is not there is refused, not called healthy",
+                      gone.returncode == 2 and gone.stdout.startswith("REFUSED:")))
     problems = [label for label, held in cases if not held]
     for text in problems:
         print("  " + text, file=sys.stderr)
@@ -321,6 +324,10 @@ if __name__ == "__main__":
     if "--start" in sys.argv:
         sys.exit(start())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    gone = [arg for arg in args if not Path(arg).is_dir()]
+    if gone:
+        print(f"REFUSED: {gone[0]} is not a folder")
+        sys.exit(2)
     total = 0
     for folder in map(Path, args):
         found = points(folder)

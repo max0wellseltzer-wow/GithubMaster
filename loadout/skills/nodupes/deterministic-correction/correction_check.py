@@ -42,7 +42,7 @@ def run_check() -> int:
         return 0
     found = banned_hits(Path(sys.argv[1]) if len(sys.argv) > 1 else Path.cwd())
     if found:
-        print(WHY + "\\n" + "\\n".join(found[:20]))
+        print(WHY + "\n" + "\n".join(found[:20]))
     return 1 if found else 0
 
 
@@ -86,6 +86,8 @@ def selftest() -> int:
         ran = subprocess.run([sys.executable, "-B", str(dest), str(repo)], capture_output=True, text=True)
         if ran.returncode != 1 or "a.py:1" not in ran.stdout:
             bad.append("written check did not fail on the match")
+        if "eval is banned" not in ran.stdout.splitlines():
+            bad.append("written check did not print its reason and each match on a line of its own")
         (repo / "src" / "a.py").write_text("x = 1\n", encoding="utf-8")
         if subprocess.run([sys.executable, "-B", str(dest), str(repo)], capture_output=True).returncode != 0:
             bad.append("written check did not pass once fixed")

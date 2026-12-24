@@ -91,7 +91,7 @@ def ask(event: dict) -> int:
         return 0
     if len(parts) < 3 or parts[0] not in ROOTS or (ROOT / parts[0] / parts[1]).exists():
         return 0
-    have = sorted(p.name for p in (ROOT / parts[0]).iterdir() if p.is_dir() and not p.name.startswith((".", "_")))
+    have = sorted(p.name for p in (ROOT / parts[0]).glob("*") if p.is_dir() and not p.name.startswith((".", "_")))
     if not have:                                 # the first package of a new repo is not a second system
         return 0
     bits = lambda name: set(re.findall(r"[a-z]+|\d+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name).lower()))
@@ -128,6 +128,14 @@ def selftest() -> int:
             if hold() != 0:
                 problems.append("the same list held a second message")
             write = lambda rel: {"tool_name": "Write", "tool_input": {"file_path": str(ROOT / rel), "content": "x"}}
+            (ROOT / "src").rename(ROOT / "later")
+            try:
+                before = quiet.getvalue()
+                if ask(write("src/first/core.py")) or quiet.getvalue() != before:
+                    problems.append("the first file of a repo with no src/ yet asked the owner")
+            except OSError as error:
+                problems.append(f"the first file of a repo with no src/ yet crashed the hook: {type(error).__name__}")
+            (ROOT / "later").rename(ROOT / "src")
             before = quiet.getvalue()
             ask(write("src/order_feed/core.py"))
             asked = quiet.getvalue()[len(before):]

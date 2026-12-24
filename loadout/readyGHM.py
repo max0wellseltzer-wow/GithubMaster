@@ -309,6 +309,9 @@ def selftest() -> int:
             cases.append(("a desktop app is not asked for in the cloud, but is on a PC", cloud == "" and "obsidian" in desk))
             there = lambda name: True                    # noqa: E731
             cases.append(("the hook says nothing when all is ready", start(repo) == ""))
+            gone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(repo / "gone")], capture_output=True, text=True, timeout=120)
+            cases.append(("a folder that is not there is refused, not called ready",
+                          gone.returncode == 2 and gone.stdout.startswith("REFUSED:")))
     finally:
         there = real
         PROGRAMS.update(real_programs)
@@ -336,6 +339,9 @@ if __name__ == "__main__":
         print(__doc__)
         sys.exit(0)
     repo = Path(args[0]).resolve()
+    if not repo.is_dir():
+        print(f"REFUSED: {repo.as_posix()} is not a folder")
+        sys.exit(2)
     gaps = missing(workspace(repo))
     if gaps and "--install-tools" in sys.argv:
         print("\n".join(install(gaps)))

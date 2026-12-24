@@ -255,8 +255,16 @@ CASES = {
 
 
 def selftest() -> int:
-    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases)."""
+    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases). And a parity run
+    whose --only names no case fails: it compared nothing."""
+    import subprocess
+    import sys
+
     import parity
+    ran = subprocess.run([sys.executable, "-B", parity.__file__, "--only", "zzznope"], capture_output=True, text=True, timeout=600)
+    if ran.returncode != 1 or "PARITY OK" in ran.stdout:
+        print("  parity.py --only zzznope compared nothing and did not fail")
+        return 1
     return parity.check_cases(CASES, "CASES_FIND")
 
 
