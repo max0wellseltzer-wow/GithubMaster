@@ -1,0 +1,41 @@
+/* Open: every saved project in one list, racks and flows alike, and a toy file from your computer.
+   Where the page has its own private store, saves follow you to your other devices. */
+'use strict';
+const projects=()=>[...S.saved.map(x=>({k:'saved',x})),...(S.flows||[]).map(x=>({k:'flows',x}))].map(p=>({...p,id:pid(p.k,p.x.n)})).sort((a,b)=>worked(b)-worked(a));
+const pid=(k,n)=>`${k}-${hash(n).toString(36)}-${n.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40)}`;
+const worked=p=>Math.max(S.opened?.[p.id]||0,p.x.at||0);
+const opened=(k,n)=>{(S.opened??={})[pid(k,n)]=Date.now();save()};
+function ago(t){if(!t)return'';const m=(Date.now()-t)/6e4;return m<1?'just now':m<60?`${m|0} min ago`:m<1440?`${m/60|0} h ago`:m<2880?'yesterday':new Date(t).toLocaleDateString()}
+async function openProject(p){if(job)endJob();if(p.k==='flows'){if(S.mode!=='flow')await setMode('flow',1);loadFlow({...p.x,at:undefined});toast(`${p.x.n} is open`,'Undo',fundo)}else{if(S.mode==='flow')await setMode('rack');unpack(p.x)}opened(p.k,p.x.n)}
+const about=({k,x})=>k==='flows'?`Flow, ${x.steps.length} step${x.steps.length===1?'':'s'}${x.goal?'. '+x.goal:''}`:`${x.as==='ghm'?'GHM default':'Rack'}, ${x.m.length} module${x.m.length===1?'':'s'}: ${x.m.slice(0,4).map(m=>nameOf(m.n)).join(', ')}`;
+const findIn=({k,x})=>[x.n,x.goal,k==='flows'?'flow workflow':'rack layout',...(k==='flows'?JSON.stringify(x.steps).match(/"n":"[^"]*"/g)||[]:x.m.flatMap(m=>[m.n,info(m.n)?nameOf(m.n):'']))].join(' ').toLowerCase();
+function openSheet(){const all=projects(),list=el('div',{id:'openlist'}),q=el('input',{className:'field',type:'search',placeholder:'Search your projects','aria-label':'Search your projects',oninput:()=>fill()}),
+ row=p=>savedRow(p.x,p.k,()=>openProject(p),[about(p),ago(worked(p))].filter(Boolean).join(' · ')),
+ file=el('input',{type:'file',accept:'.txt,.json,text/plain',hidden:true,'aria-label':'Open a toy file',onchange:async()=>{const f=file.files[0];if(f)openShared(await f.text())}}),
+ inp=el('textarea',{className:'field',rows:3,placeholder:'Paste a setup here','aria-label':'Paste a setup'});
+ function fill(){const w=q.value.toLowerCase().split(/\s+/).filter(Boolean);if(!all.length)return list.replaceChildren(para('Nothing saved yet. Press Save and it lands here.'));
+  const hit=w.length?all.filter(p=>{const t=findIn(p);return w.every(x=>t.includes(x))}):all,rec=w.length||all.length<9?[]:all.slice(0,3);
+  list.replaceChildren(...rec.length?[h3('Open recent'),...rec.map(row)]:[],h3(w.length?`Found ${hit.length}`:`All your projects (${all.length})`),...hit.map(row))}
+ fill();sheet('Open',el('div',{className:'row',style:'margin:10px 0'},btn('Browse this computer',()=>file.click(),'go'),file),all.length?q:null,list,el('details',{},el('summary',{textContent:'Paste one somebody sent you'}),inp,el('div',{className:'row',style:'margin-top:8px'},btn('Open it',()=>openShared(inp.value),'go'))))}
+/* the top of both File sheets: Open, and the last few you worked on */
+function openPart(){const r=projects().slice(0,3);return el('div',{className:'recent'},btn('Open',openSheet,'go'),r.length?el('small',{textContent:'Open recent'}):null,...r.map(p=>btn(p.x.n,()=>openProject(p))))}
+/* a name nobody has yet, so opening somebody's file never lands on top of a save of yours */
+const freeName=(k,n)=>{const L=S[k]||[];let m=n,i=2;while(L.some(x=>x.n===m))m=`${n.slice(0,36)} ${i++}`;return m};
+
+/* ---------- the same saves on every device: a three-way compare of here, there, and the last time both agreed ---------- */
+let cloudP=null,syncT=0,syncing=0;const tooBig={};
+/* h: the versions a save was made on top of. A version it never saw is somebody's work, so it is kept as a copy */
+const past3=r=>r?[...(r.h||[]),r.at].slice(-20):[],unseen=(r,at)=>at!=null&&Array.isArray(r.h)&&!r.h.includes(at);
+const bare=x=>JSON.stringify({...x,at:0});
+function syncStart(d){try{d.collection('projects').onSnapshot(s=>{if(s.metadata?.fromCache)return;cloudP={d,m:Object.fromEntries(s.docs.map(x=>[x.id,x.data()]))};merge()},()=>{cloudP=null})}catch(e){}}
+function syncSoon(){if(!cloudP)return;clearTimeout(syncT);syncT=setTimeout(push,900)}
+/* take in what other devices saved */
+function merge(){const syn=S.syn??={};let ch=0;for(const[id,r]of Object.entries(cloudP.m)){if(!['saved','flows'].includes(r?.k)||typeof r.n!=='string'||syn[id]===r.at)continue;const L=S[r.k]??=[],me=L.find(x=>x.n===r.n);
+   if(r.del){if(me&&(me.at||1)===syn[id]&&!unseen(r,syn[id])){L.splice(L.indexOf(me),1);ch=1}syn[id]=r.at;continue}
+   let x;try{x=JSON.parse(r.x)}catch(e){continue}if(!Array.isArray(r.k==='flows'?x.steps:x.m))continue;x.n=r.n;x.at=r.at;
+   if(me){if(((me.at||1)!==syn[id]||unseen(r,syn[id]))&&bare(me)!==bare(x)){const o=me.n;me.n=freeName(r.k,o);me.at=Date.now();if(r.k==='saved'&&S.cur?.n===o)S.cur.n=me.n;if(r.k==='flows'&&S.flow?.n===o)S.flow.n=me.n;L.push(x)}else L[L.indexOf(me)]=x}else L.push(x);syn[id]=r.at;ch=1}
+ if(ch){save();saveLabel();if($('openlist')&&!$('sheet').hidden&&!$('sheet').querySelector('input[type=search]')?.value)openSheet()}syncSoon()}
+/* send what changed here, one at a time */
+async function push(){if(!cloudP||syncing)return;syncing=1;const syn=S.syn??={},{d,m}=cloudP,here=new Set;try{for(const{k,x,id}of projects()){here.add(id);const at=x.at??=1;if(syn[id]===at&&m[id]&&!m[id].del||tooBig[id]===at)continue;const t=JSON.stringify(x);
+    try{const at2=m[id]?.at>=at?Date.now():at,v={k,n:x.n,at:at2,x:t,h:past3(m[id])};await d.doc('projects/'+id).set(v);x.at=at2;m[id]=v;syn[id]=at2}catch(e){tooBig[id]=at}}
+   for(const id of Object.keys(syn))if(!here.has(id)&&m[id]&&!m[id].del&&m[id].at===syn[id]){const v={k:m[id].k,n:m[id].n,at:Date.now(),del:1,h:past3(m[id])};try{await d.doc('projects/'+id).set(v);m[id]=v;syn[id]=v.at}catch(e){break}}}finally{syncing=0;keepState()}}
