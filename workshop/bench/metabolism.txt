@@ -1,0 +1,57 @@
+# What reads a saved file when metabolismGHM.py finds no code that does. One line a file, checked by hand against the code:
+#   piece file | saved name | unread, person or other | wire, stop, join, watch or - | why, and who reads it
+# unread is waste; person is a page or backup for someone to open; other is a reader the code reading cannot see.
+# `python -B workshop/bench/metabolismGHM.py check` says when a row is missing or no longer true. First read 2026-12-23.
+apps/free-plugin/skills/ghm/rooms/code-map/scripts/map.py | cm_txt/*#part*1.md | other | - | graphify maps the folder it is in.
+apps/free-plugin/skills/ghm/rooms/code-map/scripts/map.py | cm_txt/*.md | other | - | graphify maps the folder it is in.
+apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | clusters.tsv | other | - | ROOM.md has the session read them.
+apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | docs/*1_*.md | other | - | ROOM.md has the session read them.
+apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | index.tsv | other | - | ROOM.md has the session read them.
+apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | manifests/batch*_*.txt | other | - | ROOM.md has the session read them.
+apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | stats.txt | other | - | ROOM.md has the session read them.
+apps/free-plugin/shelf/longrun/scripts/focus.py | q*.md | other | - | ROOM.md has the session read them.
+ghm2/engine/fitter.py | ghm-apply-* | other | - | A lock: two applies at once wait on it.
+ghm2/verbs/doors.py | *_away.md | other | - | shutdown.stub shows the newest stub in this folder at the next start.
+loadout/applyGHM.py | ghm-apply-* | other | - | A lock: two applies at once wait on it.
+loadout/awayGHM.py | *_away.md | other | - | shutdown.stub shows the newest stub in this folder at the next start.
+loadout/checks/dupes/dupes.clones/dupes_check.py | .cache/ghm/dupes-bodies.json.* | other | - | The half-written copy of dupes-bodies.json, renamed into place.
+loadout/kits/find/fractal/fractal.herdr/fractal_helper.py | scratch/briefs/*.md | other | - | The helper it starts is told to read it.
+loadout/kits/find/graphify/graphify.base/graph_fresh.py | graphify-out/.fresh.kept.json | other | - | Copied back over the graph when a rebuild is refused.
+loadout/kits/find/graphify/graphify.cloud/install.py | .claude.graphify-tmp | other | - | Renamed over ~/.claude.json.
+loadout/kits/limit/cache/cache.depth/cache_depth.py | start.prev | other | - | The command compares it with start.last.
+loadout/kits/limit/cache/cache.handoff/idle_handoff.py | *_*_handoff.md | other | - | The next session: packet.state names the newest handoff, hospitalistGHM grades them.
+loadout/kits/remember/compact/compact.probe/recall_probe.py | data/part*.txt | other | - | The probed session is asked to read them.
+loadout/settings_merge.py | gitconfig | other | - | git, through GIT_CONFIG_GLOBAL.
+loadout/settings_merge.py | kept.txt | other | - | Made up by a proof other files call.
+workshop/bench/benchGHM.py | .claude/plan-readings.jsonl | other | - | budget.plan's plan_guard.py reads it from its list of sources.
+workshop/bench/factorsGHM.py | workshop/maps/LEVERS.tsv | other | - | factorsGHM reads it back to build FACTORS.md.
+workshop/bench/rowsGHM.py | *.*Z_*.txt | other | - | rowsGHM reads the folder as one log.
+loadout/checks/dupes/dupes.hooks/dupes_hooks.py | *.json.bak | person | - | The settings as they were before the fix.
+loadout/doctorGHM.py | .claude/settings.local.json.bak | person | - | The settings as they were before the fix.
+loadout/kits/find/firstlook/firstlook.refs/firstlook_refs.py | BOARD.md | person | - | The references board, saved on --write.
+loadout/kits/find/fractal/fractal.obsidian/fractal_vault.py | fractal.canvas | person | - | Opened in Obsidian.
+loadout/nurseGHM.py | ecg.html | person | - | A chart to open in a browser.
+loadout/presets/everywhereGHM.py | settings.before-everywhere.*.json | person | - | The settings as they were before the change.
+loadout/weeklyGHM.py | weekly.md | person | - | The owner's weekly page.
+workshop/bench/atlasGHM.py | workshop/maps/ATLAS.html | person | - | The atlas page.
+workshop/bench/benchGHM.py | exam-transcripts/*-*.jsonl | person | - | The whole stream of an exam session, for decoding an odd row.
+workshop/bench/factorsGHM.py | workshop/maps/FACTORS.md | person | - | The factor map.
+workshop/bench/liveGHM.py | LIVE.md | person | - | The live results page.
+workshop/bench/liveGHM.py | scratch/live/*.*.jsonl | person | - | Raw output of a live case, for looking into a failure.
+workshop/bench/liveGHM.py | scratch/live/*.*.txt | person | - | Raw output of a live case, for looking into a failure.
+workshop/bench/liveGHM.py | scratch/live/results.jsonl | person | - | One row a live case; LIVE.md is the page made at the same time.
+workshop/bench/modelsGHM.py | tournaments/open/*_bisect-*.txt | person | - | An open tournament plan, run by hand.
+workshop/bench/seriesGHM.py | series-*.log | person | - | Output of a run started in the background.
+workshop/build/breedGHM.py | BRIEF.md | person | - | The builders' brief, handed to each.
+workshop/build/breedGHM.py | PROMPTS.md | person | - | The builders' prompts, pasted by whoever starts them.
+workshop/build/forge/forgeGHM.py | cards/*_*.md | person | - | An idea's card; the ledger beside it is what the code reads.
+workshop/vaults/sessions/collect.py | AT-RISK.md | person | - | Sessions with work not pushed yet.
+workshop/bench/hook_canary.py | a.txt | other | - | The session it starts is asked to read it.
+workshop/bench/hook_canary.py | b.txt | other | - | The session it starts is sent to it in place of a.txt.
+workshop/bench/hook_canary.py | respond.json | other | - | The logging hook it writes into its throwaway folder reads it.
+apps/free-plugin/bench_design.py | chat*-*1-*.txt | person | - | What each arm said, for whoever judges the run.
+apps/free-plugin/bench_design.py | *.html | other | - | Chromium draws the design from it.
+apps/free-plugin/bench_study.py | 0-*.txt | person | - | What each arm said, for whoever judges the run.
+apps/free-plugin/bench_study.py | 0-*.svg | person | - | The design each arm made, for whoever judges the run.
+apps/free-plugin/bench_study.py | 0-summary.txt | person | - | The summary an arm carried over, for whoever judges the run.
+apps/free-plugin/bench_study.py | 21-newday.txt | person | - | What each arm said on the new day, for whoever judges the run.

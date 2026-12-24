@@ -7,8 +7,9 @@ A reply over CAP bytes (GHM_CARD_BYTES, default 6,000; 0 turns the hold off) is 
 write the full text to scratch/agents/<agent_id>.md and reply with at most 1,500 bytes. Never held: the
 compaction summariser (agent_type ''), a reply already held once (stop_hook_active), an empty reply (an agent
 that answered through StructuredOutput). Each reply's size, and whether it was held, is one JSON line in the
-ledger <git dir>/ghm-subagent-cards.jsonl.
+ledger <git dir>/ghm-subagent-cards.jsonl; `report` counts them, so the cap can be judged by what it held.
 
+    python .claude/hooks/subagent_card.py report [repo]
     --selftest
 """
 
@@ -58,10 +59,30 @@ def decide(event: dict) -> tuple[dict | None, dict]:
         "one line each.")}, row
 
 
+def report(book: Path) -> str:
+    """What the ledger says of each helper type: replies, how many were held, the middle and the largest size."""
+    sizes: dict[str, list] = {}
+    held: dict[str, int] = {}
+    for line in book.read_text(encoding="utf-8", errors="replace").splitlines() if book.is_file() else []:
+        try:
+            row = json.loads(line)
+            kind, size = str(row["agent_type"] or "summariser"), int(row["bytes"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        sizes.setdefault(kind, []).append(size)
+        held[kind] = held.get(kind, 0) + bool(row.get("held"))
+    lines = [f"{kind}: {len(all_of)} replies, {held[kind]} held at the cap; middle {sorted(all_of)[len(all_of) // 2]:,} bytes, largest {max(all_of):,}"
+             for kind, all_of in sorted(sizes.items(), key=lambda kv: -len(kv[1]))]
+    return "\n".join(lines) or f"no helper's reply is in {book.as_posix()} yet"
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     if "--selftest" in sys.argv:
         return selftest()
+    if sys.argv[1:2] == ["report"]:
+        print(report(ledger_of(Path(sys.argv[2] if len(sys.argv) > 2 else "."))))
+        return 0
     try:
         event = json.load(sys.stdin)
     except (json.JSONDecodeError, ValueError):
@@ -116,6 +137,12 @@ def selftest() -> int:
             bad.append("the hook run on a long reply did not hold it")
         if not rows.is_file() or json.loads(rows.read_text(encoding="utf-8").splitlines()[-1])["held"] is not True:
             bad.append("the hold was not written to the ledger")
+        with rows.open("a", encoding="utf-8") as out:
+            out.write('{"agent_type": "general-purpose", "bytes": 10, "held": false}\nbroken\n')
+        if f"general-purpose: 2 replies, 1 held at the cap; middle {len(long):,} bytes, largest {len(long):,}" != report(rows):
+            bad.append(f"the report said {report(rows)!r}")
+        if "yet" not in report(Path(tmp) / "none"):
+            bad.append("the report on no ledger did not say so")
     for line in bad:
         print("  " + line)
     print("SUBAGENT CARD FAILED" if bad else "SUBAGENT CARD OK")

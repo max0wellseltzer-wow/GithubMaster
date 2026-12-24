@@ -45,6 +45,9 @@ FILE. It never edits a hook: the owner reads the drafts and changes the hook by 
 
     python <GithubMaster>/loadout/audiologistGHM.py <repo> --aid [--aid-out FILE] [--last N]
 
+Where route.reflex is installed, one more line says what it answered in place of the model (its ledger in the git
+folder, lace-ledger.jsonl: no transcript holds such a prompt): how many prompts, the bytes shown, and by which phrase.
+
 The last line is a summary: voices, the bytes they put into context, how many carry asks, and the share of
 (voice, session) pairs with asks that were acted on. Thresholds are round numbers, the owner's to change.
 Cost to a session: 0 bytes. Nothing is added to any context; the run costs the owner one command.
@@ -183,6 +186,24 @@ def summary(result: dict) -> str:
     return (f"{'summary':<12}  {len(result['voices'])} voices put {kb(sum(v['bytes'] for v in voices))} into context; "
             f"{sum(1 for v in voices if v['asks'])} carry asks; acted on in {pct} of the sessions told "
             f"({acted} of {pairs})" + (f"; {result['bad']} malformed lines skipped" if result["bad"] else ""))
+
+
+def reflexes(repo: Path) -> str:
+    """One line on the prompts route.reflex answered by code, from the ledger it keeps; '' when it answered none."""
+    done = subprocess.run(["git", "-C", str(repo), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
+    book = (Path(done.stdout.strip()) if done.returncode == 0 and done.stdout.strip() else repo / ".claude") / "lace-ledger.jsonl"
+    by_phrase: dict[str, int] = {}
+    shown = 0
+    for row in usageGHM.read_jsonl(book)[0] if book.is_file() else []:
+        if isinstance(row.get("reflex"), str) and isinstance(row.get("bytes"), int):
+            by_phrase[row["reflex"]] = by_phrase.get(row["reflex"], 0) + 1
+            shown += row["bytes"]
+    if not by_phrase:
+        return ""
+    ranked = sorted(by_phrase.items(), key=lambda kv: (-kv[1], kv[0]))
+    more = f" and {len(ranked) - 5} more" if len(ranked) > 5 else ""
+    return (f"{'reflex':<12}  {sum(by_phrase.values())} prompts answered by code, 0 model tokens, {kb(shown)} shown to the owner: "
+            + ", ".join(f"\"{phrase}\" {n}" for phrase, n in ranked[:5]) + more)
 
 
 def lead_ask(text: str) -> tuple[str, str]:
@@ -475,6 +496,12 @@ def selftest() -> int:
         cases.append(("a voice always heeded is not fading", "keepGHM" not in "".join(gone)))
         cases.append(("a helper is not read for half-lives", fade_events([sub]) == {}))
         cases.append(("no events is clean", fading_lines({}) == []))
+        cases.append(("a repo with no reflex says nothing of it", reflexes(root) == ""))
+        (root / ".claude").mkdir(exist_ok=True)
+        (root / ".claude" / "lace-ledger.jsonl").write_text("".join(json.dumps(
+            {"at": "2026-12-04T10:00:00", "reflex": phrase, "bytes": 100}) + "\n" for phrase in ("diff", "status", "status")) + "{broken\n", encoding="utf-8")
+        said = reflexes(root)
+        cases.append(("the prompts a reflex answered are counted by phrase", "3 prompts answered" in said and '"status" 2, "diff" 1' in said))
         cases.append(("no transcripts at all is clean", findings(hearing([])) == []))
         cases += aid_selftest(root, result)
     problems = [label for label, held in cases if not held]
@@ -509,6 +536,9 @@ if __name__ == "__main__":
     code = 0
     for folder in [Path(a) for a in argv if not a.startswith("--")]:
         paths = collect(folder, last)
+        reflex = "" if aid or half else reflexes(folder.resolve())
+        if reflex:
+            print(reflex)
         if not paths:
             print(f"audiologistGHM: {folder}: no Claude Code transcripts found for this workspace")
             continue

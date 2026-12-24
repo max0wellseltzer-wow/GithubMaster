@@ -4,10 +4,10 @@
     python install.py --selftest
 
 Card 086, bred from the night layer (system 8) and bred child `ledgeme`. Copies sleep_rent.py and hookkit.py to .claude/hooks/, and adds one line to config/night.txt for sleep.runner.
-At session end it compares the hook scripts wired in .claude/settings.json with the rows of config/ledger.md (ledger.record's log) and writes ghm-night/rent.txt: pieces whose newest receipt is older than 30 days (GHM_RENT_DAYS), missing, or on another sheet label than the ledger's newest. A list for Max; nothing is edited or uninstalled.
+At session end it compares the hook scripts wired in .claude/settings.json with the rows of config/ledger.md (ledger.record's log) and writes ghm-night/rent.txt: pieces whose newest receipt is older than 30 days (GHM_RENT_DAYS), missing, or on another sheet label than the ledger's newest. A list for Max, shown on weeklyGHM's page; nothing is edited or uninstalled.
 Only adds a line to config/night.txt (sleep.runner runs it at session end) and names that file as allowed.
 Why: a piece with no receipt is a cost with no proof, and only a list makes someone decide.
-Cost every session: no bytes at start; seconds at session end; the list is read only by Max.
+Cost every session: no bytes at start; seconds at session end; the list is read only by Max, on that page.
 Measured: not measured. Dies if every proposal is refused twice running. Safe to run again.
 """
 

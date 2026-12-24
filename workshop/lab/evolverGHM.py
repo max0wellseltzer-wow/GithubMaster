@@ -62,6 +62,8 @@ LIMIT = 120.0                  # $ in total, all launches together (Max, 2026-12
 BOOK = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "evolver-money.jsonl"
 CHECKS = 0.02                  # $ booked a cycle for the bench's own key check and plan probes (~$0.001 each)
 DRY = 3                        # cycles in a row with nothing to test before the loop stops paying for proposals
+EACH = {"haiku": 1.0}          # $ one exam session may spend; the dearest headroom run on haiku so far cost $0.19
+EACH_OTHER = 3.0               # any other model
 PROPOSE_BUDGET = 1.50          # $ one proposer session may spend (--max-budget-usd)
 MARGIN = 0.05                  # a candidate only as right must be at least this much cheaper
 SLACK = 0.10                   # a candidate right MORE often may cost up to this much more and still be kept
@@ -293,7 +295,9 @@ def open_purse(cap: float, book: Path = BOOK, out: Path = OUT, tours: Path = TOU
     if not book.is_file():
         plans = [plan for path in sorted(tours.rglob("*_evolver-*.txt"))
                  for plan in seriesGHM.tournament_series(path.read_text(encoding="utf-8"))]
-        old = sum(float(r.get("agent_cost") or 0) for r in ledger(out)) + seriesGHM.spent(plans, usage)
+        # PR 524's version kept its money in the ledger: a cycle's last row counts, other_cost beside agent_cost
+        rows = {r.get("cycle", i): r for i, r in enumerate(ledger(out))}.values()
+        old = sum(float(r.get(k) or 0) for r in rows for k in ("agent_cost", "other_cost")) + seriesGHM.spent(plans, usage)
         purse.write({"id": "before-the-book", "what": "ledger and tournaments so far", "usd": round(old, 4), "state": "paid"})
     return purse
 
@@ -406,7 +410,8 @@ def main(argv=None) -> int:
         print(why, file=sys.stderr)
         return 2
     purse = open_purse(a.cap)
-    env.update(GHM_PURSE=str(BOOK), GHM_PURSE_CAP=str(a.cap))     # benchGHM.exam_ask takes every session's share here
+    # benchGHM.exam_ask takes every session's share here
+    env.update(GHM_PURSE=str(BOOK), GHM_PURSE_CAP=str(a.cap), GHM_PURSE_EACH=str(EACH.get(a.model, EACH_OTHER)))
     since = time.strftime("%Y-%m-%dT%H:%M", time.gmtime())
     tour = TOURS / f"{time.strftime('%Y-%m-%d')}_evolver-{a.parent}.txt"
     if not tour.is_file():
@@ -554,6 +559,10 @@ def selftest() -> bool:
         (t / "tours").mkdir()
         (t / "tours" / "2026-06-02_evolver-par.txt").write_text(tour.read_text(), encoding="utf-8")
         seeded = open_purse(20, t / "first.jsonl", out, t / "tours", usage).total()
+        write_ledger({"cycle": "524", "verdict": "OPEN", "agent_cost": 1.5, "other_cost": 4.01}, t / "older")
+        write_ledger({"cycle": "524", "verdict": "DROP", "agent_cost": 0.5, "other_cost": 0.01}, t / "older")
+        write_ledger({"cycle": "died", "verdict": "OPEN", "agent_cost": 1.5, "other_cost": 4.01}, t / "older")
+        total = total and open_purse(20, t / "older.jsonl", t / "older", t / "none", usage).total() == 6.02
         total = total and abs(seeded - (8 * 0.5 + sum(r["agent_cost"] for r in ledger(out)))) < 1e-6
         # never from a cloud session, never without a key (seriesGHM.paid_env, shared)
         keyed = seriesGHM.paid_env({"CLAUDE_CODE_REMOTE": "true", "CONSOLE_API_KEY": "k"})[0] is None

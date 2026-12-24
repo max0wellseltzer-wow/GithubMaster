@@ -7,8 +7,8 @@ Installed pieces = the hook scripts in force (settings, switchboard slots, the s
 of the test ledger (config/ledger.md, ledger.record's L2 log: `date|kind|task|model|arm|value|usd|transcript|row`) whose
 arm names the piece (the stem and the arm match once dots, dashes and underscores are dropped). A piece is proposed when
 its newest receipt is older than `days` (default 30, or GHM_RENT_DAYS), when it has none, or when that receipt's sheet
-label (the task up to its first `:`) is not the newest sheet label of the ledger. The list is for Max to read: this
-script deletes, edits and uninstalls nothing. Silent (no file) when there is no ledger or no installed hook script.
+label (the task up to its first `:`) is not the newest sheet label of the ledger. The list is for Max to read, on
+weeklyGHM's page: this script uninstalls nothing. Silent (no file, and an older list goes) when nothing is proposed.
 """
 
 from __future__ import annotations
@@ -70,9 +70,10 @@ def propose(top: Path, days: int, today: datetime.date | None = None) -> list:
 
 
 def night(top: Path, days: int) -> int:
-    found = propose(top, days)
-    if found:
-        path = kit.home(top) / "ghm-night" / "rent.txt"
+    found, path = propose(top, days), kit.home(top) / "ghm-night" / "rent.txt"
+    if not found:
+        path.unlink(missing_ok=True)        # a list that no longer holds would stay on the owner's page
+    else:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("Proposed for removal (nothing was removed; Max decides):\n" + "\n".join(found) + "\n", encoding="utf-8")
     return len(found)
@@ -109,6 +110,10 @@ def selftest() -> int:
     before = sorted(p.name for p in (top / ".claude").rglob("*"))
     bad += ["night count wrong"] * (night(top, 30) != 3)
     bad += ["something removed or edited"] * (sorted(p.name for p in (top / ".claude").rglob("*")) != before)
+    listed = kit.home(top) / "ghm-night" / "rent.txt"
+    bad += ["no list was written"] * (not listed.is_file())
+    (top / LEDGER).unlink()
+    bad += ["a list that no longer holds was kept"] * (night(top, 30) != 0 or listed.exists())
     bad += ["hookkit proposed"] * any(g.startswith("hookkit") for g in got)
     return kit.report("sleep.rent", bad)
 
