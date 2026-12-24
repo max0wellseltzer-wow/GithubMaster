@@ -948,7 +948,7 @@ def selftest() -> int:
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         return selftest()
-    cmd = argv[0] if argv else "metrics"
+    cmd = argv[0] if argv else ""   # bare: usage (exit 2), not the slow metrics run
     if cmd == "metrics":
         m = measure(live="--live" in argv)
         if "--how" in argv:
