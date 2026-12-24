@@ -41,7 +41,7 @@ KNOWN = {                           # found DEAD by hand before this tool (the 2
     "enabledPlugins:false on an account plugin": "an account-synced plugin stays on",
     "ENABLE_CLAUDEAI_MCP_SERVERS=false": "about -500 tokens only; not worth losing the connectors",
 }
-DESC_CHARS = 250                    # the value PR #141 measured best (13,237 -> 11,825 with the map cap)
+DESC_CHARS = 1000                   # every preset's cap since 2026-12-24: no description is cut (250, PR #141's token pick, cut 280 of 355)
 
 
 def bench():

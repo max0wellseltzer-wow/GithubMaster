@@ -33,11 +33,11 @@
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
     "skillListingBudgetFraction": 0.03,
-    "skillListingMaxDescChars": 250
+    "skillListingMaxDescChars": 1000
   },
   "judged": {
     "left out: CLAUDE_CODE_SUBAGENT_MODEL, CLAUDE_CODE_SUBAGENT_EFFORT": "Max, 2026-12-08: \"the subagent model is not supposed to be locked into haiku its supposed to be the best for the task at hand\" and \"nor is the subagent supposed to be locked into a effort level\": Claude picks a helper's model and effort per task",
-    "skillListingMaxDescChars": "each skill's description in the listing cut to 250 characters (Claude Code default 1,536). Measured (haiku, one-turn start, GithubMaster): 2026-11-27, 87 skills: 36,296 -> 24,913 tokens; 2026-11-30 rebuilt master, 67 skills: 13,237 -> 11,836. 150 and 80 saved nothing more. skillOverrides does not reach account-synced plugin skills",
+    "skillListingMaxDescChars": "each skill's description in the listing cut to 1,000 characters (Claude Code default 1,536): no GithubMaster description is longer (max 951, 2026-12-24), where 250 cut 280 of 355. Before that the cap was 250. Measured (haiku, one-turn start, GithubMaster): 2026-11-27, 87 skills: 36,296 -> 24,913 tokens; 2026-11-30 rebuilt master, 67 skills: 13,237 -> 11,836. 150 and 80 saved nothing more. skillOverrides does not reach account-synced plugin skills",
     "skills.lang": "four descriptions listed at every start (about 1,100 bytes); the numbers each page gives are its author's own (workshop/vaults/languages/VAULT.md); none is a bench row here yet",
     "compact.base": "a compaction's summary is told what to keep (Max's rulings word for word, what is open), so less is read again after it",
     "subagents.base": "every subagent pays up to 4,000 bytes; it is told the card index, so it reads less than it would by grepping",
