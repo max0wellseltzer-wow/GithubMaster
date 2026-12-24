@@ -4,7 +4,7 @@ Every 'Left undone' bullet from every card, newest session first.
 Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 [now: #N state] = that PR's state in PR-STATE.tsv. Items whose every PR is merged/closed sit in the last group.
 
-## Waits on Max (165)
+## Waits on Max (164)
 
 - Clinic findings are also kept per repo in workshop/vaults/repos/ (githubmaster, brain, longhaul, autotrade, markupsafe). ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Clinic, pharmacist (2026-12-13): imports no manifest declares. Exam fixtures for other repos, kept for when those repos are worked on: `autotrade3` and `tests` (workshop/vaults/wayfinder/first-whole-preset/long-task/hidden_test_momentum.py, Autotrade's tests), `markupsafe` (workshop/lab/hidden/markupsafe_strip_and_escape.py), `numpy` (wayfinder scratch/replay/lab.py). Real: `pytest` (conftest.py) has no requirements file. Decide: declare dev requirements, or mark fixture folders aside for the pharmacist. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
@@ -61,7 +61,6 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - Disconnect Vercel project `assets` from brain (vercel.com/slop19/assets/settings/git > Disconnect). ([*Neural lace workflow design](cards/2026-12-04_DxZa9Wnu.md), 2026-12-04)
 - Reply `adopt lean` to use six-tool sessions for small fixes (would be added as a preset; asks first). ([*Neural lace workflow design](cards/2026-12-04_DxZa9Wnu.md), 2026-12-04)
 - Reply `run sonnet` or `skip sonnet`: three optional sonnet bench runs (lean-long, x-apex, sure-quality), about $0.84. ([*Neural lace workflow design](cards/2026-12-04_DxZa9Wnu.md), 2026-12-04)
-- Answer the Bash permission prompt of the branch.fuzz worker (S5, agent a3194411e03bb0a50) in the Claude app; it cannot continue. ([Sonnet army for GitHub tasks](cards/2026-12-04_8VjruhbR.md), 2026-12-04)
 - On your PC from C:\GithubMaster: `git pull`, then `python loadout\ghmGHM.py serve` (ghm command not on PATH in PowerShell). ([we must create brand new programs or commands or command chains or command conso…](cards/2026-12-04_6ADrFN7E.md), 2026-12-04)
 - The director is OFF: it runs from the prompt hook only when MEM_TOUCH=1 is set where Claude Code runs. ([Page fault AI memory system](cards/2026-12-04_1CRMjkj5.md), 2026-12-04)
 - Update C:\brain on your PC: a plain pull is likely refused (local edits and untracked hook files); paste `git status -sb` from C:\brain to sort it. ([Page fault AI memory system](cards/2026-12-04_1CRMjkj5.md), 2026-12-04)
@@ -172,7 +171,7 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - Ask-first rule: do not fix renameGHM --do or plugins_keep.py without Max, both can rewrite .claude/settings.json. ([2GitHubMaster plugin potential optimization (fork 2)](cards/2026-11-17_EffdjL9P.md), 2026-11-17)
 - Save the settings.json hooks block himself (sessions cannot edit .claude/settings.json). The pasted hooks list sat oddly beside "Stop"; unclear if fixed. ([btw: Be honest, how risky are the following commits' and change...](cards/2026-11-16_zphXUTzm.md), 2026-11-16)
 
-## A session could do it (199)
+## A session could do it (198)
 
 - Tournaments paused by Max 2026-12-14 (not essential); hard-cloud spark arms have 1-2 of 3 runs, default and outside not started. Resume any time: `python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt` (one series at a time, resumes after a restart), then the PROOF.md verdict and git mv to done/. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
 - Second tournament written: tournaments/open/2026-12-13_default.txt (soup-champion, the default since Max 2026-12-13, against spark-long, x-apex, bare on long-cloud). Run after 2026-12-12_spark, with `-- --plan-stop 0.85`. Next after it: the outside arms (claude-mem, mem0, token-optimizer, Max's Q7 yes) once each can be installed as an arm. ([Spark presets, flow blocks, spark-long default, clinic defects](cards/2026-12-12_hdtESZis.md), 2026-12-12)
@@ -219,7 +218,6 @@ Done one? Edit its card: move the bullet to Done. Then rerun collect.py.
 - Reviewer did not read the Write-mode print path in graph_repos.py __main__ (after line 83); unverified. ([Give 19 older pieces a selftest](cards/2026-12-04_Gbrihpu7.md), 2026-12-04)
 - Tasks 5-8 of the 8 favorite tasks not started; helper sweep for more duplicates was still running; show the full merge list before deleting. ([*githubmaster changes review](cards/2026-12-04_FPTyssuW.md), 2026-12-04)
 - Savings from the four built pieces are not measured; hooks only take effect in sessions started after the merge; relay is not automatic. ([Claude usage optimization brainstorm](cards/2026-12-04_DyMecvPp.md), 2026-12-04)
-- Wait for S12 (selftest.strength) to report. ([Sonnet army for GitHub tasks](cards/2026-12-04_8VjruhbR.md), 2026-12-04)
 - Desktop Tauri app untested (browser-tested only, said so). ([we must create brand new programs or commands or command chains or command conso…](cards/2026-12-04_6ADrFN7E.md), 2026-12-04)
 - Messaging the organizer session is impossible from here (needs trusted device). ([Githubmaster self-improvement tools](cards/2026-12-03_AJPsL1bB.md), 2026-12-03)
 - `makeGHM.py --selftest` fails: `flowGHM.forge_args` expects 2 values from `forge.draw(ramble)` but it returns 3 (ValueError: too many values to unpack). Gate failed with 6 checks. ([Claude Code workflow process](cards/2026-12-02_nkVinysX.md), 2026-12-02)
