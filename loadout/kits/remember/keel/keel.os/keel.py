@@ -66,7 +66,7 @@ def journal(top: Path) -> list:
     p = keel_dir(top) / "journal.jsonl"
     out = []
     if p.is_file():
-        for line in p.read_text(encoding="utf-8", errors="replace").splitlines():
+        for line in p.read_text(encoding="utf-8", errors="replace").split("\n"):       # not splitlines: U+2028 in a text is no new row
             try:
                 out.append(json.loads(line))
             except ValueError:
@@ -380,6 +380,7 @@ def selftest() -> int:
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s5", "source": "startup"}))
         assert "show 1]" in reg and ("filler ask 29 " + "x" * 50) in reg and len(reg) < ASK_BUDGET + 3000, len(reg)
         assert "decimal dot" in say(r, "show", "1") and "#1 ask" in say(r, "find", "decimal", "dot")
+        assert append(r, kind="note", text="one\u2028two")["text"] == journal(r)[-1].get("text")      # a line break inside a text loses no row
         assert not subprocess.run(["git", "-C", str(r), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     print("keel selftest OK")
     return 0

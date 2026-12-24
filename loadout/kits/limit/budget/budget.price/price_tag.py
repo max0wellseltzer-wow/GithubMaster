@@ -60,7 +60,7 @@ def first_prompt(path: Path) -> str:
                 content = (event.get("message") or {}).get("content") if event.get("type") == "user" else None
                 if isinstance(content, list):
                     content = " ".join(part.get("text", "") for part in content if isinstance(part, dict) and part.get("type") == "text")
-                if isinstance(content, str) and content.strip() and not event.get("isMeta") and not content.lstrip().startswith("<"):
+                if isinstance(content, str) and content.strip() and not event.get("isMeta") and not event.get("isCompactSummary") and not content.lstrip().startswith("<"):
                     return content.strip()
     except OSError:
         pass
@@ -197,6 +197,9 @@ def selftest() -> int:
     for n in range(3):
         session(f"old{n}", f"refactor the billing module and migrate invoices to postgres {n}", 4_000_000 + n, reads=40)
     session("cheap", "fix the typo in README", 10_000)
+    (root / "went-on.jsonl").write_text("\n".join(json.dumps({"type": "user", "message": {"role": "user", "content": text}, **more})
+                                                  for text, more in (("This session is being continued", {"isCompactSummary": True}), ("add a map", {}))), encoding="utf-8")
+    bad += ["a compaction summary was read as the first prompt"] * (first_prompt(root / "went-on.jsonl") != "add a map")
     no_window = (0.0, 0.0, 0.0)
     ask = lambda prompt, sid, window=no_window: reply({"hook_event_name": "UserPromptSubmit", "session_id": sid,  # noqa: E731
                                                        "prompt": prompt, "transcript_path": str(folder / f"{sid}.jsonl")},

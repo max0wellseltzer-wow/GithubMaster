@@ -7,6 +7,7 @@ Why: 2026-12-18, a session ran `git worktree remove --force` on its own worktree
 seen. Refused: `git worktree remove` with --force or -f (any count), and a plain `git worktree remove` or `rm -r` of a
 worktree that has a changed or new file, or a commit on no remote branch. A clean worktree whose commits are pushed
 is let through; `git worktree prune` is let through.
+The line is read with kit.commands, as guard.forcepush reads it.
 Cost every session: 0 at start; one parse per shell command, and git status only when a worktree is being removed.
 Measured: not measured.
 """
@@ -23,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-SPLIT = re.compile(r"\|\||&&|[;|\n]")
+GIT_TAKES = ("-c", "--git-dir", "--work-tree", "--namespace", "--exec-path")
 
 
 def worktree_risk(folder: Path) -> str:
@@ -42,22 +43,22 @@ def worktree_risk(folder: Path) -> str:
 def removals(command: str, cwd: Path) -> list[tuple[str, Path | None]]:
     """(the forced flag or "", the folder) for each worktree the command removes. Follows `cd` and `git -C`."""
     found = []
-    for part in SPLIT.split(command):
-        try:
-            words = shlex.split(part)
-        except ValueError:
-            continue
+    for words in kit.commands(command, slashes=os.name == "nt"):
+        while words[:1] == ["rtk"]:
+            words = words[2:] if words[1:2] == ["proxy"] else words[1:]
         if words[:1] == ["cd"] and len(words) > 1:
             cwd = (cwd / os.path.expanduser(words[1])).resolve()
             continue
-        if words[:1] == ["git"]:
+        if words and words[0].lower() in ("git", "git.exe"):
             at, rest = cwd, words[1:]
-            while rest[:1] == ["-C"] and len(rest) > 1:
-                at, rest = (at / rest[1]).resolve(), rest[2:]
+            while rest[:1] and rest[0].startswith("-"):
+                if rest[0] == "-C" and len(rest) > 1:
+                    at = (at / rest[1]).resolve()
+                rest = rest[2 if rest[0] in ("-C", *GIT_TAKES) else 1:]
             if rest[:2] != ["worktree", "remove"]:
                 continue
             args = rest[2:]
-            forced = next((a for a in args if a == "--force" or re.fullmatch(r"-[a-z]*f[a-z]*", a)), "")
+            forced = next((a for a in args if (len(a) > 2 and "--force".startswith(a)) or re.fullmatch(r"-[a-z]*f[a-z]*", a)), "")
             paths = [a for a in args if not a.startswith("-")]
             found.append((forced, (at / paths[0]).resolve() if paths else None))
         elif words[:1] == ["rm"] and any(re.fullmatch(r"-[a-zA-Z]*[rR][a-zA-Z]*|--recursive", a) for a in words[1:]):
@@ -108,12 +109,13 @@ def selftest() -> int:
         run("worktree", "add", "-q", "wt", "-b", "w")
         wt = top / "wt"
         for line in ("git worktree remove --force wt", "git worktree remove -f wt", "git worktree remove -ff wt",
-                     "cd wt && cd .. && git worktree remove wt --force"):
+                     "cd wt && cd .. && git worktree remove wt --force", *kit.disguised("git worktree remove --force wt")):
             bad += [f"not refused: {line}"] * (not verdict(line, top))
         bad += ["a clean pushed worktree was refused"] * bool(verdict("git worktree remove wt", top))
         bad += ["git worktree prune was refused"] * bool(verdict("git worktree prune", top))
         (wt / "new.txt").write_text("x")
-        for line in ("git worktree remove wt", f"git -C {shlex.quote(str(top))} worktree remove wt", "rm -rf wt", "rm -r -f wt"):
+        for line in ("git worktree remove wt", f"git -C {shlex.quote(str(top))} worktree remove wt", "rm -rf wt", "rm -r -f wt",
+                     *kit.disguised("git worktree remove wt"), *kit.disguised("rm -rf wt")):
             bad += [f"a new file was not protected: {line}"] * (not verdict(line, top))
         run("add", ".", at=wt)
         run("commit", "-qm", "x", at=wt)
@@ -121,6 +123,8 @@ def selftest() -> int:
         run("push", "-q", "origin", "w", at=wt)
         bad += ["a pushed worktree was refused"] * bool(verdict("git worktree remove wt", top))
         bad += ["rm -r of a clean worktree was not sent to git worktree remove"] * (not verdict("rm -rf wt", top))
+        for line in ("echo git worktree remove --force wt", "git commit -m 'git worktree remove --force wt'", "git -c a=b worktree list"):
+            bad += [f"refused: {line}"] * bool(verdict(line, top))
         bad += ["a plain rm was refused"] * bool(verdict("rm -rf other", top))
     return kit.report("guard.worktree", bad)
 

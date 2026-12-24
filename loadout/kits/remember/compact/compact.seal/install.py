@@ -42,7 +42,7 @@ BEFORE = 50_000                                                  # 28,920 seen +
 
 
 def install(repo: Path, at: int = 0) -> int:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(Path(repo).resolve())
     wired = repo / ".claude" / "settings.json"
     settings = json.loads(wired.read_text(encoding="utf-8-sig")) if wired.is_file() else {}
     if settings.get("env", {}).get("GHM_PACKET") != "brief":

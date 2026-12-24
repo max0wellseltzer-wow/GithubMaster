@@ -42,7 +42,7 @@ KNOWN = "2026-11-24T07:26:37 race-denytools"      # ticket 17's cold row
 
 
 def install(repo: Path) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(Path(repo).resolve())
     for other in NEEDS:
         settings_merge.piece(other).install(repo)
     dest = repo / ".claude" / "hooks" / "warm.py"
