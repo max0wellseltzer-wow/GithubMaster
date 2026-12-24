@@ -170,7 +170,7 @@ def worktrees(repo: Path) -> list[dict]:
     return rows
 
 
-def held_back(tree: Path, keeping: list[str]) -> list[str]:
+def kept_unsaved(tree: Path, keeping: list[str]) -> list[str]:
     """The files `keep` hides from git status (hookkit.kept) that differ from what is committed: a new one it lists in
     .git/info/exclude, a tracked one it marks skip-worktree."""
     if not keeping:
@@ -191,7 +191,7 @@ def dirty(tree: Path, keeping: list[str] = ()) -> list[str]:
             continue
         paths.append(part[3:])
         skip = part[0] in "RC"
-    return paths + [p for p in held_back(tree, list(keeping)) if p not in paths]
+    return paths + [p for p in kept_unsaved(tree, list(keeping)) if p not in paths]
 
 
 def changed_names(repo: Path, sha: str, base: str = "") -> list[str]:
