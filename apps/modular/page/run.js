@@ -1,6 +1,6 @@
 /* Run: the same rack, on real work, in a cloud session of the person's own. */
 'use strict';
-const SRV='Claude Code Remote',SLUG='c6370cbc-9001-4e8b-87a2-d1ca5a1085dd',BR='claude/project-thread-0pwjyd';
+const SRV='Claude Code Remote',SLUG='c6370cbc-9001-4e8b-87a2-d1ca5a1085dd',BR='master';
 let mcp=null,dbx=null,envs=null,unsub=null;
 window.claude?.use?.('mcp').then(m=>mcp=m).catch(()=>{});
 window.claude?.use?.('db').then(d=>{dbx=d;if(!d)return;try{unsub=d.collection('runs').onSnapshot(s=>{for(const x of s.docs){const v=x.data(),known=S.runs.find(q=>q.id===x.id),r=known||{id:x.id,job:String(v?.receipt?.job||'A cloud run'),at:(+v?.receipt?.at||0)*1000,repo:''};if(!known&&v?.receipt)S.runs.push(r);if(r&&v?.receipt&&!r.receipt){r.receipt=v.receipt;r.say=String(v.say||'').slice(0,2000);save();if($('sheet').hidden)known&&toast('Your cloud run is back','Watch it',()=>replay(r));else if($('tRun').getAttribute('aria-pressed')==='true')runSheet()}}},()=>{})}catch(e){}}).catch(()=>{});
