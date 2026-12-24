@@ -278,4 +278,27 @@ To change a row: edit `rows.jsonl`, run `install.py build`, then `install.py --s
 | `route.pool` | not settled: whether one helper a folder beats a single helper needs a paid run; Claude Code can already send several at once |
 | `route.door` | an MCP server that answers only about GithubMaster and costs 420 bytes at each start; the shell command `ghm` gives the same answers |
 
-@@MEASURED@@
+## Measured, no paid run
+
+Real Claude Code 2.1.358 with a scripted model, so every hook ran for real and no answer was bought. "Cost" is input tokens
+counted as they are billed (cache reads at a tenth), so it says what the pieces add or save, not whether answers get better.
+
+| | cost of 38 everyday steps | cost of 41 steps full of trouble | refused wrongly | time a step |
+|---|---|---|---|---|
+| nothing else installed: without, with | 262,610, 264,664 (+0.8%) | 823,593, 691,774 (-16%) | 0 | +0.2 s |
+| `keel`: without, with | 113,496, 115,015 (+1.3%) | 598,081, 557,287 (-7%) | 0 | +0.2 s |
+
+- The everyday rise is one step: `git show` on the commit that set the pieces up lists their files. The steps after it repeat it.
+- "Trouble" is a file read three times, a test that keeps failing, an edit going back and forth, coloured output and big JSON.
+- Each of the 127 also has its own case, in which its moment comes and it does its job, and one of honest work beside it, in
+  which it stays quiet: 127 of 127, together, through the one hook.
+- 32 ordinary requests wake none of the tools that answer on request; each one's own example wakes it.
+- Hook time on Linux, 4 cores: before a tool 65 to 170 ms, after one 90 to 150 ms (550 when the edit runs its tests), a prompt 200 ms, the
+  end of a turn 400 to 500 ms, a start 1.1 s.
+
+## Not known
+
+- Whether answers get better with a real model. That needs paid runs, and none was made.
+- Windows and macOS: the scripts are the pieces' own and the hook uses threads there in place of forks; only the selftests ran on them.
+- Real GitHub answers (a stand-in `gh` gave them), real npm, a real merged code graph.
+
