@@ -102,17 +102,33 @@ def no_runner(runs: list[dict], job_of, tried: set[str]) -> dict[str, int] | Non
     return out or None
 
 
-def rerun_stalled(repo: str, sha: str, tried: set[str]) -> bool:
-    """Re-run the jobs no_runner finds on this sha (each once). True when it asked GitHub to re-run."""
-    runs = [r for r in gh(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
+REFUSED_RERUNS: dict[str, int] = {}   # sha -> how many polls GitHub refused its re-run (the run still had a job going)
+REFUSED_RERUN_MAX = 30                 # about half an hour of one-minute polls; then a person looks
+
+
+def rerun_stalled(repo: str, sha: str, tried: set[str], fetch=None, post=None) -> bool:
+    """Re-run the jobs no_runner finds on this sha (each once). True when it asked GitHub to re-run, or GitHub
+    refused because another job of that run is still going: the loop then waits and asks again. The refusal raised
+    and ended the whole --merge loop (2026-12-23, #494: a macOS job cancelled while Windows still ran)."""
+    fetch = fetch or gh
+    post = post or (lambda path: run("gh", "api", "-X", "POST", path, check=False).returncode == 0)
+    runs = [r for r in fetch(f"repos/{repo}/commits/{sha}/check-runs?per_page=100")["check_runs"]
             if not any(os_ in r["name"] for os_ in SKIP_OS)]
-    stalled = no_runner(runs, lambda jid: gh(f"repos/{repo}/actions/jobs/{jid}"), tried)
+    stalled = no_runner(runs, lambda jid: fetch(f"repos/{repo}/actions/jobs/{jid}"), tried)
     if not stalled:
         return False
-    for rid in sorted(set(stalled.values())):
-        run("gh", "api", "-X", "POST", f"repos/{repo}/actions/runs/{rid}/rerun-failed-jobs")
-    tried.update(stalled)
-    print(f"RERUN {', '.join(stalled)}: cancelled before any runner took it (once per job)", flush=True)
+    refused = {rid for rid in sorted(set(stalled.values())) if not post(f"repos/{repo}/actions/runs/{rid}/rerun-failed-jobs")}
+    asked = [name for name, rid in stalled.items() if rid not in refused]
+    tried.update(asked)
+    if asked:
+        print(f"RERUN {', '.join(asked)}: cancelled before any runner took it (once per job)", flush=True)
+    if refused:
+        REFUSED_RERUNS[sha] = REFUSED_RERUNS.get(sha, 0) + 1
+        if REFUSED_RERUNS[sha] > REFUSED_RERUN_MAX:
+            print(f"RERUN REFUSED {REFUSED_RERUN_MAX} times for {sha[:9]}: a person must re-run it", flush=True)
+            return bool(asked)
+        print(f"RERUN REFUSED for run {', '.join(map(str, sorted(refused)))} (a job of it still runs): waiting",
+              flush=True)
     return True
 
 
