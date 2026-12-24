@@ -22,7 +22,7 @@ over the budget's calibration is the machine factor; every budget is multiplied 
 runner gets a factor above 1 and does not flap.
 
 Fails only on a large regression: a time more than TIMES x its budget (after the factor) AND more than SECONDS
-over it. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
+over it, and, for a selftest, slower than master's own copy takes on this machine. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
 counted and not failed (`update` gives it one). Exit 0 held, 1 an offender, 2 the budget could not be read.
 """
 
@@ -149,17 +149,50 @@ def alone(budget: dict, offenders: list) -> tuple[list, float]:
     took: dict = {"selftests": {}, "hooks": {}}
     with Sampler() as sampler:
         for name in selftests:
-            began = time.monotonic()
-            try:
-                subprocess.run([sys.executable, "-B", str(ROOT / name), "--selftest"], cwd=ROOT, capture_output=True,
-                               stdin=subprocess.DEVNULL, timeout=600)
-            except subprocess.TimeoutExpired:
-                pass
-            took["selftests"][name] = round(time.monotonic() - began, 2)
+            took["selftests"][name] = seconds_of(ROOT, name)
         if hooks:
             took["hooks"] = hook_times(lambda key: key in hooks)
     factor = max(0.5, sampler.seconds() / budget["calibration"])
-    return judge(budget, took, factor, budget.get("rule", RULE))[0], factor
+    still = judge(budget, took, factor, budget.get("rule", RULE))[0]
+    past = before([name for kind, name, _, _ in still if kind == "selftests"])
+    kept = []
+    for kind, name, seconds, allowed in still:
+        if kind == "selftests" and seconds <= 1.5 * past.get(name, 0):
+            print(f"note: selftest {name} took {seconds:.1f} s here and {past[name]:.1f} s as master has it: this machine is slow at "
+                  "it, not the change")
+        else:
+            kept.append((kind, name, seconds, allowed))
+    return kept, factor
+
+
+def seconds_of(root: Path, name: str) -> float:
+    began = time.monotonic()
+    try:
+        subprocess.run([sys.executable, "-B", str(root / name), "--selftest"], cwd=root, capture_output=True,
+                       stdin=subprocess.DEVNULL, timeout=600)
+    except subprocess.TimeoutExpired:
+        pass
+    return round(time.monotonic() - began, 2)
+
+
+def before(names: list, root: Path = ROOT, base: str = "origin/master") -> dict:
+    """{name: seconds} for the same selftests as the branch point with master has them, on this machine, now. The factor
+    knows how fast this machine runs Python, not how fast it starts git: in one cloud session git went through a guard, 31
+    selftests nobody had touched were two to thirty times over, and every branch failed there (2026-12-24). Nothing to
+    compare when the tree is master's own: {}."""
+    git = lambda *words: subprocess.run(["git", "-C", str(root), *words], capture_output=True, text=True, encoding="utf-8")
+    there = git("merge-base", base, "HEAD").stdout.strip()
+    names = [n for n in names if not Path(n).is_absolute()]
+    if not names or not there or git("diff", "--quiet", there).returncode == 0:
+        return {}
+    with tempfile.TemporaryDirectory(prefix="speed-before-") as tmp:
+        tree = Path(tmp) / "tree"
+        if git("worktree", "add", "--detach", "--quiet", str(tree), there).returncode:
+            return {}
+        try:
+            return {name: seconds_of(tree, name) for name in names if (tree / name).is_file()}
+        finally:
+            git("worktree", "remove", "--force", str(tree))
 
 
 def report(budget: dict, measured: dict, factor: float, note: str = "", again=None) -> int:
@@ -315,6 +348,19 @@ def selftest() -> bool:
         if code != 1 or "load-sensitive" not in said or f"SPEED FAILED: {names['slow_piece.py']} " not in said \
                 or f"SLOW  selftest {names['loaded_piece.py']}" in said:
             print("FAIL re-timed alone, the loaded piece should be a note and the slow one still fail:\n" + said)
+            ok = False
+    with tempfile.TemporaryDirectory(prefix="speed-past-") as tmp:        # the same piece as master has it, and a slower one here
+        git = lambda *words: subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false",
+                                             "-c", "core.hooksPath=", "-c", "core.safecrlf=false", *words], capture_output=True, text=True)
+        git("init", "-q", "--template=")
+        Path(tmp, "p.py").write_text(PLANT.format(sleep=0.0), encoding="utf-8")
+        git("add", "p.py")
+        git("commit", "-q", "-m", "p")
+        same = before(["p.py"], Path(tmp), "HEAD")
+        Path(tmp, "p.py").write_text(PLANT.format(sleep=3.0), encoding="utf-8")
+        past = before(["p.py"], Path(tmp), "HEAD")
+        if same or not 0 < past.get("p.py", 0) < 3:
+            print(f"FAIL the past of a piece: the tree as committed gave {same}, a slower one {past}")
             ok = False
     cases = [   # (budget, took, factor, an offender?)
         (1.0, 2.9, 1.0, False),     # 2.9x but only 1.9 s over: noise on a short test
