@@ -601,6 +601,11 @@ def selftest() -> int:
     (top / ".git" / REFUSED).write_text(json.dumps(kept), encoding="utf-8")
     reply(ev(sid="s7b"))
     bad += [f"a refusal older than a day was still kept ({tried()} pushes)"] * (tried() != 2)
+    for said, rule in (("error: RPC failed; HTTP 403 curl 22", True), ("Push refused: lossy merge, these files", True),
+                       (" ! [remote rejected] refs/backup/x (denied)", True),
+                       ("fatal: unable to access 'https://x/': Could not resolve host: x", False),
+                       ("error: failed to push some refs to 'https://x'", False)):
+        bad += [f"policy() misread {said!r}"] * (bool(policy(said)) != rule)
     pushed = out(origin, "ls-tree", "-r", "--name-only", "refs/heads/claude/x").split()
     bad += ["SessionEnd's last resort did not push to the session's own branch"] * ("late.txt" not in pushed)
     bad += ["the local branch was moved"] * ("late.txt" in out(top, "ls-tree", "-r", "--name-only", "HEAD").split())
