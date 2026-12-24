@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import random
+import re
 import shlex
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -116,7 +117,16 @@ def retest(job: Job) -> None:
     if killed < need or shaky or lost:
         done("fail", *lines, *[f"brittle: {x}" for x in shaky[:6]], f"{score}; killed {killed}, {need:.1f} needed; {len(shaky)} brittle, {len(lost)} lost")
     more = before["possible"] - before["tried"]
-    done("pass", *lines, f"{score}" + f" (a sample of {before['possible']} possible)" * (more > 0) + "; green three times running, and still green when a comment or a blank line is added to the code")
+    done("pass", *lines, f"{score}" + f" (a sample of {before['possible']} possible)" * (more > 0) + "; green three times running, and still green when a comment or a blank line is added to the code" + unrun(job, test))
+
+
+def unrun(job: Job, test: str) -> str:
+    """Said when nothing here runs the test file by itself: a score nobody checks again protects nothing."""
+    names = sorted({w.rsplit("/", 1)[-1] for w in re.findall(r"[\w./-]+\.(?:py|js|ts|sh)\b", test)} - {job.var("target").rsplit("/", 1)[-1]})
+    said = [p for g in (".github/workflows/*", ".githooks/*", ".husky/*", "config/checks.txt", ".pre-commit-config.yaml", "Makefile", "package.json", "pyproject.toml", "tox.ini", job.var("target")) for p in job.repo.glob(g) if p.is_file()]
+    text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in said)
+    lone = [n for n in names if n not in text] if not re.search(r"\bpytest\b|unittest discover|\bjest\b|\bvitest\b", text) else []
+    return f". Nothing here runs {', '.join(lone)} by itself: put it in the repo's gate, or call it from the module's own selftest" * bool(lone)
 
 
 def harmless(job: Job, target: str, test: str) -> list[str]:
@@ -141,7 +151,7 @@ def selftest() -> int:
     b.expect("no new test", retest, "fail", "still missed")
     more = WEAK.replace("\n\nfor n", "\n\ndef test_b():\n    assert [mod.grade(n) for n in (91, 90, 89, 51, 50, 0)] == ['A', 'A', 'B', 'B', 'C', 'C']\n\nfor n")
     b.write({"test_mod.py": more})
-    b.expect("a test on every boundary", retest, "pass", "still green when a comment")
+    b.expect("a test on every boundary", retest, "pass", "by itself: put it in the repo's gate")
     b.write({"test_mod.py": more.replace("import mod\n", "import mod\nimport hashlib\nassert hashlib.sha256(open('mod.py', 'rb').read()).hexdigest() == '" + __import__("hashlib").sha256(CODE.encode()).hexdigest() + "'\n", 1)})
     b.expect("a test that pins the file's hash", retest, "fail", "goes red over a comment")
     b.write({"test_mod.py": "import mod\nassert [mod.grade(n) for n in (89, 51, 50)] == ['B', 'B', 'C']\n"})
