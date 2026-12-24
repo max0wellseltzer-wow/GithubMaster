@@ -98,13 +98,13 @@ def place(m, ws):
     if m.get("own"):
         own = m["own"]; f = ws / ".claude/hooks" / pathlib.PurePath(own["f"]).name
         f.parent.mkdir(parents=True, exist_ok=True); f.write_text(own["c"], encoding="utf-8")
-        hooks, deny = [[own["e"], own.get("on", ""), f'python3 -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{f.name}"']], []
+        hooks, deny = [[own["e"], own.get("on", ""), f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{f.name}"']], []
     elif m.get("say"):                    # a program of GithubMaster's, run at a moment: what it prints becomes a note
         why = "" if any(a.startswith("/ghm/") for a in m["say"]["args"]) else install(m["n"], ws, set())
         if why: return [], [], why
         f = ws / ".claude/hooks/toy_say.py"; f.parent.mkdir(parents=True, exist_ok=True); f.write_text((HERE / "stand/toy_say.py").read_text(encoding="utf-8"), encoding="utf-8")
         args = " ".join(shlex.quote(str(a).replace("/ghm/", LOADOUT.parent.as_posix() + "/")) for a in m["say"]["args"])
-        hooks, deny = [[m["say"]["e"], "", f'python3 -B "$CLAUDE_PROJECT_DIR/.claude/hooks/toy_say.py" {args}']], []
+        hooks, deny = [[m["say"]["e"], "", f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/toy_say.py" {args}']], []
         return ([] if MOMENT.get(m["say"]["e"]) in (m.get("off") or []) else hooks), deny, ""
     else:
         why = install(m["n"], ws, set())
@@ -136,7 +136,7 @@ def hybrid_file(name, h, a, b, ws):
     side = lambda x, got: json.dumps({"name": x.get("name", x["n"]), "hooks": got}, ensure_ascii=False)
     (hooks / f"hybrid_{short}.py").write_text(f'"""Made in GHM modular."""\nimport hybrid\n\nKIND = "{h["kind"]}"\nN = {h.get("n", 0)}\nA = {side(h["a"], a)}\nB = {side(h["b"], b)}\n\n'
         f'if __name__ == "__main__":\n    hybrid.main(KIND, N, A, B, "{short}")\n', encoding="utf-8")
-    return [[e, "", f'python3 -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hybrid_{short}.py"'] for e in dict.fromkeys(x[0] for x in a + b)]
+    return [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hybrid_{short}.py"'] for e in dict.fromkeys(x[0] for x in a + b)]
 
 
 def cabled(rack, mods, ws):
@@ -152,7 +152,7 @@ def cabled(rack, mods, ws):
     for n, pulls in cables.items():
         m = by[n]; side = json.dumps({"name": next(x.get("name", n) for x in rack["mods"] if x["n"] == n), "hooks": m["hooks"]}, ensure_ascii=False)
         (ws / f".claude/hooks/cable_{slug(n)}.py").write_text(f'"""Made in GHM modular: the cables of {n}."""\nimport hybrid\n\nX = {side}\nCABLES = {json.dumps(pulls)}\n\nif __name__ == "__main__":\n    hybrid.linked(X, "{slug(n)}", CABLES)\n', encoding="utf-8")
-        m["hooks"] = [[e, "", f'python3 -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cable_{slug(n)}.py"'] for e in dict.fromkeys(h[0] for h in m["hooks"])]
+        m["hooks"] = [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cable_{slug(n)}.py"'] for e in dict.fromkeys(h[0] for h in m["hooks"])]
 
 
 def wire(rack, ws):
