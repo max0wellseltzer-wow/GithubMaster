@@ -78,7 +78,12 @@ def selftest():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest(); sys.exit(0)
-    probs = check(open(sys.argv[1], encoding="utf-8").read())
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(print(__doc__) if sys.argv[1:] in (["-h"], ["--help"]) else __doc__)
+    try:
+        probs = check(open(sys.argv[1], encoding="utf-8").read())
+    except (OSError, UnicodeDecodeError) as e:
+        sys.exit(f"check_artifact: cannot read {sys.argv[1]}: {e}")
     print("\n".join(probs) or "OK")
     if probs:
         print(f"{len(probs)} PROBLEMS")

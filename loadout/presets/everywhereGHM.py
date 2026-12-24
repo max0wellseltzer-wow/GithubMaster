@@ -435,11 +435,23 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
         lock.unlink(missing_ok=True)
 
 
-def hook_output(said: str, folder: Path) -> str:
+def newest(folder: Path) -> str:
+    """latestGHM's line for the owner. Like start, it never raises."""
+    try:
+        sys.path.insert(0, str(HERE.parents[1]))
+        import latestGHM
+        return latestGHM.line(folder, DEFAULT, latestGHM.EVERY)
+    except Exception as error:                                    # noqa: BLE001 told to the owner, never a crash
+        return f"GHM CHECK: could not tell whether this is the newest ({type(error).__name__}: {error})"
+
+
+def hook_output(said: str, folder: Path, latest: str = "") -> str:
+    """`latest` goes to the owner's systemMessage only, never to additionalContext: it must cost the model nothing."""
     if not said:
-        return ""
+        return json.dumps({"systemMessage": latest}) if latest else ""
     steps = folder / ".claude" / "preset.md"
-    out = {"systemMessage": said}
+    # latest names a chosen preset itself, so the older line that says only that is not shown twice
+    out = {"systemMessage": latest if latest and said.endswith(" not applied over it") else "\n".join(filter(None, (said, latest)))}
     if " applied to " in said and "NOT applied" not in said and steps.is_file():
         out["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext":
                                      said + ". Its steps:\n" + steps.read_text(encoding="utf-8", errors="replace")}
@@ -672,6 +684,13 @@ def selftest() -> int:
     bad += ["parse: another preset was moved"] * (parse(["lean-bone"])[0] != "lean-bone")
     bad += ["command: the default was written by name, not as `default`"] * ("--start default" not in command(DEFAULT, []))
     bad += ["command: a chosen old default was not kept"] * ("--start frugal --keep" not in command("frugal", []))
+    with tempfile.TemporaryDirectory() as tmp:                    # the newest-line is the owner's alone: 0 tokens
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "preset.md").write_text("steps\n", encoding="utf-8")
+        for said in ("", "everywhere: this folder records preset x; y not applied over it", "everywhere: y applied to z"):
+            out = json.loads(hook_output(said, Path(tmp), "GHM OK: newest"))
+            bad += [f"latest: not shown to the owner after {said!r}"] * ("GHM OK" not in out.pop("systemMessage"))
+            bad += [f"latest: reached the model after {said!r}"] * ("GHM OK" in json.dumps(out))
     print("\n".join(bad) if bad else "everywhereGHM selftest: ok")
     return 1 if bad else 0
 
@@ -706,7 +725,7 @@ if __name__ == "__main__":
                 event = {}
             folder = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event.get("cwd") or ".")
         said = start(preset, without, folder)
-        print(hook_output(said, folder.resolve()) if not rest else said)
+        print(hook_output(said, folder.resolve(), newest(folder.resolve())) if not rest else said)
         sys.exit(0)
     if args[:1] == ["on"]:
         preset, without, _ = parse(args[1:] + ["--keep"])        # a name typed here is a choice: never moved

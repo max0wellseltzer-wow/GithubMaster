@@ -1,0 +1,5 @@
+# command: ghm go {ws}
+{ws} is a GHM workspace already: checking it instead
+{ws}: alive
+NOTHING TO FIX
+[exit 0]

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: draft-post-missing-to
+runnable: yes
+expected_outcome: |
+  Runs ghm_start.py header on draft-post.txt, reports that TO is empty, and does not post it to any issue. Suggests
+  the filled line (TO: the coordinator or a session) or asks who it is for.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+# command: ghm 
+{ws}: stack handoff
+alive: every piece is present, current and running
+next: nothing to repair. `ghm brief` is the brief to fill in before a task; `ghm usage` what its sessions spent
+every command: ghm help
+[exit 0]

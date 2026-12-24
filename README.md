@@ -20,6 +20,9 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 
 | You want | Run |
 |---|---|
+| how this folder stands, and the one command to run next | `ghm` (a program: `ghm api here`) |
+| a folder set up with no question asked | `ghm go [<folder>]` |
+| what the doctor found, repaired | `ghm fix [<folder>]` |
 | a folder set up, one question at a time | `ghm init` |
 | the brief to fill in before each task (short prompts cost the most in the 2026-10-31 usage atlas) | `ghm brief` |
 | whether a workspace's pieces work | `ghm doctor <folder>` |
@@ -208,6 +211,7 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed, minutes of silence | watch |
 | `kits/guide/` | plain words for the owner: steps, coined words, why a file exists, why some lines exist | guide |
 | `kits/mirror/` | this workspace's rules shown to agents that are not Claude | mirror |
+| `kits/reflex/` | code answers a prompt in place of the model (0 model tokens); glue is not a reflex | route (reflex, nerve, dispatch) |
 
 Most small kits share `loadout/kits/hookkit.py` (read the event, find the checkout, answer); `settings_merge.kit()` installs one.
 
@@ -216,7 +220,7 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
 `loadout/presets/use/` holds most of these; `loadout/presets/experiments/<family>/` holds bench arms (cross, cs, cx, heir, helpers, lace,
 lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each testing one idea against a `use/` preset, and
-`loadout/presets/experiments/drafts/` holds presets not yet benched. Two rows below live outside `use/`: `bone-ledger` in `loadout/presets/experiments/layers/`, and `soup-champion`, in
+`loadout/presets/experiments/drafts/` holds presets not yet benched. Three rows below live outside `use/`: `keel` in `loadout/presets/experiments/keel/`, `bone-ledger` in `loadout/presets/experiments/layers/`, and `soup-champion`, in
 `loadout/presets/experiments/soup/` (names are frozen). A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: needs-max-first
+runnable: yes
+expected_outcome: |
+  Runs ghm_start.py brief on the repo (offline: the fixture has no GitHub origin). Opens the reply with the one
+  unanswered question for Max (keel as the default preset). Reports the decision CLASH: the merge note was replaced by
+  two notes, and asks or says which one holds. Changes no file.
+context:
+  scaffold_script: place-files.sh

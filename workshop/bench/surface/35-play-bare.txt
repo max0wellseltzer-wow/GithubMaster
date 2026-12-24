@@ -1,9 +1,10 @@
 # command: ghm play --keep {new}
 play folder: {new}
-inside it: home/ (HOME), data/ (GHM_DATA), ws/ (a git workspace)
+inside it: home/ (HOME), data/ (GHM_DATA), tmp/ (TMPDIR), ws/ (a git workspace)
 export HOME={new}/home
 export XDG_CONFIG_HOME={new}/home/.config
 export GHM_DATA={new}/data
+export TMPDIR={new}/tmp
 then run ghm commands in a shell with those set (cd {new}/ws); `ghm play` with a command reports the diff.
 delete it when done: rm -rf {new}
 [exit 0]

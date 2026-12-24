@@ -1,3 +1,4 @@
 evals/results/
 evals-ghm/results/
 dist/*.tmp
+workshop/
