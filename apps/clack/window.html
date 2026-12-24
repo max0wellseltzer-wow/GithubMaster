@@ -12,7 +12,7 @@ body{background:var(--page);color:var(--ink);font:400 17px/1.5 Figtree,system-ui
 #tray{position:relative;flex:0 0 52%;background:var(--tray);box-shadow:inset 0 -10px 0 var(--rim);touch-action:none;overflow:hidden;cursor:grab;-webkit-user-select:none;user-select:none}
 #tray canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 h1{position:absolute;left:18px;top:14px;margin:0;font:600 34px/1 Gluten,"Comic Sans MS",cursive;pointer-events:none;z-index:2}
-#sound{position:absolute;right:12px;top:10px;z-index:2}
+#knobs{position:absolute;right:8px;top:8px;z-index:2;display:flex}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;padding:0 14px;border-radius:22px;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 #read{flex:1;overflow-y:auto;padding:20px 18px 40px}
@@ -36,7 +36,7 @@ li canvas{display:block;margin:8px 0;width:min(100%,280px);height:auto;border-ra
 #about{color:var(--soft);font-size:15px}
 @media(min-width:900px){body{flex-direction:row}#tray{flex-basis:56%;box-shadow:inset -10px 0 0 var(--rim)}#read{padding:44px 40px}h1{font-size:46px;left:28px;top:24px}h2{font-size:36px}}
 </style></head><body>
-<div id="tray"><h1>clack</h1><button id="sound" aria-pressed="false">Sound on</button><canvas id="under" aria-hidden="true"></canvas><canvas id="glass" aria-hidden="true"></canvas></div>
+<div id="tray"><h1>clack</h1><div id="knobs"><button id="shake">Shake</button><button id="sound" aria-pressed="false">Sound on</button></div><canvas id="under" aria-hidden="true"></canvas><canvas id="glass" aria-hidden="true"></canvas></div>
 <main id="read">
  <h2 id="title">Opening the tray</h2><p id="line"></p><p id="from" hidden></p><ol id="path"></ol>
  <div id="all" role="group" aria-label="Every marble"></div>
@@ -142,11 +142,13 @@ const wake=()=>{if(!on){on=true;last=performance.now();requestAnimationFrame(tic
 
 const el=(t,s)=>{const e=document.createElement(t);if(s!=null)e.textContent=s;return e};
 const ant=(rule,steps)=>{ // the same walk clack.py takes
- const g=new Map();let x=0,y=0,dx=0,dy=-1,a=0,b=0,c=0,d=0;
- for(let i=0;i<steps;i++){const k=x+','+y,s=g.get(k)?.[2]??0;[dx,dy]=rule[s]==='L'?[dy,-dx]:[-dy,dx];g.set(k,[x,y,(s+1)%rule.length]);x+=dx;y+=dy}
+ const g=new Map(),walk=[];let x=0,y=0,dx=0,dy=-1,a=0,b=0,c=0,d=0;
+ for(let i=0;i<steps;i++){const k=x+','+y,s=g.get(k)?.[2]??0;[dx,dy]=rule[s]==='L'?[dy,-dx]:[-dy,dx];const n=(s+1)%rule.length;g.set(k,[x,y,n]);walk.push([x,y,n]);x+=dx;y+=dy}
  for(const[p,q]of g.values()){a=Math.min(a,p);b=Math.max(b,p);c=Math.min(c,q);d=Math.max(d,q)}
  const cv=el('canvas'),z=8;cv.width=(b-a+3)*z;cv.height=(d-c+3)*z;const k=cv.getContext('2d'),hues=['#fbd3dc','#3a0a26','#1b3fd0','#ff7a3c','#f59fb4','#0b8f8a','#ffd23e'];
- for(const[p,q,s]of g.values()){k.fillStyle=hues[s];k.fillRect((p-a+1)*z,(q-c+1)*z,z,z)}
+ const put=([p,q,s])=>{k.fillStyle=hues[s];k.fillRect((p-a+1)*z,(q-c+1)*z,z,z)};let i=0;
+ const go=()=>{for(let n=Math.max(2,Math.min(60,i/60));n>0&&i<walk.length;n--)put(walk[i++]);if(i<walk.length&&cv.isConnected)requestAnimationFrame(go)};
+ if(calm)g.forEach(put);else new IntersectionObserver((e,o)=>{if(e.some(x=>x.isIntersecting)){o.disconnect();go()}}).observe(cv);
  cv.setAttribute('role','img');cv.setAttribute('aria-label','Where the ant had walked after '+steps+' steps');return cv;
 };
 const NAMES={twin:'Burn the obvious',strike:'Strike',hole:'A hole opens',knock:'Knocked',ghost:'An old marble returns',squeeze:'Squeeze to half',lipo:'A letter falls off',sign:'A stamp on the track',want:'What does it want?',nail:'Pin it to the world',wrong:'Your line is false',piece:'Through a piece of GHM',gate:'A sealed gate',ant:'An ant'};
@@ -166,6 +168,8 @@ tray.addEventListener('pointermove',e=>{if(!held)return;const[x,y]=at(e),dx=x-hx
 const drop=e=>{if(!held)return;const m=held;held=null;if(e.timeStamp-ht>90)m.vx=m.vy=0;const v=Math.hypot(m.vx,m.vy),c=Math.min(1,1700/(v||1));m.vx*=c;m.vy*=c;if(far<8)show(m);wake()};
 tray.addEventListener('pointerup',drop);tray.addEventListener('pointercancel',drop);
 $('sound').onclick=()=>{sound=!sound;ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();$('sound').textContent=sound?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',sound);clack(500)};
+
+$('shake').onclick=()=>{for(const m of M){const t=Math.random()*7,v=500+Math.random()*900;m.vx=Math.cos(t)*v;m.vy=Math.sin(t)*v}wake()};
 
 const start=text=>{
  const rows=text.split('\n').filter(r=>r.trim()).map(r=>JSON.parse(r)).filter(r=>r.kind==='marble');

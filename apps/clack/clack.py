@@ -3,6 +3,7 @@
 
     python -B apps/clack/clack.py            look: the note left for you, a marble, what to type
     clack.py drop [--track a,b,c]            two far-apart things strike; the marble starts to roll
+    clack.py kiss                            the same, but the two things are old marbles from the tray
     clack.py say "..."                       answer the block the marble is resting on
     clack.py pass                            let the marble roll past this block
     clack.py catch "Title" [--loose "..."]   keep it in the tray, with an open question if it has one
@@ -54,6 +55,7 @@ SHELF = {
     "piece": ("It rolls through a piece of GithubMaster:\n    {piece}\nWhat does that piece do to a thought like this one?", ""),
     "twin": ("Your twin, another copy of you, is about to answer this too. Say the first things it will say. "
              "Those words are burned for the rest of the roll.", ""),
+    "fork": ("", ""),
     "gate": ("", ""),
     "ant": ("", ""),
 }
@@ -284,13 +286,21 @@ def faults(roll: dict, text: str, checks: str) -> list[str]:
 
 # ---------- rolling
 
+def plain(box: Box) -> list[str]:
+    """The blocks that only ask something."""
+    return [n for n in box.shelf() if n not in ("strike", "twin", "gate", "ant", "fork")
+            and (n != "ghost" or box.kept("marble"))]
+
+
 def lay(box: Box) -> list[str]:
     """A track: sometimes the twin first, always the strike, one sealed thing, two more blocks."""
     dice = box.dice
-    plain = [n for n in box.shelf() if n not in ("strike", "twin", "gate", "ant")]
-    if not box.kept("marble"):
-        plain.remove("ghost")
-    middle = dice.sample(plain, 2)
+    middle = dice.sample(plain(box), 2)
+    made = [b["name"] for b in box.kept("block") if b["name"] not in middle]
+    if made and dice.random() < .4:
+        middle[0] = dice.choice(made)   # the player's own blocks come round more often
+    if dice.random() < .35:
+        middle[1] = "fork"
     if dice.random() < .6:
         middle.insert(dice.randrange(3), dice.choice(("gate", "ant")))
     return (["twin"] if dice.random() < .5 else []) + ["strike"] + middle
@@ -301,6 +311,9 @@ def rest(box: Box, roll: dict) -> str:
     dice, name = box.dice, roll["track"][roll["at"]]
     line = roll["line"]
     ask = box.shelf()[name][0]
+    if name == "fork":
+        roll["fork"] = dice.sample([n for n in plain(box) + ["gate", "ant"] if n not in roll["track"]], 2)
+        return "The track forks: left {}, right {}. say left or right. The other one is gone for good.".format(*roll["fork"])
     if name == "gate":
         roll["gate"] = a_gate(dice)
         return (f"A gate with a law sealed inside. It judges rows of marbles: r g b y, a capital is a big one.\n"
@@ -351,17 +364,26 @@ def onward(box: Box, roll: dict, said: str = "") -> str:
     return out
 
 
-def drop(box: Box, track: str = "") -> str:
+def drop(box: Box, track: str = "", kiss: bool = False) -> str:
     if box.roll():
         return "A marble is already rolling.\n" + where(box)
     names = [n for n in re.split(r"[,\s]+", track) if n] or lay(box)
     odd = [n for n in names if n not in box.shelf()]
     if odd:
         return "Not on the shelf: " + ", ".join(odd)
-    (a, b), parents = halves(box)
+    old = box.kept("marble")
+    if kiss and len(old) < 2:
+        return "It takes two in the tray to kiss."
+    if kiss:
+        two = box.dice.sample(old, 2)
+        (a, b), parents = [m["line"] for m in two], [m["title"] for m in two]
+    else:
+        (a, b), parents = halves(box)
     roll = {"a": a, "b": b, "parents": parents, "track": names, "at": -1, "line": f"{a} / {b}", "burned": [],
             "path": [], "slots": {}}
     from_ = f"   (the first is a loose end of \"{parents[0]}\")\n" if parents else ""
+    if kiss:
+        from_ = f"   ({parents[0]} meets {parents[1]})\n"
     return onward(box, roll, f"    {a}\n    {b}\n{from_}")
 
 
@@ -379,6 +401,14 @@ def say(box: Box, text: str) -> str:
     if not roll or roll["at"] >= len(roll["track"]):
         return where(box)
     name = roll["track"][roll["at"]]
+    if name == "fork":
+        way = re.fullmatch(r"\W*(left|right)\W*", text.lower())
+        if not way:
+            return "left or right."
+        roll["track"][roll["at"]] = roll["fork"][way[1] == "right"]
+        asks = track_line(roll) + "\n" + rest(box, roll)
+        box.hold(roll)
+        return asks
     if name == "gate" and not roll["gate"].get("open"):
         return at_gate(box, roll, text)
     if name == "ant" and "fate" not in roll["ant"]:
@@ -456,7 +486,8 @@ def catch(box: Box, title: str, loose: str = "") -> str:
              parents=roll["parents"], loose=loose)
     box.lid.unlink()
     n = len(box.kept("marble"))
-    return f"It drops into the tray and rolls against the others. {n} now." + (" Its loose end is out." if loose else "")
+    return f"It drops into the tray and rolls against the others. {n} now." + (" Its loose end is out." if loose else "") + (
+        " It knocked two others together: kiss rolls a pair." if n > 2 and box.dice.random() < .4 else "")
 
 
 # ---------- looking
@@ -472,7 +503,7 @@ def look(box: Box) -> str:
     if box.roll():
         out += ["One is still rolling:", where(box)]
     else:
-        out += ["drop | say \"...\" | pass | catch \"Title\" --loose \"...\" | tray | blocks | block NAME \"ask\" | leave \"...\""]
+        out += ["drop | kiss | say \"...\" | pass | catch \"Title\" --loose \"...\" | tray | blocks | block NAME \"ask\" | leave \"...\""]
     return "\n".join(out)
 
 
@@ -538,7 +569,7 @@ def main(argv: list[str], box: Box) -> str:
         return new_block(box, rest_[0], " ".join(rest_[1:]), check)
     if verb == "blocks":
         return "\n".join(f"{n}: {re.sub(r'\s+', ' ', a) or 'a sealed thing'}" for n, (a, _) in box.shelf().items())
-    does = {"look": lambda: look(box), "drop": lambda: drop(box, track), "say": lambda: say(box, text),
+    does = {"look": lambda: look(box), "drop": lambda: drop(box, track), "kiss": lambda: drop(box, track, kiss=True), "say": lambda: say(box, text),
             "catch": lambda: catch(box, text, loose), "tray": lambda: tray(box, text)}
     return does[verb]() if verb in does else __doc__.strip()
 
@@ -591,6 +622,14 @@ def selftest() -> int:
         ok("Langton's ant builds its road", an_ant("RL", 12000)["fate"] == "road")
         ok("LLRR folds", an_ant("LLRR", 12000)["fate"] == "mirror")
         ok("RLR wanders", an_ant("RLR", 12000)["fate"] == "blob")
+        ok("one marble cannot kiss", "two" in main(["kiss"], box))
+        box.keep("marble", title="Second", line="a second line", a="x", b="y", path=[], parents=[], loose="")
+        ok("two can", "meets" in main(["kiss", "--track", "fork,strike"], box) and len(box.roll()["parents"]) == 2)
+        left = box.roll()["fork"][0]
+        ok("a fork wants a way", "left or right" in say(box, "up"))
+        ok("the way is taken", f"(o) {left}" in say(box, "left") and box.roll()["track"][0] == left)
+        box.lid.unlink()
+        ok("every track can be laid", all(set(lay(box)) <= set(box.shelf()) for _ in range(300)))
         ok("block refused", "Slots" in new_block(box, "bad", "{nope}"))
         ok("block kept", "shelf" in new_block(box, "bell", "Ring {far} once.", "has:far") and "bell" in box.shelf())
         ok("new block rolls", "Ring" in drop(box, "bell"))

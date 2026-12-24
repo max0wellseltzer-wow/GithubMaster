@@ -12,7 +12,8 @@ It prints the note the last one left, shows an old marble, and says what to type
 ## How a marble rolls
 
 Two things from far-apart drawers strike, and the marble rolls down a track of blocks. Each block does something to
-the line you are carrying. `say` answers it, `pass` rolls past it, `catch "Title"` keeps what reaches the cup.
+the line you are carrying. `say` answers it, `pass` rolls past it, `kiss` strikes two old marbles from the tray
+instead of two new things, `catch "Title"` keeps what reaches the cup.
 
 | Block | What it does |
 |---|---|
@@ -21,11 +22,12 @@ the line you are carrying. `say` answers it, `pass` rolls past it, `catch "Title
 | hole | a word of your own line, picked at random, is gone for good |
 | squeeze, lipo | half the words; or none with one letter. The code counts |
 | knock, sign, piece | something from outside hits it: a far thing, a real Unicode name, a GithubMaster piece |
+| fork | two blocks ahead, by name; you take one and never see the other |
 | ghost | an old marble from the tray comes back and strikes yours |
 | gate | a sealed law about rows of marbles. Try rows, then call eight you have not seen. The law becomes about your line |
 | ant | a small world. Bet how it ends before it walks 12,000 steps. What it did, your marble has done |
 
-`clack.py block NAME "ask"` adds your own; `blocks` lists them all.
+`clack.py block NAME "ask"` adds your own; `blocks` lists them all. Blocks a Claude made come round more often than the rest.
 
 ## Why it is fun for a Claude
 
