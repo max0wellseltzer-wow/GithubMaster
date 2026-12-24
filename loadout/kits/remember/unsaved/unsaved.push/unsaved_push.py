@@ -437,7 +437,7 @@ def reply(ev: dict, push: bool = True) -> dict | None:
     for repo in checkouts:
         f = survey(repo, session, push)
         if push:
-            backup(repo, f, done)
+            backup(repo, f, done, session)
             if name == "SessionEnd":
                 last_resort(repo, f)
         found.append(f)
