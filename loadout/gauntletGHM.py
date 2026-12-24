@@ -82,6 +82,7 @@ STRAINS = {
 }
 PYTHON3 = re.compile(r"(?:^|[\s;&|(])python3(?:\.\d+)?(?=\s|$)")   # the bare program name, not a path or a file's name
 SHOWN = 70         # the end of a command is shown: its file name is there
+SAID = 150         # of a hook's last line on stderr, this much of each end
 WIN, NIX = "C:\\Users\\Max\\my project\\src\\app.py", "/Users/Max/my project/src/app.py"    # one path, written both ways
 CALM = ["-c", "user.name=gauntlet", "-c", "user.email=g@g", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false",
         "-c", "core.safecrlf=false", "-c", f"core.hooksPath={os.devnull}"]     # the copy's repo answers to no machine config
@@ -225,7 +226,9 @@ def answer(proc, wait: float = WAIT) -> tuple:
     except OSError as error:
         return "no answer", False, str(error)
     lines = err.decode("utf-8", "replace").strip().splitlines()
-    return proc.returncode, any(line.startswith("Traceback (most recent call last)") for line in lines), (lines or [""])[-1][:160]
+    last = (lines or [""])[-1]                 # a long one keeps both ends: the error is named first, the file it met last
+    last = last if len(last) <= 2 * SAID else f"{last[:SAID]} ... {last[-SAID:]}"
+    return proc.returncode, any(line.startswith("Traceback (most recent call last)") for line in lines), last
 
 
 def ask(physio, hook: dict, tool: str, ws: Path, env: dict, strain: str = "", pen: Pen | None = None) -> tuple:
@@ -272,13 +275,22 @@ def copied(ws: Path, home: Path, root: Path, env: dict) -> str:
 
     def asked(*words: str):                                           # of the checkout itself: as its owner's git reads it,
         return subprocess.run(["git", "--no-optional-locks", *words], cwd=ws, capture_output=True)   # and nothing written
+    took, mark = [], time.monotonic()
+
+    def lap() -> None:
+        nonlocal mark
+        took.append(time.monotonic() - mark)
+        mark = time.monotonic()
     (root / "none").mkdir()
     quarantineGHM.copy_in(root / "none", home, root)                  # the HOME; root/ws comes out empty
     (root / "tmp").mkdir(exist_ok=True)                               # where playGHM.make_env points TMPDIR
+    lap()
     top = asked("rev-parse", "--show-toplevel")
     whole = top.returncode == 0 and Path(os.fsdecode(top.stdout.strip())).resolve() == ws.resolve()
-    if whole and subprocess.run(["git", *CALM, "clone", "-q", "--shared", "--template=", str(ws), "ws"], cwd=root,
-                                capture_output=True).returncode == 0:
+    # checkout.workers: the clone's files written by four processes (on the PC a clone of GithubMaster was minutes)
+    if whole and subprocess.run(["git", *CALM, "-c", "checkout.workers=4", "clone", "-q", "--shared", "--template=", str(ws), "ws"],
+                                cwd=root, capture_output=True).returncode == 0:
+        lap()
         git(box, "remote", "remove", "origin")                       # nothing a hook does in the copy reaches the checkout
         names = asked("status", "--porcelain", "-z", "--untracked-files=all").stdout.split(b"\0")
         changed, at = [], 0
@@ -299,7 +311,9 @@ def copied(ws: Path, home: Path, root: Path, env: dict) -> str:
                 there.unlink()                                        # deleted in the checkout
         if (ws / ".claude").is_dir():                                 # what git is told to ignore there is still what runs
             shutil.copytree(ws / ".claude", box / ".claude", ignore=quarantineGHM.LEAVE, symlinks=True, dirs_exist_ok=True)
-        return f"a clone of its checkout, with {len(changed)} changed or new file(s) and .claude laid over it"
+        lap()
+        return (f"a clone of its checkout, with {len(changed)} changed or new file(s) and .claude laid over it "
+                f"(HOME {took[0]:.0f} s, clone {took[1]:.0f} s, laid over {took[2]:.0f} s)")
     shutil.rmtree(box, ignore_errors=True)                            # no checkout of its own, or no clone to be had
     shutil.copytree(ws, box, ignore=quarantineGHM.LEAVE, symlinks=True)
     for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "copy"]):
