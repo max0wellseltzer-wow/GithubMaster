@@ -4,10 +4,12 @@
     python timebox_turns.py --selftest
 
 Why: measured on workshop/bench/usage.txt on 2026-12-18 (runs the API killed left out): cost rises about turns^0.8 to
-turns^1.1 for every model, and right-rate does not rise with turns. By model it differs: haiku's right-rate peaks at
-3-7 turns (87%) and falls to 55% past 34 (law pright~turns[haiku] in workshop/bench/laws.txt, holds in 89% of arms);
-sonnet's is flat. So past the threshold the session reads, once: stop, state what blocks the Done check, re-brief or ask.
-The threshold is per model: `haiku` (10) in timebox_turns.json, else `after` (20). The model is read from the end of
+turns^1.1 for every model, and right-rate does not rise with turns. Corrected 2026-12-23: this said haiku's right-rate
+falls from 87% at 3-7 turns to 55% past 34. Pooled it does, but the long runs are mostly the hard exams: on the same
+question, haiku's runs past 34 turns were as right as its runs of 3-7 (-0.1 points, 8 questions), and sonnet's were level
+too (+1.2 points, 10 questions). Laws pright~turns[*] in workshop/bench/laws.txt are retired for it. What still holds is
+the cost, so past the threshold the session reads, once: stop, state what blocks the Done check, re-brief or ask.
+The threshold is per model (haiku's 10 was chosen from that pooled fall, and has no evidence of its own now): `haiku` (10) in timebox_turns.json, else `after` (20). The model is read from the end of
 the session's transcript (its last assistant line); unknown means `after`.
 Counts every PostToolUse call per session_id (kept in the git folder as timebox-turns.json). At the threshold, and
 again at twice it, it answers with that note; every other call stays silent. The threshold is `after` in
@@ -34,8 +36,8 @@ import hookkit as kit  # noqa: E402
 STATE, CONFIG, DEFAULT = "timebox-turns.json", "timebox_turns.json", 20
 NOTE = ("[timebox.turns] {n} tool calls in this session{who}. More turns do not make the answer more right (usage.txt: "
         "{why}, and cost rises with them). Stop, say what blocks the Done check, then re-brief or ask the person.")
-WHY = {"haiku": "haiku's right-rate peaks at 3-7 turns, 87%, and falls to 55% past 34",
-       "": "sonnet's right-rate is flat with turns"}
+WHY = {"haiku": "on one question, haiku's long runs were as right as its short ones",
+       "": "on one question, sonnet's long runs were as right as its short ones"}
 MODEL = re.compile(r'"model"\s*:\s*"claude-([a-z]+)')
 TAIL = 65536   # bytes of the transcript's end read for the model: the last assistant line names it
 

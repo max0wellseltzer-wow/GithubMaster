@@ -10,7 +10,11 @@ newlines; quoting is read with shlex. Long options may be abbreviated (`--mir`, 
 `--repo`, a glob refspec (`refs/heads/*:refs/heads/*`) counts every local branch it fits, `@` is HEAD, `git.exe`, `rtk git` and
 `send-pack` are read, and so are `git -c remote.<n>.push=...`, `-c push.default=matching` and `git config remote.<n>.push main`.
 A refspec made by `$(git branch --show-current)` is HEAD; one made by any other $(...) or by a variable neither the command
-nor the environment sets goes to "ask". Not seen: a push hidden in a script file.
+nor the environment sets goes to "ask". `heads/main` is main. A bare push asks git where it goes, so push.default=upstream
+on a branch that tracks main, and matching, are seen, set by -c or in the config. Also read: an alias being set to such a
+push, a shell script the command runs (`./x.sh`, `bash x.sh`, `. x.sh`: refused only when it names main itself), python,
+node, perl or ruby code given with -c or -e, or in a file, that spells the push out, and `gh api` writing refs/heads/main.
+Not seen: a push in a compiled program, or in a script that a script runs.
 """
 
 from __future__ import annotations
@@ -18,6 +22,7 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -100,7 +105,106 @@ def pushes(words: list) -> tuple | None:
 
 
 def target(spec: str) -> str:
-    return re.sub(r"^refs/heads/", "", spec.lstrip("+").split(":")[-1])
+    return re.sub(r"^(?:refs/)?heads/", "", spec.lstrip("+").split(":")[-1])
+
+
+CODE = re.compile(r"(?:python[\d.]*|pypy[\d.]*|node|nodejs|deno|bun|perl|ruby|php)(?:\.exe)?$", re.I)
+SPELLED = re.compile(r"\bgit(?:\.exe)?\s+(?:-\S+\s+)*push\b[^;|&\n]*?[ \t:/](?:main|master)(?![\w./-])")
+MOST = 200_000          # bytes of a script that are read
+
+
+def ran_code(words: list) -> tuple:
+    """(kind, code or None, file or ""): `shell` for a file a shell runs, `code` for an interpreter's -c text or file."""
+    name = words[0].replace("\\", "/").rsplit("/", 1)[-1]
+    if name in SHELLS or name in ("source", "."):
+        rest = [w for w in words[1:] if not w.startswith("-")]
+        return ("shell", None, rest[0]) if rest and not any(re.fullmatch(r"-\w*c", w) for w in words[1:]) else ("", None, "")
+    if CODE.match(name):
+        for i, w in enumerate(words[1:-1], 1):
+            if w in ("-c", "-e", "--eval", "-r"):
+                return "code", words[i + 1], ""
+        rest = [w for w in words[1:] if not w.startswith("-")]
+        return ("code", None, rest[0]) if rest else ("", None, "")
+    return ("file", None, words[0]) if "/" in words[0] else ("", None, "")
+
+
+def typed(command: str) -> list:
+    """The simple commands as typed, paths and `bash file` kept (kit.commands reads through both), heredoc bodies left out."""
+    lex = shlex.shlex(kit.code_of(command).replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lex.commenters = ""
+    out, cur = [], []
+    try:
+        for word in lex:
+            if word and set(word) <= set("();<>|&"):
+                out, cur = out + [cur], []
+            else:
+                cur = cur + [word]
+    except ValueError:
+        pass
+    out.append(cur)
+    for k, words in enumerate(out):
+        while words and (re.match(r"[A-Za-z_]\w*=", words[0]) or words[0] in ("sudo", "env", "command", "exec", "nohup", "time", "nice", "then", "do", "else", "!")):
+            words = words[1:]
+        out[k] = words
+    return [w for w in out if w]
+
+
+def in_script(words: list, top: Path) -> bool:
+    """True when the script or code these words run names main or master in a push of its own."""
+    kind, code, name = ran_code(words) if words else ("", None, "")
+    if name:
+        try:
+            path = top / name
+            if not path.is_file() or path.stat().st_size > MOST:
+                return False
+            code = path.read_text(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            return False
+        if kind == "file":
+            first = code.split("\n", 1)[0]
+            kind = "shell" if first.startswith("#!") and re.search(r"\b(?:ba|z|da)?sh\b", first) or name.endswith(".sh") else \
+                "code" if first.startswith("#!") else ""
+    if not code or "push" not in code:
+        return False
+    if kind == "code":                          # ["git", "push", "origin", "main"] reads as the words it holds
+        return bool(SPELLED.search(re.sub(r"""[\[\]'",()]+""", " ", code)))
+    if kind != "shell":
+        return False
+    found = [pushes(w) for w in kit.commands(code)]
+    return any(target(s) in TRUNKS for got in found if got for s in map(spelled, got[1]) if s)
+
+
+def api_write(words: list) -> bool:
+    """`gh api` that moves refs/heads/main on the server: a write method, or a field with no method (which posts)."""
+    if [w.replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".exe") for w in words[:1]] != ["gh"] or words[1:2] != ["api"]:
+        return False
+    if not any(re.search(r"git/refs/heads/(?:main|master)$", w.split("?")[0].rstrip("/")) for w in words[2:]):
+        return False
+    said = [words[i + 1] if w in ("-X", "--method") and i + 1 < len(words) else w[2:] if w.startswith("-X") else w.split("=", 1)[1]
+            for i, w in enumerate(words) if w.startswith("-X") or w == "--method" or w.startswith("--method=")]
+    return said[-1].strip("=").upper() != "GET" if said else any(re.match(r"-[fF]|--(?:raw-)?field|--input", w) for w in words[2:])
+
+
+def alias_push(words: list) -> bool:
+    """`git config alias.x "push origin main"`: the alias would carry the push past every later reading."""
+    got = gitwords(words)
+    rest = [w for w in got[0][got[1] + 1:] if not w.startswith("-")] if got and got[0][got[1]:got[1] + 1] == ["config"] else []
+    if len(rest) < 2 or not rest[0].lower().startswith("alias."):
+        return False
+    text = rest[1][1:] if rest[1].startswith("!") else "git " + rest[1]
+    return any(target(s) in TRUNKS for w in kit.commands(text) if (hit := pushes(w)) for s in map(spelled, hit[1]) if s)
+
+
+def bare_lands(where: Path, config: list) -> list:
+    """The branches a push with no refspec lands on: git's own push.default (a -c wins), upstream read from the branch."""
+    way = ([c.split("=", 1)[1] for c in config if c.startswith("push.default=")]
+           or [kit.git(where, "config", "--get", "push.default").strip().lower()])[-1]
+    here = kit.git(where, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if way == "matching":
+        return kit.git(where, "branch", "--format=%(refname:short)").split()
+    if way in ("upstream", "tracking"):
+        return [target(kit.git(where, "config", "--get", f"branch.{here}.merge").strip()) or here]
+    return [here]
 
 
 def pattern(spec: str) -> bool:
@@ -129,9 +233,15 @@ def ask(text: str) -> dict:
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     forced_seen, deleted_seen, unread_seen = False, False, False
+    if any(in_script(words, Path(str(ev.get("cwd") or top))) for words in typed(kit.command(ev))):
+        return kit.deny("[mainpush.refuse] The script or code this runs pushes to main or master. Push a branch and open a pull request.")
     for words in kit.commands(kit.command(ev), slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
         got = pushes(words)
         if got is None:
+            if api_write(words):
+                return kit.deny("[mainpush.refuse] Writing refs/heads/main or master through gh api is a push to it. Push a branch and open a pull request.")
+            if alias_push(words):
+                return kit.deny("[mainpush.refuse] An alias that pushes to main or master is refused: using it would land there.")
             if pushconfig(words) and target(pushconfig(words)) in TRUNKS:
                 return kit.deny("[mainpush.refuse] Setting a remote's push refspec to main or master is refused: the next `git push` would land there.")
             continue
@@ -142,7 +252,7 @@ def reply(ev: dict) -> dict | None:
         local = lambda: kit.git(top / where if where else top, "branch", "--format=%(refname:short)").split()  # noqa: E731
         names = [n for s in specs for n in (local() if s == "(every branch)" else
                                             [b for b in local() if fnmatch.fnmatchcase(b, target(s))] if pattern(s) else
-                                            [branch() if target(s) in ("HEAD", "@") else target(s)])] or [branch()]
+                                            [branch() if target(s) in ("HEAD", "@") else target(s)])] or bare_lands(top / where if where else top, gitwords(words)[3])
         if any(n in TRUNKS for n in names):
             return kit.deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.")
         forced_seen |= forced
@@ -184,7 +294,32 @@ def selftest() -> int:
                 "git push origin $UNSET_IN_MAINPUSH_TEST", "B=main; git push origin $B", "git push origin $(git branch --show-current)",
                 "git push origin $(echo x); git push origin main"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
+    kit.git(top, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "x")
     kit.git(top, "checkout", "-q", "-b", "feat")
+    (top / "land.sh").write_text("#!/bin/bash\nset -e\ngit push origin main\n", encoding="utf-8")
+    (top / "fine.sh").write_text("# never git push origin main\ngit push origin feat\ngit push origin \"$BRANCH\"\ngit push\n", encoding="utf-8")
+    (top / "land.py").write_text("import subprocess\nsubprocess.run(['git', 'push', 'origin', 'HEAD:main'])\n", encoding="utf-8")
+    (top / "fine.py").write_text("import subprocess\nsubprocess.run(['git', 'push', 'origin', 'feat'])\nmain()\n", encoding="utf-8")
+    code = "import subprocess; subprocess.run(['git','push','origin','%s'])"
+    for cmd in ("git push origin feat:heads/main", "git push origin heads/master", "git config alias.p 'push origin main'",
+                "git config --global alias.p '!git push origin HEAD:main'", "./land.sh", "bash land.sh", "sh -e ./land.sh", "source land.sh",
+                ". ./land.sh", "cd . && bash land.sh", "python3 land.py", f'python3 -c "{code % "main"}"',
+                "python3 -c \"import os; os.system('git push origin main')\"", "gh api -X PATCH repos/o/r/git/refs/heads/main -f sha=abc",
+                "gh api repos/o/r/git/refs/heads/master -f sha=abc", "gh api --method=DELETE repos/o/r/git/refs/heads/main",
+                "git -c push.default=matching push"):
+        bad += [f"passed: {cmd}"] * (not asks(cmd))
+    for cmd in ("bash fine.sh", "./fine.sh", "python3 fine.py", f'python3 -c "{code % "feat"}"', "gh api repos/o/r/git/refs/heads/main",
+                "gh api -X PATCH repos/o/r/git/refs/heads/feat -f sha=a", "gh api -X GET repos/o/r/git/refs/heads/main", "gh pr merge 5",
+                "git config alias.p 'push origin feat'", "git config alias.l 'log main'", "bash missing.sh", "cat land.sh", "git commit -m 'run; bash land.sh'", "cat <<'E' > n.txt\nbash land.sh\nE", "echo bash land.sh", "git push origin feat:heads/feat"):
+        bad += [f"refused: {cmd}"] * (asks(cmd))
+    kit.git(top, "config", "branch.feat.remote", "origin")
+    kit.git(top, "config", "branch.feat.merge", "refs/heads/main")
+    bad += ["refused a plain push of a branch that tracks main"] * asks("git push")
+    bad += ["passed: push.default=upstream on a branch that tracks main"] * (not asks("git -c push.default=upstream push"))
+    kit.git(top, "config", "push.default", "upstream")
+    bad += ["passed: push.default upstream from the config"] * (not asks("git push"))
+    kit.git(top, "config", "--unset", "push.default")
+    kit.git(top, "config", "--unset", "branch.feat.merge")
     # one case names $HOME; a runner with no HOME (Windows CI) leaves it unset, which this guard refuses on purpose
     held_home = os.environ.get("HOME")
     os.environ["HOME"] = os.path.dirname(str(top))
