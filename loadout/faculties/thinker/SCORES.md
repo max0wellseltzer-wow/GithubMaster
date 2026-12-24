@@ -29,3 +29,16 @@ The Mirror's map: a copy asked to predict another copy's twelve ideas foresaw ab
 
 ## What it means
 Strangeness that code puts into what Claude starts from works (a contradiction it may not resolve, someone else's ideas as seeds). Strangeness in how it looks at the same material mostly gives the same things by another road, except the Floor, which finds a different set.
+
+## Fascination (24 December 2026, the same three idea briefs)
+Two helpers each read 80 dealt seed lines, named the 3 they could not stop thinking about without reasons, and grew one idea per brief. Separately, one helper per brief picked 2 of 48 plain ideas by fascination and another picked 2 by reason. Two strangers per brief scored the unmarked pile, with one old idea planted.
+| Source | ideas | right | new | picked | first |
+|---|---|---|---|---|---|
+| seeds chosen by fascination | 12 | 2.42 | 2.50 | 9 | 3 |
+| Impossible Object | 12 | 2.50 | 2.17 | 4 | 3 |
+| plain, twice the budget | 12 | 2.83 | 1.50 | 3 | 0 |
+| picked by fascination | 10 | 3.00 | 1.60 | 2 | 0 |
+| picked by reason | 10 | 3.20 | 1.30 | 0 | 0 |
+| planted old idea | 6 | 2.67 | 0.17 | 0 | 0 |
+Not yet compared with seeds dealt at random and grown without the fascinated choice; earlier dealt seeds scored new 2.3 to 2.5, so the choice may add little.
+

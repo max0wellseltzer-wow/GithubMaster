@@ -11,10 +11,11 @@ Telling Claude to be creative changes almost nothing: copies given different wor
 ## For ideas
 Give each step to a different helper, and give each helper only what the step names.
 1. **Impossible Object** (the winner): `H impossible` prints the card. Two helpers, each with the brief and the card.
-2. **Seeds**: `H deal 12` deals lines from your own ideas file (`~/.hive-seeds.txt` or $HIVE_SEEDS, one idea a line, kept on your machine and never in this toolkit), else a built-in list. Two helpers each write twelve ideas, each grown from a different dealt line, and name their best.
+2. **Seeds, chosen by fascination**: `H deal 80` deals lines from your own ideas file (`~/.hive-seeds.txt` or $HIVE_SEEDS, one idea a line, kept on your machine and never in this toolkit), else a built-in list. Two helpers each read all of them and name the 3 they cannot stop thinking about, with no reasons, then grow one idea per brief from the seed that fits, carrying the mechanism over rather than retelling it. With a single brief, ask for twelve ideas, each from a different seed, and their best.
 3. **Dream**, optional: `H scene BRIEF.txt SEEDS` makes a scene. One helper continues it without knowing there is a problem; another reads brief and dream and says what in the dream is true of the brief.
 4. **Plain**: two helpers just answer. They are the control.
-5. **Waking**: write each source's ideas to its own JSON file, keyed by brief, then `H pile PILEDIR a.json b.json ... --old OLD.json` (OLD.json holds a well-known idea per brief). Two strangers per pile score each idea right and new (0 to 4) and pick their top 3, as JSON {"scores": [{"id","right","new"}], "picks": [...]}. `H score PILEDIR/KEY-do-not-show.json V1.json V2.json`. Give the user the picked ideas and the table. A stranger who calls the old idea new is trusted less.
+5. **Waking**: write each source's ideas to its own JSON file, keyed by brief, then `H pile PILEDIR a.json b.json ... --old OLD.json` (OLD.json holds a well-known idea per brief). Two strangers per pile score each idea right and new (0 to 4) and pick their top 3, as JSON {"scores": [{"id","right","new"}], "picks": [...]}. `H score PILEDIR/KEY-do-not-show.json V1.json V2.json`. Give the user the picked ideas and the table. A stranger who calls the old idea new is trusted less. Before a winner counts, ask whether luck would have won too (`checks/luck.py`), and pool several tests with Bonferroni or Simes, never Fisher or Stouffer.
+6. **Keep two lists, never one**: when a helper picks from a long list of ideas or finds, have it pick once by reason and once by what it cannot stop thinking about, without reasons. Both go to the strangers.
 
 ## For code, after Remainder says stop
 1. **Floor**: helper one reads the files and describes what they are for without the banned words (`H floor-words`), until `H floor FILE` prints ok. Helper two, who never sees the code, lists what any such thing must guarantee. Helper three checks the code against that list, given what is already known, and runs each break.
@@ -26,6 +27,8 @@ Give each step to a different helper, and give each helper only what the step na
 |---|---|---|
 | Impossible Object | strangers' first pick 5 times in 6; new 2.6 against 1.7 for plain; right 2.5 against 3.0 | use |
 | Seeds from the owner's own ideas | new 2.3 and 2.5 against 1.7 to 1.8, picked most in the first test | use |
+| Seeds chosen by fascination | new 2.5 against 2.2 for Impossible Object and 1.5 for plain; 9 of 18 strangers' picks | use; not yet tried against dealt seeds alone |
+| Picking by fascination | from 48 plain ideas a brief: new 1.6 against 1.3 for picking by reason, picked 2 times against 0, right 3.0 against 3.2 | keep both lists |
 | Floor | 9 and 9 new real flaws against 9 and 7 for one Claude with twice the budget; 11 of its 18 were ones that Claude missed | use, beside a plain round |
 | Other Worlds | 4 and 4 new after 45 were known, against 3 and 3 for a plain round | use, small edge |
 | Dream | new 2.0 against 1.7, picked 3 times against 1 | optional |

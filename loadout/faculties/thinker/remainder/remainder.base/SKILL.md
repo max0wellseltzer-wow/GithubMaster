@@ -19,3 +19,8 @@ Asked for 7 flaws, Claude finds 7. Asked for 21 in the same file, it finds about
 - A new session starts with `R show`: it says where things stand and the next command.
 - Several helpers at once get different goals or files. Copies given the same words come back with the same answers.
 - For one best idea, take the heaviest in the report, not the one you like.
+
+## Three habits that measured better
+- **Expect half as many again.** Claude's guess of how many faults are left is too low most of the time, by about 1.5 times. Do not plan rounds by the guess, and do not tell Claude to correct it; multiply the guess by 1.5 in code (`python3 ../../checks/sealed.py` keeps the guesses and scores them).
+- **CANNOT TELL is a full answer.** Offer it, in those words, in every question to a judge or a fact finder.
+- **Strangers with a task.** After a build of the fixer or of this skill, give two or three invented users a job, a mood and a broken program of their own, and let them run the tool from its help text before anyone is told it works.
