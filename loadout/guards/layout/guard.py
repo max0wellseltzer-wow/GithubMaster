@@ -1417,7 +1417,7 @@ def names_refusal(command: str, cwd=None, powershell: bool = False):
     """Why a mv / git mv / rm -r / git rm (or PowerShell Move-Item / Rename-Item / Remove-Item and their aliases)
     is refused, or None. Only a TRACKED path under a frozen folder counts. In PowerShell a plain `rm` / `del`
     deletes too: Remove-Item needs -Recurse only for a folder, so a tracked file delete counts."""
-    tracked = set(git("ls-files").splitlines())
+    tracked = None                 # git is asked only for a move or delete of a frozen path: this runs on every shell command
     base = Path(cwd) if cwd else ROOT
     for segment in SPLIT.split(strip_heredocs(command or "")):
         segment = segment.strip().lstrip("({ ").rstrip(")} ")
@@ -1463,7 +1463,10 @@ def names_refusal(command: str, cwd=None, powershell: bool = False):
             return target_relative(place(clean(word), base))
         for word in sources:
             old = rel(word)
-            if old is None or not frozen(old) or not (old in tracked or any(t.startswith(old + "/") for t in tracked)):
+            if old is None or not frozen(old):
+                continue
+            tracked = set(git("ls-files").splitlines()) if tracked is None else tracked
+            if not (old in tracked or any(t.startswith(old + "/") for t in tracked)):
                 continue
             new = DELETED
             if kind == "rename":
