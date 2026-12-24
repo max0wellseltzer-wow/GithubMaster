@@ -180,6 +180,11 @@ def heard_wired(root: Path, file: str) -> tuple[str, str]:
         page = root / settings
         if page.is_file() and name in page.read_text(encoding="utf-8", errors="replace"):
             return "LIVE", "wired here (this repo's settings)"
+    kits = str(Path(__file__).resolve().parents[2] / "loadout" / "kits")
+    sys.path[:0] = [p for p in [kits] if p not in sys.path]
+    import hookkit
+    if any(name in row["command"] for row in hookkit.hooks_in_force(root)):   # a switchboard slot, a start-list line
+        return "LIVE", "wired here (this repo's settings)"
     everywhere = root / "loadout/presets/everywhereGHM.py"
     default = re.search(r'^DEFAULT = "([^"]+)"', everywhere.read_text(encoding="utf-8"), re.M) if everywhere.is_file() else None
     used, tried = [], []

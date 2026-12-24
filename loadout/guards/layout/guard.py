@@ -1673,6 +1673,33 @@ def selftest() -> int:
         for command in ("git -C . status", "git -c k=v log", "git commit -m 'git mv loadout/a.py loadout/z.py'", "env A=1 git diff"):
             expect("must pass: " + command, names_refusal(command), None)
         expect("untracked free", names_refusal("mv loadout/new.py loadout/n2.py"), None)
+        if MASTER:                                          # the main folder is no session's to write, by a shell command either
+            (tmp / ".git/info").mkdir(exist_ok=True)
+            (tmp / ".git/info/exclude").write_text("scratch/\n.claude/worktrees/\n")
+            run("worktree", "add", "-q", ".claude/worktrees/w", "-b", "w")
+            import contextlib
+            import io
+
+            def bash(command: str, where: Path) -> bool:
+                global ROOT
+                ROOT, said = where, io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    guard_bash(command, str(where))
+                ROOT = tmp
+                return "which no session edits" in said.getvalue()
+
+            copy, script = tmp / ".claude/worktrees/w", "python - <<'EOF'\nfrom pathlib import Path\nPath('loadout/a.py').write_text('x')\nEOF"
+            expect("main: a redirect onto a tracked file is refused", bash("echo x > loadout/a.py", tmp), True)
+            expect("main: a Python heredoc that writes a tracked file is refused", bash(script, tmp), True)
+            expect("main: a new file in a tracked folder is refused", bash("echo x > loadout/fresh.py", tmp), True)
+            expect("main: scratch/ is free", bash("echo x > scratch/t.txt", tmp), False)
+            expect("main: a write into a worktree is free", bash("echo x > .claude/worktrees/w/loadout/a.py", tmp), False)
+            expect("main: git commands and reads are free", bash("git merge w && git add loadout && git commit -q -m x && cat loadout/a.py", tmp), False)
+            expect("worktree: its own copy is free", bash("echo x > loadout/a.py", copy), False)
+            expect("worktree: the same heredoc is free", bash(script, copy), False)
+            expect("worktree: a path that reaches the main folder is refused", bash("echo x > " + shlex.quote((tmp / "loadout/a.py").as_posix()), copy), True)
+            expect("worktree: ../ back into the main folder is refused", bash("echo x > ../../../loadout/a.py", copy), True)
+            expect("worktree: a path outside the repo is free", bash("echo x > " + shlex.quote((tmp.parent / "ghm-elsewhere.txt").as_posix()), copy), False)
         expect("scratch free", names_refusal("rm -rf scratch"), None)
         expect("plain rm of a tracked file is not this guard's", names_refusal("rm loadout/a.py"), None)
         expect("the advice names config/renames.txt", RENAMES in (names_refusal("git mv loadout/a.py loadout/z.py") or ""), True)
@@ -1803,7 +1830,7 @@ def selftest() -> int:
     return 1 if problems else 0
 
 
-def guard_bash(command: str, cwd=None) -> int:
+def guard_bash(command: str, cwd=None, session: str = "") -> int:
     """`cwd` is the folder the shell is in, which Claude Code hands over and a `cd` moves: a relative path
     is judged where it will really land, not as if every command ran at the repo root."""
     opaque = opaque_writer(command)
@@ -1840,8 +1867,16 @@ def guard_bash(command: str, cwd=None) -> int:
                         "path (sys.argv, exec). It cannot tell where the file lands. Write that path out in full "
                         "($HOME, ${VAR:-default} and a variable set in the same command are read).")
         relative = target_relative(target)
-        if relative is None:
-            continue                      # outside this repo: not ours to police
+        if relative is None:              # outside this checkout: not ours to police, unless a worktree's session
+            try:                          # reaches back into the main folder by a path that leaves its own copy
+                reached = (ROOT / target).resolve().relative_to(main_folder().resolve()).as_posix()
+            except (ValueError, OSError):
+                continue
+            if reason := main_refusal(reached, session, (main_folder() / reached).exists(), main_folder()):
+                return deny(reason)
+            continue
+        if (ROOT / ".git").is_dir() and (reason := main_refusal(relative, session, (ROOT / relative).exists())):
+            return deny(reason)           # the main folder: a shell command writes it no more than an editing tool does
         if MASTER and not (ROOT / relative).exists() and (reason := home_refusal(relative)):
             return deny(reason)
         if (ROOT / relative).exists() or inside_layout(relative):
@@ -2133,19 +2168,41 @@ def homes_check() -> int:
     return 1 if found else 0
 
 
+def main_folder() -> Path:
+    """The main checkout of the checkout judged: itself, or for a git worktree (its .git is a file that names
+    <main>/.git/worktrees/<name>) the folder that holds that .git."""
+    try:
+        note = (ROOT / ".git").read_text(encoding="utf-8", errors="replace").strip() if (ROOT / ".git").is_file() else ""
+        folder = (ROOT / note.removeprefix("gitdir:").strip()).resolve()
+        return folder.parents[2] if note and folder.parent.name == "worktrees" else ROOT
+    except (OSError, IndexError):
+        return ROOT
+
+
+def main_refusal(relative: str, session: str, exists: bool, main: Path | None = None) -> str:
+    """Why a write to this path of GithubMaster's main folder is refused, '' when it is not: a file git ignores
+    (scratch/, a worktree under .claude/worktrees/) and the session's own started handoff note are a session's to
+    write. One answer for the editing tools and for a shell command: until 2026-12-18 only the tools were asked,
+    and a Python heredoc wrote loadout/doctorGHM.py in the main folder."""
+    main = main or ROOT
+    if not MASTER or own_handoff(relative, session, exists) or subprocess.run(
+            ["git", "-C", str(main), "check-ignore", "-q", relative], capture_output=True).returncode == 0:
+        return ""
+    # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
+    return (relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
+            "writing in one folder overwrote each other). Work in your own copy. In " + main.as_posix() + " run "
+            "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
+            + " instead, commit there, then in " + main.as_posix() + " run `git merge <name>`.")
+
+
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
     if protected(relative) and relative.lower() == "claude.md":
         return deny(CLAUDE_MD_LOCKED)
     if protected(relative):
         return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                     "is genuinely wrong, say so and stop; the owner changes that list.")
-    if MASTER and not copy and not own_handoff(relative, session, path.exists()) and subprocess.run(
-            ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
-        # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
-        return deny(relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
-                    "writing in one folder overwrote each other). Work in your own copy. In " + ROOT.as_posix() + " run "
-                    "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
-                    + " instead, commit there, then in " + ROOT.as_posix() + " run `git merge <name>`.")
+    if not copy and (reason := main_refusal(relative, session, path.exists())):
+        return deny(reason)
     if not path.exists() and MASTER and (reason := home_refusal(relative)):
         return deny(reason)
     if not path.exists() and not inside_layout(relative):
@@ -2273,7 +2330,8 @@ def main() -> int:
     tool_input = asked                # not a dict (a malformed event): read as empty, never a crash (exit 1, guard off)
     if tool == "Bash":
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
-                          event.get("cwd") if isinstance(event.get("cwd"), str) else None)
+                          event.get("cwd") if isinstance(event.get("cwd"), str) else None,
+                          session=str(event.get("session_id") or ""))
     try:
         path = Path(str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")).resolve()
         relative = path.relative_to(ROOT).as_posix()
