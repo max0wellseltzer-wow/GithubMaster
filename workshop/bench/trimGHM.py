@@ -20,8 +20,9 @@ What it does, in order (the loop the owner and Claude ran by hand on 2026-11-30 
 
 What it cannot do: it measures the start, not whether the work goes worse without the trim. A tool or skill nobody
 called on this PC may still be needed one day; a trim hides, it never deletes, and the report says how to undo it.
-A headless `claude -p` session shows no skill listing to the model, so a skill trim may measure as DEAD here and
-still shrink the listing in the app; its `skills` count drop is reported beside the tokens for that reason.
+A headless `claude -p` session does carry the skill listing (measured 2026-12-24 on haiku: one plugin skill with
+a 150-character description, 26,826 -> 26,882 start tokens; its transcript holds the listing), so a skill trim's
+saving shows in the tokens; its `skills` count drop is reported beside them.
 """
 from __future__ import annotations
 
