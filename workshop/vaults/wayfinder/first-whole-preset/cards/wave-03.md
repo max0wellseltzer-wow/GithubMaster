@@ -18,15 +18,15 @@ Index and legend: `../19-the-hundred-cards.md`. No piece here calls a model.
 - floor: every public definition of a named file is findable through it.
 - dies if: graphify's map does the same within the same budget.
 
-### 023 `index.chunks`
+### 023 index.chunks
 - asks: has this content been stored already?
-- runs: `chunks.py`: content-defined cuts, each chunk stored once by SHA-256 under `scratch/chunks/`; put, get, has. A library cards 032, 033 and 039 import.
+- runs: chunks.py: content-defined cuts, each chunk stored once by SHA-256 under `scratch/chunks/`; put, get, has. A library cards 032, 033 and 039 import.
 - costs: disk only.
 - rests on: restic's design document; system 2.
 - floor: put then get returns the same bytes on 1,000 random inputs; one changed line re-stores one or two chunks.
 - dies if: whole-file hashing gives the same saving on the wide task.
 
-### 024 `index.changed`
+### 024 index.changed
 - asks: is this file unchanged since it was last digested?
 - runs: `changed.py`: a table of content hashes kept across sessions; one call answers for a file or a tree.
 - costs: 0 at start.
@@ -34,7 +34,7 @@ Index and legend: `../19-the-hundred-cards.md`. No piece here calls a model.
 - floor: never says "unchanged" for a changed file (0 in 1,000).
 - dies if: git's own status answers it as cheaply everywhere it is used.
 
-### 025 `index.sections`
+### 025 index.sections
 - asks: which section of memory does this prompt need?
 - runs: an index of memory sections built by code (headings, ids, rare words); a UserPromptSubmit hook pages in the best one, through card 015.
 - costs: one hook run a prompt. At most one section, capped.
@@ -50,7 +50,7 @@ Index and legend: `../19-the-hundred-cards.md`. No piece here calls a model.
 - floor: search over situated chunks finds no fewer right chunks on the frozen questions.
 - dies if: retrieval failures are not lower than without the line.
 
-### 027 `recall.pack`
+### 027 recall.pack
 - asks: what are the best 1,500 tokens for this question?
 - runs: `pack.py <question>`: takes ranked chunks from any index, drops repeats, fills the budget, prints the bundle.
 - costs: 0 at start. At most 1,500 tokens when used.
@@ -74,7 +74,7 @@ Index and legend: `../19-the-hundred-cards.md`. No piece here calls a model.
 - floor: on `recall-exam.toml`, no fewer right answers than a session searching by itself.
 - dies if: it loses to `pack.py` over the trigram index on the same questions.
 
-### 030 `index.finder`
+### 030 index.finder
 - asks: can one finder stand in for every list a session carries at start?
 - runs: `find.py <words>` over tools, skills (the librarian), pieces and memory sections, one ranking. A preset built on it lists the finder and almost nothing else.
 - costs: one line at start. One process a lookup.

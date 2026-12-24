@@ -6,7 +6,7 @@
 Copies digests.py to <repo>/.claude/hooks/ (its docstring is how it works) and adds its record, .claude/digests.json,
 to .gitignore: the record is this clone's, never committed. `digests.py mark <job>` records the files as digested;
 `digests.py changed <job>` names each file new, changed or gone since. Why: a job that redoes only what changed (an
-index rebuilt for changed files, a summary of new notes: card 82, `sleep.index`) needs to know what changed since
+index rebuilt for changed files, a summary of new notes: card 82, sleep.index) needs to know what changed since
 it last ran, which git does not say (git says since a commit, and nothing of untracked files). Restic's design: a
 file whose size and time of change are as recorded is not read again.
 Cost every session: nothing. No hook, nothing read at start; it runs when a job or a person runs it.

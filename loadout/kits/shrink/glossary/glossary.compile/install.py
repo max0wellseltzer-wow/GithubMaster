@@ -8,7 +8,7 @@ SessionStart hook (each start: the glossary told, and at a first start compiled 
 into .claude/glossary.md) and a PostToolUse hook on Bash and PowerShell (each long string in the output given its
 code). It changes what the session reads, never what runs; a file's text (cat, git diff...) is never coded. One hook
 process after every shell call; no tokens unless it acts, and then fewer. Stacks on anything: trim.pointer,
-trim.novel and trim.paths included (trim.paths makes paths relative, and a relative path is short, so fewer get a
+trim.paths included (trim.paths makes paths relative, and a relative path is short, so fewer get a
 code). Safe to run again. """
 
 import sys

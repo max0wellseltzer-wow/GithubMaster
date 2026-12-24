@@ -17,7 +17,6 @@ guards/edit/edit.near
 kits/test/tests/tests.syntax
 kits/find/callers/callers.sig
 kits/test/lift/lift.reach
-kits/test/lift/lift.ledger
 kits/test/lift/lift.mockcount
 kits/test/lift/lift.skips
 kits/test/lift/lift.softgap

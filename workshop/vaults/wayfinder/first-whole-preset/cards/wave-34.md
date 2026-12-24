@@ -3,11 +3,11 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 331 `loop.stride`
-- bred: `loop.cycle` x `watch.rhythm`, mediant (cycle sees an exact repeat; rhythm sees the usual pace; the child sees a repeat at a pace that is too fast)
+- bred: `loop.cycle` x watch.rhythm, mediant (cycle sees an exact repeat; rhythm sees the usual pace; the child sees a repeat at a pace that is too fast)
 - asks: is this loop spinning faster than normal work?
 - runs: PostToolUse, matcher `Edit|Bash`; keeps the last 10 stamps; 5 calls in under 20 s on the same path gives one line.
 - costs: 0 at start; under 80 bytes when it fires.
-- rests on: `loop.cycle`, `watch.rhythm`.
+- rests on: `loop.cycle`, watch.rhythm.
 - floor: silent on a normal session (0 lines on 20 logs).
 - dies if: it misses a planted spin of 6 edits in 15 s, or fires on over 1 of 20 normal logs.
 

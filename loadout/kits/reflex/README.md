@@ -20,12 +20,10 @@ Glue serves reflexes, but it is not one: put it here and this folder means "ever
 | Piece | What it answers |
 |---|---|
 | `route/route.reflex` | an exact read-only phrase (`status`, `staged`, `unpushed`, `today`, ...; `shortcuts` lists them) with a command's output; the prompt never reaches the model. Table: `.claude/reflexes.json`. Start a prompt with `claude:` to send it to the model anyway. It also stops a prompt once, with a warning, when the session sat idle over 60 minutes on more than 150,000 tokens: the cache has likely expired, so `/compact` or `/clear` first is cheaper |
-| `route/route.dispatch` | which preset a task needs (`lean-long`, `lean-short` or `deep-read`), from a table of rules, and why: no model, no network. Not a hook: run it by hand, `python .claude/hooks/dispatch.py "<task>"` |
-| `route/route.nerve` | the same hook behind a native first layer (Rust): about 1 ms to show a prompt is not a reflex, against about 50 ms in Python. Saves milliseconds, not tokens. Needs `rustc` on Linux or macOS; elsewhere its Python line answers the same. Installed INSTEAD of `route.reflex`: each refuses where the other is wired |
 
 Install one: `python loadout/kits/reflex/route/<piece>/install.py <repo>`.
 
-Pieces keep their names (`route.reflex`, `route.dispatch`, `route.nerve`): a piece is found by name alone, so stacks and presets did not change when these moved here from `kits/find/route/`.
+Pieces keep their names (`route.reflex`): a piece is found by name alone, so stacks and presets did not change when it moved here from `kits/find/route/`.
 The design notes are the neural lace: `workshop/vaults/wayfinder/neural-lace/`.
 
 ## Candidates still elsewhere (judged against the test, not moved)

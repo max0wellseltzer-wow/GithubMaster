@@ -41,10 +41,10 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 1 | `ledger.record` | 1 | Is every run kept with what was decided from it? | one command appends a run (arm, task, model, row, transcript path, decision) to a file the repo keeps, indra codebook form; a lock so two benches cannot lose a line | 0 at start; no hook | Max: "Record your tests well"; trap 1 of ticket 18 | 100 of 100 appended rows read back, two writers at once | a row is lost or doubled in the two-writer selftest |
 | 2 | `ledger.hookcost` | 1 | What does each piece's hook put into a session, in bytes? | reads a kept transcript; sums hook output a piece | 0; run by hand or by the bench | F8 (docstring numbers on wrong rows) | its sum equals the transcript's hook bytes exactly | it cannot tell two pieces' hooks apart in a stacked repo |
 | 3 | `ledger.turns` | 1 | At which turn did a session's cost jump? | reads a transcript's per-turn usage; prints the turn table and the largest jump | 0 | the note under `bintext` (build the plot, not the bisection) | finds a planted bloat turn 10 of 10 | per-turn sums differ from `modelUsage` by over 1% |
-| 4 | `ledger.cite` | 2 | Does every number on a page come from a row? | commit check: a number in a wayfinder page or docstring must name its row; the check recomputes it | 0 at start; seconds at commit | `leptcage`; F8 | 10 of 10 planted wrong numbers caught; 0 refusals on pages as committed after they are tagged | tagging the existing pages takes more than one session |
-| 5 | `ledger.books` | 2 | Did a preset's pieces buy more than they cost? | per round, two entries a piece (cost, bought) from `--rent`'s rows; a gate line fails a preset worse than bare | 0 | `baladger`; F2, F3 | agrees with `--rent` on every existing row set | it and `--rent` disagree once |
-| 6 | `ledger.asof` | 3 | What did we believe at commit X, and which row said so? | script over the ledger and `memory.codebook`'s log | 0 | Sys5; S11 | 20 blind questions on this repo's past decisions: at least the score of reading the tickets, under 10% of the tokens | it scores below ticket reading |
-| 7 | `ledger.control` | 3 | Is a saving measured against today's bare? | the bench adds one bare run to every round; savings are restated against it | one bare run a round | `shadol` (a practice, not an invention) | none (it is the control) | bare drifts less between weeks than between runs: then it stays a note, not a piece |
+| 4 | ledger.cite | 2 | Does every number on a page come from a row? | commit check: a number in a wayfinder page or docstring must name its row; the check recomputes it | 0 at start; seconds at commit | `leptcage`; F8 | 10 of 10 planted wrong numbers caught; 0 refusals on pages as committed after they are tagged | tagging the existing pages takes more than one session |
+| 5 | ledger.books | 2 | Did a preset's pieces buy more than they cost? | per round, two entries a piece (cost, bought) from `--rent`'s rows; a gate line fails a preset worse than bare | 0 | `baladger`; F2, F3 | agrees with `--rent` on every existing row set | it and `--rent` disagree once |
+| 6 | ledger.asof | 3 | What did we believe at commit X, and which row said so? | script over the ledger and `memory.codebook`'s log | 0 | Sys5; S11 | 20 blind questions on this repo's past decisions: at least the score of reading the tickets, under 10% of the tokens | it scores below ticket reading |
+| 7 | ledger.control | 3 | Is a saving measured against today's bare? | the bench adds one bare run to every round; savings are restated against it | one bare run a round | `shadol` (a practice, not an invention) | none (it is the control) | bare drifts less between weeks than between runs: then it stays a note, not a piece |
 | 8 | `ledger.armed` | 4 | Does a saver act on planted waste and stay quiet on none? | two bench sheets a saver: one built to waste the way it claims to fix, one clean | 0 | `armer` | every saver in a preset has both runs recorded | a saver that acts on the clean session still passes |
 | 9 | `ledger.plan` | 4 | What share of the plan did a run take? | reads the status line's limit log before and after a run; adds whole percents to the row | 0 | ticket 17 "not measured: plan usage"; Max: "Our plan weighs Claude usage" | reported only as whole percents, with "not measured" when the log is missing | the log does not exist in the cloud: then PC only, said so |
 | 10 | `ledger.warm` | 4 | Did every arm start equally warm? | the bench records cache read and written on request 1 an arm; flags an arm that paid a cold start | 0 | ticket 17 (race-denytools overstated by about $0.10) | flags the known cold row | it flags nothing on the known cold row |
@@ -57,10 +57,10 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 12 | `budget.bill` | 1 | What did a finished session cost by kind of token, and where did the cache break? | script over a transcript | 0 | S1, S2, S4 | total within 1% of `cost_list_usd` on 10 kept rows | over 1% off on any |
 | 13 | `budget.meter` | 2 | What will the next turn cost? | Stop hook writes one number to a fixed file under `.claude/` (the price layer's file); a status line shows it | 0 bytes in context; one hook run a turn | S1, S3; Sys3; the price layer | adds no token; within 5% of the next request's billed input on 20 turns | off by more than 5% |
 | 14 | `budget.cap` | 2 | Did the task pass its limit? | reads the meter's file; past the limit the Stop hook says so once and names the handbrief | one line, once | family 1 of ticket 18 | never speaks under the limit; right answers unchanged under it | it stops a run under its limit |
-| 15 | `budget.band` | 5 | Does routing by price band cut the bill? | under the band nothing; inside it, wide reading is sent to `route.reader`; above it, `compact.seal` | one line on a band change | Sys3; F4; round 1's pattern | long task, 3 runs a side: no right answer lost | bands on does not beat bands off |
+| 15 | `budget.band` | 5 | Does routing by price band cut the bill? | under the band nothing; inside it, wide reading is sent to route.reader; above it, `compact.seal` | one line on a band change | Sys3; F4; round 1's pattern | long task, 3 runs a side: no right answer lost | bands on does not beat bands off |
 | 16 | `budget.helpers` | 5 | What did the helpers cost? | wraps a helper's start: allowance, reply cap and turn limit written into its brief; its spend added beside the lead's row | 0 for the lead | F5; `helpestat` | helper spend in the row within 2% of the helper's own usage | a helper's cost is missing from a row |
 | 17 | `budget.tide` | 6 | After the cache ebbed, is a fresh start cheaper than re-reading? | on a prompt after a gap longer than the cache's life: prices both roads, names the cheaper | one line, only after the gap | `tiche`; S1 | planted 70-minute pause: its advice matches the cheaper billed road 3 of 3 | its advice is the dearer road once |
-| 18 | `budget.forecast` | 7 | Can a task's spend be predicted from its levers? | script: Max's `stackmodel.js` model in Python; compared with the bench row | 0 | A11 | a miss is recorded as a finding | error over 50% on 10 rows after fitting: it moves to lab |
+| 18 | budget.forecast | 7 | Can a task's spend be predicted from its levers? | script: Max's `stackmodel.js` model in Python; compared with the bench row | 0 | A11 | a miss is recorded as a finding | error over 50% on 10 rows after fitting: it moves to lab |
 | 19 | `budget.dispatch` | 8 | Can a script pick the whole loadout before the first request? | reads the task text; applies one preset before the session starts | 0 in session | the preset dispatcher; S2 | its pick is never dearer than lean-long's median on 10 tasks | it is |
 
 ## cache (7): the prefix kept byte-stable
@@ -70,22 +70,22 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 20 | `cache.lint` | 1 | Does anything that loads at start change between sessions? | check: runs each SessionStart hook twice and diffs; names the line that changed | 0 | S4; T16 row 8; Sys1 | names this repo's known changing line (the RTK start line carries a counter) | it finds nothing on 3 real repos |
 | 21 | `cache.probe` | 2 | How much of a start is read from cache across sessions? | bench measure: cached share of request 1, a preset | 0 | ticket 17 (start cached by an earlier run) | equals the row's own counts | none: a measure |
 | 22 | `cache.static` | 2 | Do headless runs still carry per-machine text? | sets the exclude-dynamic-sections switch for the repo's own one-shot calls | 0 | T16 row 5 (-1,234 tokens, probe) | the judge's answers unchanged on its selftest | start tokens do not fall |
-| 23 | `cache.order` | 3 | Does stable text sit before changing text at start? | orders the repo's SessionStart hooks: byte-stable first | 0 | S4, S2 | every hook still runs; same text, new order | cached share of the start does not rise over 5 sessions |
+| 23 | cache.order | 3 | Does stable text sit before changing text at start? | orders the repo's SessionStart hooks: byte-stable first | 0 | S4, S2 | every hook still runs; same text, new order | cached share of the start does not rise over 5 sessions |
 | 24 | cache.edit | 3 | Is a file loaded at start about to be edited mid-task? | PreToolUse on Edit, Write and shell: one warning naming the price | 0 unless it fires | T16 row 10 | never blocks; warns only on files that load at start | it warns on a file that does not load at start |
-| 25 | `cache.price` | 6 | What does breaking the warm cache cost, in dollars, now? | before /compact, a model switch or a tool-list change: the price from `budget.meter` | one line at the decision | `cachekeet` | price within 10% of what the next request then bills | off by more than 10% |
+| 25 | cache.price | 6 | What does breaking the warm cache cost, in dollars, now? | before /compact, a model switch or a tool-list change: the price from `budget.meter` | one line at the decision | `cachekeet` | price within 10% of what the next request then bills | off by more than 10% |
 | 26 | `cache.same` | 6 | Did the tool list change since the last session here? | SessionStart: hash of tools, servers and plugins against the last one; one line only on a change | one hook run; 0 bytes when equal | S2 | byte-stable when nothing changed | it speaks when nothing changed |
 
 ## route (7): which model does which step
 
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
-| 27 | `route.reader` | 3 | Does handing wide reading to one cheap helper pay? | counts files read through any tool, the shell included; past N says "hand it to the helper"; the helper is `fractal.herdr`'s | one line past N | F4, F1, F5 | the 29-installer question: same 29 answers; helper cost counted | lead plus helper is not cheaper 3 of 3 |
+| 27 | route.reader | 3 | Does handing wide reading to one cheap helper pay? | counts files read through any tool, the shell included; past N says "hand it to the helper"; the helper is `fractal.herdr`'s | one line past N | F4, F1, F5 | the 29-installer question: same 29 answers; helper cost counted | lead plus helper is not cheaper 3 of 3 |
 | 28 | `route.card` | 4 | Is a patch to the card index a better return than prose? | the helper returns a patch to `fractal`'s cards; a script applies it | 0 at start | `calper` | the lead answers the same questions from the patched index | the lead re-reads a file the patch covered |
 | 29 | `route.proof` | 5 | Can a lead trust a card without re-reading? | each card line is marked `saw` or `recall` with a receipt; a hook checks receipts against the helper's log and refuses a failing card | one script run a card | Sys4; A5 | planted false claim acted on less often with the check than without, 10 trials | no difference |
 | 30 | `route.commit` | 5 | Does a failed card cost the lead nothing? | the card is checked outside the lead; only a passing card is shown | 0 for a refused card | `colper` | lead tokens spent on cards later found false: 0 | a refused card's text reaches the lead |
 | 31 | `route.pool` | 6 | Do several helpers over subtrees beat one? | script: one helper a subtree, one merged card | 0 at start | F4 | same answers as one helper | total billed is not lower than one helper, 3 runs |
 | 32 | `route.life` | 6 | Do helper calls stay inside the helper's 5-minute cache? | the helper script batches its questions into one run; reports gaps over 5 minutes | 0 | S2 | none lost | helper cache reads do not rise |
-| 33 | `route.bargain` | 7 | Is a fable lead with haiku helpers as right as opus alone, for less? | bench arms on the long task and the headroom task | bench cost only | Max's answer 1 | no significant drop: right-answer rate not below opus alone | it is below |
+| 33 | route.bargain | 7 | Is a fable lead with haiku helpers as right as opus alone, for less? | bench arms on the long task and the headroom task | bench cost only | Max's answer 1 | no significant drop: right-answer rate not below opus alone | it is below |
 
 ## index (9): search structures built by code (Rust where a hot path pays, Python fallback always)
 
@@ -95,11 +95,11 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 35 | `index.hash` | 2 | Which files changed since they were last digested? | program: content hash a file, kept in one small file; Rust, Python fallback | 0 at start | restic's design; `bloon`'s second half | same answer as the fallback on a real repo | Rust is not at least 5x the fallback |
 | 36 | `index.trigram` | 3 | Where is this substring, with no model and no re-read? | program: positional trigram index, lookup by the two rarest trigrams; built at session end | 0 at start; index about 3x the corpus on disk | S20, S22; Sys2, Sys6 | every hit `grep -F` finds, it finds | Rust lookup is not at least 5x the fallback |
 | 37 | `index.defs` | 3 | Can a parser-built map of definitions fit a token budget? | script: definitions ranked by how often they are referred to, cut to N tokens | 0 unless a preset shows it | S21 | finds what graphify's map finds on 20 names | more start tokens than graphify's map for the same finds |
-| 38 | `index.chunk` | 4 | Can output be stored once by content? | program: content-defined cuts, chunks kept by hash | 0 at start | restic; Sys2; `chumpointer` | a one-line edit re-stores under 10% of a file | it re-stores more |
+| 38 | index.chunk | 4 | Can output be stored once by content? | program: content-defined cuts, chunks kept by hash | 0 at start | restic; Sys2; `chumpointer` | a one-line edit re-stores under 10% of a file | it re-stores more |
 | 39 | `index.sessions` | 4 | Where did a past session see that line? | trigram index over kept transcripts and the chunk store | 0 at start | Sys2 | a line seen 30 turns earlier found exactly, 20 of 20 | under 20 of 20 |
-| 40 | `index.bloom` | 5 | Has this exact content been in the context already? | PostToolUse on every tool: a few kilobytes, no copy kept | one hook run a call | `bloon` | stated false "seen" rate under 1%, measured | over 1% |
+| 40 | index.bloom | 5 | Has this exact content been in the context already? | PostToolUse on every tool: a few kilobytes, no copy kept | one hook run a call | `bloon` | stated false "seen" rate under 1%, measured | over 1% |
 | 41 | index.bits | 7 | Do one-bit codes rerank a shortlist well enough? | program: sign codes of hashed features, compared by bit counts; first bits usable alone | 0 at start | S16, S17; Sys6 | blind set: not below the trigram shortlist alone | below it |
-| 42 | `index.finder` | 8 | Can one finder stand in for every list at start? | one index over tools, skills, pieces and memory sections; a start that lists only the finder | start falls; one call a find | Sys9; S9 | right item found 18 of 20 tasks | under 18, or start tokens do not fall |
+| 42 | index.finder | 8 | Can one finder stand in for every list at start? | one index over tools, skills, pieces and memory sections; a start that lists only the finder | start falls; one call a find | Sys9; S9 | right item found 18 of 20 tasks | under 18, or start tokens do not fall |
 
 ## recall (9): answering from stored context
 
@@ -125,7 +125,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 55 | `memory.clock` | 3 | Does a fact know the commit it became true at? | writer stamps each fact with born-at and superseded-at commits | a few bytes a fact | commit-clock memory; S11 | every stamp is a real commit | a stamp names no commit |
 | 56 | `memory.cloud` | 4 | Does memory survive a cloud session? | Stop: memory written inside the repo, where the layout allows; says what is not yet committed | one line when uncommitted | F10 | never commits or pushes by itself | memory is lost in a fresh clone |
 | 57 | `memory.graded` | 6 | Can a line marked S0 be trusted without re-reading? | check: each memory line carries a grade and its proof | a few bytes a line | T16 row 37 | every S0 line's proof resolves | an S0 line with a dead proof passes |
-| 58 | `memory.boxes` | 8 | Can the start tune itself from use? | Leitner boxes: a fact re-derived moves to box 1; one loaded and unused sinks | start bytes change by use | `leidout`; T16 row 40 | re-derivations over 10 sessions do not rise | start tokens do not fall |
+| 58 | memory.boxes | 8 | Can the start tune itself from use? | Leitner boxes: a fact re-derived moves to box 1; one loaded and unused sinks | start bytes change by use | `leidout`; T16 row 40 | re-derivations over 10 sessions do not rise | start tokens do not fall |
 | 59 | `skills.scoped` | 2 | Can other people's rule files load only when their files are touched? | converts a rule file with `globs` (Cursor `.mdc`) to a path-scoped rule | 0 at start; the rule's bytes on first touch | T16 row 7; `fractal.rules` does it for cards | a rule with no globs is refused, not loaded always | a rule loads before its files are touched |
 | 60 | `skills.find` | 6 | Which three library skills does this repo's work need? | the librarian's `find.py` picks them from the repo's own words | three names at start | A12 | refuses without the library | the picks are never used over 10 sessions |
 
@@ -135,7 +135,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 |---|---|---|---|---|---|---|---|---|
 | 61 | `trim.shell` | 2 | Can a whole-file read through the shell be answered with an outline? | PostToolUse on the shell: `cat` or a whole `sed -n` of a big file returns outline and line ranges | one hook run a shell call | F1 | wide task on sonnet: right 3 of 3 | adds a turn on average |
 | 62 | `trim.quiet` | 3 | Do the repo's own commands print one line when they pass? | a wrapper for tests, lint and the gate: one line each on pass, evidence on fail | 0 at start | S8; T16 row 30 | a failure's evidence is whole | a failure is hidden |
-| 63 | `trim.chunk` | 4 | Is a repeated output just a pointer? | PostToolUse, every tool: large output stored by hash (`index.chunk`); a repeat is "seen above as X" | one hook run a call | Sys2; `chumpointer` | long task: right answers equal | re-reads rise |
+| 63 | `trim.chunk` | 4 | Is a repeated output just a pointer? | PostToolUse, every tool: large output stored by hash (index.chunk); a repeat is "seen above as X" | one hook run a call | Sys2; `chumpointer` | long task: right answers equal | re-reads rise |
 | 64 | `trim.diff` | 4 | Does a changed file re-enter as its diff? | on a re-read of a changed file: the diff against the stored copy | one hook run a read | T16 row 15; Sys2 | edits after a diff-read still apply first time | an edit fails for a stale anchor |
 | 65 | `trim.rare` | 7 | Are near-identical outputs one output? | outputs sharing their rarest trigrams: only the diff enters | one hook run a call | `trigrare` | no line the model later needed was withheld | one was |
 | 66 | `trim.promote` | 7 | Should an output asked for twice become a kept note? | a pointer opened twice is distilled to a note by code | 0 at start | `corbage` (what Pichay leaves) | the note holds every line that was asked for | a third open still happens |
@@ -155,7 +155,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 75 | `packet.fix` | 3 | Is a fix and a heading enough to resume? | stores the last fix (commit, passing tests) and the next three moves; the resuming session runs one command | under 200 tokens | `reckonit` | resume task: right 3 of 3 | session 2 takes more turns than with the handbrief |
 | 76 | `packet.delta` | 5 | Can handoffs be a chain of deltas? | each handoff covers a commit range; read from the tail | the last delta only | `datepacket` | a question about an old delta is answered from the chain | it is not |
 | 77 | `packet.receipts` | 5 | Is every handoff line tied to a logged command? | a check before the next session trusts the packet | one script run at start | `receipacket` | 10 of 10 planted false lines refused | one passes |
-| 78 | `packet.pair` | 9 | Do two handoffs made apart catch what one misses? | one by code, one by a small model; only the lines where they differ are checked | the second handoff's cost | `raiff` | false lines caught more than one handoff checked against the repo | not more |
+| 78 | packet.pair | 9 | Do two handoffs made apart catch what one misses? | one by code, one by a small model; only the lines where they differ are checked | the second handoff's cost | `raiff` | false lines caught more than one handoff checked against the repo | not more |
 | 79 | `compact.probe` | 2 | What can a session not recall after a summary? | bench: plants coded facts early, asks after compaction | bench cost only | Max: "measured by what a session can and can not recall post summary" | none: the measure | scores do not differ between any two settings |
 | 80 | `compact.seal` | 5 | Is a sealed handbrief and a /clear cheaper than compaction? | above the band: writes the handbrief and tells the owner to /clear | one line | Sys3; T16 row 12 | long task: recall of early facts not below compaction | billed total not lower |
 
@@ -164,7 +164,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
 | 81 | `sleep.runner` | 4 | Can end-of-session jobs share one runner? | SessionEnd: runs the jobs pieces registered, in order, with a time limit; says what is uncommitted | 0 at start | Sys8; the night layer | a failing job stops no session from ending | it delays a session's end past its limit |
-| 82 | `sleep.index` | 4 | Are the indexes fresh at the next start? | night job: rebuilds `index.trigram` and `index.defs` for changed files only | 0 at start | Sys8; S12 | index equals a full rebuild | it differs |
+| 82 | sleep.index | 4 | Are the indexes fresh at the next start? | night job: rebuilds `index.trigram` and `index.defs` for changed files only | 0 at start | Sys8; S12 | index equals a full rebuild | it differs |
 | 83 | `sleep.answers` | 6 | Can the questions every start asks be answered before it? | night job: branch, last commit, failing tests, what changed, in a card under 300 tokens | under 300 tokens at start | S12 | the card is true at the next start, or says it is stale | start turns do not fall |
 | 84 | `sleep.digest` | 7 | Can a session be folded into memory by code? | night job: files touched, commands, tests, decisions into the tiers and the ledger | 0 at start | Sys8; S12 | `memory.indra` still passes | it writes a second value for a fact |
 | 85 | `sleep.evolve` | 9 | Can a handoff be bred for score a token? | night job: handoff variants scored by a cheap fresh reader on held-out questions | the reader's cost, reported | `sleeptif` | the kept variant scores at least the first | it does not beat `packet.handbrief` |
@@ -174,7 +174,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
 | 86 | `lift.keeper` | 1 | Does every grade still have exactly one right answer? | a reference solution a task; one command reruns them; a gate line stops a batch | 0 for sessions | Sys10; F6, F9 | replays the `+` ambiguity and catches it | it does not catch it |
-| 87 | `lift.cage` | 3 | Does the final report pass a claim check? | Stop: receipt-cage's `cage.py` on the last reply | one script run a reply | A6; Sys4 | at most 5% added cost | right-answer rate on the headroom task does not rise (its script missed 67% of one kind: said wherever it is named) |
+| 87 | lift.cage | 3 | Does the final report pass a claim check? | Stop: receipt-cage's `cage.py` on the last reply | one script run a reply | A6; Sys4 | at most 5% added cost | right-answer rate on the headroom task does not rise (its script missed 67% of one kind: said wherever it is named) |
 | 88 | `lift.changed` | 4 | Were the tests of the changed files run before "done"? | Stop: runs only the tests that import what changed | test time | family 10 of ticket 18 | at most 10% added cost | no rise on the headroom task |
 | 89 | `lift.decider` | 5 | Was the cheapest falsifying test named first? | UserPromptSubmit asks for it; Stop checks it ran | two lines | T16 row 31 | at most 5% added cost | no rise |
 | 90 | `lift.second` | 6 | Does a second cheap reader on the diff catch faults? | Stop: the repo's one small-model call (`ask()` of the judge) on the diff only | one small call, reported | F8 | at most 10% added cost, helper included | no rise |
@@ -186,13 +186,13 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
 | 93 | lab.glyph | 8 | Does bulk reference prose pay as images? | a check holds it under 2.5 text tokens an image token | image tokens | A10; S19; F11 | digits and names read back exactly on 20 samples | one misread |
-| 94 | `lab.lex` | 8 | Does a coined word recover its meaning? | LEX words as pointers for states described at length | the glossary's bytes | A9 | a fresh reader recovers every word's meaning | one is not recovered |
+| 94 | lab.lex | 8 | Does a coined word recover its meaning? | LEX words as pointers for states described at length | the glossary's bytes | A9 | a fresh reader recovers every word's meaning | one is not recovered |
 | 95 | `lab.words` | 9 | Are word-named chunks easier to refer to than hex? | chunk ids from a list of words chosen far apart | 0 | word-named chunks | no two ids confused in 100 references | one confusion |
 | 96 | `lab.notation` | 9 | How close to the 40% ceiling does a notation get? | counts candidate notations with the real counter | 0 | F11 | facts recovered by a fresh reader | under 30% saved |
 | 97 | `lab.rot` | 9 | At what context size does fable's recall fall? | bench: `compact.probe` at several windows | bench cost only | S5; T16 row 13 | none: a measure | no fall is seen up to the largest window |
 | 98 | `lab.escalate` | 10 | Does a cheap start with a hand-off rule pay? | a preset that starts on haiku and hands off on a named failure | hand-off cost | T16 row 34 | headroom task: not below the strong model alone | below |
 | 99 | `lab.clear` | 10 | Can stale tool results be cleared in Claude Code at all? | a probe of settings and env, nothing more | 0 | S7; T16 row 22 | none | no switch reaches it: recorded as not reachable |
-| 100 | `lab.geo` | 10 | Do tree coordinates find the right card faster? | each card gets its place in the folder tree as a code; nearest cards by tree distance, then bit codes | 0 at start | S15; Poincaré embeddings; Max: "geometric" | blind set: not below `index.finder` | below |
+| 100 | `lab.geo` | 10 | Do tree coordinates find the right card faster? | each card gets its place in the folder tree as a code; nearest cards by tree distance, then bit codes | 0 at start | S15; Poincaré embeddings; Max: "geometric" | blind set: not below index.finder | below |
 
 ## Built so far (the piece's docstring holds what the card would; `workshop/maps/PIECES.md` lists it)
 
@@ -214,7 +214,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 64 | `trim.diff` | built 2026-11-24; every file a commit modified, read before and after: GithubMaster 397 of 510 acted, 7,322,088 -> 879,252 bytes (8.3x), 397 of 397 rebuilt exactly. Fixed: a race between parallel Read hooks (one file a key, os.replace) |
 | 62 | `trim.quiet` | built 2026-11-24; brain's 661 passing selftests: 611 acted, 324,868 -> 105,756 bytes (3.1x); 165 failing runs: 0 shortened. Fixed: the selftest now fails without the failure check |
 | 10 | `ledger.warm` | built 2026-11-24; three real haiku runs: the first read 0 and wrote 43,035 at request 1, flagged COLD ($0.00988 against $0.00229 for the same answer). Floor not met: the known race-denytools transcript is gone ("not measured") |
-| 4 | `ledger.cite` | built 2026-11-24; 26 wayfinder pages: 823 numbers of 3+ digits, 323 one row's alone; 307 tagged, 0 refused; 10 of 10 planted wrong numbers caught. Sums, medians and percents have no row form |
+| 4 | ledger.cite | built 2026-11-24; 26 wayfinder pages: 823 numbers of 3+ digits, 323 one row's alone; 307 tagged, 0 refused; 10 of 10 planted wrong numbers caught. Sums, medians and percents have no row form |
 | 89 | `lift.decider` | built 2026-11-24; 193 bytes a prompt; on 7 real transcripts 5 sessions that edited without a falsifier would be sent back once. Fixed: caches and ignored files are no change; backticked, bullet and bold falsifier forms read |
 | 88 | `lift.changed` | built 2026-11-24; brain skill-library copy: one test a changed module, median 0.7 s against 24.8 s for all 21. Fixed: commits not yet pushed and `from pkg import mod` are seen |
 | 50 | `recall.sugram` | built 2026-11-24; experiment 04's gain did not appear on real notes: right passage first 26 vs 24 plain (72 questions), 27 vs 26 (36 free); in context 28 vs 28 and 26 vs 28 |
@@ -222,8 +222,8 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 46 | `recall.situate` | built 2026-11-24; 16 misses vs 19 bare on 72 blind questions; 5 one-way, not separable; on today's loadout/ 15 bare, 11 situated |
 | 45 | `recall.edges` | not built: experiment 03 found no support for the best passage at both ends |
 | 35 | `index.hash` | built 2026-11-24; its list equals `git diff --name-status` on brain and this repo; 0.16 s a check. Fixed: symlinks as links, the record never lists itself, root-anchored. Python only |
-| 38 | `index.chunk` | built 2026-11-24; kill test fires over all files: a one-line edit re-stores a median 15.1% (8,209 files); the floor holds from 100 lines (8.3% at 100-199, 4.1% at 500+) |
-| 40 | `index.bloom` | built 2026-11-24; counts only. False "seen" 0.297% (2,391 of 805,918 lines), none missed. Fixed: a lock so parallel hooks cannot lose the state |
+| 38 | index.chunk | built 2026-11-24; kill test fires over all files: a one-line edit re-stores a median 15.1% (8,209 files); the floor holds from 100 lines (8.3% at 100-199, 4.1% at 500+) |
+| 40 | index.bloom | built 2026-11-24; counts only. False "seen" 0.297% (2,391 of 805,918 lines), none missed. Fixed: a lock so parallel hooks cannot lose the state |
 | 37 | `index.defs` | built 2026-11-24; the 20 defined names real transcripts searched for: graphify's start map 20 of 20 in 6,471 tokens, this map 20 of 20 in 2,375 (37%). Weak ranking on brain |
 | 76 | `packet.delta` | built 2026-11-24; the chain's answer equals git's for 187 of 187 files; a fresh haiku session from the start text only found the range 5 of 5 |
 | 77 | `packet.receipts` | built 2026-11-24; 0 true lines refused, 10 of 10 planted false lines refused. Fixed: the header line, line order and count are checked; checks transcript lines after a compaction |
@@ -444,7 +444,7 @@ is copied into this repo; a card names the file.
 - Long tasks for fable: many changes in one session, several compactions, a /clear and a resume, late questions
   about things read early; each with a hidden grade a reference solution passes and the committed repo fails.
 - Headroom tasks that bare fails some of the time (about three right in ten), or no lift piece can show.
-- Until both exist a built piece can pass its selftest, the gate and `ledger.armer`, and nothing more: it is
+- Until both exist a built piece can pass its selftest, the gate and ledger.armer, and nothing more: it is
   "built, not proven", and enters no preset.
 
 ### Built so far (2026-11-24, cloud; "built" is not "proven": no piece below has a bench row)
@@ -531,7 +531,7 @@ Wave 1 is built. Still owed on it:
   for a hook that a live session shows not firing". The layer contract is built, first layer only: `budget.meter`
   publishes `.claude/layers/price.json` (its state file stays), and `settings_merge.layer(repo, role)` is the shared
   reader, with a selftest. Not built: the proof, night and codebook layers.
-- 2026-11-28 (wave 3, ticket 24): card 24 cache.edit built (the piece folder cache.edit (removed 2026-11-30: master's `cache.startfile` does the same job)): OPEN, its trigger
+- 2026-11-28 (wave 3, ticket 24): card 24 cache.edit built (the piece folder cache.edit (removed 2026-11-30: master's cache.startfile does the same job)): OPEN, its trigger
   set is empty in both repos (0 of 15 real edits named). Cards 6 and 54 are SAVES-KNOWN (`memory.changelog`), card 75
   SAVES-KNOWN (`packet.handbrief`), card 23 COSTS (22-cards), card 87 UNMEASURABLE (its `cage.py` is not on this machine).
   Cards 7, 27 OPEN, not built. Cards 36, 37, 55, 71 built earlier, OPEN (no usage row). Card 62 SAVES-KNOWN. Tally in
@@ -580,7 +580,7 @@ Kept as corrections, not edited away, so the earlier wording can be seen to have
 | 012 | `kits/limit/tools/tools.connectors` | `deniedMcpServers` and `disableClaudeAiConnectors` written in the documented shape, merged, not doubled | that a start is smaller with it (a paid run) |
 | 011 | `benchGHM.py --startgate` (in the bench) | each preset's own start bytes against a budget its json may name. All 41 presets measured: 0 to 4,265 bytes (`deep-read` the most; `race-all` 4,251; `lean-long` 1,338). No preset has a budget yet: that number is Max's or a later round's | the largest part of a start, the tool definitions, which only a real start shows |
 
-Not built: 013 `cache.startfile`, 014 `cache.price`, 015 `cache.tail`, 016 `cache.headless`. What the docs lookup for
+Not built: 013 cache.startfile, 014 cache.price, 015 cache.tail, 016 cache.headless. What the docs lookup for
 them found (code.claude.com/docs, read 2026-11-24 by a helper; not tried in a session here):
 - Claude Code already hands a status line `prompt_cache.expires_at` and `recache_tokens_if_cold`, and hands
   SessionStart on a resume `prompt_cache_likely_expired` and `estimated_cache_write_usd`. So most of 014 and of 060

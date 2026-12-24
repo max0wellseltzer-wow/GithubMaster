@@ -14,7 +14,7 @@ The 2026-11-28 session used it on 7 GithubMaster favourites; that run is the exa
 | opposite | what does it refuse, hide or do before? build the one that allows, shows or does after | guards refuse before; `rescue.reflog` says the way back after |
 | adjacent | what does it hand off to, or take from? build the neighbour | `hookkit.run` now logs what it swallows; `watch.swallowed` reads that log |
 | perpendicular | same mechanism, aimed at a different subject | `watch.mood` reads the owner; `watch.selfmood` reads the session |
-| parallel | same subject, one size up or down | `guide.why` for a file; `guide.whyline` for lines; `claims.tests`, `claims.files` |
+| parallel | same subject, one size up or down | `git log --follow -p` for a file; `guide.whyline` for lines; `claims.tests`, `claims.files` |
 | triangulated | two existing things that, joined, make a third neither makes alone | evolveGHM's bet + any repo: `bet-first` skill |
 
 ## Steps

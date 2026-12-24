@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: a failing job never blocks the session's end.
 - dies if: the jobs do not finish inside the limit on a real repo.
 
-### 082 `sleep.index`
+### 082 sleep.index
 - asks: are the indexes fresh at the next start?
 - runs: a night job rebuilds the trigram index (021) and the definition map (022), only for what card 024 says changed.
 - costs: seconds at session end.
@@ -19,7 +19,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: the index after an incremental rebuild equals a full rebuild, byte for byte.
 - dies if: a full rebuild is already under two seconds.
 
-### 083 `sleep.fold`
+### 083 sleep.fold
 - asks: what did this session decide?
 - runs: a night job reads the transcript for lines marked as decisions and for Max's quoted words, and writes them to the ledger with their commit. No model.
 - costs: seconds.
@@ -27,7 +27,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: every line it writes exists word for word in the transcript.
 - dies if: it misses more than half the decisions a reader finds.
 
-### 084 `sleep.brief`
+### 084 sleep.brief
 - asks: is the handbrief ready before the next session asks?
 - runs: a night job rewrites the handbrief (card 051) from the ledger and the last commit.
 - costs: seconds.
@@ -51,7 +51,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: it proposes; it removes nothing.
 - dies if: every proposal is refused twice running.
 
-### 087 `sleep.preanswer`
+### 087 sleep.preanswer
 - asks: what does every session here ask first?
 - runs: a night job finds the commands most sessions run in their first three turns and puts their fresh output in the handbrief.
 - costs: counted inside the 600 tokens.
@@ -59,7 +59,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: an output older than the last commit is never shown.
 - dies if: the first-three-turn commands do not get fewer.
 
-### 088 `sleep.handoff`
+### 088 sleep.handoff
 - asks: can the handoff's own form be improved by selection?
 - runs: variants of the handoff's form; a cheap fresh reader answers held-out questions from each; the best score a token is kept. It spends model tokens, so it stays in the lab's rules until it has a receipt.
 - costs: the readers, printed.
@@ -67,7 +67,7 @@ Index and legend: `../19-the-hundred-cards.md`. In a cloud session the results a
 - floor: the questions are held out from the variant's writer.
 - dies if: the winner is no better than the starting form on a second, unseen set.
 
-### 089 `recall.walk`
+### 089 recall.walk
 - asks: can an answer two links away be found in one step?
 - runs: a walk over graphify's graph from the nodes a question names (Personalized PageRank, a few lines of code); the top nodes' chunks go to the packer.
 - costs: one process a question.

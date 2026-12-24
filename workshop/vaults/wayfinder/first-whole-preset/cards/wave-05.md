@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. Every piece that starts another session reports that session's
 cost itself (F5).
 
-### 041 `route.reader`
+### 041 route.reader
 - asks: should this reading be done by the lead at all?
 - runs: a hook counts the distinct files a task has read; past a set number it tells the lead to hand the rest to a haiku helper through `fractal_helper.py` and read one card back.
 - costs: one hook run a read or shell call.
@@ -27,7 +27,7 @@ cost itself (F5).
 - floor: a capped reply still holds the answer, 29 of 29.
 - dies if: caps cost right answers.
 
-### 044 `route.cardpatch`
+### 044 route.cardpatch
 - asks: can a helper's work outlive its session?
 - runs: the helper returns a patch to the card index, not prose; a script applies it after checking the paths it names exist.
 - costs: none at start.
@@ -51,15 +51,15 @@ cost itself (F5).
 - floor: the same answers as one helper.
 - dies if: it costs more than one helper for the same answers.
 
-### 047 `route.dispatch`
+### 047 route.dispatch
 - asks: which preset fits this task, before the first request?
-- runs: `dispatch.py "<task>"`: reads the task and the repo's size, and names one preset from a table of rules; it prints why. No model.
+- runs: dispatch.py "<task>": reads the task and the repo's size, and names one preset from a table of rules; it prints why. No model.
 - costs: one process before a session.
 - rests on: bred child, the preset dispatcher (a later tool change breaks the cache, S2).
 - floor: it names the preset with the lowest median on that sheet in the ledger, or says it has no row.
 - dies if: its picks cost more than always using `lean-long`.
 
-### 048 `route.ladder`
+### 048 route.ladder
 - asks: can a cheap model take a whole task and a dearer one only what failed?
 - runs: a task runs on haiku first; if its grade fails, a fresh session on the next model starts from the packet. Never a switch inside a session.
 - costs: both attempts, printed.
@@ -67,7 +67,7 @@ cost itself (F5).
 - floor: the final answer is right as often as the top model alone.
 - dies if: the summed cost over 10 tasks is over the top model's alone.
 
-### 049 `route.bargain`
+### 049 route.bargain
 - asks: is a lead on fable with haiku helpers cheaper than a lead on opus alone, with no significant drop in quality?
 - runs: two presets and one bench command; the answer is a ledger line.
 - costs: the runs (printed before it starts).
@@ -75,7 +75,7 @@ cost itself (F5).
 - floor: the grade no worse than opus alone: this term is fixed.
 - dies if: the fable lead costs more than half of opus alone, or the grade drops.
 
-### 050 `budget.thermostat`
+### 050 budget.thermostat
 - asks: what should happen as the next turn's price rises?
 - runs: reads `.claude/price.json`. Under the band: nothing. Inside it: turns on card 041. Above it: tells the session to seal a handbrief (card 051) and /clear.
 - costs: one file read a turn.
