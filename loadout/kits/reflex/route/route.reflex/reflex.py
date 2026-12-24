@@ -74,7 +74,7 @@ that names a script is the owner's trust in that script (the table is tracked an
 nothing in the checkout and reach no remote. The selftest pins this limit (a listed script that writes does run).
 
 Every fire appends one JSON line {at, reflex, bytes} to lace-ledger.jsonl in the git folder (never through a link
-left there: then the line is dropped). State is per worktree, never tracked. A hook error is swallowed by hookkit and the prompt goes to the model.
+left there: then the line is dropped); audiologistGHM counts them by phrase. State is per worktree, never tracked. A hook error is swallowed by hookkit and the prompt goes to the model.
 
 Why: a prompt that code can answer in full should not cost a model request (start context plus a turn). The idle toll
 is from the spec, which cites ticket 10 of first-whole-preset (294 idle returns = 10.4% of all cost on the owner's

@@ -1,6 +1,6 @@
-"""sleep.brief: a night job that rewrites the handbrief from the night ledger and the last commit, held to 600 tokens.
+"""sleep.brief: prints a handbrief made from the night ledger and the last commit, held to 600 tokens.
 
-    python -S -B .claude/hooks/sleep_brief.py      the job sleep.runner runs; writes <git folder>/ghm-night/handbrief.md
+    python -S -B .claude/hooks/sleep_brief.py      prints the brief; it saves nothing
     python sleep_brief.py --selftest
 
 Parts, in the order they are cut when the brief is over its allowance (1,470 bytes = 600 tokens at 2.45 bytes a token,
@@ -8,7 +8,9 @@ the allowance packet.handbrief uses): the check line and the head (kept always),
 subjects), "Decided" (the ledger's newest rows, oldest cut first), "Open" (files left uncommitted), and the pre-answered
 commands of sleep.preanswer when their commit is HEAD. The check line (`check: N decisions, numbers sum S`) is made by
 code from the lines shown, and `check(text)` recomputes it: a changed number or dropped decision no longer matches.
-Builds the core only: it writes its own file and does not overwrite packet.state's ghm-packet.md.
+Until 2026-12-23 it ran as a night job and saved ghm-night/handbrief.md, which no session and no code ever opened
+(metabolismGHM). packet.state with packet.handbrief gives a session its brief at a start; this is the one to ask for by
+hand, with the decisions sleep.fold kept and the output sleep.preanswer kept.
 """
 
 from __future__ import annotations
@@ -22,7 +24,6 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 CAP = 1470
-OUT = "ghm-night/handbrief.md"
 
 
 def tail(decided: list) -> str:
@@ -61,15 +62,8 @@ def check(text: str) -> bool:
     return text.splitlines()[-1] == tail([r[2:] for r in rows if r.startswith("- ")])
 
 
-def night(top: Path) -> str:
-    text = build(top)
-    path = kit.home(top) / OUT
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text + "\n", encoding="utf-8")
-    return f"{len(text.encode())} bytes"
-
-
 def selftest() -> int:
+    import subprocess
     top = kit.sandbox()
     bad = []
     plain = build(top)
@@ -83,12 +77,14 @@ def selftest() -> int:
     bad += ["check line fails"] * (not check(full))
     bad += ["tamper passes"] * check(full.replace("option 8", "option 9"))
     bad += ["no commit line"] * (not full.startswith("Last commit: "))
-    night(top)
-    bad += ["file not written"] * (not (kit.home(top) / OUT).is_file())
+    said = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve())], cwd=top, capture_output=True, text=True).stdout
+    bad += [f"run by hand it did not print the brief: {said[:80]!r}"] * (said.strip() != full.strip())
+    bad += ["it saved a file"] * ([p.name for p in ledger.parent.iterdir()] != ["ledger.txt"])
     return kit.report("sleep.brief", bad)
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    print("sleep.brief:", night(kit.root({"cwd": "."})))
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    print(build(kit.root({"cwd": "."})))

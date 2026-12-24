@@ -104,10 +104,18 @@ every piece's code and draws that network. A port is a file name; a block is a d
     python -B workshop/bench/blocksGHM.py wires PORT  who gives and who needs one port
     python -B workshop/bench/blocksGHM.py loose       ports needed that nothing gives; given that nothing reads
     python -B workshop/bench/blocksGHM.py discover    near-miss names (a likely cut wire) and the cross-block wires
+    python -B workshop/bench/blocksGHM.py stacks      a stack with a piece whose feeder it does not hold
 
-`verifyGHM` runs `check`: an installed hook that reads a name no piece writes, while a close name is written.
+`verifyGHM` runs `check`: an installed hook that reads a name no piece writes, while a close name is written;
+or a stack that holds a reader without its writer (2026-12-23: `reins` had `cache.price` without `budget.meter`).
 A name built at run time is invisible to it; state it in the piece: `PORTS = {"gives": [...], "needs": [...]}`.
 Why: on 2026-12-18 the doctor did not read `.claude/switchboard.json` and called eleven running hooks dead.
+
+`workshop/bench/metabolismGHM.py` asks the other half: of every file a piece saves, who reads it back? It follows
+names built while a program runs, and keeps the answer for each file no code reads in `workshop/bench/metabolism.txt`.
+
+    python -B workshop/bench/metabolismGHM.py               the files nothing reads, and what to do with each
+    python -B workshop/bench/metabolismGHM.py piece NAME    what one piece saves and who reads it
 
 ## The clinic
 

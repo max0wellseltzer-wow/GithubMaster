@@ -51,7 +51,8 @@ def last_spoken(path: Path) -> float:
         spoke = (msg.get("role") == "assistant" and isinstance(content, list)
                  and any(isinstance(p, dict) and p.get("type") == "text" and str(p.get("text") or "").strip()
                          for p in content))
-        spoke = spoke or (msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta"))
+        spoke = spoke or (msg.get("role") == "user" and isinstance(content, str) and not entry.get("isMeta")
+                          and not entry.get("isCompactSummary"))
         spoke = spoke or (entry.get("attachment") or {}).get("type") == "queued_command"
         if spoke and stamp(str(entry.get("timestamp"))):
             return stamp(str(entry["timestamp"]))
@@ -96,6 +97,9 @@ def selftest() -> int:
     bad += ["no second nudge after 5 more minutes"] * (reply(ev, t0 + 720) is None)
     path.write_text("\n".join([says(t0), tool(t0 + 100), says(t0 + 700)]), encoding="utf-8")
     bad += ["nudged right after the session spoke"] * (reply({**ev, "session_id": "t"}, t0 + 760) is not None)
+    summed = json.dumps({"timestamp": iso(t0 + 390), "isCompactSummary": True, "message": {"role": "user", "content": "Summary"}})
+    path.write_text("\n".join([says(t0), tool(t0 + 100), summed]), encoding="utf-8")
+    bad += ["a compaction summary counted as the owner writing"] * (reply({**ev, "session_id": "u"}, t0 + 400) is None)
     bad += ["no transcript spoke"] * (reply({"cwd": str(top)}) is not None)
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():

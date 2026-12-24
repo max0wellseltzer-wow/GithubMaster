@@ -75,3 +75,4 @@
 55-upstream-bare | upstream
 56-gauntlet-bare | gauntlet
 48-nightshift   | nightshift
+57-doctor-json   | doctor {ws} --json

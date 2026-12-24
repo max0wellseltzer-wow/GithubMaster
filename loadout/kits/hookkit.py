@@ -803,6 +803,17 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
         return [[OPAQUE]]
 
 
+def disguised(command: str) -> list:
+    """The command as a shell may also be given it, each still running it: for a guard's selftest. One list, so a shape
+    one guard learnt to read is asked of every other (2026-12-24: three guards still split the line by hand)."""
+    prog, _, rest = command.partition(" ")
+    quoted = command.replace("'", "'\\''")
+    return [f"sleep 1 & {command}", f"A=1 {command}", f"sudo {command}", f"env {command}", f"command {command}", f"timeout 9 {command}",
+            f"nice -n 5 {command}", f"eval {command}", f"bash -c '{quoted}'", f"sh -c '{quoted}'", f"({command})", f"{{ {command}; }}",
+            f"if true; then {command}; fi", f"for i in 1; do {command}; done", f"echo $({command})", f"{prog}  {rest}", f"{prog} \\\n{rest}",
+            f"/usr/bin/{prog} {rest}", f"{prog[0]}'{prog[1:]}' {rest}", f"rtk {command}", f"echo ok\n{command}", f"true && {command} || true"]
+
+
 _FEEDS: list | None = None                               # set only while fed() reads a line
 
 

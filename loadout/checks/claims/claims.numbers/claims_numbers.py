@@ -8,13 +8,14 @@ claims.tests' and claims.files' sibling: those check "tests pass" and "I created
 Why: one session recomputed another's numbers and refuted 41 of 186 claims (session card 2026-12-04_DxZa9Wnu);
 a stop hook caught "checks pass" said without a run (2026-12-05_TfzWn69i). A figure that was never in any output
 was made up, misread or carried from memory.
-A number is judged when it looks measured: two or more digits, a decimal, a %, a $ or thousands commas
-("86 commits", "1.5 min", "41%", "$0.50", "2,000"). Left alone: text in backticks or code blocks (paths, SHAs,
-commands), dates and times, #123 and owner/repo#123, versions (v2, 3.12.1), words with digits (x22, Q1), years,
-and a number hedged just before it (about, ~, roughly, around, nearly, estimated, maybe, guess).
-Backed: the same number (commas, $ and % aside) appears in any user-side row of the session: a tool result, what the
-person typed, a helper's hand-back, a hook's or the system's notice. The session's own words never back it, and
-neither does a compaction summary (it holds them). Ranges (145-192, 97–144) are references, not measurements.
+A number is judged when it looks measured: two or more digits, a decimal, a %, a $, thousands commas or a unit glued
+on ("86 commits", "1.5 min", "41%", "$0.50", "2,000", "4213ms", "42MB", "60k"). Left alone: text in backticks or code
+blocks (paths, SHAs, commands), dates and times, #123 and owner/repo#123, versions (v2, 3.12.1), words with digits
+(x22, Q1), years, and a number hedged just before it (about, ~, roughly, around, nearly, estimated, maybe, guess).
+Backed: the same number (commas, $, % and the unit aside), or one that a shortened number rounds to (60k, 1.2s),
+appears in any user-side row of the session: a tool result, what the person typed, a helper's hand-back, a hook's or
+the system's notice. The session's own words never back it, and neither does a compaction summary (it holds them).
+Ranges (145-192, 97–144) are references, not measurements.
 Silent when the event says stop_hook_active (never twice in a row) or the transcript cannot be read. No model.
 """
 
@@ -29,7 +30,11 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-NUMBER = re.compile(r"(?<![\w.#/:–—-])(\$?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(%?)(?![\w/]|\.\d|:\d|[-–—]\d)")
+UNIT = (r"(?i:x|[numµ]?s|secs?|mins?|hrs?|h|d|[kmgt]i?b|[kmb]n?|bps|bp|pp|px|pt|[kmg]?hz|fps|rps|qps|[km]?w|kwh"
+        r"|[kcm]?m|[km]?g)")
+NUMBER = re.compile(r"(?<![\w.#/:–—-])(\$?)(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(%?)(" + UNIT + r"?)(?![\w/]|\.\d|:\d|[-–—]\d)")
+SCALE = {"k": (1e3,), "m": (1e6,), "mn": (1e6,), "b": (1e9,), "bn": (1e9,), "s": (1e3,), "kb": (1e3, 2**10),
+         "mb": (1e6, 2**20), "gb": (1e9, 2**30), "tb": (1e12, 2**40), "kib": (2**10,), "mib": (2**20,), "gib": (2**30,)}
 HEDGE = re.compile(r"(?:\babout|~|\broughly|\baround|\bnearly|\bestimated?|\bmaybe|\bguess|\bapprox\w*|\bup to)\s*\$?$", re.I)
 CODE = re.compile(r"```.*?```|`[^`\n]*`", re.S)
 DATES = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?\S*)?|\b\d{1,2}:\d{2}(?::\d{2})?\b|\b\w+/\w+#\d+")
@@ -38,14 +43,24 @@ KEEP = 8                                    # at most this many named in a send-
 
 def key(raw: str) -> str:
     """A number as compared: commas, $ and % gone; 1.50 and 1.5 the same."""
-    text = raw.replace(",", "").strip("$%")
+    text = re.sub(r"[A-Za-zµ]+$", "", raw.replace(",", "")).strip("$%")
     return text.rstrip("0").rstrip(".") if "." in text else text.lstrip("0") or "0"
 
 
-def looks_measured(dollar: str, digits: str, percent: str) -> bool:
+def backed(raw: str, seen: set) -> bool:
+    """Shown as it stands, or a shortened number (60k, 1.5GB, 1.2s) that a shown one rounds to."""
+    short, unit = key(raw), re.search(r"[A-Za-z]+$", raw)
+    if short in seen:
+        return True
+    places = len(short.partition(".")[2])
+    by = SCALE.get(unit.group().lower(), ()) if unit else ()
+    return any(abs(round(float(s) / b, places) - float(short)) < 1e-9 for s in seen for b in by)
+
+
+def looks_measured(dollar: str, digits: str, percent: str, unit: str = "") -> bool:
     if dollar or percent or "," in digits or "." in digits:
         return True
-    return len(digits) >= 2 and not (len(digits) == 4 and digits.startswith(("19", "20")))   # a year is a date
+    return len(digits) >= 2 and not (not unit and len(digits) == 4 and digits.startswith(("19", "20")))   # a year is a date
 
 
 def claims(text: str) -> list[str]:
@@ -100,7 +115,7 @@ def read(lines: list) -> tuple[str, set]:
 
 def unbacked(lines: list) -> list[str]:
     last, seen = read(lines)
-    return [c for c in claims(last) if key(c) not in seen]
+    return [c for c in claims(last) if not backed(c, seen)]
 
 
 def reply(ev: dict) -> dict | None:
@@ -127,6 +142,10 @@ def selftest() -> int:
     cases = {
         "backed by a tool": ([tool("36 checks, 0 faults"), say("Checkup: 36 checks, 0 faults.")], []),
         "made up": ([tool("36 checks, 0 faults"), say("It saved 41% and 2,113 lines.")], ["41%", "2,113"]),
+        "a unit glued on hides nothing": ([tool("36 checks"), say("It took 4213ms, 42MB, $1.5B and 60k tokens.")],
+                                          ["4213ms", "42MB", "$1.5B", "60k"]),
+        "units, shown or rounded": ([tool("1213 ms, 45088768 bytes, 59870 tokens, 87"),
+                                     say("It took 1.2s, 43MB and 60k tokens, 87s a run; test26a and 26abc stay names.")], []),
         "commas and $": ([tool("cost 2000 tokens, $0.5"), say("About it: 2,000 tokens at $0.50.")], []),
         "hedged": ([say("It takes about 90 s and ~1.5 min, roughly 300 tokens.")], []),
         "code and paths": ([say("See `ship.py:120`, sha `4cdf0eda`, ```x = 99```.")], []),
@@ -165,7 +184,7 @@ def main() -> int:
         lines = Path(args[0]).read_text(encoding="utf-8", errors="replace").splitlines()
         last, seen = read(lines)
         for number in claims(last):
-            print(f"{'BACKED  ' if key(number) in seen else 'UNBACKED'} {number}")
+            print(f"{'BACKED  ' if backed(number, seen) else 'UNBACKED'} {number}")
         return 0
     kit.run(reply)
     return 0

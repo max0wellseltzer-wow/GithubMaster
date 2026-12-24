@@ -184,6 +184,7 @@ def repo_folder(repo: Path) -> Path:
         ran = sys.modules.get("__main__")
         by_hand = Path(getattr(ran, "__file__", None) or "").name == "install.py"
         raise SystemExit(f"REFUSED: {repo} is not a folder. Nothing was written." + (usage_lines(ran.__doc__) if by_hand else ""))
+    sound(Path(repo))                   # and when its settings are damaged, before the piece writes its first file
     return Path(repo)
 
 
@@ -787,6 +788,8 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
             os.chmod(hooks / name, 0o755)
     (folder / "gitconfig").write_text(HOSTILE.format(here=folder.as_posix().replace("\\", "\\\\").replace('"', '\\"')), encoding="utf-8")   # quoted there: a#b, a;b
     env = {key: value for key, value in (os.environ if env is None else env).items() if key not in LENT}   # as unsigned()
+    # A cloud session's own variables can hold an em dash; an ASCII Python raises before it starts any child with one.
+    env = {key: value for key, value in env.items() if value.isascii()}
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
             "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
         del env[key]
@@ -798,10 +801,12 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
 def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
     """The repo an install.py was given: its first argument. Refused before anything is written: no argument, a
     flag (`--help` is not a folder to make) or a path that is no folder; with `flags` (the options the piece has),
-    a later argument that starts with `-` and is none of them too. The piece's own usage lines (the indented
+    a later argument that starts with `-` and is none of them too, and a repo whose settings are damaged (sound: half
+    of the installers copied their files in first and only then met them, 2026-12-24). The piece's own usage lines (the indented
     `python ...` lines of its docstring) are printed instead."""
     odd = [arg for arg in args[1:] if arg.startswith("-") and arg not in flags] if flags is not None else []
     if args and not args[0].startswith("-") and Path(args[0]).is_dir() and not odd:
+        sound(Path(args[0]))            # damaged settings are refused here, before the piece copies its first file
         return Path(args[0])
     why = f"{odd[0]} is not an option of this piece" if odd else f"{args[0]} is not a folder" if args else "no repo was given"
     raise SystemExit(f"REFUSED: {why}. Nothing was written." + usage_lines(doc))
@@ -809,7 +814,8 @@ def repo_arg(args: list, doc: str | None, flags: tuple | None = None) -> Path:
 
 def unmade_repo(script: Path, usage: bool = True) -> list:
     """For an install.py's selftest: what went wrong when it was run with no repo, with a flag and with a path that
-    is no folder, each from an empty folder. A refused run exits 1, prints its usage and leaves no folder behind.
+    is no folder, each from an empty folder, and with a repo whose settings do not parse. A refused run exits 1, prints
+    its usage (or what is damaged) and leaves nothing behind.
     usage=False (the bench, over every piece) asks only that the flag and the path leave nothing behind."""
     import tempfile
     if str(LOADOUT) not in sys.path:
@@ -825,6 +831,13 @@ def unmade_repo(script: Path, usage: bool = True) -> list:
             bad += [f"{run} was not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "REFUSED" not in done.stderr))
             bad += [f"{run} printed no usage line"] * (usage and "usage: python " not in done.stderr)
             bad += [f"{run} left {', '.join(left)} behind"] * bool(left)
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as hurt:       # a repo whose settings do not parse
+        (Path(hurt) / ".claude").mkdir()
+        (Path(hurt) / ".claude" / "settings.json").write_text('{"hooks": {', encoding="utf-8")
+        done = warmrun.shared().run([sys.executable, "-B", str(script), hurt], cwd=hurt, capture=True)
+        left = sorted(path.relative_to(hurt).as_posix() for path in Path(hurt).rglob("*") if path.is_file())
+        bad += [f"damaged settings were not refused (exit {done.returncode})"] * (usage and (done.returncode != 1 or "does not parse" not in done.stderr))
+        bad += [f"a repo with damaged settings was half installed: {', '.join(left)}"] * (done.returncode != 0 and left != [".claude/settings.json"])     # one that needs no settings may finish
     return bad
 
 
@@ -1675,6 +1688,8 @@ def selftest() -> int:
             print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
         if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
             problems.append("hostile() kept a git key the caller's environment passed")
+        if "NOTE" in hostile(Path(tmp) / "machine", {"NOTE": "a \u2014 b"}):
+            problems.append("hostile() kept a variable its ASCII locale cannot hand to a child process")
         if unsigned({"GIT_CONFIG_COUNT": "junk"}).get("GIT_CONFIG_COUNT") != "2":
             problems.append("unsigned() did not survive a GIT_CONFIG_COUNT that is no number")
         lent = unsigned({"GIT_DIR": "x/.git", "GIT_WORK_TREE": "x", "GIT_INDEX_FILE": "x/.git/index", "GIT_PREFIX": "a/", "PATH": "p"})

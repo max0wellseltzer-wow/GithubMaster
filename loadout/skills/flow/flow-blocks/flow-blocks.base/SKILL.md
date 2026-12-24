@@ -136,6 +136,8 @@ pass; shell commands follow the repo's settings, so approve them first with `ask
 | `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
 | `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
 | `start-price` | check | each arm's start context: first-request tokens, tool and skill counts |
+| `breed` | do | the next contender from measured parts: the soup's champion, a cross of the two best, or the last winner with its losing gene fixed |
+| `crown-verdict` | decide | a contender on every panel at once, by crownGHM's bar set beforehand; exits crowned, missing, not |
 | `arm-tournament` | check | every arm on the held-out exam for N shuffled rounds, one row per run |
 | `ceiling-check` | decide | every arm passes every check? the exam cannot rank: harden it (fail) or go on (pass) |
 | `industry-bench` | check | arms on a seeded SWE-bench Verified subset, graded by the official harness |

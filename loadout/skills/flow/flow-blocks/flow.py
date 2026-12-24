@@ -81,6 +81,14 @@ def block_faults(b: dict) -> list[str]:
     return bad
 
 
+def split(text: str, windows: bool | None = None) -> list:
+    """A step's line as words. On Windows a backslash is part of a path, not an escape: C:\\repos\\app stays whole."""
+    windows = sys.platform == "win32" if windows is None else windows
+    words = shlex.shlex(text, posix=True, punctuation_chars=False)
+    words.whitespace_split, words.commenters, words.escape = True, "", "" if windows else "\\"
+    return list(words)
+
+
 def parse(repo: Path, name: str, seen: tuple = ()) -> tuple[dict, list, list]:
     """(header, steps, faults). A step is ("block", name, args, where) or ("loop", {max, until, body, where})."""
     path = found(repo, "flows").get(name)
@@ -103,7 +111,7 @@ def parse(repo: Path, name: str, seen: tuple = ()) -> tuple[dict, list, list]:
             stack.pop()
         steps = stack[-1][1]
         try:
-            words = shlex.split(text)
+            words = split(text)
         except ValueError as why:
             bad.append(f"{where}: {why}")
             continue
@@ -225,7 +233,7 @@ def log_add(repo: Path, state: dict, line: dict) -> None:
 
 def history(repo: Path, state: dict) -> list[dict]:
     path = Path(repo) / ".flow" / state["id"] / "log.jsonl"
-    return [json.loads(x) for x in read(path).splitlines() if x.strip()] if path.is_file() else []
+    return [json.loads(x) for x in read(path).split("\n") if x.strip()] if path.is_file() else []
 
 
 def round_of(state: dict) -> tuple[int, int]:
@@ -568,6 +576,10 @@ def selftest() -> int:
     state = load(repo)
     bad += [f"early pass: status {state['status']}, {len(history(repo, state))} lines (want done, 3)"] * (
         state["status"] != "done" or len(history(repo, state)) != 3)
+    log_add(repo, state, {"block": "work", "note": "one\u2028two"})
+    bad += ["a line break inside a note broke the run's history"] * (history(repo, state)[-1]["note"] != "one\u2028two")
+    bad += ["a Windows path lost its backslashes"] * (split(r"ghm check C:\repos\app 'a b'", True) != ["ghm", "check", r"C:\repos\app", "a b"])
+    bad += ["a line is read otherwise than the shell reads it"] * (split("a\\ b 'c d' e=\"f g\"", False) != ["a b", "c d", "e=f g"])
     (own / "flows" / "st.flow").write_text("save-gate stop=drop|fail\nwork\n", encoding="utf-8")
     bad += ["check of a good stop= flow failed"] * (call("check", "st")[0] != 0)
     call("run", "st", "--goal", "x")

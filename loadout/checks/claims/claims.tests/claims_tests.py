@@ -8,7 +8,9 @@ that says a test, suite, spec, check, ci or build passes / is green / is ok / su
 passing now", "all green", "verified") is a claim, unless it is negated nearby ("I did not run the tests"). A Bash
 command that runs tests backs the claim: pytest, unittest, tox, npm/yarn/pnpm test, jest, go/cargo/mvn test, make
 test or check, a script like run_tests.sh, --selftest, or the word check. A folder named tests (`ls tests/`) is
-not a run. A claim with no run since the person spoke is unbacked, edit or not; an edit (or a shell write) after a run makes that run stale. The transcript record's
+not a run. What the run printed counts too (ideas 49 nullgreen and 50's red half, 2026-12-05_lexicon-ideas): a run that
+found no tests ("collected 0 items", "Ran 0 tests") backs nothing, and a run that failed backs nothing unless the same
+reply says so (fail, red, broke, except). A result it cannot read, a background run's too, still backs the claim. A claim with no run since the person spoke is unbacked, edit or not; an edit (or a shell write) after a run makes that run stale. The transcript record's
 type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a
 row) or the transcript cannot be read. Not caught: the same send-back is not remembered across stops (only
 stop_hook_active stops the loop).
@@ -39,15 +41,29 @@ RAN = re.compile(r"\b(?:pytest|unittest|tox|nox|jest|vitest|ctest|rspec|phpunit)
                  r"|\b(?:npm\s+(?:run\s+)?|yarn\s+|pnpm\s+)test\b|\b(?:go|cargo|mvn|dotnet)\s+test\b|\bmake\s+(?:test|check)\b"
                  r"|\w*(?:tests?|check)\w*\.(?:sh|py|ps1|bat)\b|\bcheck\b", re.I)
 
+SOME = re.compile(r"\b[1-9]\d* (?:passed|passing|tests? (?:ok|pass))|\bRan [1-9]\d* tests?\b|^ok\s+\S+\s+[\d.(]|^test result: ok\. [1-9]", re.M | re.I)
+NONE = re.compile(r"\bcollected 0 items\b|\bno tests ran\b|\bRan 0 tests\b|\bNo tests? (?:files? )?found\b|\[no test files\]|\bno tests to run\b"
+                  r"|\brunning 0 tests\b", re.I)
+RED = re.compile(r"\b[1-9]\d* (?:failed|failing|failures?|errors?)\b|^FAILED\b|^FAIL\b|\b(?:failures|errors)=[1-9]", re.M)
+OWNED = re.compile(r"\b(?:fail\w*|red|brok\w*|except|errors?)\b", re.I)
+WHY = {False: "none ran since the person last spoke", "none": "the last run found no tests to run", "red": "the last run failed"}
 
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
 
-def scan(lines: list) -> tuple:
+def outcome(block: dict):
+    """What a test run's result makes of a claim: "none" (it found no tests), "red" (it failed), else True."""
+    text = kit.result_text(block) or ""
+    if RED.search(text) or block.get("is_error") and not SOME.search(text) and not NONE.search(text):
+        return "red"
+    return "none" if NONE.search(text) and not SOME.search(text) else True
+
+
+def scan(lines: list) -> list:
     """[(text, backed)] for each assistant text since the person last spoke: backed when a test ran after the person
-    spoke and after the last edit before that text. A claim is judged when it is made, so a true "tests pass"
+    spoke and after the last edit before that text; "none" or "red" when that run found no tests or failed. A claim is judged when it is made, so a true "tests pass"
     followed by a later edit is not sent back for the edit (that edit's own claim, if any, is judged on its own)."""
-    texts, ran = [], False
+    texts, ran, run = [], False, None
     for line in lines:
         try:
             rec = json.loads(line)
@@ -57,18 +73,21 @@ def scan(lines: list) -> tuple:
         role = msg.get("role") or rec.get("type")
         parts = msg.get("content")
         if kit.person_row(rec):
-            texts, ran = [], False
+            texts, ran, run = [], False, None
+        for part in parts if role == "user" and isinstance(parts, list) else []:
+            if isinstance(part, dict) and part.get("type") == "tool_result" and run and part.get("tool_use_id") == run:
+                ran, run = outcome(part), None
         for part in parts if role == "assistant" and isinstance(parts, list) else []:
             if part.get("type") == "text":
                 texts.append((str(part.get("text") or ""), ran))
             elif part.get("name") in EDITS:
-                ran = False     # an edit after a run makes the run stale
+                ran, run = False, None     # an edit after a run makes the run stale
             elif part.get("name") == "Bash":
                 command = str((part.get("input") or {}).get("command") or "")
                 if kit.writes("Bash", {"command": command}):
-                    ran = False
+                    ran, run = False, None
                 if RAN.search(command):
-                    ran = True  # a command that writes and then tests ("cat > a.py ... && pytest") backs the claim
+                    ran, run = True, part.get("id")  # a command that writes and then tests ("cat > a.py ... && pytest") backs the claim
     return texts
 
 
@@ -79,9 +98,12 @@ def reply(ev: dict) -> dict | None:
         lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
     except OSError:
         return None
-    if any(not backed and any(CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", t)) for t, backed in scan(lines)):
-        return kit.block("[claims.tests] You said tests or checks pass, but none ran since the person last spoke. "
-                         "Run the tests before saying they pass.")
+    for text, backed in scan(lines):
+        if backed is True or backed == "red" and OWNED.search(text):
+            continue
+        if any(CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", text)):
+            return kit.block(f"[claims.tests] You said tests or checks pass, but {WHY[backed]}. "
+                             + ("Say what failed, or fix it and run them again." if backed == "red" else "Run the tests before saying they pass."))
     return None
 
 
@@ -120,6 +142,20 @@ def selftest() -> int:
              "a task notice is not the person": ([tool("Bash", command="pytest"), json.dumps({"type": "user", "isMeta": True,
                  "origin": {"kind": "task-notification"}, "message": {"role": "user", "content": "job done"}}),
                  say("All tests pass.")], False)}
+    ran = lambda text, cmd="pytest -q", **more: [row("assistant", {"type": "tool_use", "name": "Bash", "id": "t1", "input": {"command": cmd}}),  # noqa: E731
+                                                 row("user", {"type": "tool_result", "tool_use_id": "t1", "content": text, **more})]
+    for said, wanted in {"collected 0 items\n\nno tests ran in 0.01s": True, "Ran 0 tests in 0.000s\n\nOK": True,
+                         "collected 3 items\n3 passed in 0.1s": False, "Ran 12 tests in 0.1s\n\nOK": False, "": False,
+                         "?   	x/a	[no test files]\nok  	x/b	0.01s": False, "?   	x/a	[no test files]": True,
+                         "Command running in background with ID: b1": False, "FAILED (failures=2)": True, "2 failed, 3 passed": True,
+                         "3 passed, 0 failed": False, "Tests: 0 failures, 0 errors": False, "running 0 tests\ntest result: ok. 0 passed": True}.items():
+        cases[f"run said {said!r}"] = (ran(said) + [say("All tests pass.")], wanted)
+    cases |= {"red, and said so": (ran("1 failed, 9 passed") + [say("The checks pass except one that failed before too.")], False),
+              "exit 1, nothing readable": (ran("Exit code 1", is_error=True) + [say("Tests pass.")], True),
+              "exit 1 of a later grep": (ran("Exit code 1\n9 passed in 1s", "pytest; grep x y", is_error=True) + [say("Tests pass.")], False),
+              "red, then green": (ran("1 failed") + ran("10 passed") + [say("All tests pass.")], False),
+              "red, no claim": (ran("1 failed") + [say("Still looking.")], False),
+              "zero tests, edit, no run": (ran("collected 0 items") + [tool("Edit"), say("All tests pass.")], True)}
     for name, (lines, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")

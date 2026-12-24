@@ -494,7 +494,7 @@ inline std::string git(const fs::path& top, const std::string& args) {
         for (auto& name : drop) unsetenv(name.c_str());
 #endif
     }
-    return run("git -C " + arg(top.string()) + " " + args + QUIET);
+    return run("git -c core.quotepath=false -C " + arg(top.string()) + " " + args + QUIET);
 }
 
 inline std::string pathlib(const std::string& s) {         // str(Path(s)) on POSIX: no empty or "." parts, no "/" at

@@ -1,4 +1,4 @@
-"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh(), untwin()).
+"""doctorGHM, GithubMaster's doctor (GHM marks a tool that lives in GithubMaster). Says whether a workspace's pieces are present, current and running. It changes nothing, except at a session start (refresh(), untwin(), start_fix()).
 
     python <GithubMaster>/loadout/doctorGHM.py <repo> [<repo> ...]   one line per fault, exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --start <repo>        the same for a SessionStart hook: silent when
@@ -8,7 +8,8 @@
                                                                  puts back each hook copy git does not track that
                                                                  differs from GithubMaster's (refresh()), and takes
                                                                  out of settings.local.json each hook settings.json
-                                                                 already runs (untwin())
+                                                                 already runs (untwin()). A fault `ghm fix` mends
+                                                                 (MEND) it has ghm fix repair, in one line (start_fix())
     python <GithubMaster>/loadout/doctorGHM.py --settings <repo>     only the settings fault below (a key named twice, a
                                                                  core tool denied): fast, for a commit gate; exit 1 if any
     python <GithubMaster>/loadout/doctorGHM.py --ties                what GithubMaster itself needs outside
@@ -36,6 +37,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   A session start takes a settings.local.json twin out itself (untwin()), so this is told
                   only of ~/.claude/settings.json, which is never edited, or of a tracked settings.local.json
     preset        .claude/preset.txt names a preset no file under loadout/presets/ is called
+    night         a job of config/night.txt failed, ran out of time or could not start the last time sleep.runner ran
+                  it (its log, ghm-night/log.txt in the git folder, is read here and nowhere else)
     cloud         GithubMaster in a cloud session: the setup's receipt (cloudGHM.py) is missing, names a cut step, names another
                   preset than preset.txt, or lists a failed step
     tool          rtk or graphify is not installed; a commit newer than the graph changed code; git no
@@ -81,6 +84,8 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            # commands, by no hook: each installer's docstring names the command (stacks meters, memory-lab, toolbox)
            "budget_count.py", "cache_lint.py", "changelog.py", "check_line.py", "chunk_store.py", "defs_map.py",
            "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py",
+           "sleep_brief.py", "sleep_cards.py",     # sleep.brief, sleep.cards: print when asked, no night job since 2026-12-23
+           "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
            "guide_why.py", "guide_whyline.py",     # guide.why, guide.whyline: tools run on demand
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
 ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
@@ -106,6 +111,32 @@ MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"),
         "tool": (False, "ghm ready {ws} --install-tools"),
         "nothing": (False, "ghm go {ws}"),
         "doctor": (False, "ghm doctor {ws}")}
+
+
+START_FIX = 30                # seconds `ghm fix` may take at a session start before the doctor reports instead
+
+
+def start_fix(repo: Path, found: list[str]) -> str:
+    """`ghm fix` at a session start (Max, 2026-12-18): when a fault is one it mends (MEND) and the workspace records a
+    stack or a preset to apply again, run it, and say so in one line. "" when there is nothing to repair, so a
+    healthy start costs nothing more: the check reads the faults already found. The faults it leaves are reported
+    as before; one it could not mend in START_FIX seconds is left to the report, with its command."""
+    repo = Path(repo)
+    ghm = Path(__file__).resolve().parent / "ghmGHM.py"
+    if not any(remedy(line)[0] for line in found) or not ghm.is_file() or not (
+            (repo / "config" / "stack.txt").is_file() or (repo / ".claude" / "preset.txt").is_file()):
+        return ""
+    try:
+        done = subprocess.run([sys.executable, "-B", str(ghm), "fix", str(repo)], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=START_FIX)
+    except (OSError, subprocess.TimeoutExpired):
+        return f"doctorGHM: ghm fix did not finish in {START_FIX} s at this start; run it: ghm fix"
+    lines = done.stdout.splitlines()
+    counts = re.search(r"(\d+) faults?, (\d+) fixed", lines[0] if lines else "")
+    if not counts or counts.group(2) == "0":
+        return ""
+    did = next((" ".join(line.split()) for line in lines[1:] if line.startswith("    ") and not line.startswith("     ")), "")
+    return f"doctorGHM: ghm fix repaired {counts.group(2)} of {counts.group(1)} faults at this start" + (f" ({did})" if did else "")
 
 
 def remedy(fault: str) -> tuple[bool, str]:
@@ -236,10 +267,12 @@ def runners(repo: Path, servers: bool = True) -> str:
     start hooks briefs.base holds, a graph server ~/.claude.json starts. settings.local.json too: a --local apply
     wires its hooks there only (compact_indra.py was called unrun, 2026-11-28). servers=False leaves out that last
     one: such a server runs `python -m graphify.serve`, graph_serve.py's job, never the file itself."""
-    settings = repo / ".claude" / "settings.json"
-    return "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
+    settings, jobs = repo / ".claude" / "settings.json", repo / "config" / "night.txt"
+    text = "".join(place.read_text(encoding="utf-8-sig", errors="replace") for place in (
         settings, repo / "config" / "checks.txt", repo / ".mcp.json", repo / ".claude" / "settings.local.json",
         repo / ".claude" / "briefs.json") if place.is_file()) + (user_servers(repo) if servers else "") + switchboard_commands(repo) + startpack_commands(repo)
+    # a night job is run by sleep.runner; where that hook is not wired nothing runs the list, and its jobs stay `not run`
+    return text + (jobs.read_text(encoding="utf-8", errors="replace") if "sleep_runner.py" in text and jobs.is_file() else "")
 
 
 def startpack_commands(repo: Path) -> str:
@@ -360,6 +393,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
             for event, matcher, name, where in twice(repo, with_start_list(repo, parsed))]
     out += preset_fault(repo)
+    out += night_faults(repo)
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
     if "rtk_guard.py" in wired and not (shutil.which("rtk") and "rtk hook claude" in wired):
         out.append("tool        RTK is off: rtk is not installed, or `rtk hook claude` is not among the hooks")
@@ -627,6 +661,26 @@ def ties() -> list[tuple]:
                    True, set().union(*inside.values()) if inside else set())]
 
 
+def night_faults(repo: Path) -> list[str]:
+    """One line for each job still in config/night.txt whose newest line in sleep.runner's log is not ok. No time in
+    it: a job that fails the same way every night is one fault, told once a day (report), not a new one each night."""
+    jobs = repo / "config" / "night.txt"
+    if not jobs.is_file():
+        return []
+    listed = [line.split("|")[0].strip() for line in jobs.read_text(encoding="utf-8", errors="replace").splitlines()
+              if line.count("|") >= 2 and not line.lstrip().startswith("#")]
+    where = git(repo, ("rev-parse", "--absolute-git-dir"))[0].strip()
+    log = (Path(where) if where else repo / ".claude") / "ghm-night" / "log.txt"
+    last = {}
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []:
+        parts = line.split(" ", 1)[-1].rsplit(" ", 2)          # <time> <name, which may hold spaces> <state> <seconds>
+        if len(parts) == 3:
+            last[parts[0]] = parts[1]
+    why = {"timeout": "ran out of time", "error": "could not start"}
+    return [f"night       the night job `{name}` {why.get(last[name], 'failed (exit ' + last[name].split(':')[-1] + ')')} at its last run: "
+            f"run its line of config/night.txt by hand to see why" for name in dict.fromkeys(listed) if last.get(name, "ok") != "ok"]
+
+
 def fingerprint(source: Path) -> str:
     """The first 12 hex digits of the sha256 of a GithubMaster file, line ends made LF: what KEPT records."""
     import hashlib
@@ -819,6 +873,23 @@ def selftest() -> int:
                   ("a fault still there a day later is told again", alarm in told(repo, [a], "five", "startup", 1000 + REMIND + 1)),
                   ("a folder that is not a git repository is told every time", alarm in told(plain, [a], "six", "startup", 1000)
                    and alarm in told(plain, [a], "seven", "startup", 1060))]
+        (repo / "config").mkdir()
+        (repo / "config" / "night.txt").write_text("# jobs\nrent | 30 | python x.py\nslow job | 1 | python y.py\ngone | 5 | nothere\n"
+                                                   "mended | 5 | python z.py\n", encoding="utf-8")
+        cases += [("night jobs that never ran are no fault", night_faults(repo) == [])]
+        (repo / ".git" / "ghm-night").mkdir()
+        (repo / ".git" / "ghm-night" / "log.txt").write_text("".join(f"2026-12-0{day} {row}\n" for day, row in (
+            (1, "rent ok 0.1"), (1, "mended fail:2 0.1"), (2, "rent fail:3 0.1"), (2, "slow job timeout 1.0"), (2, "gone error 0.0"),
+            (2, "mended ok 0.1"), (2, "taken-out fail:1 0.1"))), encoding="utf-8")
+        nights = night_faults(repo)
+        cases += [("each night job whose last run went wrong is told, and why", [line.split("`")[1] for line in nights] == ["rent", "slow job", "gone"]
+                   and "exit 3" in nights[0] and "out of time" in nights[1] and "could not start" in nights[2])]
+        (repo / ".claude").mkdir()
+        (repo / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
+        cases += [("a night job counts as run only where sleep.runner is wired", "python x.py" not in runners(repo, servers=False))]
+        (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionEnd": [{"hooks": [{"command": "python .claude/hooks/sleep_runner.py"}]}]}}',
+                                                        encoding="utf-8")
+        cases += [("and there it does", "python x.py" in runners(repo, servers=False))]
         (repo / "loadout").mkdir()
         (repo / "loadout" / "doctorGHM.py").write_text("", encoding="utf-8")
         cases += [("a GHM copy is pointed at its own loadout/, never at another checkout's whole path",
@@ -1093,6 +1164,11 @@ def selftest() -> int:
                   ("a slot of an event the settings do not send to the board runs nothing",
                    "a.py" not in slots({**slot, "event": "SessionStart"})),
                   ("a workspace with no switchboard reads as its settings", through_board(plain, entry) is entry)]
+        # start_fix runs ghm fix only for a fault it mends: a healthy start, or one with only a person's fault, pays nothing
+        # (that it runs and repairs: ghmGHM.py --selftest, the preset-only workspace)
+        cases += [("a start with no fault runs no ghm fix", start_fix(board, []) == ""),
+                  ("a start whose only fault is a person's runs no ghm fix",
+                   start_fix(board, ["differs     .claude/hooks/a.py is not GithubMaster's copy"]) == "")]
         slots(slot)                         # 2026-12-18: twins of slot hooks were told at every start, never taken out
         (board / ".claude" / "settings.json").write_text(json.dumps(entry), encoding="utf-8")
         (board / ".claude" / "settings.local.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
@@ -1159,7 +1235,9 @@ if __name__ == "__main__":
             unrun = unserved(repo) if repo else []
             gone = untwin(repo) if repo else []
             found = faults(repo, starting=True) if repo else []
-            busy = "\n".join(line for line in (
+            mended = start_fix(repo, found) if repo else ""
+            found = faults(repo, starting=True) if mended else found
+            busy = "\n".join(line for line in (mended,
                 f"doctorGHM: put back {', '.join(put)} from GithubMaster (an older copy was carried here)" if put else "",
                 f"doctorGHM: took out {', '.join(unrun)}: an older setup or another preset carried it, and nothing here runs it" if unrun else "",
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "

@@ -1,4 +1,4 @@
-"""nap.links: lists broken links in the notes a turn edited (card 270). A Stop hook on hookkit.py.
+"""nap.links: tells the owner of broken links in the notes a turn edited (card 270). A Stop hook on hookkit.py.
 
     python -B install.py <repo>          copies nap_links.py and hookkit.py to .claude/hooks/, wires Stop
 """

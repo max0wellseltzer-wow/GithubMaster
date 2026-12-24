@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>GithubMaster asleep</title>
+<meta name="claude:search" content="A night-time museum of strange experiments on a code repository. Read a dream spoken by deleted tools and slide the censor up or down, play the commit history as music, drill through the layers of a rules file, fuse two tools into a new one, walk a family tree, hear confessions, and grow a cyst. Dark petrol and pink, with a big moon over a house. Also: generative music, git visualisation, word blender.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d2b2e;--deep:#081d20;--ink:#f6e9e4;--soft:#a9c4c1;--pink:#ff9fa8;--line:#2b5154;--grass:#154347}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Atkinson Hyperlegible",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fraunces,Georgia,serif;font-weight:700;line-height:1.08;margin:0 0 14px;text-wrap:balance}
+h3{font-size:18px;margin:26px 0 8px}h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(28px,4.5vw,40px)}
+p{margin:0 0 14px;max-width:66ch}.soft{color:var(--soft)}
+section{padding:clamp(36px,6vw,72px) max(5vw,16px)}section>div{max-width:1160px;margin:auto}
+.deep{background:var(--deep)}
+#night{padding:0;position:relative}#night svg{display:block;width:100%;height:clamp(250px,42vw,430px)}
+#night h1{position:absolute;left:max(5vw,16px);top:clamp(18px,4vw,48px);max-width:9em}
+#dream{font:500 clamp(21px,3vw,29px)/1.45 Fraunces,Georgia,serif;margin:0 0 22px;min-height:9em;max-width:34em}
+#dream b{font-weight:500;background:var(--pink);color:var(--pink);border-radius:3px}#dream i{color:var(--pink)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+label{display:grid;gap:4px;flex:1 1 230px;font-size:15px;color:var(--soft)}
+input,select,button{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--deep);color:var(--ink);padding:8px 12px;width:100%}
+.deep input,.deep select{background:var(--bg)}
+input[type=range]{padding:0;accent-color:var(--pink);border:0;background:none}
+button{width:auto;background:var(--pink);color:#2a0f13;font-weight:700;border:0;padding:8px 20px;cursor:pointer}
+button.quiet{background:none;color:var(--ink);border:1px solid var(--soft)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:clamp(24px,5vw,64px);align-items:start}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.4em;gap:10px;align-items:center;margin:7px 0;font-size:15px}
+.bar span:nth-child(2){height:20px;background:var(--line);border-radius:3px;overflow:hidden;display:flex}
+.bar u{display:block;height:100%;background:var(--pink)}.bar u.x{background:var(--soft)}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+#roll{position:relative;overflow:hidden;border-radius:8px;background:var(--bg);cursor:pointer}#roll canvas{display:block;width:100%;height:260px}
+#head{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);left:0}
+.voices{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:15px;margin:12px 0}.voices i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:7px}
+#born{font:700 clamp(32px,6vw,56px)/1.1 Fraunces,Georgia,serif;color:var(--pink);overflow-wrap:anywhere;margin:6px 0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.chips button{background:var(--bg);color:var(--ink);font-weight:400;border:1px solid var(--line);font-size:15px;padding:6px 12px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px;font-variant-numeric:tabular-nums}
+th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--soft);font-weight:400}td.w{color:var(--pink);font-weight:700}
+.big{font:700 clamp(44px,8vw,76px)/1 Fraunces,Georgia,serif;color:var(--pink);display:block;margin-bottom:6px}
+#tree svg{display:block;width:100%;height:auto;max-width:820px;margin:auto;touch-action:manipulation}
+#tree path{fill:none;stroke:#4f8a8b;stroke-width:1.1}#tree .tw{stroke:var(--pink);stroke-width:1.6;opacity:.6}#tree .tw.on{stroke-width:4;opacity:1}
+#tree circle{fill:var(--soft)}#tree circle.on{fill:var(--pink)}
+.scar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:11px 0;border-bottom:1px solid var(--line)}.scar p{grid-column:1/-1;margin:0;font-size:15px}
+.scar strong{font-weight:700;color:var(--soft)}.scar.thin strong{color:#ffe3a8}.scar.naked strong{color:var(--pink)}
+blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 0 16px;max-width:26em;min-height:5.4em}
+#cell svg{display:block;width:100%;max-width:380px;margin:auto}#lump{transition:r .5s}#log{min-height:8em;font:14px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}#log p{margin:0 0 6px}#log .c{color:var(--pink);font:500 19px/1.4 Fraunces,Georgia,serif}
+@media (prefers-reduced-motion:reduce){#lump{transition:none}}
+</style></head><body>
+<section id="night"><h1>What GithubMaster dreams about</h1>
+<svg viewBox="0 0 1200 430" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A house on a hill at night with one lit window under a pink moon">
+<rect width="1200" height="430" fill="#0d2b2e"/><circle cx="850" cy="150" r="112" fill="#ff9fa8"/><path d="M850 38a112 112 0 0 1 0 224 150 150 0 0 0 0-224" fill="#e07f8c"/><circle cx="805" cy="120" r="15" fill="#f08c98"/><circle cx="835" cy="190" r="22" fill="#f08c98"/>
+<g fill="#f6e9e4"><circle cx="520" cy="70" r="2"/><circle cx="610" cy="150" r="1.6"/><circle cx="690" cy="60" r="2.2"/><circle cx="1050" cy="80" r="2"/><circle cx="1120" cy="190" r="1.7"/><circle cx="430" cy="190" r="1.7"/><circle cx="1000" cy="250" r="1.5"/><circle cx="300" cy="240" r="1.5"/></g>
+<path d="M0 330Q260 250 560 315T1200 270V430H0z" fill="#154347"/><path d="M0 385Q380 300 740 350T1200 345V430H0z" fill="#103639"/>
+<path d="M640 345V238h150v105z" fill="#06181a"/><path d="M790 238v105l58-4V246z" fill="#0a2427"/><path d="M622 242l93-74 93 74z" fill="#030f11"/><path d="M715 168l93 74 52 6-88-73z" fill="#081d20"/><path d="M752 196v-40h20v56z" fill="#030f11"/>
+<path d="M668 262h34v38h-34z" fill="#ffd7cf"/><path d="M685 262v38M668 281h34" stroke="#06181a" stroke-width="3"/><path d="M735 290h30v53h-30z" fill="#0d2b2e"/>
+<path d="M668 345l34-2 60 87H560z" fill="#ffd7cf" opacity=".1"/><path d="M0 430v-28Q500 335 1200 385v45z" fill="#081d20"/></svg></section>
+<section class="deep"><div>
+<p class="soft">Git still remembers <span id="nd"></span> tools that GithubMaster deleted. Two of them answer what is on your mind, but only as a dream: some words are blacked out, and the pink ones are swapped for a related word. What they really said is underneath.</p>
+<p id="dream" aria-live="polite"></p>
+<div class="row"><label>What is on your mind<input id="mind" value="sessions that read less and cost less"></label>
+<label><span>Censor: <output id="cut"></output></span><input id="censor" type="range" min="0" max="100" step="5" value="60"></label>
+<button id="again">Dream again</button></div>
+<h3>What they really said</h3><div id="who" class="soft"></div></div></section>
+<section><div class="cols"><div><h2>A dream can lose half its telling words and still be understood</h2>
+<p>I censored every deleted tool at each strength, then asked a word-matching reader who knows all of them to guess who was speaking. Up to 60% it mostly still knows. Then the message falls off a cliff.</p>
+<p>The strangest number is the last one. With every word swapped for a neighbour, nothing original is left, and the reader is still right <span id="leak"></span> times more often than luck. The disguise itself gives the dreamer away.</p></div><div id="curve"></div></div></section>
+<section class="deep"><div><h2>The whole history, played as music</h2>
+<p>One second is ten hours. Each part of the repo is a voice, more commits make a higher note, and a fix is the note a half step off.</p>
+<div class="row"><button id="play">Play</button><span id="day" class="soft"></span></div>
+<div id="roll"><canvas id="notes" role="img" aria-label="Piano roll of commits by hour"></canvas><div id="head"></div></div><div class="voices" id="voices"></div></div></section>
+<section><div class="cols"><div><span class="big" id="gone"></span><h2>rules lines wore away within a week</h2>
+<p>Drill into CLAUDE.md, the file every session reads first, and each line dates from the day it was laid down. <span id="stand"></span></p></div><div id="rock"></div></div></section>
+<section class="deep"><div><h2>Fuse two tools into one that does not exist</h2>
+<div class="row"><label>First<select id="a"></select></label><label>Second<select id="b"></select></label><button id="fuse">Surprise me</button></div>
+<div id="born"></div><p id="means"></p><p class="soft">Or stand in one of today's emptiest places, where two tools call to each other and nothing lives between them:</p><div class="chips" id="holes"></div></div></section>
+<section><div><h2>Do the empty places say what gets built next?</h2>
+<p>I sent the miner back to six past days. It saw only the tools of that day, named its 20 best empty places, and was scored on how close the tools born later came to them. Random pairs of tools got the same chance 200 times.</p>
+<div class="scroll"><table><thead><tr><th>Sent back to</th><th>Alive</th><th>Born later</th><th>Miner</th><th>Random</th><th>Random did as well</th></tr></thead><tbody id="proph"></tbody></table></div>
+<p style="margin-top:18px">It worked while GithubMaster was small. By mid December it was worse than guessing: the later tools went somewhere else. The six days share many of the same later tools, so read this as one hint, not six proofs.</p></div></section>
+<section class="deep"><div><h2>Bats and birds: tools that evolved twice</h2>
+<p>Every living tool hangs on this tree by how its code is written, so relatives sit side by side. A pink arc joins two tools that promise the same job although they are no relatives, the way bats and birds both ended up with wings.</p>
+<div class="row"><label>Look at a pair<select id="twin"></select></label></div>
+<div class="cols"><div id="tree"></div><div id="twins" aria-live="polite"></div></div></div></section>
+<section><div><h2>Old wounds, and who still guards them</h2>
+<p>Each line is an accident that really happened, or an attack kept for practice. I tried it against every guard on its own. <strong id="bare"></strong></p><div id="scars"></div><button class="quiet" id="more"></button></div></section>
+<section class="deep"><div><h2>The confessional</h2><p class="soft">I compared what each tool's code can do with what its own words admit. <span id="honest"></span></p>
+<blockquote id="sin" aria-live="polite"></blockquote><p><code id="proof"></code></p><button id="next">Hear another</button></div></section>
+<section><div class="cols"><div><h2>Sealed bets on next week</h2><p id="sealed"></p><p class="soft">Sent back to six past days, the bettor lost to flat odds until December 11 and has beaten them since, so these may be worth something. The seal makes it plain if a bet is changed later.</p><p><code id="wax"></code></p>
+<label>What will happen to<select id="fam"></select></label><p id="odds" style="margin-top:14px" aria-live="polite"></p></div><div id="top"></div></div></section>
+<section class="deep"><div><h2>Grow a cyst</h2><p>This one is real: it is a new piece for Ember. When the same command keeps failing the same way, something small forms inside the session. It remembers what you stopped noticing. It can only whisper, at the 3rd, 6th and 12th failure.</p>
+<div class="cols"><div id="cell"><svg viewBox="0 0 300 220" role="img" aria-label="A cell with a growing lump inside"><path d="M40 115C35 45 110 15 170 25S275 75 265 130 190 205 125 200 45 175 40 115z" fill="#154347" stroke="#4f8a8b" stroke-width="4"/><circle cx="195" cy="80" r="20" fill="#0d2b2e"/><circle id="lump" cx="125" cy="125" r="0" fill="#ff9fa8"/></svg></div>
+<div><div class="row"><button id="runit">Run the tests</button><button class="quiet" id="edit">Edit cart.py</button><button class="quiet" id="look">Look somewhere else</button><button class="quiet" id="smother">Smother it</button></div><div id="log" aria-live="polite"></div></div></div></div></section>
+<script>{
+const D=/*DATA*/null,$=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
+const stem=w=>{w=w.toLowerCase();for(const e of['ing','ed','es','s'])if(w.endsWith(e)&&w.length-e.length>=4)return w.slice(0,-e.length);return w};
+const cols=['#ff9fa8','#8fd6cf','#ffe3a8','#c9b8e8'];
+// dream
+let turn=0,pair=[];
+$('nd').textContent=D.dead.length;
+function pick(){const q=new Set((($('mind').value.match(/[A-Za-z]{3,}/g))||[]).map(stem));
+ const r=D.dead.map(g=>[g.w.reduce((s,w)=>s+(q.has(w)?D.weight[w]:0),0)/Math.sqrt(g.w.length),g]).sort((x,y)=>y[0]-x[0]);
+ const hits=r.filter(x=>x[0]>0).length;const pool=hits>1?Math.min(hits,24):r.length;
+ const one=r[(turn*2)%pool][1],fam=g=>g.n.split('.')[0];let j=(turn*2+1)%pool,n=0;while(n++<pool&&(fam(r[j][1])===fam(one)))j=(j+1)%pool;pair=[one,r[j][1]]}
+function veil(g){const c=$('censor').value/100,k=[...new Set(g.t.map(t=>t[1]).filter(Boolean))].sort((x,y)=>D.weight[y]-D.weight[x]||(x<y?-1:1)),h=new Set(k.slice(0,Math.round(c*k.length)));
+ return g.t.map(([t,s],i)=>{if(!h.has(s)||!s)return esc(i?t:t[0].toLowerCase()+t.slice(1));return D.swap[s]?`<i>${esc(D.swap[s])}</i>`:'<b aria-label="censored">\u2588\u2588\u2588\u2588</b>'}).join('')}
+function tell(){$('cut').textContent=$('censor').value+'%';$('dream').innerHTML=`I am in a house I used to live in. Someone is there, and what they do is this: ${veil(pair[0])}. Then it is not them any more, it is something that was always saying: ${veil(pair[1])}. Nobody in the house remembers either of them, but the lights are on.`}
+function sleep(){pick();tell();wake()}
+$('mind').oninput=()=>{turn=0;sleep()};$('censor').oninput=tell;$('again').onclick=()=>{turn++;sleep()};
+function wake(){$('who').innerHTML=pair.map(g=>`<p><strong style="color:var(--ink)">${esc(g.n)}</strong> (deleted): ${esc(g.t.map(t=>t[0]).join(''))}<br><code>git show ${esc(g.c)}^:${esc(g.p)}</code></p>`).join('')}
+sleep();
+// curve
+const last=D.curve[D.curve.length-1];$('leak').textContent=Math.round(last.displaced/last.chance);
+const bars=(k,t)=>`<p style="margin:0 0 4px"><strong>${t}</strong></p>`+D.curve.map(r=>`<div class="bar"><span>${pc(r.censored)} censored</span><span><u style="width:${r[k]*100}%"></u></span><em>${pc(r[k])}</em></div>`).join('');
+$('curve').innerHTML=bars('telling','Reader names the dreamer, words blacked out')+'<div style="height:18px"></div>'+bars('displaced','Same, with words swapped for a neighbour');
+// music
+const M=D.music,cv=$('notes'),deg=[0,3,5,7,10,12,15,17,19,22],base=[0,12,24,36],pitch=n=>base[n[1]]+deg[Math.min(9,n[2]-1)];
+function draw(){const w=cv.clientWidth,h=260,x=devicePixelRatio||1;cv.width=w*x;cv.height=h*x;const c=cv.getContext('2d');c.scale(x,x);
+ c.fillStyle='#a9c4c1';c.font='13px sans-serif';const step=w<600?10:5;for(let d=0;d<M.hours/24;d+=step){const t=new Date(M.start+'T12:00');t.setDate(t.getDate()+d);c.fillText(t.toLocaleDateString('en-US',{month:'short',day:'numeric'}),d*24/M.hours*w+3,h-6)}
+ for(const n of M.notes){c.fillStyle=cols[n[1]];c.beginPath();const X=n[0]/M.hours*w,Y=h-30-pitch(n)/58*(h-45);c.arc(X,Y,Math.min(7,2+Math.sqrt(n[2])),0,7);c.fill();if(n[3]){c.strokeStyle='#f6e9e4';c.lineWidth=1.5;c.stroke()}}}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+$('voices').innerHTML=D.voices.map((v,i)=>`<span><i style="background:${cols[i]}"></i>${v}</span>`).join('')+'<span><i style="border:2px solid var(--ink)"></i>holds a fix</span>';
+let ac,at=0,t0=0,on=false,next=0,tm;const RATE=10;
+function note(n,when){const f=110*2**(pitch(n)/12),v=[.16,.1,.07,.06][n[1]],hit=(q,g)=>{const o=ac.createOscillator(),a=ac.createGain();o.type=['triangle','sine','sine','triangle'][n[1]];o.frequency.value=q;a.gain.setValueAtTime(0,when);a.gain.linearRampToValueAtTime(g,when+.01);a.gain.exponentialRampToValueAtTime(.0008,when+.9);o.connect(a).connect(ac.out);o.start(when);o.stop(when+1)};hit(f,v);if(n[3])hit(f*2**(1/12),v*.7)}
+function tick(){if(!on)return;const h=at+(ac.currentTime-t0)*RATE;while(next<M.notes.length&&M.notes[next][0]<h+2){const n=M.notes[next++];note(n,Math.max(ac.currentTime,t0+(n[0]-at)/RATE))}
+ $('head').style.left=Math.min(100,h/M.hours*100)+'%';const d=new Date(M.start+'T00:00');d.setHours(h);$('day').textContent=d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});if(h>M.hours+5){stop();at=0}}
+function start(){ac=ac||new (window.AudioContext||webkitAudioContext)();if(!ac.out){ac.out=ac.createDynamicsCompressor();ac.out.connect(ac.destination)}ac.resume();t0=ac.currentTime+.05;next=M.notes.findIndex(n=>n[0]>=at);on=true;tm=setInterval(tick,40);$('play').textContent='Pause'}
+function stop(){at+=(ac.currentTime-t0)*RATE;on=false;clearInterval(tm);$('play').textContent='Play'}
+$('play').onclick=()=>on?stop():start();
+$('roll').onclick=e=>{const r=$('roll').getBoundingClientRect();if(on)stop();at=(e.clientX-r.left)/r.width*M.hours;start()};
+// strata
+const[laid,gone,left]=D.life,core=D.strata[D.strata.length-1][1];$('gone').textContent=gone+' of '+laid;$('stand').textContent=`${left} lines stand today, and only ${core[Object.keys(core)[0]]} of them come from the oldest layer.`;
+const days=[...new Set(D.strata.flatMap(s=>Object.keys(s[1])))].sort(),shade=d=>`color-mix(in srgb,#ff9fa8 ${Math.round(days.indexOf(d)/(days.length-1||1)*100)}%,#4f8a8b)`,most=Math.max(...D.strata.map(s=>Object.values(s[1]).reduce((a,b)=>a+b)));
+$('rock').innerHTML='<p class="soft">Lines in the file on each day, coloured by the day they were laid: old rock is green, new is pink.</p>'+D.strata.map(([d,l])=>{const n=Object.values(l).reduce((a,b)=>a+b);return`<div class="bar"><span>${nice(d)}</span><span>${Object.entries(l).map(([b,k])=>`<u title="${k} from ${nice(b)}" style="width:${k/most*100}%;background:${shade(b)}"></u>`).join('')}</span><em>${n}</em></div>`}).join('');
+// fuse
+const N=Object.keys(D.alive).sort();for(const s of['a','b'])$(s).innerHTML=N.map(n=>`<option>${esc(n)}</option>`).join('');
+const dot=(a,b)=>{let s=0;for(const w in a)if(b[w])s+=a[w]*b[w];return s};
+function graft(a,b){const p=a.split('.').pop(),q=b.split('.').pop();for(let k=Math.min(p.length,q.length)-1;k>0;k--)for(let i=p.length-k;i>=1;i--){const j=q.indexOf(p.slice(i,i+k));if(j>=0&&j+k<q.length)return p.slice(0,i)+q.slice(j)}return p.slice(0,Math.ceil(p.length*.6))+q.slice(Math.floor(q.length*.4))}
+function fuse(){const a=$('a').value,b=$('b').value,A=D.alive[a],B=D.alive[b],m={};for(const w in A)m[w]=A[w];for(const w in B)m[w]=(m[w]||0)+B[w];const z=Math.sqrt(dot(m,m));let best=0,who='';for(const n of N)if(n!==a&&n!==b){const c=dot(m,D.alive[n])/z;if(c>best){best=c;who=n}}
+ const top=v=>Object.keys(v).sort((x,y)=>v[y]-v[x]),both=top(A).filter(w=>B[w]);$('born').textContent=a===b?a+' ^/ itself':graft(a,b);
+ $('means').innerHTML=a===b?'A tool fused with itself is only itself.':`From one parent it takes <strong>${top(A).slice(0,3).map(esc).join(', ')}</strong>, from the other <strong>${top(B).slice(0,3).map(esc).join(', ')}</strong>. ${both.length?`They already share ${both.slice(0,3).map(esc).join(', ')}. `:'They share no word at all. '}${best>.45?`The place is taken: <strong>${esc(who)}</strong> already stands close by.`:best>.25?`Its nearest living relative is <strong>${esc(who)}</strong>, some way off.`:'Nothing lives anywhere near it.'}`}
+const set=(a,b)=>{$('a').value=a;$('b').value=b;fuse()};$('a').onchange=$('b').onchange=fuse;const any=()=>N[Math.floor(Math.random()*N.length)];$('fuse').onclick=()=>set(any(),any());
+$('holes').innerHTML=D.hollows.map((h,i)=>`<button data-i="${i}">${esc(h[1])} + ${esc(h[2])}</button>`).join('');$('holes').onclick=e=>{const i=e.target.dataset.i;if(i)set(D.hollows[i][1],D.hollows[i][2])};set(D.hollows[9][1],D.hollows[9][2]);
+$('proph').innerHTML=D.prophecy.map(r=>`<tr><td>${nice(r.day)}</td><td>${r.lived}</td><td>${r.born}</td><td class="${r.hollows>r.pairs?'w':''}">${r.hollows.toFixed(3)}</td><td>${r.pairs.toFixed(3)}</td><td>${pc(r.pairs_as_good)}</td></tr>`).join('');
+// tree
+const S=t=>document.createElementNS('http://www.w3.org/2000/svg',t),leaf={},sv=S('svg'),R=300;sv.setAttribute('viewBox','-330 -330 660 660');sv.setAttribute('role','img');sv.setAttribute('aria-label','Family tree of every living tool, drawn as a circle');
+let count=0;const size=t=>typeof t==='string'?1:size(t[0])+size(t[1]),all=size(D.tree),depth=t=>typeof t==='string'?0:1+Math.max(depth(t[0]),depth(t[1])),deep=depth(D.tree);
+const at2=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r].map(x=>x.toFixed(1)).join(' '),line=(d,k)=>{const p=S('path');p.setAttribute('d',d);if(k)p.setAttribute('class',k);sv.append(p);return p};
+function grow(t){if(typeof t==='string'){const a=count++/all*2*Math.PI;leaf[t]=a;return[a,R]}const x=grow(t[0]),y=grow(t[1]),r=R*(1-Math.pow(depth(t)/deep,.6))*.96,a=(x[0]+y[0])/2;
+ line(`M${at2(x[0],x[1])}L${at2(x[0],r)}A${r} ${r} 0 ${y[0]-x[0]>Math.PI?1:0} 1 ${at2(y[0],r)}L${at2(y[0],y[1])}`);return[a,r]}
+grow(D.tree);const arcs=D.twins.map(([a,b])=>line(`M${at2(leaf[a],R)}Q0 0 ${at2(leaf[b],R)}`,'tw')),dots={};
+for(const n in leaf){const c=S('circle'),[x,y]=at2(leaf[n],R+5).split(' '),t=S('title');t.textContent=n;c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',2.6);c.append(t);sv.append(c);dots[n]=c}
+$('tree').append(sv);$('twin').innerHTML=D.twins.map((t,i)=>`<option value="${i}">${esc(t[0])} and ${esc(t[1])}</option>`).join('');
+function twin(){const i=+$('twin').value,t=D.twins[i];arcs.forEach((p,j)=>p.classList.toggle('on',j===i));for(const n in dots){const on=n===t[0]||n===t[1];dots[n].classList.toggle('on',on);dots[n].setAttribute('r',on?8:2.6)}
+ $('twins').innerHTML=`<h3>${esc(t[0])}</h3><p>${esc(D.says[t[0]])}</p><h3>${esc(t[1])}</h3><p>${esc(D.says[t[1]])}</p><p class="soft">Likeness in words ${t[2]}, in code ${t[3]}. It is a place to look, not proof that one is spare.</p>`}
+$('twin').onchange=twin;twin();
+// scars
+const bareN=D.scars.filter(s=>!s[2].length).length,thinN=D.scars.filter(s=>s[2].length===1).length;$('bare').textContent=`${bareN===1?'One has':bareN+' have'} no guard that stops it alone, and ${thinN} hang on a single one.`;
+let open=false;function wounds(){$('scars').innerHTML=(open?D.scars:D.scars.slice(0,7)).map(([n,w,g])=>`<div class="scar ${g.length?g.length<2?'thin':'':'naked'}"><code>${esc(n)}</code><strong>${g.length?g.length<2?'only '+esc(g[0]):g.length+' guards':'nothing'}</strong><p class="soft">${esc(w)}</p></div>`).join('');$('more').style.marginTop='18px';$('more').textContent=open?'Show fewer':`Show all ${D.scars.length}`}
+$('more').onclick=()=>{open=!open;wounds()};wounds();
+// confessions
+$('honest').textContent=`They own up to ${D.owned} deeds. ${D.sins.length} go unsaid, all of them small.`;let si=0;
+function sin(){const[n,d,w]=D.sins[si++%D.sins.length],sw=d.startsWith('obeys ');$('sin').textContent=sw?`I am ${n}. There is a hidden switch in me called ${d.slice(6)}. Set it and I behave differently. I never wrote that down.`:`I am ${n}. I ${({'deletes files':'delete a file of my own','goes to the network':'go out to the network','starts a model':'start a model','changes git':'change git','refuses a call':'refuse calls','kills a process':'kill a process'})[d]||d}, and nothing I say about myself mentions it.`;$('proof').textContent=w}
+$('next').onclick=sin;sin();
+// bets
+const B=D.bets;$('sealed').textContent=`On ${nice(B.placed)} GithubMaster bet on which of its ${B.touched.length} parts would be touched, and which would need fixing, by ${nice(B.due)}. The score can be counted the day after.`;$('wax').textContent='seal '+B.seal;
+const T=Object.fromEntries(B.touched);$('fam').innerHTML=Object.keys(T).sort().map(n=>`<option>${esc(n)}</option>`).join('');function bet(){const n=$('fam').value;$('odds').innerHTML=`<strong>${pc(T[n])}</strong> that someone touches it, <strong>${pc(B.fixed[n]||0)}</strong> that something in it has to be fixed.`}
+$('fam').onchange=bet;$('fam').value=B.touched[0][0];bet();$('top').innerHTML='<h3 style="margin-top:0">Surest to be touched</h3>'+B.touched.slice(0,12).map(([n,p])=>`<div class="bar"><span style="overflow-wrap:anywhere">${esc(n)}</span><span><u style="width:${p*100}%"></u></span><em>${pc(p)}</em></div>`).join('');
+// cyst: the same rule as ember/pieces/cyst.py
+let fails=0,edits=0,cured=false,dead=false;const say=(t,c)=>{const p=document.createElement('p');p.textContent=t;if(c)p.className='c';$('log').prepend(p);while($('log').children.length>7)$('log').lastChild.remove()},lump=()=>$('lump').setAttribute('r',dead||fails<2?0:Math.min(58,8+fails*4.2));
+$('runit').onclick=()=>{if(cured){say('4 passed');if(fails>2&&!dead)say(`The cyst has dissolved: pytest passes after ${fails} failures.`,'c');fails=edits=0;cured=false;lump();return}fails++;say(`TypeError: total is undefined (failure ${fails})`);lump();
+ if(!dead&&[3,6,12].includes(fails))say(`Something small in this session has watched pytest fail ${fails} times with the same error. ${edits?'Between them only cart.py was edited':'Between them no file was edited'}, and the error did not move. It wonders if the cause is somewhere else.`,'c')};
+$('edit').onclick=()=>{edits++;say('edited cart.py')};$('look').onclick=()=>{cured=true;say('opened prices.py, found the missing total, fixed it')};$('smother').onclick=()=>{dead=!dead;$('smother').textContent=dead?'Let it live':'Smother it';say(dead?'.ember/smother created. It is quiet now.':'.ember/smother removed.');lump()};
+}</script></body></html>
