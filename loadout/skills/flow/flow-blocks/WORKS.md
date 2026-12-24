@@ -198,6 +198,7 @@ of its kind (`.claude/flow/lessons.jsonl`).
 
 - Every workflow has run to its end on a real job, and again after its repairs, except where a line above says otherwise. Two rounds of
   readers tried to cheat them; what got past is now a case in each engine's `--selftest`.
+- A fresh Claude on the merged version sped up a gate selftest (6.4 to 3.6 s) and closed 12 of 14 gaps in a check's tests, called from plain words.
 - A fresh Claude given only the skill list and a plain request took the right workflow for 20 of 20 jobs, and none for 7 of 7 small asks; with the list cut at 250 letters, as Claude Code shows it, 32 of 33
   (2026-12-24). The words alone (`pick`, no model) put the right one among the first five for 41 of 42.
 - Unasked offers (`flow.works`): on 245 real prompts it spoke 6 times, each time to the point.

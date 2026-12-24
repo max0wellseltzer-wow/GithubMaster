@@ -15,8 +15,8 @@ or on its own by `python rule_guard.py --install <repo>`.
    it hashes them again. A file changed, deleted or added while the session was open, by any route (an edit,
    cp, mv, sed, rm, a script, a commit), blocks the Stop once (exit 2) with an order to report it to Max, never
    to undo it. The list used is the one as it stood at session start, so editing it mid-session changes nothing.
-   Stop runs after every reply, so each change is reported once (recorded in the snapshot), and a Stop that
-   Claude Code marks stop_hook_active is never blocked again.
+   Stop runs after every reply, so each change is reported once (recorded in the snapshot), and this guard
+   sends a reply back at most once a turn (its own send-back is noted there too).
 
 Limits, said plainly: the hook sees the disk, not who wrote to it, so a change by Max or by another session open
 at the same time is reported too; that is why it orders a report and not an undo. The snapshot is kept in
@@ -168,14 +168,18 @@ def on_start(event: dict) -> int:
 def on_stop(event: dict) -> int:
     if git_dir(ROOT) is None:
         return 0
-    if event.get("stop_hook_active"):              # already blocked once this turn: never loop
-        return 0
     note = note_path(ROOT, event.get("session_id", ""))
     try:
         snap = json.loads(note.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         take_snapshot(note)                        # no SessionStart seen: start counting from here
         return 0
+    # Only this guard's own send-back earlier in the turn keeps it quiet, so it never loops.
+    if snap.get("sent"):
+        if event.get("stop_hook_active"):
+            return 0
+        del snap["sent"]                           # a new turn
+        note.write_text(json.dumps(snap), encoding="utf-8")
     spared = set(snap.get("rules", []))
     new_rules = {p for p in rule_files(ROOT) if p not in spared}
     hits = sorted(set(protected_changes(ROOT, snap)) | new_rules)
@@ -186,7 +190,7 @@ def on_stop(event: dict) -> int:
     new = [p for p in hits if reported.get(p) != current[p]]
     if not new:
         return 0
-    snap["reported"] = {**reported, **{p: current[p] for p in new}}
+    snap.update(reported={**reported, **{p: current[p] for p in new}}, sent=True)
     note.write_text(json.dumps(snap), encoding="utf-8")
     listed = "\n".join("  " + p + ("  (new rule file)" if p in new_rules else "") for p in new[:20])
     print(f"Protected (config/do-not-edit.txt, or {OWNER}'s own CLAUDE.md-type file) and changed while this "
@@ -295,6 +299,13 @@ def selftest() -> int:
         hook({}, "--start")
         (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
         bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
+        # At most one send-back of its own in a turn, whatever other hooks did: two turns, then a third.
+        for step, (text, again, want) in enumerate(((None, False, 0), ("one", True, 2), ("two", True, 0), (None, False, 2), (None, False, 0),
+                                                    ("three", True, 2))):
+            if text:
+                (repo / "AGENTS.md").write_text(text + "\n", encoding="utf-8")
+            got = hook({"stop_hook_active": again}, "--stop").returncode
+            bad += [f"send-backs in one turn, step {step}: exit {got}, not {want}"] * (got != want)
         held = wire({}, {"PreToolUse", "Stop"})["hooks"]
         bad += [f"a hook a switchboard slot holds was written beside it: {sorted(held)}"] * (sorted(held) != ["SessionStart"])
         (repo / ".claude").mkdir(exist_ok=True)

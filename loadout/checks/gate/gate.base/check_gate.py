@@ -565,17 +565,20 @@ def selftest() -> int:
             (repo / "a.txt").write_text("three\n", encoding="utf-8")
             slow = base / "slowhooks"
             slow.mkdir()
-            (slow / "pre-commit").write_text("#!/bin/sh\nsleep 3\n", encoding="utf-8", newline="\n")
+            # the hook says it is up, then holds the commit open until it is let go (or ~30 s pass): no guessed sleep
+            (slow / "pre-commit").write_text('#!/bin/sh\necho up >&2\ni=0\nwhile [ ! -e "$0.go" ] && [ $i -lt 600 ]; do sleep 0.05; '
+                                             'i=$((i+1)); done\n', encoding="utf-8", newline="\n")
             (slow / "pre-commit").chmod(0o755)
             # the hooks folder goes in the environment, not argv: a temp folder with a space in its name would split there
             lent = {**os.environ, "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": str(slow),
                     "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
             commit = subprocess.Popen(["git", "commit", "-qam", "slow"], cwd=repo, env=lent,
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(1.0)
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            commit.stderr.readline()            # "up", or nothing if the commit ended without its hook
             before = ledger_text()
             code, out, err = stop_once(event)
-            commit.wait(timeout=60)
+            (slow / "pre-commit.go").touch()
+            commit.communicate(timeout=60)
             case("a git commit running in the repo is silent and noticed",
                  code == 0 and not err and "settling" in ledger_text()[len(before):], f"exit {code}, stderr {err[:120]!r}")
         else:

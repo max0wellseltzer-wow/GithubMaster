@@ -4,6 +4,7 @@
 
 Copies conflict_markers.py and kits/hookkit.py to .claude/hooks/ and adds one line to config/checks.txt (and
 the gate, if it is not there). Stacks on anything. Safe to run again.
+test_conflict_markers.py stays here: its cases are run by conflict_markers.py --selftest in GithubMaster only.
 """
 
 import sys
