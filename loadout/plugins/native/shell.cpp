@@ -3,9 +3,8 @@
 // for step, with Python's shlex, unicode_escape, % formatting, b64decode and fnmatch read as CPython 3.13 has them.
 // Text is code points (Python's str), so an index here is an index there. Written by hand.
 //
-// Not as Python: \N{NAME} in an echo or $'...' is left as written (no table of names), str.isdigit() is \d, a
-// printf %r takes most characters past Latin-1 as printable, and $((...)) nested past LEVELS is not read, about
-// where Python's own limit raises. base64 with text after its padding is read as Python 3.13.18 does (the padding
+// Not as Python: \N{NAME} in an echo or $'...' is left as written (no table of names), str.isdigit() is \d, and
+// printf %r takes most characters past Latin-1 as printable. base64 with text after its padding is read as Python 3.13.18 does (the padding
 // counts only at the end); Pythons before that fix stop at the first complete padding.
 
 #include "hookkit.hpp"
@@ -23,7 +22,7 @@ struct Unreadable {};                                  // Python's RecursionErro
 
 const Str OPS = U";&|()<>\n";
 const Str OPAQUE = U"<code that cannot be read here>";
-const int DEPTH = 12, LEVELS = 900;
+const int DEPTH = 12;
 const std::vector<Str> KEYWORDS = {U"{", U"}", U"!", U"then", U"do", U"else", U"elif", U"if", U"while", U"until",
                                    U"done", U"fi", U"coproc", U"esac"};
 const std::vector<Str> SHELLS = {U"bash", U"sh", U"zsh", U"dash", U"ksh", U"ash", U"mksh", U"rbash", U"fish", U"tcsh",
@@ -456,20 +455,29 @@ Str marker(char kind, size_t n) {                      // the word that stands f
     return out + U'\0';
 }
 
-Str substitutions(const Str& text, Words& subs, int level = 0) {   // _substitutions
-    if (level > LEVELS) throw Unreadable();
+Str substitutions(const Str& text, Words& subs, bool sums = false) {   // _substitutions
     Str out;
     size_t i = 0;
     bool single = false, dbl = false;
+    size_t braces = 0;
     while (i < text.size()) {
         char32_t ch = text[i];
         if (ch == U'\\' && !single) { out += slice(text, i, i + 2); i += 2; continue; }   // \$( and \` are literals
         if (ch == U'\'' && !dbl) single = !single;
         else if (ch == U'"' && !single) dbl = !dbl;
         if (single) { out += ch; ++i; continue; }
+        if (ch == U'#' && !dbl && !sums && !braces && (i == 0 || Str(U" \t\n;&|()`").find(text[i - 1]) != Str::npos)) {
+            size_t end = std::min(text.find(U'\n', i), text.size());   // a comment opens nothing
+            out += slice(text, i, end);
+            i = end;
+            continue;
+        }
+        if (starts(text, i, U"${")) ++braces;          // ${x/ #/y}: no comment
+        else if (ch == U'}' && braces) --braces;
         if (starts(text, i, U"$((")) {
+            if (sums) { i += 3; continue; }            // walked over, not entered
             size_t end = close(text, i + 2);
-            substitutions(slice(text, i + 3, end - 2), subs, level + 1);
+            substitutions(slice(text, i + 3, end - 2), subs, true);
             out += U'0';
             i = end;
             continue;

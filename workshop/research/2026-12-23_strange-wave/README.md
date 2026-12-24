@@ -17,6 +17,14 @@ On 2026-12-24 he said "Build way more", twice over; the rest of the table is tha
 | `actuary.py` | Deck idea 44 (insurance) | every tool's life from git, how long each kind lives, what told the doomed from the spared, a premium for the living |
 | `superstition.py` | "What the plan never asks", no. 3 | guards and checks that no longer say what earned them, and whether git still knows |
 | `seasons.py` | novel arrangements, idea 7 | looks for GHM's eras in the work alone, and tests them against the hand-written ones |
+| `supernova.py` | Max's notes, no. 6: "supernova but only bulges" | feeds every hook an ordinary and a hugely swollen event; which hold, bulge or break |
+| `unsaid.py` | `NEGATIVE_SPACE.md` | asks GHM's prose for the 206 words nearly every language has; which it never says |
+| `planaria.py` | regeneration, from the primordial soup plan | cuts out each piece and looks for its code in the rest: how much would grow back |
+| `plague.py` | epidemiology, from the discovery campaigns list | poisons one shared kit function and names every piece one bug there can hurt |
+| `ants.py` | Deck idea 33 (stigmergy) | fading scent between files changed together; tested on commits it had not seen |
+| `quakes.py` | Deck idea 239 (aftershock) | how long fixes keep coming after a change: Omori's law against plain forgetting |
+| `foxes.py` | Deck idea 39 (predator and prey) | do changes and fixes chase each other round, as rabbits and foxes do |
+| `benford.py` | stranger organs, no. 3 | the leading digits of every number in the reports: grown or invented |
 | `ghosts.py` | | the shared reader: pieces living and dead, at any date, out of git |
 
 The Session score was meant to play hook firings. This checkout holds no transcripts, so it plays commits instead.
@@ -71,12 +79,47 @@ again after their first day went, against 42%. The triage was looking for unused
 own rule read back. Being a guard or a check made no difference. `quote` prices the living by the same signs, from one
 dying only.
 
+**A second dying tested the insurer.** On 2026-12-24 master lost 120 of 451 tools, this time for helping in no test. Priced
+on its eve from the first dying, a tool that died stood above one that lived 64% of the time (luck 50%). The 24 it
+priced highest did well: 3 went, 12%, against 27% of all. The signs of one dying are only a weak guide to the next.
+
 **A third of the rules forgot why.** Of 70 guards and checks, 43 still name what happened, 3 forgot but the commit that
 laid them remembers, 24 have nothing in either. It reads words: `secrets.write` needs no story. Do not retire by this list.
 
 **The eras are not in the work.** Breaks found in what was worked on match 2 of the 4 hand-written dates; random breaks do
 as well 51% of the time, and BIC pays for no break at all. So the other half of idea 7, tools that sleep outside their
 season, has nothing to stand on and was not built.
+
+**Supernova found a way past the guards, now closed.** 267 pieces with hooks, four shapes: 387 held, 5 bulged, 11 broke,
+all on open brackets in a command. Behind it: `hookkit.commands()` let a `$((` in a comment open something, so every line
+after it was read as part of the sum. `# $((` 4,000 times over, then `git push --force origin main`, went through
+`guard.forcepush`; the reader itself lost that line from a single `$((`. Now a comment opens nothing and a sum inside a
+sum is walked over, not entered, in Python and in the C++ port. A run after the fix, on the 217 pieces with hooks
+left after that day's 120 deletions: 331 held, 14 bulged, and one still broke, `mainpush.refuse`, from a list copied at every word; fixed too. What bulges
+now reads 30,000 real sub-commands and is slow in proportion; `envdump.refuse` takes 9 to 10 s, so it breaks on some runs.
+
+**GHM has no animals and no weather.** In about 454,000 words it never says 78 of the 206: no water, sun, bird, mother, heart,
+laugh. Of the seven the first plan never said, joy, boring and tired are still at 0; love and friend are at 1.
+
+**GHM is no flatworm.** Of 282 pieces cut out, 281 leave none of their functions behind; only `doctor.cloud` would grow
+back, by 12%. The rule against twins works, and its price is that a piece cut is gone.
+
+**The plague called the real outbreak.** From the code alone, a bug in `hookkit._substitutions` can hurt 12 of 302 pieces. The
+bug `supernova.py` found there broke 11, and all 11 are in the 12. The model was written after the bug was known, from
+calls only. One bug in `kit.git` or `kit.arg` can reach 168; 128 pieces borrow nothing.
+
+**The ants find their way, and it does not matter how fast the scent fades.** Shown one file of a commit they had not seen,
+they name another of its files 39 to 41% of the time, at every half-life from 10 commits to never. The three busiest
+files get 7%. `coupling.git` already counts without fading, and this gives it no reason to change.
+
+**Fixes are aftershocks, but so is everything.** Half of 151 fixes land within 42 minutes of the change they mend and 7% take
+over a day. Omori's law (p = 1.53) beats forgetting on fixes it had not seen. But 1,698 changes that fix nothing follow
+the change before them by nearly the same law (p = 1.45), so the long tail is work coming in bursts, no mark of fixing.
+
+**No foxes.** Over 40 days, shuffled days turn as much as the real ones 53% of the time.
+
+**The numbers do not look invented.** 7,094 numbers in 137 reports miss Benford's law (MAD 0.027), but with too many ones (41%
+against 30%). Invention errs the other way.
 
 ## Run it
 
@@ -94,6 +137,10 @@ python -B bets.py backtest                    # from 2027-01-01: python -B bets.
 python -B actuary.py table; python -B actuary.py cause; python -B actuary.py quote
 python -B superstition.py
 python -B seasons.py; python -B seasons.py exam
+python -B supernova.py                        # some minutes
+python -B unsaid.py; python -B planaria.py
+python -B plague.py; python -B plague.py _substitutions
+python -B ants.py; python -B quakes.py; python -B foxes.py; python -B benford.py
 python -B museum.py OUT.html
 ```
 
