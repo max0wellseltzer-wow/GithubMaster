@@ -61,7 +61,7 @@ def held(top: Path, folder: str | None = None) -> list:
     return [f"{folder.rstrip('/')}/{name}" for name in STOPS if (top / folder / name).is_file()]
 
 
-def rule_files(top: Path) -> list:
+def rules_found(top: Path) -> list:
     """The rule files Claude Code reads by itself and no other agent does; one that only passes on AGENTS.md is none."""
     found = [top / "CLAUDE.md", top / ".claude" / "CLAUDE.md", *sorted((top / ".claude" / "rules").rglob("*.md"))]
     out = []
@@ -88,7 +88,7 @@ def block(top: Path) -> str:
     except OSError:
         checks = []
     lines = [START, "## Rules every agent here follows (the same ones Claude Code is held to)", ""]
-    files = rule_files(top)
+    files = rules_found(top)
     if files:
         lines += ["**Read first, and follow** (Claude Code loads these by itself): " + ", ".join(f"`{f}`" for f in files), ""]
     for title, rules in (("Never", shown(perms.get("deny", []))), ("Ask the owner first", shown(perms.get("ask", [])))):

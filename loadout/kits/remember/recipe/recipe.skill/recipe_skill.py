@@ -37,7 +37,7 @@ WRITERS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 WISH = re.compile(r"\bskill\b", re.I)
 
 
-def steps_of(rows: list) -> list:
+def prompts_kept(rows: list) -> list:
     """The process: what the owner typed, without a last prompt that only asks for the skill."""
     said = asks(rows)
     return said[:-1] if len(said) > 1 and WISH.search(said[-1]) and len(said[-1].split()) <= 20 else said
@@ -47,7 +47,7 @@ def newest(top: Path) -> Path | None:
     """The newest transcript Claude Code kept for this checkout that holds a process; the newest of all when none does."""
     slug = re.sub(r"[^A-Za-z0-9]", "-", str(top))
     found = sorted((Path.home() / ".claude" / "projects" / slug).glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
-    whole = (p for p in reversed(found) if len(steps_of(kit.transcript({"transcript_path": str(p)}))) > 1)
+    whole = (p for p in reversed(found) if len(prompts_kept(kit.transcript({"transcript_path": str(p)}))) > 1)
     return next(whole, found[-1] if found else None)
 
 
@@ -76,7 +76,7 @@ def commands(top: Path, session: str) -> str:
 
 
 def draft(name: str, rows: list, top: Path, session: str = "") -> str:
-    steps, tools, helpers, made = steps_of(rows), Counter(), Counter(), []
+    steps, tools, helpers, made = prompts_kept(rows), Counter(), Counter(), []
     for _, tool, ask in kit.tool_uses(rows):
         tools[tool] += 1
         if tool in ("Agent", "Task") or tool == "Skill":
@@ -121,7 +121,7 @@ def main(argv: list) -> int:
         return 1
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "SKILL.md").write_text(draft(names[0], rows, top, source.stem if source else ""), encoding="utf-8")
-    print(f"drafted: {folder / 'SKILL.md'} ({len(steps_of(rows))} step(s) of session {source.stem if source else '?'}). Generalize it with its checklist, then move it.")
+    print(f"drafted: {folder / 'SKILL.md'} ({len(prompts_kept(rows))} step(s) of session {source.stem if source else '?'}). Generalize it with its checklist, then move it.")
     return 0
 
 
@@ -173,7 +173,7 @@ def selftest() -> int:
     bad += [f"drafted from the wrong session: {one.stdout.strip()}"] * (one.returncode != 0 or "2 step(s) of session work" not in one.stdout)
     bad += [f"a refused draft exited {two.returncode}, not 1"] * (two.returncode != 1 or "REFUSED" not in two.stdout)
     last = rows + [{"type": "user", "message": {"role": "user", "content": "Now save this as a skill"}}]
-    bad += ["the wish for a skill became a step of it"] * (len(steps_of(last)) != 2)
+    bad += ["the wish for a skill became a step of it"] * (len(prompts_kept(last)) != 2)
     return kit.report("recipe.skill", bad)
 
 

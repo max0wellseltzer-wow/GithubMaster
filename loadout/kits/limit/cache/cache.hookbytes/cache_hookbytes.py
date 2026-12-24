@@ -40,17 +40,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-
-def project_folder() -> Path:
-    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
-    digits becomes `-` in the folder's name."""
-    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
 
 
 def newest(last: int = 1) -> list:
     """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
-    return sorted(project_folder().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
+    return sorted(kit.transcripts_home().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
 
 
 def said(att: dict) -> str:
@@ -288,7 +285,7 @@ def selftest() -> int:
     bad += ["34 answers in JSON were not 34 in the timeline"] * (len(hook_timeline(work / "json.jsonl")) != 34)
     root = work.resolve()
     os.environ["CLAUDE_CONFIG_DIR"], os.environ["CLAUDE_PROJECT_DIR"] = str(root / "cfg"), str(root / "my.repo_x")
-    mine = project_folder()
+    mine = kit.transcripts_home()
     mine.mkdir(parents=True)
     (mine / "a.jsonl").write_text("{}", encoding="utf-8")
     bad += [f"a project path with a dot or an underscore finds {mine.name}"] * (not mine.name.endswith("-my-repo-x") or [p.name for p in newest()] != ["a.jsonl"])

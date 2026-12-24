@@ -99,7 +99,7 @@ def keys(line: str) -> set[str]:
     return {w.lower() for w in WORD.findall(line)} - STOP
 
 
-def last_reply(ev: dict) -> str:
+def closing_reply(ev: dict) -> str:
     """The session's last reply: the event gives it; an older Claude Code only has it in the transcript."""
     said = ev.get("last_assistant_message")
     if isinstance(said, str) and said.strip():
@@ -128,7 +128,7 @@ def mine(reply_text: str) -> list[str]:
 def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") != "Stop" or ev.get("stop_hook_active"):
         return None
-    found = mine(last_reply(ev))
+    found = mine(closing_reply(ev))
     if not found:
         return None
     top, key = kit.root(ev), str(ev.get("session_id") or "")

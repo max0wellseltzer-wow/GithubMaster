@@ -361,7 +361,7 @@ def elsewhere(top: Path) -> str:
     return "\n".join(h["command"] for h in kit.hooks_in_force(top) if "/moments/wake.py" not in h["command"])
 
 
-def words_of(prompt: str) -> str:
+def sought(prompt: str) -> str:
     """What to look for in the owner's request: its longest quoted part, else its words that carry meaning."""
     quoted = sorted(re.findall(r"[\"\u201c`']([^\"\u201d`']{3,80})[\"\u201d`']", prompt), key=len)
     found = quoted[-1] if quoted else " ".join(w for w in re.findall(r"[\w./-]+", prompt) if w.lower() not in FILLER)[:80]
@@ -369,7 +369,7 @@ def words_of(prompt: str) -> str:
 
 
 def filled(row: dict, prompt: str) -> str:
-    return row["run"].replace("{words}", '"' + words_of(prompt) + '"')
+    return row["run"].replace("{words}", '"' + sought(prompt) + '"')
 
 
 def requested(row: dict, scene: Scene, event: str, book: Book, limit: float = 8) -> dict:
@@ -657,7 +657,7 @@ def selftest() -> int:
     finally:
         sys.stdout = switch_out
     (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [{"hooks": [{"type": "command",
-        "command": 'python "$CLAUDE_PROJECT_DIR/.claude/hooks/loud.py"'}]}]}}), encoding="utf-8")
+        "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/loud.py"'}]}]}}), encoding="utf-8")
     says("a piece another hook runs ran twice", wake("PostToolUse", {**py, "session_id": "s4"}, top) == (0, {}, ""))
     (top / ".claude" / "settings.json").unlink()
     out = ev(tool_name="Bash", tool_input={"command": "ls"}, tool_response={"stdout": "axxb"})
@@ -679,7 +679,7 @@ def selftest() -> int:
     says(f"an asked tool did not answer: {said!r}", "found token bug" in said and "[b.tool] `python" in said)
     says("an offer came twice", "b.tool" not in told(wake("UserPromptSubmit", ev(prompt="search old sessions again for x1"), top)))
     says("a task notice is read as the owner", wake("UserPromptSubmit", ev(prompt="<task-notification>find it in my old sessions</task-notification>"), top) == (0, {}, ""))
-    says("words: the quoted part", words_of('where did we say "pay by link" last chat') == "pay by link")
+    says("words: the quoted part", sought('where did we say "pay by link" last chat') == "pay by link")
     lay(auto("a.slow", "Stop", "slow.py", timeout=1))
     began = time.monotonic()
     says("a piece out of time is not stopped", wake("Stop", ev(), top) == (0, {}, "") and time.monotonic() - began < 4)

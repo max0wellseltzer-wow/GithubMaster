@@ -25,8 +25,6 @@ Standard library only.
 from __future__ import annotations
 
 import json
-import os
-import re
 import sys
 from pathlib import Path
 
@@ -38,16 +36,13 @@ if LOADOUT:
 sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('budget.bill',)] if LOADOUT else [])   # installed: beside it. Here: its piece
 import bill  # noqa: E402
 
-def project_folder() -> Path:
-    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
-    digits becomes `-` in the folder's name."""
-    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
 
 
 def newest(last: int = 1) -> list:
     """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
-    return sorted(project_folder().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
+    return sorted(kit.transcripts_home().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
 
 
 def started(path: Path) -> str:

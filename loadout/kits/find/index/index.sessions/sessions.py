@@ -152,7 +152,7 @@ def transcripts_here(since: float = 0.0) -> list:
     return [p for when, p in sorted(found, reverse=True) if when > since]
 
 
-def live_lines(transcripts: list, words: list) -> tuple:
+def running_lines(transcripts: list, words: list) -> tuple:
     """(lines that hold every word, transcripts not reached in LIVE seconds), read from the transcripts themselves."""
     wanted, held, end = [trigram_index.flat(w) for w in words if trigram_index.flat(w)], {}, time.monotonic() + LIVE
     for at, transcript in enumerate(transcripts):
@@ -179,7 +179,7 @@ def find(words: list, top: int, db_path: Path | None) -> tuple:
         got = lines_holding(db_path, words, 1000)
     else:
         got = []
-    more, left = live_lines(past, words)
+    more, left = running_lines(past, words)
     if not got and not more and any(" " in w.strip() for w in words):        # one argument with several words: each by itself
         return find(" ".join(words).split(), top, None)
     known = {row[4] for row in got}

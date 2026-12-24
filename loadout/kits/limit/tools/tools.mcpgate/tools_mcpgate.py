@@ -23,14 +23,11 @@ import re
 import sys
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
 CALL = re.compile(r"mcp__(.+)__[^_].*|mcp__(.+?)__.+")       # the last `__` is the cut; a tool that starts with `_` keeps its own
-
-
-def project_folder() -> Path:
-    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
-    digits becomes `-` in the folder's name."""
-    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
-    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
 
 
 def newest(folder: Path, k: int) -> list[Path]:
@@ -85,7 +82,7 @@ def silent_servers(files: list[Path], known: set[str]) -> tuple[list[str], set[s
 def main(argv: list[str]) -> int:
     if argv[1:2] == ["--selftest"]:
         return selftest()
-    folder = Path(argv[1]) if len(argv) > 1 and not argv[1].startswith("--") else project_folder()
+    folder = Path(argv[1]) if len(argv) > 1 and not argv[1].startswith("--") else kit.transcripts_home()
     k = int(argv[argv.index("--k") + 1]) if "--k" in argv else 30
     config = Path(argv[argv.index("--config") + 1]) if "--config" in argv else None
     files = newest(folder, k)

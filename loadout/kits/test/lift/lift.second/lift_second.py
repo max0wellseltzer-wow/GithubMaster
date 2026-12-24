@@ -61,7 +61,7 @@ def packed(top: Path, diff: str, moved: int, ask: str) -> str:
             "note its token cost, then stop.")
 
 
-def changed_lines(diff: str) -> int:
+def moved_lines(diff: str) -> int:
     return sum(1 for x in diff.splitlines() if x[:1] in "+-" and x[:3] not in ("+++", "---"))
 
 
@@ -75,7 +75,7 @@ def reply(ev: dict, env: dict | None = None) -> dict | None:
         floor = int(env.get("GHM_SECOND_LINES") or 10)
     except ValueError:
         floor = 10
-    moved = changed_lines(diff)
+    moved = moved_lines(diff)
     done = kit.load(top, "second-read-said.json")
     if not diff or moved < floor or done.get(str(ev.get("session_id", ""))):
         return None
@@ -122,7 +122,7 @@ def main(argv: list) -> int:
         kit.run(reply)
     top = kit.root({})
     diff = work(top, "")
-    moved = changed_lines(diff)
+    moved = moved_lines(diff)
     print(packed(top, diff, moved, " ".join(argv[1:]) or "(not given: judge the diff by itself)") if moved else "lift.second: nothing changed here")
     return 0
 

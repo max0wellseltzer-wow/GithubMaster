@@ -135,7 +135,7 @@ def is_claude(comm: str, line: str) -> bool:
         w.rsplit("/", 1)[-1].lower() in ("claude", "claude.exe") or "/claude-code/" in w for w in first)
 
 
-def session_of(table: dict, start: int) -> int:
+def session_pid(table: dict, start: int) -> int:
     """The Claude process this hook runs under: the nearest one above `start`, or `start` when none is seen."""
     pid = start
     for _ in range(40):
@@ -260,7 +260,7 @@ def answered(ev: dict) -> bool:
 def reply(ev: dict, session: int = 0) -> dict | None:
     if ev.get("tool_name") != "Bash" or not targets(kit.command(ev)):
         return None
-    why = judge(kit.command(ev), session or session_of(proc_table(), os.getppid()), str(ev.get("session_id") or ""))
+    why = judge(kit.command(ev), session or session_pid(proc_table(), os.getppid()), str(ev.get("session_id") or ""))
     return kit.deny(why) if why and not answered(ev) else None
 
 

@@ -46,7 +46,7 @@ def at(text: str) -> str:
     return next((name for name, address in SERVICES.items() if re.search(address, text, re.I)), "")
 
 
-def in_code(code: str) -> str:
+def spent_by_code(code: str) -> str:
     """The service a program given on the command line calls: its address or its library, and something that calls."""
     if not re.search(CALLS, code, re.I):
         return ""
@@ -69,14 +69,14 @@ def in_shell(command: str) -> str:
         elif argv[0] in WORDS:
             found = ""
         elif re.match(RUNS, argv[0]):
-            found = in_code(" ".join(argv[1:])) if {"-c", "-e", "-r"} & set(argv[1:]) else at(" ".join(argv[1:]))
+            found = spent_by_code(" ".join(argv[1:])) if {"-c", "-e", "-r"} & set(argv[1:]) else at(" ".join(argv[1:]))
         else:
             name = argv[0].split("@")[0].lower()
             found = NAMES.get(name, "") if len(argv) > 1 and argv[1] not in FREE else ""
             found = found or at(" ".join(argv[1:]))
         if found:
             return found
-    return next((name for argv, code in kit.fed(command) if argv and re.match(RUNS, str(argv[0])) and (name := in_code(str(code)))), "")
+    return next((name for argv, code in kit.fed(command) if argv and re.match(RUNS, str(argv[0])) and (name := spent_by_code(str(code)))), "")
 
 
 def service(ev: dict) -> str:
