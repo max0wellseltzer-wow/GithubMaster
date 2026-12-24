@@ -2,7 +2,7 @@
 
     python .claude/hooks/changed.py <path> [...]          one line a file: "unchanged|changed|new|gone <file>"; exit 1 if any is not unchanged
     python .claude/hooks/changed.py --mark <path> [...]   record the files as digested now (a folder: every file under it)
-    python changed.py --index <index.md> <folder>         "missing: <note>" / "unindexed: <note>" lines, at most 10; nothing when clean
+    python changed.py --index <index.md> <folder>         "missing: <note>" / "unindexed: <note>" lines, at most 10; nothing when clean; exit 1 when the index or the folder is not there
     python changed.py --lines <file>                      "lines A-B" for each 50-line chunk changed since the last --lines run
     python changed.py --selftest
 
@@ -64,10 +64,9 @@ CHUNK = 50
 
 def audit(index: Path, folder: Path) -> list:
     """From index.stale: notes the index lists that are gone, and notes it does not list."""
-    try:
-        text = index.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
+    text = index.read_text(encoding="utf-8", errors="replace")          # no index: an error, never a clean audit
+    if not folder.is_dir():
+        raise NotADirectoryError(f"no folder at {folder}")
     listed, out = set(), []
     for token in TOKEN.findall(text):
         rel = os.path.normpath(token).replace("\\", "/")
@@ -129,6 +128,9 @@ def selftest() -> int:
     (repo / "a.md").write_text("x\n", encoding="utf-8")
     (repo / "b.md").write_text("y\n", encoding="utf-8")
     bad += ["--index audit wrong"] * (audit(repo / "index.md", repo) != ["missing: ghost.md", "unindexed: b.md"])
+    for index, folder in (("gone.md", "."), ("index.md", "gone")):
+        done = subprocess.run([sys.executable, "-B", __file__, "--index", index, folder], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+        bad += [f"--index {index} {folder} called clean what it could not read"] * (done.returncode != 1 or "nothing audited" not in done.stderr)
     big = repo / "big.txt"
     big.write_text("".join(f"row {n}\n" for n in range(1, 201)), encoding="utf-8")
     bad += ["first --lines run did not name the whole file"] * (line_ranges(repo, big) != [(1, 200)])
@@ -146,7 +148,10 @@ if __name__ == "__main__":
     if args[:1] == ["--selftest"]:
         sys.exit(selftest())
     if args[:1] == ["--index"] and len(args) == 3:
-        print("\n".join(audit(Path(args[1]).resolve(), Path(args[2]).resolve())))
+        try:
+            print("\n".join(audit(Path(args[1]).resolve(), Path(args[2]).resolve())))
+        except OSError as err:
+            sys.exit(f"changed: nothing audited: {err}")
         sys.exit(0)
     if args[:1] == ["--lines"] and len(args) == 2:
         for first, last in line_ranges(Path.cwd(), Path(args[1])):

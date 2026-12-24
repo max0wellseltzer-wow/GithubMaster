@@ -397,7 +397,7 @@ GHM_HOOK(coupling_git) {
 
 // ---- find/recent/recent.files ------------------------------------------------------------------------------
 namespace {
-void recent_walk(const fs::path& here, const std::string& rel, std::vector<std::pair<double, std::string>>& found) {
+void recent_walk(const fs::path& here, const std::string& rel, std::vector<std::pair<double, std::string>>& found, size_t& left) {
     static const std::set<std::string> skip = {".git", "node_modules", "graphify-out", "__pycache__"};
     std::error_code e;
     fs::directory_iterator it(here, e), end;
@@ -408,18 +408,23 @@ void recent_walk(const fs::path& here, const std::string& rel, std::vector<std::
         std::error_code e2;
         (it->is_directory(e2) ? dirs : names).push_back(it->path().filename().string());
     }
+    std::sort(names.begin(), names.end());                       // name order, as the Python walks: the limit cuts both alike
+    std::sort(dirs.begin(), dirs.end());
     for (auto& name : names) {
+        if (!left) return;
+        --left;
         double mtime;
         long long size;
         if (fd_stat(here / name, mtime, size)) found.emplace_back(mtime, rel == "." ? name : rel + "/" + name);
     }
     for (auto& d : dirs) {
+        if (!left) return;
         std::string at = rel + "/" + d;
         at.erase(0, at.find_first_not_of("./") == std::string::npos ? at.size() : at.find_first_not_of("./"));
         if (skip.count(d) || at == "scratch/out") continue;
         std::error_code e3;
         if (fs::is_symlink(fs::symlink_status(here / d, e3))) continue;
-        recent_walk(here / d, rel == "." ? d : rel + "/" + d, found);
+        recent_walk(here / d, rel == "." ? d : rel + "/" + d, found, left);
     }
 }
 
@@ -429,18 +434,36 @@ std::string recent_ago(double secs) {
         if (secs >= size) return std::to_string(static_cast<long long>(std::floor(secs / size))) + unit + " ago";
     return "just now";
 }
+
+std::string recent_hot(const fs::path& top) {                    // the files in 2 or more of the last 10 commits
+    std::map<std::string, int> seen;
+    for (auto& row : fd_nonempty_lines(kit::git(top, "log -10 --name-only --format=format:"))) {
+        std::string name = kit::strip(row);
+        std::error_code e;
+        if (!name.empty() && fs::is_regular_file(top / name, e)) ++seen[name];
+    }
+    std::vector<std::pair<int, std::string>> hot;
+    for (auto& [f, n] : seen) if (n >= 2) hot.emplace_back(n, f);
+    std::sort(hot.begin(), hot.end(), [](auto& a, auto& b) { return a.first != b.first ? a.first > b.first : a.second < b.second; });
+    if (hot.size() > 6) hot.resize(6);
+    std::vector<std::string> said;
+    for (auto& [n, f] : hot) said.push_back(f + " (" + std::to_string(n) + ")");
+    return said.empty() ? "" : "\n[recent] in 2+ of the last 10 commits (likeliest to change next): " + kit::join(said, ", ");
+}
 }  // namespace
 
 GHM_HOOK(recent_files) {
     fs::path top = kit::root(ev);
     double now = fd_now();
     std::vector<std::pair<double, std::string>> rows;
-    recent_walk(top, ".", rows);
+    size_t left = 20000;
+    recent_walk(top, ".", rows, left);
     std::sort(rows.begin(), rows.end(), [](auto& a, auto& b) { return a.first != b.first ? a.first > b.first : a.second > b.second; });
     if (rows.size() > 6) rows.resize(6);
     if (rows.empty()) return Json();
     std::string text = "[recent] where you left off, last modified:";
     for (auto& [t, f] : rows) text += "\n  " + recent_ago(now - t) + "  " + f;
+    text += recent_hot(top);
     return kit::context("SessionStart", text);
 }
 

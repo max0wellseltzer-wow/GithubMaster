@@ -46,8 +46,7 @@ EVENT = "SubagentStart"
 def install(repo: Path, lines: int | None = None, calls: int | None = None) -> None:
     repo = Path(repo).resolve()
     chosen = {name: str(value) for name, value in ((allowance.LINES, lines), (allowance.CALLS, calls)) if value is not None}
-    if not repo.is_dir():
-        raise SystemExit(f"REFUSED: {repo} is not a folder.")
+    settings_merge.repo_folder(repo)
     if any(int(value) < 1 for value in chosen.values()):
         raise SystemExit("REFUSED: --lines and --calls must be 1 or more.")
     dest = repo / ".claude" / "hooks" / "allowance.py"

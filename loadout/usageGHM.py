@@ -171,7 +171,7 @@ def session_row(path: Path, done_stubs: set[str]) -> dict:
     for item in lines:
         kind, message = item.get("type"), item.get("message") if isinstance(item.get("message"), dict) else {}
         row["began"] = row["began"] or when(item)
-        if kind == "user" and not item.get("isSidechain"):
+        if kind == "user" and not item.get("isSidechain") and not item.get("isCompactSummary"):
             content = message.get("content")
             if isinstance(content, str) and GOAL.match(content):
                 row["goals"] += 1
@@ -224,7 +224,7 @@ def replies(path: Path) -> list[dict]:
     out, before, cur = [], "", None
     for item in read_jsonl(path)[0]:
         message = item.get("message") if isinstance(item.get("message"), dict) else {}
-        if item.get("isSidechain") or item.get("isMeta"):
+        if item.get("isSidechain") or item.get("isMeta") or item.get("isCompactSummary"):
             continue
         if item.get("type") == "user":
             content = message.get("content")
@@ -328,7 +328,7 @@ def anatomy(path: Path, high: int = HIGH) -> dict:
                     size, name = len(message_text(part.get("content", ""))), names.get(part.get("tool_use_id"), "?")
                     results[name] = results.get(name, 0) + size
                     biggest.append((size, name, asked.get(part.get("tool_use_id"), "")))
-        elif kind == "user" and isinstance(content, str) and not item.get("isMeta") and not item.get("isSidechain"):
+        elif kind == "user" and isinstance(content, str) and not any(item.get(k) for k in ("isMeta", "isCompactSummary", "isSidechain")):
             sent.setdefault(content, 1)
         elif kind == "attachment" and isinstance(item.get("attachment"), dict) and str(item["attachment"].get("type", "")).startswith("hook"):
             text = hook_text(item["attachment"])
@@ -451,6 +451,8 @@ def selftest() -> int:
                  {"type": "queue-operation", "operation": "enqueue", "content": "q" * 50},       # ... delivered again by a restart
                  {"type": "queue-operation", "operation": "remove", "content": "q" * 50},
                  {"type": "user", "message": {"content": "Stop hook feedback: a check failed"}},
+                 # the summary a compaction leaves: nobody typed it, whatever it quotes
+                 {"type": "user", "isCompactSummary": True, "message": {"content": "goal: again. Stop hook feedback: old. Did you test it?"}},
                  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill"}]}},
                  {"type": "attachment", "attachment": {"type": "hook_success", "content": "y" * 120}},
                  {"type": "attachment", "attachment": {"type": "hook_additional_context", "content": ["lift.decider: " + "z" * 16]}},

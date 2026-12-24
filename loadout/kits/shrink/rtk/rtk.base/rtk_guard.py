@@ -74,13 +74,19 @@ def pre_hooks(top: Path) -> list | None:
     switchboard's slots that are not off and the start list. Read alone, the settings said RTK IS OFF at every
     session start and the installer ran again each time (2026-12-18). hookkit.py is beside this file where it was
     installed and in kits/ where it lives; None where it is in neither place."""
+    kit = hookkit()
+    return [row["command"] for row in kit.hooks_in_force(top, "PreToolUse")] if kit else None
+
+
+def hookkit():
+    """The module, or None where it is in neither place."""
     place = next((p for p in (HERE.parent, *HERE.parents[1:4]) if (p / "hookkit.py").is_file()), None)
     if place is None:
         return None
     if str(place) not in sys.path:
         sys.path.insert(0, str(place))
-    import hookkit
-    return [row["command"] for row in hookkit.hooks_in_force(top, "PreToolUse")]
+    import hookkit as kit
+    return kit
 
 
 # rtk 0.49 rewrites `python -m pytest` to `rtk pytest`, which runs pytest without the repo on the import path:
@@ -148,8 +154,20 @@ def rules(kind: str) -> list[str]:
     return out
 
 
+def read(command: str) -> list[str]:
+    """Each command of the line: as typed between its joints, and as kit.commands reads it, through VAR=x, sudo, brackets,
+    $( ), bash -c and the like (guard.forcepush's reading, 2026-12-24: 15 of 16 such shapes hid an rtk command here)."""
+    typed = [part.strip() for part in re.split(r"&&|\|\||[;|&\n]", command) if part.strip()]
+    kit = hookkit()
+    return typed + ([line for argv in kit.commands(command, slashes=os.name == "nt") if (line := " ".join(argv)) not in typed] if kit else [])
+
+
+def bare(part: str) -> str:
+    return re.sub(r"^(?:(?:\S*[/\\])?rtk(?:\.exe)?\s+(?:proxy\s+)?)+", "", part)
+
+
 def parts(command: str) -> list[str]:
-    return [re.sub(r"^rtk\s+", "", part.strip()) for part in re.split(r"&&|\|\||[;|\n]", command) if part.strip()]
+    return [bare(part) for part in read(command)]
 
 
 def covered(command: str, kind: str) -> str:
@@ -246,7 +264,7 @@ def reply(event) -> tuple[int, str, str]:
     command = str((ti if isinstance(ti, dict) else {}).get("command") or "")
     if event.get("tool_name") != "Bash" or not command:
         return 0, "", ""
-    wrapped = re.search(r"(^|[;&|]\s*)rtk\s", command)
+    wrapped = any(bare(part) != part for part in read(command))
     broken = unreadable() if wrapped else []
     if broken:                          # fail closed: a rule that cannot be read is not a rule that allows
         return 0, json.dumps({"hookSpecificOutput": {
@@ -287,6 +305,12 @@ def selftest() -> int:
         got = reply({"tool_name": "Bash", "tool_input": {"command": "rtk git reset --hard"}})
         if got[0] != 2 or "git reset --hard" not in got[2] or got[1]:
             bad.append(f"rtk-wrapped denied command gave {got!r}")
+        ask = lambda line: reply({"tool_name": "Bash", "tool_input": {"command": line}})  # noqa: E731
+        kit = hookkit()
+        bad += [f"a denied rtk command was let through: {line}" for line in
+                (kit.disguised("rtk git reset --hard") if kit else []) + ["rtk proxy git reset --hard HEAD~1"] if ask(line)[0] != 2]
+        bad += [f"refused, but no denied command runs: {line}" for line in ("git reset --hard", "rtk git status", "echo rtk git reset --hard",
+                "git commit -m 'rtk git reset --hard'", "sleep 1 & rtk git log") if ask(line) != quiet]
     finally:
         rules, unreadable = saved
     bad += selftest_start()

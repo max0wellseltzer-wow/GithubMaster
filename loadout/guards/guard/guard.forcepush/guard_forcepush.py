@@ -105,6 +105,7 @@ def selftest() -> int:
                "git push --force-with-lease origin feature", "git push --force-if-includes origin x", "git status",
                "git commit -m 'git push -f is refused'", "echo git push -f", "git push -o ci.skip origin x",
                "git push origin HEAD:feature", "git fetch -f origin", "git pull --rebase"]
+    refused += kit.disguised("git push --force origin main")
     bad = [f"not refused: {line}" for line in refused if not rewrites(line)]
     bad += [f"refused: {line}" for line in allowed if rewrites(line)]
     bad += ["a force after the branch was not refused"] * (not rewrites("git push origin main --force"))

@@ -179,8 +179,8 @@ def reply(ev: dict) -> dict | None:
         return None
     if not has_pytest(top):                # before the stamp: files skipped now are checked once pytest is installed
         return None
-    kit.save(top, STATE, {"checked": mark})
     found = check(top, files, time.time() + BUDGET)
+    kit.save(top, STATE, {"checked": mark})              # after the check: saved before, one that was stopped part way was never made again
     if not found:
         return None
     return kit.block("[deep.check] Ran twice.diff and mutate.flip on the tests of your changed files:\n"
@@ -213,7 +213,19 @@ def selftest() -> int:
     # bytes, not text: on Windows `original` already holds "\r\n", and write_text would make it "\r\r\n"
     (top / "calc.py").write_bytes(original + "\ndef small(x):\n    return x < 3\n".encode())
     changed_bytes = (top / "calc.py").read_bytes()
-    got = reply(ev)
+    global check
+    whole = check
+
+    def stopped(*_) -> list:
+        raise KeyboardInterrupt
+    check = stopped
+    try:
+        reply(ev)
+        bad += ["the planted stop did not happen"]
+    except KeyboardInterrupt:
+        pass
+    check = whole
+    got = reply(ev)                                       # a check stopped part way is made again at the next stop
     text = str((got or {}).get("reason") or "")
     bad += ["the untested `>` survivor was not named"] * ("calc.py:2" not in text)
     bad += ["the untested new `<` was not named"] * ("calc.py:8" not in text)

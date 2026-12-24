@@ -24,8 +24,7 @@ def install(repo: Path, event: str, style: str = "gloss") -> Path:
     if style not in STYLES:
         raise SystemExit(f"REFUSED: style {style!r}; one of {', '.join(STYLES)}.")
     repo = Path(repo).resolve()
-    if not repo.is_dir():
-        raise SystemExit(f"REFUSED: {repo} is not a folder.")
+    settings_merge.repo_folder(repo)
     hook = repo / ".claude" / "hooks" / "cave_line.py"    # as settings_merge.place, which older checkouts lack
     hook.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "cave_line.py", hook)
