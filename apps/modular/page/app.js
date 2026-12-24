@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id),el=(t,o={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(o))a in e&&a!=='list'?e[a]=v:e.setAttribute(a,v);e.append(...k.filter(x=>x!=null&&x!==false));return e};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,clamp=(a,l,h)=>Math.max(l,Math.min(h,a));
-const MOM=['Wake','Ask','Before','After','Wrap'],MOMS=['A session starts','You ask for something','Claude is about to do something','Something just happened','Claude says it is finished'],MC=['#ffc21a','#2f8cff','#ff4b3e','#19c37d','#c86bff'];
+const MOM=['Session starts','You ask','Before it acts','After it acts','It finishes'],SHORT=['starts','you ask','before','after','finish'],MOMS=['A session starts','You ask for something','Claude is about to do something','Something just happened','Claude says it is finished'],MC=['#ffc21a','#2f8cff','#ff4b3e','#19c37d','#c86bff'];
 const EV={SessionStart:0,UserPromptSubmit:1,PreModelSwitch:1,PreToolUse:2,SubagentStart:2,PostToolUse:3,PostToolUseFailure:3,Stop:4,SubagentStop:4,PreCompact:4,SessionEnd:4};
 /* kind: [plain name, block colour, ink on it] */
 const K={guards:['Guards','#d8361f','#fff'],limit:['Limits','#1f5fd0','#fff'],shrink:['Shrinkers','#f0b01c','#211811'],checks:['Checks','#0f8a5f','#fff'],find:['Finders','#0c7f91','#fff'],remember:['Memory','#7a3fb8','#fff'],guide:['Guides','#e8731a','#211811'],test:['Testers','#e2659a','#211811'],watch:['Meters','#53607a','#fff'],reflex:['Reflexes','#a3b81f','#211811'],loom:['Loom','#8c5a34','#fff'],mirror:['Mirror','#4a4a52','#fff'],
@@ -57,7 +57,7 @@ let tt;function toast(t,b,f){const d=el('div',{},el('span',{textContent:t}));if(
 let W,seq=0,wait=new Map(),booted=0,specKey=null;
 const code={};const part=k=>code[k]??=fetch(`code/${k}.json`).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{delete code[k];throw e});
 const ask=q=>new Promise(r=>{const id=++seq;wait.set(id,r);W.postMessage({id,q})});
-function startEngine(){W=new Worker('worker.js');W.onmessage=e=>{const d=e.data;if('boot'in d){booted=d.boot;if(d.boot===1)read('<b>Tap a pad.</b> A signal goes through your rack, and GHM’s own code answers.');else if(d.boot<0)read('<b>GHM’s code could not start here.</b> Reload the page to try again.');return}wait.get(d.id)?.(d.r);wait.delete(d.id)};W.onerror=()=>{booted=-1;read('<b>GHM’s code could not start here.</b> Reload the page to try again.')}}
+function startEngine(){W=new Worker('worker.js');W.onmessage=e=>{const d=e.data;if('boot'in d){booted=d.boot;if(d.boot===1)read('<b>You’re building a harness for Claude.</b> Whatever happens goes in at START, past your modules in number order, and out at END. Tap a pad to send something.');else if(d.boot<0)read('<b>GHM’s code could not start here.</b> Reload the page to try again.');return}wait.get(d.id)?.(d.r);wait.delete(d.id)};W.onerror=()=>{booted=-1;read('<b>GHM’s code could not start here.</b> Reload the page to try again.')}}
 async function filesOf(n){
  if(S.mine[n])return{files:{['.claude/hooks/'+S.mine[n].f]:S.mine[n].c},hooks:[[S.mine[n].e,S.mine[n].on||'',`python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/${S.mine[n].f}"`]],deny:[],needs:[],main:'.claude/hooks/'+S.mine[n].f};
  const p=P[n],[a,b]=await Promise.all([part(p.k),part('shared')]),m=a.m[n];if(!m)return null;
@@ -109,11 +109,11 @@ function trip(sig,rows,dur,done){
  const firstPost=st.findIndex(a=>a.r.e.startsWith('PostTool')),runX=s.k==='command'&&post?(firstPost<0?x1-22:firstPost===0?st[0].x-(st[0].x-x0)*.45:(st[firstPost-1].x+st[firstPost].x)/2):null;
  const big=Math.max(pre.length,s.k==='write'?s.text.length:0,s.k==='read'?s.text.length:0),n0=mass(big),n1=runX!=null?mass(post.length):n0,N=Math.max(n0,n1);
  const stop=st.find(a=>isBad(a.r.v)),swaps=st.filter(a=>a.r.v==='swap'),end=swaps.length?swaps[swaps.length-1].r.to:post.length||big;
- fx={sig,st,x0,x1,runX,N,n0,n1,a0:ampl(big),a1:runX!=null?ampl(post.length):ampl(big),stop,end,pre,post:post.slice(0,900)||pre,t:0,dur,len:dur*.75,done,landed:0,rows,harm:sig.harm&&!stop&&!(sig.i!==4&&rows.some(r=>r.v==='swap'||(r.v==='say'&&r.e!=='SessionStart')))};Buddy.go(fx)}
+ fx={sig,st,x0,x1,runX,N,n0,n1,a0:ampl(big),a1:runX!=null?ampl(post.length):ampl(big),stop,end,pre,post:post.slice(0,900)||pre,t:0,dur,len:dur*.75,done,landed:0,rows,harm:sig.harm&&!stop&&!handled(sig,rows).length};Buddy.go(fx)}
 const jit=(i,k)=>((Math.imul(i+1,2654435761^k*40503)>>>0)%1000)/1000;
 function drawFx(dt){
  const f=fx;f.t+=dt;const mid=Hd*.54,v=(f.x1-f.x0)/f.dur,mono='600 13px ui-monospace,Menlo,Consolas,monospace';
- g.strokeStyle='#ffffff14';g.beginPath();g.moveTo(0,mid);g.lineTo(Wd,mid);g.stroke();
+ ends();g.strokeStyle='#ffffff14';g.lineWidth=1;g.beginPath();g.moveTo(0,mid);g.lineTo(Wd,mid);g.stroke();
  /* stations */
  f.st.forEach((s,i)=>{const at=(s.x-f.x0)/v,on=f.t>=at,q=s.r.v==='quiet';if(on&&!s.hit){s.hit=f.t||.001;arrive(s)}
   const age=s.hit?f.t-s.hit:9,c=q?'#8a7f6d':VC[s.r.v];g.globalAlpha=q?.4:1;
@@ -147,21 +147,32 @@ function drawFx(dt){
  let row=0;for(const s of f.st){if(!s.hit||s.r.v==='quiet')continue;const age=f.t-s.hit,z=age<.16?1+(.16-age)*7:1;let w=VW[s.r.v];if(s.r.v==='swap'&&s.r.from){const p=Math.round(100-100*s.r.to/s.r.from);w=(p<0?'+'+-p:'−'+p)+'%'}
   const fs=clamp(Wd*.085,26,46);g.font=`700 ${fs}px ${F}`;const tw=g.measureText(w).width/2+4,cx=clamp(s.x,tw+4,Wd-tw-4),y=mid+fs*.36+(f.st.filter(a=>a.r.v!=='quiet').length>1?((row%3)-1)*fs*.9:0);
   g.save();g.translate(cx,y);g.scale(z,z);g.lineWidth=7;g.lineJoin='round';g.strokeStyle='#0d0d12';g.strokeText(w,0,0);g.fillStyle=VC[s.r.v];g.fillText(w,0,0);g.restore();
-  g.font='600 14px '+F;const nm=nameOf(s.r.m),nw=g.measureText(nm).width/2+3;g.fillStyle='#fff6e0';g.fillText(nm,clamp(s.x,nw+2,Wd-nw-2),14+(row%2)*14);row++}
+  g.font='600 14px '+F;const ix=S.mods.findIndex(m=>m.n===s.r.m)+1,nm=(ix?ix+'  ':'')+nameOf(s.r.m),nw=g.measureText(nm).width/2+3;g.fillStyle='#fff6e0';g.fillText(nm,clamp(s.x,nw+50,Wd-nw-34),14+(row%2)*14);row++}
  /* the lamp at the end */
  const land=f.dur+.03;if(!f.landed&&f.t>=(f.stop?(f.stop.x-f.x0)/v+.05:land)){f.landed=1;finish(f)}
- lamp(f.landed?f.harm?'#ff3b2f':f.stop?'#4a4038':'#49e896':'#4a4038',f.sig.to,f.landed&&!f.stop);
+ drawTarget(f);
  if(f.t>f.dur+f.len+1.4&&!f.freeze){f.freeze=1}
  if(f.t>f.dur+f.len+5){fx=null}}
-function lamp(c,to,on){const y=Hd*.54;g.fillStyle=c;if(on){g.globalAlpha=.25;g.beginPath();g.arc(Wd-20,y,19,0,7);g.fill();g.globalAlpha=1}g.beginPath();g.arc(Wd-20,y,10,0,7);g.fill();g.fillStyle='#f6ecd8';g.font='600 13px '+F;g.textAlign='right';if(to)g.fillText('to '+to,Wd-7,Hd-7)}
 let phase=0,lvl=0;
-function drawIdle(){const mid=Hd*.54,T=idleText()||'GithubMaster · tap a pad · ';if(ana){ana.getByteTimeDomainData(wave);let m=0;for(const x of wave)m=Math.max(m,Math.abs(x-128));lvl+=(m/128-lvl)*.2}
+/* the harness as a map: START, every module in the order a signal meets it, END */
+let mapHits=[];
+function drawMap(){const y=Hd*.6,xa=50,xb=Wd-34,cw=(xb-xa)/5,wide=cw>120;mapHits=[];g.textAlign='center';
+ g.strokeStyle='#ffc86199';g.lineWidth=3;g.beginPath();g.moveTo(16,y);g.lineTo(Wd-26,y);g.stroke();
+ for(let i=0;i<7;i++){const x=16+((phase*26+i*(Wd-44)/7)%(Wd-44));g.fillStyle='#ffe2a0';g.beginPath();g.moveTo(x+6,y);g.lineTo(x-4,y-5);g.lineTo(x-4,y+5);g.fill()}
+ ends(y);
+ for(let k=0;k<5;k++){const x=xa+cw*(k+.5),on=S.mods.map((m,i)=>[m,i]).filter(([m])=>{const p=info(m.n);return p.st==='live'&&p.j.includes(k)&&!m.off?.includes(k)});
+  g.fillStyle=MC[k];g.beginPath();g.arc(x,y,on.length?7:4,0,7);g.fill();g.fillStyle='#f6ecd8';g.font=`600 ${wide?15:13}px ${F}`;g.fillText(wide?MOM[k]:SHORT[k],x,y+24);
+  const room=Math.max(1,Math.floor((y-34)/22)),show=on.length>room?on.slice(0,room-1):on;show.forEach(([m,i],q)=>{const p=info(m.n),[,c,ink]=K[p.k],yy=y-26-q*22,w=wide?Math.min(cw-8,150):24;g.globalAlpha=GHM?1:.18;g.fillStyle=c;g.beginPath();g.roundRect(x-w/2,yy-9,w,19,5);g.fill();g.fillStyle=ink;g.font='700 14px '+F;g.fillText(wide?`${i+1}  ${nameOf(m.n)}`.slice(0,24):String(i+1),x,yy+5);g.globalAlpha=1;mapHits.push([x-w/2-4,yy-11,w+8,23,m])});
+  if(show.length<on.length){g.fillStyle='#f6ecd8';g.font='600 13px '+F;g.fillText('+'+(on.length-show.length),x,y-26-show.length*22+5)}}
+ g.textAlign='left';g.font='600 14px '+F;g.fillStyle='#f6ecd8cc';g.fillText(!GHM?'Harness switched out: straight through':S.mods.length?'Your harness for Claude':'Your harness is empty. Add a module.',50,15)}
+function ends(y){g.font='700 14px '+F;for(const[x,t,c]of[[8,'START','#49e896'],[Wd-8,'END','#ff7a5c']]){g.textAlign=x<20?'left':'right';g.fillStyle=c;g.fillText(t,x,15)}g.textAlign='center'}
+function drawIdle(){const T=idleText();if(!T)return drawMap();const mid=Hd*.54;if(ana){ana.getByteTimeDomainData(wave);let m=0;for(const x of wave)m=Math.max(m,Math.abs(x-128));lvl+=(m/128-lvl)*.2}
  g.font='600 13px ui-monospace,Menlo,Consolas,monospace';g.textAlign='center';const n=Wd/9|0;for(let i=0;i<=n;i++){const x=i*9;g.globalAlpha=.75;g.fillStyle='#ffe2a0';g.fillText(T[(i+(phase*2|0))%T.length],x,mid+4+Math.sin(x*.035+phase)*Hd*(.16+lvl*.3)*Math.sin(x/Wd*3.14))}g.globalAlpha=1}
 function drawAudio(){if(!ana)return;ana.getByteTimeDomainData(wave);g.strokeStyle='#f0a02c66';g.lineWidth=1.5;g.beginPath();for(let i=0;i<256;i++){const x=i/255*Wd,y=Hd*.54+(wave[i]-128)/128*Hd*.55;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
 function size(){const d=Math.min(2,devicePixelRatio||1),r=cv.getBoundingClientRect();if(!r.width)return;Wd=r.width;Hd=r.height;cv.width=Wd*d;cv.height=Hd*d;g.setTransform(d,0,0,d,0,0);const c=$('cables'),q=$('rackwrap').getBoundingClientRect();c.width=q.width*d;c.height=q.height*d;cg.setTransform(d,0,0,d,0,0);cg.w=q.width;cg.h=q.height;ports()}
 function counters(){g.font='600 13px '+F;g.textAlign='left';g.fillStyle='#f6ecd8bb';g.fillText(`kept out ${S.shut}   trimmed ${kfmt(S.trim)}   ${Buddy.text()}`,8,Hd-7)}
 function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!document.hidden){phase+=calm?0:dt*1.4;g.clearRect(0,0,Wd,Hd);g.save();if(shake>.2&&!calm){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.86}
- drawAudio();fx?drawFx(dt):ovl||drawIdle();eggDraw(dt);Egg.poke();g.restore();if(flash>.02){g.globalAlpha=flash;g.fillStyle=flashC;g.fillRect(0,0,Wd,Hd);g.globalAlpha=1;flash*=.88}if(!fx||fx.landed)counters();drawCables(dt);buddyDraw(dt)}requestAnimationFrame(frame)}
+ drawAudio();fx?drawFx(dt):ovl||drawIdle();eggDraw(dt);Egg.poke();g.restore();if(flash>.02){g.globalAlpha=flash;g.fillStyle=flashC;g.fillRect(0,0,Wd,Hd);g.globalAlpha=1;flash*=.88}if(!fx||fx.landed)counters();const cv0=!fx&&!job&&now>readUntil;if($('cov').hidden===cv0){$('cov').hidden=!cv0;$('say').hidden=cv0}drawCables(dt);buddyDraw(dt)}requestAnimationFrame(frame)}
 
 /* what happens when the signal reaches a module */
 function arrive(s){const r=s.r;if(r.v!=='quiet')Buddy.hit(r.v);voice(r.m,r.v);const c=document.querySelector(`.mod[data-n="${CSS.escape(r.m)}"]`);
@@ -176,7 +187,7 @@ function finish(f){Buddy.end(f);const s=f.stop?.r,sw=f.rows.filter(r=>r.v==='swa
  else read(f.harm?`<b>It got through.</b> ${esc(f.sig.harm)}`:`<b>Clean pass.</b> ${f.rows.length?`${new Set(f.rows.map(r=>r.m)).size} listened, nobody minded.`:'No module listens for this one.'}`,f,f.harm);
  for(const r of f.rows)if(r.v!=='quiet'&&r.v!=='crash')discover(r,f.sig);checkGoals(f);Egg.finish(f);save();fxLast=f;f.done?.(f)}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),clean=t=>String(t||'').replace(/^\s*\[[\w.+-]+\]\s*/,'').replace(/<[^>]{1,40}>/g,'').replace(/\s+/g,' ').trim().slice(0,400);
-let lastTrip=null;function read(h,f,help){$('say').innerHTML=h;if(f)lastTrip=f}
+let lastTrip=null;function read(h,f,help){readUntil=performance.now()+8000;$('say').innerHTML=h;if(f)lastTrip=f}
 
 /* ---------- sending ---------- */
 let busy=0;
@@ -229,14 +240,14 @@ const constKnob=(m,[c,v,help],after)=>{const sc=scale(v);return knob({label:c,ge
 function touched(m){save();if(!S.knobTip){S.knobTip=1;toast('That changed a real number in GHM’s code. Send a signal to feel it.')}}
 function jack(m,k,label){const on=!m?.off?.includes(k),b=el('button',{className:'jack','aria-label':label,title:label});b.style.setProperty('--c',MC[k]);b.dataset.m=k;if(m){b.dataset.i=m.id;b.setAttribute('aria-pressed',on)}b.onpointerdown=e=>grab(e,m,k,b);b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&m){e.preventDefault();plug(m,k,!on)}};return b}
 let uid=1;
-function face(m){const p=info(m.n),[,,ki]=K[p.k],f=el('article',{className:'mod'});f.dataset.n=m.n;f.dataset.i=m.id;f.style.setProperty('--ki',ki);f.innerHTML=art(p);
- const two=p.nick&&p.k!=='mine';f.append(el('button',{className:'top','aria-label':'Open '+nameOf(m.n),onclick:()=>openMod(m)},el('span',{textContent:p.nick||p.n.replace('.',' ')}),el('small',{textContent:two?p.n:K[p.k][0].toLowerCase()})));
+function face(m){const p=info(m.n),[,,ki]=K[p.k],f=el('article',{className:'mod'}),no=S.mods.indexOf(m)+1;f.dataset.n=m.n;f.dataset.i=m.id;f.style.setProperty('--ki',ki);f.innerHTML=art(p);
+ const two=p.nick&&p.k!=='mine';f.append(el('button',{className:'top','aria-label':'Open '+nameOf(m.n),onclick:()=>openMod(m)},el('span',{textContent:p.nick||p.n.replace('.',' ')}),el('small',{textContent:two?p.n:K[p.k][0].toLowerCase()})),el('span',{className:'no',textContent:no,title:`Number ${no} in line`}));
  const mid=el('div',{className:'mid'});if(p.st==='live'&&p.kn.length)p.kn.slice(0,2).forEach(k=>mid.append(constKnob(m,k)));f.append(mid,el('div',{className:'win',textContent:rest(m.n)}));
  const j=el('div',{className:'jacks'});p.j.forEach(k=>j.append(jack(m,k,`${MOM[k]} cable on ${nameOf(m.n)}`)));f.append(j);return f}
 function master(){const f=el('article',{className:'mod',id:'master'});const kn=(label,key,to,from,show)=>knob({label,get:()=>S[key],set:v=>{S[key]=v;tune();if(key==='tempo')Egg.speed()},to,from,show});
  f.append(el('button',{className:'top',textContent:'Sound',onclick:()=>{tune8([0,2,4,5,7,9,11,12],'sawtooth',.12);found('scale')}}));const mid=el('div',{className:'mid'});mid.append(kn('speed','tempo',x=>Math.round(50+x*130),v=>(v-50)/130),kn('tone','tone',x=>x,v=>v,v=>Math.round(v*100)),kn('echo','echo',x=>x,v=>v,v=>Math.round(v*100)),kn('volume','vol',x=>x,v=>v,v=>Math.round(v*100)));f.append(mid);return f}
 function changed(){specKey=null;S.mods.forEach(m=>m.id??=uid++);uid=Math.max(uid,...S.mods.map(m=>m.id+1));
- $('mods').replaceChildren(...S.mods.map(face),el('button',{id:'add',textContent:S.mods.length?'+ Add a module':'+ Add your first module',onclick:()=>library()}),master());if(job)job.pads.forEach(p=>p.ok=null);pads();Egg.rack();ports();save()}
+ $('mods').replaceChildren(...S.mods.map(face),el('button',{id:'add',textContent:S.mods.length?'+ Add a module':'+ Add your first module',onclick:()=>library()}),master());if(job)job.pads.forEach(p=>p.ok=null);pads();Egg.rack();covSoon();ports();save()}
 function plug(m,k,on){mark();S.touched=1;m.off=(m.off||[]).filter(x=>x!==k);if(!on)m.off.push(k);const p=info(m.n);if(ac&&S.vol)osc('square',on?520:300,ac.currentTime,.05,.1,on?900:120);changed();toast(on?`${nameOf(m.n)} is listening: ${MOMS[k].toLowerCase()}.`:`Unplugged. ${nameOf(m.n)} no longer hears “${MOMS[k].toLowerCase()}”.`,on?0:'Plug back in',()=>{undo()})}
 async function add(n,quiet){if(S.mods.some(m=>m.n===n)){toast(nameOf(n)+' is already in the rack');return}
  if(job&&S.mods.length>=job.max){toast(`This job allows ${job.max} modules. Take one out first.`);return}
@@ -391,14 +402,14 @@ function racks(){if(job)endJob();const nm=el('input',{className:'field',placehol
  const list=el('div',{id:'stacks'},...STACKS.map(([n,l,d,pre])=>el('button',{className:'k',onclick:()=>load(l,`${n}: ${l.length} modules`)},el('b',{},el('span',{textContent:n}),el('span',{textContent:l.length})),d)));
  sheet('Racks',el('div',{className:'row',style:'margin-top:12px'},btn('Undo',undo),btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&p.on.length),o=[];while(o.length<7){const p=pool.splice(Math.random()*pool.length|0,1)[0];if(p)o.push(p.n)}load(o,'Seven modules, no plan')}),btn('Empty rack',()=>load([],'A clean case')),btn('First rack',()=>load(START,'The one you started with'))),
   h3('Your racks'),el('div',{className:'row'},nm,btn('Save this one',()=>{S.saved=S.saved.filter(x=>x.n!==(nm.value.trim()||'My rack'));S.saved.unshift({n:nm.value.trim()||'My rack',m:snap()});save();racks();toast('Saved')},'go')),...S.saved.map(x=>el('div',{className:'li'},el('b',{textContent:x.n}),el('small',{textContent:x.m.length+' modules: '+x.m.slice(0,4).map(m=>nameOf(m.n)).join(', ')}),btn('Load',()=>load(x.m,x.n+' is patched')))),
-  ...(sample?[h3('Say what you need'),wish,el('div',{className:'row',style:'margin-top:8px'},b)]:[]),h3('Take it home'),para('These lines set up the same rack on your own computer, in a GithubMaster folder.'),el('textarea',{className:'field code',rows:4,readOnly:true,'aria-label':'Commands',value:home()}),el('div',{className:'row',style:'margin-top:8px'},btn('Copy',async()=>{try{await navigator.clipboard.writeText(home());toast('Copied')}catch(e){toast('Copy was blocked. Select the text and copy it.')}})),
+  ...(sample?[h3('Say what you need'),wish,el('div',{className:'row',style:'margin-top:8px'},b)]:[]),reach(2),h3('Take it home'),para('These lines set up the same rack on your own computer, in a GithubMaster folder.'),el('textarea',{className:'field code',rows:4,readOnly:true,'aria-label':'Commands',value:home()}),el('div',{className:'row',style:'margin-top:8px'},btn('Copy',async()=>{try{await navigator.clipboard.writeText(home());toast('Copied')}catch(e){toast('Copy was blocked. Select the text and copy it.')}})),
   h3('GHM’s own racks'),para('Stacks and presets that ship with GithubMaster.'),list)}
 function home(){const n=S.mods.map(m=>info(m.n)),f=['guards','limit','shrink','checks','find','remember','guide','test','watch','reflex','loom','mirror'],a=n.filter(p=>f.includes(p.k)&&p.st!=='no').map(p=>p.n),s=n.filter(p=>p.k==='skill').map(p=>p.n);
  return[a.length&&'ghm apply YOUR-PROJECT quiet '+a.map(x=>'--with '+x).join(' '),s.length&&'python loadout/skillsGHM.py install YOUR-PROJECT '+s.join(' '),S.mods.some(m=>m.k&&Object.keys(m.k).length||m.src||S.mine[m.n])&&'# Turned dials, changed code and your own modules travel with Run, not with these lines.'].filter(Boolean).join('\n')||'# Add a module first'}
 
 /* ---------- small things ---------- */
-const ab=()=>{$('ab').setAttribute('aria-pressed',GHM);$('ab').lastChild.textContent=GHM?'GHM in':'GHM out'};
-$('ab').onclick=e=>{e.stopPropagation();audio();GHM=!GHM;ab();Egg.toggle();if(ac&&S.vol)osc('square',GHM?700:160,ac.currentTime,.09,.12,GHM?1100:60);read(GHM?'<b>GHM is in.</b> Send the same signal again.':'<b>GHM is out.</b> Every signal now goes straight through. Try a red pad.')};
+const ab=()=>{$('ab').setAttribute('aria-pressed',GHM);$('ab').lastChild.textContent=GHM?'GHM in':'GHM out';covDraw()};
+$('ab').onclick=e=>{e.stopPropagation();audio();GHM=!GHM;ab();Egg.toggle();if(ac&&S.vol)osc('square',GHM?700:160,ac.currentTime,.09,.12,GHM?1100:60);fx=null;readUntil=0;speak(GHM?'Harness on. Try that again!':'No harness! Tap a red pad…',3000)};
 function details(){const f=lastTrip;if(!f)return;const s=f.sig.s,last=f.rows.filter(r=>r.v==='swap').pop();const inn=(s.k==='command'?'$ '+s.text+(f.stop?'':'\n'+(s.out||'')):s.k==='write'?s.path+'\n\n'+s.text:s.text||'A new session').slice(0,1800);
  const outt=f.stop?(f.stop.r.v==='back'?'It never reached you. Claude got it back with a note.':'Nothing. It never happened.'):last?last.new:inn;
  sheet('What happened',el('div',{className:'io',style:'margin-top:12px'},el('div',{},h3('Went in'),el('pre',{className:'code',textContent:inn})),el('div',{},h3('Came out'),el('pre',{className:'code',textContent:typeof outt==='string'?outt:JSON.stringify(outt)}))),h3('Who heard it'),...(f.rows.length?f.rows.map(r=>el('div',{className:'li'},el('b',{textContent:`${nameOf(r.m)} ${r.v==='quiet'?'listened and let it be':VS[r.v]}`}),el('small',{textContent:(r.text||'').trim().slice(0,1500)+` (${r.ms} ms, ${r.e})`,style:'white-space:pre-wrap;overflow-wrap:anywhere'}))):[para(GHM?'No module in the rack listens for this.':'GHM was switched out.')]))}
@@ -417,6 +428,6 @@ async function boot(d){
  S.mods=S.mods.filter(m=>info(m.n));S.mods.forEach(m=>delete m.id);
  for(const p of Object.values(P))for(const o of new Set(p.on.map(x=>ONID[x])))if(o!=null)goals.push([p.n,o]);
  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="cap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></svg>');
- $('src').replaceChildren(...MOM.map((t,k)=>el('div',{},el('span',{textContent:t}),jack(null,k,`${t}: ${MOMS[k]}`))));playIcon();ab();badge();changed();size();document.fonts?.ready.then(()=>{size()});new ResizeObserver(size).observe($('rackwrap'));requestAnimationFrame(frame);read('<b>Warming up.</b> GHM’s own code is starting.');startEngine();Egg.start();buddyStart();setTimeout(()=>speak(S.shut?'You’re back!':'Tap a red pad. I’ll carry it.',4200),1500)}
+ $('src').replaceChildren(...MOM.map((t,k)=>el('div',{},el('span',{textContent:t}),jack(null,k,`${t}: ${MOMS[k]}`))));playIcon();covBuild();ab();badge();changed();size();document.fonts?.ready.then(()=>{size()});new ResizeObserver(size).observe($('rackwrap'));requestAnimationFrame(frame);read('<b>Warming up.</b> GHM’s own code is starting.');startEngine();Egg.start();buddyStart();setTimeout(()=>speak(S.shut?'You’re back!':'I start here. Tap a red pad!',4200),1500)}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>({S:{...S,mods:keep||S.mods}}));hot?.ready?hot.ready(boot):boot(hot?.data);
 window.T={P,S,runText:()=>[PROMPT,runText('rTEST','JOB','')],get B(){return B},get st(){return{booted,playing,job:job?.t,fx:!!fx,mods:S.mods.length,found:Object.keys(S.found).length,GHM}},send,SIG,JOBS,startJob,play,ask,spec,okay};

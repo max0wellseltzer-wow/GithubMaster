@@ -7,7 +7,7 @@ each dial is a number in its source. Signals (a leaked key, a push to main, 900 
 |---|---|
 | `engine.py` | runs unchanged hook scripts in the browser (Pyodide): the event on stdin, the verdict from stdout and the exit code |
 | `rack.py` | runs the same rack for real: installs the pieces with their own `install.py`, then `do`, `save`, `see`, `ask`, `done` each pass through every hook. `python3 rack.py --help` |
-| `page/` | the page: `app.js` (rack, scope, sound, jobs), `buddy.js` (the little Claude), `run.js` (sends a rack to a cloud session), `eggs.js`, `worker.js` |
+| `page/` | the page: `app.js` (rack, scope, sound, jobs), `buddy.js` (the little Claude), `cover.js` (tests what the rack protects), `run.js` (sends a rack to a cloud session), `eggs.js`, `worker.js` |
 
 The page also needs data that is built from `loadout/` (the pieces' code, their dials, the stacks) and Pyodide's own files.
 Those are not kept here, so `page/` does not open by itself.
