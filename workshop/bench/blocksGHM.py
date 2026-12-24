@@ -243,7 +243,9 @@ def check(net: dict, root: Path = ROOT) -> list[str]:
 
 # A needer still worth having without the port: what it loses is small, and it says so by leaving it out.
 EXTRA = {("packet.state", "last-test.txt"): "one line of the packet; the others come from git and the plan",
-         ("budget.conductor", "ghm-packet.md"): "one fact of several; without a packet its tip is to write one"}
+         ("budget.conductor", "ghm-packet.md"): "one fact of several; without a packet its tip is to write one",
+         ("packet.state", "session-type.txt"): "the packet names the type if goal.word set one, and leaves it out if not",
+         ("sleep.runner", "config/night.txt"): "the owner's own list of jobs; sleep.rent adds its line through settings_merge"}
 
 # Ports that are no piece's output: the workspace's own settings, read when they are there, and locks, best absent.
 STANDING = re.compile(r"(^|/)(\.mcp|switchboard)\.json$|\.lock$")
