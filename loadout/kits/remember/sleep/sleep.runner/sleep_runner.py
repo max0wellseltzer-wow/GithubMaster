@@ -8,6 +8,7 @@ the checkout as its folder, its output thrown away, and GHM_TRANSCRIPT / GHM_SES
 `python` runs as the interpreter that runs this hook. The log is <git folder>/ghm-night/log.txt, one line a job:
 `<time> <name> ok|fail:<code>|timeout|error <seconds>`. A job that fails, hangs past its limit or cannot start is
 logged and the next one runs; the hook never answers, so it can never hold a session's end. Silent with no file.
+doctorGHM reads the log at a session start and tells of a job whose last run went wrong.
 """
 
 from __future__ import annotations

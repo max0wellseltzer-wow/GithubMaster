@@ -1,4 +1,4 @@
-"""Stop hook: per session, which notes it read were then cited in its final reply. Written to the git folder.
+"""Stop hook: per session, which notes it read were then cited in its final reply. Kept in the git folder for memory.decay.
 
     Stop hook:  python -S -B .claude/hooks/recall_cited.py --hook     writes scratch/cited.jsonl; says nothing
     python recall_cited.py --recency <index.tsv>      three lines: share of new notes in the top 20, cited 3+, whole index
@@ -6,8 +6,9 @@
 
 Card 213 (recall.cited), bred from recall.ledger (what the session read, in .claude/ledger/<session>.tsv) x
 memory.boxes (sorting): counting citations shows what was used. Core only: "shown" is read as "read this session"
-(the ledger's note files), since no injection log is read; and cited.py, which demotes a note unused five sessions
-running, is NOT built. A note counts as cited when its file stem or its path appears in the final assistant text.
+(the ledger's note files, or, where recall.ledger is not installed, the transcript's Read calls), since no injection
+log is read. The reader is memory.decay: `memory_decay.py cold` says how often each note was used, and names the notes
+read again and again and never used. A note counts as cited when its file stem or its path appears in the final assistant text.
 One JSON line per session goes to <git folder>/scratch/cited.jsonl, only when the session read a note.
 Carries the new-note share report (--recency <index.tsv>: top 20, cited 3+, whole index, from "date<TAB>cites<TAB>text"
 rows) from recall.recency (folded 2026-12-18).
@@ -29,14 +30,18 @@ import hookkit as kit  # noqa: E402
 FILE = Path("scratch") / "cited.jsonl"
 
 
-def cited_read(top: Path, session: str) -> list[str]:
-    """The note files (.md) this session read or edited, by their paths as the ledger has them."""
+def cited_read(top: Path, session: str, transcript: list = ()) -> list[str]:
+    """The note files (.md) this session read or edited, by their paths as the ledger has them; with no ledger, those
+    its transcript's Read calls name inside the checkout. Until 2026-12-23 a workspace without recall.ledger (stack
+    memory-lab) got no record at all."""
     name = re.sub(r"[^A-Za-z0-9_-]", "_", session or "session")
     target = top / ".claude" / "ledger" / f"{name}.tsv"
     try:
         rows = target.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return []
+        asked = [Path(str((ask or {}).get("file_path") or "")) for _, name, ask in kit.tool_uses(list(transcript)) if name == "Read"]
+        return sorted({file.relative_to(top).as_posix() if file.is_absolute() else file.as_posix() for file in asked
+                       if file.suffix == ".md" and (not file.is_absolute() or file.is_relative_to(top))})
     return sorted({row.split("\t", 1)[0] for row in rows if row.endswith(".md") or ".md\t" in row})
 
 
@@ -51,7 +56,7 @@ def cited_final(ev: dict) -> str:
 
 
 def cited_record(top: Path, ev: dict) -> dict | None:
-    notes = cited_read(top, str(ev.get("session_id") or ""))
+    notes = cited_read(top, str(ev.get("session_id") or ""), kit.transcript(ev))
     if not notes:
         return None
     said = cited_final(ev).lower()
@@ -108,6 +113,13 @@ def selftest() -> int:
     bad += ["a non-note file was recorded"] * bool(line and "src/app.py" in line["notes"])
     written = (kit.home(top) / FILE).read_text(encoding="utf-8").splitlines()
     bad += ["the record was not written once"] * (len(written) != 1)
+    transcript.write_text("\n".join(json.dumps({"message": {"role": "assistant", "content": block}}) for block in (
+        [{"type": "tool_use", "name": "Read", "input": {"file_path": str(top / "memory" / "gamma.md")}},
+         {"type": "tool_use", "name": "Read", "input": {"file_path": "/elsewhere/x.md"}},
+         {"type": "tool_use", "name": "Read", "input": {"file_path": str(top / "src.py")}}],
+        [{"type": "text", "text": "Gamma says so."}])) + "\n", encoding="utf-8")
+    line = cited_record(top, {"session_id": "no-ledger", "transcript_path": str(transcript)})
+    bad += [f"with no ledger the transcript's reads gave {line and line['notes']}"] * (not line or line["notes"] != {"memory/gamma.md": True})
     today = datetime.date.today()
     fresh, old = (today - datetime.timedelta(days=1)).isoformat(), (today - datetime.timedelta(days=100)).isoformat()
     tsv = top / "index.tsv"

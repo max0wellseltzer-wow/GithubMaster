@@ -109,6 +109,12 @@ every piece's code and draws that network. A port is a file name; a block is a d
 A name built at run time is invisible to it; state it in the piece: `PORTS = {"gives": [...], "needs": [...]}`.
 Why: on 2026-12-18 the doctor did not read `.claude/switchboard.json` and called eleven running hooks dead.
 
+`workshop/bench/metabolismGHM.py` asks the other half: of every file a piece saves, who reads it back? It follows
+names built while a program runs, and keeps the answer for each file no code reads in `workshop/bench/metabolism.txt`.
+
+    python -B workshop/bench/metabolismGHM.py               the files nothing reads, and what to do with each
+    python -B workshop/bench/metabolismGHM.py piece NAME    what one piece saves and who reads it
+
 ## The clinic
 
 The doctor asks one question: are the pieces working? Eight colleagues ask the others. Each reads only, prints

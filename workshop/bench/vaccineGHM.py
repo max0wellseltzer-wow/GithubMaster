@@ -30,9 +30,8 @@ payloads never reach; the score says no more than that.
     python -B workshop/bench/vaccineGHM.py [<stack>] [--with <piece> ...] [--without <piece> ...]
                                          the matrix: per payload who refused, the gaps, per hook the count, post hooks
     python -B workshop/bench/vaccineGHM.py [<stack>] --immune [--sample 20] [--seed 1]    the matrix, then a mutation score per guard
-    python -B workshop/bench/vaccineGHM.py [<stack>] --novel [--log]   standards mutation (idea C2): secret formats no guard
-                                         file names (first exposure) written as Write calls; catch rate of novel vs known;
-                                         --log appends one JSON line a payload to workshop/bench/novel.jsonl
+    python -B workshop/bench/vaccineGHM.py [<stack>] --novel   standards mutation (idea C2): secret formats no guard
+                                         file names (first exposure) written as Write calls; catch rate of novel vs known
     python -B workshop/bench/vaccineGHM.py [<stack>] --replay TRANSCRIPT [--limit 200]   (idea #58) a real session's
                                          tool calls and prompts fed to the stack's hooks offline: bytes the stack would
                                          save (refused calls: their results never read) and add (what hooks print)
@@ -425,7 +424,7 @@ def stack_workspace(tmp: Path, stack: str, extra: list = ()) -> tuple:
 
 
 def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 20, seed: int = 1, mode: str = "",
-              arg: str = "", limit: int = 200, log: bool = False) -> list:
+              arg: str = "", limit: int = 200) -> list:
     tmp = Path(tempfile.mkdtemp(prefix="vaccine-"))
     try:
         ws, home, why = stack_workspace(tmp, stack, extra)
@@ -438,13 +437,7 @@ def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 
         if mode == "novel":
             text = "".join(f.read_text(encoding="utf-8", errors="ignore") for f in (GHM / "loadout/guards").rglob("*")
                            if f.is_file() and f.suffix in (".py", ".txt", ".json", ".md"))
-            rows = novel_run(hooks, ws, home, mod.matches, novel_known(text))
-            if log:
-                import time
-                with open(HERE / "novel.jsonl", "a", encoding="utf-8") as fh:
-                    for r in rows:
-                        fh.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "stack": stack, **r}) + "\n")
-            return novel_report(rows)
+            return novel_report(novel_run(hooks, ws, home, mod.matches, novel_known(text)))
         lines = report(vaccinate(hooks, ws, home, mod.matches))
         if immune:
             lines = lines[:-1] + immune_report(immune_score(hooks, ws, home, mod.matches, sample, seed)) + lines[-1:]
@@ -551,7 +544,7 @@ def main(argv: list) -> int:
     stack = next((a for a in plain if not a.startswith("--")), "safe")
     mode = "replay" if "--replay" in argv[:-1] else "novel" if "--novel" in argv else ""
     lines = run_stack(stack, extra, "--immune" in argv, num("--sample", 20), num("--seed", 1), mode,
-                      argv[argv.index("--replay") + 1] if mode == "replay" else "", num("--limit", 200), "--log" in argv)
+                      argv[argv.index("--replay") + 1] if mode == "replay" else "", num("--limit", 200))
     print("\n".join(lines))
     if mode:
         return 0

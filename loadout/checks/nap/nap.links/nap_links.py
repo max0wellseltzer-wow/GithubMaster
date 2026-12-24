@@ -1,12 +1,14 @@
-"""nap.links: after a turn, lists the links in the markdown notes it edited that no longer resolve.
+"""nap.links: after a turn, tells the owner which links in the markdown notes it edited no longer resolve.
 
     Stop hook:  python -S -B .claude/hooks/nap_links.py --hook     checks the .md files written since the prompt
     python nap_links.py --selftest
 
 Card 270, bred from sleep.cards x archive-restore-web (grafting). It checks relative [text](path) links against
-disk and [[wiki]] names against the repo's files (tracked or not). Broken ones are written, one per line, to
-<git folder>/nap/links.txt, which the file replaces each turn. It prints nothing and never blocks the session.
-Cost every session: 0 bytes at start; one hook run a turn that reads only the notes that turn wrote.
+disk and [[wiki]] names against the repo's files (tracked or not). When a turn leaves broken ones, one line shown to
+the owner (systemMessage: the model's context does not get it) gives their number and the first; when there are more,
+it names the file that lists them all, <git folder>/nap/links.txt, which holds the last such turn. No broken link:
+nothing is said. It never blocks the session.
+Cost every session: 0 bytes at start; one hook run a turn that reads only the notes that turn wrote; 0 tokens.
 Measured: not measured.
 """
 
@@ -70,10 +72,13 @@ def reply(ev: dict) -> dict | None:
         found = [line for rel in notes for line in broken_in(top, rel, names)]
     else:
         found = []
+    if not found:
+        return None
     path = kit.home(top) / "nap" / "links.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("".join(line + "\n" for line in found), encoding="utf-8")
-    return None
+    many = f"{len(found)} links in the notes this turn edited lead nowhere, first" if len(found) > 1 else "1 link in the notes this turn edited leads nowhere"
+    return {"systemMessage": f"[nap.links] {many}: {found[0][:200]}" + (f" (all of them: {path.as_posix()})" if len(found) > 1 else "")}
 
 
 def selftest() -> int:
@@ -88,14 +93,20 @@ def selftest() -> int:
     tr = top / "session.jsonl"
     tr.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
     ev = {"hook_event_name": "Stop", "cwd": str(top), "transcript_path": str(tr)}
-    bad = ["Stop spoke"] * (reply(ev) is not None)
+    said = (reply(ev) or {}).get("systemMessage", "")
+    bad = [f"two broken links were told as {said!r}"] * ("2 links" not in said or "note.md -> missing.md" not in said or "links.txt" not in said)
     got = (kit.home(top) / "nap" / "links.txt").read_text(encoding="utf-8").splitlines()
     bad += [f"broken links were {got}"] * (got != ["note.md -> missing.md", "note.md -> [[nowhere]]"])
     rows[1]["message"]["content"][0]["input"] = {"file_path": "code.py", "content": "x"}
     tr.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
-    reply(ev)
-    bad += ["a turn with no note still listed links"] * (
-        (kit.home(top) / "nap" / "links.txt").read_text(encoding="utf-8") != "")
+    bad += ["a turn with no note was told of links"] * (reply(ev) is not None)
+    (top / "note.md").write_text("[ok](other.md) [bad](missing.md)\n", encoding="utf-8")
+    rows[1]["message"]["content"][0]["input"] = {"file_path": "note.md", "content": "x"}
+    tr.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    said = (reply(ev) or {}).get("systemMessage", "")
+    bad += [f"one broken link was told as {said!r}"] * ("1 link " not in said or "note.md -> missing.md" not in said or "links.txt" in said)
+    (top / "note.md").write_text("[ok](other.md)\n", encoding="utf-8")
+    bad += ["a note with every link whole was told"] * (reply(ev) is not None)
     return kit.report("nap.links", bad)
 
 
