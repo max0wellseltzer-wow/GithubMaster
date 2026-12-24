@@ -28,6 +28,7 @@ import types
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
+from receiptsGHM import void_row  # noqa: E402  why a row can decide nothing
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -37,7 +38,7 @@ BASE = "lean-long"
 
 def usage_file_rows(path: Path = USAGE) -> list[dict]:
     rows = [json.loads(line) for line in rowsGHM.lines(path) if line.strip()]
-    return [r for r in rows if r.get("stop") != "api_error"]   # a run the API killed is no verdict (armsGHM.load)
+    return [r for r in rows if r.get("stop") != "api_error" and not void_row(r)]   # a run the API killed is no verdict (armsGHM.load)
 
 
 def runs_of(rows: list[dict]) -> list[list[dict]]:
@@ -179,8 +180,9 @@ def selftest() -> int:
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         log = Path(tmp) / "usage.txt"
-        log.write_text(json.dumps(row(1, "t", 0.1)) + "\n" + json.dumps({**row(1, "t", 0.0, "WRONG"), "stop": "api_error"}) + "\n", encoding="utf-8")
-        check("an api_error row is not loaded", [r["verdict"] for r in usage_file_rows(log)] == ["RIGHT"])
+        log.write_text(json.dumps(row(1, "t", 0.1)) + "\n" + json.dumps({**row(1, "t", 0.0, "WRONG"), "stop": "api_error"}) + "\n"
+                       + json.dumps({**row(1, "t", 0.1, "WRONG"), "escaped": 2}) + "\n", encoding="utf-8")
+        check("an api_error or a void row is not loaded", [r["verdict"] for r in usage_file_rows(log)] == ["RIGHT"])
     print("x22 selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 

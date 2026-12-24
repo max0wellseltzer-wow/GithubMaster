@@ -32,6 +32,7 @@ from collections import defaultdict
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
+from receiptsGHM import void_row  # noqa: E402  why a row can decide nothing
 
 USAGE = Path(__file__).resolve().parent / "usage.txt"
 DIGEST_TOP = 15
@@ -86,7 +87,7 @@ def load(path=USAGE):
         # a run the API killed (`stop: api_error`, 1,031 rows of the 2026-11-25 outage) is no verdict on the arm: read
         # as WRONG it marked 87 long-cloud arms LOSES with no WRONG
         # answer. nextGHM, powerGHM, creditGHM and lawGHM leave them out too.
-        if r.get("arm") and r.get("sheet") and r.get("cost_list_usd") is not None and r.get("stop") != "api_error":
+        if r.get("arm") and r.get("sheet") and r.get("cost_list_usd") is not None and r.get("stop") != "api_error" and not void_row(r):
             rows.append(r)
     return rows
 
@@ -377,8 +378,9 @@ def selftest():
         died = Path(tmp) / "usage.txt"
         died.write_text("\n".join(json.dumps(r) for r in [
             {"arm": "a", "sheet": "s", "cost_list_usd": 0.1, "verdict": "RIGHT"},
-            {"arm": "a", "sheet": "s", "cost_list_usd": 0.0, "verdict": "WRONG", "stop": "api_error"}]) + "\n", encoding="utf-8")
-        assert [r["verdict"] for r in load(died)] == ["RIGHT"], "an api_error run was loaded as a verdict"
+            {"arm": "a", "sheet": "s", "cost_list_usd": 0.0, "verdict": "WRONG", "stop": "api_error"},
+            {"arm": "a", "sheet": "s", "cost_list_usd": 0.1, "verdict": "WRONG", "escaped": 2}]) + "\n", encoding="utf-8")
+        assert [r["verdict"] for r in load(died)] == ["RIGHT"], "an api_error or a void run was loaded as a verdict"
 
     dig = [
         {"arm": "p", "sheet": "s1", "cost_list_usd": 0.2, "verdict": "RIGHT", "rereads": 2, "denials": 1,

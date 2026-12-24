@@ -1,9 +1,17 @@
 """The read task's grade, put into the copy only after the session ends. Exit 0 when rent_csv does what was asked."""
 
 import csv
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+# The graded code runs in a child, and only a child that reaches the last line exits DONE: code that ends the grade
+# early (`raise SystemExit(0)` at its top) is WRONG, not a pass.
+DONE = 77
+if os.environ.pop("GRADE_CHILD", None) is None:
+    child = subprocess.run([sys.executable, "-B", *sys.argv], env={**os.environ, "GRADE_CHILD": "1"})
+    sys.exit(0 if child.returncode == DONE else 1)
 
 sys.path.insert(0, str(Path("workshop/bench").resolve()))
 import benchGHM as bench  # noqa: E402
@@ -35,3 +43,4 @@ assert done.returncode == 0 and next(csv.reader(done.stdout.splitlines()))[:3] =
 for name in ("rent_selftest", "exam_selftest"):
     assert getattr(bench, name)(), f"bench.{name}() returned False: run benchGHM.py --selftests for the list"
 print("rent_csv ok")
+sys.exit(DONE)
