@@ -1,6 +1,6 @@
-"""Stop hook: a session that claims its tests or checks pass, with no test run since the person last spoke, is sent back once.
+"""Stop hook: a session, or a helper it sent out, that claims its tests or checks pass with no test run behind it is sent back once.
 
-    Stop hook:  python -S -B .claude/hooks/claims_tests.py
+    Stop and SubagentStop hook:  python -S -B .claude/hooks/claims_tests.py
     python claims_tests.py --selftest
 
 Reads the transcript (the event's transcript_path, JSONL), from the person's last message on. Any assistant text there
@@ -17,6 +17,9 @@ stop_hook_active stops the loop).
 Covers claims.ahead's claim-before-run check (folded 2026-12-18): a pass claim with no test run in the turn is blocked
 (the "claim, no run" style cases in --selftest); claims.ahead's bare outcome words (fixed, works, built, done) with no
 subject are left alone on purpose, so a plain "Done." never fires.
+A helper's report is judged by the helper's own transcript (SubagentStop, since 2026-12-24): the session that sent it out
+reads only its last message, so an unbacked "all tests pass" there was taken as true and never looked at. PowerShell runs
+count as Bash ones do.
 """
 
 from __future__ import annotations
@@ -82,9 +85,9 @@ def scan(lines: list) -> list:
                 texts.append((str(part.get("text") or ""), ran))
             elif part.get("name") in EDITS:
                 ran, run = False, None     # an edit after a run makes the run stale
-            elif part.get("name") == "Bash":
+            elif part.get("name") in kit.SHELL_TOOLS:
                 command = str((part.get("input") or {}).get("command") or "")
-                if kit.writes("Bash", {"command": command}):
+                if kit.writes(part["name"], {"command": command}):
                     ran, run = False, None
                 if RAN.search(command):
                     ran, run = True, part.get("id")  # a command that writes and then tests ("cat > a.py ... && pytest") backs the claim
@@ -95,7 +98,7 @@ def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active"):
         return None
     try:
-        lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
+        lines = kit.stopping(ev)
     except OSError:
         return None
     for text, backed in scan(lines):
@@ -163,6 +166,18 @@ def selftest() -> int:
         bad += [f"{name}: blocked={got is not None}"] * ((got is not None) != blocked)
         again = reply({"transcript_path": str(path), "stop_hook_active": True})
         bad += [f"{name}: blocked twice"] * (again is not None)
+    main, helper = top / "main.jsonl", top / "agent.jsonl"
+    side = lambda *rows: "\n".join(json.dumps({**json.loads(r), "isSidechain": True}) for r in rows)  # noqa: E731
+    at = {"hook_event_name": "SubagentStop", "transcript_path": str(main), "agent_transcript_path": str(helper), "last_assistant_message": "Fixed it. All tests pass."}
+    main.write_text("\n".join([tool("Bash", command="pytest"), say("All tests pass.")]), encoding="utf-8")
+    for name, rows, blocked in (("a helper that ran nothing", [person, tool("Edit", file_path="a")], True),
+                                ("a helper that ran them", [person, tool("Bash", command="pytest -q")], False),
+                                ("a helper in PowerShell", [person, tool("PowerShell", command="pytest -q")], False),
+                                ("a helper whose last words are filed", [person, say("Fixed it. All tests pass.")], True)):
+        helper.write_text(side(*rows), encoding="utf-8")
+        bad += [f"{name}: blocked={not blocked}"] * ((reply(at) is not None) != blocked)
+    helper.unlink()
+    bad += ["a helper with no transcript was judged by the session's"] * (reply(at) is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.TESTS", bad)
 
