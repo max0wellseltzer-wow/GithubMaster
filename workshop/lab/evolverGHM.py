@@ -12,11 +12,12 @@ what was missing was the loop that spends money and closes. One cycle:
 
     1. evidence  code gathers what GHM's own tools say (retire report, the shelf, the parent's pieces, past cycles)
     2. propose   an Agent SDK session (read-only: Read, Grep, Glob) picks ONE change to the parent preset:
-                 add a piece, delete one, swap one for another, or mutate one limit (env key). It answers in JSON with
-                 its bet written down first: why, what it should fix, what it risks.
+                 add a piece, delete one, swap one for another, shift one to another place in the load order, or mutate
+                 one limit (env key). It answers in JSON with its bet written down first: why, what it should fix,
+                 what it risks.
     3. build     code checks the proposal (the piece exists, the parent holds what it names) and turns it into a bench
                  arm: `parent~piece` (delete), `parent@KEY=value` (mutate), or a draft preset under
-                 loadout/presets/experiments/drafts/evo-*.json (add, swap)
+                 loadout/presets/experiments/drafts/evo-*.json (add, swap, shift). A change already judged is refused
     4. test      seriesGHM --tournament --cap: the candidate against its parent on one exam sheet, --runs each, on the
                  cheap screening model; the parent's runs are shared by every cycle of the session
     5. judge     code, never the agent: KEEP when the candidate is right as often as the parent and cheaper per run,
@@ -24,9 +25,13 @@ what was missing was the loop that spends money and closes. One cycle:
                  The verdict lands in evolver-out/ledger.jsonl, which the next cycle's proposer reads.
 
 Money. Everything bills the key in CONSOLE_API_KEY (or ANTHROPIC_API_KEY), through seriesGHM.paid_env: never the plan,
-and never from a Claude Code cloud session (refused there). The proposer runs with --max-budget-usd; the bench runs
-stop under the cap left after every proposer's cost (seriesGHM's cap). Nothing is committed and nothing in presets/use
-changes: a KEEP is a draft and a ledger line for a person (or a later session) to promote with a sonnet confirmation.
+and never from a Claude Code cloud session (refused there). --cap is the TOTAL this PC's evolver may ever spend, not a
+launch's: every proposer and every exam session takes its share from one book, ~/.githubmaster/evolver-money.jsonl
+(seriesGHM.Purse), before it starts, and is held to that share by --max-budget-usd. No cap above LIMIT is taken. What
+the book cannot hold back is a helper an exam session starts with its own `claude -p`: it is booked when the session
+ends. The key's own spend limit on platform.claude.com is the wall behind this one.
+Nothing is committed and nothing in presets/use changes: a KEEP is a draft and a ledger line for a person (or a later
+session) to promote with a sonnet confirmation.
 """
 from __future__ import annotations
 
@@ -48,7 +53,11 @@ DRAFTS = ROOT / "loadout" / "presets" / "experiments" / "drafts"
 TOURS = ROOT / "workshop" / "bench" / "tournaments" / "open"
 SHEETS = {"headroom": "workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml",
           "long-cloud": "workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml"}
-KINDS = ("add", "delete", "swap", "mutate")
+KINDS = ("add", "delete", "swap", "shift", "mutate")
+LIMIT = 120.0                  # $ in total, all launches together (Max, 2026-12-21: "a hard spending cap of $120")
+BOOK = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "evolver-money.jsonl"
+CHECKS = 0.02                  # $ booked a cycle for the bench's own key check and plan probes (~$0.001 each)
+DRY = 3                        # cycles in a row with nothing to test before the loop stops paying for proposals
 PROPOSE_BUDGET = 1.50          # $ one proposer session may spend (--max-budget-usd)
 SLACK = 0.10                   # a candidate right MORE often may cost up to this much more and still be kept
 
@@ -110,12 +119,14 @@ workshop/maps/, workshop/bench/ reports), then propose exactly ONE change to the
 sessions cheaper per right answer, or right more often, on the exam sheet `{sheet}`.
 
 Kinds: add (a piece the parent lacks), delete (a piece it has), swap (one of its pieces for another), mutate (set one
-of its env limits to a new value). Prefer a change no past cycle tried. Claim only what a line you read shows.
+of its env limits to a new value), shift (move one of its pieces to load just before another). A change a past cycle
+judged is refused. Claim only what a line you read shows.
 
 {evidence}
 
 Answer with ONLY one JSON object, no prose around it:
-{{"kind": "add|delete|swap|mutate", "piece": "<piece to add, delete, or swap out>", "with": "<swap: piece to put in>",
+{{"kind": "add|delete|swap|shift|mutate", "piece": "<piece to add, delete, swap out or shift>",
+  "with": "<swap: piece to put in; shift: the piece it goes before, or end>",
   "key": "<mutate: env key>", "value": "<mutate: new value>", "why": "<the evidence, as path:line>",
   "fixes": "<what should get better>", "risks": "<what could get worse>"}}"""
 
@@ -132,23 +143,47 @@ def parse_proposal(text: str) -> dict | None:
     return None
 
 
-async def ask_agent(prompt: str, env: dict, brain: str, budget: float) -> tuple[str, float]:
-    """(the proposer's last text, its cost in $): one read-only Agent SDK session from the repo root."""
+async def ask_agent(prompt: str, env: dict, brain: str, budget: float) -> tuple[str, float | None]:
+    """(the proposer's last text, its cost in $ or None when it never said): one read-only Agent SDK session from the
+    repo root."""
     from claude_agent_sdk import ClaudeAgentOptions, ResultMessage, query
+    for name in seriesGHM.NOT_THE_KEY:         # the SDK lays `env` over os.environ, so a name left out of env comes back
+        os.environ.pop(name, None)
     options = ClaudeAgentOptions(model=brain, cwd=str(ROOT), allowed_tools=["Read", "Grep", "Glob"],
                                  disallowed_tools=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "Agent"],
                                  permission_mode="dontAsk", setting_sources=[], max_turns=40, max_budget_usd=budget,
                                  env=env)
-    text, cost = "", 0.0
-    async for message in query(prompt=prompt, options=options):
-        if isinstance(message, ResultMessage):
-            text, cost = str(message.result or ""), float(message.total_cost_usd or 0)
+    text, cost = "", None
+    try:
+        async for message in query(prompt=prompt, options=options):
+            if isinstance(message, ResultMessage):
+                text, cost = str(message.result or ""), message.total_cost_usd
+    except Exception as e:                     # a proposer that dies must still be booked and logged
+        text = f"{text}\nproposer failed: {type(e).__name__}: {e}"
     return text, cost
 
 
 # ------------------------------------------------------------------ build
+def change_of(proposal: dict) -> list[str]:
+    """What a proposal changes, without its reasons: two proposals with the same one are the same bet."""
+    kind = str(proposal.get("kind") or "")
+    names = {"swap": ("piece", "with"), "shift": ("piece", "with"), "mutate": ("key", "value")}.get(kind, ("piece",))
+    return [kind, *(str(proposal.get(n) or "").strip() for n in names)]
+
+
+def draft(base: dict, parent: str, cycle: str, proposal: dict, entries: list, piece: str, said: str, drafts: Path) -> str:
+    """Write the parent with these pieces as a draft preset; its name."""
+    name = f"evo-{cycle}-{proposal['kind']}-{re.sub(r'[^a-z0-9]+', '-', piece.lower()).strip('-')}"
+    drafts.mkdir(parents=True, exist_ok=True)
+    new = {**{k: v for k, v in base.items() if k != "pieces"}, "name": name, "pieces": entries,
+           "for": f"Draft by evolverGHM (cycle {cycle}): {parent} with {proposal['kind']} {said}. "
+                  f"Why: {str(proposal.get('why', ''))[:300]}"}
+    (drafts / f"{name}.json").write_text(json.dumps(new, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return name
+
+
 def build(proposal: dict, parent: str, cycle: str, known: dict, pieces: set[str], drafts: Path = DRAFTS) -> tuple:
-    """(arm, '') or (None, why the proposal cannot be built). An add or swap writes a draft preset."""
+    """(arm, '') or (None, why the proposal cannot be built). An add, swap or shift writes a draft preset."""
     if parent not in known:
         return None, f"no preset {parent}"
     have = [piece_name(e) for e in known[parent].get("pieces", [])]
@@ -162,6 +197,16 @@ def build(proposal: dict, parent: str, cycle: str, known: dict, pieces: set[str]
         if not value or re.search(r"[\s~@=]", value):
             return None, f"value {value!r} is not one word"
         return f"{parent}@{key}={value}", ""
+    if kind == "shift":
+        before = str(proposal.get("with") or "").strip()
+        if piece not in have or before not in (*have, "end") or before == piece:
+            return None, f"{parent} cannot shift {piece} before {before or 'nothing'}"
+        moved = next(e for e in known[parent]["pieces"] if piece_name(e) == piece)
+        entries = [e for e in known[parent]["pieces"] if e != moved]
+        entries.insert(next((i for i, e in enumerate(entries) if piece_name(e) == before), len(entries)), moved)
+        if entries == known[parent]["pieces"]:
+            return None, f"{piece} already loads there"
+        return draft(known[parent], parent, cycle, proposal, entries, piece, f"{piece} before {before}", drafts), ""
     if kind in ("add", "swap"):
         new = piece if kind == "add" else str(proposal.get("with") or "").strip()
         if new not in pieces:
@@ -175,13 +220,8 @@ def build(proposal: dict, parent: str, cycle: str, known: dict, pieces: set[str]
             entries = [new if piece_name(e) == piece else e for e in entries]
         else:
             entries.append(new)
-        name = f"evo-{cycle}-{kind}-{re.sub(r'[^a-z0-9]+', '-', new.lower()).strip('-')}"
-        drafts.mkdir(parents=True, exist_ok=True)
-        draft = {**{k: v for k, v in known[parent].items() if k != "pieces"}, "name": name, "pieces": entries,
-                 "for": f"Draft by evolverGHM (cycle {cycle}): {parent} with {kind} {piece}"
-                        f"{' -> ' + new if kind == 'swap' else ''}. Why: {str(proposal.get('why', ''))[:300]}"}
-        (drafts / f"{name}.json").write_text(json.dumps(draft, indent=2) + "\n", encoding="utf-8", newline="\n")
-        return name, ""
+        said = f"{piece} -> {new}" if kind == "swap" else piece
+        return draft(known[parent], parent, cycle, proposal, entries, new, said, drafts), ""
     return None, f"unknown kind {kind}"
 
 
@@ -207,36 +247,64 @@ def judge(sheet: str, model: str, parent: str, arm: str, since: str, need: int,
 
 
 # ------------------------------------------------------------------ the loop
-def cycle_once(a, n: int, env: dict, spent_agent: float, tour: Path, since: str, ask=None, run_tour=None,
+def open_purse(cap: float, book: Path = BOOK, out: Path = OUT, tours: Path = TOURS.parent,
+               usage: Path = seriesGHM.USAGE) -> seriesGHM.Purse:
+    """The spend book. A new one starts from what the evolver spent before it kept a book (its ledger and tournaments)."""
+    purse = seriesGHM.Purse(book, cap)
+    if not book.is_file():
+        plans = [plan for path in sorted(tours.rglob("*_evolver-*.txt"))
+                 for plan in seriesGHM.tournament_series(path.read_text(encoding="utf-8"))]
+        old = sum(float(r.get("agent_cost") or 0) for r in ledger(out)) + seriesGHM.spent(plans, usage)
+        purse.write({"id": "before-the-book", "what": "ledger and tournaments so far", "usd": round(old, 4), "state": "paid"})
+    return purse
+
+
+def cycle_once(a, n: int, env: dict, purse, tour: Path, since: str, ask=None, run_tour=None,
                out: Path = OUT, drafts: Path = DRAFTS, usage: Path = seriesGHM.USAGE, exams: Path = seriesGHM.EXAMS,
-               root: Path = ROOT) -> tuple[str, float]:
-    """One cycle. Returns (status, $ the proposer spent): 'ok', 'cap' or 'stop'."""
-    ask = ask or (lambda prompt: asyncio.run(ask_agent(prompt, env, a.brain, min(PROPOSE_BUDGET, a.cap - spent_agent))))
-    run_tour = run_tour or (lambda cap: seriesGHM.tournament(tour, cap=cap, usage=usage, exams=exams))
+               root: Path = ROOT) -> str:
+    """One cycle: 'ok', 'dry' (nothing to test), 'cap' or 'stop'."""
+    ask = ask or (lambda prompt, budget: asyncio.run(ask_agent(prompt, env, a.brain, budget)))
+    run_tour = run_tour or (lambda: seriesGHM.tournament(tour, cap=a.cap, environ=env, usage=usage, exams=exams))
     rows, known = ledger(out), presets(root)
     sheet = SHEETS[a.sheet]
     prompt = PROMPT.format(sheet=Path(sheet).name, evidence=evidence(a.parent, rows, root))
-    text, cost = ask(prompt)
+    # a proposal is worth buying only while a run of the exam still fits behind it
+    if purse.left() < PROPOSE_BUDGET + seriesGHM.run_price(sheet, a.model, a.parent, exams):
+        return "cap"
+    grant = purse.take(f"proposer {a.brain}", PROPOSE_BUDGET)
+    if not grant:
+        return "cap"
+    text, cost = ask(prompt, grant[1])
+    purse.settle(grant[0], cost)
     stamp = f"{time.strftime('%m%d%H%M', time.gmtime())}-{n}"
     proposal = parse_proposal(text)
     base = {"t": time.strftime("%Y-%m-%dT%H:%M", time.gmtime()), "cycle": stamp, "parent": a.parent, "sheet": a.sheet,
-            "model": a.model, "agent_cost": round(cost, 4)}
+            "model": a.model, "agent_cost": round(grant[1] if cost is None else cost, 4)}
     if not proposal:
         write_ledger({**base, "arm": None, "verdict": "NO PROPOSAL", "why": (text or "")[-300:]}, out)
-        return "ok", cost
-    arm, why_not = build(proposal, a.parent, stamp, known, pieces_known(root), drafts)
-    base.update(kind=proposal.get("kind"), why=str(proposal.get("why", "")), fixes=str(proposal.get("fixes", "")),
+        return "dry"
+    change = change_of(proposal)
+    base.update(kind=change[0], change=change, why=str(proposal.get("why", "")), fixes=str(proposal.get("fixes", "")),
                 risks=str(proposal.get("risks", "")))
+    if any(r.get("change") == change and r.get("verdict") in ("KEEP", "DROP")
+           and all(r.get(k) == base[k] for k in ("parent", "sheet", "model")) for r in rows):
+        write_ledger({**base, "arm": None, "verdict": "REPEAT", "why": f"already judged: {' '.join(change)}"}, out)
+        return "dry"
+    arm, why_not = build(proposal, a.parent, stamp, known, pieces_known(root), drafts)
     if not arm:
         write_ledger({**base, "arm": None, "verdict": "UNBUILDABLE", "why": why_not}, out)
-        return "ok", cost
+        return "dry"
     with tour.open("a", encoding="utf-8", newline="\n") as f:
         f.write(f"series: --sheet {sheet} --model {a.model} --runs {a.runs} --since {since} --arm {a.parent} --arm {arm}"
                 f"{' --anyway' if a.anyway else ''}\n")
-    code = run_tour(a.cap - spent_agent - cost)
+    purse.write({"id": f"checks-{os.urandom(4).hex()}", "what": "key check and plan probes", "usd": CHECKS, "state": "paid"})
+    code = run_tour()
+    capped = code == 3 or purse.left() < purse.LEAST
     verdict = judge(sheet, a.model, a.parent, arm, since, a.runs, usage, exams)
+    if capped:                                 # the last session may have been cut short by the cap: that is no verdict
+        verdict["verdict"] = "NOT ENOUGH"
     write_ledger({**base, "arm": arm, **verdict, "bench_exit": code}, out)
-    return ("cap" if code == 3 else "stop" if code else "ok"), cost
+    return "cap" if capped else "stop" if code else "ok"
 
 
 def show(out: Path = OUT) -> str:
@@ -251,7 +319,7 @@ def show(out: Path = OUT) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--cap", type=float, help="dollars for the whole session: proposers and bench runs together")
+    ap.add_argument("--cap", type=float, help=f"dollars in total, every launch so far included; at most {LIMIT:.0f}")
     ap.add_argument("--cycles", type=int, default=1000, help="at most this many cycles (default: until the cap)")
     ap.add_argument("--parent", default="keel", help="the preset every change is made to and judged against")
     ap.add_argument("--sheet", default="headroom", choices=sorted(SHEETS))
@@ -268,14 +336,19 @@ def main(argv=None) -> int:
         return 0 if ok else 1
     if a.show:
         print(show())
+        if BOOK.is_file():
+            print(f"MONEY: ${seriesGHM.Purse(BOOK, LIMIT).total():.2f} spent or held, all launches ({BOOK})")
         return 0
-    if not a.cap or a.cap <= 0:
-        print("usage: evolverGHM.py --cap DOLLARS [...]: every cycle spends the Platform credit", file=sys.stderr)
+    if not a.cap or not 0 < a.cap <= LIMIT:
+        print(f"usage: evolverGHM.py --cap DOLLARS [...]: every cycle spends the Platform credit; the cap is the total of "
+              f"all launches, at most {LIMIT:.0f}", file=sys.stderr)
         return 2
     env, why = seriesGHM.paid_env(os.environ)
     if why:
         print(why, file=sys.stderr)
         return 2
+    purse = open_purse(a.cap)
+    env.update(GHM_PURSE=str(BOOK), GHM_PURSE_CAP=str(a.cap))     # benchGHM.exam_ask takes every session's share here
     since = time.strftime("%Y-%m-%dT%H:%M", time.gmtime())
     tour = TOURS / f"{time.strftime('%Y-%m-%d')}_evolver-{a.parent}.txt"
     if not tour.is_file():
@@ -283,18 +356,16 @@ def main(argv=None) -> int:
                         f"{a.parent} on {a.sheet} ({a.model}); verdicts in workshop/lab/evolver-out/ledger.jsonl\n"
                         "bought with: Max's Claude Platform credit (evolverGHM --cap); resume: rerun evolverGHM\n",
                         encoding="utf-8", newline="\n")
-    spent_agent = sum(float(r.get("agent_cost") or 0) for r in ledger() if r.get("t", "") >= since)
+    dry = 0
     for n in range(a.cycles):
-        if a.cap - spent_agent - seriesGHM.spent(seriesGHM.tournament_series(tour.read_text(encoding="utf-8"))) < 2:
-            print("=== EVOLVER: cap reached")
+        print(f"=== cycle {n + 1}: ${purse.total():.2f} of ${a.cap:.2f} spent", flush=True)
+        status = cycle_once(a, n + 1, env, purse, tour, since)
+        print(show().splitlines()[-2:][0], flush=True)
+        dry = dry + 1 if status == "dry" else 0
+        if status in ("cap", "stop") or dry == DRY:
+            print(f"=== EVOLVER stopped: {'cap reached' if status == 'cap' else status}")
             break
-        print(f"=== cycle {n + 1}", flush=True)
-        status, cost = cycle_once(a, n + 1, env, spent_agent, tour, since)
-        spent_agent += cost
-        print(show().splitlines()[-2], flush=True)
-        if status != "ok":
-            print(f"=== EVOLVER stopped: {status}")
-            break
+    print(f"MONEY: ${purse.total():.2f} of ${a.cap:.2f} spent, all launches")
     print(show())
     return 0
 
@@ -322,6 +393,11 @@ def selftest() -> bool:
                  and build({"kind": "add", "piece": "c.three"}, "par", "1", known, pieces, drafts)[0] is None)
         added, _ = build({"kind": "add", "piece": "b.two", "why": "w"}, "par", "1", known, pieces, drafts)
         swapped, _ = build({"kind": "swap", "piece": "a.one", "with": "b.two"}, "par", "2", known, pieces, drafts)
+        shifted, _ = build({"kind": "shift", "piece": "c.three", "with": "a.one"}, "par", "3", known, pieces, drafts)
+        stays = [build({"kind": "shift", "piece": p, "with": w}, "par", "3", known, pieces, drafts)[0]
+                 for p, w in (("a.one", "c.three"), ("c.three", "end"), ("b.two", "a.one"), ("a.one", ""))]
+        built = (built and stays == [None] * 4 and shifted == "evo-3-shift-c-three"
+                 and json.loads((drafts / f"{shifted}.json").read_text())["pieces"] == ["c.three", "a.one --x"])
         drafted = (added == "evo-1-add-b-two" and json.loads((drafts / f"{added}.json").read_text())["pieces"]
                    == ["a.one --x", "c.three", "b.two"] and json.loads((drafts / f"{swapped}.json").read_text())["pieces"]
                    == ["b.two", "c.three"] and json.loads((drafts / f"{added}.json").read_text())["env"] == {"GHM_X": "5"})
@@ -348,12 +424,12 @@ def selftest() -> bool:
         out, tour = t / "out", t / "tour.txt"
         tour.write_text("# t\n", encoding="utf-8")
         a = argparse.Namespace(parent="par", sheet="headroom", model="haiku", brain="x", runs=2, anyway=False, cap=10.0)
-        told = []
-        def fake_ask(prompt):
-            told.append(prompt)
+        told, purse = [], seriesGHM.Purse(t / "book.jsonl", 20.0)
+        def fake_ask(prompt, budget):
+            told.append((prompt, budget))
             return '{"kind": "delete", "piece": "a.one", "why": "p:1", "fixes": "f", "risks": "r"}', 0.25
-        def fake_bench(cap):
-            told.append(cap)
+        def fake_bench():
+            told.append("bench")
             sheet = Path(SHEETS["headroom"]).name
             with exams.open("a", encoding="utf-8") as f:
                 for arm, d in (("par", 1.0), ("par", 1.0), ("par~a.one", 0.6), ("par~a.one", 0.6)):
@@ -361,26 +437,40 @@ def selftest() -> bool:
             with usage.open("a", encoding="utf-8") as u:
                 for arm in ("par", "par", "par~a.one", "par~a.one"):
                     u.write(json.dumps({"t": "2026-06-03T00:00", "arm": arm, "model": "haiku", "sheet": f"{sheet} abc",
-                                        "q": "q", "verdict": "RIGHT"}) + "\n")
+                                        "q": "q", "verdict": "RIGHT", "cost_list_usd": 0.5}) + "\n")
             return 0
-        status, cost = cycle_once(a, 1, {}, 0.0, tour, "2026-06-02T12:00", fake_ask, fake_bench, out, drafts, usage,
-                                  exams, root)
+        def go(n, ask, bench=fake_bench, purse=purse):
+            told.clear()
+            return cycle_once(a, n, {}, purse, tour, "2026-06-02T12:00", ask, bench, out, drafts, usage, exams, root)
+        status = go(1, fake_ask)
         row = ledger(out)[-1]
-        cycled = (status == "ok" and cost == 0.25 and row["arm"] == "par~a.one" and row["verdict"] == "KEEP"
-                  and "--arm par --arm par~a.one" in tour.read_text() and told[1] == 9.75 and "PARENT par" in told[0])
-        # a proposal it cannot build is logged and spends no bench money
-        told.clear()
-        cycle_once(a, 2, {}, 0.0, tour, "2026-06-02T12:00", lambda p: ('{"kind": "add", "piece": "nope"}', 0.1),
-                   fake_bench, out, drafts, usage, exams, root)
-        refused = ledger(out)[-1]["verdict"] == "UNBUILDABLE" and told == []
-        # a bench that hits the cap stops the loop
-        capped = cycle_once(a, 3, {}, 0.0, tour, "2026-06-02T12:00", fake_ask, lambda cap: 3, out, drafts, usage,
-                            exams, root)[0] == "cap"
+        cycled = (status == "ok" and purse.total() == 0.25 + CHECKS and row["arm"] == "par~a.one" and row["verdict"] == "KEEP"
+                  and "--arm par --arm par~a.one" in tour.read_text() and told[1] == "bench"
+                  and "PARENT par" in told[0][0] and told[0][1] == PROPOSE_BUDGET)
+        # the same bet again, and a proposal it cannot build, are logged and spend no bench money
+        repeated = go(2, fake_ask) == "dry" and ledger(out)[-1]["verdict"] == "REPEAT" and "bench" not in told
+        refused = (repeated and go(3, lambda p, b: ('{"kind": "add", "piece": "nope"}', 0.1)) == "dry"
+                   and ledger(out)[-1]["verdict"] == "UNBUILDABLE" and told == [])
+        # a proposer that dies unpriced is charged its whole share
+        before = purse.total()
+        unpriced = go(4, lambda p, b: ("proposer failed", None)) == "dry" and purse.total() == before + PROPOSE_BUDGET
+        # a bench that hits the cap stops the loop with no verdict; a book with no room buys no proposal
+        other = lambda p, b: ('{"kind": "mutate", "key": "GHM_X", "value": "9"}', 0.1)
+        capped = (go(5, other, lambda: 3) == "cap" and ledger(out)[-1]["verdict"] == "NOT ENOUGH"
+                  and go(6, fake_ask, purse=seriesGHM.Purse(purse.path, purse.total() + 2.5)) == "cap" and told == [])
+        # the cap is a total: a new launch opens the same book, and a first book starts from what was spent before it
+        spent_so_far = purse.total()
+        total = (open_purse(20, purse.path, out, t, usage).total() == spent_so_far
+                 and main(["--cap", str(LIMIT + 1)]) == 2)
+        (t / "tours").mkdir()
+        (t / "tours" / "2026-06-02_evolver-par.txt").write_text(tour.read_text(), encoding="utf-8")
+        seeded = open_purse(20, t / "first.jsonl", out, t / "tours", usage).total()
+        total = total and abs(seeded - (4 * 0.5 + sum(r["agent_cost"] for r in ledger(out)))) < 1e-6
         shown = "KEPT: par~a.one" in show(out)
         # never from a cloud session, never without a key (seriesGHM.paid_env, shared)
         keyed = seriesGHM.paid_env({"CLAUDE_CODE_REMOTE": "true", "CONSOLE_API_KEY": "k"})[0] is None
         del subprocess
-    return built and drafted and parsed and verdicts and cycled and refused and capped and shown and keyed
+    return built and drafted and parsed and verdicts and cycled and refused and unpriced and capped and total and shown and keyed
 
 
 if __name__ == "__main__":
