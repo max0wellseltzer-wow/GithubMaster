@@ -21,10 +21,12 @@ import confess
 import dream
 import ghosts
 import hollows
+import planaria
 import seasons
 import strata
 import superstition
 import tree
+import unsaid
 
 IDEAS = Path(__file__).parents[1] / "2026-12-05_lexicon-ideas" / "README.md"
 DONE = {49, 69, 108, 109}       # built since the list was written; 49 in claims.tests, the others in this folder
@@ -98,6 +100,12 @@ def third() -> dict:
             "rain": rain(IDEAS.read_text(encoding="utf-8"))}
 
 
+def fourth() -> dict:
+    """The fourth wave's rooms: the words never said, the pieces cut out."""
+    said, cut = unsaid.listen(), planaria.summary()
+    return {"unsaid": {**said, "swadesh": unsaid.SWADESH, "once": [r[0] for r in said["once"]]}, "worm": cut}
+
+
 def data() -> dict:
     alive, dead = ghosts.pieces(), ghosts.dead()
     vecs, weight = ghosts.vectors(alive)
@@ -120,6 +128,7 @@ def data() -> dict:
         "prophecy": hollows.prophecy(hollows.DAYS),
         **rooms(alive),
         **third(),
+        **fourth(),
     }
 
 

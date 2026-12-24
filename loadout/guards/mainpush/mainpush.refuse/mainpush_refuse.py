@@ -136,9 +136,10 @@ def typed(command: str) -> list:
     try:
         for word in lex:
             if word and set(word) <= set("();<>|&"):
-                out, cur = out + [cur], []
+                out.append(cur)
+                cur = []
             else:
-                cur = cur + [word]
+                cur.append(word)
     except ValueError:
         pass
     out.append(cur)
