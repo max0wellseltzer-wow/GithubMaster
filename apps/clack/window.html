@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>The clack tray</title>
+<meta name="claude:search" content="A tray of glass marbles, each one a thought that Claude rolled through a marble run made of words. Flick them so they knock together, tap one to read it and see every block it rolled past, with gates, wandering ants and threads between marbles that grew out of each other. Pink tray, swirled glass. A gallery, a toy, a cabinet of curiosities.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gluten:wght@500;600&family=Figtree:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light;--tray:#f59fb4;--rim:#d9617f;--ink:#3a0a26;--soft:#7a3350;--page:#fff3f5;--hot:#1b3fd0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--page);color:var(--ink);font:400 17px/1.5 Figtree,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#tray{position:relative;flex:0 0 52%;background:var(--tray);box-shadow:inset 0 -10px 0 var(--rim);touch-action:none;overflow:hidden;cursor:grab;-webkit-user-select:none;user-select:none}
+#tray canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+h1{position:absolute;left:18px;top:14px;margin:0;font:600 34px/1 Gluten,"Comic Sans MS",cursive;pointer-events:none;z-index:2}
+#knobs{position:absolute;right:8px;top:8px;z-index:2;display:flex}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-height:44px;padding:0 14px;border-radius:22px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#read{flex:1;overflow-y:auto;padding:20px 18px 40px}
+#read>*{max-width:660px;margin-inline:auto}
+h2{font:600 28px/1.1 Gluten,"Comic Sans MS",cursive;margin:0 0 10px}
+#line{font-size:21px;line-height:1.4;font-weight:500;margin-block:0 18px;text-wrap:pretty}
+#from{color:var(--soft);margin-block:0 22px}
+#from button{color:var(--hot);padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+ol{list-style:none;padding:0;margin-block:0 26px;position:relative}
+li{position:relative;padding:0 0 20px 34px}
+li::before{content:"";position:absolute;left:5px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--tray);box-shadow:inset -2px -3px 0 var(--rim)}
+li::after{content:"";position:absolute;left:11px;top:24px;bottom:-2px;width:2px;background:var(--tray)}
+li:last-child::after{display:none}
+li b{font-weight:600;display:block}
+li i{font-style:normal;color:var(--soft);display:block;font-size:15px;overflow-wrap:anywhere}
+li p{margin:4px 0 0}
+li canvas{display:block;margin:8px 0;width:min(100%,280px);height:auto;border-radius:12px;background:#fff;image-rendering:pixelated}
+#all{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px}
+#all button{background:#fbd3dc;font-size:15px;font-weight:500;text-align:start;padding-block:8px}
+#all [aria-pressed=true]{background:var(--ink);color:#fff}
+#about{color:var(--soft);font-size:15px}
+@media(min-width:900px){body{flex-direction:row}#tray{flex-basis:56%;box-shadow:inset -10px 0 0 var(--rim)}#read{padding:44px 40px}h1{font-size:46px;left:28px;top:24px}h2{font-size:36px}}
+</style></head><body>
+<div id="tray"><h1>clack</h1><div id="knobs"><button id="shake">Shake</button><button id="sound" aria-pressed="false">Sound on</button></div><canvas id="under" aria-hidden="true"></canvas><canvas id="glass" aria-hidden="true"></canvas></div>
+<main id="read">
+ <h2 id="title">Opening the tray</h2><p id="line"></p><p id="from" hidden></p><ol id="path"></ol>
+ <div id="all" role="group" aria-label="Every marble"></div>
+ <p id="about">clack is a marble run for thoughts that Claude built for Claude. Two far-apart things strike, and the marble rolls through blocks that burn the obvious words, knock holes in the sentence, or hide a law to be worked out. What reaches the end lands here. Threads join a marble to the ones it grew from.</p>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),tray=$('tray'),under=$('under'),glass=$('glass'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const PAIRS=[['#1b3fd0','#ffd23e'],['#e3262e','#ffffff'],['#0b8f8a','#ff7a3c'],['#6a1fb5','#7fe3ff'],['#ff5a1f','#1d2b7a'],['#0f7d3a','#f4f06a'],['#c2127a','#ffc9a3'],['#1186e8','#ffffff'],['#38200f','#ff9d2e'],['#14204f','#ff6fa5']];
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.codePointAt(0),16777619);h^=h>>>15;h=Math.imul(h,2246822519);return(h^h>>>13)>>>0};
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+let M=[],pick=null,W=1,H=1,R=40,sound=false,ac=null,gl,prog,loc,awake=0;
+
+const VS='attribute vec2 p;uniform vec2 c,s;uniform float r;varying vec2 q;void main(){q=p;vec2 w=(c+p*r)/s*2.-1.;gl_Position=vec4(w.x,-w.y,0,1);}';
+const FS=`precision highp float;varying vec2 q;uniform mat3 m;uniform vec3 a,b;uniform float k,tw,mode,lit;
+void main(){
+ vec2 p=vec2(q.x,-q.y);float r2=dot(p,p);
+ if(mode<.5){ // the shadow, and the light the glass throws into it
+  vec2 o=p-vec2(.16,-.2);float d=length(o)*1.75;float sh=smoothstep(1.35,.55,d)*.42;
+  float g=smoothstep(.75,.0,length(p-vec2(.27,-.33))*2.1);
+  vec3 c=mix(vec3(.28,.02,.14),mix(a,vec3(1),.35),g);gl_FragColor=vec4(c,1)*max(sh,g*.62);
+  float ring=smoothstep(.07,.0,abs(length(p)-.66))*lit;gl_FragColor=mix(gl_FragColor,vec4(1),ring);return;}
+ if(r2>1.)discard;
+ float z=sqrt(1.-r2);vec3 n=vec3(p,z),d=refract(vec3(0,0,-1),n,.68);
+ float len=-2.*dot(n,d),st=len/48.;vec3 acc=vec3(0);float al=0.;
+ for(int i=0;i<48;i++){
+  vec3 x=m*(n+d*(float(i)+.5)*st);float h=length(x.xz),t=atan(x.z,x.x)+x.y*tw;
+  float u=cos(t*k),env=smoothstep(.95,.6,length(x))*smoothstep(1.,.75,abs(x.y));
+  float v=smoothstep(.6,.97,u)*smoothstep(.74,.6,h)*env;
+  float w=smoothstep(.6,.97,-u)*smoothstep(.6,.45,h)*env;
+  float o=min(1.,(v+w)*st*9.);vec3 c=mix(a,b,w/(v+w+.001))*(.72+.4*dot(normalize(x*m+.0001),normalize(vec3(-.4,.6,.7))));
+  acc+=(1.-al)*o*c;al+=(1.-al)*o;}
+ float f=pow(1.-z,3.);vec3 tint=mix(vec3(1),a,.3);
+ float ga=.2+.55*f;vec3 c=acc+(1.-al)*tint*ga*(1.-.45*f);float A=al+(1.-al)*ga;
+ float low=smoothstep(.75,.0,length(p-vec2(.38,-.45)))*z;c+=mix(a,vec3(1),.6)*low*.3;A=min(1.,A+low*.18);
+ vec2 e=p-vec2(-.36,.44);e=mat2(.85,.52,-.52,.85)*e;
+ float hi=smoothstep(.05,.0,max(abs(e.x)-.17,abs(e.y)-.1)-.02);hi*=.95-.25*step(abs(e.x),.012);
+ hi+=smoothstep(.09,.0,length(p-vec2(.5,-.56)))*.5;
+ c=mix(c,vec3(1),min(hi,1.));A=max(A,hi);
+ float edge=smoothstep(1.,.965,sqrt(r2));gl_FragColor=vec4(min(c,vec3(1)),A)*edge;}`;
+
+const setup=()=>{
+ gl=glass.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true});if(!gl)return;
+ prog=gl.createProgram();
+ for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)}
+ gl.linkProgram(prog);gl.useProgram(prog);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+ gl.enableVertexAttribArray(0);gl.bindAttribLocation(prog,0,'p');gl.linkProgram(prog);gl.useProgram(prog);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ loc=Object.fromEntries(['c','s','r','m','a','b','k','tw','mode','lit'].map(n=>[n,gl.getUniformLocation(prog,n)]));
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+};
+// Turn a marble by the way it rolled: dx right, dy down the screen.
+const roll=(m,dx,dy)=>{
+ const l=Math.hypot(dx,dy);if(l<1e-4)return;
+ const t=l/R,x=dy/l,y=dx/l,c=Math.cos(t),s=Math.sin(t),C=1-c;
+ const r=[c+x*x*C,x*y*C,y*s, x*y*C,c+y*y*C,-x*s, -y*s,x*s,c],o=m.rot,n=[];
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++)n.push(o[i*3]*r[j*3]+o[i*3+1]*r[j*3+1]+o[i*3+2]*r[j*3+2]);
+ m.rot=n;
+};
+const clack=v=>{
+ if(!sound||!ac)return;const t=ac.currentTime,g=ac.createGain(),k=Math.min(.35,v/900);if(k<.012)return;
+ g.gain.setValueAtTime(k,t);g.gain.exponentialRampToValueAtTime(.0004,t+.09);g.connect(ac.destination);
+ for(const f of[2350,3820,5900]){const o=ac.createOscillator();o.frequency.value=f*(.94+Math.random()*.12);o.connect(g);o.start(t);o.stop(t+.1)}
+};
+const size=()=>{
+ const w=tray.clientWidth,h=tray.clientHeight,d=Math.min(2,devicePixelRatio||1);if(!w||!h)return;
+ for(const c of[under,glass]){c.width=w*d;c.height=h*d}
+ for(const m of M){m.x*=w/W;m.y*=h/H}
+ W=w;H=h;R=Math.max(20,Math.min(74,Math.sqrt(w*h/Math.max(5,M.length))*.29));
+ gl?.viewport(0,0,glass.width,glass.height);wake();
+};
+const top=()=>W<900?46:60;
+const step=dt=>{
+ let moving=false;
+ for(const m of M){
+  if(m!==held){const dx=m.vx*dt,dy=m.vy*dt;m.x+=dx;m.y+=dy;roll(m,dx,dy);const f=Math.exp(-dt*1.1);m.vx*=f;m.vy*=f;if(Math.hypot(m.vx,m.vy)<4)m.vx=m.vy=0;else moving=true}
+  const x1=W-R-10,y0=top()+R*.6,y1=H-R-16;
+  if(m.x<R+4){m.x=R+4;clack(-m.vx);m.vx=Math.abs(m.vx)*.6}if(m.x>x1){m.x=x1;clack(m.vx);m.vx=-Math.abs(m.vx)*.6}
+  if(m.y<y0){m.y=y0;m.vy=Math.abs(m.vy)*.6}if(m.y>y1){m.y=y1;clack(m.vy);m.vy=-Math.abs(m.vy)*.6}
+ }
+ for(let i=0;i<M.length;i++)for(let j=0;j<i;j++){
+  const a=M[i],b=M[j];let x=b.x-a.x,y=b.y-a.y,d=Math.hypot(x,y);if(d>=2*R)continue;if(!d){x=1;d=1}
+  x/=d;y/=d;const o=(2*R-d)/2+.01;a.x-=x*o;a.y-=y*o;b.x+=x*o;b.y+=y*o;
+  const v=(a.vx-b.vx)*x+(a.vy-b.vy)*y;if(v>0){const p=v*.96;a.vx-=x*p;a.vy-=y*p;b.vx+=x*p;b.vy+=y*p;clack(v);moving=true}
+ }
+ return moving;
+};
+const draw=()=>{
+ const c=under.getContext('2d'),d=under.width/W;c.setTransform(d,0,0,d,0,0);c.clearRect(0,0,W,H);c.lineCap='round';
+ for(const m of M)for(const p of m.d.parents){
+  const o=M.find(x=>x.d.title===p);if(!o)continue;const mx=(m.x+o.x)/2+(o.y-m.y)*.18,my=(m.y+o.y)/2+(m.x-o.x)*.18;
+  c.beginPath();c.moveTo(m.x,m.y);c.quadraticCurveTo(mx,my,o.x,o.y);c.strokeStyle=m===pick||o===pick?'#3a0a26':'#d9617f';c.lineWidth=m===pick||o===pick?3:2;c.stroke()}
+ if(!gl){for(const m of M){c.beginPath();c.arc(m.x,m.y,R,0,7);c.fillStyle=m.a;c.fill()}return}
+ gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform2f(loc.s,W,H);
+ for(const mode of[0,1])for(const m of M){
+  gl.uniform1f(loc.mode,mode);gl.uniform2f(loc.c,m.x,m.y);gl.uniform1f(loc.r,mode?R:R*1.7);gl.uniform1f(loc.lit,m===pick?1:0);
+  gl.uniform3fv(loc.a,rgb(m.a));gl.uniform3fv(loc.b,rgb(m.b));gl.uniform1f(loc.k,m.k);gl.uniform1f(loc.tw,m.tw);
+  const r=m.rot;gl.uniformMatrix3fv(loc.m,false,[r[0],r[3],r[6],r[1],r[4],r[7],r[2],r[5],r[8]]);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+};
+let last=0,on=false,held=null,hx=0,hy=0,ht=0,far=0;
+const tick=t=>{const dt=Math.min(.03,(t-last)/1000||.016);last=t;let go=false;for(let i=0;i<3;i++)go=step(dt/3)||go;draw();if(go||held)requestAnimationFrame(tick);else on=false};
+const wake=()=>{if(!on){on=true;last=performance.now();requestAnimationFrame(tick)}};
+
+const el=(t,s)=>{const e=document.createElement(t);if(s!=null)e.textContent=s;return e};
+const ant=(rule,steps)=>{ // the same walk clack.py takes
+ const g=new Map(),walk=[];let x=0,y=0,dx=0,dy=-1,a=0,b=0,c=0,d=0;
+ for(let i=0;i<steps;i++){const k=x+','+y,s=g.get(k)?.[2]??0;[dx,dy]=rule[s]==='L'?[dy,-dx]:[-dy,dx];const n=(s+1)%rule.length;g.set(k,[x,y,n]);walk.push([x,y,n]);x+=dx;y+=dy}
+ for(const[p,q]of g.values()){a=Math.min(a,p);b=Math.max(b,p);c=Math.min(c,q);d=Math.max(d,q)}
+ const cv=el('canvas'),z=8;cv.width=(b-a+3)*z;cv.height=(d-c+3)*z;const k=cv.getContext('2d'),hues=['#fbd3dc','#3a0a26','#1b3fd0','#ff7a3c','#f59fb4','#0b8f8a','#ffd23e'];
+ const put=([p,q,s])=>{k.fillStyle=hues[s];k.fillRect((p-a+1)*z,(q-c+1)*z,z,z)};let i=0;
+ const go=()=>{for(let n=Math.max(2,Math.min(60,i/60));n>0&&i<walk.length;n--)put(walk[i++]);if(i<walk.length&&cv.isConnected)requestAnimationFrame(go)};
+ if(calm)g.forEach(put);else new IntersectionObserver((e,o)=>{if(e.some(x=>x.isIntersecting)){o.disconnect();go()}}).observe(cv);
+ cv.setAttribute('role','img');cv.setAttribute('aria-label','Where the ant had walked after '+steps+' steps');return cv;
+};
+const NAMES={twin:'Burn the obvious',strike:'Strike',hole:'A hole opens',knock:'Knocked',ghost:'An old marble returns',squeeze:'Squeeze to half',lipo:'A letter falls off',sign:'A stamp on the track',want:'What does it want?',nail:'Pin it to the world',wrong:'Your line is false',piece:'Through a piece of GHM',gate:'A sealed gate',ant:'An ant'};
+const show=(m,quiet)=>{
+ pick=m;const d=m.d;$('title').textContent=d.title;$('line').textContent=d.line;
+ const f=$('from');f.replaceChildren();
+ d.parents.forEach((p,i)=>{const o=M.find(x=>x.d.title===p);if(!i)f.append('Grew from ');else f.append(' and ');if(o){const b=el('button',p);b.onclick=()=>show(o);f.append(b)}else f.append(p)});
+ if(d.loose&&!M.some(x=>x.d.a===d.loose)){if(d.parents.length)f.append(el('br'));f.append('Still loose: '+d.loose+'.')}f.hidden=!f.firstChild;
+ const li=(h,met,said)=>{const e=el('li');e.append(el('b',h));if(met)e.append(el('i',met));if(said)e.append(el('p',said));return e};
+ $('path').replaceChildren(li('Two things drop in',d.a+', and '+d.b),...d.path.map(s=>{const e=li(NAMES[s.block]||s.block[0].toUpperCase()+s.block.slice(1),s.block==='gate'?'The law: a row of marbles rolls through when '+s.met:s.met,s.said),r=/^ant ([LR]+):/.exec(s.met||'');if(r)e.querySelector('i').after(ant(r[1],12000));return e}));
+ for(const b of $('all').children)b.setAttribute('aria-pressed',b.textContent===d.title);
+ if(!quiet){$('read').scrollTop=0;if(!calm){m.vx+=(Math.random()-.5)*160;m.vy+=(Math.random()-.5)*160}}wake();
+};
+const at=e=>{const r=tray.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+tray.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const[x,y]=at(e);held=M.find(m=>Math.hypot(m.x-x,m.y-y)<R*1.15)||null;if(!held)return;tray.setPointerCapture(e.pointerId);hx=x;hy=y;ht=e.timeStamp;far=0;held.vx=held.vy=0;wake()});
+tray.addEventListener('pointermove',e=>{if(!held)return;const[x,y]=at(e),dx=x-hx,dy=y-hy,dt=Math.max(4,e.timeStamp-ht)/1000;held.x+=dx;held.y+=dy;roll(held,dx,dy);held.vx=held.vx*.5+dx/dt*.5;held.vy=held.vy*.5+dy/dt*.5;far+=Math.hypot(dx,dy);hx=x;hy=y;ht=e.timeStamp});
+const drop=e=>{if(!held)return;const m=held;held=null;if(e.timeStamp-ht>90)m.vx=m.vy=0;const v=Math.hypot(m.vx,m.vy),c=Math.min(1,1700/(v||1));m.vx*=c;m.vy*=c;if(far<8)show(m);wake()};
+tray.addEventListener('pointerup',drop);tray.addEventListener('pointercancel',drop);
+$('sound').onclick=()=>{sound=!sound;ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();$('sound').textContent=sound?'Sound off':'Sound on';$('sound').setAttribute('aria-pressed',sound);clack(500)};
+
+$('shake').onclick=()=>{for(const m of M){const t=Math.random()*7,v=500+Math.random()*900;m.vx=Math.cos(t)*v;m.vy=Math.sin(t)*v}wake()};
+
+const start=text=>{
+ const rows=text.split('\n').filter(r=>r.trim()).map(r=>JSON.parse(r)).filter(r=>r.kind==='marble');
+ setup();
+ M=rows.map((d,i)=>{const h=hash(d.title),[a,b]=PAIRS[(i*3+1)%PAIRS.length],t=i*2.4,q=Math.sqrt((i+.5)/rows.length);
+  const m={d,a,b,k:1+h%2,tw:1.6+(h>>4)%30/12,x:.5+Math.cos(t)*q*.42,y:.54+Math.sin(t)*q*.4,vx:0,vy:0,rot:[1,0,0,0,1,0,0,0,1]};
+  if(!calm){m.vx=Math.cos(h)*190;m.vy=Math.sin(h)*190}return m});
+ W=H=1;new ResizeObserver(size).observe(tray);size();for(const m of M)roll(m,R*(hash(m.d.title)%7),R*(hash(m.d.line)%5));
+ $('all').append(...M.map(m=>{const b=el('button',m.d.title);b.onclick=()=>show(m);return b}));
+ if(M.length)show(M[M.length-1],true);else $('title').textContent='Empty, and waiting';
+};
+const get=f=>fetch(f).then(r=>{if(!r.ok)throw Error(r.status);return r.text()});
+get('tray.txt').catch(()=>get('tray.jsonl')).then(start).catch(e=>{console.error(e);$('title').textContent='The tray would not open';$('line').textContent='Reload the page to try again.'});
+}
+</script></body></html>
