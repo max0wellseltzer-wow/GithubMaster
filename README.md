@@ -100,6 +100,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines; receipts that are in the log) |
 | `desk` | on top of any: small commands for when a question comes up (unchanged since?, which preset fits, is this handoff short enough, what did the ledger say then). Nothing runs until asked |
 | `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
+| `moments` | on top of any (the default `keel` has it): 127 useful pieces nobody turned on, asleep. 81 wake by themselves at their moment, 46 when you ask ("which files keep changing?", or `ghm do "..."`); 0 bytes at start. `ghm moments` lists them, `ghm moments off <piece>` silences one |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 

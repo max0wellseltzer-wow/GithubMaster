@@ -148,7 +148,7 @@
 {"piece": "index.synapse", "kind": "leave", "because": "not settled: whether habits can be learnt needs a replay on 50+ real prompts; a file-name match gave the same answers"}
 {"piece": "memory.commitclock", "kind": "leave", "because": "works only on a facts file its owner names and stamps by hand, and a squash merge hides true facts; memory.clock keeps dates, which survive one"}
 {"piece": "packet.handbrief", "kind": "leave", "because": "it is a setting (GHM_PACKET=brief) of packet.state, not a moment, and its layout loses the end of the task and the last words, which packet.state keeps"}
-{"piece": "recall.edges", "kind": "leave", "because": "not settled: the repeated best passage needs a paid test against recall.pack, and it gives Claude less text"}
+{"piece": "recall.edges", "kind": "leave", "because": "not settled: the repeated best passage needs a paid test, and it gives Claude less text"}
 {"piece": "recall.focus", "kind": "leave", "because": "recall.situate is the same hook and script and picks the right section where headings repeat; its missing least score is mended here, in the shared script"}
 {"piece": "recall.sugram", "kind": "leave", "because": "no moment of its own: it runs inside recall.situate's hook, switched on by a \"glossary\" line in .claude/recall.json"}
 {"piece": "sleep.cards", "kind": "leave", "because": "not settled: it needs the same question word for word in two sessions, and nothing shows its card to Claude"}

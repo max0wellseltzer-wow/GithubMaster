@@ -68,7 +68,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(G)]
+from settings_merge import model_skills, skill_bytes  # noqa: E402  acupuncturistGHM counts by them at every start
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
@@ -2709,42 +2710,6 @@ def armer_selftest() -> bool:
     return ("ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2" in found["good"] and "BREACHED: acted on 2 of 2" in found["eager"]
             and "BLIND: let 1 of 1" in found["asleep"] and "ARMED" in found["refuses"] and "BLIND" in found["talker"]
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
-
-
-def model_skills(repo: Path) -> dict[str, str]:
-    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
-    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
-    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
-    try:
-        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
-    except (OSError, ValueError, AttributeError):
-        overrides = {}
-    seen = {}
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
-        lines = head.group(1).splitlines() if head else []
-        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
-        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
-            continue
-        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
-            continue
-        seen[page.parent.name] = "\n".join(lines)
-    return seen
-
-
-def skill_bytes(head: str) -> int:
-    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
-    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
-    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
-    plus one byte for the space or newline that joins it."""
-    total, on = 0, False
-    for line in head.splitlines():
-        if line[:1] in (" ", "\t") or (on and not line.strip()):
-            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
-            continue
-        on = line.startswith(("name:", "description:"))
-        total += len(line.encode()) if on else 0
-    return total
 
 
 def start_bytes(repo: Path) -> dict:

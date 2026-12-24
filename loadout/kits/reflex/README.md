@@ -20,6 +20,7 @@ Glue serves reflexes, but it is not one: put it here and this folder means "ever
 | Piece | What it answers |
 |---|---|
 | `route/route.reflex` | an exact read-only phrase (`status`, `staged`, `unpushed`, `today`, ...; `shortcuts` lists them) with a command's output; the prompt never reaches the model. Table: `.claude/reflexes.json` |
+| `moments/moments.base` | 46 plain questions with a tool's own output (`which files keep changing?`), and wakes 81 other pieces at their moment; one hook an event, 0 bytes at start. Table: `rows.jsonl` beside it |
 
 Pieces keep their names (`route.reflex`): a piece is found by name alone, so stacks and presets are unchanged.
 The design notes are the neural lace: `workshop/vaults/wayfinder/neural-lace/`.
