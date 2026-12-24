@@ -1,0 +1,3 @@
+# command: ghm api here {ws}
+{"path": "{ws}", "workspace": true, "stacks": ["handoff"], "preset": null, "alive": true, "faults": [], "missing_programs": [], "next": "", "next_why": ""}
+[exit 0]

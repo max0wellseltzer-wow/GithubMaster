@@ -65,6 +65,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -91,6 +92,32 @@ TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM
 KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
 REMIND = 24 * 3600            # seconds: a fault still there this long after it was told is told again, once
+
+
+# What mends each kind of fault: (ghm fix does it itself, the command or the act). `ghm fix` and bare `ghm` read
+# it, so a fault never ends at "tell the owner": it ends at a line to run. {ws} is the workspace.
+MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"), "no limit": (True, "ghm apply {ws}"),
+        "not run": (True, "ghm apply {ws}"),
+        "differs": (False, "keep the workspace's edit (a line in .claude/hooks/kept-local.txt) or take GithubMaster's copy: ghm apply {ws}"),
+        "settings": (False, "edit .claude/settings.json by hand: the line says which key"),
+        "twice": (False, "take the hook out of the second settings file the line names"),
+        "preset": (False, "ghm preset list, then write one of its names in .claude/preset.txt"),
+        "cloud": (False, "run the cloud setup again (cloud-environment/)"),
+        "tool": (False, "ghm ready {ws} --install-tools"),
+        "nothing": (False, "ghm go {ws}"),
+        "doctor": (False, "ghm doctor {ws}")}
+
+
+def remedy(fault: str) -> tuple[bool, str]:
+    """(ghm fix repairs it itself, what repairs it) for one fault line, by the kind the line opens with."""
+    kind = next((kind for kind in MEND if fault.startswith(kind)), "")
+    if kind == "twice" and fault.endswith(".claude/settings.local.json"):
+        return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "tool" and "code graph is missing" in fault:
+        return False, "graphify update {ws} --force"          # what graph_fresh.py runs at a session start
+    if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
+        return False, "by hand: the line says what"          # a graph behind, a git hook gone: no program to install
+    return MEND.get(kind, (False, "by hand: the line says what"))
 
 
 def git(repo: Path, *asks: tuple) -> list[str]:
@@ -452,7 +479,8 @@ def with_start_list(repo: Path, parsed: dict) -> dict:
 
 
 def untwin(repo: Path) -> list[str]:
-    """Take out of .claude/settings.local.json each hook .claude/settings.json already runs (prune()), keeping the
+    """Take out of .claude/settings.local.json each hook .claude/settings.json already runs, itself or through the
+    switchboard's slots (prune(), through_board()), keeping the
     old file as settings.local.json.bak. Run at every session start (--start), so a twin is gone by the next start,
     whatever wrote it. On 2026-11-25 and again on 2026-11-28 a cloud setup script ran older code than the session
     and wrote 6-13 twins; a fix in the writer alone cannot reach a writer that runs older code. A settings.local.json
@@ -663,7 +691,8 @@ def report(repo: Path | None, found: list[str], event: dict, now: float | None =
     lines, owner = [], apply.settings_merge.owner()      # what this PC's owner is called
     if new:
         lines += [f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(new)}). Tell {owner} before other work; a recorded stack is "
-                  f"re-applied with `python {tool_path(repo, 'applyGHM.py')} <this folder>`."] + ["  " + line for line in new]
+                  f"re-applied with `python {tool_path(repo, 'applyGHM.py')} <this folder>`; "
+                  f"`python {tool_path(repo, 'ghmGHM.py')} fix` repairs what it can and names the command for the rest."] + ["  " + line for line in new]
     if known and (new or event.get("source") != "resume"):
         since = time.strftime("%Y-%m-%d %H:%M", time.localtime(min(told[fault] for fault in known)))
         lines.append(f"doctorGHM: {len(known)}{' more' if new else ''} known fault{'s' if len(known) > 1 else ''} here, told to a "
@@ -849,6 +878,8 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        cases += [("a graph behind names the command that rebuilds it, and fix leaves it to the owner", remedy(
+            "tool        the code graph is missing, or a commit newer than it changed code") == (False, "graphify update {ws} --force"))]
         deck = Path(tmp) / "deck"                      # the hooks behind a switchboard: a twin of a slot runs twice too
         (deck / ".claude").mkdir(parents=True)
         (deck / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
@@ -1142,11 +1173,13 @@ if __name__ == "__main__":
         if said:
             print(said)
         leave(0)
-    bad = 0
+    bad, mend = 0, []
     for repo in map(Path, args):
         found = faults(repo.resolve())
         bad += len(found)
+        mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else sorted(
+            {"next: " + remedy(line)[1].replace("{ws}", str(repo)) for line in found})[:1]
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in found), end="")
-    print(__doc__ if not args else f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults")
+    print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))
     leave(1 if bad else 0)

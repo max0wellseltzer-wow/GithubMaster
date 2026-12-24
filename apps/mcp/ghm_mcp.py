@@ -35,6 +35,8 @@ WS = {"ws": (S, "workspace folder (default: the session's folder)", False)}
 
 # name: (description, {param: (type, description, required)}, argv builder)
 TOOLS = {
+    "ghm_here": ("START HERE. How a folder stands, as JSON: is it a GHM workspace, its stacks, each fault with its remedy, "
+                 "and `next`, the one command to run now (empty: nothing is wrong).", WS, lambda a: ["api", "here", a["ws"]]),
     "ghm_status": ("GHM version, home, platform and tracked workspaces, as JSON.", {}, lambda a: ["api", "status"]),
     "ghm_doctor": ("Are a workspace's pieces present, current and running? Ends ALIVE or NOT ALIVE with faults.", WS,
                    lambda a: ["doctor", a["ws"]]),
@@ -62,6 +64,9 @@ DOOR = {  # read-only commands reached through ghm_tool
     "chain_show": ["chain", "show", "{name}"], "clinic": ["clinic", "{ws}"], "preset_list": ["preset", "list"],
     "uninstall_show": ["uninstall", "{ws}"], "sync": ["@ghm_sync.py"], "rhythm": ["rhythm", "{ws}"],
     "surface_check": ["surface", "{ws}", "check"], "fleet_drift": ["fleet", "drift"], "bisect": ["bisect", "{ws}"],
+    "commands": ["api", "commands"], "help": ["help"], "fix_plan": ["fix", "{ws}", "--plan"], "go_plan": ["go", "{ws}", "--plan"],
+    "fit": ["fit", "{ws}"], "clinic_names": ["clinic", "--names"],
+    "tune": ["tune", "{ws}", "--json"], "agents": ["agents", "{ws}"],
 }
 GATEWAY = ("Every other read-only ghm command. No name: lists them. name=<command>, args={ws?, name?}.",
            {"name": (S, "command, e.g. stacks, contract, clinic, chain_show", False),
@@ -220,7 +225,8 @@ def selftest() -> int:
         "initialize names the server": got.get(1, {}).get("result", {}).get("serverInfo", {}).get("name") == "ghm",
         "a notification gets no reply": len(got) == 10,
         "the door runs ghm_sync": "SYNC:" in text(9) or "no GithubMaster or Deck clone" in text(9),
-        "seven tools listed": names == list(TOOLS) + ["ghm_tool"],
+        "eight tools listed, ghm_here first": names == list(TOOLS) + ["ghm_tool"] and names[0] == "ghm_here",
+        "the door reaches what fix would do, and writes nothing": "fix_plan" in text(5) and "go_plan" in text(5),
         "ghm_status is ghm api status JSON": '"home"' in text(3) and not error(3),
         "search_pieces finds meter.glance": "meter.glance" in text(4) and "route.door" not in text(4),
         "no map says how to build one": "benchGHM.py --map" in no_map,

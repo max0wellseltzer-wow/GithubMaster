@@ -1,0 +1,13 @@
+# command: ghm help fix
+ghm fix [<ws>] --plan
+  you give: folder (default: here)
+  you get: each fault, and under it `fix does: <command>` or `yours: <command or act>`; ends `PLAN ONLY: nothing was changed`; no fault: `NOTHING TO FIX`
+  exit: 0
+  case: 50-fix-plan
+ghm fix [<ws>]
+  you give: folder (default: here)
+  you get: `<ws>: N faults, M fixed`, one line per repair, then each fault left with `yours: <command or act>`; ends `FIXED: alive` or `NOT ALIVE: N left, each with its command above`; no fault: `<ws>: alive`, `NOTHING TO FIX`
+  writes: carried hook copies put back or taken out, twin hooks out of `settings.local.json`, then the recorded stack applied again (as `ghm apply <ws>` does)
+  exit: 0 alive, 1 faults left
+  case: 49-fix-alive
+[exit 0]
