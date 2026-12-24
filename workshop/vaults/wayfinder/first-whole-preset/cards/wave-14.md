@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 131 spend.admit
-- bred: `budget.startgate` x `mistral-spend-governor`, crossover (the start gate checks a session; admission checks each prompt, so a huge paste is flagged before it is read)
+- bred: budget.startgate x `mistral-spend-governor`, crossover (the start gate checks a session; admission checks each prompt, so a huge paste is flagged before it is read)
 - asks: should this prompt be admitted at this size?
 - runs: a UserPromptSubmit hook; if the prompt is over N bytes (default 20000) it prints a note asking Max to confirm; never blocks
 - costs: 1 hook run a prompt; 0 at start
@@ -38,7 +38,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: under 30 ms a run
 - dies if: it is slower than 100 ms, or the statusline is in use by another piece
 
-### 135 `meter.spark`
+### 135 meter.spark
 - bred: `budget.plot` x `turn-cost-by-tag`, crossover (the plot draws all turns; the spark draws the last 20 in one line and marks META turns)
 - asks: what did the last 20 turns cost, at a glance?
 - runs: `spark.py`; reads `turns.csv`; prints 20 block characters and `M` under META turns
@@ -48,7 +48,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: Max reads budget.plot instead on 10 sessions
 
 ### 136 meter.drift
-- bred: `budget.forecast` x `cost-myth-test`, crossover (the forecast is never scored; the myth test scores a claim against a measure; the child scores each forecast)
+- bred: budget.forecast x `cost-myth-test`, crossover (the forecast is never scored; the myth test scores a claim against a measure; the child scores each forecast)
 - asks: how wrong were the forecasts?
 - runs: `drift.py`; reads `forecast.log` and the final total; prints the error per task and the mean
 - costs: 0 at start
@@ -74,8 +74,8 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the cap never exceeds 120% of base
 - dies if: sessions end with nothing left over, so nothing carries
 
-### 139 `spend.halfway`
-- bred: `budget.thermostat` x `budget.stop`, meiosis (keeps only the thermostat's trigger and the stop's note: one line at 50%, once, and nothing else)
+### 139 spend.halfway
+- bred: budget.thermostat x `budget.stop`, meiosis (keeps only the thermostat's trigger and the stop's note: one line at 50%, once, and nothing else)
 - asks: has half the budget gone?
 - runs: a PostToolUse hook, matcher `*`; on first crossing of 50% of the cap writes a flag file and prints one line
 - costs: 1 hook run per tool call

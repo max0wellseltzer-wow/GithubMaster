@@ -1,0 +1,15 @@
+# cage-match: the obvious answers are burned first; what gets out has to be both far and true, and a stranger must say so.
+set: fascinating
+goal: (give the question with --goal)
+why: `be creative` moves nothing; deleting the destination does, and the anchor keeps the escape honest
+when: ideas nobody would think of, not the obvious or generic answer, original, weird, creative, unusual concept, name, brainstorm, stuck on a design, surprise me, out of the box, ideas, always the same boring stuff, not the standard answer everybody gives
+leaves: ANSWER.md, with its measured distance from the three burned defaults
+then: ask-proof goal="build what {dir}/ANSWER.md says": the answer, built and proved
+skills: grill-me, grilling, triangulate, improve-codebase-architecture
+vars: distance=0.65
+budget: steps=24
+burn-river
+loop max=4 until=cage-judge:severe else=stop
+  escape-cage
+  cold-eye
+  cage-judge

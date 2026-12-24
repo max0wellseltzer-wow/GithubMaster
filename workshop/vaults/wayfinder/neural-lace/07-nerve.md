@@ -12,7 +12,7 @@ Measured before building, 2026-12-04, cloud container, 40 runs each: the Python 
 prompt that matches nothing (54.8 ms on a hit); `python -S -c pass` 9.0 ms; `/bin/true` 1.2 ms. So about 40 ms of
 every prompt is spent finding out there is nothing to do.
 
-## Spec (the piece to build: `route.nerve`, in the folder `loadout/kits/find/route/`; files `nerve.rs`, `nerve.py`, `install.py`)
+## Spec (the piece to build: route.nerve, in the folder `loadout/kits/find/route/`; files `nerve.rs`, nerve.py, `install.py`)
 
 Make it with `python -B workshop/build/makeGHM.py piece kits/find/route/<the piece name> "<one sentence>"`, then add
 `nerve.rs` by hand. It needs `route.reflex` (its installer copies `reflex.py` beside it, the way `index.sessions`
@@ -30,7 +30,7 @@ itself. For each event it does exactly one of two things:
   (a) exits 0 and prints nothing, ONLY when it has shown that the Python hook would print nothing AND change no
       file (no marker cleared, no ledger line); or
   (b) starts `python -S -B <nerve.py beside it> --hook` with the same bytes on stdin and passes its stdout, stderr
-      and exit code through unchanged. `nerve.py --hook` recompiles the table when it is stale, then calls
+      and exit code through unchanged. nerve.py --hook recompiles the table when it is stale, then calls
       `reflex.reply` (the same function the Python hook runs).
 When in any doubt, (b). So the worst a bug in the fast path can do is cost 50 ms; it cannot change an answer unless
 it is silent when Python would speak, and the selftest hunts exactly that.
@@ -46,21 +46,21 @@ it is silent when Python would speak, and the selftest hunts exactly that.
   cheapest sufficient test from `reflex.toll`; reading the last 256 KB of the transcript is allowed, a file
   that is missing or unreadable is whatever the Python treats it as).
 - The compiled table: `lace-nerve.tab` in the git folder (per worktree, never tracked), written by
-  `nerve.py compile`: line 1 is the size and modification time of `.claude/reflexes.json` as integers, then one
+  nerve.py compile: line 1 is the size and modification time of `.claude/reflexes.json` as integers, then one
   squashed phrase per line, only from rows the Python loader accepts. The native program compares line 1 with the
   live file; any mismatch, a missing table or a missing reflexes file whose default would be used: defer.
 - Where the built program goes: `.claude/hooks/lace-nerve` (`lace-nerve.exe` on Windows), listed in the git
   folder's `info/exclude` by the installer so it is never tracked: it is built per machine. `install.py` builds it
   when `rustc` is on PATH and says in one line which path it wired; with no `rustc` it wires the Python hook alone.
 - Wiring: ONE UserPromptSubmit command that runs the native program when it is there and executable and
-  `python -S -B .../nerve.py --hook` when it is not (the tracked settings file is shared by machines that have the
+  python -S -B .../nerve.py --hook when it is not (the tracked settings file is shared by machines that have the
   program and machines that do not). If `settings_merge` cannot express that command, report BLOCKED with the exact
   limit; do not hand-edit settings and do not edit `settings_merge` beyond a small, tested addition.
 - `LACE_NERVE_TRACE=1` makes the native program write one word to stderr, `silent` or `defer:<reason>`.
 
-Selftest (`nerve.py --selftest`, last line `route.nerve OK` or `route.nerve FAILED`; every case must be able to FAIL,
+Selftest (nerve.py --selftest, last line route.nerve OK or route.nerve FAILED; every case must be able to FAIL,
 check by breaking the code once and say which break made which case fail). With no `rustc`: print
-`route.nerve OK (python path only: no rustc)` after testing the Python path, never a false native claim.
+route.nerve OK (python path only: no rustc) after testing the Python path, never a false native claim.
   1. Differential, at least 2,000 events built from a fixed seed in two twin throwaway repos (one answered by the
      native program, one by `reflex.py --hook`): every phrase; phrases with trailing marks and `please`;
      `claude:` prefixes; prompts that only start with a phrase; non-ASCII; tabs, newlines and bytes 11, 12, 28 to 31
@@ -81,12 +81,12 @@ Made 2026-12-04 by makeGHM.py.
 
 ## Resolution
 
-Yes to both halves, on Linux. `route.nerve` is built (`loadout/kits/reflex/route/route.nerve/`: `nerve.rs`, Rust
-standard library only, no `unsafe`; `nerve.py`; `install.py`).
+Yes to both halves, on Linux. route.nerve is built (loadout/kits/reflex/route/route.nerve/: `nerve.rs`, Rust
+standard library only, no `unsafe`; nerve.py; `install.py`).
 
 - Never differs: the selftest's differential runs 960 events through the native program and through `reflex.py
   --hook` in twin repos and compares stdout, stderr, exit code and state files: 0 differences (native silent 447,
-  handed off 513; 21 of its 26 hand-off reasons reached, the other 5 named in the output). `nerve.py --soak N`
+  handed off 513; 21 of its 26 hand-off reasons reached, the other 5 named in the output). nerve.py --soak N
   runs more.
 - About a millisecond: a prompt that matches nothing takes 1.4 to 1.8 ms natively against 73 to 81 ms for the
   Python hook (runs of the selftest, cloud container, 2026-12-04): 40 to 50 times faster. 300 of 300

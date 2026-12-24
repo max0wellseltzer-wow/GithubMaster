@@ -39,7 +39,7 @@ RULES = [   # (kind, regex on the subject, piece that stands against it, proof w
     ("windows", r"windows|\bwin\b|\\x85|usercprofile|userprofile|crlf|drive path|powershell|macos|ci \d", "checkup win order + native parity", "checkup"),
     ("stale copy", r"stale|out of date|drift|twin|copy|mirror|resync|rebuild|regenerat", "doctor.base + rebuild guard", "doctor.base"),
     ("long lines", r"2000|line over|wide|tall|keep lines|line breaks?|splitlines", "clinic `wide`/`tall` + layout guard", "layout"),
-    ("start-load growth", r"start[- ]load|session start|trim|carry|context|tokens?\b|bytes|too big|growth|slim|lean", "trim.pointer + sleep.brief + clinic `shallow`", "trim.pointer"),
+    ("start-load growth", r"start[- ]load|session start|trim|carry|context|tokens?\b|bytes|too big|growth|slim|lean", "trim.pointer + clinic `shallow`", "trim.pointer"),
     ("duplicate name", r"dupe|duplicate|twin|already used|same name|slug_of", "dupes guard", "dupes"),
     ("selftest", r"selftest|self-test|test fail|flaky|pin home|etxtbsy|timeout|oversleep", "checkup + gate.still", "gate.still"),
     ("port/salvage", r"salvage|port |ported|\bpr \d+|closed pr|#\d+", "mergeGHM + review of closed PRs", "mergeGHM"),

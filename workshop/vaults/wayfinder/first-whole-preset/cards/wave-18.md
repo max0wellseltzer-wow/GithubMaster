@@ -12,7 +12,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: spawns with a card need follow-up questions more often than spawns without, over 20 spawns.
 
 ### 172 `route.dupspawn`
-- bred: `route.dispatch` x `route.cardpatch`, mediant (dispatch sends, cardpatch rewrites; the child hashes each brief and stops the same job being sent twice)
+- bred: route.dispatch x route.cardpatch, mediant (dispatch sends, cardpatch rewrites; the child hashes each brief and stops the same job being sent twice)
 - asks: was this exact job already sent in this session?
 - runs: PreToolUse matcher `Task`: SHA-256 of the brief with ids and spaces removed, kept in `scratch/route/seen.txt`; a repeat exits 2 with the earlier id.
 - costs: one hook run per spawn; 0 at start.
@@ -20,8 +20,8 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no first-time brief blocked (0 in 100).
 - dies if: repeats are under 2% of spawns over 50 sessions, so nothing is saved.
 
-### 173 `route.returncap`
-- bred: `route.reader` x `subagents.lean`, heterosis (reader shapes the return after it lands; lean shapes the brief before; the child caps the return itself and spills the rest to a file)
+### 173 route.returncap
+- bred: route.reader x `subagents.lean`, heterosis (reader shapes the return after it lands; lean shapes the brief before; the child caps the return itself and spills the rest to a file)
 - asks: can a long report be cut to its head and kept whole on disk?
 - runs: SubagentStop: if the report is over 3,000 bytes, saves it to `scratch/route/returns/<id>.md` and the parent sees the first 1,500 bytes plus the path.
 - costs: one hook run per subagent stop; 0 at start.
@@ -39,7 +39,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: answers after compaction are no better than without the note on the long task.
 
 ### 175 route.scopefence
-- bred: `approval-under-delegation-gap` x `route.reader`, pollination (the gap skill finds unrecorded delegated decisions; reader never limits writes; the child bounds where a worker may write)
+- bred: `approval-under-delegation-gap` x route.reader, pollination (the gap skill finds unrecorded delegated decisions; reader never limits writes; the child bounds where a worker may write)
 - asks: did a worker write outside the paths its brief named?
 - runs: PreToolUse matcher `Write|Edit` with an agent id: compares the path with the paths in the delegation row; outside it prints a flag (or exits 2 in strict mode).
 - costs: one hook run per write in a subagent; 0 at start.
@@ -47,8 +47,8 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a worker's in-scope writes never blocked (0 in 200).
 - dies if: no worker writes out of scope in 50 spawns, so there is nothing to catch.
 
-### 176 `route.retrylimit`
-- bred: `route.bargain` x `broadcast-spawn`, meiosis (bargain picks a cheaper try; broadcast-spawn spawns again on failure; the child bounds retries per job)
+### 176 route.retrylimit
+- bred: route.bargain x `broadcast-spawn`, meiosis (bargain picks a cheaper try; broadcast-spawn spawns again on failure; the child bounds retries per job)
 - asks: has this job been retried more than twice?
 - runs: SubagentStop: if the report holds a fail marker, adds one to the job's count in `scratch/route/retries.tsv`; at 3 it prints stop and ask.
 - costs: one hook run per subagent stop; 0 at start.
@@ -84,7 +84,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: wrong-folder errors from workers are not fewer than without it over 20 spawns.
 
 ### 180 route.readonce
-- bred: `route.reader` x `subagent-loadout-trim`, grafting (reader trims what the parent reads; loadout-trim trims what the worker gets; the child stops the worker re-reading what the parent read)
+- bred: route.reader x `subagent-loadout-trim`, grafting (reader trims what the parent reads; loadout-trim trims what the worker gets; the child stops the worker re-reading what the parent read)
 - asks: did the parent already read this file, so the worker need not?
 - runs: PreToolUse matcher `Task`: lists files in the brief the parent read this session (from the transcript) and offers the digest path instead.
 - costs: one hook run per spawn; 0 at start.

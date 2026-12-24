@@ -5,7 +5,7 @@
 
 Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover; budget.tide does not exist here). Builds the core
 only: it reads turns.csv (default <cwd>/.claude/state/turns.csv; rows "turn,tokens[,META]", a header is skipped) and
-nothing in this checkout writes that file yet, so a session needs a writer (meter.spark reads the same file). spent =
+nothing in this checkout writes that file yet, so a session needs a writer. spent =
 the sum of tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
 ("rising" above 1.1x, "falling" below 0.9x, else "steady"). Prints nothing when there is no file. One short read, no
 state. The installer sets statusLine only when none is set. Cost every session: 0 at start; one run a redraw.

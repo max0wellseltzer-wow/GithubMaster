@@ -1,0 +1,14 @@
+# red-lock: a bug fixed under a lock. The check is seen red, frozen, and only the code may turn it green.
+set: productive
+goal: the bug is gone, by the fewest lines, with a check that was seen failing first
+why: the commonest false done is a check edited until it passes; here the check is frozen by hash and the runner judges
+when: fix a bug, broken, wrong output or number, crash, exception, error, regression, keeps coming back, squash it for good, doesn't work anymore, goes negative, throws, once and for all, off by one, sort it out, prove it was broken before
+leaves: the fix, its check, LOCKED.json and the red and green outputs in the run folder
+then: clean-diff: the fix and its check, made ready to review
+skills: diagnosing-bugs, tdd, prove-then-fix, already-done, rebuild-detector-quick
+vars: suite=
+budget: steps=20
+red-case
+loop max=3 until=green-gate:pass else=stop
+  fix-cause
+  green-gate

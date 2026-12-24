@@ -1,0 +1,15 @@
+# ask-proof: every ask of a message done, each with a command that shows it and that failed before the work.
+set: productive
+goal: (give the owner's message with --goal, or a file with --set asks=)
+why: a long message loses asks in the middle, and `done` is cheap to say; each ask gets a proof that was red at the start
+when: a long message with many asks, a list of things to do, do all of these, one by one, finish everything, did you do everything, don't skip any, show proof of each, check them off
+leaves: PROVEN.md: each ask DONE, BLOCKED or open, with its command
+then: clean-diff: what was built, made ready to review; safe-handoff: a note for the next session
+skills: finish-everything, is-it-working, open-steps-sweep, source-labels
+vars: base=HEAD asks=
+budget: steps=20
+list-asks
+attach-proofs
+loop max=4 until=prove-asks:pass else=stop
+  close-asks
+  prove-asks

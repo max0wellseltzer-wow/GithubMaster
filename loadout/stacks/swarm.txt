@@ -3,4 +3,3 @@
 stack recall
 guards/herdr/herdr.verbs
 kits/find/fractal/fractal.herdr
-kits/find/route/route.delegid

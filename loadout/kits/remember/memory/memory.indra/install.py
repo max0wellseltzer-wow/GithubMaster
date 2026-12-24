@@ -16,7 +16,7 @@ a line saying how to page an L2 section by id (`indra_check.py page`). It is ref
 the file fails the form. Cost every session: with --load, one hook run at start and the file's L0 and L1 (about 1k
 tokens for this repo's TESTS.md) in every session's context; without it, nothing read at start.
 Otherwise: one check run at session end, a few milliseconds a file.
-Quality floor: the indra page's own example passes, and each of 15 planted faults fails (the selftest); the selftest
+Quality floor: the indra page's own example passes, and each of 16 planted faults fails (the selftest); the selftest
 also pages and loads the sample by code. Kill test: a planted fault passes. Seen on real data, 2026-11-24: this repo's
 TESTS.md had one line that kept an old value with no `until` ([next]); it was put in form. Measured: not measured on
 the bench.
@@ -69,6 +69,7 @@ L2 bhashya
 [team] Amara cuts
 """
 PLANTED = {
+    "a section named twice in the index": GOOD.replace("index: ", "index: acts ", 1),
     "no L0": GOOD.replace('L0 bindu: documentary "Tidewater" for Northlight, 52 min\n', ""),
     "L0 of two lines": GOOD.replace("L1 sutra", "a second line\nL1 sutra"),
     "an L1 line with no id": GOOD.replace("[voice] no", "no"),

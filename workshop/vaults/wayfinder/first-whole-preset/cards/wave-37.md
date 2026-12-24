@@ -39,11 +39,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: Edits to a flagged file still skip the note in more than 1 of 10 runs, or the note is shown twice.
 
 ### 365 `entropy.loop`
-- bred: `watch.rhythm` x `entropy-meter`, mediant (Shannon entropy of the last 20 tool names; a low value is a loop, which a plain repeat counter misses when the loop has three steps)
+- bred: watch.rhythm x `entropy-meter`, mediant (Shannon entropy of the last 20 tool names; a low value is a loop, which a plain repeat counter misses when the loop has three steps)
 - asks: Is the session cycling without progress?
 - runs: PostToolUse, no matcher: keeps the last 20 tool+target pairs in `scratch/loop.json`; if entropy is under 1.2 bits and no file changed, prints one line naming the cycle.
 - costs: 0 at start; one hook run per tool call.
-- rests on: `watch.rhythm`, `entropy-meter`, `breaker.trip`.
+- rests on: watch.rhythm, `entropy-meter`, `breaker.trip`.
 - floor: Zero alerts in a 200-call session that made progress; alert within 8 calls of a planted 3-step loop.
 - dies if: It misses a planted 3-step loop, or fires on a normal edit-test-edit cycle in 2 of 10 runs.
 
@@ -66,11 +66,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: It blocks a true answer in more than 1 of 20, or lets a planted false claim through.
 
 ### 368 `zipf.fold`
-- bred: `ansi.strip` x linguistics Zipf law, heterosis (lines in logs follow a rank-frequency curve: fold the head lines into one count and keep the rare tail, which strip-only cannot)
+- bred: ansi.strip x linguistics Zipf law, heterosis (lines in logs follow a rank-frequency curve: fold the head lines into one count and keep the rare tail, which strip-only cannot)
 - asks: Which lines in this long output are noise?
 - runs: PostToolUse, matcher `Bash`: if output over 120 lines, groups equal lines (digits masked), shows each group over 5 as "xN line", keeps all singletons, and writes the original to `scratch/out/`.
 - costs: 0 at start; one run per long output.
-- rests on: `ansi.strip`, `entropy.zlib`, Zipf rank-frequency.
+- rests on: ansi.strip, `entropy.zlib`, Zipf rank-frequency.
 - floor: Every error line of a test log survives in 20 logs; answers on the wide task unchanged.
 - dies if: Output bytes fall under 30 percent on log-heavy runs, or an error line is lost once.
 
@@ -79,7 +79,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - asks: Which notes are worth the bytes at start?
 - runs: Script halflife.py --budget N --days 14: reads note files and `scratch/uses.log`, ranks by decayed weight, prints the top notes under the budget; SessionStart may call it.
 - costs: N bytes at start (set by the user); disk for the log.
-- rests on: `memory.clock`, `sleep.fold`, exponential decay.
+- rests on: `memory.clock`, sleep.fold, exponential decay.
 - floor: A note read 3 times last week is always in the top set.
 - dies if: Selection by age alone gets the same right answers on a late-question task.
 

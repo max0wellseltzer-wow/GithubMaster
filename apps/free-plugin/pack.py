@@ -152,6 +152,9 @@ def selftest() -> int:
             run = subprocess.run([sys.executable, "-I", "-B", str(HERE / n.split("/", 1)[1]), "--help"],
                                  capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             bad += [f"{n}: --help crashes"] * ("Traceback" in run.stdout + run.stderr)
+    for test in sorted(HERE.glob("test_*.py")):  # checks that are not shipped in the zip
+        run = subprocess.run([sys.executable, "-B", str(test)], capture_output=True, text=True, timeout=60)
+        bad += [f"{test.name} failed: {(run.stdout + run.stderr).strip()[-200:]}"] * (run.returncode != 0)
     bad += ["build is not repeatable"] * (build(found) != build(files()))
     bad += [f"STALE: dist/{ZIP.name} differs from the sources (run python -B apps/free-plugin/pack.py)"] * (
         not ZIP.is_file() or ZIP.read_bytes() != build(found))
