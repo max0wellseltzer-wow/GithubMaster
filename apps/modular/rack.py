@@ -8,12 +8,12 @@
     python3 rack.py see PATH                       a file read
     python3 rack.py done "the closing message"     the reply that would end the session
     python3 rack.py receipt                        what the rack did, as one JSON object
-    python3 rack.py default RACK.json NAME         write the rack into this GithubMaster clone as the new default preset
+    python3 rack.py default RACK.json|BASE64 NAME         write the rack into this GithubMaster clone as the new default preset
 
 Run all but `build` and `default` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
-import json, os, pathlib, re, shlex, subprocess, sys, time
+import base64, json, os, pathlib, re, shlex, subprocess, sys, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -121,8 +121,14 @@ def rack_preset(rack, name, old, has_piece):
             "measured": "Not measured yet. Bench it: python workshop/bench/soupGHM.py proven " + name}
 
 
+def read_rack(rack):
+    """A rack file, or the rack itself in base64, so the page can hand it over as one line to paste."""
+    packed = len(rack) > 200 or not pathlib.Path(rack).is_file()
+    return json.loads(base64.b64decode(rack) if packed else pathlib.Path(rack).read_text(encoding="utf-8"))
+
+
 def make_default(rack, name, root=None):
-    root = pathlib.Path(root or LOADOUT.parent); rack = json.loads(pathlib.Path(rack).read_text(encoding="utf-8"))
+    root = pathlib.Path(root or LOADOUT.parent); rack = read_rack(rack)
     home, switch = root / "loadout/presets", root / "loadout/presets/everywhereGHM.py"
     if not re.fullmatch(r"[a-z][a-z0-9-]{2,30}", name): sys.exit("REFUSED: a name is 3 to 31 small letters, digits and dashes")
     text = switch.read_text(encoding="utf-8"); was = re.search(r'(?m)^DEFAULT = "([\w-]+)"$', text).group(1)

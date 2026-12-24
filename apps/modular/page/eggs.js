@@ -8,7 +8,7 @@ const EGGS=[['sl','The wrong train','A classic typing mistake'],['cow','Cow','Sh
  ['bouncer','Bouncer','Keep a hundred things out'],['peace','War and Peace','Trim three million letters'],['bender','Bender','Bend ten signals'],['night','Night owl','Be here when you should be asleep'],['holiday','Late December','Come back on the right day'],['psst','Psst','Leave it alone for a while']].map(([id,t,h])=>({id,t,h}));
 let ovl=null,tint=null,pokes=[],flips=[],streak=0,idleAt=performance.now(),bends=0;
 function found(id,say){S.eggs??={};const e=EGGS.find(x=>x.id===id),isNew=!S.eggs[id];if(isNew){S.eggs[id]=1;save();const n=Object.keys(S.eggs).length;toast(`Secret ${n} of ${EGGS.length}: ${e.t}`,'Book',book)}if(say)read(say);return isNew}
-const show=(secs,f)=>{fx=null;ovl={t:0,secs,f}};
+const show=(secs,f)=>{fx=null;glimpse(secs);ovl={t:0,secs,f}};
 const type=(s,x,y,c,size=13,al='left')=>{g.font=`600 ${size}px ui-monospace,Menlo,Consolas,monospace`;g.textAlign=al;g.fillStyle=c;s.split('\n').forEach((l,i)=>g.fillText(l,x,y+i*size*1.12))};
 const body=(cls,ms)=>{document.body.classList.add(cls);setTimeout(()=>document.body.classList.remove(cls),ms)};
 const tune8=(ns,w='triangle',gap=.09,v=.16)=>{audio();if(ac&&S.vol)ns.forEach((n,i)=>n!=null&&osc(w,hz(n+12),ac.currentTime+.02+i*gap,gap*3,v,0,2600))};

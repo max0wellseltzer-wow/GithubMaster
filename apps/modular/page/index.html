@@ -200,13 +200,28 @@ header{padding:4px 10px}#more,nav button{min-height:40px}#quick{min-height:40px}
 #scopebox{padding:6px}#scope{height:clamp(66px,11.5vh,130px)}#read{height:34px;padding-top:4px;font-size:13.5px;line-height:1.12}#read b{font-size:15px}.tg{min-height:30px;grid-template-columns:auto auto}.tg span,#ab span{display:none}
 #src{margin-top:4px;padding-bottom:4px}#bar{padding-top:5px}#drive{margin-bottom:6px;gap:5px}#play,#line,#drive .k{min-height:40px}#drive .k{padding:0 10px}#play{width:84px}#pads{height:clamp(74px,12.5vh,130px)}#mods{grid-auto-columns:158px}}
 @media(max-height:580px){#read{display:none}}
+/* folded panels and quiet faces */
+.no-screen #scopebox,.no-keys #keys,.no-cables #src{display:none}
+#dock{display:flex;gap:6px;align-items:center}#keys{margin-bottom:7px}
+.v{display:flex;align-items:center;gap:6px;min-height:40px;padding:0 10px;font-size:16px;color:var(--ink)}.v::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}.v[aria-pressed=true]::before{background:#12a765;box-shadow:0 0 6px #12a765}
+.mod .art{opacity:.2}.mod .knob{background:none}.mod .win:not([data-v]){background:none;box-shadow:none;color:transparent}
+.sheet details{border-top:1px solid var(--line)}.sheet details:first-of-type{margin-top:16px}.sheet summary{font:700 19px/1 var(--cond);padding:15px 0;cursor:pointer}.sheet details[open]{padding-bottom:14px}
+.steps>div:first-child{background:var(--panel2);color:inherit}.steps>div:first-child p{margin-bottom:8px}
+@media(max-width:620px){header{padding:4px 8px}#parts{flex:none;min-height:36px;font-size:16px;padding:0 12px;background:#f2e7d0;color:#211811;box-shadow:none}nav{display:none}#more{margin-left:auto;min-height:36px;font-size:16px;background:none}#quick{min-height:36px;font-size:16px;min-width:0;padding:0 11px;background:none;color:#fff}#quick small{font-size:12px;margin-top:1px}#quick.ghm{background:#d8361f}
+#rackwrap{margin-top:0}#rack{padding:0 8px}#mods{grid-auto-columns:calc((100vw - 28px)/3);gap:6px}#master{grid-column:span 2}#scopebox{margin:0 8px 6px}
+.mod .top{height:32px;font-size:15.5px;padding:0 15px 0 21px;line-height:.95}.mod .top small{display:none}.mod .art{top:32px;height:calc(100% - 32px)}.mod .no{left:3px;top:7px;background:none;box-shadow:none;color:var(--ki);opacity:.85;min-width:16px}.mod .led{right:5px;top:11px;width:9px;height:9px}
+.mid .knob svg{width:min(72px,100cqh - 40px);height:min(72px,100cqh - 40px)}.mid.two .knob svg{width:min(48px,100cqh - 40px);height:min(48px,100cqh - 40px)}.mid.two .knob span{max-width:54px}.knob b{font-size:15px}.knob span{font-size:13px}
+.mod .win{height:20px;line-height:20px;width:calc(100% - 8px);font-size:13px}.mod .jacks{height:42px}.mod .jacks .jack{margin:0 -5px}
+#src{margin:4px 8px 0;padding:0 2px 3px;background:none;box-shadow:none;color:#f6ecd8}#src .jack{height:34px}#src .jack::before{inset:3px 8px}#src div+div::before{display:none}#src span{font-size:13px}
+#bar{padding:6px 8px max(6px,env(safe-area-inset-bottom,0px));margin-top:5px}#play{min-height:40px;width:88px}#dock{gap:2px}}
+.score{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.score div{background:var(--panel2);border-radius:9px;padding:11px 6px;text-align:center;font-size:14px}.score b{display:block;font:700 34px/1 var(--cond)}
 </style></head><body>
 <header><h1>GHM modular<small>A harness for Claude</small></h1><button id="parts" class="go">+ Modules</button><nav><button id="tPlay" aria-pressed="true" hidden>Play</button><button id="tJobs" aria-pressed="false">Book</button></nav><button id="more">File</button><button id="quick">Save<small>toy layout</small></button></header>
 <div id="jobbar" hidden><h2 id="jT"></h2><p id="jS"></p></div>
 <section id="scopebox"><canvas id="scope" role="img" aria-label="The signal and what each module does to it"></canvas>
 <div id="read" role="button" tabindex="0"><p id="say"><b>You’re building a harness for Claude.</b></p><div id="cov" hidden></div><button id="ab" aria-pressed="true"><i></i><span>GHM in</span></button></div></section>
 <main id="rackwrap"><div id="shelf" aria-label="All modules"></div><div id="rack"><div id="mods"></div></div><div id="src"></div><canvas id="cables" aria-hidden="true"></canvas></main>
-<div id="bar"><div id="pads"></div><form id="drive"><button type="button" id="play" class="go" aria-label="Play"></button><input id="line" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Type a command to send" placeholder="Or type any command"><button class="k" id="send" hidden>Send</button><button type="button" class="k" id="bend">Bend it</button><button type="button" class="k" id="bank" aria-label="More signals"></button></form></div>
+<div id="bar"><div id="keys"><form id="drive"><input id="line" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Type a command to send" placeholder="Or type any command"><button class="k" id="send" hidden>Send</button><button type="button" class="k" id="bend">Bend it</button><button type="button" class="k" id="bank" aria-label="More signals"></button></form><div id="pads"></div></div><div id="dock"><button type="button" id="play" class="go" aria-label="Play"></button><button id="v-screen" class="v">Screen</button><button id="v-keys" class="v">Keys</button><button id="v-cables" class="v">Cables</button></div></div>
 <div id="toast" role="status"></div><div id="shade" hidden></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>
-<script src="eggs.js"></script><script src="buddy.js"></script><script src="cover.js"></script><script src="music.js"></script><script src="run.js"></script><script src="app.js"></script>
+<script src="eggs.js"></script><script src="buddy.js"></script><script src="cover.js"></script><script src="music.js"></script><script src="free.js"></script><script src="run.js"></script><script src="app.js"></script>
 </body></html>
