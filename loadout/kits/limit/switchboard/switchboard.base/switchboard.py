@@ -417,8 +417,10 @@ def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]
             texts.append(text)
         stats.append({"id": g["id"], "code": g["code"], "ms": g["ms"], "made": made, "kept": -(-len(text) // TOKEN)})
     blocked = [g["err"] or f"{g['id']} blocked" for g in results if g["code"] == 2]
-    if blocked:
-        return 2, {}, "\n".join(blocked), stats
+    if blocked:                                       # a refusal said in JSON goes along: after a Stop's exit 2 the hooks are
+        said = [g["json"].get("reason") if g["json"].get("decision") == "block" else  # silent (stop_hook_active), so it was lost
+                (g["json"].get("hookSpecificOutput") or {}).get("permissionDecisionReason") if refused(g) else "" for g in results if g["code"] != 2]
+        return 2, {}, "\n".join(blocked + [text for text in said if text]), stats
     specs = [g["json"].get("hookSpecificOutput") or {} for g in results]
     rank = {"deny": 3, "ask": 2, "allow": 1}
     decisions = [(sp["permissionDecision"], sp.get("permissionDecisionReason", "")) for sp in specs
@@ -935,6 +937,9 @@ def selftest() -> int:
         capped = json_in(repo, MANIFEST)["slots"]
         assert capped[0]["cap"] == HEAVY and capped[1]["cap"] == 0 and capped[1]["mode"] == "on", capped
 
+        two = [{"id": "Stop:a", "event": "Stop", "command": "echo one >&2; exit 2"},
+               {"id": "Stop:b", "event": "Stop", "command": """echo '{"decision": "block", "reason": "two"}'"""}]
+        assert dispatch("Stop", {}, {"slots": two})[2].split() == ["one", "two"], "a block said in JSON was lost beside an exit 2"
         tried = {"id": "Stop:tried", "event": "Stop", "command": "echo '{}'", "trial": {"seed": "s", "n": 9}}
         out, in_ = next(f"{i:08x}" for i in range(99) if coin("s", f"{i:08x}")), next(f"{i:08x}" for i in range(99) if not coin("s", f"{i:08x}"))
         ran = lambda slot, sid: len(dispatch(slot["event"], {"session_id": sid, "tool_name": "Bash"}, {"slots": [slot]})[3])  # noqa: E731
