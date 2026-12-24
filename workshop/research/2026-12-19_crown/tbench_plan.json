@@ -1,0 +1,24 @@
+{
+ "seed": 20261219,
+ "dataset": "terminal-bench@2.0",
+ "model": "anthropic/claude-haiku-5-5",
+ "tasks": [
+  "cobol-modernization",
+  "fix-git",
+  "prove-plus-comm",
+  "overfull-hbox",
+  "multi-source-data-merger",
+  "git-multibranch",
+  "reshard-c4-data",
+  "build-cython-ext",
+  "polyglot-c-py",
+  "qemu-startup",
+  "constraints-scheduling",
+  "large-scale-text-editing",
+  "write-compressor",
+  "make-mips-interpreter",
+  "gpt2-codegolf",
+  "mcmc-sampling-stan"
+ ],
+ "written": "2026-12-19T14:00:42"
+}

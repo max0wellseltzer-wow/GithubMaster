@@ -1,5 +1,5 @@
 """fulluseGHM.py: how much of GithubMaster is in use, as one honest % with every part shown (idea #77, Cycle 0).
-Reads only. No session, no tokens. Cost: not measured (one PIECES.md read, one transcript scan, one `deck` call).
+Reads only. No session, no tokens. Cost: not measured (one PIECES.md read, generated first by mapGHM when a clone has none, one transcript scan, one `deck` call).
 
     python -B workshop/bench/fulluseGHM.py [--repo DIR] [--days 30] [--projects DIR]
     python -B workshop/bench/fulluseGHM.py --shelf       the benched pieces no stack names, each with its add command
@@ -178,7 +178,9 @@ def pct(n: int, d: int) -> float:
 
 def report(repo: Path, days: float, projects: Path, deck: tuple | None | bool = True) -> list[str]:
     parts: list[tuple[str, int | None, int | None, str]] = []
-    total, stacked, benched = pieces((GM / "workshop" / "maps" / "PIECES.md").read_text(encoding="utf-8"))
+    sys.path[:0] = [p for p in [str(GM / "workshop" / "bench")] if p not in sys.path]
+    import mapGHM          # PIECES.md is generated, not committed: a fresh clone writes it first (mapGHM.text)
+    total, stacked, benched = pieces(mapGHM.text(GM))
     parts.append(("stacked", stacked, total, "pieces named in any stack"))
     parts.append(("benched", benched, total, "pieces with bench evidence"))
     seen = scan(projects, repo, days)
@@ -209,6 +211,7 @@ def report(repo: Path, days: float, projects: Path, deck: tuple | None | bool = 
 
 def selftest() -> int:
     import tempfile
+    global GM
     t, s, b = pieces("| piece | a | b | in stacks |\n|---|---|---|---|\n| `kits/a/a.base` | x | not benched yet: run |  |\n"
                      "| `kits/b/b.base` | y |  | max |\n")
     assert (t, s, b) == (2, 1, 1), (t, s, b)
@@ -255,6 +258,18 @@ def selftest() -> int:
         assert {"foo", "bar"} <= seen["skills"] and "SubagentStart" in seen["events"], seen
         empty = report(repo, 1, Path(tmp) / "none", deck=None)
         assert any("n/a" in l and l.strip().startswith("hooks") for l in empty), empty
+        real, GM = GM, Path(tmp) / "clone"      # a fresh clone: PIECES.md is generated, not committed (crashed 2026-12-19)
+        try:
+            bare = report(repo, 1, proj, deck=None)
+            assert any(l.strip().startswith("stacked") and "n/a" in l for l in bare), bare
+            bench = GM / "workshop" / "bench" / "benchGHM.py"
+            bench.parent.mkdir(parents=True)
+            bench.write_text("from pathlib import Path\np = Path('workshop/maps/PIECES.md')\np.parent.mkdir(parents=True)\n"
+                             "p.write_text('| `kits/a/a.one` | One. |  | max |\\n')\n", encoding="utf-8")
+            made = report(repo, 1, proj, deck=None)
+            assert any(l.strip().startswith("stacked") and "1/1" in l for l in made), made
+        finally:
+            GM = real
     print("fulluseGHM selftest OK")
     return 0
 

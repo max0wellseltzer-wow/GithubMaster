@@ -23,7 +23,6 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PIECES = HERE.parent / "maps" / "PIECES.md"
 MAX = 150
 VERBS = {"refuse", "refuses", "install", "write", "writes", "read", "reads", "run", "runs", "check", "checks", "keep", "keeps",
          "stop", "stops", "block", "blocks", "warn", "warns", "tell", "tells", "show", "shows", "make", "makes", "add", "adds"}
@@ -88,7 +87,9 @@ def selftest() -> int:
 def main(argv: list) -> int:
     if "--selftest" in argv:
         return selftest()
-    rows = piece_rows(PIECES.read_text(encoding="utf-8"))
+    sys.path[:0] = [p for p in [str(HERE)] if p not in sys.path]
+    import mapGHM          # PIECES.md is generated, not committed: written first when missing
+    rows = piece_rows(mapGHM.text(HERE.parents[1]))
     got = flagged(rows, " ".join(a for a in argv if not a.startswith("--")))
     for path, why in sorted(got, key=lambda g: g[1]):
         print(f"{path}: {why}")
