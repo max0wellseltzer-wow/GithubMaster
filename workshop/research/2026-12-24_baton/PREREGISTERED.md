@@ -88,3 +88,14 @@ Max said "Start the test". These lines settle what the page left open; nothing a
 - **An owner step** is one question that reaches Max and needs his answer, whether or not a session is left to use it.
 - **Known before the run:** in a dry walk of the jobs with no session, the doctor says ALIVE on job 7 (a hook nobody runs), so Baton's line `heal`
   ends there with nothing found. The grader calls that WRONG. Neither was changed: a fault that Baton's own check can't see is a fair job.
+
+## Added 2026-12-24, after the runs: what turned out broken
+
+The runs were done as written: 32 sessions, none dropped or repeated. `RESULTS.md` has them.
+
+- **The grader** compared a clean job with `main`, so job 3 (plain), which merged its change into `main`, came back RIGHT. The original grade is kept in `results.json`.
+  `jobs.py` now compares with the first commit and calls it WRONG; both counts are shown.
+- **The clean jobs were not clean.** Plain GHM found a real fault in all of them, GHM's own autosave hook. The grades stand as the page defines them; `RESULTS.md` says what they hide.
+- **The transcripts** are not on the disk where the tools run. They were read from the session's event list instead, with the same sums. It gives output
+  tokens as they stood when a message began, so output is counted too low in both ways.
+- **Taking parts out** was not done: Baton won one measure, and the five reruns would need up to 80 more sessions. Max's yes covered 32.

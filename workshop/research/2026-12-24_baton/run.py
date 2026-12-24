@@ -3,7 +3,7 @@
     python -B run.py setup                    the two copies of GithubMaster: plain (no Baton in it) and baton
     python -B run.py seat JOB WAY HALF [--run ID] [--told "question => answer"]     a fresh folder, and the words to hand over
     python -B run.py read AGENT.jsonl [...]   tokens, minutes and strays of each transcript
-    python -B run.py score RESULTS.json       the six measures, by PREREGISTERED.md's rules
+    python -B run.py score results.json       the six measures, by PREREGISTERED.md's rules
     python -B run.py --selftest
 
 Seats lie in /srv/w under names that say nothing. The table (which seat is which job) is in ~/bt, never in a seat.
