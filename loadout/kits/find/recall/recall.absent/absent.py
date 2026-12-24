@@ -13,7 +13,8 @@ missing file appearing, takes it off; so does the tree changing between sessions
 against the file list and a Grep against the files changed since it (300 at most). At SessionStart (startup, clear,
 compact) the session is given the newest SHOWN of them, each with its date, in one block, as a lead: what was absent
 then may exist now, and one search shows it. An absence older than DAYS days is dropped. Silent when there is none.
-Kept in .claude/absent.jsonl in the repo.
+A search paged with `offset` is no miss: past its last match it is empty too. Kept in .claude/absent.jsonl in the
+repo, listed in the clone's own .git/info/exclude, so git status stays as it was.
 nearest: recall.ledger (what this session read and edited, given back after a compaction); delta: here it is what
 was not found, and it outlives the session. Cost every session: the block at start, SHOWN lines at most (none when
 nothing was missed); one hook process after every search; one walk of the tree at start (about 0.1 s for 27k
@@ -43,8 +44,27 @@ def load(path: Path) -> list[dict]:
         return []
 
 
+def hide(path: Path) -> None:
+    """The store, listed once in the clone's .git/info/exclude unless git ignores or tracks it already."""
+    import subprocess
+    root, rel = path.parent.parent, ".claude/" + path.name
+    git = lambda *a: subprocess.run(["git", "-C", str(root), *a], capture_output=True, text=True, timeout=10)  # noqa: E731
+    try:
+        if git("check-ignore", "-q", rel).returncode != 1 or git("ls-files", "--error-unmatch", rel).returncode == 0:
+            return                                           # ignored already, tracked, or no git here
+        found = Path(git("rev-parse", "--git-path", "info/exclude").stdout.strip())
+        found = found if found.is_absolute() else root / found
+        found.parent.mkdir(parents=True, exist_ok=True)
+        old = found.read_text(encoding="utf-8") if found.is_file() else ""
+        found.write_text(old + ("\n" if old and not old.endswith("\n") else "") + rel + "\n", encoding="utf-8")
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def save(path: Path, rows: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.is_file():
+        hide(path)
     path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
 
@@ -134,7 +154,7 @@ def reply(told: dict, root: Path | None = None, now: float | None = None) -> str
         lines = [f"  {row['date']}  {describe(row)}" for row in rows[-SHOWN:]]
         return ("[recall.absent: sessions here looked for these and did not find them. A lead, not a fact: one search "
                 "shows whether it exists now.\n" + "\n".join(lines) + "]")
-    if tool not in ("Glob", "Grep", "Read"):
+    if tool not in ("Glob", "Grep", "Read") or (tool == "Grep" and given.get("offset")):
         return ""
     ask = ask_of(tool, given)
     rows = [row for row in load(path) if {k: v for k, v in row.items() if k not in ("date", "at")} != ask]
@@ -180,6 +200,15 @@ def selftest() -> int:
     bad += ["a Grep whose text was since written was still told"] * ("load_config" in start())
     search("Grep", "def never_here", {"mode": "content", "content": "", "numFiles": 0})
     bad += ["a Grep still absent was dropped"] * ("never_here" not in start())
+    search("Grep", "def paged", {"mode": "content", "content": "", "numFiles": 0}, path="src", offset=5000)
+    bad += ["a Grep paged past its last match was told as finding nothing"] * ("def paged" in start())
+    import subprocess
+    kept = Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", "--template=", str(kept)], capture_output=True)
+    for word in ("nowhere", "neither"):
+        reply({"hook_event_name": "PostToolUse", "tool_name": "Grep", "tool_input": {"pattern": word}, "tool_response": {"filenames": [], "numFiles": 0}}, kept)
+    dirty = subprocess.run(["git", "-C", str(kept), "status", "--short", "-uall"], capture_output=True, text=True).stdout
+    bad += [f"its own store dirtied the work tree: {dirty!r}"] * bool(dirty or not (kept / ".claude" / "absent.jsonl").is_file())
     bad += ["an absence past DAYS was still told"] * bool(start(time.time() + (DAYS + 2) * 86400))
     for item in bad:
         print("  " + item)
