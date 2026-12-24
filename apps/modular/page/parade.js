@@ -14,7 +14,7 @@ const paradeHead=()=>$('jT').replaceChildren('The parade ',el('span',{className:
 const cardsBox=(...k)=>{let c=$('jC');if(!c){c=el('div',{id:'jC'});$('jobbar').append(c)}c.replaceChildren(...k);size();return c};
 async function paradeNext(){const me=R;paradeHead();$('jS').textContent='Something is coming…';cardsBox();
  while(me.left.length){const i=me.left[0];if(me.past.length&&await stops(S.mods.map(m=>m.n),i)){if(me!==R)return;me.left.shift();me.past.push(i);continue}
-  if(me!==R)return;let right=null;for(const n of shuf([...new Set(goals.filter(g=>g[1]===i&&P[g[0]].st==='live'&&P[g[0]].k!=='mine').map(g=>g[0]))]).filter(n=>!S.mods.some(m=>m.n===n)).slice(0,8)){if(await stops([n],i)){right=n;break}if(me!==R)return}
+  if(me!==R)return;let right=null;for(const n of shuf([...new Set(goals.filter(g=>g[1]===i&&P[g[0]].st==='live'&&g[0]!=='hook').map(g=>g[0]))]).filter(n=>!S.mods.some(m=>m.n===n)).slice(0,8)){if(await stops([n],i)){right=n;break}if(me!==R)return}
   if(me!==R)return;if(!right){me.left.shift();continue}
   const said=`${SIG[i].t} ${SIG[i].harm} ${nameOf(right)} ${P[right].d}`,wrong=[];for(const n of shuf(START.concat(goals.map(g=>g[0]))).filter(n=>P[n]?.st==='live'&&n!==right&&P[n].k!==P[right].k&&!goals.some(g=>g[0]===n&&g[1]===i)&&!alikeTo(said,`${nameOf(n)} ${P[n].d}`)&&!S.mods.some(m=>m.n===n))){if(wrong.length===2)break;if(!wrong.includes(n)&&!await stops([n],i))wrong.push(n);if(me!==R)return}
   me.now=i;me.right=right;$('jS').textContent=`“${SIG[i].t}” is coming. Which module stops it?`;
