@@ -66,7 +66,7 @@ def add(rows: list[dict]) -> dict:
 
 
 def price_of(prices: dict, model: str) -> dict | None:
-    """The table's row for exactly this model: its name, then nothing but a date or a bracket. `claude-opus-5-6` is
+    """The table's row for exactly this model: its name, then nothing but a date or a bracket. `claude-opus-5-9` is
     not `claude-opus-5`, and a request in fast mode (its model ends in ` fast`) has no row."""
     for name, rate in prices["models"].items():
         if re.fullmatch(re.escape(name) + r"(-\d{8})?(\[[^\]]*\])?", str(model)):
