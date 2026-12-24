@@ -1,6 +1,5 @@
 """ghm-find's parity cases: events that reach every branch of each ported hook. parity.py loads CASES from here.
 
-read_outline is not ported (it outlines Python files with Python's own parser, ast), so it has no case.
 again.py reads a folder of transcripts: both sides read the same folder (built in the system temp folder, the same
 bytes for both), so its cache file, named after the folder, has the same name on both sides. again.py marks a
 session it has answered with an empty file; the last step writes JSON into those marks on both sides alike, so
@@ -93,138 +92,6 @@ def recent_events(t: Path) -> list:
             {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(t / "docs")},
             {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(tmp(t))},
             *[{"hook_event_name": "SessionStart", "source": "startup", "cwd": no} for no in (0, -0.0)]]   # "." (fuzz)
-
-
-# ---- reads.once --------------------------------------------------------------------------------------------
-BIG = "a line of text that repeats\n" * 20
-BIG2 = "another line, other bytes\n" * 20
-
-
-def read(path, content=BIG, sid="s1", lines: object = 20, ask: object = None, keep_path=True, **more) -> dict:
-    file = {"filePath": path, "content": content, "numLines": lines, "startLine": 1, "totalLines": 20}
-    if not keep_path:
-        del file["filePath"]
-    if lines is ...:
-        del file["numLines"]
-    return {"hook_event_name": "PostToolUse", "tool_name": "Read", "session_id": sid,
-            "tool_input": {"file_path": path} if ask is None else ask,
-            "tool_response": {"type": "text", "file": file}, **more}
-
-
-def read_once_events(t: Path) -> list:
-    a = str(t / "a.txt")
-    def garbage():
-        (tmp(t) / "ghm-read-once").mkdir(parents=True, exist_ok=True)
-        (tmp(t) / "ghm-read-once" / "s5").write_text("not json", encoding="utf-8")
-    return [read(a), read(a), read(a, lines=...), read(a, BIG2), read(a, BIG2, lines=None), read(a, "small"),
-            read(a, "small"), read(a, agent_id="ag1"), read(a, agent_id="ag1"),
-            read(a, ask={"file_path": a, "offset": 1.0, "limit": 5}), read(a, ask={"file_path": a, "offset": 1.0, "limit": 5}),
-            read(a, ask={"file_path": a, "offset": "10"}), read(str(t / "é ü.txt")), read(str(t / "é ü.txt")),
-            read(a, keep_path=False, ask={"file_path": str(t / "b.txt")}),
-            read(a, keep_path=False, ask={"file_path": str(t / "b.txt")}),
-            read(a, keep_path=False, ask={}), read(a, keep_path=False, ask={}),
-            {**read(a), "tool_name": "Grep"}, {**read(a), "tool_response": {"type": "image", "file": {}}},
-            {**read(a), "tool_response": {"type": "text", "file": "x"}},
-            {**read(a), "tool_response": {"type": "text", "file": {"content": 5}}}, read(a, ask="a.txt"),
-            {"hook_event_name": "SessionStart", "source": "startup"}, read(a),
-            {"hook_event_name": "SessionStart", "source": "compact"}, read(a), read(a),
-            {"hook_event_name": "PreCompact"}, read(a, sid="s2"), read(a, sid="s2"), read(a, sid="a/b c"),
-            read(a, sid="a/b c"), garbage, read(a, sid="s5"), read(a, sid="s5"), read(a, sid=None),
-            # hashed and measured as .encode("utf-8", "replace"): a lone surrogate is one "?" (fuzz, 2026-12-13)
-            read(a, "\ud800", sid="s6"), read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
-            read(a, "\ud800" + BIG[:398] + "\udfff", sid="s7"),
-            # a change of at most 3 lines is given as a unified diff (reads.since, folded 2026-12-18); more passes whole
-            read(a, ROWS, sid="s8"), read(a, ROWS.replace("row 7\n", "seven\n"), sid="s8"),
-            read(a, ROWS.replace("row 7\n", "seven\n").replace("row 0\n", "zero\n"), sid="s8"),
-            read(a, ROWS.replace("row 199\n", "last\n"), sid="s8"),
-            read(a, ROWS.replace("row 9", "nine").replace("row 5", "five"), sid="s8"),
-            read(a, ROWS + "tail", sid="s8"), read(a, ROWS, sid="s8"),
-            read(str(t / "x" / ".." / "a.txt"), ROWS, sid="s8"),
-            # repetitive lines: where a prefix-and-suffix shortcut and difflib pair lines differently
-            read(a, REPEAT, sid="s9"), read(a, REPEAT.replace("y\nx\n", "y\nz\nx\n", 1), sid="s9"),
-            read(a, REPEAT.replace("x\nx\n", "x\n", 2), sid="s9"), read(a, "\n" * 250 + "a\n", sid="s10"),
-            read(a, "\n" * 120 + "b\n" + "\n" * 130 + "a\n", sid="s10"), read(a, "---\n" * 150, sid="s11"),
-            read(a, "---\n" * 149 + "--x\n", sid="s11"),
-            *read_once_diffs(t)]
-
-
-REPEAT = "".join(("x\n", "y\n", "x\n", "x\n", "\n")[n % 5] for n in range(300))
-
-
-ROWS = "".join(f"row {n}\n" for n in range(200))
-
-
-def read_once_diffs(t: Path) -> list:
-    """Changed re-reads: the diff difflib.unified_diff gives (3 lines or fewer moved), the realpath key, the kept text."""
-    import random
-    rng = random.Random(20261218)
-    d, e = str(t / "d.txt"), str(t / "e.txt")
-    rows = [f"row {n}\n" for n in range(60)]
-    def one(lines, sid="d1", path=d, **more):
-        return read(path, "".join(lines), sid=sid, **more)
-    def swap(lines, at, *put):
-        return lines[:at] + list(put) + lines[at + 1:]
-    def link():
-        (t / "sub").mkdir(exist_ok=True)
-        (t / "a.txt").write_text("x", encoding="utf-8")
-        if POSIX:
-            os.symlink(t / "a.txt", t / "link.txt")
-    def odd_ledger():                           # a kept text that is not text, an entry with no sha, a text with no n
-        home = tmp(t) / "ghm-read-once"
-        home.mkdir(parents=True, exist_ok=True)
-        key = lambda p: json.dumps(["", os.path.normcase(os.path.realpath(p)), None, None])
-        home.joinpath("d9").write_text(json.dumps({key(d): {"sha": "x", "n": 1, "text": 5},
-                                                   key(e): {"sha": "x", "text": "".join(rows)}}), encoding="utf-8")
-    many = [f"line {n % 7}\n" if n % 3 else f"only {n}\n" for n in range(260)]       # autojunk: 200+ lines, repeats
-    few = many[:199]                                                                   # one short of autojunk
-    events = [
-        one(rows), one(swap(rows, 7, "seven\n")), one(swap(rows, 7, "seven\n")),         # one line; then unchanged
-        one(swap(rows, 7)), one(["new first\n"] + swap(rows, 7)), one(swap(rows, 7) + ["new last\n"]),
-        one(swap(rows, 7) + ["no newline at the end"]), one(swap(rows, 7) + ["now with one\n"]),
-        one(swap(swap(rows, 7), 30, "a\n", "b\n")), one(rows[:20] + rows[40:]),         # 3 moved; then 20: whole
-        one(swap(swap(swap(rows, 3, "x\n"), 30, "y\n"), 55, "z\n") + rows[:1]),        # 4 moved in three hunks: whole
-        one(rows), one(swap(swap(rows, 2, "two\n"), 50, "fifty\n")[:-1]),                # two hunks and the end cut
-        one(rows, sid="d2"), one(swap(rows, 5, "--- not a header\n"), sid="d2"),         # "---" lines are not counted
-        one(swap(rows, 5, "++ plus\n", "++ plus\n", "++ plus\n", "++ plus\n"), sid="d2"),
-        one(["x" * 300 + "\n", "y" * 300 + "\n"], sid="d3"), one(["x" * 300 + "\n", "z" * 300 + "\n"], sid="d3"),
-        one([], sid="d4"), one(["x" * 300 + "\n", "y" * 300], sid="d4"), one([], sid="d4"),   # from and to nothing
-        one(["x" * 300 + "\n", "y" * 300], sid="d4"), one(["small\n"], sid="d4"),
-        one(["k\r\n"] * 90 + ["form\x0cfeed\x1c\x1d\x1e\x0b\x85\u2028\u2029end\r", "é\n"] * 20, sid="d5"),
-        one(["k\r\n"] * 90 + ["form\x0cfeed\x1c\x1d\x1e\x0b\x85\u2028\u2029end\r", "é\n"] * 19 + ["form\x0cfeed\r", "é\n"], sid="d5"),
-        one(["\ud800 lone\n"] * 50 + ["tail\n"], sid="d5"), one(["\ud800 lone\n"] * 50 + ["tail \udfff\n"], sid="d5"),
-        one(many, sid="d6"), one(swap(many, 100, "changed\n"), sid="d6"), one(swap(many, 101, "changed\n"), sid="d6"),
-        one(swap(many, 101), sid="d6"), one(many[:130] + ["line 3\n"] + many[130:], sid="d6"),
-        one(few, sid="d7"), one(swap(few, 100, "changed\n"), sid="d7"), one(swap(few, 101, "changed\n"), sid="d7"),
-        one(few[:130] + ["line 3\n"] + few[130:], sid="d7"), one(few + ["line 3\n"], sid="d7"),
-        # the text is kept under 40,000 characters (not bytes): at and over it a change passes whole
-        read(d, "é" * 39_999, sid="d8"), read(d, "é" * 39_998 + "\n!", sid="d8"), read(d, "é" * 40_000, sid="d8"),
-        read(d, "é" * 39_999 + "!", sid="d8"), read(d, "é" * 39_999, sid="d8"), read(d, "é" * 39_999 + "\n", sid="d8"),
-        odd_ledger, one(rows, sid="d9"), one(rows, sid="d9", path=e), one(swap(rows, 1), sid="d9", path=e),
-        # one real path, many spellings: the key is os.path.realpath
-        link, read(str(t / "a.txt"), sid="p1"), read(str(t / "sub" / ".." / "a.txt"), sid="p1"),
-        read(str(t) + "/./a.txt", sid="p1"), read(str(t) + "//a.txt", sid="p1"), read(str(t / "gone" / ".." / "a.txt"), sid="p1"),
-        read(str(t / "nowhere" / "deep" / "f.txt"), sid="p1"), read(str(t / "nowhere" / "deep" / "x" / ".." / "f.txt"), sid="p1"),
-        read("", sid="p2"), read(".", sid="p2"), read(5, sid="p2"), read(None, sid="p2", ask={}),
-        *([read(str(t / "link.txt"), sid="p1"), read(str(t / "link.txt" / ".." / "a.txt"), sid="p1"),
-           read(str(t / "a.txt") + "/", sid="p1"), read(str(t / "a\0.txt"), sid="p3"), read(str(t / "a\udfff.txt"), sid="p3"),
-           read(str(t / "a\udc80.txt"), sid="p3"), read(str(t / "a\udc80.txt"), sid="p3")] if POSIX else []),
-    ]
-    # edits made by chance (fixed seed) to a file of repeating lines, under and over autojunk's 200 lines
-    for sid, size in (("r1", 40), ("r2", 150), ("r3", 230), ("r4", 420)):
-        lines = [rng.choice(["a\n", "b\n", "{\n", "}\n", "    pass\n", "\n"]) if rng.random() < 0.6 else f"u{n}\n"
-                 for n in range(size)]
-        events.append(one(lines, sid=sid))
-        for _ in range(12):
-            for _ in range(rng.choice([1, 1, 1, 2, 2, 3, 5])):
-                at, how = rng.randrange(len(lines)), rng.random()
-                if how < 0.35:
-                    lines = swap(lines, at)
-                elif how < 0.7:
-                    lines = lines[:at] + [rng.choice(lines)] + lines[at:]
-                else:
-                    lines = swap(lines, at, rng.choice(["a\n", "}\n", f"new {at}\n"]))
-            events.append(one(lines, sid=sid))
-    return events
 
 
 # ---- reads.search ------------------------------------------------------------------------------------------
@@ -381,7 +248,6 @@ CASES = {
                                   lambda t: [touched(str(t / "a.py")), touched(str(t / "a.py"), "s2")], {}),
     "recent_files": ("kits/find/recent/recent.files/recent_files.py", [], aged, recent_events, {}),
     "recent_files (files in several commits)": ("kits/find/recent/recent.files/recent_files.py", [], aged_hot, recent_events, {}),
-    "read_once": ("kits/find/reads/reads.once/read_once.py", [], lambda t: None, read_once_events, {}),
     "read_search": ("kits/find/reads/reads.search/read_search.py", [], lambda t: None, read_search_events, {}),
     "again": ("kits/find/recall/recall.again/again.py", [], lambda t: None, again_events, {}),
     "error_atlas": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None, atlas_events, NO_PROJECT),

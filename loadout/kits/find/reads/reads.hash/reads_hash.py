@@ -10,8 +10,7 @@ the sha256 of each (real path, offset, limit, pages) it saw, and the number of c
 row with subtype compact_boundary, or isCompactSummary). A Read is refused when that part has the same bytes and no
 compaction came since; changed bytes, another offset or limit, a missing file, or a compaction (which drops what was read)
 all let it through. The refusal says to use the text above or read another part.
-Differs from reads.once, which lets the Read run and then swaps its output for one line (PostToolUse); this one refuses
-before the read, so the result never enters the context, and it needs the transcript to see a compaction.
+It refuses before the read, so the result never enters the context, and it needs the transcript to see a compaction.
 --advise (or GHM_READS_HASH=advise; Crucible restriction on IDEAS.md #6, 2026-12-18: a refused Read can trip the
 harness's own file-state tracking, and another process may have changed what the session holds) never refuses: the Read
 runs and the session is given one line saying the part is unchanged since its read number N of this session.

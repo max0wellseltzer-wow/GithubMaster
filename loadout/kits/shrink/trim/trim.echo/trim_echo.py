@@ -14,7 +14,7 @@ answered with one line naming the file. A file edited since, another text, an ou
 interrupted command pass untouched. A compaction or a /clear takes the first copy out of the context, so
 SessionStart (compact, clear) and PreCompact forget. The line says how to get the bytes anyway: end the command with
 ` # all`. nearest: trim.same (the same command printing the same thing twice); delta: here the first copy is the
-session's own input, which trim.same never compares with. reads.once does it for the Read tool.
+session's own input, which trim.same never compares with.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
 from __future__ import annotations

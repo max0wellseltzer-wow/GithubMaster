@@ -252,7 +252,7 @@ STANDING = re.compile(r"(^|/)(\.mcp|switchboard)\.json$|\.lock$")
 
 
 def piece_folder(rel: str) -> str:
-    """loadout/kits/limit/cache/cache.price/cache_price.py -> cache.price; '' for a tool or a hook that is no piece."""
+    """loadout/kits/limit/cache/cache.keep/cache_keep.py -> cache.keep; '' for a tool or a hook that is no piece."""
     folder = rel.split("/")[-2] if rel.startswith("loadout/") and rel.count("/") > 2 else ""
     return folder if "." in folder else ""
 

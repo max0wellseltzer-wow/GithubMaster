@@ -1,0 +1,12 @@
+# law-compiler: a protocol in words, tied order by order to the code that holds it.
+set: joining
+goal: every order of a protocol has a holder in code, or is said to be only words
+why: a protocol file asks, GHM's hooks refuse; the map shows which orders are real here and which are hopes
+when: which rules of my protocol are enforced, or only words, turn this prompt or spec into hooks, is my protocol obeyed, wishful thinking, kernel, spark, what is enforced by a script, honor system, written process
+leaves: LAWS.md: each order, how strongly it is held, and by what
+then: rule-trial goal="every guard in force here refuses something it exists for": the guards those orders lean on, all of them on trial
+skills: source-labels, do-not-reopen-lookup
+needs: protocol the protocol's file
+budget: steps=20
+read-orders
+bind-orders

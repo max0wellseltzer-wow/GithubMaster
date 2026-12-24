@@ -3,16 +3,15 @@
     PostToolUse hook for Read, and SessionStart / PreCompact:  python -S -B .claude/hooks/trim_diff.py
     python trim_diff.py --selftest
 
-reads.once answers a re-read of an unchanged file with one line. A re-read of a changed file (the session's own
-edits, a script's, a pull) still brings the whole file again. This hook keeps, per session and per agent, the text
-each Read returned for one (file, offset, limit), keyed as reads.once keys it. When the same read returns different
+A re-read of a changed file (the session's own edits, a script's, a pull) brings the whole file again. This hook keeps, per session and per agent, the text
+each Read returned for one (file, offset, limit). When the same read returns different
 text, the session is given the unified diff against the kept copy instead, its hunk line numbers the file's own
-(the read's startLine added), when the diff is at most half the text. A first read, an unchanged one (reads.once's
-job), an image, a notebook, a text over CAP bytes pass untouched. A compaction or a /clear takes the kept copy out
-of the context, so SessionStart (compact, clear) and PreCompact forget, as reads.once does. The line always says how
+(the read's startLine added), when the diff is at most half the text. A first read, an unchanged one,
+an image, a notebook, a text over CAP bytes pass untouched. A compaction or a /clear takes the kept copy out
+of the context, so SessionStart (compact, clear) and PreCompact forget. The line always says how
 to get the whole text: Read with another offset or limit. State: one folder per session in the system temp folder,
 one file per read key holding its text, written whole beside it and swapped in (os.replace): Read hooks run in
-parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library and reads.once's read_once.py (copied beside it).
+parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library only.
 """
 from __future__ import annotations
 
@@ -27,24 +26,32 @@ import tempfile
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-LOADOUT = None if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed (in .claude/hooks), None: all sits beside HERE and no folder above is asked
-if LOADOUT:
-    sys.path.append(str(LOADOUT))
-    import settings_merge                                         # the one lookup: a piece by its name, at any depth
-sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('reads.once',)] if LOADOUT else [])   # installed, then in GithubMaster
-import read_once  # noqa: E402
-
 CAP = 1_000_000
 HOME = Path(tempfile.gettempdir()) / "ghm-trim-diff"
 
 
+def ledger(session: str, home: Path) -> Path:
+    return home / (re.sub(r"[^A-Za-z0-9_-]", "", session)[:80] or "none")
+
+
+def load(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def cut(text: str) -> list[str]:
+    """The text's lines, ends kept, as Read, git and an editor count them: only "\n" ends one. str.splitlines() also cuts at
+    a form feed, U+2028 and seven more: each one above a hunk put its numbers 1 too high, and one in it said "No newline"."""
+    return re.findall(r"[^\n]*\n|[^\n]+", text)
+
+
 def reply(told: dict, home: Path = HOME) -> dict | None:
-    read_once.HOME = home                                    # reads.once's ledger and loader, on this piece's own folder
     session = str(told.get("session_id") or "")
     if told.get("hook_event_name") in ("PreCompact", "SessionStart"):
         if told.get("hook_event_name") == "PreCompact" or told.get("source") in ("compact", "clear"):
-            shutil.rmtree(read_once.ledger(session), ignore_errors=True)
+            shutil.rmtree(ledger(session, home), ignore_errors=True)
         return None
     out, ask = told.get("tool_response"), told.get("tool_input") or {}
     if told.get("tool_name") != "Read" or not isinstance(out, dict) or out.get("type") != "text":
@@ -55,8 +62,8 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     text = file["content"]
     key = json.dumps([str(told.get("agent_id") or ""), os.path.normcase(str(file.get("filePath") or ask.get("file_path"))),
                       ask.get("offset"), ask.get("limit")])
-    path = read_once.ledger(session) / hashlib.sha1(key.encode()).hexdigest()
-    before = read_once.load(path).get("text")
+    path = ledger(session, home) / hashlib.sha1(key.encode()).hexdigest()
+    before = load(path).get("text")
     path.parent.mkdir(parents=True, exist_ok=True)
     whole = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     whole.write_text(json.dumps({"text": text}), encoding="utf-8")
@@ -72,7 +79,7 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
         return None
     shift = int(file.get("startLine") or 1) - 1
     hunks = "".join(row if row.endswith("\n") else row + "\n\\ No newline at end of file\n"   # git's own marker: without
-                    for row in difflib.unified_diff(before.splitlines(True), text.splitlines(True),   # it the next row joins this one
+                    for row in difflib.unified_diff(cut(before), cut(text),   # it the next row joins this one
                                                     "before", "now", n=2))
     hunks = re.sub(r"^@@ -(\d+)(.*?) \+(\d+)", lambda m: f"@@ -{int(m[1]) + shift}{m[2]} +{int(m[3]) + shift}", hunks, flags=re.M)
     if len(hunks) > len(text) // 2:
@@ -85,8 +92,8 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
 
 def rebuilt(before: str, diff: str) -> str:
     """The text a unified diff (as reply() writes it, ---/+++ lines first) makes of `before`."""
-    lines, out, at, inside, added = before.splitlines(True), [], 0, False, False
-    for row in diff.splitlines(True):
+    lines, out, at, inside, added = cut(before), [], 0, False, False
+    for row in cut(diff):
         inside = inside or row.startswith("@@")
         if not inside:
             continue
@@ -117,7 +124,7 @@ def commits_read(repo: Path, count: int, home: Path) -> dict:
         return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     tally = dict(files=0, acted=0, exact=0, whole=0, shown=0)
     for sha in git("log", f"-{count}", "--no-merges", "--format=%H").split():
-        for name in git("diff", "--name-only", "--diff-filter=M", f"{sha}~1", sha).splitlines():
+        for name in git("diff", "--name-only", "-z", "--diff-filter=M", f"{sha}~1", sha).split("\0")[:-1]:   # -z: git quotes an odd name (é, a tab) without it, and the file was left out
             before, after = git("show", f"{sha}~1:{name}"), git("show", f"{sha}:{name}")
             if not before or not after or before == after or len(after) > 200_000:
                 continue
@@ -148,7 +155,7 @@ def selftest() -> int:
     body = "".join(f"line {i}\n" for i in range(1, 201))
     changed = body.replace("line 150\n", "line 150 edited\n")
     bad += ["a first read was changed"] * (read(body) is not None)
-    bad += ["an unchanged read was changed (reads.once's job)"] * (read(body) is not None)
+    bad += ["an unchanged read was changed (it is not this piece's job)"] * (read(body) is not None)
     got = read(changed) or {}
     shown = got.get("content", "")
     bad += ["a changed re-read was not given as its diff"] * ("+line 150 edited" not in shown or "-line 150\n" not in shown)
@@ -159,6 +166,11 @@ def selftest() -> int:
     bad += ["a read with an offset did not shift its hunk to the file's lines"] * ("@@ -103," not in sliced.get("content", ""))
     bad += ["a subagent was given the parent's copy"] * (read(body, agent="sub1") is not None)
     bad += ["another session was given this one's copy"] * (read(body, session="s2") is not None)
+    fed = body.replace("line 10\n", "\x0cline 10\n").replace("line 149\n", "line\u2028149\n")
+    read(fed, session="ff")
+    old, fed = fed, (read(fed.replace("line 150\n", "line 150 edited\n"), session="ff") or {}).get("content", "")
+    bad += ["a form feed or U+2028 in the file shifted the hunk or was taken for its end"] * ("@@ -148,5 +148,5 @@" not in fed or "No newline" in fed)
+    bad += ["a diff of a text with a form feed did not rebuild it"] * (rebuilt(old, fed) != old.replace("line 150\n", "line 150 edited\n"))
     third = (read(changed.replace("line 60\n", "line 60 again\n")) or {}).get("content", "")
     bad += ["a third read was not diffed against the second"] * ("-line 150" in third or "+line 60 again" not in third)
     halved = "".join(f"line {i}{' x' * (i % 2)}\n" for i in range(1, 201))     # a diff of about 1.5 times the text
@@ -205,13 +217,16 @@ def selftest() -> int:
     run("init", "-q", "--template=")      # a machine's signing, hooks, template and line-end config stay out of the fixture (2026-12-04)
     (repo / "a.txt").write_text(body, encoding="utf-8")
     (repo / "b.txt").write_text(body, encoding="utf-8")
+    odd = "\u00e9.txt" if sys.getfilesystemencoding().lower().startswith("utf") else 'a"b.txt'      # LC_ALL=C writes no \u00e9 in a name; git quotes both
+    (repo / odd).write_text(body, encoding="utf-8")          # git quotes this name unless asked with -z
     run("add", "."), run("commit", "-qm", "one")
     (repo / "a.txt").write_text(body.replace("line 20\n", "line 20 edited\nline 20b\n").replace("line 180\n", ""), encoding="utf-8")
+    (repo / odd).write_text(changed, encoding="utf-8")
     (repo / "b.txt").write_text(body.upper(), encoding="utf-8")      # a rewrite: too big a diff, passes whole
     run("commit", "-qam", "two")
     got = commits_read(repo, 5, home)
-    bad += [f"a real commit was not read as planted (1 of 2 files diffed, rebuilt exactly): {got}"] * (
-        (got["files"], got["acted"], got["exact"]) != (2, 1, 1) or not 0 < got["shown"] < got["whole"] * 2)
+    bad += [f"a real commit was not read as planted (2 of 3 files diffed, rebuilt exactly): {got}"] * (
+        (got["files"], got["acted"], got["exact"]) != (3, 2, 2) or not 0 < got["shown"] < got["whole"] * 2)
     bad += ["a diff did not rebuild the new text"] * (rebuilt("a\nb\nc\n", "--- before\n+++ now\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n") != "a\nB\nc\n")
     mark = "\\ No newline at end of file\n"       # found on real commits, 2026-11-30: 2 of 224 rebuilds lost their last line
     bad += ["a last line that gains its newline was lost"] * (

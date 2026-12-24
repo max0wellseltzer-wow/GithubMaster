@@ -1,0 +1,15 @@
+# resurrection: a module is buried, and only its written description may bring it back.
+set: fascinating
+goal: a description of one module that is proved complete: a stranger rebuilt the module from it
+why: documentation is never tested; if the module cannot be rebuilt from it, what is missing is exactly what nobody wrote down
+when: document this module, write docs, only I understand this code, could someone rebuild or rewrite it from the docs, what if this file was lost, explain it fully on paper, spec, if we lost this file would the docs be enough to recreate it, get it back
+leaves: WILL.md, proved by a rebuild, and what each round showed was missing
+skills: crafting-effective-readmes, comment-analyzer, wait-what
+needs: module the file, test the command that runs its tests
+vars: share=60 keep=
+budget: steps=20
+bury-module
+loop max=3 until=rise-again:risen else=stop
+  write-will
+  rebuild-blind
+  rise-again

@@ -48,20 +48,20 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: A planted new warning equal to an old one in text is lost, so the piece fails the check.
 
 ### 376 `churn.premium`
-- bred: `budget.forecast` x insurance pricing, mediant (premium by risk: only the top tenth of files by commit churn get a warning line before an edit)
+- bred: budget.forecast x insurance pricing, mediant (premium by risk: only the top tenth of files by commit churn get a warning line before an edit)
 - asks: Is this the file where past edits went wrong?
 - runs: PreToolUse, matcher `Edit`: reads `git log --name-only -200` counts once per session; for top-decile files prints churn count and last reverting commit.
 - costs: 0 at start; one git call per session.
-- rests on: `budget.forecast`, `watch.reverts`, insurance premium by risk.
+- rests on: budget.forecast, `watch.reverts`, insurance premium by risk.
 - floor: No line on the other 90 percent of files.
 - dies if: Edits to flagged files fail no more often than unflagged in 50 past commits.
 
 ### 377 `stale.claim`
-- bred: `budget.startgate` x limitation periods in law, crossover (a note citing a file expires when that file changed after the note; a gate by size cannot know)
+- bred: budget.startgate x limitation periods in law, crossover (a note citing a file expires when that file changed after the note; a gate by size cannot know)
 - asks: Which notes now say something false?
 - runs: SessionStart: reads notes with a `cites:` line, compares each cited file mtime to the note; prints names of stale notes in one line.
 - costs: Under 150 bytes at start; one run per session.
-- rests on: `budget.startgate`, `memory.clock`, `compose-law-files`.
+- rests on: budget.startgate, `memory.clock`, `compose-law-files`.
 - floor: Zero stale-looking flags on notes whose cited files are untouched.
 - dies if: A planted stale note is not named, or a fresh note is flagged twice in 10.
 
@@ -70,7 +70,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - asks: What did a session that worked do first here?
 - runs: Stop: if the session passed, saves its first 3 tool names and targets to `scratch/book.tsv`; SessionStart prints the most common opening for this repo.
 - costs: Under 200 bytes at start; one run per Stop.
-- rests on: `breath.commit`, `sleep.fold`.
+- rests on: `breath.commit`, sleep.fold.
 - floor: Time to first edit on the wide task not worse.
 - dies if: Sessions with the book are not at least 10 percent shorter to the first right edit.
 
@@ -95,18 +95,18 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ## Culled in waves 37-38
 | candidate | parents x operator | why culled |
 |---|---|---|
-| tit.tat | `route.bargain` x game theory, crossover | not buildable: ignoring of a hook cannot be read from a transcript |
+| tit.tat | route.bargain x game theory, crossover | not buildable: ignoring of a hook cannot be read from a transcript |
 | tumor.angiogenesis | `budget.cap` x `cancer-biologist`, mediant | duplicate of `budget.cap` with a new name (mimicry) |
-| stem.potency | `sleep.fold` x `stem-cell-biologist`, grafting | sterile: sleep.fold lightly edited |
+| stem.potency | sleep.fold x `stem-cell-biologist`, grafting | sterile: sleep.fold lightly edited |
 | ocean.thermocline | `budget.meter` x `biological-oceanographer`, mediant | depression: thinner than bloom.spike |
 | immune.vaccine | `watch.reverts` x `immunologist`, crossover | duplicate of immune.clonal |
 | options.theta | `memory.clock` x options decay, mediant | duplicate of decay.halflife |
 | market.circuit | `breaker.trip` x exchange circuit breakers | duplicate of `breaker.trip` (mimicry) |
 | law.precedent | `recent.files` x case law, grafting | duplicate of phage.induce |
-| zipf.vocab | `words.coined` x Zipf, crossover | sterile: words.coined with a counter |
+| zipf.vocab | words.coined x Zipf, crossover | sterile: words.coined with a counter |
 | quantum.collapse | `reads.once` x quantum-information-scientist | not buildable: no real measure |
 | thermo.anneal | `bisect.gallop` x `thermodynamics-engineer` | depression: random retries lose to gallop |
-| evo.drift | `sleep.fold` x `evolutionary-biologist` | not buildable: no population in one session |
+| evo.drift | sleep.fold x `evolutionary-biologist` | not buildable: no population in one session |
 | poker.pot | `budget.price` x poker pot odds | sterile: budget.price lightly edited |
 | food.web | `route.pool` x ecology food webs | not buildable: needs a model to weigh links |
 | tide.pool | `reads.once` x `biological-oceanographer` | duplicate of `reads.once` |

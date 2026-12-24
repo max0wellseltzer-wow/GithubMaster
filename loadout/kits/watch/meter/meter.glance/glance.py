@@ -3,9 +3,10 @@
     statusLine command:  python -S -B .claude/hooks/glance.py        (the statusline JSON on stdin; its cwd is used)
     python glance.py --selftest
 
-Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover). It reads <cwd>/scratch/spend/turns.csv, which
-spend.perturn writes (rows "turn,tokens,tag,session", a header is skipped; meter.spark reads the same file; until
-2026-12-24 both looked for .claude/state/turns.csv, which nothing ever wrote). spent = the newest session's tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
+Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover; budget.tide does not exist here). Builds the core
+only: it reads turns.csv (default <cwd>/.claude/state/turns.csv; rows "turn,tokens[,META]", a header is skipped) and
+nothing in this checkout writes that file yet, so a session needs a writer. spent =
+the sum of tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
 ("rising" above 1.1x, "falling" below 0.9x, else "steady"). Prints nothing when there is no file. One short read, no
 state. The installer sets statusLine only when none is set. Cost every session: 0 at start; one run a redraw.
 Measured: not measured.
@@ -27,7 +28,7 @@ import re
 import sys
 from pathlib import Path
 
-TURNS = Path("scratch") / "spend" / "turns.csv"
+TURNS = Path(".claude") / "state" / "turns.csv"
 
 
 def tokens(path: Path) -> list[int]:
@@ -35,7 +36,7 @@ def tokens(path: Path) -> list[int]:
         cells = [line.split(",") for line in path.read_text(encoding="utf-8").splitlines()]
     except OSError:
         return []
-    return [int(c[1]) for c in cells if len(c) > 1 and c[1].strip().isdigit() and c[3:] == cells[-1][3:]]
+    return [int(c[1]) for c in cells if len(c) > 1 and c[1].strip().isdigit()]
 
 
 def direction(rows: list[int]) -> str:
@@ -141,11 +142,6 @@ def selftest() -> int:
     bad += [f"wanted 'spent 120 / cap 3000000, rising': {got}"] * (got != "spent 120 / cap 3000000, rising")
     bad += ["falling not seen"] * (direction([30, 30, 30, 10, 10, 10]) != "falling")
     bad += ["steady not seen"] * (direction([10, 10, 10, 10, 10, 10]) != "steady")
-    here.write_text("turn,tokens,tag,session\n1,900,-,old\n1,10,-,new\n2,20,-,new\n", encoding="utf-8")
-    bad += ["an older session's turns counted"] * (tokens(here) != [10, 20])
-    (here.parent / TURNS).parent.mkdir(parents=True)
-    (here.parent / TURNS).write_text("turn,tokens,tag,session\n1,70,-,s\n", encoding="utf-8")
-    bad += ["spend.perturn's file was not read"] * (not compose({"cwd": str(here.parent)}).startswith("spent 70 / cap"))
     bad += ["rows from a missing file"] * (tokens(here.with_name("none.csv")) != [])
     talk = here.with_name("s.jsonl")       # a fake payload's transcript: one message in two parts, one hook refusal
     usage = {"input_tokens": 10, "cache_creation_input_tokens": 30, "cache_read_input_tokens": 60, "output_tokens": 5}

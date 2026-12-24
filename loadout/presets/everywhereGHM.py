@@ -366,6 +366,15 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
     this PC is installed first, readyGHM's own install (Max, 2026-12-08: "it needs to HAPPEN AUTOMATICLY ... every
     single time no fail"). A folder this hook applied with pieces left out gets them once their program is there."""
     folder = folder.resolve()
+    try:                                                # before anything else: a session in a subfolder gets no further
+        sys.path.insert(0, str(HERE))
+        import presetGHM as mender
+        mender.heal_local(folder)
+        at = mender.local_home(folder)
+        if at and at != folder and ((at / ".claude" / "preset.txt").read_text(encoding="utf-8").splitlines() or [""])[0].strip() == preset:
+            return ""                                   # its hooks run here too: a second apply would run each twice
+    except Exception:                                   # noqa: BLE001 never a reason to stop a start
+        pass
     if folder == (home or Path.home()).resolve() or folder.parent == folder:
         return f"everywhere: {folder} is the home folder or a drive's top; no preset applied there"
     record = folder / ".claude" / "preset.txt"

@@ -1,6 +1,6 @@
-"""Stop hook: a session that says it created or changed a file that does not exist is sent back once.
+"""Stop hook: a session, or a helper it sent out, that says it created or changed a file that does not exist is sent back once.
 
-    Stop hook:  python -S -B .claude/hooks/claims_files.py
+    Stop and SubagentStop hook:  python -S -B .claude/hooks/claims_files.py
     python claims_files.py --selftest
 
 claims.tests' twin: that one checks "tests pass", this one checks "I created `x`". The last assistant text is
@@ -8,7 +8,11 @@ searched for created / wrote / added / saved / updated / edited / changed / made
 (`src/a.py`, `notes/x.md`). Any backticked `path:N` pointer (`src/a.py:40`, `:40-44`, `:40:7`) to a file that exists
 but has fewer than N lines is sent back too (since 2026-12-14). A path is judged when it has a / or a file extension; it is looked up from the
 event's cwd and from the checkout's top. Any named file that is in neither place: sent back with the names.
+The other way round (since 2026-12-24, from Deck's askcover): a file the person's list asked to be written ("1. add
+q1.py", "- update README.md": two items or more, an item with a verb of WRITE) that no call of the session wrote or
+named, and that the last reply does not mention, is an ask dropped in silence, and is sent back.
 The record's type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
+A helper's report is judged by the helper's own transcript (SubagentStop, since 2026-12-24).
 """
 
 from __future__ import annotations
@@ -27,6 +31,9 @@ import hookkit as kit  # noqa: E402
 CLAIM = re.compile(r"\b(?:created|wrote|added|saved|updated|edited|changed|made)\b[^`\n]{0,40}`([^`\s]+)`", re.I)
 PATHY = re.compile(r"/|\.[A-Za-z0-9]{1,6}$")
 POINTER = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,6}):(\d+)(?:-(\d+))?(?::\d+)?`")
+ITEM = re.compile(r"^[ \t]*(?:\d{1,2}[.)]|[-*\u2022])[ \t]+(.*)$", re.M)
+WRITE = re.compile(r"\b(?:add|build|change|create|document|edit|extend|fix|make|put|refactor|rewrite|update|write)\b", re.I)
+NAMED = re.compile(r"(?<![\w./-])((?:[\w-]+/)*[\w-]+\.(?:py|js|ts|tsx|jsx|md|txt|json|toml|ya?ml|sh|html|css|sql|csv|go|rs|java|c|cpp|h|rb|ps1))\b")
 FENCE = re.compile(r"^```.*?^```", re.S | re.M)   # a code block quotes; it does not point
 
 
@@ -43,6 +50,25 @@ def last_text(lines: list) -> str:
             if isinstance(part, dict) and part.get("type") == "text" and str(part.get("text") or "").strip():
                 text = str(part.get("text"))
     return text
+
+
+def dropped(lines: list, text: str) -> list:
+    """Files the person's last list asked for that no tool call since names and the reply does not mention."""
+    asked, calls = "", ""
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        body = (rec.get("message") or {}).get("content") if isinstance(rec, dict) else None
+        if isinstance(rec, dict) and kit.person_row(rec):
+            asked = body if isinstance(body, str) else "\n".join(str(b.get("text") or "") for b in body if isinstance(b, dict))
+            calls = ""
+        elif isinstance(body, list):
+            calls += "".join(json.dumps(b.get("input"), ensure_ascii=False) for b in body if isinstance(b, dict) and b.get("type") == "tool_use")
+    items = ITEM.findall(FENCE.sub("", kit.from_person(asked)))
+    names = [n for item in items if WRITE.search(item) for n in NAMED.findall(item)] if len(items) > 1 else []
+    return [n for n in dict.fromkeys(names) if n.rpartition("/")[2] not in calls and n.rpartition("/")[2] not in text]
 
 
 def missing(text: str, places: list) -> list:
@@ -84,7 +110,7 @@ def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active"):
         return None
     try:
-        lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
+        lines = kit.stopping(ev)
     except OSError:
         return None
     here = Path(str(ev.get("cwd") or ".")).resolve()
@@ -93,6 +119,10 @@ def reply(ev: dict) -> dict | None:
     if gone:
         return kit.block(f"[claims.files] You said you created or changed {', '.join(gone[:5])}, but no such file "
                          "exists. Make it, or correct what you said.")
+    left = dropped(lines, text) if ev.get("hook_event_name") != "SubagentStop" else []
+    if left:
+        return kit.block(f"[claims.files] The list you were given asks for {', '.join(left[:5])}: nothing touched it and your reply "
+                         "does not mention it. Do it, or say why not.")
     stale = past_end(text, places)
     if stale:
         return kit.block(f"[claims.files] You pointed at {', '.join(stale[:5])}: past the end of the file. "
@@ -140,6 +170,24 @@ def selftest() -> int:
     path.write_text(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "I created `src/b.py`."}]}}),
                     encoding="utf-8")
     bad += ["no role, type only"] * (reply({"transcript_path": str(path), "cwd": str(top)}) is None)
+    ask = lambda t: json.dumps({"type": "user", "message": {"role": "user", "content": t}})  # noqa: E731
+    did = lambda **i: json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Edit", "input": i}]}})  # noqa: E731
+    two = "Please:\n1. add q1.py with the parser\n2. update docs/README.md\n3. look at old.py for the style"
+    for name, rows, named in (("both done", [ask(two), did(file_path="q1.py"), did(file_path="docs/README.md"), say("Done.")], ""),
+                              ("one dropped", [ask(two), did(file_path="q1.py"), say("Done.")], "docs/README.md"),
+                              ("one explained", [ask(two), did(file_path="q1.py"), say("README.md needed no change.")], ""),
+                              ("no list", [ask("add q1.py and update README.md"), say("Done.")], ""),
+                              ("a list to read", [ask("- see a.py\n- see b.py"), say("Read them.")], ""),
+                              ("the person spoke again", [ask(two), ask("never mind"), say("Fine.")], ""),
+                              ("a pasted list in a fence", [ask("```\n1. add x.py\n2. add y.py\n```\nwhat is this?"), say("A list.")], "")):
+        path.write_text("\n".join(rows), encoding="utf-8")
+        got = str((reply({"transcript_path": str(path), "cwd": str(top)}) or {}).get("reason", ""))
+        bad += [f"a list of asks, {name}: {got!r}"] * ((named not in got) if named else bool(got))
+    (top / "main.jsonl").write_text(say("Nothing yet."), encoding="utf-8")
+    at = {"hook_event_name": "SubagentStop", "transcript_path": str(top / "main.jsonl"), "agent_transcript_path": str(path), "cwd": str(top)}
+    path.write_text(say("Looking."), encoding="utf-8")
+    bad += ["a helper's missing file passed"] * (reply({**at, "last_assistant_message": "I created `src/b.py`."}) is None)
+    bad += ["a helper's real file was sent back"] * (reply({**at, "last_assistant_message": "I created `src/a.py`."}) is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.FILES", bad)
 

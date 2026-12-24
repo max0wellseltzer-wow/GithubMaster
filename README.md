@@ -93,12 +93,10 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
-| `cachewatch` | on top of any: which part of the session start broke the prompt cache (silent hooks that keep what changed, and six commands that read it) |
-| `spendwatch` | on top of any: what this session is spending while it spends it (a status line, the turns left at this pace, one line at half the budget, a price that says when to start fresh). It tells and never refuses |
-| `night` | on top of any: jobs that run after a session ends, with no model (decisions kept, the word index rebuilt, the usual git questions answered ahead), read back by `sleep_brief.py` |
-| `repeats` | on top of any but `trims`: the same search, file or test output twice in one session costs a line; one line when a session goes round (like calls in a row, many calls, a file edited again and again) |
-| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines; receipts that are in the log) |
-| `desk` | on top of any: small commands for when a question comes up (unchanged since?, which preset fits, is this handoff short enough, what did the ledger say then). Nothing runs until asked |
+| `spendwatch` | on top of any: what this session is spending while it spends it (the next turn's price once the context is long, go on or start fresh after a pause, a token limit you set, the three folders that cost most). It tells and never refuses |
+| `repeats` | on top of any but `trims`: a command that prints nearly the same twice costs only the difference; one line after eight like calls in a row (write a script) |
+| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines) |
+| `desk` | on top of any: small commands for when a question comes up (which passages answer it, what did we decide from that test run, what do sessions ask most, which start text nobody uses). Nothing runs until asked |
 | `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
@@ -149,7 +147,6 @@ same name from somewhere else (Claude Code has its own `doctor`):
 | `loadout/orthopedistGHM.py` | the clinic: where in the repo sessions waste tokens (trimmed outputs, errors, re-reads, retries), as a heat map |
 | `loadout/neurologistGHM.py` | the clinic: what each compaction summary forgot of the files, scripts and standing asks before it |
 | `loadout/hospitalistGHM.py` | the clinic: handoff notes graded by whether the next session used what they named |
-| `loadout/checks/claims/claims.confess/` | a Stop hook (not installed by default): asks once at the end which rule the session broke; `--read` groups the answers |
 | `loadout/nurseGHM.py` | one line of vital signs (commits, start load, hearing, digestion, error share), kept day by day with `--record` |
 | `loadout/pulmonologistGHM.py` | the clinic: peak context and compactions per session, the biggest single tool results, the ones swallowed again and again |
 | `loadout/skillsGHM.py` | the skill catalogue: `list`, `check` (every SKILL.md valid) and `install <repo> <name or theme>` into `<repo>/.claude/skills/` |
@@ -200,6 +197,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `practices/` | Max's own words on ways of working no hook can enforce |
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
+| `faculties/` | a lasting power of Claude's, called by name (`faculties/<faculty>/faculty.json`): several flows and hives, its own memory in the project it works on, judged from outside, changed by its scores. Draft; `faculties/README.md` has the five tests and the first, the thinker |
 | `hookd/` | not a kind of piece: the warm hook server. A hook command with `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front runs in a forked child of one warm python per session, with the same output and exit code (`hookd.py --selftest`, `bench`) |
 
 ### The kit groups
@@ -280,7 +278,7 @@ installs without a hook running twice. From this private repo, add the marketpla
     /plugin marketplace add max0wellseltzer-wow/GithubMaster
     /plugin install ghm-lean@githubmaster   # savers and the orbit checks
     /plugin install ghm-guard@githubmaster  # guards, limits, the way back
-    /plugin install ghm-find@githubmaster   # no reread or search paid twice
+    /plugin install ghm-find@githubmaster   # no search paid twice
     /plugin install ghm-guide@githubmaster  # goal, time box, picked up where left
 
 A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.
@@ -347,7 +345,6 @@ A tool that somebody has to remember to run is a tool that is off. Each kit keep
 |---|---|
 | `graphify.base` | rebuilds the graph when a commit or a changed code file is newer than it; lets deleted and archived code leave it; puts graphify's git hooks back if git stopped running them |
 | `rtk.base` | says RTK is on and what it saved, or that it is off and why; puts its own missing hook back |
-| `skills.base` | names the library skills listed in the workspace's own `config/skills.txt` |
 | `memory.graph` | ties every live memory note to the files it names: a path-scoped rule per file, loaded only when a session touches it, and the notes as nodes in the code graph (`graphify explain <file>` lists them) |
 | every stack and preset | `readyGHM.py --start`: a banner to the owner while a program a piece runs is missing |
 

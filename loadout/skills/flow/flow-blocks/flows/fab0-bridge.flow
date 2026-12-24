@@ -1,0 +1,11 @@
+# fab0-bridge: any flow here as a fab0 pipeline: started, watched and decided from anywhere.
+set: joining
+goal: a flow runs in fab0 with the same steps, loops and gates it has here
+why: GHM proves a step and forgets the run; fab0 keeps the run and proves nothing; the bridge asks fab0 to hold each gate's own words
+when: run this workflow in fab0, export to a fab0 pipeline, convert the flow for fab0, track it there
+leaves: PIPELINE.yml, which fab0 itself called valid
+skills: agentic-actions-auditor
+needs: flow the flow to export, login your GitHub login
+budget: steps=20
+export-flow
+ask-fab0

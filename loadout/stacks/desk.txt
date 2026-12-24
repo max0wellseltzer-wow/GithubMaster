@@ -1,28 +1,11 @@
 # Small programs a session or its owner runs when a question comes up, to stack on any other stack. In .claude/hooks,
-# each with its page at the top: changed.py (is this file or tree unchanged since I marked it), edges.py and walk.py
-# (the passages, or the graph's nodes, nearest a question), dispatch.py (which preset fits this task), ladder.py
-# (haiku first, then the next model up: what each try cost), cardpatch.py (a helper's change to the card index,
-# applied by code), boxes.py (which memory lines earn their place at the start), brief_check.py and parity.py (is a
-# handoff short enough, and unchanged), asof.py (what the run ledger said on a date), sugram_index.py, codebook.py and
-# lex.py (notes kept terse, with a glossary). Three have a hook that is silent until used: index_seal.py write <files>
-# (index.fence then refuses a query on a sealed file that changed), codebook.py build (its glossary is shown at
-# start), and a prompt `next: a; b; c` or `fix: <command>` (packet.fix: shown at the next start). Built 2026-12-04, in
-# no stack until 2026-12-24. Costs nothing until asked; no saving measured.
-kits/find/index/index.changed
-kits/find/index/index.seal
-kits/find/index/index.fence
-kits/find/index/index.sugram
-kits/test/lab/lab.codebook
-kits/test/lab/lab.lex
-kits/find/recall/recall.pack
+# each with its page at the top: edges.py (the passages nearest a question, the best at both ends), ledger.py (a test
+# run and what was decided from it, kept in config/ledger.md), sleep_cards.py (the questions past sessions asked most,
+# and where the answer was) and unused.py (start text no recent session used). One has a hook, silent until used: a
+# prompt `next: a; b; c` or `fix: <command>` is shown at the next start (packet.fix). Built 2026-12-04, in no stack
+# until 2026-12-24. Costs nothing until asked; no saving measured.
 kits/find/recall/recall.edges
-kits/find/recall/recall.walk
-kits/find/route/route.cardpatch
-kits/find/route/route.ladder
-kits/reflex/route/route.dispatch
-kits/remember/memory/memory.boxes
-kits/remember/packet/packet.brief
-kits/remember/packet/packet.parity
-kits/remember/packet/packet.fix
 kits/test/ledger/ledger.record
-kits/test/ledger/ledger.asof
+kits/remember/sleep/sleep.cards
+kits/limit/cache/cache.unused
+kits/remember/packet/packet.fix

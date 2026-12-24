@@ -1,0 +1,11 @@
+# fix-ferry: a bug fixed here was often typed in the sibling repos too. Carry the fix over.
+set: joining
+goal: no sibling repo still has, word for word, a bug that was already fixed here; or each is proved and written up
+why: one fix, many copies of the mistake: the fix commit already holds the search pattern and the cure
+when: does this bug exist in my other repos, the same mistake elsewhere, apply or port this fix everywhere, check the other projects for it too, sibling repos, same problem in my other projects
+leaves: FERRY.md: each fault shown in the sibling, with the fix that exists here
+skills: already-done, prove-then-fix, diagnosing-bugs, steward
+vars: others=beside n=200 most=20
+budget: steps=20
+load-fixes stop=empty
+prove-cargo

@@ -4,8 +4,7 @@
     python <GithubMaster>/loadout/kits/watch/meter/meter.glance/install.py --selftest
 
 Copies glance.py to .claude/hooks/ and sets statusLine to run it, only when the settings have no statusLine (it never
-replaces another piece's). What was spent comes from spend.perturn's scratch/spend/turns.csv; without that
-piece the line still shows this session's tokens, its leak, Deck's task and the guard trips.
+replaces another piece's). Builds the core only: it reads .claude/state/turns.csv, which nothing here writes yet.
 Cost every session: 0 at start; one run a redraw. Measured: not measured. Safe to run again.
 """
 

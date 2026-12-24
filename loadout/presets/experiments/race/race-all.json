@@ -1,6 +1,6 @@
 {
   "name": "race-all",
-  "for": "Contest entry (2026-11-24), one question: Everything at once: lean-deep's pieces, the helper tool, the four saving languages. Does more still save, or does the load cost more than it buys? Judged by the bench against bare and lean-long; not measured yet.",
+  "for": "Contest entry (2026-11-24), one question: Everything at once: lean-deep's pieces, the helper tool, the four saving languages. Does more still save, or does the load cost more than it buys? Judged by the bench against bare and lean-long; not measured yet. (held reads.once, reads.outline, reads.fence until 2026-12-24, when they were retired; any figure here was measured with them)",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -11,9 +11,6 @@
     "fractal.rules",
     "fractal.herdr",
     "trim.pointer",
-    "reads.once",
-    "reads.outline",
-    "reads.fence",
     "packet.state",
     "memory.recipes",
     "cache.keep",
