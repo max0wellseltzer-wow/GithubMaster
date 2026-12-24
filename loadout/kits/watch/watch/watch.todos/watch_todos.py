@@ -29,7 +29,7 @@ SHOWN = 8
 def added(top, *spec) -> list:
     """[(commit, file, text)] for each marker line added in the commits `git log <spec>` names and still in its file."""
     found, sha, rel, now = [], "", "", {}
-    for row in kit.git(top, "-c", "core.quotePath=false", "log", "-p", "--no-color", "--format=%x01%h", *spec).splitlines():
+    for row in kit.git(top, "log", "-p", "--no-color", "--format=%x01%h", *spec, given={"GIT_NO_LAZY_FETCH": "1"}).splitlines():
         if row.startswith("\x01"):
             sha = row[1:]
         elif row.startswith("+++ "):

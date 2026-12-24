@@ -1144,7 +1144,7 @@ GHM_HOOK(watch_todos) {
     std::string sha, rel;
     fs::path top = kit::root(ev);
     std::map<std::string, std::set<std::string>> now;          // each file's lines as they are, each told once
-    for (const std::string& row : splitlines(git_text(top, "-c core.quotePath=false log -p --no-color --format=%x01%h -10"))) {
+    for (const std::string& row : splitlines(git_text(top, "log -p --no-color --format=%x01%h -10"))) {
         if (row.rfind("\x01", 0) == 0) {
             sha = row.substr(1);
         } else if (row.rfind("+++ ", 0) == 0) {
