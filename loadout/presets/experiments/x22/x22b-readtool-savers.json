@@ -1,6 +1,6 @@
 {
   "name": "x22b-readtool-savers",
-  "for": "Ticket 22 wave 2 arm, on the long task: lean-long (as upgraded 2026-11-25) with the read-tool rule with reads.once and reads.outline, so the Read savers meet the reads. Everything else is lean-long.",
+  "for": "Ticket 22 wave 2 arm, on the long task: lean-long (as upgraded 2026-11-25) with the read-tool rule with reads.once and reads.outline, so the Read savers meet the reads. Everything else is lean-long. (held reads.once, reads.outline until 2026-12-24, when they were retired; any figure here was measured with them)",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -16,9 +16,7 @@
     "compact.base",
     "compact.indra",
     "subagents.base",
-    "skills.forced --rule read-tool",
-    "reads.once",
-    "reads.outline"
+    "skills.forced --rule read-tool"
   ],
   "env": {
     "BASH_MAX_OUTPUT_LENGTH": "12000",

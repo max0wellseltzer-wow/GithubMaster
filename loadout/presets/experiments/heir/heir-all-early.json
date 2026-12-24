@@ -1,6 +1,6 @@
 {
   "name": "heir-all-early",
-  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all and race-early (-40%): everything, compacting at 70%. One run each stood behind those leads; not measured itself.",
+  "for": "Contest entry of the third set (2026-11-24), built after round 1 was read. It follows race-all and race-early (-40%): everything, compacting at 70%. One run each stood behind those leads; not measured itself. (held reads.once, reads.outline, reads.fence until 2026-12-24, when they were retired; any figure here was measured with them)",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -11,9 +11,6 @@
     "fractal.rules",
     "fractal.herdr",
     "trim.pointer",
-    "reads.once",
-    "reads.outline",
-    "reads.fence",
     "packet.state",
     "memory.recipes",
     "cache.keep",

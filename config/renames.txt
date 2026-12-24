@@ -205,6 +205,13 @@ loadout/kits/find/route/route.reflex -> loadout/kits/reflex/route/route.reflex
 loadout/kits/find/route/route.nerve -> loadout/kits/reflex/route/route.nerve
 # 2026-12-19, Max: "yes" (move route.dispatch into kits/reflex too)
 loadout/kits/find/route/route.dispatch -> loadout/kits/reflex/route/route.dispatch
+# 2026-12-24, Max: "Get rid of the 3 that do not help unless you can think of another benefit they may add that we need to test for?"
+# (reads.outline, reads.once, reads.fence). Tested in 16 long jobs, workshop/bench/PROOF.md, that date: none helped. The outline function is trim.shell's now.
+loadout/kits/find/reads/reads.outline/read_outline.py -> loadout/kits/shrink/trim/trim.shell/read_outline.py
+loadout/kits/find/reads/reads.outline -> (deleted)
+loadout/kits/find/reads/reads.once -> (deleted)
+loadout/kits/find/reads/reads.fence -> (deleted)
+loadout/presets/experiments/race/race-reads.json -> (deleted)
 # 2026-12-24, Max: "Yes" (PR 538: renumber one test file, delete a duplicate; 39 was taken by 39-preset, and 40-help-fix ran the same command as 55-help-command with the same output)
 workshop/bench/surface/39-doctor-json.txt -> workshop/bench/surface/57-doctor-json.txt
 workshop/bench/surface/40-help-fix.txt -> (deleted)

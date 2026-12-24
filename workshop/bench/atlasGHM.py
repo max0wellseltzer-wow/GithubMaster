@@ -410,7 +410,7 @@ def selftest() -> int:
             "pieces": ["beta.base", "gamma.base --off x"]}), encoding="utf-8")
         (repo / TESTS).write_text("\n".join([
             "# Test memory", "[void] every wide row with sheet label c0ffee123456 = lead only, never a result",
-            "[reads] reads.fence no receipt yet; 3 runs a side"]) + "\n", encoding="utf-8")
+            "[reads] reads.search no receipt yet; 3 runs a side"]) + "\n", encoding="utf-8")
         rows = []
         for sheet, model in (("S1 aaaaaaaaaaaa", "haiku"), ("c0ffee123456 x", "haiku")):
             for i in range(3):
