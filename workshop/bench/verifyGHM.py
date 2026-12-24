@@ -52,6 +52,8 @@ NEXT = {    # what to do when a proof fails
              "make it fast again; slower on purpose, run speedGHM.py update and say why in the commit",
     "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "
              "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
+    "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
+              "that stack, or mend the name",
 }
 
 
