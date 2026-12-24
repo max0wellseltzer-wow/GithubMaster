@@ -46,6 +46,13 @@ th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line)}th:fi
 blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 0 16px;max-width:26em;min-height:5.4em}
 #cell svg{display:block;width:100%;max-width:380px;margin:auto}#lump{transition:r .5s}#log{min-height:8em;font:14px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}#log p{margin:0 0 6px}#log .c{color:var(--pink);font:500 19px/1.4 Fraunces,Georgia,serif}
 @media (prefers-reduced-motion:reduce){#lump{transition:none}}
+#rain{position:absolute;inset:0 0 0 36%;overflow:hidden}@media (max-width:600px){#rain{inset:128px 0 0 0}#life text{font-size:21px}}#rain button{position:absolute;top:0;min-height:0;background:none;color:var(--ink);font-weight:400;font-size:15px;padding:10px 6px;border:0;white-space:nowrap;opacity:.85;animation:fall linear infinite}
+#rain button::before{content:"";display:block;width:2px;height:22px;margin:0 auto 4px;background:linear-gradient(transparent,#8fd6cf)}#rain button:hover,#rain button:focus-visible{animation-play-state:paused;color:var(--pink);opacity:1}
+@keyframes fall{from{transform:translateY(-90px)}to{transform:translateY(440px)}}
+#drop{background:var(--grass);padding:18px max(5vw,16px);min-height:92px}#drop p{max-width:1160px;margin:auto}
+@media (prefers-reduced-motion:reduce){#rain button{animation:none;transform:translateY(calc(var(--y)*1px))}}
+#life svg{display:block;width:100%;height:auto}#life text{fill:var(--soft)}@media (min-width:601px){#life text{font-size:15px}}
+.names{display:flex;flex-wrap:wrap;gap:6px 18px}.names code{color:var(--soft)}
 </style></head><body>
 <section id="night"><h1>What GithubMaster dreams about</h1>
 <svg viewBox="0 0 1200 430" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A house on a hill at night with one lit window under a pink moon">
@@ -54,7 +61,8 @@ blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 
 <path d="M0 330Q260 250 560 315T1200 270V430H0z" fill="#154347"/><path d="M0 385Q380 300 740 350T1200 345V430H0z" fill="#103639"/>
 <path d="M640 345V238h150v105z" fill="#06181a"/><path d="M790 238v105l58-4V246z" fill="#0a2427"/><path d="M622 242l93-74 93 74z" fill="#030f11"/><path d="M715 168l93 74 52 6-88-73z" fill="#081d20"/><path d="M752 196v-40h20v56z" fill="#030f11"/>
 <path d="M668 262h34v38h-34z" fill="#ffd7cf"/><path d="M685 262v38M668 281h34" stroke="#06181a" stroke-width="3"/><path d="M735 290h30v53h-30z" fill="#0d2b2e"/>
-<path d="M668 345l34-2 60 87H560z" fill="#ffd7cf" opacity=".1"/><path d="M0 430v-28Q500 335 1200 385v45z" fill="#081d20"/></svg></section>
+<path d="M668 345l34-2 60 87H560z" fill="#ffd7cf" opacity=".1"/><path d="M0 430v-28Q500 335 1200 385v45z" fill="#081d20"/></svg><div id="rain"></div></section>
+<div id="drop" aria-live="polite"></div>
 <section class="deep"><div>
 <p class="soft">Git still remembers <span id="nd"></span> tools that GithubMaster deleted. Two of them answer what is on your mind, but only as a dream: some words are blacked out, and the pink ones are swapped for a related word. What they really said is underneath.</p>
 <p id="dream" aria-live="polite"></p>
@@ -91,6 +99,11 @@ blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 
 <section class="deep"><div><h2>Grow a cyst</h2><p>This one is real: it is a new piece for Ember. When the same command keeps failing the same way, something small forms inside the session. It remembers what you stopped noticing. It can only whisper, at the 3rd, 6th and 12th failure.</p>
 <div class="cols"><div id="cell"><svg viewBox="0 0 300 220" role="img" aria-label="A cell with a growing lump inside"><path d="M40 115C35 45 110 15 170 25S275 75 265 130 190 205 125 200 45 175 40 115z" fill="#154347" stroke="#4f8a8b" stroke-width="4"/><circle cx="195" cy="80" r="20" fill="#0d2b2e"/><circle id="lump" cx="125" cy="125" r="0" fill="#ff9fa8"/></svg></div>
 <div><div class="row"><button id="runit">Run the tests</button><button class="quiet" id="edit">Edit cart.py</button><button class="quiet" id="look">Look somewhere else</button><button class="quiet" id="smother">Smother it</button></div><div id="log" aria-live="polite"></div></div></div></div></section>
+<section><div class="cols"><div><h2>What kills a tool</h2><p id="toll"></p><div id="omens"></div><p class="soft" style="margin-top:22px">Whoever chose was looking for unused tools, so being in no stack was close to a death sentence by design. The surprise is that all of the dead had been born on the same day, December 13, five days before.</p></div>
+<div><div id="life"></div><label>Insure a tool<select id="insure"></select></label><p id="premium" style="margin-top:14px" aria-live="polite"></p></div></div></section>
+<section class="deep"><div><h2>Rules that forgot why</h2><p>Every guard and check exists because something once went wrong, or so the story goes. <span id="forgot"></span></p><div class="names" id="super"></div>
+<p class="soft" style="margin-top:18px">Being on this list is no reason to retire a rule. It is a reason to ask what earned it.</p></div></section>
+<section><div><h2>The eras that were not there</h2><p id="eras"></p></div></section>
 <script>{
 const D=/*DATA*/null,$=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
@@ -172,4 +185,20 @@ let fails=0,edits=0,cured=false,dead=false;const say=(t,c)=>{const p=document.cr
 $('runit').onclick=()=>{if(cured){say('4 passed');if(fails>2&&!dead)say(`The cyst has dissolved: pytest passes after ${fails} failures.`,'c');fails=edits=0;cured=false;lump();return}fails++;say(`TypeError: total is undefined (failure ${fails})`);lump();
  if(!dead&&[3,6,12].includes(fails))say(`Something small in this session has watched pytest fail ${fails} times with the same error. ${edits?'Between them only cart.py was edited':'Between them no file was edited'}, and the error did not move. It wonders if the cause is somewhere else.`,'c')};
 $('edit').onclick=()=>{edits++;say('edited cart.py')};$('look').onclick=()=>{cured=true;say('opened prices.py, found the missing total, fixed it')};$('smother').onclick=()=>{dead=!dead;$('smother').textContent=dead?'Let it live':'Smother it';say(dead?'.ember/smother created. It is quiet now.':'.ember/smother removed.');lump()};
+// rain
+const wet=innerWidth<600?4:8;function drip(b,i){const n=Math.floor(Math.random()*D.rain.length),r=D.rain[n];b.textContent=r[0];b.dataset.n=n;b.style.left=(i+.1+Math.random()*.3)/wet*88+'%'}
+for(let i=0;i<wet;i++){const b=document.createElement('button');drip(b,i);b.style.animationDuration=11+Math.random()*9+'s';b.style.animationDelay=-Math.random()*20+'s';b.style.setProperty('--y',20+(i*137)%300);b.addEventListener('animationiteration',()=>drip(b,i));$('rain').append(b)}
+$('rain').onclick=e=>{const r=D.rain[e.target.dataset.n];if(r)$('drop').innerHTML=`<p><strong>${esc(r[0])}</strong>: ${esc(r[1])}</p>`};
+$('drop').innerHTML=`<p class="soft">It is raining ideas from your December 5 list, ${D.rain.length} of them. Catch one to read it.</p>`;
+// actuary
+const A=D.actuary;$('toll').textContent=`${A.born} tools were born and ${A.dead} have died, ${A.days[0][1]} of them on one day, ${nice(A.day)}. Here is how often each kind went that day.`;
+$('omens').innerHTML=A.cause.map(([s,a,b,c,d])=>`<h3>${esc(s[0].toUpperCase()+s.slice(1))}</h3><div class="bar"><span>yes</span><span><u style="width:${a/b*100}%"></u></span><em>${pc(a/b)}</em></div><div class="bar"><span>no</span><span><u style="width:${c/d*100}%"></u></span><em>${pc(c/d)}</em></div>`).join('');
+const inkOf={all:'#f6e9e4',guards:'#8fd6cf',checks:'#ff9fa8',kits:'#ffe3a8'},K=Object.keys(A.ages).filter(k=>inkOf[k]),X=d=>50+d*17,Y=s=>20+(1-s)*400,low=Object.fromEntries(K.map(k=>[k,A.ages[k][28][1]]));let under=-99;
+$('life').innerHTML='<p class="soft">Share still alive, by age in days</p><svg viewBox="0 0 660 260" role="img" aria-label="Survival by age for guards, checks and kits">'+[1,.75,.5].map(s=>`<line x1="50" x2="526" y1="${Y(s)}" y2="${Y(s)}" stroke="#2b5154"/><text x="0" y="${Y(s)+5}">${s*100}%</text>`).join('')+[0,7,14,21,28].map(d=>`<text x="${X(d)-4}" y="250">${d}</text>`).join('')+[...K].sort((a,b)=>low[b]-low[a]).map(k=>{under=Math.max(Y(low[k])+5,under+23);return`<path fill="none" stroke="${inkOf[k]}" stroke-width="3" d="M${A.ages[k].map(([d,s],i)=>(i?`H${X(d)}V`:X(d)+' ')+Y(s)).join('')}"/><text x="534" y="${under}" style="fill:${inkOf[k]}">${k} ${pc(low[k])}</text>`}).join('')+'</svg>';
+const Q=Object.fromEntries(A.quotes.map(q=>[q[1],q]));$('insure').innerHTML=A.quotes.map(q=>`<option>${esc(q[1])}</option>`).join('');
+function insure(){const q=Q[$('insure').value];$('premium').innerHTML=`About <strong>${pc(q[0])}</strong> of tools in its position went on ${nice(A.day)}. ${q[2].length?'It is '+q[2].map(s=>s.startsWith('in ')?'in no named stack':'untouched since its first day').join(' and ')+'.':'It is in a named stack and has been worked on again.'}`}$('insure').onchange=insure;insure();
+// superstition
+const U=D.rules,num=s=>U.filter(r=>r[0]===s).length;$('forgot').textContent=`I asked all ${U.length}. ${num('remembers')} still name what happened. ${num('forgot')} forgot, but git remembers for them. ${num('superstition')} cannot say, and neither can the commit that made them:`;$('super').innerHTML=U.filter(r=>r[0]==='superstition').map(r=>`<code>${esc(r[1])}</code>`).join('');
+// eras
+const E=D.eras;$('eras').textContent=`On December 13 a session wrote GithubMaster's history as five eras: bootstrap, big build, proving, pruning, self-measuring. I looked for them in what was worked on each day. Breaks found from the work alone matched ${E.hit} of the ${E.hand.length} dates, and breaks thrown at random do as well ${pc(E.luck)} of the time. The eras are a good story, but where the work happened does not tell it.`;
 }</script></body></html>

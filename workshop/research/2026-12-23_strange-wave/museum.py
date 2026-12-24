@@ -15,14 +15,19 @@ from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
+import actuary
 import antibodies
 import confess
 import dream
 import ghosts
 import hollows
+import seasons
 import strata
+import superstition
 import tree
 
+IDEAS = Path(__file__).parents[1] / "2026-12-05_lexicon-ideas" / "README.md"
+DONE = {49, 69, 108, 109}       # built since the list was written; 49 in claims.tests, the others in this folder
 VOICES = ["loadout", "workshop", "apps", "elsewhere"]
 
 
@@ -76,6 +81,23 @@ def rooms(alive: dict[str, str]) -> dict:
     }
 
 
+def rain(text: str) -> list[list[str]]:
+    """[name, idea] of every numbered idea but those in DONE, the doc numbers cut off."""
+    out = []
+    for number, name, idea in re.findall(r"(?m)^(\d+)\. ([^:\n]+): (.+)$", text):
+        if int(number) not in DONE:
+            out.append([name, re.sub(r"\s*\((?:brain|[^()]*\bd\d{3})[^()]*\)\.?$", "", idea).strip()])
+    return out
+
+
+def third() -> dict:
+    """The third wave's rooms: the actuary, the rules that forgot, the eras that were not there, the rain."""
+    book = actuary.report()
+    book["ages"] = {k: [[a, round(actuary.alive_at(c, a), 3)] for a in range(29)] for k, c in book.pop("curves").items()}
+    return {"actuary": book, "rules": superstition.rules(), "eras": seasons.exam(seasons.history()),
+            "rain": rain(IDEAS.read_text(encoding="utf-8"))}
+
+
 def data() -> dict:
     alive, dead = ghosts.pieces(), ghosts.dead()
     vecs, weight = ghosts.vectors(alive)
@@ -97,6 +119,7 @@ def data() -> dict:
         "hollows": hollows.hollows(vecs, 12),
         "prophecy": hollows.prophecy(hollows.DAYS),
         **rooms(alive),
+        **third(),
     }
 
 
@@ -106,6 +129,7 @@ def selftest() -> int:
     assert got == {"start": "2026-01-02", "hours": 48, "notes": [[3, 0, 2, 1], [25, 3, 1, 0]]}, got
     assert tokens("A red cat.") == [["A ", ""], ["red", "red"], [" ", ""], ["cat", "cat"], [".", ""]]
     assert scars({"antigens": [["a", "x"], ["b", "y"]], "stops": {"a": ["g"], "b": []}}) == [["b", "y", []], ["a", "x", ["g"]]]
+    assert rain("1. a gate: does it. (d071 x)\n49. b: built (d014)\n## 2. c: no\n") == [["a gate", "does it."]]
     page = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
     assert page.count("/*DATA*/null") == 1
     print("MUSEUM OK")

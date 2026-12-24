@@ -2,7 +2,7 @@
 
 Max: "do waves of undone ideas that seem enjoyable or really useful to do", then "you missed a lot of the
 reallyintresting waves". So these are the odd ones from his notes and the idea files, built and run on GHM itself.
-On 2026-12-24 he said "Build way more"; the second half of the table is that.
+On 2026-12-24 he said "Build way more", twice over; the rest of the table is that.
 
 | file | the undone idea | what it does |
 |---|---|---|
@@ -14,6 +14,9 @@ On 2026-12-24 he said "Build way more"; the second half of the table is that.
 | `antibodies.py` | PR 493's Vaccination record | every past incident against every guard alone: `naked` (none stops it), `thin` (one does) |
 | `confess.py` | lexicon idea 109 (RESIDUE reader) | what a piece's code does that its own words never admit |
 | `bets.py`, `bets.json` | a sealed prophecy, made by arithmetic | odds for each part of GHM being touched or fixed in the next seven days, sealed, scored later |
+| `actuary.py` | Deck idea 44 (insurance) | every tool's life from git, how long each kind lives, what told the doomed from the spared, a premium for the living |
+| `superstition.py` | "What the plan never asks", no. 3 | guards and checks that no longer say what earned them, and whether git still knows |
+| `seasons.py` | novel arrangements, idea 7 | looks for GHM's eras in the work alone, and tests them against the hand-written ones |
 | `ghosts.py` | | the shared reader: pieces living and dead, at any date, out of git |
 
 The Session score was meant to play hook firings. This checkout holds no transcripts, so it plays commits instead.
@@ -62,6 +65,19 @@ Nothing goes to the network, starts a model, changes git, refuses a call or kill
 have won since (Brier 0.134 against 0.239 on 2026-12-14). Its bets on what gets fixed win five days of six, narrowly.
 The 598 bets of 2026-12-24 fall due on 2026-12-31: run `bets.py settle` the day after.
 
+**The great dying took one generation.** 587 tools born, 139 dead, 131 of them on 2026-12-18, and all 131 were born on
+2026-12-13, when 298 arrived. None of the 240 in a named stack went, against 42% of the rest; 4% of those worked on
+again after their first day went, against 42%. The triage was looking for unused tools, so the stack line is partly its
+own rule read back. Being a guard or a check made no difference. `quote` prices the living by the same signs, from one
+dying only.
+
+**A third of the rules forgot why.** Of 70 guards and checks, 43 still name what happened, 3 forgot but the commit that
+laid them remembers, 24 have nothing in either. It reads words: `secrets.write` needs no story. Do not retire by this list.
+
+**The eras are not in the work.** Breaks found in what was worked on match 2 of the 4 hand-written dates; random breaks do
+as well 51% of the time, and BIC pays for no break at all. So the other half of idea 7, tools that sleep outside their
+season, has nothing to stand on and was not built.
+
 ## Run it
 
 The past must be here first: `git fetch --unshallow origin`.
@@ -75,6 +91,9 @@ python -B tree.py converge
 python -B antibodies.py
 python -B confess.py
 python -B bets.py backtest                    # from 2027-01-01: python -B bets.py settle
+python -B actuary.py table; python -B actuary.py cause; python -B actuary.py quote
+python -B superstition.py
+python -B seasons.py; python -B seasons.py exam
 python -B museum.py OUT.html
 ```
 
