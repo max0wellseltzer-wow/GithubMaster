@@ -171,6 +171,9 @@ def settings_shape(text: str, where: str = ".claude/settings.json") -> list[str]
         return []                              # faults() already says it does not parse
     deny = (parsed.get("permissions") or {}).get("deny") or [] if isinstance(parsed, dict) else []
     cut = [tool for tool in CORE if tool in deny]
+    # Task and Agent alone denied is tools.core --no-agents, a measured choice (lean-bone, bone-ledger: a session works
+    # without subagents), not a crippled session: said at every start it was 425 bytes of false alarm (2026-12-18)
+    cut = [] if set(cut) <= {"Task", "Agent"} else cut
     return ([f"settings    {where} names {', '.join(map(repr, twice))} twice in one place: JSON keeps the last, the first never runs"] * bool(twice)
             + [f"settings    {where} denies {', '.join(cut)}: no session can work without them"] * bool(cut))
 
@@ -409,15 +412,31 @@ def exact(settings: dict) -> set:
 def twice(repo: Path, parsed: dict, home: Path | None = None) -> list[tuple]:
     """The hooks of the repo's settings.json that settings.local.json or the user's settings run again: the same
     script by another path. An identical command is run once (tested 2026-11-25, 22-mine.md), so it is not told."""
-    mine, out = hook_keys(parsed), []
+    mine, out = hook_keys(parsed) | already_run(repo), []
+    try:                                   # only two settings files' identical commands run once: a slot's or a
+        own = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8-sig"))   # start-list line's runs again
+    except (OSError, ValueError):
+        own = {}
     for where, path in ((".claude/settings.local.json", repo / ".claude" / "settings.local.json"),
                         ("~/.claude/settings.json", (home or Path.home()) / ".claude" / "settings.json")):
         try:
             other = json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
         except ValueError:
             continue
-        out += [(*key, where) for key in sorted(mine & hook_keys(other, exact(parsed)))]
+        out += [(*key, where) for key in sorted(mine & hook_keys(other, exact(own)))]
     return out
+
+
+def already_run(repo: Path) -> set:
+    """hook_keys of every hook the repo runs without settings.local.json: settings.json's, the switchboard's slots
+    that are not off and the start list's lines (hookkit.hooks_in_force). settings.json alone names only the two
+    runners there: a cloud setup's --local apply wired 25 hooks a second time and untwin() took none out
+    (2026-12-18). The one copy of this set: twice(), untwin() and presetGHM's --local apply ask it."""
+    shared: dict = {}
+    for row in in_force(repo):
+        if row["source"] != "settings.local.json":
+            shared.setdefault(row["event"], []).append({"matcher": row["matcher"], "hooks": [{"command": row["command"]}]})
+    return hook_keys({"hooks": shared})
 
 
 def prune(settings: dict, committed: set) -> tuple[dict, list[str]]:
@@ -478,7 +497,7 @@ def untwin(repo: Path) -> list[str]:
         return []
     # What settings.json runs is also what its switchboard and its start list run: a cloud setup wrote a preset's
     # hooks into settings.local.json beside the slots that already ran them, and each ran twice (2026-12-18).
-    pruned, dropped = prune(mine, hook_keys(with_start_list(Path(repo), through_board(Path(repo), theirs))))
+    pruned, dropped = prune(mine, already_run(Path(repo)))
     if not dropped:
         return []
     if subprocess.run(["git", "ls-files", "--error-unmatch", "settings.local.json"], cwd=claude, capture_output=True).returncode == 0:
@@ -639,6 +658,14 @@ def shared(repo: Path) -> Path | None:
         return None
 
 
+def tool_path(repo: Path | None, name: str) -> str:
+    """How a session in `repo` is told to run GHM's `name`: by the repo's own copy (loadout/<name>) when the repo is
+    a GHM copy, else by this GHM's whole path. A whole path into another checkout walks the session out of its own
+    folder: on 2026-12-18 every forge-max bench session in an exam copy of GHM read `python /home/.../doctorGHM.py`
+    here, cd'd into the real GHM, did the exam there, and was graded WRONG on the untouched copy."""
+    return f"loadout/{name}" if repo and (repo / "loadout" / name).is_file() else (G / name).as_posix()
+
+
 def report(repo: Path | None, found: list[str], event: dict, now: float | None = None) -> str:
     """What one session start is told. A fault is told once: to the first session that starts or resumes
     after it appears, with the order to tell the owner. Before this every session was told every fault at every
@@ -664,13 +691,13 @@ def report(repo: Path | None, found: list[str], event: dict, now: float | None =
     lines, owner = [], apply.settings_merge.owner()      # what this PC's owner is called
     if new:
         lines += [f"doctorGHM: PIECES NOT WORKING IN THIS WORKSPACE ({len(new)}). Tell {owner} before other work; a recorded stack is "
-                  f"re-applied with `python {(G / 'applyGHM.py').as_posix()} <this folder>`; "
-                  f"`python {(G / 'ghmGHM.py').as_posix()} fix` repairs what it can and names the command for the rest."] + ["  " + line for line in new]
+                  f"re-applied with `python {tool_path(repo, 'applyGHM.py')} <this folder>`; "
+                  f"`python {tool_path(repo, 'ghmGHM.py')} fix` repairs what it can and names the command for the rest."] + ["  " + line for line in new]
     if known and (new or event.get("source") != "resume"):
         since = time.strftime("%Y-%m-%d %H:%M", time.localtime(min(told[fault] for fault in known)))
         lines.append(f"doctorGHM: {len(known)}{' more' if new else ''} known fault{'s' if len(known) > 1 else ''} here, told to a "
                      f"session at {since}: not repeated, and {owner} need not be told again. "
-                     f"`python {(G / 'doctorGHM.py').as_posix()} .` lists {'them' if len(known) > 1 else 'it'}.")
+                     f"`python {tool_path(repo, 'doctorGHM.py')} .` lists {'them' if len(known) > 1 else 'it'}.")
     return "\n".join(lines)
 
 
@@ -689,9 +716,10 @@ def occupied_says(changed: list[str]) -> str:
     if not changed:
         return ""
     if any(line.split(maxsplit=1)[-1].strip('"') == ".claude/" and line.startswith("??") for line in changed):
-        return (f"doctorGHM: the pieces installed in this folder were never committed ({len(changed)} uncommitted entries, "
-                ".claude/ among them). Commit them before other work, or every session reads them as unsaved work: "
-                '`git add -A && git commit -m "ghm pieces"`.')
+        # start text: every session of an uncommitted workspace pays for it; cut 233 -> 183 bytes (2026-12-19, it put
+        # the spark-savers presets 5-20 bytes over their start budget of 2,800)
+        return (f"doctorGHM: the GHM pieces here are uncommitted ({len(changed)} entries, .claude/ among them); commit them "
+                'first, or sessions take them for unsaved work: `git add -A && git commit -m "ghm pieces"`.')
     return (f"doctorGHM: THIS FOLDER ALREADY HOLDS UNCOMMITTED WORK ({len(changed)} files, first: {changed[0].split(maxsplit=1)[-1]}). "
             "If another session is working here, do not write here: two sessions in one folder overwrite each other. "
             "Start this one in its own worktree (`claude -w <name>`).")
@@ -760,6 +788,7 @@ def selftest() -> int:
     problems += ["settings_shape told a fault in good settings"] * bool(settings_shape(good))
     problems += ["settings_shape missed a key named twice"] * ("'SessionEnd' twice" not in "".join(settings_shape(two)))
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
+    problems += ["settings_shape called --no-agents a fault"] * bool(settings_shape('{"permissions": {"deny": ["Task", "Agent"]}}'))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
     problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
     problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
@@ -790,6 +819,10 @@ def selftest() -> int:
                   ("a fault still there a day later is told again", alarm in told(repo, [a], "five", "startup", 1000 + REMIND + 1)),
                   ("a folder that is not a git repository is told every time", alarm in told(plain, [a], "six", "startup", 1000)
                    and alarm in told(plain, [a], "seven", "startup", 1060))]
+        (repo / "loadout").mkdir()
+        (repo / "loadout" / "doctorGHM.py").write_text("", encoding="utf-8")
+        cases += [("a GHM copy is pointed at its own loadout/, never at another checkout's whole path",
+                   tool_path(repo, "doctorGHM.py") == "loadout/doctorGHM.py" and tool_path(plain, "doctorGHM.py") == (G / "doctorGHM.py").as_posix())]
         gone = (Path(tmp) / "moved" / "doctorGHM.py").as_posix()     # a whole path, as doctor.base writes one
         (plain / ".claude").mkdir()
         (plain / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
@@ -905,6 +938,24 @@ def selftest() -> int:
         cases += [("an identical command in both files runs once, so is not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
         (plain / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/other.py")), encoding="utf-8")
         cases += [("two different scripts are not twice", twice(plain, json.loads((plain / ".claude" / "settings.json").read_text()), home=Path(tmp)) == [])]
+        behind = Path(tmp) / "behind" / ".claude"        # settings.json names only the two runners (2026-12-18: 25 twins stayed)
+        behind.mkdir(parents=True)
+        run = lambda *lines: {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": line}]} for line in lines]}}  # noqa: E731
+        (behind / "settings.json").write_text(json.dumps(run(
+            'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run SessionStart',
+            'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook')), encoding="utf-8")
+        (behind / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/slot_twin.py"'},
+            {"event": "SessionStart", "command": 'python -B "$CLAUDE_PROJECT_DIR/loadout/off_twin.py"', "mode": "off"}]}), encoding="utf-8")
+        (behind / "startpack.txt").write_text('first python -B "$CLAUDE_PROJECT_DIR/loadout/list_twin.py" --start\n', encoding="utf-8")
+        (behind / "settings.local.json").write_text(json.dumps(run(*(
+            f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}.py"' for name in ("slot_twin", "list_twin", "off_twin", "own")))), encoding="utf-8")
+        told = {key[2] for key in twice(behind.parent, json.loads((behind / "settings.json").read_text()), home=Path(tmp))}
+        gone_behind = untwin(behind.parent)
+        left = (behind / "settings.local.json").read_text(encoding="utf-8")
+        cases += [("a twin of a switchboard slot or a start-list line is told as twice", told == {"slot_twin.py", "list_twin.py"}),
+                  ("and a start takes those out, not a slot switched off or its own hook",
+                   len(gone_behind) == 2 and "slot_twin" not in left and "list_twin" not in left and "off_twin" in left and "own.py" in left)]
         cases += [("hooks left on: no fault says they are off", not any(f.startswith("off") for f in faults(plain)))]
         (plain / ".claude" / "settings.local.json").write_text('﻿{"disableAllHooks": true}\r\n', encoding="utf-8")
         cases += [("disableAllHooks in settings.local.json is a fault, so the doctor cannot say ALIVE",
@@ -987,9 +1038,14 @@ def selftest() -> int:
                   ("a hook another preset left, which nothing runs, is taken out", left_taken),
                   ("a library another hook imports stays", library_stays)]
         (repo / ".claude" / "startpack.txt").write_text('# the start list\nfirst python -S -B "x/graph_map.py"\n', encoding="utf-8")
+        unrun = "graph_map.py" not in runners(repo)        # no hook runs cache_startpack.py --hook yet
+        local.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command":
+                         'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}]}}), encoding="utf-8")
         listed = "graph_map.py" in runners(repo) and "start list" not in startpack_commands(repo)
         (repo / ".claude" / "startpack.txt").unlink()
-        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed)]
+        local.unlink()
+        cases += [("a start hook only startpack.txt lists is wired, a comment line is not", listed),
+                  ("a start list no hook runs wires nothing", unrun)]
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as twin_tmp:     # twins of a slot and of a list line
             twin = Path(twin_tmp)
             (twin / ".claude").mkdir()

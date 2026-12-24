@@ -1,0 +1,1 @@
+2026-12-18T23:47 | /home/user/GithubMaster/.claude/worktrees/keel | haiku | 1/1 right | 0 no key | 0 no answer | 3,857,940 tokens | 1457 s | $0.15 | headroom-exam.toml d0d6ea331103 | arm keel

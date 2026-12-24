@@ -56,7 +56,12 @@ def install(repo: Path, build: bool = True) -> None:
     settings_merge.merge(repo, {"SessionStart": [{"hooks": [{"type": "command", "command": HOOK}]}]},
                          ["Edit(.mcp.json)", "Write(.mcp.json)"])
     if build:
-        subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
+        # a prototype from `ghm new` has no git yet: its git hooks wait, and graph_fresh.py (SessionStart) puts them
+        # in once a `git init` has run, so the apply no longer stops here at 3 of 12 pieces (2026-12-19)
+        if subprocess.run(["git", "rev-parse", "--git-dir"], cwd=repo, capture_output=True).returncode == 0:
+            subprocess.run(["graphify", "hook", "install"], cwd=repo, check=True)
+        else:
+            print("graphify.base: no git here yet, so graphify's git hooks wait; graph_fresh.py adds them after git init")
         print(build_graph(repo))
 
 
