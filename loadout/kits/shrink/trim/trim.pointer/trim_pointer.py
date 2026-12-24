@@ -109,25 +109,31 @@ def shorten(text: str, where: str) -> str:
 
 
 SIGNAL = 1500                                                # bytes of signal lines kept from the left-out middle
-SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
+SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|\berror(?:\[\w+\])?:|\bERROR\b|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
                    r"|^\s*(?:=====|###|== )")
 FAILED = re.compile(r"\[exit -?[1-9]\d*\]|\bexit=-?[1-9]\d*|Exit code -?[1-9]\d*")
 
 
 def signal(left: list[str], before: int) -> list[str]:
     """Lines of the left-out middle that carry signal (exit codes, errors, verdicts, section headers), deduped, each
-    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed."""
-    rows, seen, used = [], set(), 0
+    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed. When
+    they do not all fit, the last line says how many are hidden and where the first one is."""
+    rows, seen, used, hidden = [], set(), 0, []
     for i, line in enumerate(left):
         if not SIGNS.search(line) or (line in seen and not FAILED.search(line)):
             continue                                         # a repeated failure is kept: each one is news
         seen.add(line)
         row = f"{before + i + 1}: {line.strip()[:160]}"
+        if hidden or used + size(row) + 1 > SIGNAL:
+            hidden.append(row)
+            continue
         used += size(row) + 1
-        if used > SIGNAL:
-            break
         rows.append(row)
-    return rows
+    more = lambda: f"[{len(hidden)} more signal lines hidden, first at line {hidden[0].split(':')[0]}]"  # noqa: E731
+    while hidden and rows and used + size(more()) + 1 > SIGNAL:
+        used -= size(rows[-1]) + 1
+        hidden.insert(0, rows.pop())
+    return rows + ([more()] if hidden else [])
 
 
 COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
@@ -427,6 +433,13 @@ def selftest() -> int:
     bad += ["the middle commands' header and exit line were lost in the cut"] * (
         not re.search(r"^\d+: ===== cmd7$", mids, re.M) or len(re.findall(r"^\d+: \[exit 2\]$", mids, re.M)) != 2)
     bad += ["signal lines are over their byte cap"] * (len(mids.encode()) > KEEP + SIGNAL + 4 * WIDE + 400)
+    for word in ("Error", "error", "ERROR", "error[E0308]"):
+        many = signal([f"{word}: number {i} went wrong in some file" for i in range(50)] + ["12 errors were expected"], 100)
+        shown = len(many) - 1
+        bad += [f"`{word}:` lines were hidden without a word: {many[-1:]}"] * (
+            shown < 20 or many[-1] != f"[{50 - shown} more signal lines hidden, first at line {101 + shown}]" or size("\n".join(many)) > SIGNAL)
+    few = signal(["error: a", "plain", "error: b"], 0)
+    bad += [f"signal lines that all fit were counted as hidden: {few}"] * (few != ["1: error: a", "3: error: b"])
     bad += ["short output was changed"] * (ask("ok\n" * 50) is not None)
     bad += ["an image was changed"] * (ask(long, isImage=True) is not None)
     bad += ["an interrupted command's output was changed"] * (ask(long, interrupted=True) is not None)
