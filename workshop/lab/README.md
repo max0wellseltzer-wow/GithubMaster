@@ -75,20 +75,23 @@ python workshop/lab/fleetGHM.py --go       # every job until the cap (default $1
 
 ## The evolver
 
-`evolverGHM.py` is the agent that evolves the context layers. Each cycle has five steps:
+`evolverGHM.py` is the agent that evolves the context layers. Each cycle has six steps:
 
 1. Code gathers GHM's own evidence: the retire report, the shelf, the parent's pieces and past verdicts.
 2. A read-only Agent SDK session proposes one change to a parent preset: add, delete, swap or mutate.
 3. Code builds the change as a bench arm or a draft preset (`presets/experiments/drafts/evo-*.json`).
 4. `seriesGHM --cap` tests the candidate against its parent.
-5. Code, never the agent, judges it KEEP, DROP or NOT ENOUGH in `workshop/lab/evolver-out/ledger.jsonl`.
+5. Code, never the agent, judges it in `workshop/lab/evolver-out/ledger.jsonl`. KEEP needs a win in the screening round
+   and again in a fresh round of 5 runs an arm.
+6. A KEEP becomes a draft preset and the next cycle's parent. A losing draft is deleted; its pieces stay in the ledger.
 
-It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. It commits
-nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
+It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. `--cap`
+counts every launch together, and more than $120 is refused. The money record is the checkout's own files, so keep
+`evolver-out/`, the `*_evolver-*.txt` tournament files and the bench's rows. It writes no new piece and commits nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
 
 ```
 python -B workshop/lab/evolverGHM.py --cap 120     # cycles until the cap (parent keel, headroom, haiku screening)
-python -B workshop/lab/evolverGHM.py --show        # the ledger; spends nothing
+python -B workshop/lab/evolverGHM.py --show        # the ledger and the dollars so far; spends nothing
 ```
 
 ## Found by the lab so far
