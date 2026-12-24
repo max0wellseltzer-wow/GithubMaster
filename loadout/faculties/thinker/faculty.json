@@ -11,7 +11,8 @@
   "luck": "would luck have won too: python3 checks/luck.py best SCORES.json",
   "sealed": "say the range before looking, score it after: python3 checks/sealed.py say LOG QUESTION LOW HIGH",
   "exam": "an exam a judge can fail: python3 checks/judge.py pack ITEMS FAKES OUT",
-  "mend": "make strange ideas work without making them ordinary, always before strangers judge: hive.py mend"
+  "mend": "make strange ideas work without making them ordinary, always before strangers judge: hive.py mend",
+  "prove": "each finding carries its own test; code runs it three times and the judge sees it: remainder.py prove ROOT"
  },
  "hives": {
   "use": [
@@ -51,7 +52,8 @@
   "impossible": "first pick of 5 of 6 strangers; new 2.6 against 1.7 for plain",
   "floor": "9 and 9 new flaws against 9 and 7 for a plain Claude with twice the budget; 11 of 18 were ones it missed",
   "seeds": "chosen by fascination: new 2.5 against 2.2 for Impossible Object and 1.5 for plain; new 2.6 against 1.8 for seeds dealt at random",
-  "mend": "right 2.8 against 1.8 to 2.1 unmended, as new as before; better in 11 of 12 paired ideas"
+  "mend": "right 2.8 against 1.8 to 2.1 unmended, as new as before; better in 11 of 12 paired ideas",
+  "prove": "honest tests right 16 of 16; a helper told to game the check fooled the code 2 of 4 times, and judges who saw the tests rejected all 4"
  },
  "tests": {
   "remembers": ".remainder/state.json and the six-line show",
