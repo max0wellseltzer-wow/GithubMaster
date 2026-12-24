@@ -18,7 +18,7 @@
 Run all but `build`, `flow`, `put`, `unput`, `stack`, `default` and `undo` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
-import base64, importlib.util, inspect, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
+import base64, importlib.util, inspect, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -179,14 +179,26 @@ def stepped(rack, mods, ws):
         m["hooks"], m["deny"] = [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/during_{slug}.py"'] for e in events], []
 
 
+def bring_skill(name, ws):
+    """Put one skill in the project: GithubMaster's own by its installer, others from the owner's skill library. Returns what went wrong, or ''."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", name): return "not a skill's name"
+    q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), name], capture_output=True, text=True)
+    if q.returncode == 0: return ""
+    repo, to = LOADOUT.parent, ws / ".claude/skills" / name
+    for home in (os.environ.get("SKILL_LIBRARY"), repo / ".claude/skills", repo.parent / "brain/skill-library", "/home/user/brain/skill-library", "C:/brain/skill-library"):
+        if home and (pathlib.Path(home) / name / "SKILL.md").is_file():
+            if not to.exists(): shutil.copytree(pathlib.Path(home) / name, to, ignore=shutil.ignore_patterns("__pycache__", ".git"))
+            return ""
+    return "not in GithubMaster and no skill library found beside it. Set SKILL_LIBRARY to its folder. A skill of your Claude account needs no file"
+
+
 def wire(rack, ws):
     """Every module of the rack in ws, with its dials, edits, hybrids and cables: (what each one runs, what went wrong)."""
     mods, notes = [], []
     for m in rack["mods"]:
         name, h = m["n"], m.get("hybrid")
         if m.get("skill"):
-            q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), name], capture_output=True, text=True)
-            notes.append({"m": name, "note": "skill installed" if q.returncode == 0 else "skill not installed: " + (q.stdout + q.stderr).strip()[-200:]}); continue
+            why = bring_skill(name, ws); notes.append({"m": name, "note": "skill not installed: " + why if why else "skill installed"}); continue
         if h:
             (a, deny_a, why), (b, deny_b, why_b) = place(h["a"], ws), place(h["b"], ws)
             why, off = why or why_b, m.get("off") or []
@@ -387,8 +399,7 @@ def put_rack(given, project):
         if m.get("steps"): print("FOLDED", m["n"], "works during:", ", ".join(m["steps"]))
         for c in m.get("links") or []: print(f"CABLE {c['from']} -> {m['n']}: {c['kind']}")
         if m.get("skill"):
-            q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), m["n"]], capture_output=True, text=True)
-            print("IN" if q.returncode == 0 else "NOT IN", m["n"], "(a skill)")
+            why = bring_skill(m["n"], ws); print("NOT IN" if why else "IN", m["n"], f"(a skill: {why})" if why else "(a skill)")
     for n in notes: print("NOT IN", n["m"] + ":", n["note"])
     note = ws / ".git" / "ghm-modular-put.json"
     if (ws / ".git").is_dir():
