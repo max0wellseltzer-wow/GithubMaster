@@ -20,10 +20,12 @@ Read only. Cost every session: 0 at start; it runs when someone runs it. Measure
 
 from __future__ import annotations
 
+import math
 import re
 import sys
 import tempfile
 import zlib
+from collections import Counter
 from pathlib import Path
 
 SIZE, SAME = 5, 0.6
@@ -49,18 +51,34 @@ def dupe_words(text: str) -> set[tuple[str, ...]]:
     return {tuple(words[i:i + SIZE]) for i in range(len(words) - SIZE + 1)}
 
 
+def could_pair(sets: list[set]) -> list[set[int]]:
+    """For each note, the later notes that can reach NEAR with it: every other pair is left out unread. Two sets that
+    share a fifth of their union share one of the rarest four fifths of each, so only those are looked up (6,500
+    notes: from over three minutes to seconds, the same pairs)."""
+    count = Counter(run for runs in sets for run in runs)
+    seen: dict = {}
+    out: list[set[int]] = [set() for _ in sets]
+    for j, runs in enumerate(sets):
+        rare = sorted(runs, key=lambda run: (count[run], run))[:len(runs) - math.ceil(NEAR * len(runs)) + 1]
+        for run in rare:
+            if count[run] > 1:
+                for i in seen.setdefault(run, []):
+                    if min(len(sets[i]), len(runs)) >= NEAR * max(len(sets[i]), len(runs)):
+                        out[i].add(j)
+                seen[run].append(j)
+    return out
+
+
 def dupe_pairs(root: Path) -> list[tuple[float, str, str, int, int]]:
     """(score, note a, note b, lines in a, lines in b) for each pair at or above SAME, closest first."""
     texts = {p: p.read_text(encoding="utf-8", errors="replace") for p in dupe_files(root)}
     sets = {p: dupe_words(t) for p, t in texts.items()}
-    out = []
-    names = list(texts)
-    for i, first in enumerate(names):
-        for second in names[i + 1:]:
-            both = sets[first] | sets[second]
-            if not both:
-                continue
-            score = len(sets[first] & sets[second]) / len(both)
+    out, names = [], list(texts)
+    for i, near in enumerate(could_pair([sets[p] for p in names])):
+        for j in sorted(near):
+            first, second = names[i], names[j]
+            shared = len(sets[first] & sets[second])
+            score = shared / (len(sets[first]) + len(sets[second]) - shared)
             if NEAR <= score < SAME and max(len(texts[first]), len(texts[second])) < WINDOW:   # zlib sees 32 KB back
                 far = dupe_ncd(texts[first], texts[second])
                 score = round(1 - far, 2) if far <= NCD else score         # a renamed twin scores 1 - its distance

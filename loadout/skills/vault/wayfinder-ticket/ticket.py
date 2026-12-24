@@ -25,19 +25,19 @@ def tickets(folder: Path) -> dict[str, dict]:
     """Every ticket by its file's stem, not its number: two tickets can share one (21-e0, 21-syn), and both count.
     Blockers are the numbers before any other words: `9` and `4, 7 (since 2026)` are [9] and [4, 7]."""
     out = {}
-    for path in sorted(folder.glob("[0-9][0-9]-*.md")):
+    for path in sorted(folder.glob("[0-9][0-9]*-*.md")):
         if path.name.endswith(".findings.md"):                     # a ticket's companion, not a ticket
             continue
         head = path.read_text(encoding="utf-8").split("\n## ", 1)[0]
         fields = dict(re.findall(r"^(type|status|blocked-by):[ \t]*(.*)$", head, re.M))
         lead = re.match(r"\s*\d+(\s*,\s*\d+)*", fields.get("blocked-by", ""))
-        out[path.stem] = {"path": path, "slug": path.stem[3:], "number": int(path.name[:2]), "status": fields.get("status", ""),
+        out[path.stem] = {"path": path, "slug": path.stem.split("-", 1)[1], "number": int(re.match(r"\d+", path.name).group()), "status": fields.get("status", ""),
                           "type": fields.get("type", ""), "blocked": [int(n) for n in re.findall(r"\d+", lead.group())] if lead else []}
     return out
 
 
 def closed_like(status: str) -> bool:
-    return bool(status) and status.split()[0] in DONE
+    return status.lower().startswith(DONE)          # `done; built ...` and `Closed` too, as makeGHM.py reads them
 
 
 def frontier(folder: Path) -> list[str]:
@@ -68,6 +68,10 @@ def selftest() -> int:
     (folder / "05-f.md").write_text("type: task\nstatus: open\nblocked-by: 4\n## Question\nq\n")
     if [line.split()[0] + line.split()[2] for line in frontier(folder)] != ["04d"]:
         problems.append(f"two tickets numbered 04 (one open), and 05 blocked by `4`: frontier wrong: {frontier(folder)}")
+    (folder / "06-g.md").write_text("type: task\nstatus: done; built\nblocked-by: none\n## Question\nq\n")
+    (folder / "100-h.md").write_text("type: task\nstatus: open\nblocked-by: 6\n## Question\nq\n")
+    if "100  task       h" not in frontier(folder):
+        problems.append(f"ticket 100, blocked by one closed as `done;`, is not on the frontier: {frontier(folder)}")
     print("\n".join(problems) or "selftest: ok")
     return 1 if problems else 0
 

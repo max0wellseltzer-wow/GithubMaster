@@ -198,7 +198,7 @@ def store_path(cwd=None) -> Path:
 
 def transcripts_folder(root: Path) -> Path:
     """Claude Code names a project's folder after its path, every character that is not a letter or digit as '-'."""
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
 
 
 def transcripts_in(paths) -> list:

@@ -108,7 +108,7 @@ def newest(transcript: str) -> tuple[str, int]:
     for row in rows(transcript, 2_000_000):
         if row.get("type") in ("assistant", "user"):
             last = str(row.get("uuid") or last)
-            use = (row.get("message") or {}).get("usage") or {}
+            use = {} if row.get("isSidechain") else (row.get("message") or {}).get("usage") or {}   # a helper's context is not this one
             size = sum(use.get(key) or 0 for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) or size
     return last, size
 

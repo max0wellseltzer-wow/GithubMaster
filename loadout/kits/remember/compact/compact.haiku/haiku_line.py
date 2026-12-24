@@ -36,7 +36,8 @@ def newest(transcript: str) -> tuple:
                 if b'"usage"' not in raw:
                     continue
                 try:
-                    msg = (json.loads(raw).get("message") or {})
+                    row = json.loads(raw)
+                    msg = {} if row.get("isSidechain") else row.get("message") or {}      # a helper's request is not this session's
                 except ValueError:
                     continue
                 use = msg.get("usage") or {}

@@ -240,9 +240,12 @@ if __name__ == "__main__":
         sys.exit(selftest())
     if sys.argv[1:2] == ["--say"]:
         top = Path(sys.argv[2]).resolve()
+        if not run(top, "rev-parse", "--git-dir"):
+            print(f"could not look: git cannot read {top}; `git -C \"{top}\" status` says why")
+            sys.exit(2)
         folders = sys.argv[3:] or memory_folders(top)
         _n, _a = unsaved(top, folders)
-        print(line(_n, _a, elsewhere(top, _a)) or "nothing to say: memory is committed and pushed")
+        print(line(_n, _a, elsewhere(top, _a)) or ("nothing to say: memory is committed and pushed" if folders else "no memory folder here: nothing was looked at"))
         sys.exit(0)
     try:
         answer = reply(json.loads(sys.stdin.buffer.read().decode("utf-8", "replace") or "{}"))

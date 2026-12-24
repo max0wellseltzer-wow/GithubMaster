@@ -22,7 +22,6 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-SLUG = "max0wellseltzer-wow/GithubMaster"
 REMOTE = re.compile(r"github\.com[:/]+([^/\s]+)/([^/\s]+?)(?:\.git)?/?\s*$")
 MERGE = re.compile(r"Merge pull request #(\d+)\b")
 NEEDS_MAX = re.compile(r"still waiting on your|waiting on (you|max)|needs max|needs your|your (yes|no|ok|call)\b", re.I)
@@ -41,10 +40,15 @@ def slug_of(url: str) -> str | None:
 
 
 def repo_slug(repo: Path) -> str:
+    """OWNER/NAME of this repo on GitHub. None is an error: until 2026-12-24 it was GithubMaster's, so the page of a
+    repo with no GitHub remote listed GithubMaster's open pull requests as waiting there."""
     try:
-        return slug_of(run(["git", "remote", "get-url", "origin"], repo)) or SLUG
+        found = slug_of(run(["git", "remote", "get-url", "origin"], repo))
     except Exception:
-        return SLUG
+        found = None
+    if not found:
+        raise RuntimeError("this repo has no GitHub remote named origin")
+    return found
 
 
 def plain_lines(raw: str) -> list[str]:
@@ -61,10 +65,16 @@ def plain_lines(raw: str) -> list[str]:
     return lines
 
 
+def main_branch(repo: Path) -> str:
+    """The branch work lands on: what origin calls its own, else main or master, at origin first."""
+    for ref in ("origin/HEAD", "origin/master", "origin/main", "master", "main"):
+        if subprocess.run(["git", "rev-parse", "--verify", "-q", ref], cwd=repo, capture_output=True).returncode == 0:
+            return ref
+    return "HEAD"
+
+
 def read_log(repo: Path, days: int) -> list[str]:
-    """origin/master where the clone has it: a local master is often days behind (0 of 612 commits, 2026-12-04)."""
-    known = subprocess.run(["git", "rev-parse", "--verify", "-q", "origin/master"], cwd=repo, capture_output=True)
-    ref = "origin/master" if known.returncode == 0 else "master"
+    ref = main_branch(repo)
     out = run(["git", "log", ref, "--first-parent", f"--since={days} days ago", "--format=%s%x1f%b%x1e"], repo)
     return plain_lines(out)
 
@@ -80,8 +90,8 @@ def read_prs(repo: Path) -> list[dict]:
             break
     for pr in prs:
         try:
-            runs = json.loads(run(["gh", "api", f"repos/{slug}/commits/{pr['head']['sha']}/check-runs"], repo))["check_runs"]
-            pr["ci"] = "unknown" if not runs else ("green" if all(r.get("conclusion") in ("success", "skipped", "neutral")
+            runs = json.loads(run(["gh", "api", f"repos/{slug}/commits/{pr['head']['sha']}/check-runs?per_page=100"], repo))["check_runs"]
+            pr["ci"] = "unknown" if all(r.get("conclusion") == "skipped" for r in runs) else ("green" if all(r.get("conclusion") in ("success", "skipped", "neutral")
                                                                   for r in runs) else "not green")
         except Exception:
             pr["ci"] = "unknown"
@@ -141,7 +151,7 @@ def page(log, prs, handoffs, score, days: int = 7, rent=((), None)) -> str:
     if log[1]:
         out.append(f"I could not read what landed. ({log[1]})")
     elif not log[0]:
-        out.append(f"Nothing landed on master in the last {days} days.")
+        out.append(f"Nothing landed on the main branch in the last {days} days.")
     else:
         out += [f"{len(log[0])} change{'s' if len(log[0]) != 1 else ''} landed in the last {days} days.", ""]
         out += [f"- {s}" for s in log[0]]
@@ -200,7 +210,7 @@ def selftest() -> int:
     # a fake `run`, not a fake `gh` script on PATH: Windows cannot run a #!/bin/sh file and found the real gh (CI, PR 193)
     def fake_run(cmd, cwd):
         if cmd[0] != "gh":
-            raise RuntimeError("no git here")
+            return "https://github.com/me/Repo.git"
         url = cmd[-1]
         if url.endswith("&page=1"):
             return json.dumps([{"number": i, "head": {"sha": "s"}} for i in range(100)])
@@ -229,7 +239,13 @@ def selftest() -> int:
     import tempfile
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp)
-        subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], capture_output=True)
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty",
+                        "--no-verify", "-m", "Made it"], cwd=repo, capture_output=True)
+        if part(read_log, repo, 7) != (["Made it"], None):
+            problems.append(f"a repo whose branch is main was not read: {part(read_log, repo, 7)}")
+        if "no GitHub remote" not in str(part(read_prs, repo)[1]):
+            problems.append("a repo with no GitHub remote was given another repo's pull requests")
         none = read_rent(repo)
         (repo / ".git" / "ghm-night").mkdir()
         (repo / ".git" / "ghm-night" / "rent.txt").write_text("Proposed for removal:\na: no receipt\nb: old\n", encoding="utf-8")

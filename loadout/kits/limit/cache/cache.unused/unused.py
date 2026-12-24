@@ -14,7 +14,7 @@
 
 The start files are CLAUDE.md, CLAUDE.local.md and .claude/rules/*.md in REPO. A section is a `## ` heading and its body.
 Its words are the heading's words of 4 or more letters, minus a few common ones. Transcripts are the N newest *.jsonl
-files in DIR (default ~/.claude/projects/<REPO path with / as ->, the way Claude Code names the folder). A hit is a
+files in DIR (default ~/.claude/projects/<REPO path with every sign but a letter or digit as ->, the way Claude Code names the folder). A hit is a
 transcript line that holds one of the words, case aside. A crude match, said so: a word in a tool call's text or in an
 answer both count, and a word that is common in code will hit often. No transcripts: prints that and lists nothing, since
 0 hits would then mean nothing.
@@ -27,6 +27,7 @@ Cost every session: 0 at start (a command, not a hook). Stdlib only. Measured: n
 
 import argparse
 import json
+import os
 import re
 import sys
 import tempfile
@@ -60,7 +61,8 @@ def transcripts(folder: Path, last: int) -> list:
 
 
 def default_projects(repo: Path) -> Path:
-    return Path.home() / ".claude" / "projects" / str(repo.resolve()).replace("/", "-")
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    return base / re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
 
 
 def report(repo: Path, last: int, projects: Path) -> list:

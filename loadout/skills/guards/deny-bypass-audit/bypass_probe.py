@@ -5,7 +5,8 @@
     python -S -B bypass_probe.py --selftest
 
 A deny rule is written for the plain command. A probe wraps it (`rtk git reset --hard`, `bash -c '...'`).
-A wrapper no rule matches is a GAP. --hooks gives each gap to each python PreToolUse Bash hook as its stdin
+A wrapper no rule matches is a GAP. Claude Code itself takes `timeout 5`, `nohup`, `command` and a chained command
+apart before it asks the rules, so those are none (unwrapped; 195 of the 354 gaps this told of here until 2026-12-24). --hooks gives each gap to each python PreToolUse Bash hook as its stdin
 event: exit 2 is CAUGHT, a permissionDecision of ask is ASK, exit 0 is OPEN. Exit 1 when any gap is open.
 """
 
@@ -14,6 +15,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -44,6 +46,26 @@ def rule_matches(rule: str, command: str) -> bool:
     return fnmatch.fnmatchcase(command, rule)
 
 
+STRIPPED = re.compile(r"""(?:[A-Za-z_]\w*=\S*|time|nohup|command(?!\s+-[vV])|builtin|noglob|nice(?:\s+-n?\s*-?\d+)?|stdbuf(?:\s+-\S+)+
+                           |timeout(?:\s+(?:-[ks]\s+\S+|-\S+))*\s+\d[\d.]*[smhd]?)\s+""", re.X)
+
+
+def unwrapped(command: str) -> list[str]:
+    """What Claude Code holds against a deny rule: each part of a chained command, its known wrappers and leading
+    assignments off (code.claude.com/docs/en/permissions, "Compound commands" and "Wrappers", read 2026-12-24)."""
+    parts = re.findall(r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^'";&|\n\\])+""", command)
+    out = []
+    for part in map(str.strip, parts):
+        while (hit := STRIPPED.match(part)):
+            part = part[hit.end():]
+        out.append(part)
+    return [part for part in out if part]
+
+
+def stopped(rules: list[str], command: str) -> bool:
+    return any(rule_matches(rule, part) for rule in rules for part in [command, *unwrapped(command)])
+
+
 def sample_of(rule: str) -> str:
     """A command the rule covers: a trailing `*` goes, each `*` inside becomes a harmless word."""
     if rule.endswith(":*"):
@@ -61,7 +83,7 @@ def probes(rules: list[str]) -> list[tuple[str, str, str]]:
         wraps = [(wrap, wrap.format(c=base)) for wrap in WRAPPERS]
         if base.startswith("git "):
             wraps.append(("git -C .", "git -C . " + base[4:]))
-        out += [(rule, wrap, text) for wrap, text in wraps if not any(rule_matches(other, text) for other in rules)]
+        out += [(rule, wrap, text) for wrap, text in wraps if not stopped(rules, text)]
     return out
 
 
@@ -127,6 +149,10 @@ def selftest() -> int:
             ("rule read", rules == ["git reset --hard*"]),
             ("rtk wrapper is a gap in text", "rtk git reset --hard" in gaps),
             ("plain command is not a gap", "git reset --hard" not in gaps),
+            ("what Claude Code takes apart itself is not a gap", not any(g.startswith(("cd .", "echo ok", "nohup", "timeout", "command")) for g in gaps)),
+            ("bash -c is still a gap", "bash -c 'git reset --hard'" in gaps),
+            ("a chain, wrappers and assignments are taken apart, quotes are not", unwrapped("A=1 timeout -k 1 5s nohup git push -f; bash -c 'x && y' | command -v z")
+             == ["git push -f", "bash -c 'x && y'", "command -v z"]),
             ("hook refuses the rtk wrapper", ask_hook(hook, repo, "rtk git reset --hard") == "CAUGHT"),
             ("hook lets an unrelated command through", ask_hook(hook, repo, "git status") == "OPEN"),
             ("prefix rule covers its own word", rule_matches("git push:*", "git push origin")),

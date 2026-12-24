@@ -338,7 +338,7 @@ def make_map(slug: str, ends: str) -> int:
     return 0
 
 
-CLOSED_WORDS = ("closed", "done")        # status words that mean finished; past sessions wrote both
+CLOSED_WORDS = ("closed", "done", "measured")   # status words that mean finished, as ticket.py reads them; past sessions wrote all
 
 
 def tickets(slug: str) -> dict[str, dict]:

@@ -60,7 +60,7 @@ def ranking(top: Path) -> list:
         else:
             for rel in JS.findall(text):
                 base = posixpath.normpath(posixpath.join(posixpath.dirname(f), rel))
-                hits.update(c for c in [base] + [base + e for e in JSEXT] + [base + "/index" + e for e in JSEXT]
+                hits.update(c for c in [base] + [base + e for e in JSEXT] + [posixpath.normpath(base + "/index" + e) for e in JSEXT]
                             if c in have)
         for g in hits - {f}:
             counts[g] = counts.get(g, 0) + 1
@@ -71,7 +71,8 @@ def selftest() -> int:
     top = kit.sandbox()
     for name, text in {"pkg/core.py": "X = 1\n", "pkg/a.py": "from pkg.core import X\n", "b.py": "import core\n",
                        "c.py": "from pkg import a\nimport os\n", "web/u.js": "export const u = 1\n",
-                       "web/v.js": "import { u } from './u'\n", "web/w.ts": "const u = require('./u.js')\n"}.items():
+                       "web/v.js": "import { u } from './u'\n", "web/w.ts": "const u = require('./u.js')\n",
+                       "index.js": "exports.i = 1\n", "test/t.js": "const i = require('..')\n"}.items():
         (top / name).parent.mkdir(exist_ok=True)
         (top / name).write_text(text, encoding="utf-8")
     kit.git(top, "add", ".")
@@ -79,6 +80,7 @@ def selftest() -> int:
     bad = ["core.py fan-in not 2"] * (got.get("pkg/core.py") != 2)
     bad += ["a.py not counted"] * (got.get("pkg/a.py") != 1)
     bad += ["u.js fan-in not 2"] * (got.get("web/u.js") != 2)
+    bad += ["the index a test takes with require('..') was not counted"] * (got.get("index.js") != 1)
     bad += ["unimported file listed"] * ("c.py" in got or "web/v.js" in got)
     # a package is imported by its folder name; only the top 15 are listed, equal counts by path
     (top / "aapkg").mkdir()
@@ -103,6 +105,6 @@ if __name__ == "__main__":
     ask = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ask.add_argument("repo", nargs="?", default=".")
     rows = ranking(Path(ask.parse_args().repo).resolve())
-    print(f"[gravity] {len(rows)} most imported files, read these first:")
+    print(f"[gravity] {len(rows)} most imported files, read these first:" if rows else "[gravity] no tracked file imports another (Python, JS and TS are read)")
     for path, n in rows:
         print(f"  {n:4d}  {path}")

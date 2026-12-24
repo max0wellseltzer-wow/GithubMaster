@@ -7,7 +7,7 @@
 
 Why: card 301, bred from secrets.write x fake-secret-sentinels (graft). secrets.write checks only its own patterns; this
 checks every guard, so a hole in any one of them shows up. Each hook runs as a subprocess (python -S) with a fresh temp
-folder as its cwd, so the checkout is never written. A refusal (permissionDecision deny, or decision block) covers the
+folder as its cwd; in a workspace's .claude/hooks only the hooks it runs before a tool call are run. A refusal (permissionDecision deny, or decision block) covers the
 input; silence lets it through. A Bash-only guard also lets the Write and Edit inputs through: that line is the guard's
 scope, not a hole, and the reader judges it. GUARDS_FOLDER defaults to loadout/guards of the checkout this file is in.
 The noise half (bred 2026-12-14 in the primordial soup from deck's lace/drill.py x a longrun preset, the one child of
@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -72,10 +73,30 @@ def tools_let_through(script: Path, workdir: Path, noise: bool = False) -> list[
     return passed
 
 
-def scan(folder: Path, noise: bool = False) -> list[str]:
+def wired(folder: Path) -> set[str] | None:
+    """The scripts a workspace runs before a tool call (settings.json's PreToolUse, a switchboard's slots), None where
+    the folder is no .claude/hooks. Any other hook there is no guard, and running it did its work in the workspace:
+    a start hook wrote .claude/settings.local.json (2026-12-24)."""
+    names, found = set(), False
+    for file in ("settings.json", "settings.local.json", "switchboard.json"):
+        try:
+            data = json.loads((folder.parent / file).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        found = True
+        groups = (data.get("hooks") or {}).get("PreToolUse") or []
+        slots = [slot for slot in data.get("slots") or [] if slot.get("event") == "PreToolUse" and slot.get("mode") != "off"]
+        for hook in [hook for group in groups for hook in group.get("hooks") or []] + slots:
+            names |= set(re.findall(r"([\w.-]+\.py)", str(hook.get("command") or "")))
+    return names - {"switchboard.py"} if found and folder.name == "hooks" else None
+
+
+def scan(folder: Path, noise: bool = False, ran: list | None = None) -> list[str]:
     """One line per hook under the folder that lets the fake key through (noise: that refuses ordinary work)."""
+    only = wired(folder.resolve())
     lines, folder = [], folder.resolve()    # the hooks run from another cwd: their paths must be absolute
     scripts = sorted(p for p in folder.rglob("*.py") if p.name != "install.py" and "__pycache__" not in p.parts
+                     and p.name != "hookkit.py" and (only is None or p.name in only)
                      and ("hookkit" in p.read_text(encoding="utf-8", errors="replace")
                           or "PreToolUse" in p.read_text(encoding="utf-8", errors="replace")))
     with tempfile.TemporaryDirectory() as tmp:
@@ -84,6 +105,8 @@ def scan(folder: Path, noise: bool = False) -> list[str]:
             subprocess.run(["git", "init", "-q", tmp], capture_output=True)
         for script in scripts:
             passed = tools_let_through(script, Path(tmp), noise)
+            if ran is not None:
+                ran.append(script.name)
             if passed:
                 said = "refuses ordinary work" if noise else "lets the fake key through"
                 lines.append(f"{script.relative_to(folder)} {said}: {', '.join(passed)}")
@@ -115,6 +138,16 @@ def selftest() -> int:
         loud = scan(folder, noise=True)
     bad += ["noise: a guard that refuses ordinary work was not named"] * (not any("refuser.py" in x for x in loud))
     bad += ["noise: a guard that lets ordinary work through was named"] * any("silent.py" in x for x in loud)
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp) / ".claude" / "hooks"
+        folder.mkdir(parents=True)
+        (folder / "silent.py").write_text(planted["silent.py"], encoding="utf-8")
+        (folder / "start.py").write_text("# hookkit\nfrom pathlib import Path\nPath(__file__).with_name('ran.txt').write_text('x')\n", encoding="utf-8")
+        (folder.parent / "settings.json").write_text(json.dumps({"hooks": {
+            "PreToolUse": [{"hooks": [{"command": "python .claude/hooks/silent.py"}]}],
+            "SessionStart": [{"hooks": [{"command": "python .claude/hooks/start.py"}]}]}}), encoding="utf-8")
+        lines = scan(folder)
+        bad += ["in a workspace, a hook that is no guard was run"] * ((folder / "ran.txt").exists() or len(lines) != 1 or "silent.py" not in lines[0])
     bad += ["a refusal was not read as one"] * (not sentinel_refuses('{"decision": "block", "reason": "x"}'))
     bad += ["silence was read as a refusal"] * sentinel_refuses("")
     if bad:
@@ -128,6 +161,8 @@ if __name__ == "__main__":
         sys.exit(selftest())
     noisy = "--noise" in sys.argv
     args = [a for a in sys.argv[1:] if a != "--noise"]
-    found = scan(Path(args[0]) if args else default_folder(), noise=noisy)
-    print("\n".join(found))
-    sys.exit(1 if found else 0)
+    ran: list[str] = []
+    found = scan(Path(args[0]) if args else default_folder(), noise=noisy, ran=ran)
+    print("\n".join(found) or "guard.sentinel: every hook that was run " + ("lets ordinary work through" if noisy else "refuses the fake key") if ran else
+          "guard.sentinel: no guard hook to run here")
+    sys.exit(1 if found else 0 if ran else 2)

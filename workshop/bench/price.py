@@ -68,8 +68,8 @@ def requests(path: Path) -> list:
             continue
         msg = d.get("message") if isinstance(d, dict) and d.get("type") == "assistant" else None
         use = (msg or {}).get("usage")
-        if not use:
-            continue
+        if not use or not any(use.get(k) for k in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")):
+            continue                               # an API error is logged with a usage of zeros: no request
         cc = use.get("cache_creation") or {}
         w1h = cc.get("ephemeral_1h_input_tokens")
         w5m = cc.get("ephemeral_5m_input_tokens")

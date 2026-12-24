@@ -50,8 +50,8 @@ def census(argv: list) -> int:
     if not repo:
         print("REFUSED: name the repo as OWNER/REPO (e.g. ghm fleet census max0wellseltzer-wow/GithubMaster)", file=sys.stderr)
         return 2
-    base = argv[argv.index("--base") + 1] if "--base" in argv[:-1] else "master"
     skill, rows = _census_skill(), []
+    base = argv[argv.index("--base") + 1] if "--base" in argv[:-1] else skill.github_default_branch(repo)
     for pr in skill.gh(f"repos/{repo}/pulls?state=open&per_page=100"):
         row = skill.facts(repo, pr["number"], base)
         row["class"], row["next"] = skill.classify(row)

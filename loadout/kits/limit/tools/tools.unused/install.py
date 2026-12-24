@@ -49,6 +49,7 @@ from benchGHM import calls_made, start_session  # noqa: E402
 
 NEVER = settings_merge.piece(settings_merge.find_piece("tools.lean") / "install.py").NEVER | {"Agent"}   # Task, as transcripts name it
 WINDOW = 20
+PROJECTS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
 KILL = 10                   # sessions refused a cut tool: this piece's own kill test
 KEEP = re.compile(r"PlanMode|Task|Message|^Send|File|Handback|Findings|AskUser")   # plan mode, tasks, messages, files sent
 
@@ -113,7 +114,7 @@ def refusals(count: int) -> str:
         f" (KILL TEST TRIPPED at {KILL}, unless those calls are older than the rules)" if count >= KILL else "")
 
 
-def install(repo: Path, projects: Path = Path.home() / ".claude" / "projects", start: str | None = None, write: bool = True) -> dict:
+def install(repo: Path, projects: Path = PROJECTS, start: str | None = None, write: bool = True) -> dict:
     got = plan(Path(repo).resolve(), projects, start)
     if write and got["cut"] and not isinstance(got["permissions"], dict):
         raise SystemExit("REFUSED: \"permissions\" in .claude/settings.json is not an object. Nothing was written.")

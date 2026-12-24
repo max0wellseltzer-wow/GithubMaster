@@ -144,6 +144,8 @@ def imports(repo: Path) -> tuple[dict, set]:
         own.add(path.stem)
         if rel.parts[0] == "src" and len(rel.parts) > 2:
             own.add(rel.parts[1])
+        if path.name == "__init__.py" and len(rel.parts) > 1:      # a package anywhere (tests/test_x/) is the repo's own
+            own.add(rel.parts[-2])
         try:
             tree = ast.parse(path.read_bytes())
         except (OSError, SyntaxError, ValueError, RecursionError):
@@ -157,6 +159,8 @@ def imports(repo: Path) -> tuple[dict, set]:
             if isinstance(node, ast.Try) and any(h.type is None or any(isinstance(n, ast.Name) and n.id in OPTIONAL_CATCH
                                                                        for n in ast.walk(h.type)) for h in node.handlers):
                 optional |= {id(n) for part in node.body for n in ast.walk(part)}
+            if isinstance(node, ast.If) and "TYPE_CHECKING" in {getattr(n, "id", getattr(n, "attr", "")) for n in ast.walk(node.test)}:
+                optional |= {id(n) for part in node.body for n in ast.walk(part)}      # read by a type checker, never run
         # a file that puts a folder on sys.path imports its neighbours by name: one not installed is taken as theirs
         paths_edited = any(isinstance(n, ast.Attribute) and n.attr in ("insert", "append") and isinstance(n.value, ast.Attribute)
                            and n.value.attr == "path" for n in nodes)
@@ -217,12 +221,13 @@ def findings(repo: Path) -> list[str]:
                 names_of[norm(dist)].add(mod)
     owner = {n: key for key, names in names_of.items() for n in names}
     found = []
+    in_toml = (repo / "pyproject.toml").is_file() and not list(repo.glob("requirements*.txt"))
     for mod, where in sorted(used.items()):
         if mod in sys.stdlib_module_names or mod in own or mod in owner or norm(mod) in owner:
             continue
         dist = mods.get(mod, [mod])[0]
         found.append(f"undeclared  {mod} is imported by {where} and no manifest declares it  "
-                     f"needle: `echo {dist} >> requirements.txt`")
+                     + (f'needle: add "{dist}" to dependencies in pyproject.toml' if in_toml else f"needle: `echo {dist} >> requirements.txt`"))
     for key, (name, pin, dev, source) in sorted(declared.items()):
         if not dev and not any(n in used for n in names_of[key]):
             edit = f"`sed -i '/^{name}/d' {source}`" if source.endswith(".txt") else f'delete "{name}" from {source}'
@@ -318,6 +323,11 @@ def selftest() -> int:
         (repo / "late.py").write_text("try:\n    import zz_undeclared_mod\nexcept ImportError:\n    pass\n")
         add()
         cases.append(("an import under try/except ImportError is optional, not undeclared", names() == []))
+        (repo / "late.py").write_text("import typing as t\nif t.TYPE_CHECKING:\n    import zz_undeclared_mod\nfrom zz_tests.help import x\n")
+        (repo / "tests" / "zz_tests").mkdir(parents=True)
+        (repo / "tests" / "zz_tests" / "__init__.py").write_text("")
+        add()
+        cases.append(("an import only a type checker reads, and a package in tests/, are not undeclared", names() == []))
         (repo / "late.py").write_text("import zz_written_mod\n")
         (repo / "install.py").write_text("from pathlib import Path\nPath('hooks', 'zz_written_mod.py').write_text('')\n")
         add()

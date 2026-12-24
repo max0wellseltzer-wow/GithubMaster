@@ -94,6 +94,8 @@ def selftest() -> int:
             {"event": "SessionStart", "command": "b"}, {"event": "SessionStart", "command": "c", "mode": "off"}]}))
         (repo / ".claude" / "startpack.txt").write_text("# list\nfirst d\ne\n")
         assert events(repo / ".claude" / "settings.json") == ["3 SessionStart", "1 Stop"], "slots and start-list lines are the hooks"
+        (repo / "bare").mkdir()
+        assert main(["events", str(repo / "bare")]) == 0, "a repo with no settings.json is told so, not a traceback"
         (repo / "P.md").write_text("| a | not benched yet |\n| b | |\n| c | not benched yet |\n")
         assert unbenched(repo / "P.md") == 2
     assert ghm()[-1].endswith(("ghm", "ghmGHM.py"))
@@ -117,7 +119,8 @@ def main(argv: list[str]) -> int:
         mapGHM.text(GM)
         print(unbenched(mapGHM.path(GM)))
     elif cmd == "events":
-        print("\n".join(events(repo / ".claude" / "settings.json")))
+        settings = repo / ".claude" / "settings.json"
+        print("\n".join(events(settings)) or "no hooks in .claude/settings.json" if settings.is_file() else "no .claude/settings.json here")
     elif cmd == "decknever":
         print("\n".join(decknever(rest[0] if rest else "30")) or "nothing never used")
     elif cmd == "doctorall":
