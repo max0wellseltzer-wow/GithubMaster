@@ -1,6 +1,6 @@
-# Deck and dechch ideas, built into GithubMaster
+# Deck's ideas, built into GithubMaster
 
-2026-12-24. Every idea in Max's Deck (its braces, memory, runners and gauges) and dechch (its braces, loop and memory) was
+2026-12-24. Every idea in Max's Deck (its braces, memory, runners and gauges) and in its successor was
 read against what GithubMaster (GHM) already has. Most were here already, often as the original. This page is the ledger
 and the measurements of the memory part; [edits.md](edits.md) and [trials.md](trials.md) hold the other two groups.
 Nothing here ran a paid session. "Replayed" means real history and no model; "tested" means its selftest only.
@@ -9,16 +9,16 @@ Nothing here ran a paid session. "Replayed" means real history and no model; "te
 
 | idea | what it is for | what GHM had | now | evidence |
 |---|---|---|---|---|
-| proven memory, facts with a half-life (Deck), note ages (dechch) | a note says whether it still holds | dated notes, never re-checked | `memory.base`: a note's proof, "PR N merged", "x.py gone" said beside it; a note whose proof fails stays out of the start | replayed, below |
+| proven memory, facts with a half-life (Deck), note ages (its successor) | a note says whether it still holds | dated notes, never re-checked | `memory.base`: a note's proof, "PR N merged", "x.py gone" said beside it; a note whose proof fails stays out of the start | replayed, below |
 | memory that learns what helps (both) | the notes sessions act on come first | counts worked out only for a report | `memory.base` ranks by use and age; `learn` counts at session end | tested |
-| Watch questions (Deck), open questions (dechch) | what a session left open is not lost after one showing | the newest stub, shown once | `shutdown.stub` keeps open items until `done ID`, 6 showings or 14 days | tested |
+| Watch questions (Deck), open questions (its successor) | what a session left open is not lost after one showing | the newest stub, shown once | `shutdown.stub` keeps open items until `done ID`, 6 showings or 14 days | tested |
 | intentions (Deck) | "when X comes up, remember Y", at that moment | `capsule.date` (a day), `memory.graph` (a file's notes) | `capsule.cue`, and `memory.py add --when`; six of GHM's own notes are said this way (`config/cues.txt`) | tested; 0 bytes at start, where the six would be about 900 |
 | editfix, near miss (both) | an Edit that would fail gets the right text | nothing | `edit.near`, on in GHM's own switchboard and in `quality` | replayed: edits.md |
 | callers (Deck) | a changed function's calls still fit | `coupling.git` guesses from history | `callers.sig`, at the stop, on in GHM's own switchboard and in `quality` | replayed, and an A/B that changed its design: edits.md |
 | subproof (Deck) | a helper's "tests pass" is checked too | `claims.tests`, `claims.files` at Stop only | both at SubagentStop as well | tested |
 | askcover (Deck) | a file on the person's list is not dropped in silence | nothing | in `claims.files` | tested |
 | registered trials, the brace book (both) | what a piece is worth in ordinary work, honestly | `armsGHM.py ab`: whole stacks, by hand, no odds | `switchboard.trial` | simulated: trials.md |
-| rival hooks (dechch) | which other system's hooks run beside GHM's | `ghm context show` listed its own slots only | a line for each hook with no switch | tested |
+| rival hooks (its successor) | which other system's hooks run beside GHM's | `ghm context show` listed its own slots only | a line for each hook with no switch | tested |
 
 ## How each reaches a session
 
@@ -57,7 +57,7 @@ Not measured: whether a session does better work for it.
 
 Nothing was built for these; the piece named does the job.
 
-| Deck, dechch | GHM |
+| Deck, its successor | GHM |
 |---|---|
 | fence, laws, anchors | `guard.fence`, `claims.laws`, `checks/docs`, `claims.files` (`path:N`) |
 | breaker, supervisor, fuse | `breaker.trip`, `loop.repeat`, `loop.cycle`, `paidfuse` |
