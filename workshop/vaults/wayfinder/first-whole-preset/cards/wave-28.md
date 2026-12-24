@@ -21,20 +21,20 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the raw and partial values differ by under 0.05 on 200 turns.
 
 ### 273 `dawn.age`
-- bred: `sleep.handoff` x `graveyard-open-item-idle-days`, crossover (handoff text plus an age in days)
+- bred: sleep.handoff x `graveyard-open-item-idle-days`, crossover (handoff text plus an age in days)
 - asks: how old is the handoff I am about to trust?
 - runs: SessionStart hook: reads handoff mtime, prints `handoff 3 days old` and, past 7 days, drops the body and prints only the age.
 - costs: at most 40 bytes at start; less than the handoff when stale.
-- rests on: `sleep.handoff`; brain `graveyard-open-item-idle-days`.
+- rests on: sleep.handoff; brain `graveyard-open-item-idle-days`.
 - floor: fresh handoffs print unchanged (byte equal).
 - dies if: stale handoffs prove as useful as fresh ones on a resume task.
 
 ### 274 dawn.verify
-- bred: `sleep.handoff` x `claims.tests`, conjugation (the handoff hands its claims to the checker; the checker returns which are dead)
+- bred: sleep.handoff x `claims.tests`, conjugation (the handoff hands its claims to the checker; the checker returns which are dead)
 - asks: which claims in the handoff are no longer true?
 - runs: SessionStart hook: finds file paths and 7-40 hex shas in the handoff, tests each with `os.path.exists` and `git cat-file -e`, strikes dead ones with `[gone]`.
 - costs: about 60 bytes at start.
-- rests on: `sleep.handoff`, `claims.tests`.
+- rests on: sleep.handoff, `claims.tests`.
 - floor: a live path is never struck (0 in 100).
 - dies if: fewer than 1 in 20 handoffs holds a dead reference.
 
@@ -48,20 +48,20 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: jobs never overlap in the current runner anyway.
 
 ### 276 `dusk.rotate`
-- bred: `sleep.fold` x `bigwrite.cap`, heterosis (fold shrinks memory; the cap bounds one write; the child bounds the whole scratch/dusk folder)
+- bred: sleep.fold x `bigwrite.cap`, heterosis (fold shrinks memory; the cap bounds one write; the child bounds the whole scratch/dusk folder)
 - asks: do the sleep files grow without limit?
 - runs: SessionEnd hook: keeps the newest 20 files and 200 KB in each of `scratch/dusk` and `scratch/nap`, deletes older, writes one line to `rotate.log`.
 - costs: 0 at start.
-- rests on: `sleep.fold`, `bigwrite.cap`.
+- rests on: sleep.fold, `bigwrite.cap`.
 - floor: newest file never deleted (0 in 100 runs).
 - dies if: the folders stay under 200 KB with no hook.
 
 ### 277 dusk.exitkind
-- bred: `keep-going-latency` x `sleep.handoff`, crossover (the skill reads how a turn ended; the child reads how the session ended)
+- bred: `keep-going-latency` x sleep.handoff, crossover (the skill reads how a turn ended; the child reads how the session ended)
 - asks: was this a clear, a logout or a crash, and does a handoff matter?
 - runs: SessionEnd hook reads `reason` from stdin JSON; on `clear` writes a full handoff, on `logout` a short one, on other values only the dirty list. Appends the reason to `exits.csv`.
 - costs: 0 at start.
-- rests on: brain `keep-going-latency`; `sleep.handoff`.
+- rests on: brain `keep-going-latency`; sleep.handoff.
 - floor: handoff bytes written drop at least 30% over 20 sessions.
 - dies if: the next session reads long and short handoffs equally well.
 
@@ -84,11 +84,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: every hook is under 20 ms.
 
 ### 280 `nap.outside`
-- bred: index.changed x `sleep.preanswer`, mediant (the table of hashes plus the idle time to refresh it)
+- bred: index.changed x sleep.preanswer, mediant (the table of hashes plus the idle time to refresh it)
 - asks: did any file change outside the session while it idled?
 - runs: Stop hook records mtime and size of tracked files in `scratch/nap/mt.json`; UserPromptSubmit compares and prints at most 5 changed paths once.
 - costs: 0 when unchanged; at most 200 bytes.
-- rests on: index.changed, `sleep.preanswer`.
+- rests on: index.changed, sleep.preanswer.
 - floor: no false report after the session's own edits (0 in 50 turns).
 - dies if: `reads.fence` already blocks reads of changed files.
 

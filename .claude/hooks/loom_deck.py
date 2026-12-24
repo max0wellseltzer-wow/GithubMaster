@@ -12,8 +12,7 @@
 Dry-run by default: each Deck command it would run is printed, nothing is sent. `--go` runs them. Each item is sent
 once: a hash of what was sent is kept in <repo>/.claude/state/loom-deck-sent.json (a revised memory note has a new
 hash and is sent again, which Deck keeps as a revision of the same key). Deck absent (no `deck` on PATH): says so,
-exits 0. Each sent item is also put on the loom bus (bus.base's loom_bus.py, when it is beside this file or in
-.claude/hooks) as an event, so other pieces can react. Standard library only; no model.
+exits 0. Standard library only; no model.
 `findings` reads lines of `ghm clinic` / `ghm doctor` output that carry `needle:` (the clinic's finding format),
 from --from FILE, from stdin when it is not a terminal, else by running `ghmGHM.py clinic <repo>`.
 """
@@ -133,20 +132,6 @@ def handoff(repo: Path) -> list:
 
 # ------------------------------------------------------------------ sending
 
-def bus_emit(repo: Path, kind: str, **fields) -> None:
-    for folder in (HERE.parent.parent / "bus" / "bus.base", repo / ".claude" / "hooks"):
-        if (folder / "loom_bus.py").is_file():
-            sys.path.insert(0, str(folder))
-            try:
-                import loom_bus
-                loom_bus.emit(repo, kind, **fields)
-            except Exception:              # the bus never stops the bridge
-                pass
-            finally:
-                sys.path.remove(str(folder))
-            return
-
-
 def send(repo: Path, job: str, items: list, go: bool, runner=deck_runner, say=print) -> int:
     ledger = repo / SENT
     try:
@@ -168,7 +153,6 @@ def send(repo: Path, job: str, items: list, go: bool, runner=deck_runner, say=pr
             return 0
         if code == 0:
             sent[h] = job
-            bus_emit(repo, "deck_sent", job=job, args=" ".join(args[:2]))
         else:
             failed += 1
         say(f"deck {' '.join(args[:2])}: {'ok' if code == 0 else 'FAILED: ' + short(output, 200)}")

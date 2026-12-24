@@ -22,6 +22,4 @@ kits/find/route/route.card
 checks/dusk/dusk.dirty
 checks/dusk/dusk.promises
 kits/remember/compact/compact.lossdiff
-kits/remember/packet/packet.scar
-kits/remember/packet/packet.stale
 kits/find/recall/recall.pinned

@@ -25,7 +25,7 @@ from pathlib import Path
 
 from engine import catalog, place, programs
 
-BY_HAND = {"fractal_rules.py", "budget_count.py", "cache_lint.py", "changelog.py", "check_line.py",
+BY_HAND = {"fractal_rules.py", "budget_count.py", "cache_lint.py", "changelog.py",
            "defs_map.py", "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py",
            "guide_whyline.py", "fractal_helper.py", "fractal_vault.py"}
 ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}

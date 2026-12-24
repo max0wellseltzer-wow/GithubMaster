@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`.
 
-### 051 `packet.brief`
+### 051 packet.brief
 - asks: can a handoff be held to 600 tokens by code?
 - runs: the state packet takes the handbrief's shape; a checker counts it (card 008) and fails over 600; it uses the keywords Max's test found read right ("closed", "never").
 - costs: at most 600 tokens at a resume.
@@ -34,7 +34,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: session 2 is right on the resume task.
 - dies if: session 2 costs more than with a summary.
 
-### 055 `packet.pair`
+### 055 packet.pair
 - asks: where do two independent handoffs disagree?
 - runs: one handoff by code, one by a small model; a script lines them up; only the lines that disagree are marked for the next session to check.
 - costs: the small model's handoff, printed.
@@ -42,7 +42,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: a planted false line shows up as a disagreement, 8 of 10.
 - dies if: the second handoff costs more than the errors it catches save.
 
-### 056 `packet.parity`
+### 056 packet.parity
 - asks: can a reader tell it misread a compressed note?
 - runs: a note ends with one line made by code: how many decisions, the sum of its numbers, its negations listed. `parity.py check` recomputes it.
 - costs: one line a note.

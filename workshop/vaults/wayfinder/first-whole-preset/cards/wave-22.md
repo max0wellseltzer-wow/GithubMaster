@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 211 `recall.pinned`
-- bred: `memory.tiers` x `sleep.handoff`, grafting (tiers pick what matters; handoff survives a stop; pinning carries the top notes through compaction)
+- bred: `memory.tiers` x sleep.handoff, grafting (tiers pick what matters; handoff survives a stop; pinning carries the top notes through compaction)
 - asks: do the top notes survive a compaction?
 - runs: PreCompact hook: prints the 5 top-tier note lines as the custom summary instruction; no other output.
 - costs: about 600 bytes at each compaction.
@@ -21,7 +21,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the picked notes are cited less often than the current ones.
 
 ### 213 `recall.cited`
-- bred: `recall.ledger` x `memory.boxes`, heterosis (ledger logs what was shown; boxes sort; counting citations shows what was used)
+- bred: `recall.ledger` x memory.boxes, heterosis (ledger logs what was shown; boxes sort; counting citations shows what was used)
 - asks: did the injected notes get used?
 - runs: Stop hook: reads the final reply and the notes shown this session, writes cited or not per note to `scratch/cited.jsonl`; `cited.py` demotes notes unused 5 sessions in a row.
 - costs: 0 at start; Stop runs once.
