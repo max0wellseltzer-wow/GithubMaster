@@ -1,6 +1,6 @@
 """The dead weight of a session: the bytes of file reads it never named again, times the turns they stayed in context.
 
-    python <repo>/.claude/hooks/dead_weight.py <transcript.jsonl> [more.jsonl ...]
+    python <repo>/.claude/hooks/dead_weight.py [<transcript.jsonl> ...]      no file: this project's newest session
     python dead_weight.py --selftest
 
 Every request re-reads the whole context, so a file read at turn 3 and never mentioned again is paid for on every
@@ -23,9 +23,22 @@ Standard library only. Reads a transcript; writes nothing.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
+
+
+def project_folder() -> Path:
+    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
+    digits becomes `-` in the folder's name."""
+    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+
+
+def newest(last: int = 1) -> list:
+    """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
+    return sorted(project_folder().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
 
 
 def base_name(path: str) -> str:
@@ -125,6 +138,12 @@ def selftest() -> int:
         f = Path(tmp) / "s.jsonl"
         f.write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
         got = meter([f])
+        root = Path(tmp).resolve()
+        os.environ["CLAUDE_CONFIG_DIR"], os.environ["CLAUDE_PROJECT_DIR"] = str(root / "cfg"), str(root / "my.repo_x")
+        mine = project_folder()
+        mine.mkdir(parents=True)
+        (mine / "a.jsonl").write_text("{}", encoding="utf-8")
+        bad += [f"a project path with a dot or an underscore finds {mine.name}"] * (not mine.name.endswith("-my-repo-x") or [p.name for p in newest()] != ["a.jsonl"])
     # c.py is named again only in a later tool input (the Edit), so it is live; d.py only in a thinking block, so it
     # is dead, carried 2 turns. A non-dict block and a non-dict message are skipped, not a crash; an Edit's
     # result is no read; a result's text may be a list of blocks or absent; a
@@ -142,9 +161,9 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    files = [Path(a) for a in sys.argv[1:]]
+    files = [Path(a) for a in sys.argv[1:]] or newest()
     if not files:
-        print(__doc__)
+        print("no transcript of this project; give a file")
         sys.exit(0)
     got = meter(files)
     share = got["dead_bytes"] / got["read_bytes"] if got["read_bytes"] else 0.0

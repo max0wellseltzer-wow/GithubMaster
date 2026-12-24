@@ -1,6 +1,7 @@
 """cache.hookbytes: Adds up the bytes each hook injects into a session transcript, split into stable and changing.
 
-    python -S -B cache_hookbytes.py <transcript.jsonl> ...     bytes per hook, and the share of them that changed
+    python -S -B cache_hookbytes.py [<transcript.jsonl> ...]   bytes and times per hook, and the share of them that changed;
+                                                               no file (--rent too): this project's newest session
     python -S -B cache_hookbytes.py --rent <transcript.jsonl> ...    what each hook's text cost while it stayed in context
     python -S -B cache_hookbytes.py --breed <transcript.jsonl> ...   each hook replayed under flow.mod's mutations; the
                                                                      cheapest mild one per hook, as a flow.mod recipe
@@ -20,7 +21,9 @@ mutation does to answers is the bench's question.
 
 Card 159, bred from cache.probe x budget.meter (heterosis: the probe sees the cache, the meter sees tokens; this gives
 the bytes each hook adds per run). A transcript row with type "attachment" whose attachment type starts with "hook" is
-one injection; its text is the attachment's content, or its stdout. Grouped by the hook's name when the row has one,
+one injection; its text is the attachment's content, or its stdout when it has no content field. A row whose content is
+empty put nothing in the session: a hook that answers in JSON leaves such a row beside the one that holds its words
+(until 2026-12-24 both were counted: twice the times, seven times the bytes). Grouped by the hook's name when the row has one,
 else by its attachment type. An injection whose text equals that group's previous one is stable; any other is changing.
 Reads only the files named; writes nothing; prints nothing for a file that is missing or has no hook rows.
 Builds the core only: the hook's name is read from a hookName field if the row has one, and the record shape is taken
@@ -31,10 +34,29 @@ by hand (the card's dies-if). Cost every session: 0 at start; nothing runs unles
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 import tempfile
 from pathlib import Path
+
+
+def project_folder() -> Path:
+    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
+    digits becomes `-` in the folder's name."""
+    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+
+
+def newest(last: int = 1) -> list:
+    """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
+    return sorted(project_folder().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
+
+
+def said(att: dict) -> str:
+    """What one hook row put into the session, as bill.py reads it: its content, joined when it is a list."""
+    body = att["content"] if "content" in att else att.get("stdout") or ""
+    return "\n".join(map(str, body)) if isinstance(body, list) else str(body or "")
 
 
 def injections(path: Path) -> list:
@@ -51,8 +73,8 @@ def injections(path: Path) -> list:
         att = item.get("attachment") if isinstance(item, dict) else None
         if not isinstance(att, dict) or not str(att.get("type", "")).startswith("hook"):
             continue
-        text = str(att.get("content") or att.get("stdout") or "")
-        rows.append((str(att.get("hookName") or att.get("type")), text))
+        if said(att):
+            rows.append((str(att.get("hookName") or att.get("type")), said(att)))
     return rows
 
 
@@ -79,8 +101,7 @@ def hook_timeline(path: Path) -> list:
         if item.get("subtype") == "compact_boundary":
             out.append(("compact",))
         elif isinstance(att, dict) and str(att.get("type", "")).startswith("hook"):
-            body = att.get("content") or att.get("stdout") or ""
-            text = context_text("\n".join(map(str, body)) if isinstance(body, list) else str(body))
+            text = context_text(said(att))
             if text.strip():
                 tag = TAG.match(text) or NAMED.match(text)
                 # untagged: the event and the text's first words, so two hooks of one event are never one hook
@@ -219,6 +240,11 @@ def to_ledger(names: list) -> int:
 
 
 def main(argv: list) -> int:
+    if not argv or argv == ["--rent"]:
+        argv = argv + [str(p) for p in newest()]
+        if not Path(argv[-1] if argv else "").is_file():
+            print("no transcript of this project; give a file")
+            return 0
     if argv[:1] in (["--rent"], ["--breed"]):
         report, recipe = breed_recipe(argv[1:])
         if argv[0] == "--rent":
@@ -233,8 +259,9 @@ def main(argv: list) -> int:
     rows = []
     for name in argv:
         rows += injections(Path(name))
+    times = [hook for hook, _ in rows]
     for hook, (total, changing) in sorted(tally(rows).items(), key=lambda kv: -kv[1][0]):
-        print(f"{hook}: {total} bytes, {changing / total:.0%} changing" if total else f"{hook}: 0 bytes")
+        print(f"{hook}: {total} bytes, {times.count(hook)} times, {changing / total:.0%} changing")
     return 0
 
 
@@ -252,6 +279,19 @@ def selftest() -> int:
     bad += [f"brain tallied {got.get('brain')}, not [125, 65]"] * (got.get("brain") != [125, 65])
     bad += [f"meter tallied {got.get('meter')}, not [40, 40]"] * (got.get("meter") != [40, 40])
     bad += ["a user row counted as a hook"] * ("user" in got)
+    twice = [json.dumps({"type": "attachment", "attachment": a}) for a in (
+        {"type": "hook_success", "hookName": "Post", "content": "", "stdout": '{"hookSpecificOutput": {"additionalContext": "fifteen letters"}}'},
+        {"type": "hook_additional_context", "hookName": "Post", "content": ["fifteen letters"]})] * 34
+    (work / "json.jsonl").write_text("\n".join(twice), encoding="utf-8")
+    got = injections(work / "json.jsonl")
+    bad += [f"34 answers in JSON of 15 bytes read as {len(got)} times, {tally(got)}"] * (len(got) != 34 or tally(got) != {"Post": [510, 15]})
+    bad += ["34 answers in JSON were not 34 in the timeline"] * (len(hook_timeline(work / "json.jsonl")) != 34)
+    root = work.resolve()
+    os.environ["CLAUDE_CONFIG_DIR"], os.environ["CLAUDE_PROJECT_DIR"] = str(root / "cfg"), str(root / "my.repo_x")
+    mine = project_folder()
+    mine.mkdir(parents=True)
+    (mine / "a.jsonl").write_text("{}", encoding="utf-8")
+    bad += [f"a project path with a dot or an underscore finds {mine.name}"] * (not mine.name.endswith("-my-repo-x") or [p.name for p in newest()] != ["a.jsonl"])
     req = lambda n, i: json.dumps({"type": "assistant", "message": {"id": f"m{i}", "usage": {"input_tokens": n}}})  # noqa: E731
     long = work / "l.jsonl"
     long.write_text("\n".join([row("SessionStart", "[fractal.base] " + "c" * 385), req(10, 1),
@@ -281,7 +321,6 @@ def selftest() -> int:
     bad += ["a refusal's reason not counted"] * ("no rm" not in context_text(json.dumps(
         {"hookSpecificOutput": {"permissionDecision": "deny", "permissionDecisionReason": "no rm"}})))
     bad += ["a missing transcript was not silent"] * (main([str(work / "none.jsonl")]) != 0)
-    import os
     os.environ["GHM_STARTBYTES"] = str(work / "ledger.tsv")
     first, again = to_ledger([str(session)]), to_ledger([str(session)])
     text = (work / "ledger.tsv").read_text(encoding="utf-8") if (work / "ledger.tsv").is_file() else ""

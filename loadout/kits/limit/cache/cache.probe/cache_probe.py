@@ -1,6 +1,7 @@
 """How much of a session's start was read from a cache an earlier session wrote? Request 1 of each transcript.
 
-    python cache_probe.py <transcript or folder> ...    one line a session, oldest first, then the share over all
+    python cache_probe.py [<transcript or folder> ...]  one line a session, oldest first, then the share over all;
+                                                        nothing given: this project's six newest sessions
     python cache_probe.py --by-folder <folder> ...      start size by project: sessions, median / min / max tokens of
                                                         request 1, share read from cache. Helpers (subagents/) left out.
                                                         On ~/.claude/projects it is every repo's start, measured by code
@@ -24,6 +25,8 @@ Standard library only.
 from __future__ import annotations
 
 import json
+import os
+import re
 import sys
 from pathlib import Path
 
@@ -34,6 +37,18 @@ if LOADOUT:
     import settings_merge                                         # the one lookup: a piece by its name, at any depth
 sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('budget.bill',)] if LOADOUT else [])   # installed: beside it. Here: its piece
 import bill  # noqa: E402
+
+def project_folder() -> Path:
+    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
+    digits becomes `-` in the folder's name."""
+    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+
+
+def newest(last: int = 1) -> list:
+    """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
+    return sorted(project_folder().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
+
 
 def started(path: Path) -> str:
     """The transcript's first timestamp, which orders sessions; "" when it has none."""
@@ -168,7 +183,9 @@ if __name__ == "__main__":
         print("\n".join(by_folder([p for arg in found for p in (sorted(arg.rglob("*.jsonl")) if arg.is_dir() else [arg])])))
         sys.exit(0)
     rowed = sys.argv[1:2] == ["--rows"]
-    given = [Path(arg) for arg in sys.argv[1 + rowed:]]
+    given = [Path(arg) for arg in sys.argv[1 + rowed:]] or ([] if rowed else newest(6))
+    if not given and not rowed:
+        sys.exit("no transcript of this project; give a file or a folder")
     if not given or rowed and len(given) != 1:
         sys.exit(__doc__)
     if any(not arg.exists() for arg in given):
