@@ -4,7 +4,7 @@ allowed_tools: [Skill, Read]
 tags: [data]
 ---
 
-My deploy failed. Here's the log:
+ghm My deploy failed. Here's the log:
 
 ```
 [12:00:01] INFO  Starting build

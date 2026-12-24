@@ -8,7 +8,7 @@ Reads only. No session, no tokens. Cost: not measured (one PIECES.md read, gener
 Sub-scores, each printed as numerator/denominator:
   stacked   pieces named in any stack / pieces          (workshop/maps/PIECES.md, its "in stacks" column)
   benched   pieces with bench evidence / pieces          (PIECES.md rows without "not benched yet")
-  hooks     hook commands in <repo>/.claude/settings.json whose event (and tool matcher) happened in a transcript
+  hooks     hook commands in <repo>/.claude/settings.json (a switchboard's slots counted in its place) whose event (and tool matcher) happened in a transcript
             whose cwd is inside <repo> / hook commands   (the harness runs every hook of an event that happens)
   deck      Deck features used / Deck features            (`deck lace uptake --days N --json`: MCP tools, braces, commands)
   skills    skills in <repo>/.claude/skills invoked (Skill tool, /name, or a Read of its SKILL.md) in those transcripts / skills there
@@ -238,6 +238,14 @@ def selftest() -> int:
         lines = report(repo, 1, proj, deck=None)
         assert any(l.strip().startswith("hooks") and "2/3" in l for l in lines), lines
         assert any(l.strip().startswith("skills") and "1/1" in l for l in lines), lines
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+            "SessionStart": [{"hooks": [{"command": "python switchboard.py run SessionStart"}]}], "Stop": [{"hooks": [{"command": "z"}]}]}}))
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "a"}, {"event": "SessionStart", "command": "b", "mode": "off"},
+            {"event": "SessionStart", "command": "c"}]}))
+        boarded = settings_hook_rows(repo / ".claude" / "settings.json")
+        assert sorted(r[2] for r in boarded) == ["a", "c", "z"] and hooks_ran(boarded, seen) == 2, boarded
+        (repo / ".claude" / "switchboard.json").unlink()
         # The Skill tool may be denied (a tool cut): a skill is then reached by reading its SKILL.md. The subagent
         # tool is called Agent now, Task before: both start a subagent (2026-12-19).
         (repo / ".claude" / "skills" / "bar").mkdir(parents=True)

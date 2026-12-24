@@ -50,9 +50,9 @@
   "workflow": [
     "PRESET spark-savers-unattended",
     "READ: line ranges, not whole files.",
-    "EACH PART: write its proving command first (red), edit, same command green.",
-    "AFTER COMPACTION: re-read the goal before any edit.",
-    "CLAIMS: Claim only what a line you read or a command you ran shows. Newest correction wins."
+    "EACH PART: proving command first (red), edit, same command green.",
+    "AFTER COMPACTION: re-read the goal before editing.",
+    "CLAIMS: only what a line read or a command run shows. Newest correction wins."
   ],
   "leaves_out": "obsidian.inbox (broke a grader key), rtk (-5% to +1% in 1,740 runs), checkers that send a session back (sure-quality: +25% cost, 4x time), terse output styles (output prose is 3-5% of use), memory proxies and retrieval plugins that spend model calls to write memory (claude-mem, mem0: their savings are self-reported). From lean-long, left out: rtk.base (spark-long's measured reason above); tools.lean and tools.core (spark-long's tools.unused already trims tools; two tool trimmers do not stack untested); budget.plan; CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS.",
   "measured": "Not measured. Each part benched inside lean-short, lean-skeleton or lean-bone on long-cloud-exam (sonnet: -32%, -27%, -25% against bare, right 91-100%), not inside spark-savers; a piece moved out of its family need not keep its price (memory 2026-12-14)."

@@ -3,6 +3,7 @@
     gate     config/checks.txt, as the pre-commit hook runs it (check_gate.py --run)
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
+    noargs   workshop/bench/noargsGHM.py: every *GHM.py and install.py run bare says how to use it, no traceback
     speed    workshop/bench/speedGHM.py: no selftest (timed by the gate's run) and no hook far past its budget in
              workshop/bench/speed/budget.json, the machine's speed calibrated under the same load
     start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
@@ -34,6 +35,7 @@ PROOFS = (
     ("gate", [sys.executable, "-S", "-B", "loadout/checks/gate/gate.base/check_gate.py", "--run"]),
     ("checkup", [sys.executable, "-B", "workshop/bench/checkupGHM.py"]),
     ("surface", [sys.executable, "-B", "workshop/bench/surfaceGHM.py"]),
+    ("noargs", [sys.executable, "-B", "workshop/bench/noargsGHM.py"]),
     ("speed", [sys.executable, "-B", "workshop/bench/speedGHM.py", "check"]),   # main() adds --since and --done
     ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
     ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
@@ -44,6 +46,8 @@ NEXT = {    # what to do when a proof fails
     "checkup": "each fault line names the file and what is untrue there: fix that file (or the page that says it)",
     "surface": "a ghm command prints something new: on purpose, run surfaceGHM.py update <case> and fix CONTRACT.md; "
                "else fix the code",
+    "noargs": "each line names a script that tracebacks, hangs or is silent with no arguments: print its usage lines "
+              "and a next step, exit 2",
     "speed": "each SLOW line names a selftest or hook far past its budget: profile it (.claude/skills/profile-first) and "
              "make it fast again; slower on purpose, run speedGHM.py update and say why in the commit",
     "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "

@@ -24,6 +24,11 @@ the dearest model that has bare rows (opus, then fable, then sonnet, then haiku)
 of RIGHT may be at most FLOOR below the baseline's, and it needs MIN_RUNS whole runs. The multiplier is the baseline's
 price over the pick's; "at least" is the baseline's 5th-percentile price over the pick's 95th, the figure that holds
 even if the dice ran against the pick.
+"fresh" asks whether the pick was luck. The best of many arms is partly the arm the dice liked, so its own rows flatter
+it. Each question's runs are dealt into two halves, the pick is made on one half and priced on the other, SPLITS times;
+"fresh" is the median multiplier on the half that did not choose it, "as right" the share of deals in which it still
+held quality there. It needs FRESH_RUNS runs a question; "-" means too few to check, not that it holds. On 2026-12-23
+headroom-exam's pick read 15.5x on its own rows and 9.8x on fresh ones, and held quality in 47% of deals.
 
 What it cannot do: it knows only tasks someone wrote a sheet for; `pick` matches the task's words to the sheets' own
 first comment lines and questions, so a task unlike every sheet gets the nearest sheet and says how near. Models are compared on
@@ -36,17 +41,21 @@ they are regraded on the fixed sheet.
 """
 from __future__ import annotations
 
+import random
 import re
+import statistics
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from nextGHM import GM, arms_of, core, graded, groups, judge, presets_now, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
+from armsGHM import cost, whole_sessions  # noqa: E402  a run's whole cost, and what one run is
+from nextGHM import GM, arms_of, core, graded, groups, judge, presets_now, qname, sheets_now  # noqa: E402  the one pricing of an arm per RIGHT answer
 
 FLOOR = 0.10                 # a pick's share of RIGHT may fall at most this far below the baseline's
 MIN_RUNS = 2                 # whole runs an arm needs on every core question before it may be picked
+FRESH_RUNS, SPLITS = 4, 100  # runs a question an arm needs before its runs can be dealt in two halves; how many deals
 DEAR = ("opus", "fable", "sonnet", "haiku")      # the baseline is bare on the first of these with rows
 WORKFLOWS = GM / ".claude" / "workflows"
 # A workflow phase whose title holds one of these only reads and locates: it is matched to the recall sheets. Phases
@@ -69,7 +78,7 @@ def priced(rows: list[dict], want: str = "", now: dict | None = None, every: boo
         repos: dict = {}
         for r in rs:
             repos.setdefault(r["arm"], set()).add(r.get("repo"))
-        for arm, v in judge(sheet, model, rs).get("arms", {}).items():
+        for arm, v in judge(sheet, model, rs, value=False).get("arms", {}).items():
             out.setdefault(sheet, {})[(model, arm)] = {**v, "share": v["right"] / v["graded"] if v["graded"] else 0.0,
                                                       "repos": repos.get(arm, set())}
     return out
@@ -104,21 +113,78 @@ def verdict(cells: dict) -> dict:
     return out
 
 
+def run_lists(rows: list[dict]) -> dict[str, dict]:
+    """arm -> {question: [(RIGHT?, cost), ...]}, one entry a whole run, each arm's newest pieces_sha only (as arms_of)."""
+    by: dict = {}
+    for r in whole_sessions(rows):
+        by.setdefault(r["arm"], {}).setdefault(r.get("pieces_sha") or "", []).append(r)
+    out = {}
+    for arm, versions in by.items():
+        for r in max(versions.values(), key=lambda rs: max(r.get("t", "") for r in rs)):
+            out.setdefault(arm, {}).setdefault(qname(r), []).append((r["verdict"] == "RIGHT", cost(r)))
+    return out
+
+
+def half_cell(runs: dict) -> dict:
+    """{question: [(RIGHT?, cost)]} -> the numbers best_of reads: price per RIGHT (rates shrunk as in `rate`) and share."""
+    right = {q: sum(ok for ok, _ in v) for q, v in runs.items()}
+    paid = sum(sum(c for _, c in v) / len(v) for v in runs.values())
+    return {"price": paid / sum(rate((right[q], len(v) - right[q])) for q, v in runs.items()), "right": sum(right.values()),
+            "share": sum(right.values()) / sum(map(len, runs.values())), "runs": min(map(len, runs.values()))}
+
+
+def fresh(cells: dict, splits: int = SPLITS) -> tuple[float, float] | None:
+    """(the multiplier on runs that did not choose the pick, the share of deals in which it held quality there), or None
+    when fewer than two arms, the baseline among them, have FRESH_RUNS runs on every baseline question.
+    cells: (model, arm) -> run_lists' {question: [(RIGHT?, cost)]}."""
+    base = base_of(cells)
+    if not base:
+        return None
+    asked = sorted(cells[base])
+    full = {k: v for k, v in cells.items() if all(len(v.get(q, [])) >= FRESH_RUNS for q in asked)}
+    if base not in full or len(full) < 2:
+        return None
+    times, held = [], []
+    for deal in range(splits):
+        rng, seen, new = random.Random(deal), {}, {}
+        for k in sorted(full):
+            dealt = {q: rng.sample(full[k][q], len(full[k][q])) for q in asked}
+            seen[k] = half_cell({q: v[:len(v) // 2] for q, v in dealt.items()})
+            new[k] = half_cell({q: v[len(v) // 2:] for q, v in dealt.items()})
+        k = best_of(seen, base)
+        if k and new[k]["price"] > 0:
+            times.append(new[base]["price"] / new[k]["price"])
+            held.append(new[k]["share"] >= new[base]["share"] - FLOOR)
+    return (statistics.median(times), sum(held) / len(held)) if times else None
+
+
+def fresh_by_sheet(rows: list[dict], want: str = "", now: dict | None = None, every: bool = False) -> dict[str, tuple | None]:
+    cells: dict[str, dict] = {}
+    for sheet, model, rs, _ in groups(rows, want, every, now):
+        for arm, runs in run_lists(rs).items():
+            cells.setdefault(sheet, {})[(model, arm)] = runs
+    return {sheet: fresh(c) for sheet, c in cells.items()}
+
+
 def name(k: tuple | None) -> str:
     return f"{k[1]}@{k[0]}" if k else "-"
 
 
 def table(rows: list[dict], want: str = "") -> list[str]:
-    lines = [f"{'sheet':32} {'baseline':16} {'$/RIGHT':>8}  {'best pick':30} {'$/RIGHT':>8} {'RIGHT':>6}  {'x':>6} {'at least':>8}"]
+    lines = [f"{'sheet':32} {'baseline':16} {'$/RIGHT':>8}  {'best pick':30} {'$/RIGHT':>8} {'RIGHT':>6}  {'x':>6} {'at least':>8} {'fresh':>6} {'as right':>8}"]
+    checked = fresh_by_sheet(rows, want)
     for sheet, cells in sorted(priced(rows, want).items()):
         v = verdict(cells)
         b, p = cells.get(v["base"]), cells.get(v["best"])
         lines.append(f"{sheet.split()[0][:32]:32} {name(v['base']):16} {b['price'] if b else 0:8.3f}  {name(v['best'])[:30]:30} "
                      f"{p['price'] if p else 0:8.3f} {p['share'] if p else 0:6.0%}  "
                      + (f"{v['times']:6.1f} {v['at_least']:8.1f}" if "times" in v else f"{'-':>6} {'-':>8}")
+                     + (f" {checked[sheet][0]:6.1f} {checked[sheet][1]:8.0%}" if checked.get(sheet) else f" {'-':>6} {'-':>8}")
                      + ("  ≠copy" if v.get("apart") else ""))
     lines.append(f"x = baseline price over pick price per RIGHT. A pick keeps its RIGHT share within {FLOOR:.0%} of the baseline's"
                  f" and has {MIN_RUNS}+ runs. 'at least' = baseline low over pick high (90% band).")
+    lines.append(f"fresh = the x on runs that did not choose the pick, as right = how often it held quality there; - = under"
+                 f" {FRESH_RUNS} runs a question, so the x is not checked and may be luck.")
     lines.append("≠copy: pick and baseline never ran on one repo copy, so the x mixes in the copy's own effect"
                  " (one arm cost $0.33-$0.65 across copies, 2026-12-13).")
     return lines
@@ -258,7 +324,11 @@ def by_file(rows: list[dict]) -> dict[str, dict]:
     for label, cells in sorted(priced(rows, every=True).items(), key=lambda kv: kv[0] in now):
         if verdict(cells).get("best"):
             out[label.split()[0]] = cells
+            LABEL[label.split()[0]] = label
     return out
+
+
+LABEL: dict[str, str] = {}       # sheet file name -> the full label by_file took its cells from
 
 
 def pick(rows: list[dict], task: str, top: int = 3) -> list[str]:
@@ -270,11 +340,14 @@ def pick(rows: list[dict], task: str, top: int = 3) -> list[str]:
     lines = [f"task: {task}"]
     for likeness, label in near[:top]:
         cells = table_[label]
-        v = verdict(cells)
+        v = {**verdict(cells), "sheet": LABEL.get(label.split()[0], label)}
         model, arm = v["best"]
         line = f"  {likeness:4.0%} like {label.split()[0]}: {arm} on {model}"
         if "times" in v:
             line += f", {v['times']:.1f}x the RIGHT answers per dollar of {name(v['base'])} (at least {v['at_least']:.1f}x)"
+            got = fresh_by_sheet(rows, v["sheet"], every=True).get(v["sheet"])
+            line += (f"; {got[0]:.1f}x on runs that did not choose it, as right in {got[1]:.0%} of deals" if got
+                     else f"; not checked on fresh runs (under {FRESH_RUNS} a question)")
         lines.append(line)
     model, arm = verdict(table_[near[0][1]])["best"]
     presets = presets_now()[0]
@@ -300,10 +373,11 @@ CALL = re.compile(r"\{\s*label:" + _IN + r"phase:\s*['\"`]([^'\"`]+)['\"`]" + _I
 
 def recall_model(rows: list[dict]) -> tuple[str | None, str]:
     """The model to send locating phases to: the cheapest per RIGHT among bare and low-effort arms on recall sheets,
-    holding quality against bare on the dearest model. (None, why) when the rows cannot say."""
-    cells = {}
-    for sheet, c in priced(rows, "recall", every=True).items():
-        cells.update({k: v for k, v in c.items() if k[1] == "bare" or "effort" in k[1]})
+    holding quality against bare on the dearest model. (None, why) when the rows cannot say. One sheet version is judged,
+    the one with the most such runs: two versions ask different questions, and until 2026-12-23 their cells were laid
+    over each other, so one version's bare could be the baseline for another version's arm."""
+    sheets = [{k: v for k, v in c.items() if k[1] == "bare" or "effort" in k[1]} for c in priced(rows, "recall", every=True).values()]
+    cells = max(sheets, key=lambda c: (len(c) > 1, sum(v["graded"] for v in c.values())), default={})
     if not cells:
         return None, "no recall rows"
     v = verdict(cells)
@@ -370,6 +444,18 @@ def selftest() -> int:
         ("a pick that cost 0 does not crash", "times" not in verdict({("s", "bare"): dict(cells[("haiku", "x")]), ("s", "z"): dict(cells[("haiku", "x")], price=0.0, high=0.0)})),
         ("no bare, no multiplier", "times" not in verdict({("haiku", "x"): cells[("haiku", "x")]})),
     ]
+    dice = random.Random(1)
+    runs = lambda p, usd, n=12: {"q": [(dice.random() < p, usd * dice.uniform(0.6, 1.4)) for _ in range(n)]}     # noqa: E731
+    bare, own, new = ("haiku", "bare"), [], []
+    for _ in range(40):                              # 40 worlds in which every arm is bare under another name: the true x is 1
+        same = {bare: runs(1, 1.0), **{("haiku", f"twin{i}"): runs(1, 1.0) for i in range(20)}}
+        flat = {k: half_cell(v) for k, v in same.items()}
+        own.append(flat[bare]["price"] / flat[best_of(flat, bare)]["price"])
+        new.append(fresh(same, 10)[0])
+    real = fresh({bare: runs(1, 1.0), ("haiku", "x"): runs(1, 0.2)})
+    checks += [("20 copies of bare: the best looks better on its own rows, not on fresh ones", statistics.mean(own) > 1.1 and abs(statistics.mean(new) - 1) < 0.05),
+               ("a true 5x saving is still there on fresh runs", 4 < real[0] < 6 and real[1] == 1.0),
+               ("under FRESH_RUNS runs nothing is claimed", fresh({k: runs(1, 1.0, FRESH_RUNS - 1) for k in list(same)[:2]}) is None)]
     js = ("agent(`a`, { label: 'x', phase: \"Scout\", schema: S, effort: 'low' })\nagent(`b`, { label: 'y', phase: 'Write', model: 'opus' })\n"
           "agent(`c`, { label: `hunt:${round}`, phase: \"Find\", schema: L })")
     found = calls(js)

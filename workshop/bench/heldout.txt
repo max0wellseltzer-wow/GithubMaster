@@ -1,0 +1,5 @@
+# Held-out sheets (plan task 18): sheets no piece or preset is ever tuned on. A sheet's file name, one a line.
+# `benchGHM.py --favourites` ranks arms on the other (tuned) sheets and reports these apart: a piece that only
+# wins where it was tuned shows up as a gap between the two tables. Never move a sheet out of this list once a
+# piece was judged on it; add new ones, and keep their questions out of memory, notes and the graph.
+tally-resume-exam.toml
