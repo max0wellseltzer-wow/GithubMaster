@@ -93,12 +93,11 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
-| `cachewatch` | on top of any: which part of the session start broke the prompt cache (silent hooks that keep what changed, and six commands that read it) |
-| `spendwatch` | on top of any: what this session is spending while it spends it (a status line, the turns left at this pace, one line at half the budget, a price that says when to start fresh). It tells and never refuses |
-| `night` | on top of any: jobs that run after a session ends, with no model (decisions kept, the word index rebuilt, the usual git questions answered ahead), read back by `sleep_brief.py` |
-| `repeats` | on top of any but `trims`: the same search, file or test output twice in one session costs a line; one line when a session goes round (like calls in a row, many calls, a file edited again and again) |
-| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines; receipts that are in the log) |
-| `desk` | on top of any: small commands for when a question comes up (unchanged since?, which preset fits, is this handoff short enough, what did the ledger say then). Nothing runs until asked |
+| `spendwatch` | on top of any: what this session is spending while it spends it (its tokens in the status line, the folders that cost most, a price that says when to start fresh, a stop at a limit you set) |
+| `night` | on top of any: jobs of yours that run after a session ends, with no model, each under a time limit; `sleep_cards.py` prints the questions asked most |
+| `repeats` | on top of any but `trims`: a test run that prints nearly what it did before costs a line, and one line when a session makes the same call again and again |
+| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines) |
+| `desk` | on top of any: small commands for when a question comes up (which passages are nearest, what did a run give, which start text does nobody use). Nothing runs until asked |
 | `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
 | `moments` | on top of any (the default `keel` has it): 127 useful pieces nobody turned on, asleep. 81 wake by themselves at their moment, 46 when you ask ("which files keep changing?", or `ghm do "..."`); 0 bytes at start. `ghm moments` lists them, `ghm moments off <piece>` silences one |
 

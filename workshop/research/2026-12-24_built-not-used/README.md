@@ -20,6 +20,10 @@ were driven once with made-up events. No saving below is measured unless a numbe
 
 ## In use now, each opt-in
 
+Later the same day 42 of these pieces were taken out: each had helped in no test. `cachewatch` went with them (its one
+piece left, `cache.unused`, is in `desk`), so six stacks stay. What helps wakes by itself or on request since then:
+`workshop/research/2026-12-24_pieces-at-their-moment/README.md`. The text below is as it was written before that.
+
 Seven new stacks hold 58 pieces that no stack held: `cachewatch`, `spendwatch`, `night`, `repeats`, `finish`, `desk`, `situations`. No stack or
 preset that existed gained a piece, but for `ship-guarded` (gate.still). Nothing new runs in a workspace until its stack is
 applied: Max, 2026-12-19, "cut down on what claude can use automatically with no user command".

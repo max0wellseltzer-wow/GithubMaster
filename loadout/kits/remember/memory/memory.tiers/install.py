@@ -61,6 +61,42 @@ def install(repo: Path, tier_lines: list | None = None, check: bool = False) -> 
     return dest
 
 
+def whose_list(repo: Path, tool: Path) -> list:
+    """With no repo named: the hook event's folder, then the project's, then where the tool is installed, or the folder it is run in."""
+    import os
+    import subprocess
+    import tempfile
+    bad, other = [], Path(tempfile.mkdtemp())
+    for place, tiers in ((repo, "9 a.md\n9 b.md\n"), (other, "9 c.md\n")):
+        (place / LIST).parent.mkdir(exist_ok=True)
+        (place / LIST).write_text(tiers, encoding="utf-8")
+    (repo / "sub").mkdir()
+    bare = {k: v for k, v in os.environ.items() if k != "CLAUDE_PROJECT_DIR"}
+
+    def said(where: Path, project: Path | None = None, event: str = "", tool: Path = tool) -> str:
+        ran = subprocess.run([sys.executable, "-S", "-B", str(tool), "check"], input=event, cwd=where, capture_output=True, text=True,
+                             encoding="utf-8", env={**bare, **({"CLAUDE_PROJECT_DIR": str(project)} if project else {})})
+        return (ran.stdout.splitlines() or [ran.stderr[-200:]])[-1]
+
+    event = lambda cwd: json.dumps({"cwd": str(cwd)})  # noqa: E731
+    two, one = "memory tiers: 2 tiers, 2 faults", "memory tiers: 1 tiers, 1 faults"
+    for what, wanted, got in (
+            ("the installed tool, run from another folder, did not read its own repo", two, said(other)),
+            ("the tool run from GithubMaster did not read the folder it was run in", two, said(repo, tool=HERE / NAME)),
+            ("a session in a subfolder did not get the project's list", two, said(other, repo, event(repo / "sub"))),
+            ("a session in a worktree with its own list got the project's", one, said(repo, repo, event(other))),
+            ("a hook event that is not JSON lost the project's list", two, said(other, repo, "{"))):
+        bad += [f"{what}: {got!r}"] * (got != wanted)
+    waits = subprocess.Popen([sys.executable, "-S", "-B", str(tool), "check", str(repo)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL)
+    try:
+        waits.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        bad.append("with a repo named, it waited for input that never came")
+        waits.kill()
+    waits.stdin.close()
+    return bad
+
+
 def selftest() -> int:
     import subprocess
     import tempfile
@@ -95,6 +131,11 @@ def selftest() -> int:
         or "3 tiers, 1 faults" not in checked.stdout)
     (repo / "memory" / "notes.md").write_text("short\n", encoding="utf-8")
     bad += ["check failed tiers that are inside their budgets"] * (run("check", str(repo)).returncode != 0)
+    (repo / "memory" / "notes.md").write_bytes(b"caf\xe9 at noon\n")          # Notepad's ANSI: one such byte took every tier out of the start
+    odd = run("start", str(repo)).stdout
+    bad += [f"one byte that is not UTF-8 lost the tiers: {odd!r}"] * ("never edit off backup" not in odd or "at noon" not in odd)
+    bad += ["check does not name the byte"] * ("memory/notes.md: byte 3 is not UTF-8" not in run("check", str(repo)).stdout)
+    (repo / "memory" / "notes.md").write_text("short\n", encoding="utf-8")
     (repo / "memory" / "rules.md").unlink()
     gone = run("check", str(repo))
     bad += ["a missing tier passed the check"] * (gone.returncode != 1 or "memory/rules.md: the file is missing" not in gone.stdout)
@@ -110,6 +151,7 @@ def selftest() -> int:
         except SystemExit:
             pass
     bad += ["a misspelled command was accepted"] * (run("strat").returncode != 2)
+    bad += whose_list(repo, tool)
 
     for item in bad:
         print("  " + item)

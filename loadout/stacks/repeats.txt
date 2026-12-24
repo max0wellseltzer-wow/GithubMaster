@@ -1,14 +1,6 @@
-# The same thing twice in one session, caught, to stack on any other stack. A search repeated with the same answer
-# (trim.search), a file printed again unchanged (trim.shellonce) and a test run that prints nearly what it printed
-# before (trim.rare: the difference; `trim_rare.py get <id>` gives the whole) cost a line. One line, once: eight like
-# calls in a row (tools.codemode: write a script), 20 tool calls in all (timebox.turns, 10 on haiku), a file that
-# every other commit comes back to (streak.return). recall_seen.py finds the turn a line was seen in. Not beside
-# `trims`, whose reads.search and trim.diff do part of this. Built 2026-12-04 to 12-19, in no stack until 2026-12-24.
-# No saving measured; trim.same, a cousin, saved 0 bytes over trim.pointer.
-kits/shrink/trim/trim.search
-kits/shrink/trim/trim.shellonce
+# The same thing twice in one session, caught, to stack on any other stack. A test run that prints nearly what it
+# printed before costs a line (trim.rare: the difference; `trim_rare.py get <id>` gives the whole). One line, once, at
+# eight like calls in a row (tools.codemode: write a script). Not beside `trims`, whose trim.diff does part of this.
+# Built 2026-12-04 to 12-19, in no stack until 2026-12-24. No saving measured.
 kits/shrink/trim/trim.rare
-kits/find/recall/recall.seen
 kits/limit/tools/tools.codemode
-kits/limit/timebox/timebox.turns
-checks/streak/streak.return

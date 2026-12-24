@@ -1,20 +1,10 @@
 # What this session is spending, while it spends it, to stack on any other stack (`meters` measures afterwards).
-# spend.perturn writes one row a turn; meter.glance shows the sum in the status line, spend.burn says the turns left
-# at this pace (about 20 bytes a prompt, against GHM_BURN_TOKENS, 500000 unset), spark.py and tags.py draw it when
-# asked, spend.attrib shows the owner the three folders that cost most, spend.halfway speaks once at half of
-# GHM_SPEND_CAP. budget.meter keeps the next turn's price; three read it: budget.thermostat (a hint, then "seal and
-# /clear"), budget.tide (after a pause: go on, or start fresh?) and budget.stop (past GHM_STOP_TOKENS, silent while
-# that is unset). forecast.py fits a task's cost from earlier ones. It tells and never refuses. Built 2026-12-04, in
-# no stack until 2026-12-24. No saving measured.
-kits/limit/spend/spend.perturn
-kits/limit/spend/spend.burn
-kits/limit/spend/spend.tags
+# meter.glance shows the session's tokens in the status line, spend.attrib shows the owner the three folders that cost
+# most. budget.meter keeps the next turn's price; two read it: budget.tide (after a pause: go on, or start fresh?) and
+# budget.stop (past GHM_STOP_TOKENS, silent while that is unset, the one that stops anything). Built 2026-12-04, in no
+# stack until 2026-12-24. No saving measured.
 kits/limit/spend/spend.attrib
-kits/limit/spend/spend.halfway
 kits/watch/meter/meter.glance
-kits/watch/meter/meter.spark
 kits/limit/budget/budget.meter
-kits/limit/budget/budget.thermostat
 kits/limit/budget/budget.tide
 kits/limit/budget/budget.stop
-kits/limit/budget/budget.forecast
