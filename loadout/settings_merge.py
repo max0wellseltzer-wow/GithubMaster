@@ -207,9 +207,13 @@ def runs_where_it_lives(group: dict) -> bool:
 
 def forms(rules: list) -> list:
     """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
-    shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
+    shells, and each git rule also as `git -C <folder> ...`. `Write(<path>)` beside its `Edit(<path>)` is left out:
+    Claude Code matches no Write rule, only the Edit one, for every tool that edits, and says so in a line per rule at
+    every start (11 to 18 lines on the owner's PC). Any other rule is returned as it is."""
     out = []
     for rule in rules:
+        if rule.startswith("Write(") and "Edit" + rule[5:] in rules:
+            continue
         typed = rule[5:-1] if rule.startswith("Bash(") else ""
         spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
         out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
@@ -1559,6 +1563,8 @@ def selftest() -> int:
             problems.append("env changed a variable already set, or did not add a new one")
         if out["permissions"]["allow"] != ["Bash(ls)"]:
             problems.append("permissions.allow changed")
+        if forms(["Edit(a/b)", "Write(a/b)", "Write(c)", "Write"]) != ["Edit(a/b)", "Write(c)", "Write"]:
+            problems.append("a Write(path) rule that its Edit twin covers was written: Claude Code warns of it at every start")
         if out["permissions"]["deny"] != ["Read(.env)", "Bash(rm -rf*)", "PowerShell(rm -rf*)"]:
             problems.append("deny is not the union in order: " + str(out["permissions"]["deny"]))
         if [g["hooks"][0]["command"] for g in out["hooks"]["Stop"]] != ["a", "b"]:
