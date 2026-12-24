@@ -70,6 +70,15 @@
       "cap": 0
     },
     {
+      "id": "PreToolUse:edit_near",
+      "event": "PreToolUse",
+      "matcher": "Edit|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_near.py\" --hook",
+      "timeout": 15,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "PreToolUse:save_ladder",
       "event": "PreToolUse",
       "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
@@ -499,6 +508,33 @@
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_laws.py\"",
       "timeout": 1800,
       "mode": "off",
+      "cap": 0
+    },
+    {
+      "id": "Stop:callers_sig",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/callers_sig.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_tests",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_files",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\"",
+      "timeout": 30,
+      "mode": "on",
       "cap": 0
     },
     {
