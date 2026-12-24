@@ -1,0 +1,12 @@
+# safe-handoff: a handoff that was walked by a machine that knows nothing but what it says.
+set: productive
+goal: the next session starts where this one stopped, on a note whose every claim was run
+why: a handoff is believed for days; one false `done` in it costs the next session its first hour
+when: stop for today, hand this over, handoff, I have to leave, going to bed, continue later, pick up tomorrow, next session or next claude, context almost full, write down where we are, dump what we know
+leaves: HANDOFF.md, each done line proved in a clean copy, put in the repo's handoff folder
+skills: open-steps-sweep, handoff, leave-ready, retro, decision-menu, staged-secret-scan
+budget: steps=20
+gather-state
+loop max=3 until=walk-handoff:pass else=stop
+  write-handoff
+  walk-handoff

@@ -37,7 +37,7 @@ LIST = "config/tiers.txt"
 def tiers(repo: Path) -> tuple[list[tuple[int, str, bool]], list[str]]:
     """([(budget, path, is indra), ...] in the list's order, the lines that are no tier)."""
     listed, bad, path = [], [], repo / LIST
-    for line in path.read_text(encoding="utf-8-sig").splitlines() if path.is_file() else []:
+    for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines() if path.is_file() else []:
         words = line.split()
         if not words or line.lstrip().startswith("#"):
             continue
@@ -52,7 +52,7 @@ def text_of(repo: Path, path: str, layered: bool) -> str | None:
     target = repo / path
     if not target.is_file():
         return None
-    text = target.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    text = target.read_text(encoding="utf-8-sig", errors="replace").replace("\r\n", "\n")
     return indra_check.load(text) if layered else text.rstrip("\n") + "\n"
 
 
@@ -77,7 +77,12 @@ def check(repo: Path) -> list[str]:
         text = text_of(repo, path, layered)
         if text is None:
             faults.append(f"{path}: the file is missing")
-        elif len(text.encode("utf-8")) > budget:
+            continue
+        try:
+            (repo / path).read_bytes().decode("utf-8")
+        except UnicodeDecodeError as why:                  # a start still prints it, with a mark in place of the byte
+            faults.append(f"{path}: byte {why.start} is not UTF-8 (saved by a program that writes another encoding): save it as UTF-8")
+        if len(text.encode("utf-8")) > budget:
             size = len(text.encode("utf-8"))
             faults.append(f"{path}: {size:,} bytes loaded at every start, {size - budget:,} over its budget of {budget:,}")
     return faults

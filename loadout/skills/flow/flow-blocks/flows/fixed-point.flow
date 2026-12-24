@@ -1,0 +1,15 @@
+# fixed-point: revise until a round changes nothing that matters, and measure whether it was getting there.
+set: fascinating
+goal: the page has reached its fixed point: a full round finds nothing to correct or add
+why: `one more pass` never says when to stop; the distance between versions does, and it catches rounds that argue in circles
+when: polish this document, keep improving or editing until it is done, keep revising the readme, another pass and another, until nothing changes, refine the doc over and over
+leaves: the page, every version of it, and the distances between them
+then: clean-diff: the page, made ready to review
+skills: crafting-effective-readmes, source-labels
+needs: file the page to revise
+vars: still=0.02
+budget: steps=16
+keep-first
+loop max=6 until=contraction:fixed else=stop
+  revise-once
+  contraction stop=cycling|growing
