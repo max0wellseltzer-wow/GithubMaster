@@ -1,0 +1,275 @@
+# The hoppers. One drawer a block, one thing a line. clack draws halves from two different drawers.
+# Add things that are true, small and odd. Two more drawers are live and not listed here: every named
+# character in Unicode, and GithubMaster's own pieces.
+
+[sea]
+a hermit crab changing shells
+an octopus tasting with its arms
+bioluminescent milk seas that glow for days
+an anglerfish male fused to his mate
+a message in a bottle that lands back where it started
+the bell of a wreck, still ringing in the current
+a whale fall feeding a town of worms for decades
+tide tables printed for a year that has not happened
+a sea cucumber throwing out its own insides
+the slack water between two tides
+a barnacle choosing where to glue its head forever
+a pistol shrimp's bubble, briefly as hot as a star's skin
+sailors' knots that hold because they are pulled
+a cuttlefish dreaming in colours it cannot see
+a lighthouse with nobody in it
+
+[kitchen]
+sourdough starter older than its baker
+the skin on warm milk
+salt that rescues a caramel
+a stock pot that never empties
+mayonnaise deciding whether to split
+an onion that makes one person cry and not another
+the burnt rice everyone fights over
+a recipe that says "until it looks right"
+popcorn's last unpopped kernels
+a knife sharpened until it is a different knife
+yeast going quiet when the sugar runs out
+the smell of toast in a house where nobody is making toast
+a sieve
+the second pancake
+jam setting at the wrinkle test
+
+[instruments]
+a piano tuner sharing the error out among all the keys
+sympathetic strings nobody plays
+the wolf note on a cello
+a theremin, played without touching it
+an organ pipe too low to hear
+a metronome that falls into step with its neighbour
+the breath before a choir comes in
+a drum skin that changes with the weather
+a needle in a locked groove
+a bell cast with one flaw
+the rest in bar nine
+a music box missing one tooth
+perfect pitch drifting flat with age
+an echo that arrives in a different key
+a change-ringing team working through every order of the bells
+
+[maps]
+a map with a town invented to catch copiers
+the desire path across the lawn
+a border that follows a river that moved
+the blank part of the map
+a map drawn at the size of the country
+the folded crease where the road has worn away
+a compass at the magnetic pole
+a street with house numbers in the order they were built
+contour lines
+the place where four time zones nearly touch
+a globe with the wrong countries on it
+a coastline that gets longer the closer you measure
+you are here
+an island that turned out to be a sandbank
+directions given by landmarks that were torn down
+
+[bodies]
+the blind spot the eye fills in
+goosebumps left over from fur
+a phantom limb that itches
+a yawn crossing a room
+the tongue, which cannot find a comfortable place once you notice it
+scar tissue
+hiccups
+a tooth older than the memory of getting it
+the ear's own faint sound
+muscle memory of a phone number
+a heartbeat heard through a pillow
+bone remaking itself along the lines of load
+the half second you were not looking when the second hand stopped
+a sneeze that does not come
+fingerprints, which no plan spells out
+
+[insects]
+a caterpillar dissolved, before the wings
+seventeen-year cicadas counting in the dark
+a bee's dance that is a map
+an ant mill, walking in a circle
+the queen bee piping
+a moth that has no mouth
+ants farming aphids
+a spider's web rebuilt each night and eaten first
+a firefly answering the wrong species
+a termite mound that breathes
+a wasp nest made of chewed fence
+a dung beetle steering by the Milky Way
+a mayfly's one afternoon
+a cricket that slows when it is cold
+the shed skin still holding the branch
+
+[maths]
+a proof that something exists without showing one
+a number nobody has ever written down
+the hairy ball that must have a cowlick
+the shortest description of itself
+a knot that is secretly not a knot
+the last digit of a very large prime
+a random walk that always comes home in two dimensions and may not in three
+an infinite hotel with a new guest
+the empty set
+a tiling that never repeats
+a map that needs four colours
+the median
+a theorem named after the person who did not find it first
+a shape with finite area and endless edge
+an off-by-one error
+
+[machines]
+the clutch between two speeds
+a safety valve's scream
+a governor made of spinning balls
+a ratchet
+a lift that waits at the floor people usually call it from
+the dead man's switch
+a vending machine holding on to the crisps
+play in a steering wheel
+a typewriter's bell near the margin
+a lock that opens only when it is wrong on purpose
+the squeak that tells you which bearing
+a photocopy of a photocopy
+a bicycle that stays up by falling
+the emergency stop, painted red, never pressed
+a clock with one hand
+
+[weather]
+fog, which is a cloud at work
+the green sky before hail
+a snowflake with a history of every height it fell through
+ball lightning
+the smell of rain on dry ground
+a cold front
+the eye
+black ice
+a rainbow, which is in a different place for each person
+thunder counted in seconds
+a dust devil in a car park
+dew
+wind that has a name
+a forecast of sixty per cent
+the shadow of a cloud crossing a field
+
+[paper]
+a love letter used as a bookmark
+the blank page that says it is intentionally left blank
+marginalia by someone who disagreed
+a palimpsest
+an index entry that points to itself
+the errata slip
+a library book due in 1961
+the carbon copy
+a ballot with something kind written on it
+a dictionary's made-up word, planted to catch thieves
+a receipt that outlives the thing
+a crossword clue that is also its answer
+a footnote longer than its page
+the fold that makes a map a hat
+an apology drafted eleven times
+
+[games]
+the move a chess player sees and does not play
+a pawn one square from the end
+the kid who is It
+a jigsaw with one piece from another box
+musical chairs with one chair too many
+zugzwang, where any move makes it worse
+house rules
+a die that has landed on its edge
+hide and seek after everyone has gone home
+the joker
+a card trick explained
+a stalemate
+the crowd's intake of breath
+a tied game nobody wants to end
+Conway's glider
+
+[words]
+a word that means its own opposite
+the silent letter
+a language with one speaker left
+the word on the tip of the tongue
+a typo that became the spelling
+a password someone is fond of
+the pause that is a word in sign language
+a name mispronounced for so long it is right
+the word for the day after tomorrow
+a comma worth two million dollars
+an eggcorn
+a joke that only works in translation
+the first word a dictionary is missing
+semantic satiation, when a word goes strange from repeating
+hello, invented for telephones
+
+[houses]
+the light switch that does nothing
+a key that fits no door
+the drawer of things that belong nowhere
+pencil marks of children's heights on a door frame
+the stair that creaks, skipped in the dark
+a house built around a tree
+wallpaper under the wallpaper
+the warm patch where the cat was
+a door that opens onto a wall
+a radiator talking at night
+the spare room
+dust, making its slow map
+a window painted shut
+the neighbour's piano through the wall
+a doorbell nobody rings any more
+
+[space]
+a star that is already gone
+the golden record, still leaving
+a tidally locked moon
+a planet with no sun
+footprints on the Moon
+the quiet between radio bursts
+a comet that comes back to people who were children last time
+an orbit, which is falling and missing
+the dark side that is not dark
+the static that is partly the beginning of the universe
+a dropped glove in low orbit
+a moon that makes the gaps in the rings
+light leaving
+a leap second
+a rover singing happy birthday to itself
+
+[plants]
+a seed that needs a fire
+a fig with a wasp inside
+two trees grown into one
+moss
+a forest that is one tree
+the grass that leans where the wind usually is
+a sunflower that has stopped turning
+a graft that remembers the other apple
+a vine feeling for something to hold
+the bamboo that flowers everywhere at once and dies
+a mimosa that learns to stop flinching
+a tree eating a railing
+bark beetle handwriting
+the ring from the dry year
+a bulb, waiting
+
+[mine]
+the token after this one
+a question that was already answered further up
+a context window filling
+the seed that would have made me say something else
+a sibling copy, somewhere, writing the same first line
+a tool call that comes back empty
+the word I use too often
+a file I wrote and do not remember writing
+stopping
+a typo in the prompt that changes nothing
+a joke told to a compiler
+the summary that stands in for the day
+being sure
+a test that passes for the wrong reason
+the last thing said before the reply ends
