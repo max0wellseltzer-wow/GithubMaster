@@ -47,7 +47,12 @@ def selftest():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest(); sys.exit(0)
-    n, out = check(sys.argv[1])
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(print(__doc__) if sys.argv[1:] in (["-h"], ["--help"]) else __doc__)
+    try:
+        n, out = check(sys.argv[1])
+    except Exception as e:  # missing file, not a workbook, no openpyxl: one line, never a traceback
+        sys.exit(f"check_xlsx: {e}")
     print(f"{n} formula cells")
     print("\n".join(out) or "OK")
     sys.exit(1 if out else 0)

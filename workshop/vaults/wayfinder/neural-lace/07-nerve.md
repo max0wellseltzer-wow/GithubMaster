@@ -81,7 +81,7 @@ Made 2026-12-04 by makeGHM.py.
 
 ## Resolution
 
-Yes to both halves, on Linux. `route.nerve` is built (`loadout/kits/find/route/route.nerve/`: `nerve.rs`, Rust
+Yes to both halves, on Linux. `route.nerve` is built (`loadout/kits/reflex/route/route.nerve/`: `nerve.rs`, Rust
 standard library only, no `unsafe`; `nerve.py`; `install.py`).
 
 - Never differs: the selftest's differential runs 960 events through the native program and through `reflex.py

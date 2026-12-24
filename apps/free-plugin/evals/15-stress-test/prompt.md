@@ -4,4 +4,4 @@ allowed_tools: [Skill, Read]
 tags: [decision]
 ---
 
-I'm going to quit my job next month to sell handmade candles full time. I've sold 30 candles to friends at $25 each over the past 2 months. Good plan?
+ghm I'm going to quit my job next month to sell handmade candles full time. I've sold 30 candles to friends at $25 each over the past 2 months. Good plan?

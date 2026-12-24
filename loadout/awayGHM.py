@@ -1,6 +1,8 @@
 """awayGHM - work while you sleep. A headless `claude -p` run on one task, capped, on its own branch, ending in a stub.
 
-    ghm away "<task>" [--repo <folder>] [--max-usd 5] [--max-tokens 2000000] [--max-minutes 120] [--plan-stop 0.97]
+    ghm away "<task>" [--repo <folder>] [--max-usd 5|auto] [--max-tokens 2000000] [--max-minutes 120] [--plan-stop 0.97]
+    ghm away "<task>" --max-usd auto [--turns 40] [--model sonnet] [--price]   the cap priced from the lawbook; --price
+                                                         prints it and runs nothing
     python <GithubMaster>/loadout/awayGHM.py "<task>" ...
     python <GithubMaster>/loadout/awayGHM.py --selftest
 
@@ -22,6 +24,9 @@ The end (done, capped, failed or a crash of this script) writes a stub into the 
 <git dir>/ghm-shutdown/, in the format and place shutdown.stub uses, so its SessionStart reader
 (kits/remember/shutdown/shutdown.stub/shutdown_stub.py) shows it once at the next fresh session: Done (the branch's
 commits), Next, Needs Max. No second reader.
+--max-usd auto: the dollar cap is priced, not guessed. The lawbook (workshop/bench/lawGHM.py, a clone only) holds
+cost~turns[<model>], fitted on measured sessions; the cap is its 95% top for --turns turns (mid x e^(2 sd), so about
+one run in 40 of that length reaches it), never under $0.50. A model with no law is priced as sonnet, and said so.
 Set AWAY_CLAUDE to another claude (a command line) for tests. Exit 0 done, 3 capped or held, 1 failed.
 """
 
@@ -352,8 +357,40 @@ def selftest() -> int:
             bad.append(f"wall cap did not stop the run: {r['state']} {r['why']}")
     for line in bad:
         print("FAIL:", line, file=sys.stderr)
+    book = {"sonnet": "$0.366 (68% range $0.140-$0.959), law cost~turns[sonnet], skill +0.38",
+            "opus": "no law cost~turns[opus]: run `lawGHM.py fit` first"}
+    cap, said = priced_cap(40, "opus", ask=lambda m: book[m])
+    if cap != 2.52 or "priced as sonnet" not in said:
+        bad.append(f"--max-usd auto: the 95% top of $0.366 mid, $0.959 high is $2.52 priced as sonnet; got {cap} ({said})")
+    if priced_cap(1, "sonnet", ask=lambda m: "$0.001 (68% range $0.001-$0.002), law x")[0] != 0.5:
+        bad.append("--max-usd auto went under its $0.50 floor")
     print("awayGHM selftest " + ("FAILED" if bad else "passed"))
     return 1 if bad else 0
+
+
+LAWBOOK = Path(__file__).resolve().parents[1] / "workshop" / "bench" / "lawGHM.py"
+PRICE = re.compile(r"^\$([\d.]+) \(68% range \$([\d.]+)-\$([\d.]+)\)")
+
+
+def priced_cap(turns: float, model: str, ask=None) -> tuple[float, str]:
+    """(the dollar cap, one line saying where it came from) from the lawbook's cost~turns law."""
+    def lawbook(m: str) -> str:
+        if not LAWBOOK.is_file():
+            raise SystemExit("REFUSED: --max-usd auto prices from the lawbook, which comes with a clone of GithubMaster; give a number")
+        done = subprocess.run([sys.executable, "-B", str(LAWBOOK), "ask", "cost", "--turns", f"{turns:g}", "--model", m],
+                              capture_output=True, text=True, errors="replace")
+        return (done.stdout + done.stderr).strip().splitlines()[-1] if (done.stdout + done.stderr).strip() else ""
+    ask = ask or lawbook
+    said, used = ask(model), model
+    if not PRICE.match(said) and model != "sonnet":
+        said, used = ask("sonnet"), "sonnet"
+    got = PRICE.match(said)
+    if not got:
+        raise SystemExit(f"REFUSED: the lawbook gave no price ({said or 'nothing'}); give --max-usd a number")
+    mid, _lo, hi = map(float, got.groups())
+    cap = max(0.5, round(hi * hi / mid + 0.005, 2)) if mid > 0 else 0.5
+    note = "" if used == model else f" ({model} has no law: priced as sonnet)"
+    return cap, f"cap ${cap:.2f} = the 95% top of cost~turns[{used}] at {turns:g} turns (mid ${mid:.3f}){note}"
 
 
 def main(argv: list[str]) -> int:
@@ -362,11 +399,24 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="ghm away", description="a capped overnight claude run on its own branch")
     ap.add_argument("task")
     ap.add_argument("--repo", type=Path, default=Path.cwd())
-    ap.add_argument("--max-usd", type=float, default=5.0)
+    ap.add_argument("--max-usd", default="5", help="dollars, or auto: priced from the lawbook")
     ap.add_argument("--max-tokens", type=int, default=2_000_000)
     ap.add_argument("--max-minutes", type=float, default=120.0)
     ap.add_argument("--plan-stop", type=float, default=0.97)   # as benchGHM.PLAN_STOP (Max, 2026-12-15)
+    ap.add_argument("--turns", type=float, default=40, help="turns the task is expected to take (for --max-usd auto)")
+    ap.add_argument("--model", default="sonnet", help="the model whose law prices it (for --max-usd auto)")
+    ap.add_argument("--price", action="store_true", help="print the priced cap and run nothing")
     a = ap.parse_args(argv)
+    if a.max_usd == "auto" or a.price:
+        cap, said = priced_cap(a.turns, a.model)
+        print(said)
+        if a.price:
+            return 0
+        a.max_usd = cap
+    try:
+        a.max_usd = float(a.max_usd)
+    except ValueError:
+        ap.error(f"--max-usd takes dollars or auto, not {a.max_usd!r}")
     r = run(a.task, a.repo, a.max_usd, a.max_tokens, a.max_minutes, a.plan_stop)
     print(f"away {r['state']}: {r['branch']} ({r['worktree']}) {r['why']}".rstrip())
     return {"done": 0, "capped": 3}.get(r["state"], 1)

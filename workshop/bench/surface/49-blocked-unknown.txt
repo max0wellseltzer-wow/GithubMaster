@@ -1,0 +1,4 @@
+# command: ghm blocked "it is broken" --repo {new}
+UNKNOWN: these words are in no piece here and are no fixed sentence of Claude Code, git or GitHub.
+Paste the whole message, its first line included, if you gave a part of it.
+[exit 1]

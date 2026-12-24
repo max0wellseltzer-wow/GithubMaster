@@ -40,7 +40,8 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm api nosuch` (a name not in the list) | nothing | one `{"error", "usage"}` JSON naming the 8 names, no other text | 1 | 33-api-unknown |
 | `ghm api` (no name) | nothing | the same one JSON: error and usage list the 8 names (status, stacks, presets, pieces, programs, plan, usage, chains) | 1 | 34-api-names |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
-| `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd, --max-tokens, --max-minutes, --plan-stop | 0 | 35-away |
+| `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd (dollars or auto), --max-tokens, --max-minutes, --plan-stop, --turns, --model, --price | 0 | 35-away |
+| `ghm nightshift` | nothing | usage of the cloud night shift: setup, run, loop, watch, status, schedule (a clone only; the commands need a Claude API key) | 0, 1 an unknown command | 48-nightshift |
 | `ghm clinic --help` | nothing | usage: folder, --only, --all | 0 | 36-clinic |
 | `ghm console <ws>` | folder | the numbered menu and the `ghm>` prompt; ends when input ends | 0 | 37-console |
 | `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |
@@ -71,6 +72,12 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm play [--keep <dir>] <command> ...` | any ghm command (`{ws}` in an argument is the sandbox workspace); none: makes the folder and prints the `export` lines | the command's own output, then `created:`/`changed:`/`removed:` lines (paths inside the play folder) and `NOTHING LEAKED`, or `LEAKED: <path>` (the real `~/.githubmaster`, `~/.claude/ghm-*` or the clone changed) / `IGNORED GHM_DATA: <path>` (a tool wrote `~/.githubmaster` instead of `GHM_DATA`) | only a throwaway folder (temp, deleted after; `--keep` keeps it) | 0, the command's own code, 1 leaked | 34-play-owner, 35-play-bare |
 | `ghm almanac [--json] [--repo <folder>]` | a git folder (default the clone) | busiest day and hour, streaks, hot files from its git history (which changes with every commit); `GithubMaster almanac: no commits yet.` for a folder with none | nothing (a parse cache in the git dir) | 0 | 46-almanac-empty |
 | `ghm fortune [--seed N\|--today]` | none | one lesson from the repo's own notes, random by design (`--seed` repeats one); a bad flag prints usage | nothing | 0, 2 usage | 47-fortune-bad |
+| `ghm blocked ["<refusal>"\|-\|--paste] [--repo <folder>] [--json]` | a refusal: pasted, on stdin, on the clipboard, or (bare) the newest in the workspace's sessions | its grade (`PROVEN`, `NOT PROVEN.` with guesses, or `UNKNOWN:`), then who, why, do and from for each answer | nothing | 0, 1 when unknown, 2 usage | 48-blocked, 49-blocked-unknown |
+| `ghm compare <wsA> <wsB> [--all\|--json]` | two folders, either may be `<folder>@<git rev>` | one row per kind that differs (start text, stack, hooks, permissions, skills, agents, mcp servers, settings), with the names only in A or only in B; ends `DIFFERENT: N kinds differ` or `SAME: a session is handed the same in both`. 3+ folders: per folder what most others have and it lacks (-) and what only it has (+), ends `DRIFT: N of M folders differ from the fleet` or `SAME: the fleet agrees`. `--baseline --brief` with no baseline set: nothing | nothing | 0 same, 1 differ, 2 a folder missing | 48-compare-same, 51-compare-nobase |
+| `ghm surface <ws> check` | folder | reruns every command pinned in `<ws>/tests/golden/` (the golden.snap kit's place); ends `SURFACE HOLDS: N pinned commands print what they did` or a diff and `SURFACE CHANGED` | nothing | 0 holds, 1 changed | 49-surface-none |
+| `ghm bisect --bogus`, `ghm rhythm --bogus` | a flag it does not know | argparse usage and the error line | nothing | 2 | 53-bisect-bad, 54-rhythm-bad |
+| `ghm quarantine` (no command) | nothing | its usage lines | nothing | 2 | 50-quarantine-bare |
+| `ghm fleet drift <a> <b>` (fewer than 3) | folders | `REFUSED: a fleet is three folders or more ...` | nothing | 2 | 52-fleet-few |
 | `ghm preset apply ...` | preset, folder | like apply; in a git repo with uncommitted files, a last line `next       commit what was installed, ...` with the commit command | like apply | 0 | not pinned |
 
 ## Not tested here (network, interactive, system-wide, or slow)
@@ -88,8 +95,16 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |
 | `ghm fit <repo> [--json]` | clone only; its answer depends on the repo read (files, tests, CI): the stacks that fit, one reason a line with the measured start bytes, then the apply line |
 | `ghm prune [--days N]` | clone only; reads this PC's transcripts: installed pieces no session named in N days, a PROPOSAL list that retires nothing |
+| `ghm shelf` | clone only; reads usage.txt, the stacks and the presets in use: the tested pieces no stack names, RECEIPT first, with the presets that hold each. Writes nothing |
 | `ghm law fit\|ask\|price\|bet ...` | clone only; its answers depend on workshop/bench/usage.txt: `fit` rewrites workshop/bench/laws.txt, `ask` and `price` answer with a range, `bet` writes forecasts.txt |
 | `ghm sync [--json\|--compare <file>]` | clone only; reads this PC's clones: GHM and Deck versions and branches, read-only |
+| `ghm compare <ws> --pr <n>` | network: GitHub (gh) gives the pull request's base and head, git fetches them: the two compared as `<ws>@<sha>` |
+| `ghm compare --set-baseline <ws>` | writes `$GHM_DATA/compare-baseline.txt`; `ghm chain on drift <ws>` then prints one line at each session start when the workspace differs from it |
+| `ghm bisect <ws> [--fault <words>\|--check <command>]` | slow (one doctor run per commit tried, in a throwaway worktree); its answer depends on the history: FIRST BAD, then what that commit changed for a session |
+| `ghm surface <ws> propose [--add]\|add <name> -- <command>\|update <name>` | runs the repo's own programs; add, update and `propose --add` write `<ws>/tests/golden/` |
+| `ghm quarantine <ws> [--keep <dir>] -- <command>` | runs any command (in a copy of `<ws>`, HOME a throwaway copy of ~/.claude's settings, CLAUDE.md, skills, agents, hooks); ends `QUARANTINED` or `LEAKED`, exit 1 |
+| `ghm rhythm [<ws>] [--days 30]` | reads this PC's transcripts and the git history: commits and session tokens per 3-hour band, the cheapest and dearest |
+| `ghm away ... --max-usd auto [--turns N] [--model M] [--price]` | clone only: the cap is the lawbook's 95% top of cost~turns; `--price` prints it and runs nothing |
 | `ghm mcp` | stays running (stdio MCP server: ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool) |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).

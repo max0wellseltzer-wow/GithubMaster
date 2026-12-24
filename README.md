@@ -36,6 +36,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 | a button run on every workspace this PC tracks | `ghm chain run <name> --all` |
 | a button as one sentence, to copy to another PC | `ghm chain show <name>`, then there `ghm compile "<that sentence>" --save` |
 | a prompt to stay in: buttons by number, plain phrases, every command | `ghm console <folder>` |
+| a cloud agent that opens one proven GHM fix a run as a draft PR (a Claude API key, from a clone) | `ghm nightshift setup`, then `ghm nightshift run` (`schedule on` for daily) |
 | "Make GHM workspace" on a folder's right-click menu | `ghm shell-integration install` |
 
 Every `ghm` command, what goes in and what comes out: `CONTRACT.md` (proven by `workshop/bench/surfaceGHM.py`). The code: `loadout/ghmGHM.py`. The apps (desktop, phone dashboard, VS Code,
@@ -207,6 +208,7 @@ A piece is found by its name alone (`rtk.base`), so a stack or workspace that re
 | `kits/watch/` | the repo across time: what arrived, hotspots, age, rhythm, reverts, the week, the owner's mood, the session's own mood, hook errors swallowed, minutes of silence | watch |
 | `kits/guide/` | plain words for the owner: steps, coined words, why a file exists, why some lines exist | guide |
 | `kits/mirror/` | this workspace's rules shown to agents that are not Claude | mirror |
+| `kits/reflex/` | code answers a prompt in place of the model (0 model tokens); glue is not a reflex | route (reflex, nerve, dispatch) |
 
 Most small kits share `loadout/kits/hookkit.py` (read the event, find the checkout, answer); `settings_merge.kit()` installs one.
 
@@ -234,6 +236,7 @@ lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each t
 | code that must land clean | `ship-guarded` | every guard and the gate |
 | the default (Max, 2026-12-18): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `keel` | a context/data system: the owner's words, edits, checks and obligations kept as data by hooks; a budgeted register at session boundaries, a conflict check on overriding prompts, a Stop gate on open obligations; slim tools. Three-session exam, 8 paired rounds (haiku): 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029; GHM proof: `soupGHM.py proven keel`. See `workshop/research/2026-12-18_keel/RESULTS.md` |
 | the default for some hours on 2026-12-18 | `bone-ledger` | lean-bone plus the ledger start layer only, in `loadout/presets/experiments/layers/`. GHM proof: headroom-exam haiku 6/6 RIGHT at 0.53x bare. Three-session exam paired with bone-layers: same checks (7, 9, 7), 0.76x its cost; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
+| bred from bone-ledger, not the default (bench 2026-12-19: PROVEN, 6 runs, 0.414x bare, +11.9 RIGHT points against bone-ledger's +28.6) | `forge-max` | bone-ledger plus compact.indra, memory.recipes, stop.decider, packet.handbrief and the meta piece flow.mod; in `loadout/presets/experiments/drafts/` |
 | the default for some hours on 2026-12-18; a repo map and red/green proof on top of the ledger | `bone-layers` | lean-bone plus three start layers (atlas, ledger, proof). Held-out three-session exam (haiku, 3 runs, code-graded): 9/9 every run at 512k tokens a task, bare 9/9 at 1,097k, soup-champion 9/9 at 1,108k, lean-bone 9, 9, 7, x-apex 7, 7, 7. SWE-bench Verified (10 instances, sonnet, 1 run): 3/10 against bare 5/10, inside the pre-registered noise band; GHM bench (`soupGHM.py proven bone-layers`): headroom-exam haiku, 6/6 RIGHT at 0.61x bare; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
 | the default 2026-12-13 to 2026-12-17 | `soup-champion` | bred by `workshop/bench/soupGHM.py` from the bench rows: deny.base, plugins.lean, effortLevel low, four working lines. headroom-exam, haiku, 3 rounds: 5/6 RIGHT at $0.153 per RIGHT against bare 5/5 at $0.223 |
 | long projects and giant contexts (the default 2026-12-12 only; barely measured) | `spark-long` | frugal's core plus the spark layer and giant-context keepers (compaction near 300k, state packet on /clear); see `loadout/presets/use/spark-long.json`. Bench (`soupGHM.py proven spark-long`): 4 headroom-exam haiku runs on 2026-12-13, 4/4 RIGHT, 0.65x bare's cost a run; soup-champion is 0.47x on the same sheet (7 runs) |

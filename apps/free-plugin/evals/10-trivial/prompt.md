@@ -4,4 +4,4 @@ allowed_tools: [Skill, Read]
 tags: [trivial]
 ---
 
-What's 15% of 80?
+ghm What's 15% of 80?

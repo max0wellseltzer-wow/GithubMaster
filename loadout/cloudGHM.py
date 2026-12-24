@@ -31,8 +31,12 @@ failing setup script stops the session from starting at all.
      GithubMaster. The piece was written on 2026-11-28 and installed nowhere: on 2026-12-04 a session still started
      with all 36 `claude-code-remote` tools sent whole, 142,376 of the 257,929 bytes of tool definitions. A deny
      rule takes a tool's definition out of every request; never written to a tracked file
+  7b. the cloud host's environment tools (15 and 14 KB) and its artifact server (claude-artifacts) denied there
+     too: sent in full in every request, never needed to code in a repo (config/tools-kept.txt keeps one back)
   8. the doctor's untwin(): a hook settings.local.json runs that settings.json already runs is taken out. The
      setup can run older code than the session; the doctor does the same again at every session start
+  8b. the tracked files this setup and the hooks rewrite (REWRITTEN) marked skip-worktree, so the cloud host's
+     Stop hook does not hold every stop with "commit and push" for changes nobody chose
   9. everywhereGHM on: the user-level hook, so a session in any folder gets the default preset (as on a PC)
  10. graphify's MCP servers registered for <folder>, then each missing graph built, each within a time cap. Last:
      only this step grows with the repos, and a setup stopped at its time limit loses the step it is in and all after
@@ -112,6 +116,16 @@ def graphify_ready(base: Path, home: Path | None = None) -> bool:
     return bool(py) and subprocess.run([py, "-c", look], capture_output=True).returncode == 0
 
 
+def preset_pieces(name: str) -> list[str]:
+    """The piece names a preset holds ([] when it cannot be read: the setup then does what it always did)."""
+    try:
+        sys.path.insert(0, str(LOADOUT / "presets"))
+        import presetGHM
+        return [p.split()[0] for p in presetGHM.presets().get(name, {}).get("pieces", [])]
+    except Exception:          # a setup step never stops the session; the old behaviour is the safe default
+        return []
+
+
 def steps(folder: Path) -> list[tuple[str, object]]:
     """(what it is, a command list or a function) for every step, in order."""
     py, ghm = sys.executable or "python3", ROOT
@@ -134,11 +148,15 @@ def steps(folder: Path) -> list[tuple[str, object]]:
             (f"preset {preset} --local in {ghm.name}", [py, "-B", preset_py, "apply", preset, str(ghm), "--local"])]
     if folder.resolve() != ghm.resolve():
         out.append((f"preset {preset} --local in {folder}", [py, "-B", preset_py, "apply", preset, str(folder), "--local"]))
+    # A preset with graphify.nomcp asks the graph from the shell: registering servers here undid it in every cloud
+    # session (8 servers, +1,394 tokens a request at /home/user, 2026-12-19). The graphs are still built.
+    no_mcp = ["--no-mcp"] if "graphify.nomcp" in preset_pieces(preset) else []
     if folder.resolve() != ghm.resolve():
-        out.append((f"graphify MCP for {ghm.name}", [py, "-B", graph_cloud, str(ghm)]))
+        out.append((f"graphify MCP for {ghm.name}" + (" (off: graphify.nomcp)" if no_mcp else ""), [py, "-B", graph_cloud, str(ghm), *no_mcp]))
     out += [(f"cloud host's unused tools denied in {where.name or where}", lambda where=where: cloud_cut(where))
             for where in dict.fromkeys((folder.resolve(), ghm.resolve()))]
     out.append(("twin hooks out of settings.local.json", lambda: untwin(ghm)))
+    out.append(("files the setup rewrites kept out of git diff (no commit-and-push stop)", lambda: quiet_tree(folder, ghm)))
     # `ghm` on PATH even when the package install failed (2026-12-18: a cloud session got "ghm: command not found").
     if not shutil.which("ghm"):
         out.append(("ghm on PATH (shim to this clone)", ["sh", str(ghm / "install" / "cloud-setup.sh"), "--shim", str(ghm)]))
@@ -147,7 +165,7 @@ def steps(folder: Path) -> list[tuple[str, object]]:
     out.append(("everywhere hook: every folder gets the default preset", [py, "-B", str(LOADOUT / "presets" / "everywhereGHM.py"), "on"]))
     # Last, because it is the only step whose time grows with the repos: on 2026-12-03 brain's graph (25,000 files)
     # outlasted the setup's time limit, and the steps then after it (GithubMaster's server, the twins, the receipt) never ran.
-    out.append((f"graphify MCP for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build"]))
+    out.append((f"graphify {'graphs' if no_mcp else 'MCP'} for {folder} (builds missing graphs)", [py, "-B", graph_cloud, str(folder), "--build", *no_mcp]))
     return out
 
 
@@ -163,7 +181,11 @@ def cloud_cut(where: Path) -> str:
     import json
     sys.path.insert(0, str(LOADOUT))
     import settings_merge
-    rules = settings_merge.piece(settings_merge.find_piece("tools.connectors") / "install.py").CLOUD_UNUSED
+    connectors = settings_merge.piece(settings_merge.find_piece("tools.connectors") / "install.py")
+    kept_file = ROOT / "config" / "tools-kept.txt"
+    kept = set(kept_file.read_text(encoding="utf-8").split()) if kept_file.is_file() else set()
+    rules = [rule for rule in connectors.CLOUD_UNUSED + connectors.CLOUD_ENVIRONMENT + connectors.CLOUD_ARTIFACTS
+             if rule not in kept]
     target = Path(where) / ".claude" / "settings.local.json"
     settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
     if not isinstance(settings, dict) or not isinstance(settings.setdefault("permissions", {}), dict) \
@@ -175,6 +197,31 @@ def cloud_cut(where: Path) -> str:
     if new:
         settings_merge.save(target, settings)
     return f"{len(new)} rules added"
+
+
+# Tracked files that this setup and GithubMaster's own hooks rewrite in a fresh clone: graphify's hook install (the
+# .githooks paths, a merge line in .gitattributes) and bill.py's row a session (sessions.csv). The cloud host's Stop
+# hook reads `git diff` and, while any tracked file differs, holds every stop with "commit and push": one more turn
+# at every stop of every cloud session, spent on files nobody changed by choice (seen 2026-12-19: a one-word
+# prompt in GithubMaster took two requests). skip-worktree hides them from `git diff` in this clone only.
+REWRITTEN = (".gitattributes", ".githooks/post-checkout", ".githooks/post-commit", ".githooks/post-merge",
+             ".githooks/post-rewrite", "workshop/bench/sessions.csv")
+
+
+def quiet_tree(folder: Path, ghm: Path = ROOT) -> list[str]:
+    """skip-worktree on each REWRITTEN path that git tracks, in GithubMaster and every repo in <folder> (and
+    <folder> itself when it is one). Returns `<repo>/<path>` for each path flagged."""
+    repos = [ghm, folder, *[p for p in sorted(Path(folder).iterdir()) if p.is_dir()]] if Path(folder).is_dir() else [ghm]
+    done = []
+    for repo in dict.fromkeys(r.resolve() for r in repos):
+        if not (repo / ".git").exists():
+            continue
+        tracked = subprocess.run(["git", "-C", str(repo), "ls-files", "--", *REWRITTEN],
+                                 capture_output=True, text=True).stdout.split()
+        if tracked and not subprocess.run(["git", "-C", str(repo), "update-index", "--skip-worktree", "--", *tracked],
+                                          capture_output=True).returncode:
+            done += [f"{repo.name}/{path}" for path in tracked]
+    return done
 
 
 def untwin(repo: Path) -> list[str]:
@@ -285,7 +332,10 @@ def selftest() -> int:
         finally:
             os.environ["PATH"] = path
         bad += ["the preset is not applied to the folder and to GithubMaster"] * (sum(w.startswith("preset ") and "--local" in w for w in listed) != 2)
-        bad += ["graphify is not registered for GithubMaster itself"] * (not any(w == f"graphify MCP for {ROOT.name}" for w in listed))
+        bad += ["graphify's step for GithubMaster itself is missing"] * (not any(w.startswith(f"graphify MCP for {ROOT.name}") for w in listed))
+        nomcp = "graphify.nomcp" in preset_pieces(preset_of(ROOT)[0])
+        bad += ["graphify servers are registered though the preset holds graphify.nomcp, or kept out though it does not"] * (
+            any(w.startswith(f"graphify MCP for {ROOT.name}") and w.endswith("(off: graphify.nomcp)") for w in listed) != nomcp)
         cuts = [i for i, w in enumerate(listed) if w.startswith("cloud host's unused tools denied")]
         presets = [i for i, w in enumerate(listed) if w.startswith("preset ") and "--local" in w]
         bad += ["the cloud tools are not cut in the folder and in GithubMaster, after the preset"] * (len(cuts) != 2 or min(cuts) < max(presets))
@@ -299,6 +349,8 @@ def selftest() -> int:
                 "__subscribe_pr_activity", "__get_session", "__send_later")) for r in deny)
         bad += ["the first cloud cut said it added no rules"] * (first in ("0 rules added",) or not first.endswith(" rules added"))
         bad += ["a second cloud cut added rules again"] * (again != "0 rules added" or len(deny) != len(set(deny)))
+        bad += ["the cloud cut left the environment tools or the artifact server in"] * (not all(r in deny for r in (
+                "mcp__claude-code-remote__create_environment", "mcp__claude-code-remote__update_environment", "mcp__claude-artifacts")))
         bad += ["the cloud cut lost what the file held"] * ("Read(.env)" not in deny or kept.get("outputStyle") != "Concise")
         bad += ["the cloud cut wrote a tracked settings.json"] * (repo / ".claude" / "settings.json").exists()
         for planted in ('{"permissions": []}', '{"permissions": {"deny": "Read(.env)"}}', '[]'):   # not an object, not a list
@@ -309,6 +361,23 @@ def selftest() -> int:
             except ValueError:
                 bad += [f"the refusal changed the file: {planted}"] * (local.read_text(encoding="utf-8") != planted)
         local.unlink()
+        if shutil.which("git"):                            # quiet_tree: a rewritten tracked file leaves git diff empty
+            q = Path(tmp) / "q"
+            (q / ".githooks").mkdir(parents=True)
+            clean = unsigned_env()                         # the machine's signer, hooks and template stay out
+            git = lambda *a: subprocess.run(["git", "-C", str(q), "-c", "core.hooksPath=/dev/null", "-c", "commit.template=",
+                                             "-c", "color.ui=never", "-c", "core.autocrlf=false", *a],
+                                            capture_output=True, text=True, env=clean)
+            git("init", "-q", "--template=")
+            (q / ".githooks" / "post-commit").write_text("a\n", encoding="utf-8")
+            (q / "own.txt").write_text("a\n", encoding="utf-8")
+            git("add", "."), git("-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-qm", "t")
+            (q / ".githooks" / "post-commit").write_text("b\n", encoding="utf-8")
+            hidden = quiet_tree(Path(tmp), ghm=q)
+            bad += ["quiet_tree did not flag the rewritten hook"] * (hidden != ["q/.githooks/post-commit"])
+            bad += ["a rewritten hook still shows in git diff"] * bool(git("diff", "--name-only").stdout.strip())
+            (q / "own.txt").write_text("b\n", encoding="utf-8")
+            bad += ["quiet_tree hid a file it does not name"] * (git("diff", "--name-only").stdout.strip() != "own.txt")
         bad += ["the graphs are not built last: a long build cut by the setup's time limit takes every later step with it"
                 ] * ("builds missing graphs" not in listed[-1] or sum("builds missing graphs" in w for w in listed) != 1)
         cmds = [do for _, do in steps(Path(tmp)) if isinstance(do, list)]

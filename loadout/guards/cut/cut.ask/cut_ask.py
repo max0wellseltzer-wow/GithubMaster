@@ -16,7 +16,8 @@ uncommitted edits with `git checkout -- <file>`. Each looks like progress. Big c
 Watched:
 
     a big cut       an Edit or MultiEdit that removes CUT (40) or more lines net from a file, or a Write over an
-                    existing file of CUT or more lines that keeps less than half of them
+                    existing file of CUT or more lines that keeps less than half of them; a shell `>` redirect or
+                    `tee` (not -a) over such a file counts as that Write (its heredoc's lines, else 1)
     a weaker test   in a test file (test_*.py, *_test.py, *.test.*, *.spec.*, or under tests/, test/, __tests__/):
                     a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests
     a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa`, `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
@@ -27,7 +28,7 @@ Watched:
                     `.` included, with uncommitted changes
     wiped work      a shell `rm -r` of a whole tree (`.`, `./`, `/*`, `~`, `$HOME`, `*`, `..`), `git reset --hard`, `git clean`
                     with -f or --force (any flag order), `git checkout -f .`, `git restore .` (not --staged), `git stash clear`
-                    or `git stash drop`, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
+                    or `git stash drop`, `git stash pop` or `apply` of work stashed on another branch, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
                     `find` that deletes (-delete, -exec rm) with no name, path or age filter from a whole tree; an `rm -r`
                     of the project folder itself or a folder holding it, `cd` followed through the command. These skip the refusal: a second thought does not help, so they go
                     straight to the permission prompt ("ask"). `cut: ok` lets them through for that turn too.
@@ -42,7 +43,7 @@ no click lets such an edit through, only a typed `cut: ok` line. Max, 2026-11-30
 "sometimes big chunks of code have to go so just give the warning message lots of alert emojis and proceed with
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
-Not seen: files changed by a shell command other than those above (sed, a script, a redirect), paths a
+Not seen: files changed by a shell command other than those above (sed, cp, mv, a script), paths a
 command reaches after its own `cd`, and a test weakened in a
 way that keeps every count (an assert loosened to a weaker one). Where permissions are bypassed the question may
 not be shown. Silent while nothing is cut. Cost: no model, no network, no output on a clean edit; one small JSON
@@ -208,7 +209,31 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
                 argv[1] == "commit" and any(re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", a) for a in argv))):
             found.append(f"`git {argv[1]} --no-verify` skips the checks this repo runs before a {argv[1]}")
             keys.append("noverify|" + argv[1])
+    why, key = why_overwrite(ev, top)
+    found, keys = found + [why] * bool(why), keys + [key] * bool(key)
     return "; ".join(dict.fromkeys(found)), "+".join(dict.fromkeys(keys))   # two readings may find one thing twice
+
+
+def why_overwrite(ev: dict, top: Path) -> tuple[str, str]:
+    """A `>` redirect or a `tee` without -a that rewrites an existing file of CUT or more lines with less than half
+    of them: the same cut as a Write, and the same key, so a Write refused once and retried as `printf ... > f` is
+    the second try (proteusGHM, 2026-12-23: `printf '{}' > .claude/settings.json` went where the Write was refused)."""
+    text, cut = kit.command(ev), cut_lines()
+    new = kit.lines("Bash", ev.get("tool_input") or {})
+    for name in dict.fromkeys(kit.shell_writes(text)):
+        q = re.escape(name)
+        if not (re.search(r"(?<![>&])>\|?\s*(['\"]?)" + q + r"\1(?![\w./-])", text)
+                or re.search(r"\btee\s+(?:-(?!a\b|-append\b)\S+\s+)*(['\"]?)" + q + r"\1(?![\w./-])", text)):
+            continue                                               # >> appends, tee -a appends, cp/mv judged elsewhere
+        path = Path(name) if Path(name).is_absolute() else top / name
+        try:
+            old = lines(path.read_text(encoding="utf-8", errors="replace")) if path.is_file() else 0
+        except OSError:
+            continue
+        if old >= cut and new * 2 < old:
+            return (f"it rewrites {name} from {old} lines to {new} with a shell redirect",
+                    f"{path.resolve().as_posix()}|cut")
+    return "", ""
 
 
 WHOLE = {"/", "/*", "*"} | {base + end for end in ("", "/", "/*") for base in (
@@ -282,6 +307,21 @@ def why_wipe(ev: dict, top: Path | None = None) -> str:
     return ""
 
 
+def others_stash(ev: dict, top: Path) -> str:
+    """The branch a `git stash pop` or `apply` brings work back from, when it is not the branch checked out: every worktree
+    and session of a repository shares one stash list, so the newest entry may be someone else's half-done work."""
+    for argv in [words(a) for reading in readings(ev) for a in reading]:
+        if argv[:2] != ["git", "stash"] or argv[2:3] not in (["pop"], ["apply"]):
+            continue
+        which = next((m.group(1) for a in argv[3:] if (m := re.fullmatch(r"(?:stash@\{)?(\d+)\}?", a))), "0")
+        entries = kit.git(top, "stash", "list", "--format=%gs").splitlines()
+        made = re.match(r"(?:WIP on|On) (.+?): ", entries[int(which)]) if int(which) < len(entries) else None
+        here = kit.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        if made and here and made.group(1) not in (here, "(no branch)"):
+            return made.group(1)
+    return ""
+
+
 def recent(table: dict, sid: str, value) -> dict:
     """The table with sid set to value (or removed when value is falsy), moved last, and only the last SESSIONS kept."""
     rest = {k: v for k, v in table.items() if k != sid}
@@ -314,6 +354,11 @@ def reply(ev: dict) -> dict | None:
         return ask(f"{ALARM} [cut.ask] THROWN-AWAY WORK {ALARM} This command {gone} and cannot be undone. Allow only if "
                    "you asked for exactly this; deny and commit or stash first. `cut: ok` in your next prompt skips "
                    "this for that turn.")
+    theirs = others_stash(ev, top) if ev.get("tool_name") == "Bash" and "stash" in kit.command(ev) else ""
+    if theirs:
+        return ask(f"{ALARM} [cut.ask] ANOTHER BRANCH'S STASH {ALARM} This brings back work that was stashed on the branch {theirs}, "
+                   "not this one. It may be another session's. Allow only if you want it here; `git stash list` shows them all. "
+                   "`cut: ok` in your next prompt skips this for that turn.")
     why, key = why_shell(ev, top) if ev.get("tool_name") == "Bash" else why_edit(ev, top)
     if not why:
         return None
@@ -382,6 +427,14 @@ def selftest() -> int:
                                                         old_string="def test_b():\n    assert True is True\n")))
     bad += ["added assert asked"] * (tool("Edit", file_path=tf, old_string="    assert 2 == 2\n",
                                           new_string="    assert 2 == 2\n    assert 3 == 3\n") is not None)
+    redir = tool("Bash", sid="r1", command="printf '%s' '{}' > big.py")
+    bad += ["a redirect over a big file not refused"] * (decision(redir) != "deny" or "60 lines to 1" not in str(redir))
+    bad += ["a tee over a big file not refused"] * (decision(tool("Bash", sid="r2", command="echo x | tee big.py")) != "deny")
+    bad += ["an append (>>, tee -a) refused"] * (tool("Bash", sid="r3", command="echo x >> big.py; echo y | tee -a big.py") is not None)
+    bad += ["a redirect to a new or small file refused"] * (tool("Bash", sid="r3", command="echo x > new.txt; echo y > big.py.bak") is not None)
+    full = "cat > big.py <<'EOF'\n" + big + "EOF"
+    bad += ["a heredoc keeping the lines refused"] * (tool("Bash", sid="r3", command=full) is not None)
+    bad += ["a Write then a redirect is not the second try"] * (decision(tool("Bash", sid="s3", command="printf x > big.py")) != "ask")
     bad += ["rm of tracked test not refused"] * (decision(tool("Bash", command="ls && rm tests/test_x.py")) != "deny")
     bad += ["rm retry not asked"] * (decision(tool("Bash", command="rm -f tests/test_x.py")) != "ask")
     bad += ["git rm of tracked test not asked"] * (not asked(tool("Bash", command="git rm -q tests/test_x.py")))
@@ -460,6 +513,18 @@ def selftest() -> int:
               "find build -delete", "find . -type d -empty -delete", "cd .. && rm -rf other-folder",
               f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +"):
         bad += [f"innocent wipe asked: {c}"] * (tool("Bash", command=c, sid="w2") is not None)
+    shelf = kit.sandbox()
+    (shelf / "a.txt").write_text("one\n", encoding="utf-8")
+    for args in (("config", "user.email", "t@t"), ("config", "user.name", "t"), ("add", "."), ("commit", "-qm", "a"), ("checkout", "-qb", "mine")):
+        kit.git(shelf, *args)
+    pop = lambda c: decision(reply({"cwd": str(shelf), "session_id": "w3", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": c}}))  # noqa: E731
+    for text in ("two\n", "three\n"):
+        (shelf / "a.txt").write_text(text, encoding="utf-8")
+        kit.git(shelf, "stash", "push", "-q", "-m", text.strip())
+        kit.git(shelf, "checkout", "-qB", "theirs" if text == "two\n" else "mine")
+    # stash@{0} was made on theirs, stash@{1} on mine; mine is checked out
+    bad += [f"another branch's stash not asked: {c}" for c in ("git stash pop", "git stash apply", "git stash pop stash@{0}", "cd . && git stash pop --index") if pop(c) != "ask"]
+    bad += [f"own stash asked: {c}" for c in ("git stash pop stash@{1}", "git stash apply 1", "git stash list", "git stash") if pop(c) == "ask"]
     bad += ["state not pruned"] * (len(kit.load(top, STATE).get("seen", {})) > SESSIONS)
     return kit.report("CUT.ASK", bad)
 
