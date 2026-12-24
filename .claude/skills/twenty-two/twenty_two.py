@@ -45,13 +45,13 @@ def run(exe: str, args: list, out: Path) -> subprocess.CompletedProcess:
 
 
 def scratch_repo(folder: Path) -> Path:
-    """Six files in two groups that change together: the least a star chart can be drawn from."""
+    """Twelve files in four groups that change together: with fewer, files dealt out at random pair up nearly as often."""
     git = ["git", "-C", str(folder), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
            "-c", f"core.hooksPath={folder}", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false"]
     folder.mkdir()
     subprocess.run([*git, "init", "-q"], check=True, capture_output=True)
-    for turn in range(12):
-        for name in (("a", "b", "c") if turn % 2 else ("x", "y", "z")):
+    for turn in range(24):
+        for name in ("abc", "def", "uvw", "xyz")[turn % 4]:
             (folder / f"{name}.txt").write_text(f"{turn}\n", encoding="utf-8")
         subprocess.run([*git, "add", "."], check=True, capture_output=True)
         subprocess.run([*git, "commit", "-q", "-m", f"turn {turn}"], check=True, capture_output=True)
