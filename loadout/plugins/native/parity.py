@@ -828,9 +828,18 @@ def drop(*tops: Path) -> None:
             shutil.rmtree(d, ignore_errors=True)
 
 
+def unmatched(only: list | None) -> list:
+    """The names in --only that no case here runs ("(no case at all)" when --only is not given and there is none)."""
+    here = {name.split()[0] for name, case in all_cases().items() if (LOADOUT / case[0]).is_file()}
+    return [stem for stem in only if stem not in here] if only is not None else [] if here else ["(no case at all)"]
+
+
 def main() -> int:
-    exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
+    if unmatched(only):                                       # nothing compared is not PARITY OK (2026-12-24)
+        print("PARITY FAILED: no parity case for " + ", ".join(unmatched(only)))
+        return 1
+    exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     if "--fuzz" in sys.argv:
         at = sys.argv.index("--fuzz") + 1
         n = int(sys.argv[at]) if at < len(sys.argv) and sys.argv[at].isdigit() else 40
