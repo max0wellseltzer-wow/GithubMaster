@@ -1,0 +1,1 @@
+2026-12-24T06:58 | /home/user/GithubMaster/.claude/worktrees/b4 | haiku | 1/1 right | 0 no key | 0 no answer | 5,159,683 tokens | 1379 s | $0.28 | headroom-exam.toml d0d6ea331103 | arm race-early
