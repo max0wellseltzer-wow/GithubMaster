@@ -188,6 +188,21 @@ def ends(text: str, size: int, where: str | None = None) -> str:
             f"{f'; the whole task is in {where}' if where else ''}] … {text[-tail:]}")
 
 
+def written(note: Path) -> float:
+    """When a note was written: the date (and time) in its name, else its last commit, else the file's own time. The
+    file's time comes last: in a fresh clone it is the minute of the clone, for every note there is."""
+    named = re.match(r"(\d{4})-(\d{2})-(\d{2})(?:_(\d{2})(\d{2})(?!\d))?", note.name)
+    try:
+        if named:
+            return datetime(*(int(part or 0) for part in named.groups())).timestamp()
+    except (ValueError, OverflowError, OSError):
+        pass
+    try:
+        return float(git(note.parent, "log", "-1", "--format=%ct", "--", note.name) or note.stat().st_mtime)
+    except (OSError, ValueError):
+        return 0.0
+
+
 def handoff(repo: Path) -> Path | None:
     """The newest handoff note under a week old: a dated note in the handoff folder (GHM_HANDOFF_DIR, else the
     first of HANDOFFS that has one), else any *handoff*.md a session left in scratch/, where tasks often ask for
@@ -197,7 +212,7 @@ def handoff(repo: Path) -> Path | None:
     if not notes and (repo / "scratch").is_dir():
         notes = sorted((n for n in (repo / "scratch").rglob("*.md") if "handoff" in n.name.lower()),
                        key=lambda n: n.stat().st_mtime)
-    return notes[-1] if notes and time.time() - notes[-1].stat().st_mtime < WEEK else None
+    return notes[-1] if notes and time.time() - written(notes[-1]) < WEEK else None
 
 
 def open_questions(path: str | None, window: int = 40, keep: int = 3) -> list[str]:
@@ -286,7 +301,7 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
         lines.insert(1, f"session type: {word}")
     note = handoff(repo)
     if note:      # second line, so the cap never cuts it
-        lines.insert(1, f"newest handoff ({int((time.time() - note.stat().st_mtime) // 3600)} h old): {note.as_posix()} ; read it first.")
+        lines.insert(1, f"newest handoff ({max(0, int((time.time() - written(note)) // 3600))} h old): {note.as_posix()} ; read it first.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
@@ -386,6 +401,12 @@ def selftest() -> int:
     (repo / "scratch").mkdir(exist_ok=True)
     (repo / "scratch" / "handoff.md").write_text("left: change 3\n", encoding="utf-8")
     bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
+    (repo / "handoffs").mkdir()                          # a fresh clone: the file is seconds old, the note is not
+    (repo / "handoffs" / "2020-10-01_0900_x_handoff.md").write_text("old\n", encoding="utf-8")
+    bad += ["an old note in a fresh clone was offered as new"] * ("newest handoff" in packet(repo, str(log)))
+    (repo / "handoffs" / f"{time.strftime('%Y-%m-%d_%H%M', time.localtime(time.time() - 7300))}_x_handoff.md").write_text("new\n", encoding="utf-8")
+    bad += ["a note's age is not the one in its name"] * ("newest handoff (2 h old)" not in packet(repo, str(log)))
+    shutil.rmtree(repo / "handoffs")
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
     (repo / ".claude").mkdir(exist_ok=True)
