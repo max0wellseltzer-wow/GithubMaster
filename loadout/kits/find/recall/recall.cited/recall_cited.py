@@ -39,9 +39,9 @@ def cited_read(top: Path, session: str, transcript: list = ()) -> list[str]:
     try:
         rows = target.read_text(encoding="utf-8").splitlines()
     except OSError:
-        asked = [Path(str((ask or {}).get("file_path") or "")) for _, name, ask in kit.tool_uses(list(transcript)) if name == "Read"]
-        return sorted({file.relative_to(top).as_posix() if file.is_absolute() else file.as_posix() for file in asked
-                       if file.suffix == ".md" and (not file.is_absolute() or file.is_relative_to(top))})
+        here = top.resolve()                    # joined and resolved: on Windows "/x.md" is not absolute, on a Mac /var is a link
+        asked = [(here / str((ask or {}).get("file_path") or "")).resolve() for _, name, ask in kit.tool_uses(list(transcript)) if name == "Read"]
+        return sorted({file.relative_to(here).as_posix() for file in asked if file.suffix == ".md" and file.is_relative_to(here)})
     return sorted({row.split("\t", 1)[0] for row in rows if row.endswith(".md") or ".md\t" in row})
 
 
