@@ -11,12 +11,16 @@ because a bench row said so. Four kinds:
   KEPT-ON   a lever measured to save nothing when off, held on
   HEALTH    a fault found once, checked every time    (--apply repairs it where it can)
 A blessing without a receipt is not added here. Receipts are in workshop/vaults/wayfinder/first-whole-preset/
-(22-cards.md, 23-hard.md). Only settings.local.json among the local files is touched, and only by the twins repair.
+(22-cards.md, 23-hard.md), or a bet in workshop/bench/changes.txt: a receipt naming `chg-N` is checked against that
+file (lock intact, settled EFFECTIVE, held on its --transfer sheet; evolveGHM.receipt_holds), and a false one fails
+the run. Prose receipts are not checked. Only settings.local.json among the local files is touched, and only by the twins repair.
 """
 from __future__ import annotations
 
 import filecmp
+import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -79,6 +83,25 @@ def bench_envsafe(repo: Path) -> bool:
 def bill_right(repo: Path) -> bool:
     bill = repo / "loadout/kits/limit/budget/budget.bill/install.py"
     return bill.is_file() and subprocess.run([sys.executable, "-B", str(bill), "--selftest"], capture_output=True).returncode == 0
+
+
+def evolve():
+    """evolveGHM, the bench tool that keeps changes.txt, loaded from this GithubMaster."""
+    spec = importlib.util.spec_from_file_location("evolveGHM", G.parent / "workshop/bench/evolveGHM.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def false_receipts(repo: Path, blessings: list) -> list:
+    """'<blessing>: chg-N: why' for every changes.txt receipt that does not hold. No chg-N named: nothing is read."""
+    named = [(b[0], b[3]) for b in blessings if re.search(r"\bchg-\d+\b", b[3])]
+    if not named:
+        return []
+    ev, bench = evolve(), repo / "workshop/bench"
+    bets, rows = ev.read_changes(bench / "changes.txt"), (ev.sibling("armsGHM").load(bench / "usage.txt")
+                                                         if (bench / "usage.txt").is_file() else [])
+    return [f"{name}: {fault}" for name, receipt in named for fault in ev.receipt_faults(receipt, bets, rows)]
 
 
 R22, R23 = "22-cards.md", "23-hard.md"
@@ -160,6 +183,12 @@ def selftest() -> int:
         bad += ["a deny rule already there was lost"] * ("Artifact" not in s["permissions"]["deny"])
         bad += ["an env value the repo owns was lost"] * (s["env"].get("GHM_OWNER") != "Max")
         bad += ["a second apply changed something"] * (apply(r) != [])
+        cited = [("x", "ON", "", "changes.txt chg-1 EFFECTIVE", None, None)]
+        bad += ["a prose receipt was checked"] * (false_receipts(r, [("x", "ON", "", R22, None, None)]) != [])
+        bad += ["a chg receipt with no bet passed"] * (not false_receipts(r, cited))
+        (r / "workshop/bench").mkdir(parents=True)
+        (r / "workshop/bench/changes.txt").write_text(json.dumps({"type": "bet", "id": "chg-1", "lock": "forged"}) + "\n")
+        bad += ["a forged chg receipt passed"] * ("lock" not in " ".join(false_receipts(r, cited)))
     for b in bad:
         print("  " + b)
     print("BLESS FAILED" if bad else f"BLESS OK ({len(BLESSINGS)} blessings; apply holds them, keeps the repo's own, idempotent)")
@@ -177,5 +206,7 @@ if __name__ == "__main__":
     for name, kind, held, what, receipt, act in rows:
         print(f"{'HELD   ' if held else 'MISSING'} {kind:8} {name:14} {what}\n{'':25}receipt: {receipt}")
     missing = [r for r in rows if not r[2]]
-    print(f"{len(rows) - len(missing)} of {len(rows)} blessings held")
-    sys.exit(1 if missing else 0)
+    false = false_receipts(repo, BLESSINGS)
+    print("\n".join(f"FALSE RECEIPT {f}" for f in false))
+    print(f"{len(rows) - len(missing)} of {len(rows)} blessings held" + (f"; {len(false)} false receipts" if false else ""))
+    sys.exit(1 if missing or false else 0)

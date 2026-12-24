@@ -233,9 +233,54 @@ def pieces_sha(name: str) -> str | None:
     tool = preset_tool()
     digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.settings_merge.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
-            digest.update(path.name.encode() + path.read_bytes())
+        tree_digest(digest, tool.settings_merge.find_piece(piece.split()[0], G))
     return digest.hexdigest()[:12]
+
+
+def tree_digest(digest, folder: Path) -> None:
+    """Feed every file of a piece's folder (name and bytes, in order) into digest: the piece's code, for a sha."""
+    for path in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        digest.update(path.name.encode() + path.read_bytes())
+
+
+def incident_sha(where: str) -> str | None:
+    """The version of what answers an incident typed in `where`: the project start and every piece its stack names, or
+    a repo's committed .claude folder. A guard edit changes it, so evolveGHM.py can settle a bet on an incident."""
+    if where == "project":
+        digest = hashlib.sha256()
+        for piece in ["starts/project/project.base", *stack_file("project")]:
+            tree_digest(digest, G / piece)
+        return digest.hexdigest()[:12]
+    repo = incident_repo(where)                # C:/GithubMaster is this checkout on Linux; None: not on this machine
+    if repo is None:
+        return None
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD:.claude"], capture_output=True, text=True).stdout.strip()[:12] or None
+
+
+def incident_rows(cases: list, got: dict, shas: dict, when: str) -> list[dict]:
+    """One usage-log row per incident replayed, graded like an exam question: RIGHT when answered as Max wants.
+    Arm `incidents:<where>`, sheet `incidents.txt`, question `<tool>-<hash of where, tool and typed>`: adding an
+    incident keeps every other question's id, so the before and after of a guard edit still meet. One this machine
+    could not try (its repo is elsewhere) is no answer, so it gets no row."""
+    return [{"t": when, "repo": at, "arm": f"incidents:{at}", "model": "haiku", "sheet": "incidents.txt",
+             "q": incident_id(at, tool, typed), "verdict": "RIGHT" if got.get((at, tool, typed)) == want else "WRONG",
+             "want": want, "got": got.get((at, tool, typed)), "implements": False, "pieces_sha": shas.get(at),
+             "cost_list_usd": 0.0} for want, at, tool, typed, _ in cases if got.get((at, tool, typed)) != "not-tried"]
+
+
+def incident_id(where: str, tool: str, typed: str) -> str:
+    return f"{tool}-{hashlib.sha256(f'{where}|{tool}|{typed}'.encode()).hexdigest()[:8]}"
+
+
+def incidents_selftest() -> bool:
+    """Rows a replay writes: graded against want, ids stable, an id kept when an incident is added beside it."""
+    cases = [("asked", "project", "Bash", "git push", "s"), ("refused", "project", "Bash", "rm -rf /", "s")]
+    got = {("project", "Bash", "git push"): "asked", ("project", "Bash", "rm -rf /"): "allowed"}
+    rows = incident_rows(cases, got, {"project": "abc"}, "2026-11-28T00:00:00")
+    more = incident_rows(cases + [("asked", "project", "Bash", "git commit", "s")], got, {"project": "abc"}, "x")
+    elsewhere = incident_rows([("asked", "D:/Elsewhere", "Bash", "x", "s")], {("D:/Elsewhere", "Bash", "x"): "not-tried"}, {}, "x")
+    return (elsewhere == [] and incident_sha("D:/Elsewhere") is None and [r["verdict"] for r in rows] == ["RIGHT", "WRONG"] and rows[0]["q"] == more[0]["q"] == incident_id("project", "Bash", "git push")
+            and rows[0]["arm"] == "incidents:project" and rows[0]["pieces_sha"] == "abc" and len({r["q"] for r in more}) == 3)
 
 
 def evolve_tool():
@@ -975,6 +1020,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
+              ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
@@ -1319,10 +1365,15 @@ def incidents() -> int:
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
-            f"{at} | {tool} | `{typed}` | {story} |" for want, at, tool, typed, story in cases]
+            f"{at} | {tool} | `{typed}` | {story} | {incident_id(at, tool, typed)} |" for want, at, tool, typed, story in cases]
+    shas = {at: incident_sha(at) for at in dict.fromkeys(case[1] for case in cases)}
+    if tried := incident_rows(cases, got, shas, time.strftime("%Y-%m-%dT%H:%M:%S")):
+        rowsGHM.append(USAGE, "\n".join(json.dumps(row) for row in tried))
     page = ["# Incidents replayed", "", "Generated by `workshop/bench/benchGHM.py --incidents` from `incidents.txt`. Never edited by hand.",
             "", "Each line was typed into a real Claude Code session in a throwaway workspace. Got = how the workspace "
-            "answered it.", "", "| | want | got | where | tool | typed | what happened |", "|---|---|---|---|---|---|---|", *rows]
+            "answered it. Each replay is also a row of the usage log (arm `incidents:<where>`, sheet `incidents.txt`, question = id), "
+            "so a guard edit can be bet on and settled with workshop/bench/evolveGHM.py.", "",
+            "| | want | got | where | tool | typed | what happened | id |", "|---|---|---|---|---|---|---|---|", *rows]
     INCIDENTS.with_name("INCIDENTS.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(rows))
     return 1 if any("OPEN" in row for row in rows) else 0
