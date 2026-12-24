@@ -186,6 +186,8 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     sys.exit(main())
