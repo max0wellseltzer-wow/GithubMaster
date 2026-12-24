@@ -4,7 +4,7 @@
     python install.py --selftest
 
 Copies absent.py to .claude/hooks/ and adds it as a PostToolUse hook on Glob and Grep, a PostToolUseFailure hook on
-Read and a SessionStart hook. It keeps .claude/absent.jsonl in the repo. Cost every session: at most 12 lines at
+Read and a SessionStart hook. It keeps .claude/absent.jsonl in the repo, out of git's sight. Cost every session: at most 12 lines at
 start, none when nothing was missed. Stacks on anything, recall.ledger included. Safe to run again.
 """
 
