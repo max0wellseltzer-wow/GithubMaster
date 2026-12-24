@@ -439,7 +439,8 @@ def selftest() -> int:
         hooks.mkdir(parents=True)
 
         def commit(root: Path, words: str) -> None:
-            for args in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", words]):
+            # --allow-empty: with no Assay checkout the steps below reach a commit with nothing new in it
+            for args in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", words]):
                 subprocess.run(["git", *calm, *args], cwd=root, capture_output=True, check=True)
         names = ("level", "behind", "ruled", "adopted", "clash", "lost", "unruled", "stale_line", "selfcheck", "kept", "bare",
                  "bare_now")
