@@ -14,6 +14,7 @@ shell turns an unquoted ~ into the home folder and ? into file names, and bash r
     ^   family        wavewant^                           the tree of saved words it was built from, all the way down
     %   drift         flowtime% --reading "<how it was just used>"   word overlap of that use with the saved meaning
     ?   find          ?-clock = flowtime, river-clock = ?   one unknown, anywhere: spells in the book that fit
+                      ? streak                            words after ? : spells that hold them all, in any part
 
 A spell's parts: meaning (one line; Claude works it out in the session, Max confirms it), button (optional: a ghm button
 the word runs, made through chainGHM, same fence), proof (told = saved; checked = a blind reader got the meaning from
@@ -162,6 +163,8 @@ def parse(text: str) -> dict:
             if law:
                 raise SystemExit(f"REFUSED: a law goes on a saved spell, not on {mark}")
             return {"what": what, "chain": [], "target": "", "word": word, "law": "", "stands": ""}
+    if re.fullmatch(r"\?\s+[^=>?]+", text) and not law:
+        return {"what": "search", "chain": [], "target": "", "word": text[1:].strip().lower(), "law": "", "stands": ""}
     left, eq, word = (s.strip() for s in text.partition("="))
     left, gt, target = (s.strip() for s in left.partition(">"))
     chain = chain_of(left)
@@ -227,6 +230,8 @@ def solve(rows: list[dict], text: str) -> list[dict]:
     """Spells that fit a pattern: one ? in the chain (any one word) or as the word; no ? lists the exact chain."""
     spell = parse(text)
     parts, word = spell["chain"], spell["word"]
+    if spell["what"] == "search":
+        return [row for row in rows if all(w in f"{row['word']} {row['chain']} {row['meaning']} {row['stands']}".lower() for w in word.split())]
     def fits(row):
         have = row["chain"].split(" > ")[0].split("-")
         return (len(have) == len(parts) and all(p in ("?", h) for p, h in zip(parts, have))
@@ -714,6 +719,8 @@ def selftest() -> int:
         with contextlib.redirect_stdout(io.StringIO()):
             expect("cli propose", main(["propose", "--folder", str(prose), "--book", str(book)]), 0)
         expect("fuzz holds its invariants", fuzz(60), [])
+        expect("? word searches every part", [r["word"] for r in solve(read(book), "? TIMED waves")], ["wavewant"])
+        expect("? word with no match", solve(read(book), "? zebra"), [])
         # the command line, quietly
         with contextlib.redirect_stdout(io.StringIO()) as said:
             expect("cli list", main(["list", "--book", str(book)]), 0)

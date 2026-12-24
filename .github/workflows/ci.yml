@@ -83,6 +83,11 @@ jobs:
         run: python -B workshop/bench/checkupGHM.py
       - name: the ghm surface holds (every pinned ghm command prints what CONTRACT.md promises)
         run: python -B workshop/bench/surfaceGHM.py
+      - name: ghm-free plugin (routing, doc numbers, room script selftests, no traceback on --help, zip not stale)
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --quiet openpyxl pillow
+          python -B apps/free-plugin/pack.py --selftest
 
   native:
     name: native hooks (${{ matrix.os }})

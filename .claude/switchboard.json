@@ -9,7 +9,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:guard",
@@ -18,7 +19,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:rtk_guard",
@@ -27,7 +29,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:rtk.hook",
@@ -45,7 +48,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/herdr/herdr.verbs/herdr_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:skill_cue.edit",
@@ -475,6 +479,24 @@
       "event": "Stop",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py\" --receipt workshop/bench/sessions.csv",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:config_seal.hook",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/config_seal.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:config_seal.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/config_seal.py\" --hook",
       "timeout": 1800,
       "mode": "on",
       "cap": 0

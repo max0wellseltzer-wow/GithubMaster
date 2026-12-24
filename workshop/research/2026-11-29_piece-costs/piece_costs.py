@@ -50,7 +50,7 @@ def ratios(lines) -> dict:
     return {arm: statistics.median(v) for arm, v in out.items()}
 
 
-def pieces_of(presets: Path) -> dict:
+def held_by_preset(presets: Path) -> dict:
     held = {}
     for path in presets.rglob("*.json"):
         try:
@@ -102,7 +102,7 @@ def main() -> int:
         return selftest()
     usage = ROOT / "workshop" / "bench" / "usage.txt"
     arm_ratio = ratios(rowsGHM.lines(usage))
-    held = pieces_of(ROOT / "loadout" / "presets")
+    held = held_by_preset(ROOT / "loadout" / "presets")
     rows = table(arm_ratio, held)
     print(f"{len(arm_ratio)} arms have a ratio against bare; {sum(a in held for a in arm_ratio)} have a preset file.")
     print("\n| piece | arms with it | ratio with | ratio without | diff |\n|---|---|---|---|---|")

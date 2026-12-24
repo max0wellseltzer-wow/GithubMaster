@@ -87,4 +87,9 @@ def main(args):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except OSError as e:
+        sys.exit(f"provenance: {e.strerror}: {e.filename}\nusage: python3 -I provenance.py note.md [more.md ...] [--today YYYY-MM-DD]")

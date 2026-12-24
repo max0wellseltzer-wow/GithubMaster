@@ -223,6 +223,8 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if a != "--model"]
     model = sys.argv[sys.argv.index("--model") + 1] if "--model" in sys.argv else "haiku"
     args = [a for a in args if a != model]
+    if not args:
+        sys.exit("usage: python -B workshop/bench/liveGHM.py all | <case>... [--model M]   (runs Claude Code: spends tokens)\ncases: " + " ".join(CASES))
     names = list(CASES) if args == ["all"] else args
     RUNS.mkdir(parents=True, exist_ok=True)
     rows = []

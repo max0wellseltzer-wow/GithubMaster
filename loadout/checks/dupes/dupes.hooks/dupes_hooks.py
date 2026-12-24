@@ -36,9 +36,22 @@ def key(event, matcher, command):
     return (event, matcher or "", " ".join(norm))
 
 
+def shared(path, d):
+    """settings.json's hooks as they run: where a switchboard runs them, its slots stand in place of its one entry
+    per event (doctorGHM.through_board). A copy of this file installed alone cannot reach it and
+    reads the file as written."""
+    path = Path(path)
+    loadout = next((q for q in Path(__file__).resolve().parents if (q / "doctorGHM.py").is_file()), None)
+    if path.name != "settings.json" or not loadout or not path.with_name("switchboard.json").is_file():
+        return d
+    sys.path.insert(0, str(loadout))
+    import doctorGHM
+    return doctorGHM.through_board(path.parent.parent, d)
+
+
 def hooks(path):
     try:
-        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        d = shared(path, json.loads(Path(path).read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return []
     out = []
@@ -115,6 +128,11 @@ def selftest():
         bad += ["fix removed a hook that is not a twin"] * (len(left) != 3)
         bad += ["no backup kept"] * (not (r / ".claude/settings.local.json.bak").exists())
         bad += ["second fix changed something"] * (fix(r) != 0)
+        (r / LAYERS[0]).write_text(json.dumps({"hooks": {"Stop": [hook('python -S -B "$D/.claude/hooks/switchboard.py" run Stop')]}}))
+        (r / ".claude/switchboard.json").write_text(json.dumps({"slots": [{"id": "Stop:s", "event": "Stop", "matcher": "", "mode": "on",
+                                                                          "command": 'python -S -B "$D/loadout/x/slotted.py"'}]}))
+        (r / LAYERS[1]).write_text(json.dumps({"hooks": {"Stop": [hook('python -S -B "$D/.claude/hooks/slotted.py"')]}}))
+        bad += ["a twin of a switchboard slot is not found"] * (len(twins(r)) != 1)
     for b in bad:
         print("  " + b)
     print("DUPES HOOKS FAILED" if bad else "DUPES HOOKS OK (twin by script name, identical strings left to Claude Code, fix keeps a backup)")

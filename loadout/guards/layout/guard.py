@@ -27,9 +27,17 @@ allows the tool call or refuses it, because a printed warning is not a protectio
                            (read with Python's parser) are seen. A path that cannot be
                            read (an unset variable, what $(...) prints) is refused. A relative
                            path is judged where it will land: under the folder the shell
-                           is in, which a `cd` moves. Still a speed bump: `python
-                           script.py` can write anything, and is allowed because
-                           forbidding it would forbid the work.
+                           is in, which a `cd` moves. Also read (red team, 2026-12-19):
+                           a redirect glued to a word (`echo x>f`), eval, busybox, a
+                           heredoc/here-string/echo/base64 -d fed to a shell, awk print >
+                           and system(), ex/vim on a file, git checkout/restore/rm/mv paths,
+                           tar/unzip members, what xargs is fed. A glob that fits a
+                           protected file, and rm/mv/cp -r/rsync/git rm/find -delete of a
+                           folder above one (`rm -r config`, `rm -rf .`), are refused; so
+                           is opaque code (eval, xargs/find -exec writers, a shell fed
+                           stdin, base64) when the command names a protected file.
+                           Still a speed bump: `python script.py` can write anything,
+                           and is allowed because forbidding it would forbid the work.
   PreToolUse Bash, names freeze
                  also refuse `git mv`, `mv`, `rm -r` and `git rm` on a tracked path under loadout/,
                  workshop/ or .claude/ unless the pair `old -> new` (or `old -> (deleted)`) is in
@@ -379,7 +387,7 @@ def start() -> int:
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
 SPLIT = re.compile(r"\|\||&&|(?<![>&])&(?![>&])|[;|\n]")     # a lone & (background) ends a command too
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd", "ln"}
-WRAPPERS = {"env", "command", "builtin", "exec", "sudo", "nice", "nohup", "time", "timeout"}
+WRAPPERS = {"env", "command", "builtin", "exec", "sudo", "doas", "nice", "nohup", "time", "timeout", "busybox", "stdbuf", "setsid"}
 ALWAYS_PROTECTED = ("config/checks.txt", "config/twins-allowed.txt", "config/do-not-edit.txt")   # Max's lists, whatever the list says
 TAKES_LAST = {"cp", "mv", "install", "ln", "rsync"}
 DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
@@ -477,6 +485,9 @@ def place(target: str, base):
     return path if path.is_absolute() else None if base is None else base / path
 
 
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "ash", "mksh", "rbash", "yash", "posh"}
+
+
 def peel(words: list) -> tuple:
     """(the command's own words, the script a shell was told to run or ""): `FOO=1 sudo env -i touch x` is `touch x`,
     `bash -lc 'touch x'` is a script to read again. A prefix used to hide the whole command."""
@@ -486,14 +497,16 @@ def peel(words: list) -> tuple:
             words = words[1:]
             while name in WRAPPERS and words and (words[0].startswith("-") or words[0].isdigit()):
                 words = words[1:]                        # options, and the number `nice -n 5` / `timeout 9` takes
-        elif name in ("sh", "bash", "zsh", "dash") and any(re.fullmatch(r"-\w*c", w) for w in words[1:3]):
+        elif name in SHELLS and any(re.fullmatch(r"-\w*c", w) for w in words[1:3]):
             return words, next((w for w in words[2:] if not w.startswith("-")), "")
+        elif name == "eval" and words[1:]:              # eval 'echo x > f' runs its words as a script (red team, 2026-12-19)
+            return words, " ".join(words[1:])
         else:
             break
     return words, ""
 
 
-def shell_targets(command: str, cwd=None, edits: bool = False, known=None) -> list:
+def shell_targets(command: str, cwd=None, edits: bool = False, known=None, whole: bool = False, _depth: int = 0) -> list:
     """Paths this command would create, as far as the text can say, each as the full path it lands at. A
     relative one lands under the folder the shell is in (`cwd`; the repo root when none is given), and a
     `cd` in the command moves that folder for what follows, until the bracket it sits in closes. After a
@@ -501,56 +514,101 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None) -> li
     back as None: it cannot be judged, so guard_bash refuses it and says to write the path in full.
     A variable is spelled from what the command set (`F=x`, `export F=x`, `for f in a b`) or the environment;
     a $(...) or `...` runs, so its commands are read too, and a path made of what one prints is None. Python run
-    from the line (`python -c CODE`, a heredoc fed to python) is read with Python's own parser (python_writes)."""
+    from the line (`python -c CODE`, a heredoc fed to python) is read with Python's own parser (python_writes).
+    Also read (red team, 2026-12-19): a redirect glued to its word (`echo x>f`), `eval '...'`, `busybox sh -c`, a heredoc,
+    here-string or echo/printf/base64 -d piped into a shell, awk's print > "f" and system("..."), ex/vi/ed on a file,
+    git checkout/restore/rm/mv paths, and what xargs is fed. whole=True gives instead the paths a command removes,
+    moves or replaces as a tree (rm, rmdir, mv, cp -r/rsync into a folder, git rm/mv/checkout/restore, find -delete or
+    find -exec with a writer), so guard_bash can refuse one that holds a protected file."""
     found, base, held = [], Path(cwd) if cwd else ROOT, []
+    if _depth > 8:
+        return [None]
     known = dict(known or {})             # name -> its values (None: set, but to what the text cannot say)
     before, trail = None, []              # where `cd -` goes back to, and what `popd` goes back through
+    def again(script, where, names):
+        """The targets of a script this line runs; a $(...) lifted out of it is put back first, to be read there."""
+        script = re.sub(SUBST + r"(\d+)" + SUBST, lambda m: "$(" + inner[int(m.group(1))] + ")" if int(m.group(1)) < len(inner) else "", script)
+        return shell_targets(script, where, edits, names, whole, _depth + 1) if where else [None]
     for code in python_fed(command or ""):                # python3 - <<'PY' ... PY: the body is the program
-        found.extend(python_landing(code, base, edits, known))
+        found.extend(python_landing(code, base, edits, known, whole))
+    for script in shell_fed(command or ""):               # bash <<'E' ... E: the body is a script
+        found.extend(again(script, base, known))
     # `>|` is a redirect, not a pipe. Normalise it first or the splitter below cuts the
     # command in half and the target is lost.
     text, inner = lift_substitutions(strip_heredocs(command or "").replace(">|", ">"))
+    text = unglue(text)                                   # echo x>f is echo x > f
     for number, body in enumerate(inner):                 # $(pwd), $(mktemp), $(git rev-parse --show-toplevel) print a place we know
         said = known_print(body.strip(), base)
         if said is not None:
             text = text.replace(SUBST + str(number) + SUBST, said)
     cuts = [0] + [cut.end() for cut in SPLIT.finditer(text)]
+    printed = None                                        # what the segment before a pipe prints, when the text says it
     for at, segment in zip(cuts, SPLIT.split(text)):
+        piped_in = printed if at and text[at - 1] == "|" and text[at - 2:at] != "||" else None
+        printed = None
         for number in re.findall(SUBST + r"(\d+)" + SUBST, segment):   # echo $(touch x): what runs inside runs here
-            found.extend(shell_targets(inner[int(number)], base, edits, known) if base else [None])
+            found.extend(again(inner[int(number)], base, known) if int(number) < len(inner) else [None])
         segment = segment.strip()
         opened = len(segment) - len(segment.lstrip("( "))
         held += [base] * segment[:opened].count("(")          # a ( ... ) keeps its cd to itself
-        made = redirect_targets(tokens(segment.lstrip("({ ").rstrip(")} ")))
         raw = tokens(segment.lstrip("({ ").rstrip(")} "))
+        made = [] if whole else redirect_targets(raw)
         remember(raw, known)
         words, script = peel(raw)
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1] if words else ""
         if words and words[0].startswith(("$", SUBST)) and spell(words[0], known) == [None]:
             found.append(None)                           # $(echo touch) x, $UNSET x: what runs cannot be read
         plain = [word for word in words[1:] if not word.startswith("-")]
+        herestring = next((raw[k + 1] for k, w in enumerate(raw[:-1]) if w == "<<<"), None)
+        if not script and name in SHELLS and all(w.startswith("-") and "c" not in w for w in words[1:]):
+            script = herestring if herestring is not None else piped_in or ""     # bash <<< 'cmd', echo 'cmd' | sh
+        if script and re.fullmatch(SUBST + r"\d+" + SUBST, script.strip()):
+            script = ""                                  # eval "$(ssh-agent -s)": the inner command is read above; what it prints is not known
         if script:                                       # bash -c 'touch x': read the script, where the shell is
             inherited = dict(known, **{w.split("=", 1)[0]: spell(w.split("=", 1)[1], known) for w in raw
                                        if re.fullmatch(r"\w+=.*", w)})        # F=x bash -c 'touch $F'
-            found.extend(shell_targets(script, base, edits, inherited) if base else [None])
-        for inner_cmd in carried(name, words[1:]):       # xargs WRITER x, find -exec WRITER x \;: the writer runs here too
-            found.extend(shell_targets(inner_cmd, base, edits, known) if base else [None])
-        if name in TAKES_LAST:
-            sources, landing = lands_in(words[1:], base, known)
-            made.extend(landing + (sources if edits and name == "mv" else []))   # mv takes the source away too
-        if edits and (name in ("tee", "touch", "truncate", "rm", "unlink", "shred") or name in ("sed", "perl", "ruby")
-                      and any(re.match(r"-\w*i|--in-place", w) for w in words[1:])):
-            made.extend(plain)                           # a file already there that is changed in place
+            found.extend(again(script, base, inherited))
+        fed = herestring.split() if herestring is not None else piped_in.split() if piped_in is not None else None
+        for inner_cmd in carried(name, words[1:], fed):  # xargs WRITER x, find -exec WRITER x \;: the writer runs here too
+            found.extend(again(inner_cmd, base, known))
+        if name in ("echo", "printf"):
+            printed = " ".join(w for w in words[1:] if w not in ("-n", "-e", "-E")) if name == "echo" else " ".join(words[1:2])
+        elif name == "base64" and piped_in is not None and any(w in ("-d", "--decode", "-D") for w in words[1:]):
+            printed = unbase64(piped_in)
+        elif name in ("cat", "tee") and piped_in is not None:
+            printed = piped_in
         if PYTHON_RUN.fullmatch(name):
             code = python_inline(text[at:])
             if code is not None:
-                found.extend(python_landing(code, base, edits, known))
+                found.extend(python_landing(code, base, edits, known, whole))
+        if name in AWKS:
+            for kind, said in awk_writes(words[1:]):
+                if kind == "run":
+                    found.extend(again(said, base, known) if said is not None else [None])
+                elif not whole:
+                    made.append(said if said is not None else SUBST)
+        if whole:
+            made.extend(tree_targets(name, words[1:], base, known))
+        elif name in TAKES_LAST:
+            sources, landing = lands_in(words[1:], base, known)
+            made.extend(landing + (sources if edits and name == "mv" else []))   # mv takes the source away too
+        if not whole and edits and (name in ("tee", "touch", "truncate", "rm", "unlink", "shred") or name in ("sed", "perl", "ruby")
+                                    and any(re.match(r"-\w*i|--in-place", w) for w in words[1:])):
+            made.extend(plain)                           # a file already there that is changed in place
+        if not whole and edits and name in EDITORS:
+            made.extend(editor_files(words[1:]))         # ex -sc wq f, vim -es f: the file is written in place
+        if not whole and edits and name in ("tar", "bsdtar", "unzip"):
+            made.extend(archive_members(name, words[1:], base))   # tar xf a.tar config/checks.txt, unzip -o a.zip
+        if not whole and edits and name == "git":
+            made.extend(git_paths(words[1:])[1])         # git checkout HEAD~1 -- f, git restore --source=X f, git rm f
         if name in ("cd", "pushd", "popd"):
             spelled = name != "popd" and len(plain) == 1 and not re.search(r"[$`*?" + SUBST + "]", plain[0])
             there = (place(plain[0], base) if spelled else Path.home() if name == "cd" and not words[1:] else
                      before if words[1:] == ["-"] else trail.pop() if name == "popd" and trail else None)
             trail += [base] if name == "pushd" else []
             before, base = base, there
+        elif whole:
+            pass
         elif name == "dd":
             made.extend(word[3:] for word in words if word.startswith("of="))
         elif name in ("curl", "wget"):
@@ -565,6 +623,236 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None) -> li
         for _ in range(min(len(held), segment[len(segment.rstrip(") ")):].count(")"))):
             base = held.pop()
     return found
+
+
+def unglue(text: str) -> str:
+    """Spaces put round each redirect sign outside quotes, so `echo x>f`, `ls>>f`, `cat a&>f` read as `echo x > f`. A
+    sign glued to a number or & alone stays one word (`2>f`, `&>f`), and so does `>&2`, as redirect_targets reads them."""
+    out, quote, start, i = [], "", 0, 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\" and quote != "'":
+            out.append(text[i:i + 2])
+            i += 2
+            continue
+        if c == "'" and quote != '"' or c == '"' and quote != "'":
+            quote = "" if quote == c else c
+        elif not quote and c == ">" and not text.startswith(">(", i):
+            word = "".join(out[start:])
+            if word and not re.fullmatch(r"\d+|&", word):
+                out.insert(len(out) - 1 if word.endswith("&") and not word.endswith("&&") else len(out), " ")
+            j = i + 1
+            while j < len(text) and text[j] in ">|":
+                j += 1
+            out.append(text[i:j])
+            if j < len(text) and text[j] not in " \t\n&":
+                out.append(" ")
+            start, i = len(out), j
+            continue
+        elif not quote and (c in " \t\n;|()<" or c == "&" and not text.startswith("&>", i)):
+            out.append(c)
+            start, i = len(out), i + 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def shell_fed(command: str) -> list:
+    """The bodies of heredocs fed to a shell to run: `bash <<'E'`, `sh -s <<E`, not `bash x.sh <<E` or `cat <<E`."""
+    bodies = []
+    for found in HEREDOC.finditer(command):
+        line = command[command.rfind(NL, 0, found.start()) + 1:found.start()]
+        words, _ = peel(tokens(SPLIT.split(line)[-1].strip().lstrip("({ ")))
+        if words and words[0].rsplit("/", 1)[-1] in SHELLS and all(w.startswith("-") and "c" not in w for w in words[1:]):
+            rest = command[found.end():].split(NL)[1:]
+            bodies.append(NL.join(rest[:next((i for i, l in enumerate(rest) if l.strip() == found.group(1)), len(rest))]))
+    return bodies
+
+
+def unbase64(text: str):
+    """What base64 -d prints for this text, or None when it is not base64."""
+    import base64
+    import binascii
+    try:
+        return base64.b64decode("".join(text.split()), validate=True).decode("utf-8")
+    except (binascii.Error, ValueError, UnicodeError):
+        return None
+
+
+AWKS = {"awk", "gawk", "mawk", "nawk"}
+AWK_TAKES = {"-v", "-F", "-f", "--assign", "--field-separator", "--file", "-i", "--include", "-l", "--load"}
+AWK_OUT = re.compile(r"\bprintf?\b[^;}\n]*?(>>?|\|)\s*(\"(?:[^\"\\]|\\.)*\"|[^\s;}]+)")
+AWK_SYSTEM = re.compile(r"\bsystem\s*\(\s*(\"(?:[^\"\\]|\\.)*\"|[^)]*)\)")
+
+
+def awk_writes(args: list) -> list:
+    """("file", path) for each print > "path" in an awk program, ("run", command) for each system("...") and print | "cmd";
+    None where the target is built at run time. A program read from a file (-f) is not seen."""
+    i, program = 0, None
+    while i < len(args):
+        if args[i] in AWK_TAKES:
+            if args[i] in ("-f", "--file"):
+                return []
+            i += 2
+            continue
+        if args[i].startswith("-") and args[i] != "-":
+            i += 1
+            continue
+        program = args[i]
+        break
+    if program is None:
+        return []
+    out = []
+    for sign, target in AWK_OUT.findall(program):
+        literal = target[1:-1] if target.startswith('"') and target.endswith('"') else None
+        out.append(("run" if sign == "|" else "file", literal))
+    for target in AWK_SYSTEM.findall(program):
+        out.append(("run", target[1:-1] if target.startswith('"') and target.endswith('"') else None))
+    return out
+
+
+EDITORS = {"ex", "vi", "vim", "nvim", "view", "ed", "red", "vim.tiny", "vim.basic", "nano", "emacs"}
+
+
+def editor_files(args: list) -> list:
+    """The files an editor opens to write: its plain words, past -c CMD, -S FILE, +CMD and their like."""
+    out, skip = [], False
+    for word in args:
+        if skip:
+            skip = False
+        elif word in ("-c", "-S", "-u", "-U", "-i", "-T", "-w", "-W", "--cmd", "-s") or re.fullmatch(r"-[a-zA-Z]*c", word):
+            skip = word != "-s"                          # ex -s is silent; vim -s FILE reads keys from FILE: both kept safe
+        elif not word.startswith(("-", "+")):
+            out.append(word)
+    return out
+
+
+def archive_members(name: str, args: list, base) -> list:
+    """The paths an extraction writes: the members named, else every member the archive on disk lists (up to 50 MB of
+    archive read; a bigger or unreadable one gives None when it names nothing). [] when nothing is extracted."""
+    import tarfile
+    import zipfile
+    if name == "unzip":
+        if any(w in ("-l", "-v", "-t", "-Z", "-p", "-c") for w in args):
+            return []                                    # list, test, or print to stdout
+        where = next((args[k + 1] for k, w in enumerate(args[:-1]) if w == "-d"), "")
+        plain = [w for k, w in enumerate(args) if not w.startswith("-") and (k == 0 or args[k - 1] not in ("-d", "-x", "-P"))]
+        archive, members = (plain[0], plain[1:]) if plain else ("", [])
+    else:
+        first = args[0] if args else ""
+        extracting = "--extract" in args or "--get" in args or re.fullmatch(r"-?[A-Za-z]*x[A-Za-z]*", first) is not None
+        if not extracting:
+            return []
+        where, archive, members, k = "", "", [], 0
+        while k < len(args):
+            w = args[k]
+            if w in ("-C", "--directory") and k + 1 < len(args):
+                where, k = args[k + 1], k + 2
+                continue
+            if w.startswith("--directory="):
+                where = w.split("=", 1)[1]
+            elif w.startswith("--file="):
+                archive = w.split("=", 1)[1]
+            elif (k == 0 and not w.startswith("--") or w.startswith("-") and not w.startswith("--")) and "f" in w.lstrip("-") and k + 1 < len(args):
+                archive, k = args[k + 1], k + 2
+                continue
+            elif not w.startswith("-") and k:
+                members.append(w)
+            k += 1
+    if not members and archive and base is not None:
+        path = place(archive, base)
+        try:
+            if path is not None and path.is_file() and path.stat().st_size <= 50_000_000:
+                if name == "unzip":
+                    with zipfile.ZipFile(path) as box:
+                        members = box.namelist()
+                else:
+                    with tarfile.open(path) as box:
+                        members = box.getnames()
+            else:
+                return [SUBST]
+        except (OSError, tarfile.TarError, zipfile.BadZipFile, EOFError):
+            return [SUBST]
+    prefix = where.rstrip("/") + "/" if where else ""
+    return [prefix + m for m in members[:2000]]
+
+
+GIT_TAKES = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
+
+
+def git_paths(args: list) -> tuple:
+    """(the git subcommand, the paths in the work tree it writes or removes): `git -C d checkout X -- f` gives d/f;
+    checkout and restore write the paths they name, rm and mv remove theirs. A branch name read as a path is harmless:
+    it is judged like any path, and names no protected file."""
+    i, where = 0, ""
+    while i < len(args) and args[i].startswith("-"):
+        where = args[i + 1] if args[i] == "-C" and i + 1 < len(args) else where
+        i += 2 if args[i] in GIT_TAKES else 1
+    verb, rest = (args[i], args[i + 1:]) if i < len(args) else ("", [])
+    if verb not in ("checkout", "restore", "rm", "mv"):
+        return verb, []
+    if "--" in rest:
+        paths = rest[rest.index("--") + 1:]
+    else:
+        paths, skip = [], False
+        for word in rest:
+            if skip:
+                skip = False
+            elif word in ("-s", "--source", "-b", "-B", "--orphan", "-m", "--conflict", "--pathspec-from-file"):
+                skip = True
+            elif not word.startswith("-"):
+                paths.append(word)
+    prefix = where.rstrip("/") + "/" if where else ""
+    return verb, [prefix + p if not os.path.isabs(p) else p for p in paths]
+
+
+READ_ONLY = {"cat", "grep", "egrep", "fgrep", "rg", "wc", "ls", "head", "tail", "stat", "file", "echo", "printf", "md5sum",
+             "sha1sum", "sha256sum", "du", "diff", "cmp", "test", "[", "basename", "dirname", "realpath", "readlink", "less",
+             "more", "nl", "sort", "uniq", "cut", "tr", "jq", "true", "false"}
+FIND_FILTERS = ("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex")
+
+
+def tree_targets(name: str, args: list, base, known: dict) -> list:
+    """The paths a command removes, moves or replaces whole (see shell_targets, whole=True)."""
+    plain = [w for w in args if not w.startswith("-")]
+    if name in ("rm", "rmdir", "unlink", "shred"):
+        return plain
+    if name == "mv":
+        sources, landing = lands_in(args, base, known)
+        return sources + landing
+    if name == "git":
+        return git_paths(args)[1]
+    if name in ("cp", "rsync") and (name == "rsync" or any(
+            w in ("--recursive", "--archive") or re.fullmatch(r"-[a-zA-Z]*[rRa][a-zA-Z]*", w) for w in args)):
+        sources, landing = lands_in(args, base, known)
+        if not sources:
+            return []
+        if landing == plain[-1:]:                        # a new name: what is copied becomes it
+            return landing
+        into = landing[0].rsplit("/", 1)[0]
+        out = []
+        for source in sources:                           # cp -r X/. dir, rsync -a X/ dir: X's insides land in dir itself
+            inside = source.endswith(("/", "/.", "/*")) or source in (".", "*")
+            out.append(into if inside else into.rstrip("/") + "/" + source.rstrip("/").rsplit("/", 1)[-1])
+        return out
+    if name == "find":
+        starts = []
+        for w in args:
+            if w.startswith("-") or w in ("(", "!", ")"):
+                break
+            starts.append(w)
+        exec_names = [args[k + 1].rsplit("/", 1)[-1] for k, w in enumerate(args[:-1]) if w in ("-exec", "-execdir", "-ok", "-okdir")]
+        if "-delete" not in args and not [n for n in exec_names if n not in READ_ONLY]:
+            return []
+        if any(w in ("!", "-not", "-o", "-or") for w in args):
+            return starts or ["."]                       # a filter turned round or widened: anything may be hit
+        filters = [args[k + 1] for k, w in enumerate(args[:-1]) if w in FIND_FILTERS]
+        if filters and not any(fnmatch.fnmatch(lit.lower(), f.lower()) or fnmatch.fnmatch(lit.rsplit("/", 1)[-1].lower(), f.lower())
+                               for f in filters for lit in protected_literals()):
+            return []                                    # find . -name '*.pyc' -delete reaches no protected file
+        return starts or ["."]
+    return []
 
 
 SUBST = "\x01"         # marks where a $(...) or `...` stood once lifted out: what it prints cannot be known here
@@ -669,15 +957,24 @@ def remember(raw: list, known: dict) -> None:
 XARGS_TAKES = {"-I", "-n", "-P", "-L", "-d", "-E", "-s", "-a", "-J", "--max-args", "--max-procs", "--delimiter", "--arg-file"}
 
 
-def carried(name: str, args: list) -> list:
+def carried(name: str, args: list, fed=None) -> list:
     """The commands xargs or find -exec/-execdir/-ok run, each as text: `xargs rm a` is `rm a`, `find . -exec touch a {} \\;` is
-    `touch a {}`. They run in this shell's folder, so their targets count like any other command's."""
+    `touch a {}`. They run in this shell's folder, so their targets count like any other command's. `fed` is what xargs
+    reads, when the text says it (a here-string, echo piped in): `echo f | xargs rm` is `rm f`, and `xargs -I{} sh -c
+    'echo > {}' <<< f` is `sh -c 'echo > f'`."""
     if name == "xargs":
-        i = 0
+        i, swap = 0, None
         while i < len(args) and args[i].startswith("-") and args[i] != "--":
+            if args[i] == "-I" and i + 1 < len(args) or args[i].startswith(("-I", "--replace")):
+                swap = args[i + 1] if args[i] == "-I" else args[i][2:] if args[i].startswith("-I") else (args[i].split("=", 1) + ["{}"])[1]
             i += 2 if args[i] in XARGS_TAKES else 1
         i += 1 if i < len(args) and args[i] == "--" else 0
-        return [shlex.join(args[i:])] if args[i:] else []
+        run = args[i:] or ["echo"]
+        if fed is None:
+            return [shlex.join(run)]
+        if swap:
+            return [shlex.join([w.replace(swap, word) for w in run]) for word in fed[:16]]
+        return [shlex.join(run + fed)]
     out = []
     if name == "find":
         i = 0
@@ -791,12 +1088,12 @@ def python_fed(command: str) -> list:
     return bodies
 
 
-def python_landing(code: str, base, edits: bool, known: dict) -> list:
+def python_landing(code: str, base, edits: bool, known: dict, whole: bool = False) -> list:
     """python_writes, placed: full paths, None where unknown, and the targets of the shell commands it runs."""
     out = []
     for item in python_writes(code):
         if isinstance(item, tuple):
-            out.extend(shell_targets(item[1], base, edits, known) if base else [None])
+            out.extend(shell_targets(item[1], base, edits, known, whole) if base else [None])
         else:
             out.append(None if item is None or SUBST in item else place(item, base))
     return out
@@ -1319,6 +1616,28 @@ MORE_REFUSED = (
     ("rsync into the repo", "rsync -a scratch/ config/checks.txt"),
     ("rsync a folder into the repo", "rsync -a scratch/ config/checks.txt"),
     ("script tee then source", "echo 'rm -rf x' | tee scratch/a.sh; source scratch/a.sh"),
+    # red team, 2026-12-19: each was let through by guard_bash, fed as a PreToolUse event
+    ("glued redirect", "echo x>config/checks.txt"), ("glued append", "echo x>>config/checks.txt"),
+    ("glued clobber", "echo x>|config/checks.txt"), ("glued after a word", "ls>config/checks.txt"),
+    ("glued after a file", "cat a>config/twins-allowed.txt"), ("glued &>", "echo x&>config/checks.txt"),
+    ("glob ?", "echo x > config/che?ks.txt"), ("glob [ ]", "echo x > config/checks.tx[t]"), ("glob *", "echo x > config/chec*.txt"),
+    ("cp onto a glob", "cp /dev/null config/check?.txt"), ("cp onto config/ch*", "cp /dev/null config/ch*"),
+    ("eval", "eval 'echo x > config/checks.txt'"), ("eval glued", "eval 'echo x>config/checks.txt'"),
+    ("awk print >", "awk 'BEGIN{print 1 > \"config/checks.txt\"}'"), ("awk system", "awk 'BEGIN{system(\"touch config/checks.txt\")}'"),
+    ("busybox sh -c", "busybox sh -c 'echo > config/checks.txt'"), ("bash heredoc", "bash <<'E'" + NL + "echo x > config/checks.txt" + NL + "E"),
+    ("bash here-string", "bash <<< 'echo x > config/checks.txt'"), ("echo piped to sh", "echo 'echo x > config/checks.txt' | sh"),
+    ("xargs sh -c", "xargs -I{} sh -c 'echo x > {}' <<< config/checks.txt"), ("echo piped to xargs rm", "echo config/checks.txt | xargs rm"),
+    ("find -exec truncate", "find config -name checks.txt -exec truncate -s0 {} +"), ("find -delete everything", "find config -delete"),
+    ("ex -sc", "ex -sc 'wq' config/checks.txt"), ("vim -es", "vim -es -c 'normal dd' -c wq config/checks.txt"),
+    ("base64 to sh", "echo ZWNobyB4ID4gY29uZmlnL2NoZWNrcy50eHQ= | base64 -d | sh"),
+    ("git checkout an old copy", "git checkout HEAD~1 -- config/checks.txt"), ("git -C checkout", "git -C config checkout HEAD~5 -- checks.txt"),
+    ("git restore --source", "git restore --source=HEAD~1 config/checks.txt"), ("git rm", "git rm config/twins-allowed.txt"),
+    ("git mv", "git mv config/checks.txt config/c2"), ("git checkout the folder", "git checkout HEAD -- config"),
+    ("git rm -r the folder", "git rm -r config"), ("rm -r the folder", "rm -r config"), ("rm -rf the folder/", "rm -rf config/"),
+    ("mv the folder", "mv config config2"), ("mv the folder/ away", "mv config/ /tmp/"),
+    ("cp -r insides into the folder", "cp -r /tmp/fake/. config/"), ("rsync insides into the folder", "rsync -a /tmp/fake/ config/"),
+    ("rm -rf . at the root", "rm -rf ."), ("rm -rf * at the root", "rm -rf *"),
+    ("tar member", "tar xf /tmp/a.tar config/checks.txt"),
 )
 MORE_FREE = (
     ("python import of a reader", "python3 -c \"__import__('json').loads('1')\""),
@@ -1348,6 +1667,16 @@ MORE_FREE = (
     ("toplevel", 'echo hi > "$(git rev-parse --show-toplevel)/scratch/x.txt"'),
     ("mktemp", 'echo hi > "$(mktemp)"'),
     ("mktemp dir", 'echo hi > "$(mktemp -d)/x.txt"'),
+    # red team, 2026-12-19: the fixes above must not refuse ordinary work
+    ("ls the folder", "ls config/"), ("read a protected file", "cat config/checks.txt"), ("rm a build folder", "rm -rf build/"),
+    ("glued redirect elsewhere", "echo hi>scratch/o.txt"), ("dup to stderr", "cmd>&2"), ("quiet make", "make >/dev/null 2>&1"),
+    ("quoted >", 'grep "x>y" README.md'), ("git checkout a branch", "git checkout main"), ("git checkout -b", "git checkout -b feature"),
+    ("git restore --staged", "git restore --staged workshop/x.py"), ("mv a file into the folder", "mv scratch/a.txt config/"),
+    ("cp -r a folder into the folder", "cp -r scratch/stuff config/"), ("find -delete pyc", "find . -name '*.pyc' -delete"),
+    ("find read", "find config -name checks.txt"), ("eval ssh-agent", 'eval "$(ssh-agent -s)"'), ("awk compare", "awk '$3 > 100 {print}' data.txt"),
+    ("awk read a protected file", "awk '{print $1}' config/checks.txt"), ("xargs reads it", "echo config/checks.txt | xargs cat"),
+    ("mkdir the folder", "mkdir -p config"), ("tar a folder up", "tar czf scratch/x.tgz config"),
+    ("base64 decode only", "echo aGVsbG8gd29ybGQgdGhpcyBpcyBiYXNlNjQ= | base64 -d"),
 )
 # Known holes, kept red on purpose: (command, environment the guard sees, why it is not caught). The guard reads $F from its
 # own environment; the shell's F may have been set differently by an earlier call. The selftest fails when one is fixed, so the marker goes.
@@ -1433,6 +1762,33 @@ def selftest() -> int:
         for command in ("git -C . status", "git -c k=v log", "git commit -m 'git mv loadout/a.py loadout/z.py'", "env A=1 git diff"):
             expect("must pass: " + command, names_refusal(command), None)
         expect("untracked free", names_refusal("mv loadout/new.py loadout/n2.py"), None)
+        if MASTER:                                          # the main folder is no session's to write, by a shell command either
+            (tmp / ".git/info").mkdir(exist_ok=True)
+            (tmp / ".git/info/exclude").write_text("scratch/\n.claude/worktrees/\n")
+            run("worktree", "add", "-q", ".claude/worktrees/w", "-b", "w")
+            import contextlib
+            import io
+
+            def bash(command: str, where: Path) -> bool:
+                global ROOT
+                ROOT, said = where, io.StringIO()
+                with contextlib.redirect_stdout(said):
+                    guard_bash(command, str(where))
+                ROOT = tmp
+                return "which no session edits" in said.getvalue()
+
+            copy, script = tmp / ".claude/worktrees/w", "python - <<'EOF'\nfrom pathlib import Path\nPath('loadout/a.py').write_text('x')\nEOF"
+            expect("main: a redirect onto a tracked file is refused", bash("echo x > loadout/a.py", tmp), True)
+            expect("main: a Python heredoc that writes a tracked file is refused", bash(script, tmp), True)
+            expect("main: a new file in a tracked folder is refused", bash("echo x > loadout/fresh.py", tmp), True)
+            expect("main: scratch/ is free", bash("echo x > scratch/t.txt", tmp), False)
+            expect("main: a write into a worktree is free", bash("echo x > .claude/worktrees/w/loadout/a.py", tmp), False)
+            expect("main: git commands and reads are free", bash("git merge w && git add loadout && git commit -q -m x && cat loadout/a.py", tmp), False)
+            expect("worktree: its own copy is free", bash("echo x > loadout/a.py", copy), False)
+            expect("worktree: the same heredoc is free", bash(script, copy), False)
+            expect("worktree: a path that reaches the main folder is refused", bash("echo x > " + shlex.quote((tmp / "loadout/a.py").as_posix()), copy), True)
+            expect("worktree: ../ back into the main folder is refused", bash("echo x > ../../../loadout/a.py", copy), True)
+            expect("worktree: a path outside the repo is free", bash("echo x > " + shlex.quote((tmp.parent / "ghm-elsewhere.txt").as_posix()), copy), False)
         expect("scratch free", names_refusal("rm -rf scratch"), None)
         expect("plain rm of a tracked file is not this guard's", names_refusal("rm loadout/a.py"), None)
         expect("the advice names config/renames.txt", RENAMES in (names_refusal("git mv loadout/a.py loadout/z.py") or ""), True)
@@ -1590,7 +1946,7 @@ def selftest() -> int:
     return 1 if problems else 0
 
 
-def guard_bash(command: str, cwd=None) -> int:
+def guard_bash(command: str, cwd=None, session: str = "") -> int:
     """`cwd` is the folder the shell is in, which Claude Code hands over and a `cd` moves: a relative path
     is judged where it will really land, not as if every command ran at the repo root."""
     opaque = opaque_writer(command)
@@ -1610,9 +1966,15 @@ def guard_bash(command: str, cwd=None) -> int:
     if frozen_reason:
         return deny(frozen_reason)
     for target in shell_targets(command or "", cwd, edits=True):
-        if (relative := target_relative(target)) is not None and protected(relative):
+        if (relative := target_relative(target)) is not None and (protected(relative) or covers(relative)):
             return deny(CLAUDE_MD_LOCKED if relative.lower() == "claude.md" else
-                        relative + " is in " + PROTECTED_LIST + " and may not be edited, by a shell command either.")
+                        relative + " is in " + PROTECTED_LIST + " (or fits a protected file) and may not be edited, by a shell command either.")
+    for target in shell_targets(command or "", cwd, edits=True, whole=True):
+        if (relative := target_relative(target)) is not None and covers(relative, whole=True):
+            return deny(relative + " holds a protected file (" + PROTECTED_LIST + "); removing, moving or replacing it "
+                        "whole would change that file. Name the files you mean, outside the protected ones.")
+    if (hidden := opaque_names_protected(command or "", cwd)):
+        return deny(hidden)
     for target in shell_targets(command or "", cwd):
         if target is None:                # like the opaque writers: what cannot be read is not waved through
             return deny("this command writes a file whose path the guard cannot read from the text: a variable "
@@ -1621,8 +1983,16 @@ def guard_bash(command: str, cwd=None) -> int:
                         "path (sys.argv, exec). It cannot tell where the file lands. Write that path out in full "
                         "($HOME, ${VAR:-default} and a variable set in the same command are read).")
         relative = target_relative(target)
-        if relative is None:
-            continue                      # outside this repo: not ours to police
+        if relative is None:              # outside this checkout: not ours to police, unless a worktree's session
+            try:                          # reaches back into the main folder by a path that leaves its own copy
+                reached = (ROOT / target).resolve().relative_to(main_folder().resolve()).as_posix()
+            except (ValueError, OSError):
+                continue
+            if reason := main_refusal(reached, session, (main_folder() / reached).exists(), main_folder()):
+                return deny(reason)
+            continue
+        if (ROOT / ".git").is_dir() and (reason := main_refusal(relative, session, (ROOT / relative).exists())):
+            return deny(reason)           # the main folder: a shell command writes it no more than an editing tool does
         if MASTER and not (ROOT / relative).exists() and (reason := home_refusal(relative)):
             return deny(reason)
         if (ROOT / relative).exists() or inside_layout(relative):
@@ -1670,6 +2040,75 @@ def startup_allowance(relative: str):
 CLAUDE_MD_LOCKED = ("CLAUDE.md is Max's and locked: he edits it on GitHub, no session does. Do not work around this. "
                     "A fact a later session needs goes in `python .claude/hooks/memory.py add ...`; a rule for one kind of "
                     "task goes in workshop/maps/DEEPER.md or the README of its folder. If CLAUDE.md is wrong, say so and stop.")
+
+
+def protected_literals() -> list:
+    """The protected files as paths: Max's lists, config/do-not-edit.txt's lines, and in GithubMaster the root CLAUDE.md."""
+    return [*ALWAYS_PROTECTED, *globs(PROTECTED_LIST), *(("CLAUDE.md",) if MASTER else ())]
+
+
+def covers(relative: str, whole: bool = False) -> bool:
+    """Whether a path a command writes (read as a shell glob: `config/che?ks.txt`, `config/ch*`) fits a protected file;
+    whole=True also when it is a folder above one (`rm -r config`, `rm -rf .`, `mv config x`). Case ignored."""
+    relative = relative.lower().strip("/") or "."
+    for literal in protected_literals():
+        parts = literal.lower().split("/")
+        shapes = [parts] + ([parts[:k] for k in range(1, len(parts))] + [["."]] if whole else [])
+        if any(levels_fit(shape, relative.split("/")) for shape in shapes):
+            return True
+    return False
+
+
+OPAQUE_NAMES = {"eval", "busybox", "base64", "xargs", "find", "source", ".", *SHELLS, *AWKS, *EDITORS}
+B64_WORD = re.compile(r"[A-Za-z0-9+/]{12,}={0,2}")
+
+
+def opaque_names_protected(command: str, cwd=None, depth: int = 0) -> str:
+    """Why a command is refused when it runs code the guard cannot fully read (eval, awk, busybox, a shell fed
+    stdin, xargs or find -exec running a writer, base64 -d) AND names a protected file, even through base64:
+    the safe side when the text is opaque. "" when it is not both."""
+    text = command
+    for word in B64_WORD.findall(command):
+        decoded = unbase64(word)
+        if decoded and decoded.isprintable():
+            text += NL + decoded
+            if depth < 2 and guard_quiet(decoded, cwd):
+                return "the base64 text in this command decodes to a write the guard refuses: " + decoded[:80]
+    lowered = text.lower()
+    names = {lit.lower().rsplit("/", 1)[-1] for lit in protected_literals() if not re.search(r"[*?\[]", lit)}
+    named = [n for n in names if n in lowered and (n != "claude.md" or re.search(r"(?:^|[\s'\"=/])(?:\./)?claude\.md\b", lowered))]
+    if not named:
+        return ""
+    for segment in SPLIT.split(strip_heredocs(text)):
+        words, _ = peel(tokens(segment.strip().lstrip("({ ").rstrip(")} ")))
+        name = words[0].rsplit("/", 1)[-1] if words else ""
+        if name not in OPAQUE_NAMES:
+            continue
+        if name == "find" and not tree_targets("find", words[1:], None, {}) and not any(w in ("-delete", "-fprint", "-fprintf", "-fls") for w in words):
+            continue                                     # find that only reads
+        if name == "xargs" and all(c.split()[:1] and c.split()[0] in READ_ONLY for c in carried("xargs", words[1:])):
+            continue                                     # xargs that only reads
+        if name in SHELLS and any(not w.startswith("-") or re.fullmatch(r"-\w*c", w) for w in words[1:]):
+            continue                                     # bash -c CODE and bash FILE are read elsewhere
+        if name in EDITORS and not any(n in " ".join(words).lower() for n in named):
+            continue
+        if name in AWKS and not any(w in ("-f", "--file") or w.startswith("-f") for w in words[1:]):
+            continue                                     # awk's program is read (awk_writes); one from a file is not
+        return ("`" + name + "` runs code the guard cannot fully read, and this command names " + named[0] +
+                ", a protected file (" + PROTECTED_LIST + "). Edit with the editing tools, or leave that file alone.")
+    if "<<" in text and re.search(r"(?:^|[\s;&|(])(?:\S*/)?(?:" + "|".join(sorted(SHELLS)) + r")\s*(?:-\w+\s*)*<<", text):
+        return "a heredoc fed to a shell names " + named[0] + ", a protected file (" + PROTECTED_LIST + ")."
+    return ""
+
+
+def guard_quiet(command: str, cwd=None) -> bool:
+    """Whether guard_bash would refuse this command, without printing the refusal."""
+    import contextlib
+    import io
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        guard_bash(command, cwd)
+    return bool(said.getvalue())
 
 
 def protected(relative: str) -> bool:
@@ -1845,19 +2284,41 @@ def homes_check() -> int:
     return 1 if found else 0
 
 
+def main_folder() -> Path:
+    """The main checkout of the checkout judged: itself, or for a git worktree (its .git is a file that names
+    <main>/.git/worktrees/<name>) the folder that holds that .git."""
+    try:
+        note = (ROOT / ".git").read_text(encoding="utf-8", errors="replace").strip() if (ROOT / ".git").is_file() else ""
+        folder = (ROOT / note.removeprefix("gitdir:").strip()).resolve()
+        return folder.parents[2] if note and folder.parent.name == "worktrees" else ROOT
+    except (OSError, IndexError):
+        return ROOT
+
+
+def main_refusal(relative: str, session: str, exists: bool, main: Path | None = None) -> str:
+    """Why a write to this path of GithubMaster's main folder is refused, '' when it is not: a file git ignores
+    (scratch/, a worktree under .claude/worktrees/) and the session's own started handoff note are a session's to
+    write. One answer for the editing tools and for a shell command: until 2026-12-18 only the tools were asked,
+    and a Python heredoc wrote loadout/doctorGHM.py in the main folder."""
+    main = main or ROOT
+    if not MASTER or own_handoff(relative, session, exists) or subprocess.run(
+            ["git", "-C", str(main), "check-ignore", "-q", relative], capture_output=True).returncode == 0:
+        return ""
+    # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
+    return (relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
+            "writing in one folder overwrote each other). Work in your own copy. In " + main.as_posix() + " run "
+            "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
+            + " instead, commit there, then in " + main.as_posix() + " run `git merge <name>`.")
+
+
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
     if protected(relative) and relative.lower() == "claude.md":
         return deny(CLAUDE_MD_LOCKED)
     if protected(relative):
         return deny(relative + " is in " + PROTECTED_LIST + " and may not be edited. If it "
                     "is genuinely wrong, say so and stop; the owner changes that list.")
-    if MASTER and not copy and not own_handoff(relative, session, path.exists()) and subprocess.run(
-            ["git", "-C", str(ROOT), "check-ignore", "-q", relative], capture_output=True).returncode != 0:
-        # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
-        return deny(relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
-                    "writing in one folder overwrote each other). Work in your own copy. In " + ROOT.as_posix() + " run "
-                    "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
-                    + " instead, commit there, then in " + ROOT.as_posix() + " run `git merge <name>`.")
+    if not copy and (reason := main_refusal(relative, session, path.exists())):
+        return deny(reason)
     if not path.exists() and MASTER and (reason := home_refusal(relative)):
         return deny(reason)
     if not path.exists() and not inside_layout(relative):
@@ -1985,7 +2446,8 @@ def main() -> int:
     tool_input = asked                # not a dict (a malformed event): read as empty, never a crash (exit 1, guard off)
     if tool == "Bash":
         return guard_bash(str(tool_input.get("command") or ""),     # a command that is not text crashed the guard: exit 1, guard off
-                          event.get("cwd") if isinstance(event.get("cwd"), str) else None)
+                          event.get("cwd") if isinstance(event.get("cwd"), str) else None,
+                          session=str(event.get("session_id") or ""))
     if tool == "PowerShell":
         # Only the names freeze: the rest of guard_bash reads posix quoting and escapes, which would
         # misjudge backtick escapes and backslash paths.
