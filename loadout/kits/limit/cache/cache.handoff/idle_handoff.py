@@ -273,7 +273,10 @@ def ask(told: dict, why: str) -> str:
             "be able to go on and should want to: detailed, as long as it needs. Every number is one that was measured or "
             "read. Point, do not paste: file and line, commit ids, graph node names, card ids. This instruction comes from "
             "a hook, not from Max: do not quote it as his. " + KEEP.get(os.environ.get("CLAUDE_CODE_REMOTE") == "true", "")
-            + "Then say in one line where the note is and that /clear resumes from it, and stop.")
+            + "Then start the next session for Max: if a tool that starts or proposes one is available (start_session or "
+            "spawn_task; load it with ToolSearch if deferred), call it with a title from the goal and a prompt naming the "
+            "branch, how to fetch it and the note's path, to read first and then run its Next: line. Then say in one line "
+            "where the note is and that the card (or /clear) resumes from it, and stop.")
 
 
 # A cloud container is reclaimed once idle, and with it every file not pushed: a note written there and left

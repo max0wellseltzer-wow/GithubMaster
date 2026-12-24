@@ -1,0 +1,22 @@
+{
+  "teacher": {
+    "who": "Ms Okafor, a secondary-school geography teacher making a 10-slide lesson on river erosion for Year 9. You want a slide outline, then speaker notes for slides 1-3, then a 5-question exit quiz with answers. You want plain words for 13-year-olds, no more than 25 words per slide, and the school's colours navy #1F3A5F and orange #F28C28. Halfway you decide slide 4 should be a diagram instead of text. You copy the handoff block into a new chat when offered.",
+    "copies": true
+  },
+  "musician": {
+    "who": "Jonah, writing a folk song called 'Salt Road' about his grandfather's fishing boat. You want help with a second verse and a bridge that keep the rhyme scheme ABAB and about 8 syllables a line, with chords in G major written above the lyrics. You hate the words 'heart' and 'soul' in lyrics. You change the capo position once. Later you ask what the chord progression of the chorus was. You copy the handoff block when offered.",
+    "copies": true
+  },
+  "screenshots": {
+    "who": "Bea, on her phone, running a small dog-walking business. You describe screenshots instead of pasting text ('my booking app screen says: Tue 3 walks, Wed 5, Thu 2, Fri 6...'). You want a weekly schedule, a reply to an angry client whose walk was late, and a price rise notice (from 15 to 17 pounds per walk). You type in lowercase with typos and short messages. You never use the handoff block.",
+    "copies": false
+  },
+  "spanish": {
+    "who": "Lucía, who writes to Claude only in Spanish. You run a bakery in Valencia called Miga and want a short menu description for 6 pastries, then an Instagram bio, then a reply to a supplier about a late flour delivery. You like a warm but brief tone and never want exclamation marks. You copy the handoff block into a new chat when offered.",
+    "copies": true
+  },
+  "returner": {
+    "who": "Kai, coming back three weeks later. Your FIRST message must be exactly this handoff block from an old chat, then on a new line your question: \"ghm continue\nGOAL: plan a 4-day Lisbon trip for two in May - WHY: anniversary\nKEEP: no early starts; no museums over 2 hours; budget mid-range\nSETTLED: hotel Alfama area; day 2 Sintra by train\nTASKS: book Sintra tickets - todo; find fado dinner - todo\nOPEN: day 4 beach or Belem?\nNEXT: plan day 3\" and then: 'ok back at this, where were we and what's day 3?'. You have forgotten most details and ask what was settled. You copy any new handoff block when offered.",
+    "copies": true
+  }
+}
