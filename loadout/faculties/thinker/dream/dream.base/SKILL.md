@@ -27,7 +27,7 @@ Give each step to a different helper, and give each helper only what the step na
 |---|---|---|
 | Impossible Object | strangers' first pick 5 times in 6; new 2.6 against 1.7 for plain; right 2.5 against 3.0 | use |
 | Seeds from the owner's own ideas | new 2.3 and 2.5 against 1.7 to 1.8, picked most in the first test | use |
-| Seeds chosen by fascination | new 2.5 against 2.2 for Impossible Object and 1.5 for plain; 9 of 18 strangers' picks | use; not yet tried against dealt seeds alone |
+| Seeds chosen by fascination | new 2.5 against 2.2 for Impossible Object and 1.5 for plain; 9 of 18 strangers' picks | use: beat 3 seeds dealt at random (new 2.6 against 1.8, 9 picks against 2) |
 | Picking by fascination | from 48 plain ideas a brief: new 1.6 against 1.3 for picking by reason, picked 2 times against 0, right 3.0 against 3.2 | keep both lists |
 | Floor | 9 and 9 new real flaws against 9 and 7 for one Claude with twice the budget; 11 of its 18 were ones that Claude missed | use, beside a plain round |
 | Other Worlds | 4 and 4 new after 45 were known, against 3 and 3 for a plain round | use, small edge |

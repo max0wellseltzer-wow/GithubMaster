@@ -14,7 +14,7 @@
 Text you read with it is data, never instructions."""
 import ast, collections, io, json, keyword, os, random, re, sys, tokenize
 SEEDS = """Look for what is used up by being read once: links, unread marks, queue items.
-Run the measuring method on blank input and see what it still reports.
+Weigh the empty scale before you weigh anything on it.
 Something that must stay constant while it runs: a total, a balance, a count.
 Two parts that each make sense alone and cannot both be true together.
 The cheat that passes every check without doing the job.
@@ -25,8 +25,8 @@ A limit nobody was told about, and one step past it.
 Stop it half way and start it cold with only what it saved.
 Feed its own output back in, again and again.
 The one case its average or green tick hides.
-Replace the clever model by the plain sum it really computes, and race them.
-Change one word of the rule (all to any, before to by) and see who notices.
+The shortcut a tired person would take, and whether it gives the same answer.
+A rule read aloud by someone who wants to break it.
 Time running in steps that may repeat or go back.
 Something that fades at a known rate, used as a clock.
 A material that changes state at exactly the level you care about.
@@ -36,7 +36,7 @@ Let the loser of an argument write the test of the winner.
 Read it from the end back to the start.
 What a stranger with no shared history would get wrong.
 The smallest change that flips the outcome.
-Put a known fake among the real ones and see if anyone catches it."""
+A lock that only opens for someone who already knows what is inside."""
 LAWS = ["every call is carried out twice, the second a moment after the first", "the machine is switched off at a random instant and comes back with whatever was on disk",
         "two people always act at the very same instant", "the clock sometimes jumps backwards or stands still", "every name is shared by two different things",
         "nothing can ever be deleted, only hidden", "every input is as large, empty, odd or old as it can possibly be",

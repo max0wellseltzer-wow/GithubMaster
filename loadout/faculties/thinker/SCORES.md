@@ -40,5 +40,14 @@ Two helpers each read 80 dealt seed lines, named the 3 they could not stop think
 | picked by fascination | 10 | 3.00 | 1.60 | 2 | 0 |
 | picked by reason | 10 | 3.20 | 1.30 | 0 | 0 |
 | planted old idea | 6 | 2.67 | 0.17 | 0 | 0 |
-Not yet compared with seeds dealt at random and grown without the fascinated choice; earlier dealt seeds scored new 2.3 to 2.5, so the choice may add little.
+
+### Fascination against seeds dealt at random
+Same briefs, same judging prompt, two fresh strangers per brief, one old idea planted. Two helpers were each dealt 3 seeds at random and grew one idea per brief; two others chose 3 of 80 by fascination.
+| Source | ideas | right | new | picked | first |
+|---|---|---|---|---|---|
+| seeds chosen by fascination | 12 | 2.50 | 2.58 | 9 | 4 |
+| seeds dealt at random | 12 | 2.58 | 1.83 | 2 | 0 |
+| plain, twice the budget | 12 | 3.00 | 1.92 | 7 | 2 |
+| planted old idea | 6 | 2.67 | 0.17 | 0 | 0 |
+Fascination won on both newness and picks. The fascinated helpers also had 80 seeds to choose from against 3, so choosing by reason from 80 might do as well: not tried.
 
