@@ -34,7 +34,7 @@ Installers keep working: settings_merge hands any hook it writes to a workspace 
     python -B switchboard.py move SLOT N           put a slot at place N among its event's slots
     python -B switchboard.py lever [KEY [VALUE]]   the parts of the context no hook reaches, set in settings.json
     python -B switchboard.py rent [TRANSCRIPT|SID] what the session's context holds, by source, and what it re-reads
-    python -B switchboard.py tune [--apply]       cap the slots that made more than HEAVY tokens last run; name the failing
+    python -B switchboard.py tune [--apply]       cap the slots that made more than HEAVY tokens last run (never at SessionStart); name the failing
     python -B switchboard.py --selftest
 """
 from __future__ import annotations
@@ -675,13 +675,17 @@ HEAVY = 800                                           # tokens one slot may make
 def tune(repo: Path, apply: bool) -> int:
     """Close the loop: read what each slot made in its last run and move its switches to match. A slot that made more
     than HEAVY tokens with no cap gets a cap of HEAVY; a slot that timed out or crashed is named, never switched off
-    (its guard or block may matter). Without --apply it only says what it would do."""
+    (its guard or block may matter). Without --apply it only says what it would do. SessionStart slots are never capped:
+    a cap cuts the end off, and a start's end is what changed (what the last session left open, the owner's own words
+    after a compaction), said once and never again; cache.startpack keeps its own limit and cuts whole pieces by
+    priority, with the command that shows them. This rule capped it at 800 on 2026-12-19; Max had it taken off 2026-12-24."""
     board, state, changes = json_in(repo, MANIFEST), hookkit.load(repo, STATE), []
     if not board:
         raise SystemExit("no switchboard here: `ghm context adopt` first")
     for slot in board["slots"]:
         last = state.get(slot["id"], {})
-        if int(last.get("made", 0)) > HEAVY and not int(slot.get("cap", 0) or 0) and slot.get("mode", "on") == "on":
+        if (int(last.get("made", 0)) > HEAVY and not int(slot.get("cap", 0) or 0) and slot.get("mode", "on") == "on"
+                and slot.get("event") != "SessionStart"):
             changes.append(f"cap {HEAVY}  {slot['id']} (made {last['made']} tokens last run)")
             if apply:
                 slot["cap"] = HEAVY
@@ -890,14 +894,17 @@ def selftest() -> int:
         assert got["hook_success:PreToolUse:Read"]["tokens"] == 0, "a hook's raw stdout is not in the context"
         assert got["hook_blocking_error:Stop"]["tokens"] == 100, "a refusal's text is"
         board = {"slots": [{"id": "S:big", "event": "S", "command": "x", "mode": "on", "cap": 0},
-                           {"id": "S:bad", "event": "S", "command": "x", "mode": "on", "cap": 0}]}
+                           {"id": "S:bad", "event": "S", "command": "x", "mode": "on", "cap": 0},
+                           {"id": "S:start", "event": "SessionStart", "command": "x", "mode": "on", "cap": 0}]}
         write_whole(repo / MANIFEST, board)
-        hookkit.save(repo, STATE, {"S:big": {"made": HEAVY + 1, "code": 0}, "S:bad": {"made": 1, "code": -1}})
+        hookkit.save(repo, STATE, {"S:big": {"made": HEAVY + 1, "code": 0}, "S:bad": {"made": 1, "code": -1},
+                                    "S:start": {"made": HEAVY * 2, "code": 0}})
         os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
         assert tune(repo, False) == 0 and json_in(repo, MANIFEST)["slots"][0]["cap"] == 0, "no --apply, no change"
         tune(repo, True)
         capped = json_in(repo, MANIFEST)["slots"]
         assert capped[0]["cap"] == HEAVY and capped[1]["cap"] == 0 and capped[1]["mode"] == "on", capped
+        assert capped[2]["cap"] == 0, "tune cut a session's start: its last words are what the session before left open"
     print("switchboard selftest: ok")
     return 0
 
