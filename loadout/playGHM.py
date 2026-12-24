@@ -91,10 +91,10 @@ def exports(root: Path) -> list:
     return [f"export {k}={env}" for k, env in make_env(root).items() if k in ("HOME", "GHM_DATA", "XDG_CONFIG_HOME")]
 
 
-def build(root: Path) -> None:
+def build(root: Path, git: bool = True) -> None:
     for sub in ("home", "data", "ws"):
         (root / sub).mkdir(parents=True, exist_ok=True)
-    if not (root / "ws" / ".git").exists():
+    if git and not (root / "ws" / ".git").exists():
         subprocess.run(["git", "init", "-q", str(root / "ws")], check=False, capture_output=True)
 
 
@@ -104,7 +104,7 @@ def play(command: list, keep: Path | None = None, program: list | None = None, r
     if data is None and os.environ.get("GHM_DATA"):
         data = Path(os.environ["GHM_DATA"])           # the caller's own data folder is real too
     root = (keep or Path(tempfile.mkdtemp(prefix="ghm-play-"))).resolve()
-    build(root)
+    build(root, git=command[:1] != ["new"])           # `ghm new` starts only in an empty folder; a .git fills it
     label = "<play>" if keep is None else root.as_posix()
     if not command:
         print(f"play folder: {label}")
@@ -154,6 +154,7 @@ def main(argv: list) -> int:
 
 def selftest() -> int:
     problems = []
+    os.environ.pop("GHM_DATA", None)       # a caller's own data folder would stand in for the pretend real one below
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         real = tmp / "real"
@@ -177,6 +178,8 @@ def selftest() -> int:
             problems.append("a tool that ignored GHM_DATA was not caught")
         if play([], tmp / "k5", real_home=real) != 0 or not (tmp / "k5" / "ws" / ".git").exists():
             problems.append("bare play did not build the folder")
+        if play(["new", "prototype", "{ws}", "--purpose", "a test"], tmp / "k6", real_home=real, clone=tmp / "noclone") != 0:
+            problems.append("new prototype in the sandbox was refused: its folder was not empty")
     print("\n".join(problems) if problems else "playGHM selftest OK")
     return 1 if problems else 0
 
