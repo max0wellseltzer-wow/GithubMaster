@@ -1,0 +1,9 @@
+# What this session is spending, while it spends it, to stack on any other stack (`meters` measures afterwards).
+# budget.meter keeps the next turn's price, and says it at each prompt once the context has passed 150000 tokens; two
+# read it: budget.tide (after a pause: go on, or start fresh?) and budget.stop (past GHM_STOP_TOKENS, silent while that
+# is unset: write your packet and stop). spend.attrib shows the owner the three folders that cost most. It tells and
+# never refuses. Built 2026-12-04, in no stack until 2026-12-24. No saving measured.
+kits/limit/budget/budget.meter
+kits/limit/budget/budget.tide
+kits/limit/budget/budget.stop
+kits/limit/spend/spend.attrib

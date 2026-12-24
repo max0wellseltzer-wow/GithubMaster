@@ -73,4 +73,5 @@
 53-bisect-bad | bisect --bogus
 54-rhythm-bad | rhythm --bogus
 48-nightshift   | nightshift
+57-run-unknown  | run nosuch
 57-doctor-json   | doctor {ws} --json

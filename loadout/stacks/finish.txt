@@ -1,0 +1,12 @@
+# Before a session may say it is done, to stack on any other stack. The check list runs at every stop, and a failure
+# that nothing changed is shown to the owner, not sent back again (gate.still, which brings gate.base: -57% on a job
+# whose failure was not the session's to fix, ticket 22); the one test command of the workspace runs too (lift.tests:
+# GHM_TEST_CMD or .claude/test-command, silent without either); changed lines that still hold TODO, a bare pass or
+# NotImplementedError send it back once (lift.todo). An edit that takes lines out is told which commit put them there
+# (guard.fence), and `python -B .claude/hooks/canary.py <guard>` proves a guard still refuses. Built 2026-12-04 to
+# 12-18, in no stack until 2026-12-24. It costs turns when it sends a session back; no saving measured but gate.still's.
+checks/gate/gate.still
+kits/test/lift/lift.tests
+kits/test/lift/lift.todo
+guards/guard/guard.fence
+checks/guard/guard.canary

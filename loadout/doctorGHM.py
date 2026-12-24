@@ -89,7 +89,9 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
            "guide_whyline.py",     # guide.whyline: a tool run on demand
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
-ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
+ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad",      # copied by its installer outside .claude/hooks/
+             "situation.py": ".claude/hooks/situations"}      # (called missing in every workspace with situations.router, 2026-12-24)
+STAYS = {"bench_pick.py"}     # GithubMaster's own bench beside a piece: its installer copies it nowhere
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
@@ -310,6 +312,22 @@ def switched_off(repo: Path) -> dict[str, str]:
             if isinstance(s, dict) and s.get("mode") == "off"} if isinstance(slots, list) else {}
 
 
+EVENT = re.compile(r"SessionStart|SessionEnd|UserPromptSubmit|P(?:re|ost)ToolUse|P(?:re|ost)Compact|Subagent|Stop|PreModelSwitch|statusLine")
+
+
+def asked_by_hand(repo: Path) -> set:
+    """The scripts this workspace's recorded stacks bring to be run when someone asks: their piece's installer wires no
+    hook. BY_HAND names some; the rest were called `not run` right after an apply, and taken out by the next session
+    start as an older setup's leftovers, so a stack's own commands never lived past its first session (2026-12-24)."""
+    try:
+        pieces = [G / piece for piece, _, _ in apply.lineup(*apply.chosen(repo))]
+    except SystemExit:                         # a record that cannot be read says nothing: take nothing out on its word
+        return set(SHIPPED)
+    wires = lambda piece: EVENT.search(re.sub(r'"""[\s\S]*?"""', "", (piece / "install.py").read_text(encoding="utf-8")))  # noqa: E731
+    return {path.name for piece in pieces if (piece / "install.py").is_file() and not wires(piece)
+            for path in piece.glob("*.py")} - {"install.py"}
+
+
 def not_run(path: Path, runs: str) -> bool:
     """Nothing runs this hook file: no runner names it, no other hook file imports or calls it, and it is not one a
     person runs by hand (BY_HAND)."""
@@ -348,7 +366,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         sys.path.insert(0, str(repo / "workshop" / "bench"))
         import checkupGHM
         checkupGHM.ask()                       # its git questions are answered while the hooks below are read
-    runs, off = runners(repo), switched_off(repo)
+    runs, off, by_hand = runners(repo), switched_off(repo), asked_by_hand(repo)
     kept = kept_local(hooks)
     for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
         source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
@@ -361,7 +379,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             elif merged != fingerprint(source):
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
-        if source and not_run(path, runs):
+        if source and path.name not in by_hand and not_run(path, runs):
             ids = [ident for command, ident in off.items() if not not_run(path, command)]
             out.append(f"off         {path.name} is installed and its switchboard slot is switched off ({', '.join(ids)}): "
                        f"`switchboard.py on <id>` runs it again" if ids else
@@ -370,7 +388,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
-                if path.name != "install.py" and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
+                if path.name != "install.py" and path.name not in STAYS and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -851,7 +869,7 @@ def unserved(repo: Path, settled: float = 0) -> list[str]:
     every session after was told `<name> is installed and nothing runs it` (graph_serve.py, card 2026-11-28_BKGcobXG;
     obsidian_inbox.py, after a cloud setup applied frugal and the checkout moved on to spark-long, 2026-12-13).
     Only GithubMaster's copy byte for byte, not kept local on purpose, and only when git does not track it: a tracked
-    or edited copy is the repo's own, and stays told.
+    or edited copy is the repo's own, and stays told. A command the recorded stack brings stays (asked_by_hand).
     `settled`: seconds the settings must have been left alone. A session keeps the hooks it read when it opened: a
     script taken out while it starts is a hook that ends with 2, and every message is refused (seen 2026-12-24)."""
     repo = Path(repo)
@@ -864,9 +882,13 @@ def unserved(repo: Path, settled: float = 0) -> list[str]:
     # A graph server in ~/.claude.json does graph_serve.py's job without running it: the copy is idle, so it goes
     # (seen 2026-12-15: no process ran it; spark-long's graphify.nomcp takes it out anyway). The fault stays untold.
     runs, kept = runners(repo, servers=False) + "\n".join(switched_off(repo)), kept_local(hooks)   # an off slot's hook stays
+    by_hand = None
     for path in sorted(hooks.glob("*.py")):
         source = SHIPPED.get(path.name)
         if not source or path.name in kept or path.name in RENAMED or not not_run(path, runs):
+            continue
+        by_hand = asked_by_hand(repo) if by_hand is None else by_hand      # read only when something looks left over
+        if path.name in by_hand:
             continue
         if path.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
             continue
@@ -1222,6 +1244,21 @@ def selftest() -> int:
                   ("a tracked graph_serve.py stays", tracked_stays),
                   ("a carried graph_serve.py nothing runs is taken out, and the 'not run' fault with it",
                    taken and not any("graph_serve" in f for f in faults(repo)))]
+        desk, asked = Path(tmp) / "desk", ("edges.py", "budget_tide.py", "ledger.py")     # a command, a hook, a command nobody chose
+        (desk / ".claude/hooks").mkdir(parents=True)
+        (desk / "config").mkdir()
+        (desk / ".claude/settings.json").write_text("{}", encoding="utf-8")
+        subprocess.run(["git", "init", "-q"], cwd=desk, capture_output=True)
+        for name in asked:
+            shutil.copyfile(SHIPPED[name], desk / ".claude/hooks" / name)
+        (desk / apply.RECORD).write_text("with recall.edges\nwith budget.tide\n", encoding="utf-8")
+        told, out = " ".join(faults(desk)), unserved(desk)
+        cases += [("a command the recorded stack brings is no fault and stays", "edges.py" not in told and "edges.py" not in out),
+                  ("a hook of a recorded piece that nothing runs is still told", "not run     budget_tide.py" in told),
+                  ("a command no recorded piece brings is still taken out", "ledger.py" in out)]
+        subprocess.run([sys.executable, "-B", str(G / "kits/limit/situations/situations.router/install.py"), str(desk)], capture_output=True)
+        (desk / apply.RECORD).write_text("with situations.router\n", encoding="utf-8")
+        cases += [("a piece whose files sit in a folder of their own is not missing them", not [f for f in faults(desk) if f.startswith("missing")])]
         board = Path(tmp) / "board"
         (board / ".claude").mkdir(parents=True)
         entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}

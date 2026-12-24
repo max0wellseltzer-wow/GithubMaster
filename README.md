@@ -93,6 +93,11 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
+| `spendwatch` | on top of any: what this session is spending while it spends it (the next turn's price once the context is long, go on or start fresh after a pause, a token limit you set, the three folders that cost most). It tells and never refuses |
+| `repeats` | on top of any but `trims`: a command that prints nearly the same twice costs only the difference; one line after eight like calls in a row (write a script) |
+| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines) |
+| `desk` | on top of any: small commands for when a question comes up (which passages answer it, what did we decide from that test run, what do sessions ask most, which start text nobody uses). Nothing runs until asked |
+| `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 

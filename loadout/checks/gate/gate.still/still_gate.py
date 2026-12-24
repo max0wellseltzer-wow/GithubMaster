@@ -13,7 +13,8 @@ Why (ticket 22 wave 9, gatefire, haiku 3 v 3): a selftest broken by a change tha
 the owner's decision. The model said so each time; the gate sent it back 16 times a run (8 a message, its LIMIT), for
 $0.0134 against $0.0037 with no gate. A failure the session is fixing changes the diff, so it is sent back as before.
 Measured (ticket 22 wave 9, 3 v 3): gatefire -57%, send-backs 48 -> 6; gateown unchanged (the gate never fired).
-GithubMaster's own gate since 2026-12-04 (Max: "yes replace"); ship-guarded installs it after gate.base.
+GithubMaster's own gate since 2026-12-04 (Max: "yes replace"); ship-guarded installs it after gate.base. (The wiring was on a branch that never
+landed; this port of 2026-12-13 had only the piece, so both ran check_gate again until 2026-12-24.)
 """
 from __future__ import annotations
 

@@ -1,0 +1,7 @@
+# The same thing twice in one session, caught, to stack on any other stack. A command that prints nearly what it printed
+# before, like a test run after a small fix, costs the difference (trim.rare; `trim_rare.py get <id>` gives the whole).
+# After eight like calls in a row, one line, once: write a script (tools.codemode). Not beside `trims`, whose trim.diff
+# does part of this. Built 2026-12-04, in no stack until 2026-12-24. No saving measured; trim.same, a cousin, saved
+# 0 bytes over trim.pointer.
+kits/shrink/trim/trim.rare
+kits/limit/tools/tools.codemode

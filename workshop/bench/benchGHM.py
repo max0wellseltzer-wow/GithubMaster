@@ -74,7 +74,8 @@ from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: 
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
-SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
+SHARED = {".claude/settings.json", "config/allowed-new.txt", "config/night.txt",     # one line a sleep.* job
+          ".gitignore", ".mcp.json",
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
@@ -940,6 +941,20 @@ SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests o
 SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot checked\b|\bno bash found\b", re.I)
 
 
+# Not run by the gate: sheetsGHM builds whole exam sheets (50 s); the others are started by the gate or verify already.
+GATED = {"sheetsGHM", "benchGHM", "makeGHM", "lookGHM", "verifyGHM", "noargsGHM", "checkupGHM"}
+
+
+def ungated(workshop: Path, named: set) -> list[Path]:
+    """The workshop programs with a --selftest that no list here names. On 2026-12-24 there were 49 of them: all had
+    passed once, nothing ran them again, and pocketGHM's had been failing unseen. Linux only: none of them has ever been
+    tried on Windows or macOS, and a first run there should not be the run that holds up a merge."""
+    if not sys.platform.startswith("linux"):
+        return []
+    return [path for folder in ("bench", "build") for path in sorted((workshop / folder).glob("*.py"))
+            if path.stem not in named | GATED and '"--selftest"' in path.read_text(encoding="utf-8", errors="replace")]
+
+
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
     SKIPS.clear()
@@ -1026,6 +1041,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
+    tools += [(f"workshop {path.stem}", [sys.executable, "-B", str(path), "--selftest"], {"capture_output": True})
+              for path in ungated(here.parent, {Path(word).stem for _, command, _ in tools for word in command})]
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
@@ -1054,8 +1071,12 @@ def selftests_in() -> list[tuple[str, bool]]:
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
 
+    said: dict = {}                               # a tool's last words, shown if it also fails run alone
+
     def tool_passes(tool):
-        return subprocess.run(tool[1], env=now_env, **ALONE, **tool[2]).returncode == 0
+        done = subprocess.run(tool[1], env=now_env, **ALONE, **tool[2])
+        said[tool[0]] = (done.stdout or b"") + (done.stderr or b"")
+        return done.returncode == 0
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         pieces = pool.map(timed, order)                     # every piece is queued here, before the tools
         tool_ok = list(pool.map(tool_passes, tools)) if jobs == 1 else [pool.submit(tool_passes, tool) for tool in tools]
@@ -1087,6 +1108,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                 oks[i] = again(check)
                 if oks[i]:
                     print(f"note: bench {kind} '{check[0]}' failed beside the pool and passed alone (load-sensitive)",
+                          file=sys.stderr, flush=True)
+                elif said.get(check[0]):
+                    print(f"--- {check[0]} ---\n" + "\n".join(said[check[0]].decode("utf-8", "replace").strip().splitlines()[-25:]),
                           file=sys.stderr, flush=True)
     for path, done in ran:
         name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
