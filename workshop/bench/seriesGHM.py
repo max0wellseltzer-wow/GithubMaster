@@ -493,8 +493,10 @@ def key_works(env: dict, sit) -> str:
     claude = shutil.which("claude", path=env.get("PATH")) if sit is subprocess.run else "claude"   # a fake sit: none needed
     if not claude:
         return "REFUSED: no `claude` command on PATH; install Claude Code first (the bench runs every exam through it)."
-    try:   # from an empty folder: a repo's own hooks and settings would spend the one turn (2026-12-19)
-        with tempfile.TemporaryDirectory(prefix="keycheck-") as bare:
+    # from an empty folder: a repo's own hooks and settings would spend the one turn (2026-12-19); on Windows the folder
+    # can still be held by claude's child processes when the call returns (WinError 32, 2026-12-23): left, not fatal
+    try:
+        with tempfile.TemporaryDirectory(prefix="keycheck-", ignore_cleanup_errors=True) as bare:
             done = sit([claude, "-p", "Reply with the single word OK.", "--model", "haiku", "--max-turns", "2",
                         "--output-format", "json"], env=env, capture_output=True, text=True, timeout=180,
                        stdin=subprocess.DEVNULL, cwd=bare)

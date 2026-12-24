@@ -51,6 +51,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "rtk_guard.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "rtk_guard.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # the guard asks it which hooks are in force
     settings_merge.merge(repo, {"PreToolUse": [
         {"matcher": "Bash", "hooks": [{"type": "command", "command": GUARD}]},
         {"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk hook claude"}]},
@@ -97,6 +98,7 @@ def selftest() -> int:
             settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
             copied = repo / ".claude" / "hooks" / "rtk_guard.py"
             bad += ["rtk_guard.py was not copied"] * (not copied.is_file() or copied.read_bytes() != (HERE / "rtk_guard.py").read_bytes())
+            bad += ["hookkit.py, which the guard reads the wiring with, was not put beside it"] * (not copied.with_name("hookkit.py").is_file())
             bash = [h["command"] for g in settings["hooks"].get("PreToolUse", []) if g.get("matcher") == "Bash" for h in g["hooks"]]
             bad += [f"the Bash hooks are {bash}"] * (bash != [GUARD, "rtk hook claude"])
             bad += ["the --start hook is missing"] * (GUARD + " --start" not in [h["command"] for g in settings["hooks"].get("SessionStart", []) for h in g["hooks"]])

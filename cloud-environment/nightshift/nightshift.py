@@ -1,15 +1,16 @@
 """nightshift.py: set up, run, loop and schedule GHM night shift, a Claude Managed Agent that makes one proven fix to
 GithubMaster a run and opens it as a draft PR (or opens nothing and says why).
 
-Run it on your own computer, not in a Claude cloud session (a Claude API key cannot be used there). It needs the
-`anthropic` package, which `uv run --with anthropic` brings, and a key: `ant auth login`, or ANTHROPIC_API_KEY.
+Run it on your own computer, not in a Claude cloud session (a Claude API key cannot be used there), as `ghm nightshift`
+from a clone of GithubMaster. It needs a key (`ant auth login`, or ANTHROPIC_API_KEY) and the `anthropic` package: when
+the package is missing and uv is installed, it runs itself again through `uv run --no-project --with anthropic`.
 
-    uv run --with anthropic python cloud-environment/nightshift/nightshift.py setup     create or update everything; asks once for a GitHub token
-    uv run --with anthropic python cloud-environment/nightshift/nightshift.py run       one run now, followed live until it ends
-    uv run --with anthropic python cloud-environment/nightshift/nightshift.py loop N [--max-dollars D]   N runs one after another
-    uv run --with anthropic python cloud-environment/nightshift/nightshift.py watch [SESSION]   follow a run (default: the newest)
-    uv run --with anthropic python cloud-environment/nightshift/nightshift.py status    the last runs: when, how they ended, what they cost
-    uv run --with anthropic python cloud-environment/nightshift/nightshift.py schedule on ["0 8 * * *"] [UTC] | off
+    ghm nightshift setup                    create or update everything; asks once for a GitHub token
+    ghm nightshift run                      one run now, followed live until it ends
+    ghm nightshift loop N [--max-dollars D] N runs one after another
+    ghm nightshift watch [SESSION]          follow a run (default: the newest)
+    ghm nightshift status                   the last runs: when, how they ended, what they cost
+    ghm nightshift schedule on ["0 8 * * *"] [UTC] | off
     python -B cloud-environment/nightshift/nightshift.py --selftest     no key, no network
 
 What it makes on Claude Platform: one environment (cloud sandbox; network limited to GitHub and package registries), one
@@ -24,6 +25,9 @@ from __future__ import annotations
 import getpass
 import hashlib
 import json
+import os
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -65,7 +69,10 @@ def client():
     try:
         import anthropic
     except ImportError:
-        sys.exit("nightshift: needs the anthropic package. Run it as: uv run --with anthropic python " + " ".join(sys.argv))
+        if shutil.which("uv") and not os.environ.get("GHM_NIGHTSHIFT_UV"):
+            again = ["uv", "run", "--no-project", "--with", "anthropic", "python", str(Path(__file__).resolve()), *sys.argv[1:]]
+            sys.exit(subprocess.run(again, env={**os.environ, "GHM_NIGHTSHIFT_UV": "1"}).returncode)
+        sys.exit("nightshift: needs the anthropic package. Install uv (https://docs.astral.sh/uv/) or: pip install anthropic")
     return anthropic.Anthropic()
 
 
@@ -305,8 +312,11 @@ def main() -> None:
     commands = {"setup": setup, "run": run, "loop": loop, "watch": watch, "status": status, "schedule": schedule}
     if command == "--selftest":
         sys.exit(0 if selftest() else 1)
+    if command in ("", "help", "-h", "--help"):
+        print(__doc__)
+        return
     if command not in commands:
-        sys.exit(__doc__)
+        sys.exit(f"nightshift: no command {command!r}; one of: {', '.join(commands)}")
     commands[command](args)
 
 
