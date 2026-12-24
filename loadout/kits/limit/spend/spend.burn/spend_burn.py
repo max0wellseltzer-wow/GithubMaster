@@ -3,7 +3,7 @@
     UserPromptSubmit hook:  python -S -B .claude/hooks/spend_burn.py --hook     prints 'turns left: N'
     python spend_burn.py --selftest
 
-Reads scratch/spend/turns.csv (written by spend.perturn: turn,tokens,tag). N = (budget - tokens so far) / mean of the
+Reads scratch/spend/turns.csv (written by spend.perturn: turn,tokens,tag,session), the rows of the newest session. N = (budget - tokens so far) / mean of the
 last 5 turns' tokens. The budget is GHM_BURN_TOKENS, default 500000. Silent with no csv, fewer than 2 turns logged,
 or a zero mean. At or past the budget it says 'turns left: 0'. Without spend.perturn it never speaks.
 Why: card 128, bred from budget.forecast x budget.meter: the forecast gives a total, the meter a past; the burn
@@ -29,8 +29,8 @@ def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") != "UserPromptSubmit":
         return None
     try:
-        rows = (kit.root(ev) / CSV).read_text(encoding="utf-8").splitlines()[1:]
-        used = [int(r.split(",")[1]) for r in rows if r.strip()]
+        rows = [r.split(",") for r in (kit.root(ev) / CSV).read_text(encoding="utf-8").splitlines()[1:] if r.strip()]
+        used = [int(r[1]) for r in rows if r[3:] == rows[-1][3:]]
     except (OSError, ValueError, IndexError):
         return None
     if len(used) < 2:
@@ -57,6 +57,8 @@ def selftest() -> int:
     bad += [f"wrong count: {out}"] * (not out or "turns left: 5" not in str(out))
     (top / CSV).write_text("turn,tokens,tag\n1,6000,-\n2,6000,-\n", encoding="utf-8")
     bad += ["not 0 past the budget"] * ("turns left: 0" not in str(reply(ev)))
+    (top / CSV).write_text("turn,tokens,tag,session\n1,9000,-,old\n2,9000,-,old\n1,1000,-,new\n2,1000,-,new\n", encoding="utf-8")
+    bad += [f"an older session's turns counted: {reply(ev)}"] * ("turns left: 8" not in str(reply(ev)))
     bad += ["spoke on a Stop"] * (reply({**ev, "hook_event_name": "Stop"}) is not None)
     return kit.report("spend.burn", bad)
 

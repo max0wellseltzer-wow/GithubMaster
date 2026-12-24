@@ -3,7 +3,7 @@
     python .claude/hooks/tags.py [turns.csv]      prints tokens and share per tag, then the META share
     python tags.py --selftest
 
-turns.csv is written by spend.perturn: turn,tokens,tag (tag META, WORK or -). The bill is the sum of the csv's
+turns.csv is written by spend.perturn: turn,tokens,tag,session (tag META, WORK or -); every session is counted. The bill is the sum of the csv's
 tokens, so the shares sum to the bill (to 100% within rounding). Builds the core only: the bill is the csv's own
 sum, not budget.bill's priced total. Why: card 122, bred from budget.bill x brain `turn-cost-by-tag`: META cost
 (process work) shows as a share of the bill. Cost: 0 at start; one script run. Measured: not measured.

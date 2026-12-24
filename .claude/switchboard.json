@@ -82,7 +82,7 @@
       "id": "Stop:check_gate",
       "event": "Stop",
       "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.base/check_gate.py\"",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/gate/gate.still/still_gate.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0

@@ -17,6 +17,7 @@ import settings_merge  # noqa: E402
 
 def install(repo: Path) -> None:
     settings_merge.kit(HERE, repo, "spend_perturn.py", {"Stop": ""}, "--hook")
+    settings_merge.ignore(repo, ["scratch/spend/"], "spend.perturn: what each turn cost, this machine's only")
 
 
 if __name__ == "__main__":

@@ -3,9 +3,9 @@
     python <GithubMaster>/loadout/kits/watch/meter/meter.spark/install.py <repo>
     python <GithubMaster>/loadout/kits/watch/meter/meter.spark/install.py --selftest
 
-Copies spark.py to <repo>/.claude/hooks/. No hook, no settings. Run `python -S -B .claude/hooks/spark.py`. Builds the core
-only: it reads .claude/state/turns.csv, which nothing here writes yet. Cost every session: 0 at start. Measured: not
-measured. Safe to run again.
+Copies spark.py to <repo>/.claude/hooks/. No hook, no settings. Run `python -S -B .claude/hooks/spark.py`. It reads
+scratch/spend/turns.csv, which spend.perturn writes (install that piece beside it). Cost every session: 0 at start.
+Measured: not measured. Safe to run again.
 """
 
 import sys
