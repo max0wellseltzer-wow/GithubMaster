@@ -320,7 +320,7 @@ GHM_HOOK(trim_predict) {
     std::string err;
     if (!py_text(out["stderr"], err)) return Json();
     std::string text = out["stdout"].str + "\n" + err, low = py::lower(text);
-    size_t size = text.size();
+    size_t size = kit::encoded(text).size();                       // encode("utf-8", "replace"): a lone surrogate is one "?"
     if (pieces.empty() || size < 300) return Json();
     for (auto& p : pieces) if (low.find(p) == std::string::npos) return Json();
     std::vector<std::string> lines = splitlines(text);

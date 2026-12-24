@@ -522,7 +522,8 @@ ONE_OUTCOME = {"save_point": "never speaks: saves the tree as a ref", "undo_edit
 # hooks that answer only at the end of a run of events: their answers count from the case's own events run among
 # the changed ones (after the first), so the state the fuzz left is proven to still reach an answer
 RUN_OF = {"loop_cycle": "the 4th write of a content held 3 times", "breaker_trip": "the 3rd same failure in a row",
-          "watch_since": "a session start after commits that arrived since a stop"}
+          "watch_since": "a session start after commits that arrived since a stop",
+          "error_atlas": "a known error met again, after what fixed it"}
 
 
 def places(top: Path) -> list:
