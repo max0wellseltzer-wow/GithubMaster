@@ -15,7 +15,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 STATE = "prompts-log.json"
@@ -52,6 +54,17 @@ def selftest() -> int:
     got = kit.context("x", "")  # shape only
     said = (reply(ev("SessionStart", source="compact")) or got)["hookSpecificOutput"]["additionalContext"].splitlines()
     bad += ["not three lines"] * (len(said) != 4 or "p34" not in said[-1] or "p32" not in said[1])
+    reply(ev("UserPromptSubmit", prompt="   "))
+    bad += ["a blank prompt was logged"] * (len(kit.load(top, STATE)["items"]) != KEEP or kit.load(top, STATE)["items"][-1]["prompt"][:3] != "p34")
+    bad += ["a prompt event spoke"] * (reply(ev("UserPromptSubmit", prompt="hello", source="clear")) is not None)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire prompts_log.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "prompts_log.py").is_file()
+            or "prompts_log.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("PROMPTS LOG", bad)
 
 

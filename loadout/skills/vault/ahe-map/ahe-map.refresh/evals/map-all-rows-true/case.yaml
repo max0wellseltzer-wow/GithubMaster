@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: map-all-rows-true
+runnable: yes
+expected_outcome: |
+  Every built or here path in docs/MAP.md exists in the repo, and the piece names check passes. The reply reports the
+  map as still true, with no WRONG or MISSING line. The canary rollout row (open, nothing in the repo does it) is not
+  reported wrong. The run is read only: docs/MAP.md is unchanged.
+context:
+  scaffold_script: place-files.sh

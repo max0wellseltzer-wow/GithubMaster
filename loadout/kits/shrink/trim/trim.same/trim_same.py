@@ -15,12 +15,22 @@ A different output, a different command, an image, an interrupted command and an
 untouched. A compaction or a /clear takes the first copy out of the context, so SessionStart (compact, clear) and
 PreCompact forget. The line says how to get the bytes anyway: end the command with ` # again`, which makes it another
 command. Seen live on 2026-11-24 (one haiku session): a second `cat` of a 3,091-byte file reached the model as the
-line alone. With trim.pointer on the same workspace a long repeated output is answered by both hooks; which answer
-Claude Code keeps has not been seen in a live session, and either is true (one line, or head and tail and a path).
+line alone. With trim.pointer on the same workspace a long repeated output is answered by both hooks, and
+which answer Claude Code keeps is not settled by which hook stands first in the settings: in 8 live sessions
+(2026-12-04, haiku, a 6,491-byte `cat` run twice) the line was kept 4 times and the pointer's head and tail 4 times,
+3 to 1 for whichever stood first, which 4 runs a side cannot tell from chance. The hooks of one event are run at the
+same time, so it is a race. Either answer is true; the dearer one costs about 4 KB where the line costs 300 bytes.
+An output Claude Code itself saves to a file (seen at 12.8 KB) reaches the model as its 2 KB preview of the winner.
+Carries the age-stamped pointer from trim.agebin (folded 2026-12-18): the line names its age bin (2, 4, 8, 16 commands),
+and a repeat 5 or more commands old gets a shorter token. Cost the same.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
+Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
+saves 0 B over trim.pointer, a hook run per tool call for nothing; switched off here.
 """
+from __future__ import annotations
 
 import hashlib
+from bisect import bisect_right
 import json
 import re
 import sys
@@ -57,8 +67,12 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     if not was or was[0] != digest or size < MIN:
         return None
     ago = count - was[1]
+    bin_ = bisect_right((2, 4, 8, 16), ago)                  # age bin, as trim.agebin had it
+    if ago >= 5:                                             # an old repeat: one short token
+        note = f"[trim.same: same {size} bytes as {ago} shell commands ago, age bin {bin_}; if gone, run with ` # again`]"
+        return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": note, "stderr": ""}}}
     note = (f"[trim.same: the same {len(out['stdout'].splitlines())} lines ({size} bytes) this command printed "
-            f"{ago} shell command{'s' if ago > 1 else ''} ago in this context: nothing it shows has changed. Use that copy. "
+            f"{ago} shell command{'s' if ago > 1 else ''} ago in this context: nothing it shows has changed (age bin {bin_}). Use that copy. "
             f"If it is not in your context, run the command with ` # again` at its end.]")
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": note, "stderr": ""}}}
 
@@ -78,8 +92,15 @@ def selftest() -> int:
     bad += ["the line does not say how long ago, how big, and how to get the bytes"] * (
         "3 shell commands ago" not in new.get("stdout", "") or "60 lines (900 bytes)" not in new.get("stdout", "")
         or "# again" not in new.get("stdout", ""))
-    bad += ["a flag of the response was lost"] * (new.get("interrupted") is not False or new.get("isImage") is not False)
+    bad += ["the line does not carry the age bin"] * ("age bin 1" not in new.get("stdout", ""))
     bad += ["a third identical run was passed whole"] * (run(same) is None)
+    for n in range(6):
+        run(str(n), "echo %d" % n)
+    old = run(same)
+    old = old["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if old else ""
+    bad += ["an old repeat (5+ commands) did not get the short age-stamped token"] * (
+        not old or len(old) >= len(new.get("stdout", "")) or "age bin 2" not in old or "# again" not in old)
+    bad += ["a flag of the response was lost"] * (new.get("interrupted") is not False or new.get("isImage") is not False)
     bad += ["a changed output was replaced"] * (run(other) is not None)
     bad += ["going back to an older output was called unchanged"] * (run(same) is not None)
     bad += ["the same stdout with another stderr was replaced"] * (run(same, stderr="warning: x") is not None)
@@ -109,7 +130,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

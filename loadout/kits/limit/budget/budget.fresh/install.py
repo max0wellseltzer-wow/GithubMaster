@@ -48,7 +48,7 @@ def drop_old(repo: Path) -> None:
 
 
 def install(repo: Path, handoff: int | None = None, reread: int | None = None) -> Path:
-    repo = Path(repo).resolve()
+    repo = settings_merge.repo_folder(repo).resolve()
     dest = repo / ".claude" / "hooks" / "fresh_start.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "fresh_start.py", dest)
@@ -58,20 +58,6 @@ def install(repo: Path, handoff: int | None = None, reread: int | None = None) -
     settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": HOOK}]}]})
     settings_merge.ignore(repo, [".claude/fresh-start.said"], "budget.fresh: the sessions already told, this clone's own")
     return dest
-
-
-def _bash() -> str | None:
-    """A real bash: PATH's, else Git for Windows' (<git>/../bin/bash.exe); never System32's WSL one."""
-    found = shutil.which("bash")
-    if found and "system32" not in found.lower():
-        return found
-    git = shutil.which("git")
-    if git:
-        for b in (Path(git).resolve().parent.parent / "bin" / "bash.exe",
-                  Path(git).resolve().parent.parent / "usr" / "bin" / "bash.exe"):
-            if b.is_file():
-                return str(b)
-    return None
 
 
 def selftest() -> int:
@@ -109,7 +95,7 @@ def selftest() -> int:
         ro = subprocess.run([sys.executable, "-S", "-B", str(HERE / "fresh_start.py")], input=told_ro,
                             capture_output=True, text=True)
         assert ro.returncode == 0 and not ro.stdout.strip(), ro.stdout                  # no mark: silent, no repeats
-        bash = _bash()                      # never System32's WSL bash: Windows itself would run that one
+        bash = settings_merge.git_bash()    # never the WSL bash PATH may name on Windows: it hangs
         if bash:
             gone = subprocess.run([bash, "-c", HOOK], input="{}", capture_output=True, text=True,
                                   env={"CLAUDE_PROJECT_DIR": str(t / "nowhere"), "PATH": "/usr/bin:/bin",

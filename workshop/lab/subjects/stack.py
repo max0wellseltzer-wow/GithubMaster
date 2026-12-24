@@ -18,8 +18,11 @@ HERE = Path(__file__).resolve().parent
 GHM = HERE.parents[2]
 
 
-def apply(stack: str, folder: Path) -> None:
-    done = subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "applyGHM.py"), str(folder), stack],
+def apply(stack: str, folder: Path, without: tuple = ()) -> None:
+    """Apply `stack` to `folder`; `without` names pieces to leave out (applyGHM's --without), for finding which
+    piece of a stack does what."""
+    done = subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "applyGHM.py"), str(folder), stack,
+                           *(part for piece in without for part in ("--without", piece))],
                           capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode:
         raise RuntimeError(f"applyGHM {stack}: {(done.stderr or done.stdout).strip()[-300:]}")

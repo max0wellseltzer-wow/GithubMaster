@@ -1,0 +1,31 @@
+# fractal.py exam: where-is questions a session asks (words <TAB> the file that answers). Written 2026-12-13
+# before any ranking change was tried. Odd lines (1st, 3rd, ...) are dev: tune on them. Even lines are held out:
+# report them, never tune on them. A question is right when its file is in the first 8 lines `find` prints.
+stop arms when the plan window is nearly used	workshop/bench/benchGHM.py
+scoreboard of preset recipes calibrate proven	workshop/bench/soupGHM.py
+repo self checkup faults	workshop/bench/checkupGHM.py
+renamed files with owner yes	config/renames.txt
+where each kind of record lives name rule	workshop/maps/HOMES.txt
+articles the repo holds true	CONSTITUTION.md
+every ghm command input output	CONTRACT.md
+gate before finishing verify	workshop/bench/verifyGHM.py
+snapshot of what ghm prints	workshop/bench/surfaceGHM.py
+challenger guesses for the soup	workshop/bench/soup.txt
+doctor examines workspace alive	loadout/doctorGHM.py
+apply a preset install pieces	loadout/applyGHM.py
+layout guard main folder	loadout/guards/layout/guard.py
+how long each hook takes	workshop/vaults/upkeep/hook_time.py
+merge queue ready status	.claude/skills/merge-queue/queue_status.py
+generated list of every piece	workshop/maps/PIECES.md
+deeper topics doctor clinic walls	workshop/maps/DEEPER.md
+long-term memory notes add replaces	.claude/hooks/memory.py
+ideas turned down after compaction	.claude/hooks/rejected.py
+profile a slow script hot spots	.claude/skills/profile-first/hot.py
+checks sessions cannot edit list	config/checks.txt
+twins allowed duplicates	config/twins-allowed.txt
+dollars per right run yield	workshop/bench/yieldGHM.py
+one line installer linux	install/install.sh
+tally of the cave reader task	workshop/vaults/wayfinder/first-whole-preset/reader-task/cave_tally.py
+retire a piece	workshop/bench/retireGHM.py
+headroom exam questions	workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml
+cloud container setup script	install/cloud-setup.sh

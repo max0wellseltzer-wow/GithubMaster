@@ -1,0 +1,14 @@
+# fix: a bug or a session's mistake, closed for good. Not already fixed elsewhere; seen before it is touched;
+# fixed in small rounds until the gate passes; locked in by a check that bites on the old code.
+goal: (give one with --goal)
+budget: steps=20
+fence
+search-first stop=exists
+repro stop=unseen
+loop max=3 until=verify-gate:pass
+  work
+  verify-gate
+lock-in
+no-bloat
+receipts
+save-gate

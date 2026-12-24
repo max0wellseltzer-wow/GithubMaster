@@ -23,6 +23,16 @@
     ]
    },
    {
+    "matcher": "Read|Bash|PowerShell|Edit|Write|MultiEdit",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.ledger/read_ledger.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
     "matcher": "Bash|PowerShell|Edit|Write|MultiEdit",
     "hooks": [
      {
@@ -69,6 +79,15 @@
      {
       "type": "command",
       "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.ledger/read_ledger.py\"",
       "timeout": 1800
      }
     ]

@@ -1,0 +1,16 @@
+{
+ "name": "bug-swarm",
+ "description": "Swarm on one bug: many hypotheses, each chased by its own agent, skeptics try to kill each, a blind bracket picks the best fix (plan only until go)",
+ "intent": "one bug found and fixed with the least evidence needed; a swarm that agrees on a wrong cause is worse than one agent, so every cause is attacked before any edit",
+ "task": "the bug: symptom, how to reproduce it, and the folder to look in",
+ "steps": [
+  {"op": "scout", "title": "Hypotheses", "model": "sonnet", "job": "list 6 DIFFERENT possible causes of the bug in the task, each with the file:line that would show it", "cap": 6},
+  {"op": "fan", "title": "Chase", "model": "sonnet", "job": "chase only this cause: read its lines, run the reproduction, and write the smallest fix as a diff in the result; keep=false if the cause is not the bug"},
+  {"op": "refute", "title": "Disprove", "skeptics": 2},
+  {"op": "bracket", "title": "Pick", "top": 1},
+  {"op": "gate"},
+  {"op": "act", "title": "Fix", "job": "apply the winning diff and nothing else", "check": "python -B workshop/bench/verifyGHM.py"},
+  {"op": "report"}
+ ],
+ "vary": {"refute.skeptics": [1, 2]}
+}

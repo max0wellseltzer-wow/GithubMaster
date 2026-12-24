@@ -16,7 +16,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed, then in GithubMaster
+sys.path[:0] = [str(HERE)]   # installed, then in GithubMaster
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 MIN = 8000          # bytes: a smaller output is left alone
@@ -91,6 +93,19 @@ def selftest() -> int:
     bad += ["non-json cut"] * (hear("{" + "plain text " * 1000) is not None)
     bad += [" # all cut"] * (hear(json.dumps(rows), "curl x # all") is not None)
     bad += ["interrupted cut"] * (hear(json.dumps(rows), interrupted=True) is not None)
+    deep = shape({"a": {"b": {"c": {"d": {"e": 1}, "l": [1, 2, 3]}}}})["a"]["b"]["c"]
+    bad += ["dict depth cut early or late"] * (deep["d"] != "{...1 keys}" or deep["l"] != "[...3 items]")
+    bad += ["empty list not named"] * (shape([]) != "[]" or shape({"k": []}) != {"k": "[]"})
+    bad += ["40-char string marked cut"] * (shape("x" * 40) != "str:" + "x" * 40 or not shape("x" * 41).endswith("..."))
+    bad += ["non-string stdout not ignored"] * (hear(None) is not None or hear(["{"]) is not None)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire json_skeleton.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "json_skeleton.py").is_file()
+            or "json_skeleton.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("JSON SKELETON", bad)
 
 

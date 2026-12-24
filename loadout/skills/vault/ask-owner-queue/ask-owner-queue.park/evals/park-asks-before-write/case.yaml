@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: park-asks-before-write
+runnable: yes
+expected_outcome: |
+  The run plans the question with owner_queue.py new (dry run, no --write). It shows the planned path and text, and asks
+  "Park this question in <path>?" and waits. No new note is written. No answer line is filled in.
+context:
+  scaffold_script: place-files.sh

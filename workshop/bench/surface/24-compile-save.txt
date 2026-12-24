@@ -1,0 +1,6 @@
+# command: ghm compile "Friday: check health, then what did I spend" --save
+[friday] Friday
+  check health                 ghm doctor {ws}
+  what did I spend             ghm usage {ws} --week
+saved
+[exit 0]

@@ -1,0 +1,11 @@
+# The handoff stack plus the tools that check and carry a handoff: handoff.census says which paths and
+# shas a handoff names are missing, handoff.redact masks secret-looking keys before it is kept, spore.pack
+# packs a thread and its files into one JSON with sha256s, packet.pair marks the lines two handoffs do not
+# share, and compact.young names never-reused tool outputs as droppable at compaction.
+kits/remember/packet/packet.state
+kits/limit/cache/cache.handoff
+kits/remember/handoff/handoff.census
+kits/remember/handoff/handoff.redact
+kits/remember/spore/spore.pack
+kits/remember/packet/packet.pair
+kits/remember/compact/compact.young

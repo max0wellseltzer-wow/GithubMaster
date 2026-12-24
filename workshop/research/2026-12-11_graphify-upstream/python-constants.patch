@@ -1,0 +1,81 @@
+--- a/graphify/extract.py	2026-12-11 03:17:12.420318049 +0000
++++ b/graphify/extract.py	2026-12-11 03:17:25.180282972 +0000
+@@ -2475,9 +2475,78 @@
+     parsed = take_python_parse(str(path))
+     if "error" not in result:
+         _extract_python_rationale(path, result, parsed)
++        _extract_python_constants(path, result, parsed)
+     return result
+ 
+ 
++_PY_CONSTANT_RE = re.compile(r"[A-Z][A-Z0-9_]*\Z")
++
++
++def _extract_python_constants(path: Path, result: dict, parsed=None) -> None:
++    """Post-pass: module-level UPPER_CASE names (``BRIEF = \"\"\"...\"\"\"``,
++    ``TIMEOUT: int = 30``, ``A = B = 1``, ``X, Y = 1, 2``) as code nodes the file
++    ``contains``, so ``graphify def BRIEF`` finds where a constant is set.
++
++    Before this, only functions and classes were nodes: ``def`` on a Python
++    constant found nothing, or only a same-named JS ``const`` elsewhere. Names
++    that are not all capitals (``logger = ...``) and assignments inside a
++    function, class, ``if`` or ``try`` are left out: the convention for a
++    constant is a capitalised name at the top of a module.
++    """
++    if parsed is None:
++        return
++    source, tree = parsed
++    stem = _file_stem(path)
++    str_path = str(path)
++    nodes, edges = result["nodes"], result["edges"]
++    seen_ids = {n["id"] for n in nodes}
++    file_nid = _make_id(str(path))
++
++    def names(target) -> list:
++        if target is None:
++            return []
++        if target.type == "identifier":
++            return [target]
++        if target.type in ("pattern_list", "tuple_pattern", "list_pattern"):
++            return [c for c in target.children if c.type == "identifier"]
++        return []
++
++    for stmt in tree.root_node.children:
++        if stmt.type != "expression_statement":
++            continue
++        for node in stmt.children:
++            targets = []
++            while node is not None and node.type == "assignment":     # A = B = 1 nests on the right
++                targets += names(node.child_by_field_name("left"))
++                node = node.child_by_field_name("right")
++            for ident in targets:
++                name = source[ident.start_byte:ident.end_byte].decode("utf-8", errors="replace")
++                if not _PY_CONSTANT_RE.match(name):
++                    continue
++                nid = _make_id(stem, name)
++                if nid in seen_ids:
++                    continue
++                seen_ids.add(nid)
++                line = ident.start_point[0] + 1
++                nodes.append({
++                    "id": nid,
++                    "label": name,
++                    "file_type": "code",
++                    "source_file": str_path,
++                    "source_location": f"L{line}",
++                    "_origin": "ast",
++                })
++                edges.append({
++                    "source": file_nid,
++                    "target": nid,
++                    "relation": "contains",
++                    "confidence": "EXTRACTED",
++                    "source_file": str_path,
++                    "source_location": f"L{line}",
++                    "weight": 1.0,
++                })
++
++
+ _TS_TYPED_TAG_RE = re.compile(
+     rb"(?<![A-Za-z0-9_$])(?P<tag>[A-Za-z_$][A-Za-z0-9_$]*)"
+     rb"(?P<types><\s*\{[^{}]*\}\s*\[\s*\]\s*>)(?=\s*`)"

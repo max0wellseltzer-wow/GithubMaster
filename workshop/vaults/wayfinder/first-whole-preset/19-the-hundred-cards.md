@@ -98,7 +98,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 | 38 | `index.chunk` | 4 | Can output be stored once by content? | program: content-defined cuts, chunks kept by hash | 0 at start | restic; Sys2; `chumpointer` | a one-line edit re-stores under 10% of a file | it re-stores more |
 | 39 | `index.sessions` | 4 | Where did a past session see that line? | trigram index over kept transcripts and the chunk store | 0 at start | Sys2 | a line seen 30 turns earlier found exactly, 20 of 20 | under 20 of 20 |
 | 40 | `index.bloom` | 5 | Has this exact content been in the context already? | PostToolUse on every tool: a few kilobytes, no copy kept | one hook run a call | `bloon` | stated false "seen" rate under 1%, measured | over 1% |
-| 41 | `index.bits` | 7 | Do one-bit codes rerank a shortlist well enough? | program: sign codes of hashed features, compared by bit counts; first bits usable alone | 0 at start | S16, S17; Sys6 | blind set: not below the trigram shortlist alone | below it |
+| 41 | index.bits | 7 | Do one-bit codes rerank a shortlist well enough? | program: sign codes of hashed features, compared by bit counts; first bits usable alone | 0 at start | S16, S17; Sys6 | blind set: not below the trigram shortlist alone | below it |
 | 42 | `index.finder` | 8 | Can one finder stand in for every list at start? | one index over tools, skills, pieces and memory sections; a start that lists only the finder | start falls; one call a find | Sys9; S9 | right item found 18 of 20 tasks | under 18, or start tokens do not fall |
 
 ## recall (9): answering from stored context
@@ -185,7 +185,7 @@ before any test, as ticket 18 requires ("How a stackable is proven", 2).
 
 | # | Name | W | Asks | Runs | Cost | Rests on | Floor | Dies if |
 |---|---|---|---|---|---|---|---|---|
-| 93 | `lab.glyph` | 8 | Does bulk reference prose pay as images? | a check holds it under 2.5 text tokens an image token | image tokens | A10; S19; F11 | digits and names read back exactly on 20 samples | one misread |
+| 93 | lab.glyph | 8 | Does bulk reference prose pay as images? | a check holds it under 2.5 text tokens an image token | image tokens | A10; S19; F11 | digits and names read back exactly on 20 samples | one misread |
 | 94 | `lab.lex` | 8 | Does a coined word recover its meaning? | LEX words as pointers for states described at length | the glossary's bytes | A9 | a fresh reader recovers every word's meaning | one is not recovered |
 | 95 | `lab.words` | 9 | Are word-named chunks easier to refer to than hex? | chunk ids from a list of words chosen far apart | 0 | word-named chunks | no two ids confused in 100 references | one confusion |
 | 96 | `lab.notation` | 9 | How close to the 40% ceiling does a notation get? | counts candidate notations with the real counter | 0 | F11 | facts recovered by a fresh reader | under 30% saved |
@@ -517,6 +517,11 @@ Wave 1 is built. Still owed on it:
   haiku RIGHT in 3 of 10 (52 of 80 checks, 3/8 to 8/8). **That is the headroom task for haiku.** Sonnet has no headroom
   on the six or the twelve (the eight was not run on it): a headroom task for sonnet is still owed, and more changes of
   this kind will not make one.
+  Another kind was tried (2026-12-04, `headroom-edge-exam.toml`: six short asks that each name a standard, the grade
+  checking what the standard settles): bare sonnet RIGHT in 3 of 3, 6/6 each. Short asks on one file do not make a
+  sonnet headroom task either. Nor does an audit (`headroom-audit-exam.toml`, the same day: five rules, the cases left
+  for the session to find): bare sonnet RIGHT in 4 of 4, 5/5 each, in under 100 s. Five sheets on one file, three kinds,
+  and sonnet is right every time: its headroom task is still owed, and one file will not hold it.
 
 - 2026-11-28 (wave-3 session, Part A; Max's rulings): card 007's floor is now Max's: "the published warm price is never
   more than 10% above the input side the next request is billed" (the 5% floor above stays as written). `budget_meter.py

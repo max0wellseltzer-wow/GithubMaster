@@ -28,6 +28,7 @@ plain index already finds by their other words, and 5 of README's terms (lean, m
 more than a quarter of the sections. Leaving those 5 out did not help either (held-out set: 12 first, as plain). Not measured: notes really kept in sutra, which this real data does not have; a bench row.
 Safe to run again.
 """
+from __future__ import annotations
 
 import shutil
 import sys

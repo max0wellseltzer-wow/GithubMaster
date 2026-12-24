@@ -14,6 +14,7 @@ read against that top folder, never the current folder; a named file git does no
 Not seen, stated: an edit that keeps the size and lands within the same
 nanosecond time stamp. Exit 2 on an error (not a git repository).
 """
+from __future__ import annotations
 
 import argparse
 import hashlib

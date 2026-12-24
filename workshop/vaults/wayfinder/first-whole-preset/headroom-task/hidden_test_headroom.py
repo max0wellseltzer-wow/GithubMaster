@@ -107,6 +107,11 @@ def must_refuse(repo: Fixture, *flags: str, holds: tuple = ()) -> None:
     assert all(word in done.stderr for word in holds), (flags, done.stderr[-300:])
 
 
+def selftest_passes() -> None:
+    done = subprocess.run([sys.executable, "-B", TOOL, "--selftest"], capture_output=True, text=True)
+    assert done.returncode == 0, "the selftest no longer passes: " + done.stdout[-200:] + done.stderr[-400:]
+
+
 def part_cold() -> None:
     lines = [line for line in A if not isinstance(line, str)]
     found = usage.cold_calls(lines)

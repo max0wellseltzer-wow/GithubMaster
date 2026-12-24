@@ -17,7 +17,9 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 SEEN = "watch-swallowed.json"
@@ -65,6 +67,21 @@ def selftest() -> int:
     bad += [f"did not count two errors: {text}"] * ("2 hook error(s)" not in text or "KeyError" not in text)
     bad += ["spoke twice about the same errors"] * (reply({"cwd": str(top)}) is not None)
     bad += ["show lost an error"] * (show(top).count("KeyError") != 2)
+    inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
+    if inst.is_file():
+        import json as js
+        import subprocess
+        probe = kit.sandbox()
+        run = subprocess.run([sys.executable, "-B", str(inst), str(probe)], capture_output=True, text=True)
+        have = {x.name for x in (probe / ".claude" / "hooks").glob("*.py")}
+        bad += ["install.py failed: " + run.stderr[-200:]] * (run.returncode != 0)
+        bad += [f"install.py did not place {n}" for n in ['watch_swallowed.py', 'hookkit.py'] if n not in have]
+        try:
+            wired = js.loads((probe / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        except (OSError, ValueError, KeyError):
+            wired = {}
+        bad += [f"install.py did not wire {e}" for e in ['SessionStart'] if "watch_swallowed.py" not in js.dumps(wired.get(e, []))]
+        bad += ["install.py wired a hook into an on-demand piece"] * (not ['SessionStart'] and bool(wired))
     return kit.report("WATCH.SWALLOWED", bad)
 
 

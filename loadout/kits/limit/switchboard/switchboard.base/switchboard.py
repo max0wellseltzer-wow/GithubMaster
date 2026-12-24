@@ -1,0 +1,797 @@
+"""switchboard: every hook behind one dispatcher per event, so each part of a session's context has a switch.
+
+Claude Code runs a settings.json hook entry per piece, each adding its own text. Here each of those entries becomes a
+SLOT in one manifest, .claude/switchboard.json, and settings.json keeps one entry per event that runs this file.
+A slot runs exactly the command it had; what it adds to the context passes through its switches:
+
+    mode   on      run it, keep what it adds
+           quiet   run it (its side effects, its deny or block), drop what it adds to the context
+           off     do not run it
+    cap    most tokens (characters / 4) its context text may take; the rest is cut with a note naming the slot
+    order  the manifest's list order: the order texts join in, and the order the event budget keeps them in
+    budgets.EVENT  most tokens all slots of one event may add; the later slots are cut first
+
+Decisions merge as Claude Code merges separate hooks: any exit 2 blocks with every stderr; deny > ask > allow;
+any `decision: block` blocks; `continue: false` stops. Caps and budgets cut context text only, never a reason.
+Slots run side by side, as Claude Code runs separate hooks: each sees the event as it came. With "chain": true in the
+manifest, PreToolUse slots run one after another instead, each judging the tool input the one before rewrote
+(updatedInput chains: a guard sees `rtk git status`, not `git status`), and a refusal stops the rest. A hook marked `async` stays a plain settings.json hook.
+The switchboard fails open: if it breaks, it exits 0 with nothing, as a crashed hook does. Each run's per-slot
+tokens, milliseconds and exit go to the git folder's ghm-switchboard.json (hookkit state) for `ghm context show`.
+Installers keep working: settings_merge hands any hook it writes to a workspace with a manifest to absorb().
+
+    python -S -B switchboard.py run EVENT          the hook (stdin: the event's JSON)
+    python -B switchboard.py adopt [REPO]          move settings.json's hooks into the manifest (again: picks up new ones)
+    python -B switchboard.py release [REPO]        put every slot back as a plain settings.json hook, drop the manifest
+    python -B switchboard.py show [REPO] [--json]  every slot: event, mode, cap, last tokens and ms; then the levers
+    python -B switchboard.py on|quiet|off SLOT..   switch slots (a slot id, or a part of one: `memory` hits all memory slots)
+    python -B switchboard.py cap SLOT.. TOKENS     cap slots (0: no cap)
+    python -B switchboard.py budget EVENT TOKENS   cap an event (0: no cap)
+    python -B switchboard.py move SLOT N           put a slot at place N among its event's slots
+    python -B switchboard.py lever [KEY [VALUE]]   the parts of the context no hook reaches, set in settings.json
+    python -B switchboard.py rent [TRANSCRIPT|SID] what the session's context holds, by source, and what it re-reads
+    python -B switchboard.py tune [--apply]       cap the slots that made more than HEAVY tokens last run; name the failing
+    python -B switchboard.py --selftest
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(next((p for p in (HERE, *HERE.parents) if (p / "hookkit.py").is_file()), HERE)))
+import hookkit  # noqa: E402  beside an installed copy (.claude/hooks/), or loadout/kits/ in the source
+
+MANIFEST = Path(".claude") / "switchboard.json"
+SETTINGS = Path(".claude") / "settings.json"
+STATE = "ghm-switchboard.json"
+ME = "switchboard.py"
+MODES = ("on", "quiet", "off")
+TOKEN = 4                      # characters per token, the estimate every GHM meter uses
+CTX_PLAIN = {"SessionStart", "UserPromptSubmit"}          # events whose plain stdout becomes context
+TOOL_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "PermissionRequest"}
+MATCH_ON = {"SessionStart": "source", "PreCompact": "trigger", "SubagentStart": "agent_type",
+            "SubagentStop": "agent_type", "Notification": "notification_type", "SessionEnd": "reason"}
+DEFAULT_TIMEOUT = 600
+# The parts of a context no hook reaches, and the settings.json key that sets each (KEY with a dot: a nested key).
+LEVERS = {
+    "claudeMdExcludes": "CLAUDE.md and rules files left out (list of globs)",
+    "skillOverrides": "skills listed to the model, per skill",
+    "enabledPlugins": "plugins on or off: their skills, agents, hooks, MCP servers",
+    "disabledMcpjsonServers": ".mcp.json servers left out (their tool definitions with them)",
+    "enableAllProjectMcpServers": "every .mcp.json server on without asking",
+    "permissions.deny": "tools removed (a bare tool name or mcp__server takes its definition out too)",
+    "outputStyle": "the output style's instructions",
+    "autoCompactWindow": "how full the context gets before it compacts",
+    "env.MAX_THINKING_TOKENS": "thinking budget",
+    "env.CLAUDE_CODE_DISABLE_THINKING": "thinking off",
+    "env.ENABLE_TOOL_SEARCH": "deferred tool definitions",
+    "env.CLAUDE_CODE_DISABLE_CLAUDE_MDS": "every CLAUDE.md off",
+    "env.CLAUDE_CODE_DISABLE_AUTO_MEMORY": "auto memory off",
+    "env.CLAUDE_CODE_MAX_OUTPUT_TOKENS": "longest reply",
+}
+FIXED = "fixed, no switch: the system prompt, the built-in tool definitions, the harness's own reminders"
+
+
+# ---------------------------------------------------------------- the manifest
+
+def project(arg: str | None = None) -> Path:
+    """The workspace whose settings.json wires the hooks: CLAUDE_PROJECT_DIR in a hook, else the folder named or here."""
+    return Path(arg or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+
+
+def json_in(repo: Path, rel: Path) -> dict:
+    """The manifest or settings.json of a workspace, {} where it has none."""
+    path = repo / rel
+    return json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
+
+
+def write_whole(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def is_board(command: str) -> bool:
+    return ME in command and " run " in command
+
+
+def board_command(event: str) -> str:
+    return f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{ME}" run {event}'
+
+
+def slot_name(command: str) -> str:
+    """memory.py --start -> memory.start; rtk hook claude -> rtk.hook"""
+    scripts = list(re.finditer(r"([\w.+-]+)\.(?:py|sh|js)\b\"?", command))
+    if scripts:
+        after = command[scripts[-1].end():].split()[:1]          # only the script's own first argument
+        word = next((w.strip("\"'-") for w in after if re.fullmatch(r"-{0,2}[A-Za-z][\w-]*", w.strip("\"'"))), "")
+        name = scripts[-1].group(1)
+    else:
+        parts = [w for w in command.split() if not w.startswith("-")]
+        name, word = (parts[0] if parts else "hook"), (parts[1] if len(parts) > 1 else "")
+    return f"{name}.{word}" if word else name
+
+
+def bare(command: str) -> str:
+    """A hook command without the hookrun wrapper, so `sh ".../hookrun" python x.py` and `python x.py` are one hook."""
+    return re.sub(r'^sh\s+"[^"]*hookrun"\s+', "", command.strip())
+
+
+_WARM_PY = re.compile(r"^python[\d.]*(\s+-[A-Za-z]+)*\s+")
+_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')
+
+
+def hook_key(command: str) -> str:
+    """What makes two commands one hook: no hookrun wrapper, no python flags, no folder before the script's name."""
+    return _FOLDER.sub(r"\1", _WARM_PY.sub("python ", bare(command)))
+
+
+def same_hook(a: str, b: str) -> bool:
+    """One hook however it is run: `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --start`, the piece's own
+    `.../loadout/kits/.../x.py --start` and the warm `sh .../hookrun python ... x.py --start` are the same hook (no two
+    hook files share a name: checkupGHM). Matched on the exact command, an installer run again on GithubMaster added
+    `rtk_guard~2` beside the slot that runs the piece where it lives, and the guard ran twice per Bash (2026-12-18)."""
+    return a == b or hook_key(a) == hook_key(b)
+
+
+def packed(repo: Path) -> set:
+    """The start hooks cache.startpack runs itself (its list, `first ` and `@REGEX ` marks taken off)."""
+    listed = repo / ".claude" / "startpack.txt"
+    lines = listed.read_text(encoding="utf-8").splitlines() if listed.is_file() else []
+    return {bare(re.sub(r"^(?:first\s+|@\S+\s+)+", "", line.strip())) for line in lines if line.strip() and not line.startswith("#")}
+
+
+def absorb(settings: dict, board: dict, pack: set = frozenset()) -> dict:
+    """Move every plain (not async) hook in settings into board's slots; wire one board entry per event.
+    A hook already a slot (same event, matcher and hook: same_hook) is dropped from settings, never doubled. While a slot
+    runs cache.startpack, a start hook its list (pack) holds is no slot of its own: it ran twice and the session read its
+    text twice (2026-12-18: an apply re-wired doctorGHM, readyGHM, state_packet and plan_guard; doctor's 473 B came twice)."""
+    starts = any(s["event"] == "SessionStart" and "cache_startpack" in s["command"] for s in board["slots"])
+    doubled = (lambda event, command: starts and event == "SessionStart" and bare(command) in pack)
+    board["slots"] = [s for s in board["slots"] if not doubled(s["event"], s["command"])]
+    # one hook, one slot per event and matcher: `sh .../hookrun python x.py`, `python x.py` and the piece's own path are
+    # the same hook, and an apply that wired one form beside another ran it twice (2026-12-18: save_ladder, plan_guard)
+    seen, once = set(), []
+    for s in board["slots"]:
+        same = (s["event"], s.get("matcher", ""), hook_key(s["command"]))
+        if same not in seen:
+            seen.add(same)
+            once.append(s)
+    board["slots"] = once
+    taken = {s["id"] for s in board["slots"]}
+    hooks = settings.get("hooks", {})
+    for event, groups in list(hooks.items()):
+        kept = []
+        for group in groups:
+            left = []
+            for hook in group.get("hooks", []):
+                command = hook.get("command", "")
+                if hook.get("type", "command") != "command" or hook.get("async") or is_board(command):
+                    left.append(hook)
+                    continue
+                if doubled(event, command) or any(
+                        s["event"] == event and same_hook(s["command"], command) and s.get("matcher", "") == group.get("matcher", "")
+                        for s in board["slots"]):
+                    continue
+                sid, n = f"{event}:{slot_name(command)}", 2
+                while sid in taken:
+                    sid, n = f"{event}:{slot_name(command)}~{n}", n + 1
+                taken.add(sid)
+                board["slots"].append({"id": sid, "event": event, "matcher": group.get("matcher", ""),
+                                       "command": command, "timeout": hook.get("timeout", DEFAULT_TIMEOUT),
+                                       "mode": "on", "cap": 0})
+            if left:
+                kept.append({**group, "hooks": left})
+        hooks[event] = kept
+    wire(settings, board)
+    return settings
+
+
+def adopt(repo: Path) -> dict:
+    board = json_in(repo, MANIFEST) or {"version": 1, "budgets": {}, "slots": []}
+    settings = absorb(json_in(repo, SETTINGS), board, packed(repo))
+    write_whole(repo / MANIFEST, board)
+    write_whole(repo / SETTINGS, settings)
+    return board
+
+
+def wire(settings: dict, board: dict) -> None:
+    """One board entry per event that has slots, its matcher the union of its slots' (tool events), else none."""
+    hooks = settings.setdefault("hooks", {})
+    for event in [*dict.fromkeys([*hooks, *(s["event"] for s in board["slots"])])]:
+        groups = [g for g in hooks.get(event, []) if not any(is_board(h.get("command", "")) for h in g.get("hooks", []))]
+        slots = [s for s in board["slots"] if s["event"] == event]
+        if slots:
+            matchers = {s.get("matcher") or "" for s in slots}
+            matcher = "" if "" in matchers or "*" in matchers or event not in TOOL_EVENTS else "|".join(
+                sorted({part for m in matchers for part in m.split("|")}))
+            entry = {"hooks": [{"type": "command", "command": board_command(event),
+                                "timeout": max(int(s.get("timeout", DEFAULT_TIMEOUT)) for s in slots) + 30}]}
+            groups.insert(0, {"matcher": matcher, **entry} if matcher else entry)
+        if groups:
+            hooks[event] = groups
+        else:
+            hooks.pop(event, None)
+
+
+def release(repo: Path) -> int:
+    """Every slot back as a plain settings.json hook, in its order; the manifest removed. Modes and caps are lost
+    (a slot that was off is left out)."""
+    board, settings = json_in(repo, MANIFEST), json_in(repo, SETTINGS)
+    hooks = settings.setdefault("hooks", {})
+    for event in list(hooks):
+        hooks[event] = [g for g in hooks[event] if not any(is_board(h.get("command", "")) for h in g.get("hooks", []))]
+    for s in board.get("slots", []):
+        if s.get("mode") == "off":
+            continue
+        group = {"hooks": [{"type": "command", "command": s["command"], "timeout": s.get("timeout", DEFAULT_TIMEOUT)}]}
+        hooks.setdefault(s["event"], []).append({"matcher": s["matcher"], **group} if s.get("matcher") else group)
+    for event in [e for e, g in hooks.items() if not g]:
+        del hooks[event]
+    write_whole(repo / SETTINGS, settings)
+    (repo / MANIFEST).unlink(missing_ok=True)
+    return len(board.get("slots", []))
+
+
+def unhook(repo: Path, needle: str, matcher: str | None = None) -> int:
+    """settings_merge.unhook's half for the manifest: a piece retiring its own hook removes its slot."""
+    board = json_in(repo, MANIFEST)
+    if not board:
+        return 0
+    before = len(board["slots"])
+    board["slots"] = [s for s in board["slots"] if needle not in s["command"]
+                      or (matcher is not None and s.get("matcher", "") != matcher)]
+    if len(board["slots"]) != before:
+        write_whole(repo / MANIFEST, board)
+        settings = json_in(repo, SETTINGS)
+        wire(settings, board)
+        write_whole(repo / SETTINGS, settings)
+    return before - len(board["slots"])
+
+
+# ---------------------------------------------------------------- the hook
+
+def matches(slot: dict, event: str, data: dict) -> bool:
+    pattern = slot.get("matcher") or ""
+    field = "tool_name" if event in TOOL_EVENTS else MATCH_ON.get(event)
+    if pattern in ("", "*") or not field:
+        return True
+    value = str(data.get(field, ""))
+    try:
+        return re.fullmatch(pattern, value) is not None
+    except re.error:
+        return pattern == value
+
+
+def shell() -> list:
+    found = shutil.which("sh") or shutil.which("bash")
+    return [found, "-c"] if found else []
+
+
+def call(slot: dict, data: dict) -> dict:
+    """Run one slot as Claude Code would: its JSON on stdin, its own time limit. What came back, read."""
+    start = time.monotonic()
+    command, sh = slot["command"], shell()
+    try:
+        done = subprocess.run(sh + [command] if sh else command, shell=not sh, input=json.dumps(data),
+                              capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=int(slot.get("timeout", DEFAULT_TIMEOUT)))
+        code, out, err = done.returncode, done.stdout, done.stderr
+    except subprocess.TimeoutExpired:
+        code, out, err = -1, "", f"{slot['id']}: timed out"
+    except OSError as error:
+        code, out, err = -1, "", f"{slot['id']}: {error}"
+    got = {"id": slot["id"], "code": code, "err": err.strip(), "ms": int((time.monotonic() - start) * 1000), "json": {}}
+    text = out.strip()
+    if code == 0 and text.startswith("{"):
+        try:
+            got["json"] = json.loads(text)
+            text = ""
+        except ValueError:
+            pass
+    got["plain"] = text
+    return got
+
+
+def cut(text: str, tokens: int, why: str) -> str:
+    if tokens <= 0 or len(text) <= tokens * TOKEN:
+        return text
+    return text[: tokens * TOKEN].rstrip() + f"\n[switchboard: {why}; `ghm context show` lists the switches]"
+
+
+def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]:
+    """Run the event's slots and merge them into one hook's answer: (exit code, JSON, stderr, per-slot stats)."""
+    slots = [s for s in board.get("slots", []) if s["event"] == event and s.get("mode", "on") != "off"
+             and matches(s, event, data)]
+    results = []
+    if event == "PreToolUse" and board.get("chain"):  # one after another: a rewrite is what the next one sees
+        data = dict(data)
+        for s in slots:
+            got = call(s, data)
+            spec = got["json"].get("hookSpecificOutput") or {}
+            if isinstance(spec.get("updatedInput"), dict):
+                data["tool_input"] = {**data.get("tool_input", {}), **spec["updatedInput"]}
+                got["rewrote"] = data["tool_input"]
+            results.append(got)
+            if got["code"] == 2 or spec.get("permissionDecision") == "deny":
+                break                                  # refused: later slots would only judge a call that never runs
+    elif slots:
+        with ThreadPoolExecutor(max_workers=min(16, len(slots))) as pool:
+            results = list(pool.map(lambda s: call(s, data), slots))
+        for got in results:
+            new = (got["json"].get("hookSpecificOutput") or {}).get("updatedInput")
+            if isinstance(new, dict):
+                got["rewrote"] = {**data.get("tool_input", {}), **new}
+    by_id = {s["id"]: s for s in slots}
+    stats, texts, spent = [], [], 0
+    budget = int(board.get("budgets", {}).get(event, 0) or 0)
+    for g in results:
+        s = by_id[g["id"]]
+        parts = [g["plain"] if event in CTX_PLAIN and g["code"] == 0 else "",
+                 (g["json"].get("hookSpecificOutput") or {}).get("additionalContext") or ""]
+        text = "\n".join(p for p in parts if p)
+        made = -(-len(text) // TOKEN)
+        if s.get("mode") == "quiet":
+            text = ""
+        text = cut(text, int(s.get("cap", 0) or 0), f"{g['id']} cut to its cap of {s.get('cap')} tokens")
+        if budget and text:
+            left = budget - spent
+            text = "" if left <= 0 else cut(text, left, f"{event} budget of {budget} tokens reached at {g['id']}")
+        spent += -(-len(text) // TOKEN)
+        if text:
+            texts.append(text)
+        stats.append({"id": g["id"], "code": g["code"], "ms": g["ms"], "made": made, "kept": -(-len(text) // TOKEN)})
+    blocked = [g["err"] or f"{g['id']} blocked" for g in results if g["code"] == 2]
+    if blocked:
+        return 2, {}, "\n".join(blocked), stats
+    specs = [g["json"].get("hookSpecificOutput") or {} for g in results]
+    rank = {"deny": 3, "ask": 2, "allow": 1}
+    decisions = [(sp["permissionDecision"], sp.get("permissionDecisionReason", "")) for sp in specs
+                 if sp.get("permissionDecision") in rank]
+    spec: dict = {}
+    if decisions:
+        top = max(decisions, key=lambda d: rank[d[0]])[0]
+        spec["permissionDecision"] = top
+        reasons = [r for d, r in decisions if d == top and r]
+        if reasons:
+            spec["permissionDecisionReason"] = "\n".join(reasons)
+    rewrote = [g["rewrote"] for g in results if "rewrote" in g]
+    if rewrote and spec.get("permissionDecision") != "deny":
+        spec["updatedInput"] = rewrote[-1]
+        why = "; ".join(sp["permissionDecisionReason"] for sp in specs
+                        if sp.get("updatedInput") and sp.get("permissionDecisionReason"))
+        if why and "permissionDecisionReason" not in spec:
+            spec["permissionDecisionReason"] = why
+    for sp in specs:                                  # anything else a hook set (updatedMCPToolOutput, ...): last wins
+        for key, value in sp.items():
+            if key not in ("hookEventName", "additionalContext", "permissionDecision", "permissionDecisionReason",
+                           "updatedInput"):
+                spec[key] = value
+    if texts:
+        spec["additionalContext"] = "\n\n".join(texts)
+    answer: dict = {"hookSpecificOutput": {"hookEventName": event, **spec}} if spec else {}
+    outs = [g["json"] for g in results]
+    blocks = [o.get("reason", "") for o in outs if o.get("decision") == "block"]
+    if blocks:
+        answer["decision"], answer["reason"] = "block", "\n".join(r for r in blocks if r)
+    if any(o.get("continue") is False for o in outs):
+        answer["continue"] = False
+        answer["stopReason"] = "\n".join(o["stopReason"] for o in outs if o.get("stopReason"))
+    messages = [o["systemMessage"] for o in outs if o.get("systemMessage")]
+    if messages:
+        answer["systemMessage"] = "\n".join(messages)
+    if outs and all(o.get("suppressOutput") for o in outs):
+        answer["suppressOutput"] = True
+    return 0, answer, "\n".join(g["err"] for g in results if g["code"] not in (0, 2) and g["err"]), stats
+
+
+def record(repo: Path, event: str, stats: list) -> None:
+    state, now = hookkit.load(repo, STATE), int(time.time())
+    for s in stats:
+        state[s["id"]] = {**s, "at": now}
+    state[f"{event}:"] = {"at": now, "made": sum(s["made"] for s in stats), "kept": sum(s["kept"] for s in stats)}
+    try:
+        hookkit.save(repo, STATE, state)
+    except OSError:
+        pass
+
+
+def hook(event: str) -> int:
+    try:
+        repo = project()
+        if not os.environ.get("CLAUDE_PROJECT_DIR"):  # a hand run: every slot names "$CLAUDE_PROJECT_DIR/..." and would run "/..."
+            os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+            sys.stderr.write(f"switchboard: CLAUDE_PROJECT_DIR is not set; the slots run from {repo}\n")
+        raw = sys.stdin.read()
+        data = json.loads(raw) if raw.strip() else {}
+        code, answer, err, stats = dispatch(event, data, json_in(repo, MANIFEST))
+        record(repo, event, stats)
+    except Exception as error:                        # fail open, as a crashed hook does
+        sys.stderr.write(f"switchboard: {error}\n")
+        return 0
+    if err:
+        sys.stderr.write(err + "\n")
+    if code == 0 and answer:
+        sys.stdout.write(json.dumps(answer))
+    return code
+
+
+# ---------------------------------------------------------------- the switches
+
+def pick(board: dict, words: list) -> list:
+    hits = [s for s in board.get("slots", []) if any(w == s["id"] or w in s["id"] for w in words)]
+    if not hits:
+        raise SystemExit(f"no slot matches {' '.join(words)}: `ghm context show` lists them")
+    return hits
+
+
+def levers(repo: Path) -> dict:
+    settings, out = json_in(repo, SETTINGS), {}
+    for key, what in LEVERS.items():
+        value = settings
+        for part in key.split("."):
+            value = value.get(part) if isinstance(value, dict) else None
+        out[key] = (value, what)
+    return out
+
+
+def set_lever(repo: Path, key: str, raw: str) -> None:
+    if key not in LEVERS:
+        raise SystemExit(f"no lever {key}: one of {', '.join(LEVERS)}")
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        value = raw
+    settings = json_in(repo, SETTINGS)
+    *parents, last = key.split(".")
+    node = settings
+    for part in parents:
+        node = node.setdefault(part, {})
+    if value is None or value == "":
+        node.pop(last, None)
+    else:
+        node[last] = value
+    write_whole(repo / SETTINGS, settings)
+
+
+def show(repo: Path, as_json: bool) -> int:
+    board, state = json_in(repo, MANIFEST), hookkit.load(repo, STATE)
+    if as_json:
+        print(json.dumps({"board": board, "last": state, "levers": levers(repo), "fixed": FIXED}))
+        return 0
+    if not board:
+        print("no switchboard here: `ghm context adopt` moves this workspace's hooks onto one")
+        return 1
+    event = None
+    print("mode  cap   kept/made tokens, ms of the last run   slot")
+    for s in board["slots"]:
+        if s["event"] != event:
+            event = s["event"]
+            total, budget = state.get(f"{event}:", {}), board.get("budgets", {}).get(event, 0)
+            print(f"\n{event}" + (f"  budget {budget}" if budget else "")
+                  + (f"  last: {total.get('kept', 0)} of {total.get('made', 0)} tokens kept" if total else ""))
+        last = state.get(s["id"], {})
+        seen = f"{last.get('kept', 0):>5}/{last.get('made', 0):<5} {last.get('ms', 0):>5}ms" if last else "  (not run yet)   "
+        print(f"  {s.get('mode', 'on'):5} {int(s.get('cap', 0) or 0):>5} {seen}  {s['id']}"
+              + (f"  [{s['matcher']}]" if s.get("matcher") else ""))
+    print("\nlevers (settings.json; `ghm context lever KEY VALUE`):")
+    for key, (value, what) in levers(repo).items():
+        print(f"  {key:36} {json.dumps(value)[:24] if value is not None else '-':24} {what}")
+    print(f"\n{FIXED}")
+    return 0
+
+
+def edit(repo: Path, verb: str, args: list) -> int:
+    board = json_in(repo, MANIFEST)
+    if not board:
+        raise SystemExit("no switchboard here: `ghm context adopt` first")
+    if verb in MODES:
+        for s in pick(board, args):
+            s["mode"] = verb
+            print(f"{s['id']}: {verb}")
+    elif verb == "cap":
+        for s in pick(board, args[:-1]):
+            s["cap"] = int(args[-1])
+            print(f"{s['id']}: cap {s['cap']}")
+    elif verb == "budget":
+        board.setdefault("budgets", {})[args[0]] = int(args[1])
+    elif verb == "move":
+        s = pick(board, [args[0]])[0]
+        same = [x for x in board["slots"] if x["event"] == s["event"] and x is not s]
+        same.insert(max(0, int(args[1]) - 1), s)
+        board["slots"] = [x for x in board["slots"] if x["event"] != s["event"]] + same
+    write_whole(repo / MANIFEST, board)
+    return 0
+
+
+# ---------------------------------------------------------------- rent: what the transcript holds
+
+def find_transcript(arg: str) -> Path | None:
+    if arg and Path(arg).is_file():
+        return Path(arg)
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    hits = sorted(base.glob(f"*/{arg or ''}*.jsonl"), key=lambda p: p.stat().st_mtime)
+    return hits[-1] if hits else None
+
+
+def chars(content) -> int:
+    if isinstance(content, str):
+        return len(content)
+    if isinstance(content, list):
+        return sum(chars(c.get("text") or c.get("content") or "") if isinstance(c, dict) else chars(c) for c in content)
+    return len(json.dumps(content)) if content else 0
+
+
+def rent(path: Path) -> dict:
+    """Tokens each source put in the context, and rent: tokens x the turns that re-read them since.
+    The idea is deck's see/rent.py, cut to what a switch can act on: hooks by event, tools by name, CLAUDE.md, talk."""
+    rows, names, turn = [], {}, 0
+    for d in hookkit.transcript({"transcript_path": str(path)}):
+        kind, msg = d.get("type"), d.get("message") or {}
+        content = msg.get("content")
+        if kind == "assistant":
+            turn += 1
+            for c in content if isinstance(content, list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_use":
+                    names[c.get("id")] = c.get("name", "tool")
+                    rows.append(("call:" + c.get("name", "tool"), chars(c.get("input")), turn))
+                elif isinstance(c, dict) and c.get("type") == "text":
+                    rows.append(("reply", len(c.get("text", "")), turn))
+        elif kind == "user":
+            if isinstance(content, str):
+                rows.append(("prompt", len(content), turn))
+            for c in content if isinstance(content, list) else []:
+                if isinstance(c, dict) and c.get("type") == "tool_result":
+                    rows.append(("result:" + names.get(c.get("tool_use_id"), "tool"), chars(c.get("content")), turn))
+                elif isinstance(c, dict) and c.get("type") == "text":
+                    rows.append(("prompt", len(c.get("text", "")), turn))
+        elif kind == "attachment":
+            a = d.get("attachment") or {}
+            name = a.get("hookName") or a.get("hookEvent") or ""
+            rows.append((a.get("type", "attachment") + (f":{name}" if name else ""),
+                         chars(a.get("content") or a.get("stdout") or a.get("text") or ""), turn))
+    total: dict = {}
+    for source, size, at in rows:
+        t = total.setdefault(source, {"tokens": 0, "rent": 0, "count": 0})
+        tokens = -(-size // TOKEN)
+        t["tokens"] += tokens
+        t["rent"] += tokens * max(1, turn - at)          # read again by every later turn
+        t["count"] += 1
+    return {"turns": turn, "sources": dict(sorted(total.items(), key=lambda kv: -kv[1]["rent"]))}
+
+
+def show_rent(arg: str, as_json: bool) -> int:
+    path = find_transcript(arg)
+    if not path:
+        print("no transcript found")
+        return 1
+    got = rent(path)
+    if as_json:
+        print(json.dumps(got))
+        return 0
+    print(f"{path.name}: {got['turns']} turns; tokens put in the context, and rent (tokens x turns re-read), biggest first")
+    for source, t in list(got["sources"].items())[:25]:
+        print(f"  {t['rent']:>10} rent {t['tokens']:>8} tok {t['count']:>4}x  {source}")
+    return 0
+
+
+# ---------------------------------------------------------------- selftest
+
+HEAVY = 800                                           # tokens one slot may make before `tune` caps it
+
+
+def tune(repo: Path, apply: bool) -> int:
+    """Close the loop: read what each slot made in its last run and move its switches to match. A slot that made more
+    than HEAVY tokens with no cap gets a cap of HEAVY; a slot that timed out or crashed is named, never switched off
+    (its guard or block may matter). Without --apply it only says what it would do."""
+    board, state, changes = json_in(repo, MANIFEST), hookkit.load(repo, STATE), []
+    if not board:
+        raise SystemExit("no switchboard here: `ghm context adopt` first")
+    for slot in board["slots"]:
+        last = state.get(slot["id"], {})
+        if int(last.get("made", 0)) > HEAVY and not int(slot.get("cap", 0) or 0) and slot.get("mode", "on") == "on":
+            changes.append(f"cap {HEAVY}  {slot['id']} (made {last['made']} tokens last run)")
+            if apply:
+                slot["cap"] = HEAVY
+        if last.get("code") == -1:
+            changes.append(f"check      {slot['id']} timed out or crashed last run")
+    if apply and any(c.startswith("cap") for c in changes):
+        write_whole(repo / MANIFEST, board)
+    print("\n".join(changes) if changes else "nothing to tune: no slot is heavy or failing")
+    return 0
+
+
+def selftest() -> int:
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp)
+        hooks = repo / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        shutil.copy(__file__, hooks / ME)
+        shutil.copy(hookkit.__file__, hooks / "hookkit.py")
+
+        def script(name: str, body: str) -> str:
+            (hooks / name).write_text("import json,sys\nd=json.load(sys.stdin)\n" + body, encoding="utf-8")
+            return f'"{sys.executable}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}"'
+
+        rewrite = ("print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse',"
+                   "'updatedInput':{'command':'rtk '+d['tool_input']['command']}}}))")
+        guard = ("c=d['tool_input'].get('command','')\nif 'rm' in c: sys.stderr.write('no rm'); sys.exit(2)\n"
+                 "print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse','additionalContext':'saw '+c}}))")
+        settings = {"permissions": {"allow": ["Bash(ls)"]}, "hooks": {
+            "SessionStart": [{"hooks": [{"type": "command", "command": script("a.py", "print('A'*40)"), "timeout": 1800}]},
+                             {"hooks": [{"type": "command", "command": script("b.py", "print('B'*40)")}]},
+                             {"matcher": "compact", "hooks": [{"type": "command", "command": script("c.py", "print('C')")}]},
+                             {"hooks": [{"type": "command", "command": script("w.py", "pass"), "async": True}]}],
+            "PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": script("rw.py", rewrite)}]},
+                           {"matcher": "Bash|Edit", "hooks": [{"type": "command", "command": script("g.py", guard)}]}],
+            "Stop": [{"hooks": [{"type": "command", "command": script("s.py", "print(json.dumps({'decision':'block','reason':'tests'}))")}]},
+                     {"hooks": [{"type": "command", "command": script("s2.py", "print(json.dumps({'systemMessage':'hi'}))")}]}],
+        }}
+        write_whole(repo / SETTINGS, settings)
+        env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo)}
+
+        def run(event: str, data: dict) -> tuple:
+            done = subprocess.run([sys.executable, "-S", "-B", str(hooks / ME), "run", event], input=json.dumps(data),
+                                  capture_output=True, text=True, env=env)
+            return done.returncode, json.loads(done.stdout) if done.stdout.strip() else {}, done.stderr
+
+        def start_ctx(source: str = "startup") -> str:
+            return (run("SessionStart", {"source": source})[1].get("hookSpecificOutput") or {}).get("additionalContext", "")
+
+        assert slot_name('F="$D/fresh_start.py"; [ -f "$F" ] && python -S -B "$F" || true') == "fresh_start"
+        pack_board = {"slots": [{"id": "SessionStart:cache_startpack.hook", "event": "SessionStart", "command": "python cache_startpack.py --hook"},
+                                {"id": "SessionStart:doc.start", "event": "SessionStart", "command": "python doc.py --start"}]}
+        pack_settings = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": 'sh "$D/hookrun" python plan.py'},
+                                                               {"type": "command", "command": "python own.py"}]}]}}
+        absorb(pack_settings, pack_board, {"python doc.py --start", "python plan.py"})
+        assert [s["id"] for s in pack_board["slots"]] == ["SessionStart:cache_startpack.hook", "SessionStart:own"], \
+            f"a start hook cache.startpack runs was slotted again: {[s['id'] for s in pack_board['slots']]}"
+        wrapped = {"slots": [{"id": "UserPromptSubmit:p", "event": "UserPromptSubmit", "command": 'sh "$D/hookrun" python p.py'},
+                             {"id": "UserPromptSubmit:p~2", "event": "UserPromptSubmit", "command": "python p.py"}]}
+        absorb({"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python p.py"}]}]}}, wrapped)
+        assert [s["id"] for s in wrapped["slots"]] == ["UserPromptSubmit:p"], \
+            f"a hook and its hookrun-wrapped twin both kept a slot: {[s['id'] for s in wrapped['slots']]}"
+        assert slot_name('python -S -B "$D/memory.py" --start') == "memory.start"
+        board = adopt(repo)
+        wired = json_in(repo, SETTINGS)
+        assert len(board["slots"]) == 7, board["slots"]
+        assert [s["id"] for s in board["slots"]][:3] == ["SessionStart:a", "SessionStart:b", "SessionStart:c"]
+        assert wired["permissions"] == {"allow": ["Bash(ls)"]}, "other settings kept"
+        assert wired["hooks"]["SessionStart"][1]["hooks"][0].get("async"), "an async hook stays native"
+        assert wired["hooks"]["PreToolUse"][0]["matcher"] == "Bash|Edit", wired["hooks"]["PreToolUse"]
+        assert len(adopt(repo)["slots"]) == 7, "adopt twice adds nothing"
+
+        assert start_ctx() == "A" * 40 + "\n\n" + "B" * 40, "order kept; the compact-only slot not run"
+        assert "C" in start_ctx("compact")
+        edit(repo, "quiet", ["SessionStart:a"])
+        edit(repo, "cap", ["SessionStart:b", "5"])
+        assert start_ctx().startswith("B" * 20 + "\n[switchboard: SessionStart:b cut"), start_ctx()
+        edit(repo, "on", ["SessionStart:a"])
+        edit(repo, "cap", ["SessionStart:b", "0"])
+        edit(repo, "budget", ["SessionStart", "12"])
+        got = start_ctx()
+        assert got.startswith("A" * 40 + "\n\n" + "B" * 8 + "\n[") and "budget of 12" in got, got
+        edit(repo, "off", ["SessionStart:a"])
+        edit(repo, "budget", ["SessionStart", "0"])
+        assert start_ctx() == "B" * 40
+
+        spec = run("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": "ls"}})[1]["hookSpecificOutput"]
+        assert spec["updatedInput"] == {"command": "rtk ls"} and spec["additionalContext"] == "saw ls", spec
+        write_whole(repo / MANIFEST, {**json_in(repo, MANIFEST), "chain": True})
+        spec = run("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": "ls"}})[1]["hookSpecificOutput"]
+        assert spec["updatedInput"] == {"command": "rtk ls"} and spec["additionalContext"] == "saw rtk ls", spec
+        code, _, err = run("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": "rm x"}})
+        assert code == 2 and "no rm" in err, (code, err)
+        edit(repo, "quiet", ["PreToolUse:g"])
+        assert run("PreToolUse", {"tool_name": "Bash", "tool_input": {"command": "rm x"}})[0] == 2, "quiet keeps a deny"
+        assert run("PreToolUse", {"tool_name": "Edit", "tool_input": {"file_path": "x"}})[:2] == (0, {}), "Bash-only slot"
+        assert run("Stop", {})[1] == {"decision": "block", "reason": "tests", "systemMessage": "hi"}
+
+        state = hookkit.load(repo, STATE)
+        assert state["SessionStart:b"]["kept"] == 10 and "SessionStart:" in state, state
+
+        assert unhook(repo, "s2.py") == 1 and len(json_in(repo, MANIFEST)["slots"]) == 6
+        assert len(json_in(repo, SETTINGS)["hooks"]["Stop"]) == 1
+
+        merger = next((p / "settings_merge.py" for p in HERE.parents if (p / "settings_merge.py").is_file()), None)
+        if merger:                                    # in the source: an installer run later still stacks
+            sys.path.insert(0, str(merger.parent))
+            import settings_merge
+            settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": script("x.py", "print('X')")}]}]})
+            assert "UserPromptSubmit:x" in [s["id"] for s in json_in(repo, MANIFEST)["slots"]], "a new hook became a slot"
+            assert is_board(json_in(repo, SETTINGS)["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])
+            assert run("UserPromptSubmit", {"prompt": "hi"})[1]["hookSpecificOutput"]["additionalContext"] == "X"
+            assert settings_merge.unhook(repo, "x.py") == 1 and "UserPromptSubmit" not in json_in(repo, SETTINGS)["hooks"]
+            # the same hook run from its installed copy beside a slot that runs it warm where it lives: not doubled
+            lives = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/zz/zz.py"'
+            b = json_in(repo, MANIFEST)
+            b["slots"].append({"id": "PreToolUse:zz", "event": "PreToolUse", "matcher": "Bash", "command": lives,
+                               "timeout": 1800, "mode": "on", "cap": 0})
+            write_whole(repo / MANIFEST, b)
+            n = len(b["slots"])
+            settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
+                                 "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/zz.py"'}]}]})
+            assert len(json_in(repo, MANIFEST)["slots"]) == n, "a hook already a slot under another path was doubled"
+            assert same_hook(lives + " --start", "python -B .claude/hooks/zz.py --start")
+            assert not same_hook(lives, lives + " --start") and not same_hook(lives, lives.replace("zz.py", "zy.py"))
+            assert settings_merge.unhook(repo, "/zz.py") == 1
+
+        set_lever(repo, "env.MAX_THINKING_TOKENS", "8000")
+        set_lever(repo, "claudeMdExcludes", '["**/old/CLAUDE.md"]')
+        assert levers(repo)["env.MAX_THINKING_TOKENS"][0] == 8000
+        assert levers(repo)["claudeMdExcludes"][0] == ["**/old/CLAUDE.md"]
+
+        assert release(repo) == 6 and not (repo / MANIFEST).exists()
+        back = json_in(repo, SETTINGS)["hooks"]
+        assert not any(is_board(h["command"]) for gs in back.values() for g in gs for h in g["hooks"]), back
+        assert len(back["SessionStart"]) == 3, "a.py was off: left out; b, c and the async one back"
+
+        t = repo / "t.jsonl"
+        t.write_text("\n".join(json.dumps(x) for x in [
+            {"type": "attachment", "attachment": {"type": "hook_success", "hookName": "SessionStart:startup", "content": "x" * 400}},
+            {"type": "user", "message": {"content": "do it"}},
+            {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "1", "name": "Read", "input": {}}]}},
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "1", "content": "y" * 800}]}},
+            {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}]), encoding="utf-8")
+        got = rent(t)["sources"]
+        assert got["result:Read"]["rent"] == 200 and got["hook_success:SessionStart:startup"]["rent"] == 200, got
+        board = {"slots": [{"id": "S:big", "event": "S", "command": "x", "mode": "on", "cap": 0},
+                           {"id": "S:bad", "event": "S", "command": "x", "mode": "on", "cap": 0}]}
+        write_whole(repo / MANIFEST, board)
+        hookkit.save(repo, STATE, {"S:big": {"made": HEAVY + 1, "code": 0}, "S:bad": {"made": 1, "code": -1}})
+        os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+        assert tune(repo, False) == 0 and json_in(repo, MANIFEST)["slots"][0]["cap"] == 0, "no --apply, no change"
+        tune(repo, True)
+        capped = json_in(repo, MANIFEST)["slots"]
+        assert capped[0]["cap"] == HEAVY and capped[1]["cap"] == 0 and capped[1]["mode"] == "on", capped
+    print("switchboard selftest: ok")
+    return 0
+
+
+def main(argv: list) -> int:
+    if argv[:1] == ["--selftest"]:
+        return selftest()
+    if argv[:1] == ["run"] and len(argv) > 1:
+        return hook(argv[1])
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return 0
+    verb, rest, as_json = argv[0], [a for a in argv[1:] if a != "--json"], "--json" in argv
+    if verb == "adopt":
+        print(f"switchboard: {len(adopt(project(rest[0] if rest else None))['slots'])} slots")
+        return 0
+    if verb == "release":
+        print(f"switchboard released: {release(project(rest[0] if rest else None))} hooks back in settings.json")
+        return 0
+    if verb == "show":
+        return show(project(rest[0] if rest else None), as_json)
+    if verb == "tune":
+        return tune(project(), "--apply" in rest)
+    if verb == "rent":
+        return show_rent(rest[0] if rest else "", as_json)
+    if verb == "lever":
+        repo = project()
+        if len(rest) >= 2:
+            set_lever(repo, rest[0], " ".join(rest[1:]))
+        for key, (value, what) in levers(repo).items():
+            if not rest or key == rest[0]:
+                print(f"{key:36} {json.dumps(value) if value is not None else '-':24} {what}")
+        return 0
+    if verb in (*MODES, "cap", "budget", "move") and rest:
+        return edit(project(), verb, rest)
+    print(__doc__)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

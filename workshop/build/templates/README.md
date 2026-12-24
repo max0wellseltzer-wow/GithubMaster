@@ -15,3 +15,4 @@ Do not copy these by hand: run makeGHM.py, which also refuses a taken name and p
 | `workflow.js.tmpl` | `.claude/workflows/<name>.js`: a workflow script that fails `flowGHM.py check` until filled in (shape fan-verify) | `makeGHM.py flow` |
 | `workflow.<shape>.js.tmpl` | the same, in another proven shape: `judge-panel`, `loop-until-dry`, `self-repair`, `canary`, `tournament`, `map-reduce` | `makeGHM.py flow --pattern <shape>` |
 | `brief.md.tmpl` | a ticket of type brief: a whole assignment for another session | `makeGHM.py ticket ... --type brief` |
+| `builder.md.tmpl` | `.git/breed/BRIEF.md`: one brief for every builder of a batch of cards | `breedGHM.py batch` |

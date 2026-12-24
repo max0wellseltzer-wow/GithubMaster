@@ -49,3 +49,18 @@ Verdicts (`python3 -B loadout/skills/forge/skill-verdict/verdict.py .../iteratio
 - Headless `claude -p` runs, `--disable-slash-commands` on both configs (no Agent subagents available here).
 - The seal check and settle steps were run by the runs themselves with sha256sum, so the seal is real.
 - Graders were applied by hand with evidence in grading.json, not by an independent grader.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-bet/skill-bet.sealed --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| sealed-set-release-notes-bet | 2/5 | 2/5 | yes |
+| sealed-settle-mixed | 4/4 | 3/4 | yes |
+| sealed-settle-tampered | 2/3 | 1/3 | no |
+
+Verdict (2026-12-13): TOO FEW (3 cases; 6 needed for a verdict): 2 won / 0 lost / 1 tied.

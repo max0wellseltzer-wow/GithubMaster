@@ -51,13 +51,16 @@ def selftest() -> int:
     except SystemExit:
         bad += ["a refused install wrote something"] * any(bare.iterdir())
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)  # 2026-12-04: not the machine's line-ending config
+    subprocess.run(["git", "-C", str(repo), "config", "core.safecrlf", "false"], check=True)
     for n in range(30):
         (repo / f"file{n:02}.txt").write_text(f"common words in every file, number {n}\n" + "shared kestrel\n" * (n < 3), encoding="utf-8")
     (repo / "file17.txt").write_text("common words and one quokkazephyr\n", encoding="utf-8")
     (repo / "file05.txt").write_text("the decoy: quokka kazephyr\n", encoding="utf-8")       # every trigram of the word, not the word
     (repo / "blob.bin").write_bytes(b"\0binarytokenzz")                                   # the planted bad cases: none may be named
     (repo / "huge.txt").write_text("hugetokenqq " + "x" * trigram_index.CAP, encoding="utf-8")
-    (repo / "жар.txt").write_text("needleword\n", encoding="utf-8")                        # a path no cp1252 console can print
+    # a path no cp1252 console can print; named in bytes: where the file-system encoding is ASCII (LC_ALL=C) a str path cannot be made (2026-12-04)
+    Path(os.fsdecode(os.fsencode(repo) + os.sep.encode() + "жар.txt".encode("utf-8"))).write_bytes(b"needleword\n")
     (bare / "outside.txt").write_text("outsidetokenvv\n", encoding="utf-8")
     try:
         (repo / "link.txt").symlink_to(bare / "outside.txt")                              # tracked, but its text is not the repo's
@@ -90,6 +93,19 @@ def selftest() -> int:
     count, out = trigram_index.build(repo)
     bad += ["a rebuild did not pick up the edit"] * (ask("marmaladefjord") != ["file07.txt"])
     bad += [f"{count} files indexed, 31 expected"] * (count != 31)
+    (repo / "sub").mkdir()
+    (repo / "sub" / "a.txt").write_text("shardedtokenww\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "sub"], check=True)
+    (repo / "file07.txt").write_text("edited again to hold pickledmarten\n", encoding="utf-8")
+    trigram_index.update(repo, ["sub"])
+    bad += ["update sub did not index the new file in sub"] * (ask("shardedtokenww") != ["sub/a.txt"])
+    bad += ["update sub also rebuilt another folder"] * bool(ask("pickledmarten"))
+    trigram_index.update(repo, ["root"])
+    bad += ["update root did not pick up the root edit"] * (ask("pickledmarten") != ["file07.txt"])
+    bad += ["update root lost the sub file"] * (ask("shardedtokenww") != ["sub/a.txt"])
+    (repo / "sub" / "a.txt").unlink()
+    trigram_index.update(repo, ["sub"])
+    bad += ["update sub kept a deleted file"] * bool(ask("shardedtokenww"))
     for item in bad:
         print("  " + item)
     print("INDEX TRIGRAM FAILED" if bad else f"INDEX TRIGRAM OK ({count} files, {out.stat().st_size} bytes)")

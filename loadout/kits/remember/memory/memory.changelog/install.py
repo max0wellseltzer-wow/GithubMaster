@@ -24,6 +24,7 @@ A second review (2026-11-24) found 20 faults in this piece and the ledger built 
 Safe to run again: the copy in the workspace is replaced by this one.
 """
 
+import os
 import re
 import sys
 from pathlib import Path
@@ -112,11 +113,13 @@ def selftest() -> int:
         "a date that is no date": text.replace(last_row, "2026-99-99|" + last_row.split("|", 1)[1]),
         "a log row for a field L1 lacks": text + "2026-10-28|item1|colour|>red|selftest\n",
         "a log row with no date": text.replace(last_row, "someday|" + last_row.split("|", 1)[1]),
+        "a column with no name": text.replace("item|price|owner", "item|price||owner", 1),
     }
     names = {"an item on two rows": "two rows for", "an L1 value the log does not show": "the log's last value", "a log out of order": "out of order",
              "a missing section": "no ## L2", "a row of the wrong width": "values for", "a log row that does not follow the one before it": "goes from",
              "a column named twice": "twice", "a second L1 section": "two ## L1", "a row with no item name": "no item name",
-             "a date that is no date": "real date", "a log row for a field L1 lacks": "a field L1 lacks", "a log row with no date": "real date"}
+             "a date that is no date": "real date", "a log row for a field L1 lacks": "a field L1 lacks", "a log row with no date": "real date",
+             "a column with no name": "column with no name"}
     bad += [f"check did not name {what}: {log.read(body)['faults'][:3]}" for what, body in broken.items()
             if not any(names[what] in fault for fault in log.read(body)["faults"])]
     bad += ["a broken form could not be planted: the test would prove nothing"] * any(body == text for body in broken.values())
@@ -166,6 +169,33 @@ def selftest() -> int:
         len(both["log"]) != 180 or bool(both["faults"]))
     bad += ["a lock file was left behind"] * Path(str(shared) + ".lock").exists()
 
+    # The file is deleted while `set` waits for the lock: a plain refusal, not a traceback, and no lock left.
+    victim = repo / "victim.md"
+    log.new(victim, "deleted while waiting", ["v"])
+
+    class vanishing(log.lock):
+        def __enter__(self):
+            victim.unlink()                                  # another hand removes it between the first look and the lock
+            return super().__enter__()
+    real_lock, log.lock = log.lock, vanishing
+    try:
+        said = refused(lambda: log.change(victim, [("a", "v", "1")], "selftest"))
+    except Exception as why:                                 # noqa: BLE001  a crash is the fault looked for
+        said = f"crashed: {why!r}"
+    log.lock = real_lock
+    bad += [f"a file deleted while `set` waited was not a plain refusal: {said!r}"] * (
+        not said.endswith("does not exist; `new` makes it") or Path(str(victim) + ".lock").exists())
+    # main() called in a process whose stdout is no console (a test, a pipe object): it runs, it does not crash.
+    import contextlib
+    import io
+    shown = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(shown):
+            code = log.main(["check", str(book)])
+    except Exception as why:                                 # noqa: BLE001
+        code = f"crashed: {why!r}"
+    bad += [f"`check` with stdout a StringIO: {code!r}, {shown.getvalue()[-60:]!r}"] * (code != 0 or "well formed" not in shown.getvalue())
+
     # The command line.
     run = lambda *args: subprocess.run([sys.executable, "-S", "-B", str(tool), *args], capture_output=True, text=True)  # noqa: E731
     bad += ["a misspelled option was accepted"] * (run("set", str(book), "item1", "price", "5", "--becuase", "x").returncode != 2)
@@ -177,6 +207,23 @@ def selftest() -> int:
         run("asof", str(mixed), "2026-10-05T10:30").stdout.strip() != "A|v=1")
     gone = run("set", str(repo / "none" / "f.md"), "a", "b", "c", "--because", "x")
     bad += ["`set` on a missing file was a traceback, not a refusal"] * ("REFUSED" not in gone.stderr or "Traceback" in gone.stderr)
+
+    # `lost`: a line a git rewrite dropped (carried from recall.palimpsest).
+    g = repo / "g"
+    g.mkdir()
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    git = lambda *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *args],  # noqa: E731
+                                       cwd=g, env=env, capture_output=True, check=True)
+    git("init", "-q")
+    for text, msg in (("keep A\nport 8080\nretry 3\n", "one"), ("keep A\nport 9090\nretry 3\n", "two"),
+                      ("keep A\nport 9090\n", "three"), ("keep A\nport 9090\nretry 3\n", "four")):
+        (g / "n.md").write_text(text, encoding="utf-8")
+        git("add", "n.md")
+        git("commit", "-q", "-m", msg)
+    gone = run("lost", str(g / "n.md")).stdout
+    bad += [f"`lost` did not find the dropped line only: {gone!r}"] * ("port 8080" not in gone or "retry 3" in gone)
+    (g / "x.md").write_text("x\n", encoding="utf-8")
+    bad += ["`lost` on a note git never saw did not say so"] * ("no history" not in run("lost", str(g / "x.md")).stdout)
 
     for item in bad:
         print("  " + item)

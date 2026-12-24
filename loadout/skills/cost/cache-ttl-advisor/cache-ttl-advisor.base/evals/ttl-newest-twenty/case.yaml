@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: ttl-newest-twenty
+runnable: no
+reason: Replays the newest 20 transcripts on the real PC through benchGHM.py --ttl; this sandbox has no real sessions and the bench writes into the GithubMaster checkout, which is out of scope.
+expected_outcome: |
+  Would run benchGHM.py --ttl 20 and report the cheaper cache length with the pauses that decided it. Not runnable here.
+context:
+  scaffold_script: place-files.sh

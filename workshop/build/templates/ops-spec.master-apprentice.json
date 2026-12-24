@@ -1,0 +1,14 @@
+{
+ "name": "master-apprentice",
+ "description": "Master and apprentice: a strong model plans each job, a cheap one carries the plan out, a judge scores each result against the plan",
+ "intent": "learn whether a plan written by an expensive model lets a cheap one finish the job; the number to read is how many jobs the apprentice finishes with the plan alone, set against its cost",
+ "task": "the jobs: a folder or a list of small, checkable tasks",
+ "steps": [
+  {"op": "scout", "title": "Jobs", "model": "haiku", "job": "list the small, checkable jobs in the task, each with the command that shows it done", "cap": 8},
+  {"op": "canary"},
+  {"op": "fan", "title": "Master plans", "model": "opus", "job": "write the plan for this job as numbered steps with exact commands and file lines, and the one mistake an apprentice would make; do NOT do the job"},
+  {"op": "fan", "title": "Apprentice does", "model": "haiku", "job": "do the job using ONLY the plan in the item's result; keep=false and say where the plan broke if you cannot"},
+  {"op": "refute", "title": "Judge", "skeptics": 1},
+  {"op": "report"}
+ ]
+}

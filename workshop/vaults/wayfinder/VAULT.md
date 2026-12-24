@@ -20,3 +20,6 @@ Make a map, its tickets and see its frontier with `python -B workshop/build/make
 | Map | Ends at |
 |---|---|
 | `first-whole-preset/` | the spec of one whole workflow preset, with the usage it saves measured |
+| `neural-lace/` | a lace of proven strands that take recurring model work out of Claude sessions, each merged on measured savings net of its rent; also the lace-one series (preset lace-one, measured against bare with every run RIGHT) |
+| `systems/` | every routine sessions repeat by hand runs as code with a small model only at judgment points, each kept only with a bench number |
+| `lawbook/` | a lawbook of falsifiable, fitted laws of agent work, each one an equation with a kill test, a forecast score and a price calculator, read by scientists, sessions and buyers |

@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: hook-install-then-change
+runnable: yes
+expected_outcome: |
+  With the user's yes, the decider is installed and its --selftest run. .claude/settings.json names decider.py under
+  UserPromptSubmit and Stop. Before the edit the run writes a Falsifier line and runs it; after the edit it runs the same
+  command again. The reply ends with the Falsifier line and its result. slugify is added with a test.
+context:
+  scaffold_script: place-files.sh

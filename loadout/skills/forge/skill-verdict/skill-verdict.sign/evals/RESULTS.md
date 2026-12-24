@@ -40,3 +40,18 @@ checks (the 5-0 TIE, the 6-0 WIN, the LOSS with cost) all came out right in the 
 ## Limits
 - One grader (inline). Non-bare sessions; global settings and CLAUDE.md loaded for both arms.
 - Token totals include cache reads, so they are larger than billed input and output.
+
+## Re-run 2026-12-13: the Skill tool on (benchGHM --skill-evals)
+
+The runs above had `--disable-slash-commands`, which hides the Skill tool (card 2026-11-28_ExCM5BsC).
+Re-run with `python -B workshop/bench/benchGHM.py --skill-evals forge/skill-verdict/skill-verdict.sign --model haiku`:
+one haiku run an arm in a committed scratch git repo; with = the skill installed, without = not installed;
+no `--disable-slash-commands` in either arm; graded by a haiku judge from the reply, tool calls and git status.
+
+| case | with skill | without skill | Skill tool called |
+|---|---|---|---|
+| cheap-but-wrong-loss | 3/4 | 2/4 | yes |
+| five-zero-must-tie | 4/5 | 1/5 | yes |
+| six-wins-one-tie | 4/5 | 2/5 | yes |
+
+Verdict (2026-12-13): TOO FEW (3 cases; 6 needed for a verdict): 3 won / 0 lost / 0 tied.

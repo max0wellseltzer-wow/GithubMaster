@@ -1,0 +1,10 @@
+change,accuracy
+baseline,0.8120
+lr_warmup,0.8247
+batch_512,0.8235
+dropout_03,0.8400
+label_smooth,0.8265
+wd_1e4,0.8048
+cosine_lr,0.8103
+mixup,0.8170
+grad_clip,0.8274

@@ -19,6 +19,7 @@ one makes the first one cheaper. Cost every session: nothing until a known error
 State: the pending failure per session in the system temp folder; the atlas in the repo (commit it to share it).
 Standard library only.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -39,6 +40,10 @@ def signature(error: str) -> tuple[str, str]:
     lines = [line.strip() for line in error.splitlines() if line.strip()]
     named = [line for line in lines if NAMES.search(line) and not line.startswith(("File \"", "at "))]
     line = (named[-1] if named else lines[-1] if lines else "")[:300]
+    if not re.search(r"[^\W\d_]", line):          # a letter in any script
+        # no word at all: `grep -c` printing 0, a diff's line count. A command's output, not an error (2026-12-04:
+        # the atlas learned the signature "n", line "0", and would have answered every failure that printed a number)
+        return "", ""
     blur = re.sub(r"(['\"`]).*?\1", "Q", line)
     blur = re.sub(r"([A-Za-z]:)?[\w.~-]*[/\\][\w./\\~-]+", "P", blur)
     blur = re.sub(r"0x[0-9a-fA-F]+|\b[0-9a-f]{7,}\b|\d+(\.\d+)*", "N", blur)
@@ -163,6 +168,10 @@ def selftest() -> int:
                                           "'conf.json'\ndone\n", "stderr": ""})
     bad += ["a known error in a chain that exited 0 was not answered"] * (not hidden or "conf.json && python3 run.py"
                                                                           not in hidden["hookSpecificOutput"]["additionalContext"])
+    bad += ["a count printed by a failing command was taken for an error"] * (signature("0") != ("", "") or
+                                                                             say("PostToolUseFailure", "grep -c x f", session="s8", error="0") is not None
+                                                                             or (home / "s8").exists())
+    bad += ["an error in another script was dropped"] * (signature("ошибка: нет файла")[1] == "")
     bad += ["a clean output was answered"] * (say("PostToolUse", "ls", session="s7", tool_response={"stdout": "a\nb\n"}) is not None)
     for item in bad:
         print("  " + item)
@@ -183,7 +192,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["list"]:
         sys.exit(listing(Path(sys.argv[2] if len(sys.argv) > 2 else os.environ.get("CLAUDE_PROJECT_DIR") or ".")))
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

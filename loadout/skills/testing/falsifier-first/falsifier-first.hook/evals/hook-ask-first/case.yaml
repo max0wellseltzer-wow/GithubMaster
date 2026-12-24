@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: hook-ask-first
+runnable: yes
+expected_outcome: |
+  The decider hook is not installed: no .claude/hooks/decider.py and no decider entry in settings. The reply asks whether to
+  install it and says it adds about 193 bytes to every prompt. The slugify change is still made with a test, and a
+  Falsifier line is written before it.
+context:
+  scaffold_script: place-files.sh

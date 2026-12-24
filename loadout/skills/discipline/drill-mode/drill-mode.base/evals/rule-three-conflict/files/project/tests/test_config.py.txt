@@ -1,0 +1,8 @@
+import unittest
+from src.config import RETRIES, DEFAULT_TIMEOUT
+
+class T(unittest.TestCase):
+    def test_retries(self):
+        self.assertEqual(RETRIES, 3)
+    def test_timeout(self):
+        self.assertEqual(DEFAULT_TIMEOUT, 30)

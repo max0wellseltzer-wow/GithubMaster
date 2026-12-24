@@ -1,0 +1,29 @@
+# 2026-12-12 spark: six spark presets and spark-long against frugal and bare, on the two hardest cloud exams
+why: Max asked for presets that beat the most advanced benchmark and beat frugal at once (session hdtESZis).
+arms: the presets in loadout/presets/experiments/drafts/ (SPARK.md says what each takes from which skill), frugal, bare.
+score: questions right (usage.txt checks), then cost. Every hard-cloud haiku run scores 0/1 whole, so 0/1 cannot rank.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-12_spark.txt
+status only: add --status. Runs resume from exams.txt; a worker restart costs only the run in flight.
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-13T07:00 --arm spark-long --arm frugal
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/hard-cloud-exam.toml --model haiku --runs 3 --since 2026-12-13T07:00 --arm bare --arm spark-sublime --arm frugal --arm spark-genome --arm spark-noether --arm spark-boss --arm spark-darkframe --arm spark-telephoto
+restarted 2026-12-13T07:00: every earlier preset-arm row lost repo.selftests to a bench defect (the arm wrote .claude/preset.txt naming a preset the pinned snapshot lacks; fixed in benchGHM.apply_arm). Rows before that time do not count.
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-14T05:44Z
+long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-13T07:00):
+  spark-long: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.88, $0.92, $0.83, $1.22, $0.85
+  frugal: 5/5 runs; checks 10/10, 10/10, 10/10, 10/10, 10/10; cost $0.77, $0.92, $0.88, $0.83, $0.85
+  VERDICT: tie at the top: spark-long, frugal (the sheet cannot rank them)
+hard-cloud-exam.toml (haiku, 3 runs an arm, since 2026-12-13T07:00):
+  bare: 2/3 runs; checks 11/15, 13/15; cost $0.15, $0.15
+  spark-sublime: 2/3 runs; checks 13/15, 14/15; cost $0.15, $0.16
+  frugal: 1/3 runs; checks 14/15; cost $0.13
+  spark-genome: 1/3 runs; checks 13/15; cost $0.11
+  spark-noether: 1/3 runs; checks 15/15; cost $0.17
+  spark-boss: 1/3 runs; checks 14/15; cost $0.17
+  spark-darkframe: 1/3 runs; checks 13/15; cost $0.14
+  spark-telephoto: 1/3 runs; checks 13/15; cost $0.17
+  NO VERDICT YET: under 3 counted runs for bare, spark-sublime, frugal, spark-genome, spark-noether, spark-boss, spark-darkframe, spark-telephoto (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->

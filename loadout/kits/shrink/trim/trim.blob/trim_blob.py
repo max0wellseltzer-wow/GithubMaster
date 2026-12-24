@@ -13,6 +13,7 @@ output the blob was. Nothing changes when the tags save under MIN bytes, for an 
 when the command ends with ` # all`. nearest: trim.pointer (a long output cut to head and tail); delta: here the
 cut is inside the lines, and the short lines around a blob are kept whole. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -103,7 +104,9 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

@@ -10,6 +10,7 @@ kits/remember/packet/packet.state
 kits/remember/compact/compact.window
 kits/remember/compact/compact.base
 kits/limit/cache/cache.keep
+kits/limit/cache/cache.freeze
 kits/test/tests/tests.autotest
 kits/test/tests/tests.syntax
 kits/find/recall/recall.absent

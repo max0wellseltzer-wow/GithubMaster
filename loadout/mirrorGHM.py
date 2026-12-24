@@ -13,8 +13,10 @@
 A hook or gate line is matched to its piece by the script's file name: no two pieces ship a script of the same name.
 Only unapply changes a workspace, and only with --yes. It removes the piece's hooks, its copied scripts (unless a hook
 still runs one), its gate lines and its `with` line in config/stack.txt. A piece named by a stack stays named there:
-add `without <piece>` to config/stack.txt, or the next apply puts it back. hookkit.py is shared and never removed.
+add `without <piece>` to config/stack.txt, or the next apply puts it back. hookkit.py is shared and never removed. So is gate.base, the commit gate a check's install brings along: it
+runs every other check line too, so unapply takes out the check's own line and leaves the gate in place.
 """
+from __future__ import annotations
 
 import argparse
 import ast
@@ -37,9 +39,14 @@ SCRIPT = re.compile(r"([\w.+-]+\.py)\b")
 BORN = re.compile(r"(^|[._-])v?\d+$|_v\d|^new$|new$|^old$|copy$")
 
 
+_INDEX: dict = {}      # the walk, once a run: no command here adds or removes a piece
+
+
 def index() -> dict:
-    """Every piece: folder name -> folder."""
-    return {f.parent.name: f.parent for f in sorted(HERE.rglob("install.py")) if "__pycache__" not in f.parts}
+    """Every piece: folder name -> folder. The walk of loadout/ is made once a run (23 times in the selftest, 2026-12-13)."""
+    if not _INDEX:
+        _INDEX.update({f.parent.name: f.parent for f in sorted(HERE.rglob("install.py")) if "__pycache__" not in f.parts})
+    return dict(_INDEX)
 
 
 def shipped(folder: Path) -> list:
@@ -59,13 +66,15 @@ def first(path: Path) -> str:
 def reads(repo: Path) -> list:
     """What a workspace runs: (event, matcher, command, piece or None), hooks in file order then gate lines."""
     owner = {s: n for n, f in index().items() for s in shipped(f)}
-    target, rows = Path(repo) / ".claude" / "settings.json", []
-    settings = json.loads(target.read_text(encoding="utf-8-sig")) if target.is_file() else {}
-    for event, groups in settings.get("hooks", {}).items():
-        for group in groups:
-            for hook in group.get("hooks", []):
-                cmd = hook.get("command", "")
-                rows.append((event, group.get("matcher", ""), cmd, next((owner[s] for s in SCRIPT.findall(cmd) if s in owner), None)))
+    rows = []
+    sys.path[:0] = [p for p in [str(HERE / "kits")] if p not in sys.path]
+    import hookkit
+    # settings.json, and what its switchboard and startpack lines run: read alone it showed those two lines and no
+    # piece behind them (2026-12-18). settings.local.json stays out, as before
+    for hook in hookkit.hooks_in_force(repo):
+        if hook["source"] != "settings.local.json":
+            cmd = hook["command"]
+            rows.append((hook["event"], hook["matcher"], cmd, next((owner[s] for s in SCRIPT.findall(cmd) if s in owner and sm.runs({"command": cmd}, s)), None)))
     checks = Path(repo) / sm.CHECKS
     for line in checks.read_text(encoding="utf-8").splitlines() if checks.is_file() else []:
         if line.strip() and not line.startswith("#"):
@@ -84,7 +93,7 @@ def unapply(repo: Path, name: str, yes: bool) -> int:
     record, checks = repo / "config" / "stack.txt", repo / sm.CHECKS
     rows = reads(repo)
     for s in scripts:
-        n = sum(1 for r in rows if r[0] != "gate" and s in r[2])
+        n = sum(1 for r in rows if r[0] != "gate" and sm.runs({"command": r[2]}, s))
         did.append(f"hooks      remove {n} hook(s) that run {s}" if n else f"hooks      none run {s}")
     gate = [r[2] for r in rows if r[0] == "gate" and any(s in r[2] for s in scripts)]
     did += [f"gate       remove line: {g}" for g in gate]
@@ -96,16 +105,17 @@ def unapply(repo: Path, name: str, yes: bool) -> int:
     if not yes:
         return 0
     for s in scripts:
-        sm.unhook(repo, s)
+        sm.unhook(repo, s, script=True)          # the hooks that run the piece's script, not every line that holds its name: a person's
+                                                 # `python tools/<name>` and `python my_<name>` went too (the lace's attack round 16)
     if gate:
         keep = [l for l in checks.read_text(encoding="utf-8").splitlines() if l.strip() not in gate]
         checks.write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
     if stack:
         keep = [l for l in record.read_text(encoding="utf-8").splitlines() if l not in stack]
         record.write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
-    live = " ".join(r[2] for r in reads(repo) if r[0] != "gate")
+    live = [r[2] for r in reads(repo) if r[0] != "gate"]
     for s in scripts:
-        if s not in live:
+        if not any(sm.runs({"command": cmd}, s) for cmd in live):
             (repo / ".claude" / "hooks" / s).unlink(missing_ok=True)
     print("done.")
     return 0
@@ -243,7 +253,7 @@ def selftest() -> int:
             fn(*a)
         return buf.getvalue()
 
-    if lines(one) != ["--with conflict.markers", "--with watch.since"]:
+    if lines(one) != ["--with conflict.markers", "--with gate.base", "--with watch.since"]:
         bad.append(f"adopt lines {lines(one)}")
     hand = root / "hand"
     (hand / ".claude").mkdir(parents=True)
@@ -257,18 +267,24 @@ def selftest() -> int:
         bad.append("explain")
     said(badge, one, None)
     svg = (one / ".claude" / "ghm-badge.svg").read_text(encoding="utf-8")
-    if "pieces | 2" not in svg or "faults" not in svg:
+    if "pieces | 3" not in svg or "faults" not in svg:
         bad.append("badge")
     plan = said(unapply, two, "watch.since", False)
     if "PLAN" not in plan or not (two / ".claude" / "hooks" / "watch_since.py").is_file() or "SessionStart" not in (two / ".claude" / "settings.json").read_text(encoding="utf-8"):
         bad.append("unapply without --yes must change nothing")
+    theirs = [{"type": "command", "command": c} for c in ("python tools/watch_since.py", "python my_watch_since.py")]      # a person's own, of that name
+    held = json.loads((two / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    held["hooks"].setdefault("Stop", []).append({"hooks": theirs})
+    (two / ".claude" / "settings.json").write_text(json.dumps(held), encoding="utf-8")
     said(unapply, two, "watch.since", True)
     said(unapply, one, "conflict.markers", True)
+    if json.loads((two / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {}).get("Stop") != [{"hooks": theirs}]:
+        bad.append("unapply --yes removed a person's hook that has the piece's script name in another folder, or in a longer name")
     if (two / ".claude" / "hooks" / "watch_since.py").exists() or lines(two) or "with watch" in (two / "config" / "stack.txt").read_text(encoding="utf-8"):
         bad.append("unapply --yes left the piece")
     if (one / ".claude" / "hooks" / "conflict_markers.py").exists() or "conflict_markers" in (one / sm.CHECKS).read_text(encoding="utf-8"):
         bad.append("unapply --yes left the gate line")
-    if lines(one) != ["--with watch.since"] or not (one / ".claude" / "hooks" / "hookkit.py").is_file():
+    if lines(one) != ["--with gate.base", "--with watch.since"] or not (one / ".claude" / "hooks" / "hookkit.py").is_file():
         bad.append("unapply took too much")
     presets = [p for p in (HERE / "presets").rglob("*.json")]
     if presets and "## Pieces" not in said(card, presets[0].stem):

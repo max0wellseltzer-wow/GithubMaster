@@ -7,7 +7,7 @@
       {"id": "design-choice", "pattern": "choosing an API shape", "evidence": ["s3.jsonl:2"], "tokensPerSession": 5000, "sessionsSeen": 4, "counted": false, "layer": "ROUTE", "modelEssential": true}
     ], "read": 30, "blocked": ""},
     "inventory": {"existing": [{"layer": "RECALL", "piece": "index.bloom", "does": "seen-line filter", "path": "loadout/kits/find/index/index.bloom"}], "blocked": ""},
-    "design:": {"name": "read-cache", "layer": "RECALL", "extends": "", "piecePath": "kits/find/recall/recall.reads", "mechanism": "m", "replaces": "r", "staysModel": "s", "rent": "40 bytes", "doneCheck": "python x --selftest", "saving": "ESTIMATE 2k", "blocked": ""},
+    "design:": {"name": "read-cache", "layer": "RECALL", "extends": "", "piecePath": "kits/find/recall/recall.reads", "mechanism": "m", "replaces": "r", "staysModel": "s", "rent": "40 bytes", "doneCheck": "python x --selftest", "saving": "ESTIMATE 2k", "status": "BUILD", "caveats": "merge needs Max"},
     "refute:": {"verdict": "KEEP", "reasons": ["tried"], "amendment": ""},
     "build:": {"branch": "lace-read-cache", "worktree": "/w", "files": ["a.py"], "checks": ["selftest => OK"], "blocked": ""},
     "prove": {"strands": [{"name": "read-cache", "result": "PROVEN", "saving": "4000 => 200 bytes", "checks": ["ok"]}]}

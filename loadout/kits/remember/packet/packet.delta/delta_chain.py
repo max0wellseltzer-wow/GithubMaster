@@ -13,6 +13,7 @@ the first reply's end only notes where HEAD stands). SessionStart (not a resume)
 and says how to look further back. The task, the transcript and git are read with state_packet's own functions;
 standard library only.
 """
+from __future__ import annotations
 
 import json
 import re
@@ -107,11 +108,13 @@ def selftest() -> int:
     import subprocess
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
-    run = lambda *a: subprocess.run(["git", *a], cwd=repo, capture_output=True)  # noqa: E731
-    run("init", "-q"); run("config", "user.email", "t@t"); run("config", "user.name", "t")
+    GIT = ["git", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+           "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t"]   # 2026-12-04: nothing from the machine's git config
+    run = lambda *a: subprocess.run([*GIT, *a], cwd=repo, capture_output=True)  # noqa: E731
+    run("init", "-q", "--template=")
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")
     run("add", "a.py")
-    subprocess.run(["git", "commit", "-q", "-m", "start"], cwd=repo, capture_output=True,
+    subprocess.run([*GIT, "commit", "-q", "-m", "start"], cwd=repo, capture_output=True,
                    env={**os.environ, "GIT_COMMITTER_DATE": "2000-01-01T00:00:00Z"})
     log = repo.parent / (repo.name + ".jsonl")                   # the session began after "start", before the rest
     log.write_text(json.dumps({"type": "user", "timestamp": "2010-01-01T00:00:00Z",
@@ -142,8 +145,8 @@ def selftest() -> int:
     seeded = backfill(repo, repo / "seed.md")
     bad += [f"backfill made {seeded} blocks for 5 commits"] * (seeded != 5 or len(blocks((repo / "seed.md").read_text(encoding="utf-8"))) != 5)
     born = Path(tempfile.mkdtemp())                              # a repo whose first commit is the session's
-    git_born = lambda *a: subprocess.run(["git", *a], cwd=born, capture_output=True)  # noqa: E731
-    git_born("init", "-q"); git_born("config", "user.email", "t@t"); git_born("config", "user.name", "t")
+    git_born = lambda *a: subprocess.run([*GIT, *a], cwd=born, capture_output=True)  # noqa: E731
+    git_born("init", "-q", "--template=")
     for name in ("f1.py", "f2.py", "f3.py"):
         (born / name).write_text("y = 1\n", encoding="utf-8")
         git_born("add", name); git_born("commit", "-q", "-m", f"commit {name[1]}")
@@ -177,7 +180,9 @@ if __name__ == "__main__":
         print("\n\n".join(hits) or "no block holds all of: " + " ".join(words))
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

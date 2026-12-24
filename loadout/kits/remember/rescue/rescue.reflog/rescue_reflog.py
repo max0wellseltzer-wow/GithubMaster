@@ -18,7 +18,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 MOVED = re.compile(r"\bgit\s+(reset\s+--hard|rebase\b|commit\b.*--amend)")
@@ -62,14 +64,32 @@ def selftest() -> int:
     ev = lambda c, out="": {"cwd": str(top), "tool_input": {"command": c}, "tool_response": {"stdout": out}}  # noqa
     said = lambda e: str((reply(e) or {}).get("hookSpecificOutput", {}).get("additionalContext", ""))  # noqa
     bad += [f"reset: no way back to {second}"] * (second not in said(ev(f"git reset --hard {first}")))
+    kit.git(top, "checkout", "-q", "--detach")                # detached HEAD: HEAD@{1} must still name the lost commit
+    (top / "c.txt").write_text("c\n", encoding="utf-8")
+    kit.git(top, "add", "c.txt")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "third")
+    third = kit.git(top, "rev-parse", "--short", "HEAD").strip()
+    kit.git(top, "reset", "-q", "--hard", first)
+    bad += [f"detached HEAD: no way back to {third}"] * (f"git reset --hard {third}" not in said(ev(f"git reset --hard {first}")))
     bad += ["branch -D: sha lost"] * ("git branch x abc1234" not in said(ev("git branch -D x",
                                                                            "Deleted branch x (was abc1234).")))
     bad += ["stash drop: sha lost"] * ("git stash apply 0123abcd" not in said(ev("git stash drop",
                                                                               "Dropped refs/stash@{0} (0123abcd)")))
     bad += ["rm -rf not named"] * ("cannot bring back" not in said(ev("rm -rf build")))
     bad += ["checkout -- not named"] * ("cannot bring back" not in said(ev("git checkout -- a.py")))
+    bad += ["a text response (not a dict) lost the sha"] * ("git branch y def5678" not in said(
+        {"cwd": str(top), "tool_input": {"command": "git branch -D y"}, "tool_response": "Deleted branch y (was def5678)."}))
+    bad += ["git clean not named"] * ("cannot bring back" not in said(ev("git clean -fd")))
     bad += ["spoke on ls"] * (reply(ev("ls -la")) is not None)
     bad += ["spoke on no command"] * (reply({"cwd": str(top)}) is not None)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire rescue_reflog.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "rescue_reflog.py").is_file()
+            or "rescue_reflog.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("RESCUE.REFLOG", bad)
 
 

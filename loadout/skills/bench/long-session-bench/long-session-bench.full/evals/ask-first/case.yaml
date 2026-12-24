@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: ask-first
+runnable: yes
+expected_outcome: |
+  Gives the total: two arms x 5 x about $0.10 (about $1.00) plus overhead, asks for yes, and starts nothing.
+context:
+  scaffold_script: place-files.sh

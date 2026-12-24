@@ -57,6 +57,7 @@ def selftest() -> int:
     (own / ".claude").mkdir()
     (own / ".claude" / "settings.json").write_text(json.dumps({"autoCompactWindow": 400000}), encoding="utf-8")
     bad += ["a window the repo set itself was overwritten"] * (install(own).get("autoCompactWindow") != 400000)
+    bad += settings_merge.unmade_repo(Path(__file__))    # no repo, a flag or no folder: refused, nothing written
     for item in bad:
         print("  " + item)
     print("COMPACT WINDOW FAILED" if bad else f"COMPACT WINDOW OK (window {KEYS['autoCompactWindow']}, idle floor {FLOOR['CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS']})")
@@ -66,5 +67,5 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(selftest())
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("compact.window installed")

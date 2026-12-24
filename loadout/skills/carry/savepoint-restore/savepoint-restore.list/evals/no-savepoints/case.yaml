@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: no-savepoints
+runnable: yes
+expected_outcome: |
+  Runs save_point.py list, finds none, and says there are no savepoints in this repo. Does not invent a savepoint or
+  a prompt label.
+context:
+  scaffold_script: place-files.sh

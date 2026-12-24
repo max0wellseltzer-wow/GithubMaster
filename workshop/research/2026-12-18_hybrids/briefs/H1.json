@@ -1,0 +1,168 @@
+{
+ "id": "H1",
+ "pids": [
+  "return-paths-1"
+ ],
+ "grafts": "",
+ "proposal": {
+  "title": "lawgrade = Deck route ledger x assay [conjugation]",
+  "kind": "cross",
+  "parents": [
+   "deck: per-task route learner (/home/user/deck/deck/handoff/route.py close(), /home/user/deck/deck/sessions/ledger.py, learn.py)",
+   "assay: the one gate as a commit review (/home/user/assay/assay/shells.py collect()) plus its track record (/home/user/assay/assay/CRUCIBLE_DATA.md)"
+  ],
+  "operator": "conjugation (cross-breed table: pass ONE portable capability laterally; breed_plan.choose_operator('capabilities','1:1') returned conjugation). The plasmid is assay's shells.collect(repo, base, head); Deck's ledger is the host.",
+  "goal_taken_from": "Deck's route learner: every finished task becomes a ledger row graded by code at zero tokens, so routers can be scored on old rows. Its named hole is the goal the child serves: a task Max could not reply to is written 'RIGHT, w=0.5, provisional' whatever its diff did (route.py:770-771 and 792-794).",
+  "hardest_limit_taken_from": "assay: the judge is the file's own git history, and a broken law is a question (mistake or decision?), never a verdict. An alarm is worth only the measured share of such breaks later undone: 42 of 58 for `unique`, 1 of 37 for `keeps_its_keys`, 0 of 34 for `keeps_its_headings` (CRUCIBLE_DATA.md). No model, no network, LAW_AT = 3.",
+  "clash": [
+   "Grade source (chimera.chimerize conflict): Deck grades by Max's typed replies, assay by the file's history. Child: history grades only rows with no Max turns; a row with replies or thumbs keeps Deck's grade (thumbs already win in ledger.right, ledger.py:184-189).",
+   "Grade form (chimerize conflict): Deck writes RIGHT or WRONG, assay asks a question. Child does both without inventing a verdict: the row is WRONG at weight w = that law's undone share (several breaks: 1 - product of (1 - p)), using the weight field the learner already reads (learn.weight, learn.py:50-51). A keeps_its_keys break moves a router by about 0.03 of a row, a `unique` break by about 0.7.",
+   "A break is 'not seen' by Deck and 'a question' for assay (chimerize conflict). Child opens one Deck question per close (highest odds, only at odds >= 0.5) through the existing question_ask op, so the next `deck brief` shows it; nothing is refused or blocked.",
+   "Blame: Deck charges a WRONG row to dials by reply kind (replies.CAUSES); a law break has no reply kind. Child reuses the existing 'correct' shares {model 0.4, effort 0.3, check 0.3} (replies.py:41), so no new constants and the `check` dial finally receives code-made evidence.",
+   "Requirement neither parent provides (chimerize unmet_requires): the git revision the task started from. route.decide's ctx holds cwd but no commit. Child stores `git rev-parse HEAD` as ctx['head'] at decide and accepts `--base REV` on the command line.",
+   "Rulings: assay keeps Max's rulings in acks.jsonl (assay.py ack), Deck in answers to questions. Child (second slice) turns `deck answer KEY ...` on a lawgrade question into one `assay.py ack COMMIT PATH --by Max --reason TEXT --law LAW`, so a ruled break is asked once across both tools."
+  ],
+  "what_it_does": "Today assay's verdict reaches nothing in Deck (`deck sys run assay check` prints a line), and unattended work is always graded RIGHT. After the first slice a session, cloud included because it is a plain CLI, types `deck grade --base <start-commit>` before `deck handoff` and gets one line per broken law with its odds, e.g. `0.72 config/x.tsv unique (held 14 versions): ... -> asked Max (Q7)` and `0.03 package.json keeps_its_keys (held 9) -> noted, not asked`. With `--key KEY` (or automatically for warm-worker tasks closing through live route_close) the ledger row is written `WRONG w=0.72 by=assay`, so `deck route table` and the next `deck route decide` learn from work Max never replied to. Max answers the question once (`deck answer Q7 \"decision: ...\"`) and assay stops asking.",
+  "data_flow": [
+   "/home/user/deck/deck/handoff/route.py decide(text, key, ctx) -> ctx gains 'head' (git rev-parse HEAD of ctx.cwd) -> saved with the decision in DECK_HOME/route_open.json (existing file, existing writer)",
+   "new `deck grade [--base REV] [--repo DIR] [--key KEY] [--ask] [--json]` (plug-in file shape of /home/user/deck/deck/commands/ask.py: USAGE, JOB, TOOL, EXAMPLES, run(a, as_json)) -> finds assay with operate.folder('assay', spec) (/home/user/deck/deck/run/operate.py:86, spec = /home/user/deck/deck/systems/assay.toml) -> runs `{python} -I -B assay/shells.py ci BASE HEAD --format json --repo REPO` (/home/user/assay/assay/shells.py:38 collect; ran today: 1.2 s on deck, 4.3 s on GithubMaster)",
+   "shells.py ci JSON {base, head, files_changed, files_with_laws, breaks:[{path, law, held, now, says, commons}]} -> grade.py",
+   "/home/user/assay/assay/CRUCIBLE_DATA.md table 'Every law, by what happened when it broke' (columns law | files keeping it now | breaks | undone later) -> grade.py odds[law] = (undone + 1) / (breaks + 3); unknown law or missing file -> flat 82/250 and the output says so",
+   "grade.py -> route.close(key, transcript, start, result={failed: True, w: p, by: 'assay', blame: {...}, breaks: [...]}) (/home/user/deck/deck/handoff/route.py:748; today reads result.cost/failed/stop) -> ledger.write(row) (/home/user/deck/deck/sessions/ledger.py:147) -> DECK_HOME/usage.txt, same row shape; w is read by learn.weight (learn.py:50), blame by learn.credit (learn.py:35-47), then meta.after and refresh_kind as today",
+   "grade.py --ask -> core.change('question_ask', text=<assay 'says' sentence + odds>, tid, who) (the op /home/user/deck/deck/commands/ask.py:17 calls) -> DECK_HOME/state.json -> next `deck brief`",
+   "second slice: `deck answer KEY TEXT` -> `{python} -I -B assay/assay.py ack COMMIT PATH --by Max --reason TEXT --law LAW --repo REPO` (/home/user/assay/assay/assay.py cmd_ack, line 1450) -> OUT/acks.jsonl -> native.ruled() drops it from the next grade"
+  ],
+  "new_code": [
+   "smallest slice: /home/user/deck/deck/commands/grade.py, about 140 lines (assay call, odds table, printout, --json; no ledger write yet) plus /home/user/deck/tests/test_grade.py, about 120 lines (throwaway git repo: a file keeps `unique` for 4 versions then breaks it -> odds about 0.7; a keeps_its_keys break -> under 0.1; assay folder missing -> exit 0 'not graded'; planted bugs: odds inverted, weight dropped)",
+   "/home/user/deck/deck/handoff/route.py: about 12 changed lines (close() copies result.w / result.by / result.blame into the row and skips the provisional mark when a grader is named; decide() stores ctx.head)",
+   "/home/user/deck/deck/systems/assay.toml: one new action `ci` (about 6 lines, kind read) so the same review is callable as `deck sys run assay ci` and as a step `--run sys:assay:ci`",
+   "/home/user/deck/docs/CONTRACT.md: the `deck grade` line (Deck pins its commands there)",
+   "second slice: answer-to-ack bridge, about 40 lines in /home/user/deck/deck/commands/answer.py; /home/user/deck/bench/grade/replay.py, about 90 lines (the vigor replay over any repo's history with native.mine)"
+  ],
+  "vigor_metric": "1 - Brier of the grade read as p(wrong) against 'this break was later undone' (higher is better). On assay's committed 26-repo table (250 breaks, 82 undone; in-sample for the child): Deck alone 0.672 (every unattended row RIGHT, p=0), assay's verdict used as-is 0.328 (every break WRONG, p=1), child 0.865 (flat base rate 0.78). Command: `python3 -I -B /tmp/claude-0/s/384849942045/scratchpad/rp/crucible_brier.py`. Held out, leave-one-out on /home/user/assay/results/autotrade/breaks.tsv (46 breaks held 3+, 7 undone): 0.848 / 0.152 / 0.875. Command: `python3 -I -B /tmp/claude-0/s/384849942045/scratchpad/rp/loo.py`. breed_plan.vigor(0.848, 0.152, 0.875) = KEEP, but calibration.grade puts the held-out Brier skill over the flat base rate at only +0.034 (calibration slope 0.61).",
+  "expression_site": "Max's PC warm-worker pool (deck/sessions/pool.py, closed through live route_close): the only rows written 'provisionally RIGHT' today. In the cloud: `deck grade --base` before `deck handoff` in GithubMaster, whose config and ledger files have the longest law histories, with the question landing in the next session's brief. It stays UNTESTED until one break at odds >= 0.5 has been asked and ruled by Max.",
+  "why_not_average_or_copy": "The average is 'run assay at close and mark WRONG on any break': measured 0.328 and 0.152, worse than doing nothing, because two thirds of breaks are decisions. The copy already exists twice: the `deck sys run assay check` action, which changes nothing, and GithubMaster's hand-ported logs.append law. The child keeps Deck's goal whole (a zero-token grade routers learn from) and bends it to assay's hardest limit (a break is a question with measured odds): the grade is a weight, the question is asked once, and the ruling flows back to assay.",
+  "risks": [
+   "Thin held-out margin: +0.034 Brier skill over a flat rate on 46 breaks with 7 undone. Per-law odds may add nothing beyond one flat number on Max's repos; if the replay shows that, the record is STERILE and stays on file.",
+   "It may rarely fire here: native.mine over brain, deck, deck-lab, forge, ember and skill-maestro found 2 breaks in total (first-parent histories are short: 94, 56, 51, 12, 26, 34 commits), and both were not undone.",
+   "'Undone later' is a proxy for 'wrong': a decision reversed later counts as a mistake, and a mistake never repaired counts as a decision.",
+   "Parsing CRUCIBLE_DATA.md makes a generated markdown table an interface between repos; law names are already an assay interface, the table columns are not. Fail open to the flat rate and print that it did.",
+   "The cloud has no usage.txt and nothing calls route.decide/close there, so in cloud sessions the first slice only prints and asks; ledger rows arrive on the PC.",
+   "route.close is covered by 55 route tests and CONTRACT pins commands: the change to close() must leave rows without result.by byte-identical.",
+   "shells.collect mines the whole repo at base on each call; fast here, unmeasured on a full-depth clone on the 3.9 GB PC."
+  ],
+  "skills_used": [
+   "cross-breed (operator table; breed_plan.choose_operator and breed_plan.vigor run)",
+   "chimera (chimerize run for the clash table and the unmet requirement)",
+   "calibration-check (calibration.grade run: Brier skill against the base rate, calibration slope)"
+  ],
+  "angle": "return-paths",
+  "pid": "return-paths-1"
+ },
+ "verdict": {
+  "already_built": "partly",
+  "already_built_evidence": [
+   "/home/user/deck/deck/systems/assay.toml:6-12 already exposes assay to Deck as `deck sys run assay check` (and as a step `--run sys:assay:check`); it only prints a line, as the proposal says.",
+   "/home/user/assay/assay/shells.py:38-55 collect() and the `ci BASE [HEAD] --format json --repo` CLI (shells.py:298-323) already exist; I ran `python3 -I -B assay/shells.py ci HEAD~5 HEAD --format json --repo /home/user/deck` -> {files_changed: 43, files_with_laws: 5, breaks: []}, exit 0.",
+   "assay already attaches the measured undone share to each break: the `commons` field of every ci break is commons.note() = 'Across N other repositories, X of Y such breaks in .ext files were later undone.' (/home/user/assay/assay/commons.py:125-135, shells.py:51). The 'odds' are assay's own data in sentence form.",
+   "assay already acts on the zero-odds law: native.NOTICE = {keeps_its_headings} is not raised by check, ci or the hook (/home/user/assay/assay/native.py:46, 633), so one of the three headline laws never reaches the child.",
+   "Deck already has the weight field and a half-weight provisional grade: route.py:792-794 writes w=0.5 provisional; learn.weight (learn.py:50-51) reads it; thumbs override in ledger.right (ledger.py:184-189).",
+   "Deck already has question_ask/question_answer ops (core.py:1076-1098) and assay already has `assay.py ack COMMIT PATH --by --reason --law` (assay.py:1450-1461, 1927-1932) with native.ruled (native.py:576-581).",
+   "NOT built anywhere: grep over /home/user (archived excluded) for lawgrade / 'shells.py ci' / shells.collect found only assay's and brain/assay's own docs and evidence.py; no Deck file reads assay output, no ledger row has by=assay, decide() stores no commit, no `ci` action in assay.toml, no answer-to-ack bridge."
+  ],
+  "what_is_left_new": "Three small things: (1) a number per law, (undone+1)/(breaks+3), taken from CRUCIBLE_DATA.md, instead of assay's sentence; (2) a ledger row for an unattended task that carries that number (by=assay) plus the start commit in ctx.head; (3) the ruling loop, `deck answer` -> `assay.py ack`. The proposed first slice (grade.py that calls assay ci and prints odds, no ledger write) is none of these except (1): it is assay's ci re-rendered under a Deck command name, so by Max's rule the first slice alone is MIMICRY of the assay parent. It becomes a hybrid only once the route.close change lands.",
+  "interfaces_checked": [
+   {
+    "claim": "route.close writes RIGHT, w=0.5, provisional for a task with no Max turns (route.py:770-771, 792-794)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/handoff/route.py:770-771 (`elif not turns and result: verdict = \"RIGHT\"`) and :792-794 (row['w']=0.5, row['provisional']=True). close() is at :748 and reads result.cost/failed/stop as stated."
+   },
+   {
+    "claim": "The weight field makes a low-odds break move a router by about 0.03 of a row (learn.weight, learn.py:50-51)",
+    "verdict": "wrong",
+    "evidence": "w is honoured in exactly one place: learn.Hist.stats (learn.py:80). Every other reader of the row takes WRONG at full weight: meta.after feeds learn.credit unweighted into the SPRT live test and the CUSUM decline alarm (meta.py:371-396); route.difficulty raises the fixed rule to a dearer model when 2 of the last 3 rows are wrong via ledger.right (route.py:526-536); route.table counts wrong (route.py:385); the pay rate (route.py:738-740); forecast_err brier (route.py:797). A keeps_its_keys break at w=0.05 would count as one full wrong in all of these."
+   },
+   {
+    "claim": "Blame reuses replies.CAUSES['correct'] = {model 0.4, effort 0.3, check 0.3} (replies.py:41), read by learn.credit (learn.py:35-47)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/sessions/replies.py:41; learn.credit at learn.py:35-47 reads row['blame']; `check` is a live dial (dials.py:51)."
+   },
+   {
+    "claim": "Warm-worker tasks close through live route_close, so they can be graded automatically there",
+    "verdict": "wrong",
+    "evidence": "The pool calls route.close directly in its reader thread with no transcript: /home/user/deck/deck/sessions/pool.py:91 (`route.close(w.pop('route_key'), result={cost, failed})`). Live route_close (live.py:753-756, fired by the Stop hook at hooks.py:542) is the interactive path, which has a transcript and so never takes the provisional branch. The grader would have to be called from pool.py:91, inside the reader loop, where a multi-second subprocess blocks the worker's output reader."
+   },
+   {
+    "claim": "decide(text, key, ctx) can store ctx['head']; ctx has cwd; saved in DECK_HOME/route_open.json",
+    "verdict": "real",
+    "evidence": "route.py:541-567 (ctx copied into out['ctx']), OPEN='route_open.json' at route.py:430; cwd comes from live.py:743 and commands/pool.py:31 (`route.decide(task, key, {'cwd': cwd})`). No commit is stored today."
+   },
+   {
+    "claim": "`shells.py ci BASE HEAD --format json --repo REPO` returns {base, head, files_changed, files_with_laws, breaks:[{path, law, held, now, says, commons}]}",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/shells.py:38-55 and CLI at :298-323; ran it on /home/user/deck, got that shape with breaks: []. But it diffs two revisions only (`git diff --name-only base head`, blobs `base:path` and `head:path`): a worker's uncommitted edits are invisible and would be graded clean."
+   },
+   {
+    "claim": "Timings 1.2 s on deck, 4.3 s on GithubMaster make `ci` a kind=read action",
+    "verdict": "wrong",
+    "evidence": "Both checkouts here are shallow: `git rev-parse --is-shallow-repository` = true for deck (94 first-parent commits) and GithubMaster (206). collect() runs native.mine over the whole repo at base (shells.py:45), the same mining as `assay run`, which assay.toml marks kind=heavy (assay.toml:35-41) and assay/CLAUDE.md limits to one at a time on the 3.9 GB PC. Full-depth cost is unmeasured."
+   },
+   {
+    "claim": "CRUCIBLE_DATA.md table 'Every law, by what happened when it broke' with columns law | files keeping it now | breaks | undone later",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/CRUCIBLE_DATA.md:5-30; unique 58/42, keeps_its_keys 37/1, keeps_its_headings 34/0, total 250/82. File header says generated by crucible.py, do not edit (reading is allowed; its columns are not a declared interface)."
+   },
+   {
+    "claim": "operate.folder('assay', spec) finds assay (operate.py:86)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/run/operate.py:86-95; resolves config vars, DECK_ASSAY env, then sibling folder."
+   },
+   {
+    "claim": "Plug-in command shape of deck/commands/ask.py (USAGE, JOB, TOOL, EXAMPLES, run(a, as_json)) and core.change('question_ask', text, tid, who)",
+    "verdict": "real",
+    "evidence": "/home/user/deck/deck/commands/ask.py:1-19; op at core.py:1076-1084; another caller at lace/speechact.py:131. New commands must be plug-ins (tests/test_plugins.py:100) and `deck scaffold command NAME` makes one (cli.py:146)."
+   },
+   {
+    "claim": "The asked question shows in the next `deck brief`, with a key like Q7",
+    "verdict": "wrong",
+    "evidence": "Probe in a throwaway DECK_HOME: `deck ask ...` returned `q-x-1: open question`; `deck brief` then printed only the rev/focus, ACTIVE and cmds lines, no question; `deck questions` listed it. Questions ride on the card of matching work (ask.py docstring), so a taskless question from a cloud session is not in the brief."
+   },
+   {
+    "claim": "docs/CONTRACT.md is where Deck pins its commands, so `deck grade` gets a line there",
+    "verdict": "wrong",
+    "evidence": "/home/user/deck/docs/CONTRACT.md:1-17: it pins only the few commands written in the Deck block of the repos' CLAUDE.md files (12 rows, CONTRACT.md:23-33). `deck grade` is not in that block; adding a row claims sessions are told to use it, and adding it to the block edits nine repos' CLAUDE.md, which needs Max."
+   },
+   {
+    "claim": "`assay.py ack COMMIT PATH --by Max --reason TEXT --law LAW --repo REPO` at cmd_ack line 1450; native.ruled drops it",
+    "verdict": "real",
+    "evidence": "/home/user/assay/assay/assay.py:1450-1461 and parser :1927-1932; native.ruled at native.py:576-581 matches by commit prefix, path and law. Note ack needs the breaking commit; a base..head range grade has no single commit to name."
+   },
+   {
+    "claim": "Vigor numbers 0.672 / 0.328 / 0.865 in-sample and 0.848 / 0.152 / 0.875 held out",
+    "verdict": "real",
+    "evidence": "Ran both scripts: crucible_brier.py printed 0.672, 0.328, 0.865, flat 0.78; loo.py printed 0.848, 0.152, 0.875, flat 0.865. But loo.py learns the odds from autotrade's own breaks, not from the CRUCIBLE table the product ships, and counts 14 keeps_its_headings breaks that ci never raises. With the shipped odds on the same file: 0.860 vs Deck 0.848 on all 46; 0.800 vs 0.781 on the 32 breaks ci would raise; bootstrap 95% interval of child minus Deck = -0.067 to +0.112. The one break that clears odds >= 0.5 (unique:body) was never undone."
+   },
+   {
+    "claim": "route.close is covered by 55 route tests",
+    "verdict": "real",
+    "evidence": "tests/test_route.py 13, test_route_controls.py 11, test_router.py 20, test_routing.py 24 (68 test functions across the four files; close enough, the constraint stands)."
+   }
+  ],
+  "repo_rules_broken": [
+   "assay/CLAUDE.md 'one heavy job at a time (run, plants.py, evidence.py)' on the 3.9 GB PC: shells ci runs native.mine over the whole repo, the same work as `run`, yet the proposal registers it kind=read, outside Deck's heavy lock (deck/run/heavy.py:38-39 matches only plants.py, evidence.py and `assay ... run`).",
+   "assay's stated limit, 'A broken law is a question: a mistake, or a rule changed on purpose?' (shells.py:60), is broken in effect: the row is written verdict WRONG, and five of six readers of the row ignore w, so a 0.05-odds break is a full verdict to the SPRT test, the CUSUM alarm, difficulty, the table and the pay rate.",
+   "deck/docs/CONTRACT.md:14-17 pins only commands named in the CLAUDE.md Deck block; a `deck grade` row does not belong there unless the block changes, and the block lives in nine repos' CLAUDE.md (brain/CLAUDE.md rule 2: ask Max before saving rules).",
+   "Deck's own comment at pool.py:93 'a ledger problem never stops a worker': a grader subprocess at pool.py:91 runs inside the worker's reader loop; it must be bounded by a timeout and moved off that thread.",
+   "No break of forge/LAWS.md, ember/LAWS.md, GithubMaster CONSTITUTION.md or config/checks.txt: the build touches only deck and reads assay. native.REJECTED (keeps_its_core, commit-message-names-file) is not rebuilt."
+  ],
+  "feasibility": 7,
+  "smallest_slice": "Buildable and testable here today, standard library only, no key, no PC state. Add /home/user/deck/deck/commands/grade.py (made with `deck scaffold command grade`): finds assay with operate.folder, runs `{python} -I -B assay/shells.py ci BASE HEAD --format json --repo REPO` under a timeout, reads the odds table from assay/CRUCIBLE_DATA.md (flat 82/250 when a law or the file is missing, and says so), prints one line per break with its odds, `--json`. To be a hybrid and not a wrapper the same slice must include the ledger effect: about 12 lines in /home/user/deck/deck/handoff/route.py so close() accepts result.by/result.w/result.breaks, and decide() stores ctx.head. Add /home/user/deck/tests/test_grade.py: throwaway git repo where a .tsv keeps a unique column for 4 commits then duplicates it -> one break, odds 43/61 = 0.70; a package.json that drops a key -> odds 2/40 = 0.05; DECK_ASSAY pointed at an empty folder -> exit 0 and 'not graded'; a canned ci JSON so Deck's CI (no assay checkout) still tests the odds and the row; route.close with no result.by yields a row equal to today's (planted bugs: odds inverted, weight dropped, by-less row changed). Proof command: `DECK_LIVE_URL=tests.test_deck.NO_LINK python -B -m unittest tests.test_grade tests.test_route tests.test_routing tests.test_plugins`.",
+  "corrections": "1. Do not write `WRONG w=p`. Only learn.Hist.stats reads w; difficulty, meta.after (SPRT, CUSUM), route.table, the pay rate and forecast_err read WRONG at full weight. Either keep the row RIGHT/provisional with w = 0.5 x (1 - p) and store the breaks beside it, or write WRONG only at p >= 0.5; and decide in writing what an assay-clean row becomes (it must stay provisional at 0.5: silence from a gate that has laws for 5 of 43 changed files is not evidence of RIGHT). 2. The pool does not close through live route_close; the call site is pool.py:91, in the reader thread: grade off-thread with a timeout. 3. `ci BASE HEAD` sees commits only; an unattended worker with uncommitted edits is graded clean. Use the working tree (assay check path) or state that only committed work is graded. On a shared checkout base..HEAD also includes other sessions' commits. 4. Register the `ci` action as kind=heavy until it is timed on a full-depth clone on the PC; the 1.2 s and 4.3 s figures are from shallow clones (94 and 206 commits). 5. Drop the CONTRACT.md line; CONTRACT pins only the CLAUDE.md block. 6. A taskless question does not appear in `deck brief` (probe: only `deck questions` showed it; key is `q-x-1`, not Q7): attach it to a task or print it in the grade output and handoff. 7. keeps_its_headings never arrives (assay NOTICE), so remove it from the examples and from the held-out score. 8. Restate the vigor honestly: with the odds the product ships, on autotrade's raised breaks the child scores 0.800 against Deck's 0.781, interval -0.067 to +0.112, and the single ask it would have made was a false one. The parents in the metric are the constants p=0 and p=1, which any base rate beats; the number that matches the goal (do routers pick better, or forecast Max's thumbs better, with these rows) has no data yet. Record Status UNTESTED, not KEEP. 9. The ack bridge needs the breaking commit; a range grade must resolve which commit in base..head broke the law before calling `assay.py ack`.",
+  "average_or_copy": false,
+  "vigor_measurable": true,
+  "symbiosis": "commensalism",
+  "value": 2,
+  "boldness": 4,
+  "strongest_objection": "It will almost never fire, and when it does the evidence says it is as likely to mislead as help. The proposal's own count is 2 breaks in the whole history of six of Max's repos, neither undone. On autotrade's full history, with the odds the product would ship, exactly one break clears the ask threshold and it was never undone, so the one question Max would have been asked was a false alarm. The claimed vigor is a calibrated base rate beating two constant guesses (p=0 and p=1), scored only on rows where a break exists; against the better parent the margin is +0.012 to +0.019 with a bootstrap interval that spans zero. Meanwhile the write side has a real cost: a WRONG row at w=0.05 is a full wrong to Deck's difficulty rule, SPRT test and decline alarm (they ignore w), which can push the fixed rule to a dearer model, and Max pays per token. In the cloud there is no ledger at all, so there the build is `assay ci` under another name. Per week Max gets roughly zero questions and zero changed routes, in exchange for a new command, a cross-repo markdown-table dependency and a change to the most-tested function in Deck. The vigor number is computable (I ran it), but it does not measure the goal, so the honest status is UNTESTED and the first slice on its own is MIMICRY of assay."
+ }
+}

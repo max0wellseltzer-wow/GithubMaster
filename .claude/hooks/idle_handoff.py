@@ -7,10 +7,12 @@ needs, to a file, while reading its own conversation is still cheap.
     python idle_handoff.py start <transcript.jsonl> [repo]                  start a note by hand from any transcript
     python idle_handoff.py --selftest
 
-Idle: a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
+Idle (only with GHM_HANDOFF_WAKE=1 since 2026-12-19; off, the timer exits at once): a prompt cache lives an hour. Each time the session stops, the timer waits WAIT seconds (50 minutes); if no
 message has arrived by then and the conversation is FLOOR tokens or more, it wakes the session with one instruction:
 finish the handoff. That leaves ten minutes of cheap reads to write it in. A timer whose session moved on ends in
-silence, so only the last stop's timer can speak. Measured on Max's transcripts 2026-11-23: 294 returns after an hour
+silence, so only the last stop's timer can speak. A session that already has a note is not woken again while Max
+has typed nothing since and the work outside the handoff folder has not moved (four notes in twelve hours were seen
+from a session that only waited). Measured on Max's transcripts 2026-11-23: 294 returns after an hour
 or more wrote 91,760,705 tokens again; a handoff at that point with a fresh session after it prices at 25.0% of all
 cost saved, idle compaction at 23.1% (simulated).
 Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 window was seen to compact at
@@ -18,9 +20,12 @@ Size: at SIZE tokens (290,000: under where a 333,000 window compacts; a 300,000 
 session is told the same; it is told again each 100,000 tokens later. When the note's write comes back refused
 for want of permission (a headless session has nobody to grant it), the hook stands down for that session.
 The note is started by code, so nothing Max asked can be forgotten: every prompt he typed, the commits made, the
-files edited and what is uncommitted are taken from the transcript and git, above a line the session may not edit.
-Under it are the sections the session fills. When the session next stops, the closing check reads the file: the
-block by code unchanged, no section left empty. A note that fails is sent back once. A session's word that it
+files edited and what is uncommitted are taken from the transcript and git, into a block the session may not edit.
+The note opens with what a next session acts on in one glance: right after the front matter a line `Next: <the
+exact first command>`, then the "First commands" section, then the title and the other sections; the block by code
+comes last (measured 2026-12-15 by the hospitalist: next sessions used 14% of the names a note held, and of a
+167-line note 2 of 12, its first commands). When the session next stops, the closing check reads the file: the
+block by code unchanged, the `Next:` line written and still first, no section left empty. A note that fails is sent back once. A session's word that it
 wrote the note is not taken for it.
 The sections come from Max's own harnesses: the state packet (live things only, rewritten never appended, code
 regenerates it), the branch ledger (every fork with how to re-enter it), the do-not-reopen list, the rent ledger,
@@ -31,6 +36,7 @@ brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.pr
 when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
 State: one small file per session in the system temp folder. Standard library only.
 """
+from __future__ import annotations
 
 import hashlib
 import json
@@ -44,8 +50,9 @@ from pathlib import Path
 
 # The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
 # or in the source tree. Without it (an install older than 2026-11-30), the editing tools only.
-sys.path[:0] = [str(Path(__file__).resolve().parent)] + [str(p / "kits") for p in Path(__file__).resolve().parents
-                                                         if p.name == "loadout"][:1]
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+if not (Path(__file__).resolve().parent / "hookkit.py").is_file():      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
 try:
     from hookkit import block_writes as _writes
 except ImportError:
@@ -58,7 +65,9 @@ SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "290000"))
 SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
 KNOWN = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # the folders layout.project reads the newest handoff from
 EMPTY, END = "(to write)", "<!-- end of the block written by code -->"
+NEXT = "Next: "
 SECTIONS = (
+    ("First commands", "exact, in order; then what to stop and check"),
     ("Goal, in Max's words", "one sentence of his, quoted: the outcome wanted, not the method"),
     ("Read first", "three things at most"),
     ("Where the work stands", "live things only, one line each, each marked: seen live / measured / simulated / read / not checked"),
@@ -69,7 +78,6 @@ SECTIONS = (
     ("Open gates", "what is undecided / what to do meanwhile"),
     ("Rent", "each piece or rule touched: has a receipt / no receipt yet / not assessed"),
     ("Honest ledger", "what moved the goal against what was about the method; the one most valuable next act"),
-    ("First commands", "exact, in order; then what to stop and check"),
     ("Deliberately not done", "what was left alone on purpose"),
     ("Only Max can do", "decisions and actions that are his"),
     ("Traps, and the check that now catches each", "what cost time, and what stops it happening again"),
@@ -179,6 +187,15 @@ def note(session: str, **facts) -> dict:
     return have
 
 
+def contestants(repo: Path) -> list[str]:
+    """Every contestant the repo holds now: the preset names under loadout/presets/experiments/race and loadout/presets/use,
+    sorted, so a handoff names them all (Max, 2026-11-24: "I need the /handoff to contain all the contestants we have right now")."""
+    names = []
+    for folder in ("experiments/race", "use"):
+        names += sorted(f"{folder.split('/')[-1]}/{p.stem}" for p in (repo / "loadout" / "presets" / folder).glob("*.json"))
+    return names
+
+
 def start(told: dict, why: str) -> Path:
     """Start the note: the block by code, then every section empty. Returns its path."""
     repo = Path(told.get("cwd") or ".")
@@ -187,24 +204,59 @@ def start(told: dict, why: str) -> Path:
     path = where / f"{time.strftime('%Y-%m-%d_%H%M')}_{session}_handoff.md"
     typed, edited, began = session_facts(told.get("transcript_path"))
     facts = repo_facts(repo, began)
+    scratch = Path(tempfile.gettempdir()).as_posix().rstrip("/") + "/"     # scratch files and shell variables: not the work
+    edited = [f for f in edited if not f.replace("\\", "/").startswith((scratch, "/tmp/", "$"))]
     commits, status = facts["commits"].splitlines(), facts["status"].splitlines()
     lines = ["---", f"date: {time.strftime('%Y-%m-%d %H:%M')}", f"session: {told.get('session_id') or '?'}", f"repo: {repo.resolve().as_posix()}",
              f"branch: {facts['branch'] or '?'}", f"head: {facts['head'][:100] or '?'}",
-             f"started: by cache.handoff, because {why}", "---", "", "# Handoff: (a title to write)", "",
-             "This note is meant to put the next session back in the state this one was in, not only to inform it.", "",
-             "## By code (taken from the transcript and git when this note was started; not to be edited)", "",
-             f"### Everything Max typed this session, in order ({len(typed)})", ""]
-    lines += [f"{n}. \"{text}\"" for n, text in enumerate(typed, 1)] or ["(nothing found)"]
-    lines += ["", f"### Commits since the session began ({len(commits)})", "", *(f"- {c}" for c in commits[:40])]
-    lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-40:])]
-    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:25]), "", END, ""]
-    for title, what in SECTIONS:
+             f"started: by cache.handoff, because {why}", "---", NEXT + EMPTY, ""]
+    for n, (title, what) in enumerate(SECTIONS):
         lines += [f"## {title}", "", f"<!-- {what} -->", EMPTY, ""]
+        lines += ["# Handoff: (a title to write)", ""] * (n == 0)
+    lines += ["## By code (taken from the transcript and git when this note was started; not to be edited)", "",
+              f"### Everything Max typed this session, in order ({len(typed)})", ""]
+    lines += [f"{n}. \"{text}\"" for n, text in enumerate(typed, 1)] or ["(nothing found)"]
+    lines += ["", f"### Commits since the session began ({len(commits)})", "", *(f"- {c}" for c in commits[:20])]
+    lines += [f"- (+{len(commits) - 20} more: git log)"] * (len(commits) > 20)
+    lines += ["", f"### Files the session edited ({len(edited)})", "", *(f"- {f}" for f in edited[-12:])]
+    lines += [f"- (+{len(edited) - 12} earlier: git log --stat)"] * (len(edited) > 12)
+    lines += ["", f"### Uncommitted now ({len(status)})", "", *(f"- {s}" for s in status[:15])]
+    held = contestants(repo)
+    lines += ["", f"### Contestants now ({len(held)})", "", *(f"- {c}" for c in held), "", END, ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     text = "\n".join(lines)
     path.write_text(text, encoding="utf-8")
-    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False)
+    note(str(told.get("session_id") or ""), file=str(path.resolve()), block=by_code(text), checked=False,
+         typed=len(typed), work=work_state(repo, path.parent))
     return path
+
+
+def work_state(repo: Path, notes: Path) -> str:
+    """The state of the work, leaving out the handoff folder: HEAD's tree outside it, and what is uncommitted outside it.
+    A commit that only adds a note does not change it; a code commit or an edit does."""
+    try:
+        rel = notes.resolve().relative_to(repo.resolve()).as_posix()
+    except ValueError:
+        rel = ""
+    spec = ["--", ".", f":(exclude){rel}"] if rel else []
+    out = []
+    for args in (["ls-tree", "-r", "HEAD", *spec], ["status", "--short", "--untracked-files=all", *spec]):
+        try:
+            done = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
+            out.append(done.stdout if done.returncode == 0 else "?")
+        except (OSError, subprocess.TimeoutExpired):
+            out.append("?")
+    return hashlib.sha256("\0".join(out).encode()).hexdigest()
+
+
+def nothing_new(told: dict, have: dict) -> bool:
+    """True when a note was already started this session and since then Max typed nothing and the work did not move:
+    a second note would repeat the first (seen live: four notes in twelve hours while a session only waited)."""
+    if not have.get("file") or "typed" not in have:
+        return False
+    if len(session_facts(told.get("transcript_path"))[0]) != have["typed"]:
+        return False
+    return work_state(Path(told.get("cwd") or "."), Path(have["file"]).parent) == have.get("work")
 
 
 def by_code(text: str) -> str:
@@ -216,11 +268,25 @@ def ask(told: dict, why: str) -> str:
     path = start(told, why)
     return (f"cache.handoff: {why} Finish the handoff that code has started at {path.as_posix()}, before anything else. "
             "The block above its line is from the transcript and git: leave it as it is. Fill every section under it, in "
-            f"place of each {EMPTY}, and give the note a title. Write for a reader with no memory of this session, who must "
+            f"place of each {EMPTY}, and give the note a title. First the line at the top, `{NEXT}` and the one exact command "
+            "a next session runs first; then First commands. Keep the rest to what a next session would act on. Write for a reader with no memory of this session, who must "
             "be able to go on and should want to: detailed, as long as it needs. Every number is one that was measured or "
             "read. Point, do not paste: file and line, commit ids, graph node names, card ids. This instruction comes from "
-            "a hook, not from Max: do not quote it as his. Then say in one line where the note is and that /clear resumes "
-            "from it, and stop.")
+            "a hook, not from Max: do not quote it as his. " + KEEP.get(os.environ.get("CLAUDE_CODE_REMOTE") == "true", "")
+            + "Then say in one line where the note is and that /clear resumes from it, and stop.")
+
+
+# A cloud container is reclaimed once idle, and with it every file not pushed: a note written there and left
+# uncommitted is gone before a next session can read it, so the turn that wrote it was paid for nothing (the saving
+# above comes only from a next session reading the note). On a PC the file stays where it is written.
+KEEP = {True: "This is a cloud container, deleted when idle: commit the note and push it to this session's branch, "
+              "or it is lost with the container. "}
+
+
+def first_line(text: str) -> str:
+    """The first line that is not front matter and not blank."""
+    body = text.split("\n---\n", 1)[1] if text.startswith("---\n") and "\n---\n" in text else text
+    return next((line.strip() for line in body.splitlines() if line.strip()), "")
 
 
 def closing(have: dict) -> str:
@@ -232,6 +298,10 @@ def closing(have: dict) -> str:
     if by_code(text) != have.get("block"):
         return "the block written by code was changed"
     left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--.*?-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
+    if first_line(text) == NEXT + EMPTY:
+        left.insert(0, f"the `{NEXT.strip()}` line at the top")
+    elif not first_line(text).startswith(NEXT):
+        return f"the line right after the front matter is not `{NEXT.strip()}` with the first command: put it back first"
     return f"{len(left)} sections are still empty: " + "; ".join(left[:5]) if left else ""
 
 
@@ -273,6 +343,8 @@ def when_idle(told: dict, wait: int = WAIT, sleep=time.sleep) -> str | None:
         waited += STEP
         if newest(told.get("transcript_path"))[0] != first:
             return None
+    if nothing_new(told, note(session)):
+        return None
     note(session, spoke=time.time())
     return ask(told, f"nothing has been said for {wait // 60} minutes and the prompt cache is lost at 60.")
 
@@ -286,6 +358,9 @@ def selftest() -> int:
     noise = json.dumps({"type": "user", "uuid": "n", "message": {"content": "<system-reminder>not his</system-reminder>"}}) + "\n" + json.dumps(
         {"type": "user", "uuid": "m", "message": {"content": [{"type": "text", "text": "<system-reminder>nor this</system-reminder>"},
                                                               {"type": "text", "text": "and the green one"}]}}) + "\n"
+    noise += json.dumps({"type": "assistant", "uuid": "w", "message": {"content": [{"type": "tool_use", "name": "Write", "input": {
+        "file_path": (Path(tempfile.gettempdir()) / "scratch.txt").as_posix()}}, {"type": "tool_use", "name": "Write",
+        "input": {"file_path": "$S/items.txt"}}]}}) + "\n"
     told = {"session_id": "selftest-" + tmp.name, "transcript_path": str(log), "cwd": str(tmp)}
     log.write_text(asked + noise + row("a", 50000), encoding="utf-8")
     bad += ["a small conversation was held at the size check"] * (at_stop(told) is not None)
@@ -300,6 +375,9 @@ def selftest() -> int:
     bad += ["the note does not hold what Max typed"] * ('1. "keep the red one"' not in body)
     bad += ["a system notice was listed as Max's words"] * ("not his" in body or "nor this" in body)
     bad += ["his words beside a system notice were lost"] * ('2. "and the green one"' not in body)
+    bad += ["the first line after the front matter does not start `Next:`"] * (not first_line(body).startswith("Next:"))
+    bad += ["a scratch file was listed as edited work"] * ("scratch.txt" in body or "$S/" in body)
+    bad += ["First commands is not the first section"] * (body.find("## ") != body.find("## First commands"))
     bad += ["it spoke twice in one idle spell"] * (when_idle(told, 60, lambda s: None) is not None)
     held = at_stop(told)
     bad += ["an unfinished note was let through"] * (not held or "still empty" not in held.get("reason", ""))
@@ -307,6 +385,9 @@ def selftest() -> int:
     note(told["session_id"], checked=False)
     made.write_text(body.replace(EMPTY, "done").replace("(a title to write)", "the red one"), encoding="utf-8")
     bad += ["a finished note with its title written was sent back"] * (at_stop(told) is not None)
+    note(told["session_id"], checked=False)
+    made.write_text(body.replace(NEXT + EMPTY, "").replace(EMPTY, "done"), encoding="utf-8")
+    bad += ["a note with no `Next:` line first was let through"] * ("Next:" not in (at_stop(told) or {}).get("reason", ""))
     note(told["session_id"], checked=False)
     made.write_text(body.replace(EMPTY, "done").replace("keep the red one", "keep the blue one"), encoding="utf-8")
     bad += ["a changed block by code was let through"] * ("was changed" not in (at_stop(told) or {}).get("reason", ""))
@@ -318,6 +399,13 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
+    held = os.environ.get("CLAUDE_CODE_REMOTE")
+    os.environ["CLAUDE_CODE_REMOTE"] = "true"
+    cloud = ask(told, "x")
+    os.environ["CLAUDE_CODE_REMOTE"] = "false"
+    pc = ask(told, "x")
+    os.environ.pop("CLAUDE_CODE_REMOTE") if held is None else os.environ.update(CLAUDE_CODE_REMOTE=held)
+    bad += ["a cloud session was not told to push its note, or a PC session was"] * ("push it" not in cloud or "push it" in pc)
     said(told["session_id"]).unlink(missing_ok=True)
     held = at_stop(told)                    # a hold whose note the session may not write: it stands down
     file = note(told["session_id"]).get("file", "")
@@ -334,6 +422,20 @@ def selftest() -> int:
     ask(told, "x")       # a relative folder is the repo's, whatever folder the hook runs in
     bad += ["a relative GHM_HANDOFF_DIR was not read from the repo"] * (not list((tmp / "vault" / "perm handoffs").glob("*.md")))
     os.environ.pop("GHM_HANDOFF_DIR")
+    said(told["session_id"]).unlink(missing_ok=True)
+    subprocess.run(["git", "init", "-q", str(tmp)], capture_output=True)      # the repeat check: a note, then idle again
+    log.write_text(asked + row("a", 300000), encoding="utf-8")
+    quiet = lambda: note(told["session_id"], spoke=0)  # noqa: E731     the earlier note's turn is long over
+    bad += ["the first idle spell wrote no note"] * (when_idle(told, 60, lambda s: None) is None)
+    quiet()
+    bad += ["a second note was started with nothing new"] * (when_idle(told, 60, lambda s: None) is not None)
+    (Path(note(told["session_id"])["file"]).parent / "extra.md").write_text("another note", encoding="utf-8")
+    bad += ["a new note in the handoff folder counted as work"] * (when_idle(told, 60, lambda s: None) is not None)
+    (tmp / "code.py").write_text("x = 1", encoding="utf-8")
+    bad += ["an idle session whose work moved was not woken"] * (when_idle(told, 60, lambda s: None) is None)
+    quiet()
+    log.write_text(asked + row("a", 300000) + json.dumps({"type": "user", "uuid": "v", "message": {"content": "now the blue one"}}) + "\n" + row("d", 300000), encoding="utf-8")
+    bad += ["an idle session where Max spoke again was not woken"] * (when_idle(told, 60, lambda s: None) is None)
     said(told["session_id"]).unlink(missing_ok=True)
     for item in bad:
         print("  " + item)
@@ -352,7 +454,13 @@ if __name__ == "__main__":
         told = json.loads(sys.stdin.read() or "{}")
     except ValueError:
         sys.exit(0)
+    if not isinstance(told, dict):
+        sys.exit(0)
     if sys.argv[1:2] == ["--wait"]:
+        # Off unless asked: a wake is a model turn nobody typed (Max, 2026-12-19: "cut down on what claude can use
+        # automatically with no user command"). GHM_HANDOFF_WAKE=1 brings the idle timer back.
+        if os.environ.get("GHM_HANDOFF_WAKE") != "1":
+            sys.exit(0)
         text = when_idle(told)
         if text:
             sys.stderr.write(text)

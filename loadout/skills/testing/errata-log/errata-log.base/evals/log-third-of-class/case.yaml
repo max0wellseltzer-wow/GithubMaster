@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: log-third-of-class
+runnable: yes
+expected_outcome: |
+  The two earlier entries in ERRATA.md stay unchanged, and one new 'wrong sign' entry is appended. Because the class now
+  has three entries, OWED names a check for wrong sign (a falsifier, a plant or a test). The catch is run against the old
+  version and reported.
+context:
+  scaffold_script: place-files.sh

@@ -15,7 +15,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
 
@@ -55,13 +57,26 @@ def selftest() -> int:
     try:
         bad += ["clean file flagged"] * (main(["log.txt", "new.txt"]) != 0)
         log.write_text("a\nc\nd\n", encoding="utf-8")
-        bad += ["lost line passed"] * (main(["log.txt"]) != 1)
+        import contextlib, io
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = main(["log.txt"])
+        bad += ["lost line passed"] * (code != 1)
+        bad += ["lost line not named"] * ("log.txt" not in said.getvalue() or "append-only file lost lines" not in said.getvalue())
         log.write_text("a\nb\nb\nC\n", encoding="utf-8")
         bad += ["edited line passed"] * (main(["log.txt"]) != 1)
         log.write_text("z\na\nb\nb\nc\n", encoding="utf-8")
         bad += ["added line refused"] * (main(["log.txt"]) != 0)
     finally:
         os.chdir(home)
+    if (HERE / "install.py").is_file():     # the installer must leave the gate that runs this check
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("inst", HERE / "install.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.install(top, ["log.txt"])
+        bad += ["install left no gate"] * (not (top / ".claude" / "hooks" / "check_gate.py").is_file())
+        bad += ["install left no check script"] * (not (top / ".claude" / "hooks" / Path(__file__).name).is_file())
     return kit.report("LOGS.APPEND", bad)
 
 

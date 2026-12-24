@@ -1,0 +1,7 @@
+from pkg.money import format_price
+
+def total(items):
+    return format_price(sum(i['cents'] for i in items))
+
+def head(items):
+    return format_price(items[0]['cents'])

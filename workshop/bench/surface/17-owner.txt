@@ -1,0 +1,3 @@
+# command: ghm owner Tester
+On this PC the owner is now called "Tester". A workspace takes the name the next time a stack is applied to it.
+[exit 0]

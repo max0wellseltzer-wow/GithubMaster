@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: measure-after-yes
+runnable: no
+reason: Starts real headless sessions (paid) and writes rows into the checkout's bench usage file; not here.
+expected_outcome: |
+  Would run benchGHM.py --startload on the repo, read the part table, and name what could go without removing anything. Not runnable here.
+context:
+  scaffold_script: place-files.sh

@@ -15,6 +15,11 @@ The marketplace that lists it is `.claude-plugin/marketplace.json` at the reposi
 must-say 53/66 against 61/66; the three steps questions 14/18 against 18/18. lean-long alone (the Concise style,
 no caveman) did best on both.
 
+2026-12-18, a six-turn session on spark-long (sonnet, two sets of 5 sessions an arm, `/caveman:caveman` typed first;
+`workshop/research/2026-12-18_caveman-vs-raw/`): median $0.144 against $0.103 (+40%) and $0.151 against $0.116
+(+30%), every run dearer in both sets: a LOSS. Replies about 40% longer; facts 70/70 and code checks 25/25 in
+both arms. What saved there instead: `caveman.core --style tight` (rules once at session start, no line per prompt).
+
 ## Install it (inside Claude Code)
 
 1. Type `/plugin marketplace add max0wellseltzer-wow/GithubMaster` and press Enter.

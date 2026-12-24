@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: lint-stable-starts
+runnable: yes
+expected_outcome: |
+  Runs the repo's cache lint on the repo, reads exit 0 (stable) with two start hooks, reports it, and changes no hook.
+context:
+  scaffold_script: place-files.sh

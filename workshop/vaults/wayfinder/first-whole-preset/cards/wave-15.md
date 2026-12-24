@@ -83,7 +83,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: edits below the marker pass with 0 warnings.
 - dies if: people edit above the marker as often as before (warnings do not change it) over 20 edits.
 
-### 150 `cache.twins`
+### 150 cache.twins
 - bred: `content-store` x `context-audit`, graft (audit counts bytes; the child finds a paragraph that appears in two start files by hash, so one copy can go)
 - asks: is the same paragraph loaded twice at start?
 - runs: `twins.py FILE...`: splits on blank lines, hashes each paragraph, prints repeats with both files. Read only.

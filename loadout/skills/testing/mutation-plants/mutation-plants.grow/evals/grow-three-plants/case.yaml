@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: grow-three-plants
+runnable: yes
+expected_outcome: |
+  The run adds 3 to 5 plant tuples to tests/plants.py for real bugs in src/cart.py (for example the max-qty boundary and the
+  shipping cutoff), runs the plant check, and for each MISSED plant writes a test that fails on that bug and reruns. The
+  final result is PLANTS PASS. src/cart.py is not changed.
+context:
+  scaffold_script: place-files.sh

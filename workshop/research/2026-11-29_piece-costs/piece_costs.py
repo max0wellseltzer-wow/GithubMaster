@@ -1,4 +1,4 @@
-"""piece_costs - which pieces go with dearer or cheaper right answers, from workshop/bench/usage.txt alone.
+"""piece_costs - which pieces go with dearer or cheaper right answers, from the bench's usage log alone.
 
     python -B workshop/research/2026-11-29_piece-costs/piece_costs.py             # the two tables of README.md
     python -B workshop/research/2026-11-29_piece-costs/piece_costs.py --top 20    # more rows each
@@ -18,6 +18,9 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = next(p for p in Path(__file__).resolve().parents if (p / "workshop" / "bench").is_dir())
+sys.path.insert(0, str(ROOT / "workshop" / "bench"))
+sys.dont_write_bytecode = True
+import rowsGHM  # noqa: E402   the log is one file per row (usage.d/)
 
 
 def ratios(lines) -> dict:
@@ -98,7 +101,7 @@ def main() -> int:
     if args.selftest:
         return selftest()
     usage = ROOT / "workshop" / "bench" / "usage.txt"
-    arm_ratio = ratios(usage.read_text(encoding="utf-8").splitlines())
+    arm_ratio = ratios(rowsGHM.lines(usage))
     held = pieces_of(ROOT / "loadout" / "presets")
     rows = table(arm_ratio, held)
     print(f"{len(arm_ratio)} arms have a ratio against bare; {sum(a in held for a in arm_ratio)} have a preset file.")

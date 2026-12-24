@@ -19,6 +19,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+import hookkit as kit  # noqa: E402
+
 LAYERS = (".claude/settings.json", ".claude/settings.local.json")
 
 
@@ -51,6 +55,9 @@ def twins(repo):
     shared = {}
     for e, m, c in hooks(repo / LAYERS[0]):
         shared.setdefault(key(e, m, c), c)
+    for row in kit.hooks_in_force(repo):      # a slot or a startpack line runs too: its copy in the local file is a twin
+        if row["source"] in ("switchboard.json", "startpack.txt") and not row["runner"]:
+            shared.setdefault(key(row["event"], row["matcher"], row["command"]), row["command"])
     found = []
     for e, m, c in hooks(repo / LAYERS[1]):
         k = key(e, m, c)

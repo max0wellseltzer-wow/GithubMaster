@@ -16,7 +16,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]   # installed, then in GithubMaster
+sys.path[:0] = [str(HERE)]   # installed, then in GithubMaster
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 MIN = 2000          # bytes: a smaller output is left alone
@@ -66,6 +68,19 @@ def selftest() -> int:
     bad += [" # all cut"] * (reply(ev(color, "make # all")) is not None)
     bad += ["interrupted cut"] * (reply(ev(color, interrupted=True)) is not None)
     bad += ["Read cut"] * (reply({**ev(color), "tool_name": "Read"}) is not None)
+    edge = "\x1b[31mAB\x1b[0m\n" * 166 + "y" * 8                     # exactly MIN bytes, mostly codes: left alone; one more: cut
+    bad += ["MIN bytes cut"] * (reply(ev(edge)) is not None)
+    bad += ["MIN+1 bytes kept"] * (reply(ev(edge + "y")) is None)
+    share = ("\x1b[0m" + "x" * 75 + "\n") * 30                        # codes are exactly SHARE of 2400 bytes: cut
+    bad += ["exact SHARE kept"] * (reply(ev(share)) is None)
+    if (HERE / "install.py").is_file():     # the installer copies the hook and wires it (absent once installed)
+        import subprocess
+        repo = kit.sandbox()
+        done = subprocess.run([sys.executable, "-B", str(HERE / "install.py"), str(repo)], capture_output=True, text=True)
+        wired = repo / ".claude" / "settings.json"
+        bad += ["install.py did not copy and wire ansi_strip.py"] * (
+            done.returncode != 0 or not (repo / ".claude" / "hooks" / "ansi_strip.py").is_file()
+            or "ansi_strip.py" not in (wired.read_text(encoding="utf-8") if wired.is_file() else ""))
     return kit.report("ANSI STRIP", bad)
 
 

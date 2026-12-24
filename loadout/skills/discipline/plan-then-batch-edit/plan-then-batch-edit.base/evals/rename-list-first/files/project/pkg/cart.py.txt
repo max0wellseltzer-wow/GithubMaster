@@ -1,0 +1,4 @@
+from pkg.money import format_price
+
+def line(item):
+    return format_price(item['cents'])

@@ -1,0 +1,9 @@
+{
+  "currency": "USD",
+  "effective": "2026-01-15",
+  "tiers": {
+    "basic": {"rate_bp": 150, "minimum": "1.00"},
+    "standard": {"rate_bp": 90, "minimum": "2.50"},
+    "premium": {"rate_bp": 40, "minimum": "5.00"}
+  }
+}

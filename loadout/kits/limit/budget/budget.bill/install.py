@@ -2,7 +2,11 @@
 what each hook put in, and what each model cost.
 
     python <GithubMaster>/loadout/kits/limit/budget/budget.bill/install.py <repo>
+    python <GithubMaster>/loadout/kits/limit/budget/budget.bill/install.py <repo> --receipt <tracked/file.csv>
     python install.py --selftest
+
+--receipt also wires one Stop hook, `bill.py --receipt <file>`: one row a session into that file (relative to the
+repo, no spaces, kept by git; mark it merge=union in .gitattributes). Without it this piece wires no setting.
 
 Copies bill.py and prices.json to <repo>/.claude/hooks/. `python .claude/hooks/bill.py <transcript.jsonl> [more.jsonl]`
 answers, with no model: what was read from cache, written to it (1-hour and 5-minute apart), sent fresh and written out;
@@ -50,9 +54,25 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402  (every installer resolves the one library; this piece wires no setting)
 
 
-def install(repo: Path) -> Path:
-    """bill.py and prices.json into <repo>/.claude/hooks/ (settings_merge.place); returns bill.py's copy."""
-    return settings_merge.place(HERE, Path(repo), "bill.py", "prices.json")
+def install(repo: Path, receipt: str | None = None) -> Path:
+    """bill.py and prices.json into <repo>/.claude/hooks/ (settings_merge.place); returns bill.py's copy. With
+    `receipt` (a path inside the repo), also the Stop hook that writes one row a session there."""
+    copied = settings_merge.place(HERE, Path(repo), "bill.py", "prices.json")
+    if receipt:
+        line = f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py" --receipt {receipt}'
+        settings_merge.rewire(Path(repo).resolve(), line, {"Stop": ""})
+        settings_merge.merge(Path(repo).resolve(), {"Stop": [{"hooks": [{"type": "command", "command": line}]}]})
+        settings_merge.allow_new(Path(repo), [receipt], "budget.bill")
+    return copied
+
+
+def receipt_path(to: str) -> str:
+    """The --receipt file, refused unless it is relative, inside the repo and free of spaces."""
+    from pathlib import PurePosixPath
+    path = PurePosixPath(to)
+    if not to or to.startswith("-") or path.is_absolute() or ".." in path.parts or " " in to or ":" in to:
+        raise SystemExit(f"REFUSED: --receipt needs a relative path inside the repo with no spaces, not {to!r}. Nothing was written.")
+    return to
 
 
 def planted(plain: bool = False) -> list[dict]:
@@ -157,7 +177,7 @@ def selftest() -> int:
     out = [turn["output"] for turn in bill.read(repo / "s.jsonl")["turns"]]
     bad += [f"a stream-json request's output is {out}, not its final 486"] * (out != [486])
     text = "\n".join(bill.report(got))
-    bad += ["the compaction line is missing"] * ("(1 compactions;" not in text)
+    bad += ["the compaction line is missing, or does not name the /compact's call"] * ("(1 compactions; a /compact's own call)" not in text)
     bad += ["the planted bloat request was not named"] * ("largest growth: request 4 held 40,000" not in text)
     bad += ["the planted cache break was not named, or another was"] * ("cache broke at request: 6\n" not in text + "\n")
     bad += ["hook bytes are wrong"] * ("'fractal': 2 times, 200 bytes" not in text)
@@ -195,10 +215,45 @@ def selftest() -> int:
     (repo / "unknown.jsonl").write_text(line("u1", "claude-unknown-9", 0) + "\n", encoding="utf-8")
     run = subprocess.run([sys.executable, "-B", str(HERE / "bill.py"), str(repo / "unknown.jsonl")], capture_output=True, text=True)
     bad += [f"an unknown model was not INCOMPLETE with exit 1: {run.returncode} {run.stdout!r}"] * (
-        run.returncode != 1 or "INCOMPLETE" not in run.stdout or "claude-unknown-9" not in run.stdout)
+        run.returncode != 1 or "INCOMPLETE" not in run.stdout or "no row in the table for 'claude-unknown-9': 15 tokens" not in run.stdout)
     run = subprocess.run([sys.executable, "-B", str(HERE / "bill.py"), str(log)], capture_output=True, text=True)
     bad += [f"a session priced in full was not exit 0 with dollars: {run.returncode} {run.stdout!r}"] * (
         run.returncode != 0 or "dollars at prices.json" not in run.stdout or "INCOMPLETE" in run.stdout)
+    # The command line merges its transcripts into one bill: the merge must keep the /compact's call and the helpers.
+    helpers = [row for row in run.stdout.splitlines() if row.startswith("helpers (")]
+    bad += [f"the command line lost the helpers or their transcript count: {helpers}"] * (
+        len(helpers) != 1 or not helpers[0].startswith("helpers (1 transcripts in subagents/") or not helpers[0].endswith("output 110"))
+    bad += ["the command line lost the /compact's own call"] * ("(1 compactions; a /compact's own call)" not in run.stdout)
+    half = subprocess.run([sys.executable, "-B", str(HERE / "bill.py"), str(log), "--usd-out", "5"], capture_output=True, text=True)
+    bad += ["--usd-out without --usd-in did not price at the table"] * (
+        half.returncode != 0 or "dollars at prices.json" not in half.stdout or "at the prices given" in half.stdout)
+    lines = bill.report(got)
+    bad += ["--turns lines were printed without --turns"] * any(row.startswith("  1: ") for row in lines)
+    bad += ["--turns did not print one line a request"] * (
+        sum(row.startswith(f"  {n}: ") for row in bill.report(got, every=True) for n in range(1, 7)) != 6)
+    # A running total that equals the requests exactly (no compaction, written after the last request): it is the
+    # session's total, nothing is unseen, and a request with no output keeps its 0.
+    exact = {"type": "cost-state", "modelUsage": {"claude-haiku-5-5": {"cacheReadInputTokens": 3000, "cacheCreationInputTokens": 3100,
+             "cacheCreationEphemeral5mInputTokens": 3100, "inputTokens": 20, "outputTokens": 20}}}
+    (repo / "exact.jsonl").write_text("\n".join([line("r1", "claude-haiku-5-5", 0, wrote=3000, out=0),
+                                                  line("r2", "claude-haiku-5-5", 3000, wrote=100, out=20), json.dumps(exact)]), encoding="utf-8")
+    even = bill.read(repo / "exact.jsonl")
+    bad += [f"a running total equal to the requests was not taken whole: stale {even['stale_total']}, unseen {even['unseen']}, "
+            f"{even['unseen_requests']}"] * bool(even["stale_total"] or even["unseen"] != dict.fromkeys(bill.KINDS, 0) or even["unseen_requests"])
+    bad += [f"a request with no output was counted {[t['output'] for t in even['turns']]}"] * ([t["output"] for t in even["turns"]] != [0, 20])
+    (repo / "twice.jsonl").write_text("\n".join([line("w1", "claude-haiku-5-5", 0, out=200), line("w1", "claude-haiku-5-5", 0, out=100)]),
+                                      encoding="utf-8")
+    twice = [t["output"] for t in bill.read(repo / "twice.jsonl")["turns"]]
+    bad += [f"a request written twice was not counted at its largest output: {twice}"] * (twice != [200])
+    # The /compact's own call is priced too: the dollars are the requests' plus that call's (read 9,000, input 2,000,
+    # output 600 on claude-haiku-5-5).
+    call = {"model": "claude-haiku-5-5", "input": 2000, "output": 600, "cache_read": 9000, "cache_write_5m": 0, "cache_write_1h": 0}
+    asked = sum(sum(bill.cost(table, one).values()) for one in got["requests"]) + sum(bill.cost(table, call).values())
+    bad += ["the /compact's own call was not priced"] * (abs(bill.priced(got, table)["usd"] - asked) > 1e-9)
+    # Flat prices on a billion input tokens: $1 a million is $1,000.0000 exactly.
+    flat = "\n".join(bill.report({"turns": [{**dict.fromkeys(bill.KINDS, 0), "input": 10 ** 9, "model": "m"}],
+                                   "helpers": dict.fromkeys(bill.KINDS, 0), "hooks": {}}, 1.0, 5.0))
+    bad += ["a billion input tokens at $1 a million was not $1000.0000"] * ("$1000.0000" not in flat)
 
     # Several transcripts in one run: a request in both is counted once. a.jsonl and b.jsonl share x1.
     (repo / "a.jsonl").write_text("\n".join([line("x1", "claude-haiku-5-5", 0), line("y1", "claude-haiku-5-5", 0)]), encoding="utf-8")
@@ -235,10 +290,12 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("repo", nargs="?", type=Path)
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--receipt", help="also wire the Stop hook that writes one row a session into this tracked file")
     a = ap.parse_args()
     if a.selftest:
         sys.exit(selftest())
     if a.repo is None:
         ap.error("a repo is required (or --selftest)")
-    install(a.repo)
-    print("budget.bill installed (bill.py and prices.json)")
+    to = receipt_path(a.receipt) if a.receipt is not None else None
+    install(a.repo, to)
+    print("budget.bill installed (bill.py and prices.json)" + (f"; session rows to {to}" if to else ""))

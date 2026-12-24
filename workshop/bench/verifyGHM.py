@@ -1,0 +1,105 @@
+"""verifyGHM: changed GithubMaster? One command for the five proofs a change must pass, run side by side.
+
+    gate     config/checks.txt, as the pre-commit hook runs it (check_gate.py --run)
+    checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
+    surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
+    speed    workshop/bench/speedGHM.py: no selftest (timed by the gate's run) and no hook far past its budget in
+             workshop/bench/speed/budget.json, the machine's speed calibrated under the same load
+    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
+             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start
+    blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
+             written (a wire cut by a rename or a typo)
+
+    python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
+    python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
+                                                    "exit", "last", "next", "tail"}]}
+
+It runs at a lower CPU priority (nice 10; GHM_VERIFY_NICE=0 for none), so a commit's gate beside it is served first.
+Each proof that failed gets the tail of its output and a `next:` line, what to do about it. Exit 0 all held, 1 not.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+PROOFS = (
+    ("gate", [sys.executable, "-S", "-B", "loadout/checks/gate/gate.base/check_gate.py", "--run"]),
+    ("checkup", [sys.executable, "-B", "workshop/bench/checkupGHM.py"]),
+    ("surface", [sys.executable, "-B", "workshop/bench/surfaceGHM.py"]),
+    ("speed", [sys.executable, "-B", "workshop/bench/speedGHM.py", "check"]),   # main() adds --since and --done
+    ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
+    ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
+)
+TAIL = 15   # lines of a failed proof's output shown
+NEXT = {    # what to do when a proof fails
+    "gate": "each `FAILED` line above names a config/checks.txt command: run that one alone, fix what it says",
+    "checkup": "each fault line names the file and what is untrue there: fix that file (or the page that says it)",
+    "surface": "a ghm command prints something new: on purpose, run surfaceGHM.py update <case> and fix CONTRACT.md; "
+               "else fix the code",
+    "speed": "each SLOW line names a selftest or hook far past its budget: profile it (.claude/skills/profile-first) and "
+             "make it fast again; slower on purpose, run speedGHM.py update and say why in the commit",
+    "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "
+             "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
+}
+
+
+def run(command: list[str]) -> tuple[int, list[str]]:
+    # the gate's checks side by side: GithubMaster's own share nothing (the bench's selftests each use their own temp folders)
+    env = {**os.environ, "GHM_GATE_JOBS": os.environ.get("GHM_GATE_JOBS") or "8"}
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
+    return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
+
+
+def main() -> int:
+    # speed reads the selftest times the gate's `benchGHM --selftests` writes during this run, and stops waiting for
+    # them once the gate is done (a gate that never ran them leaves speed a note, not a hang)
+    since = time.time() - 1
+    # yield the CPU, never skip: a commit's gate that a session waits on runs at full priority beside a verify (the two
+    # slowed each other into a timeout on 2026-12-18); every proof still runs whole. GHM_VERIFY_NICE=0 turns it off
+    if hasattr(os, "nice"):                             # no os.nice on Windows
+        try:
+            os.nice(int(os.environ.get("GHM_VERIFY_NICE") or "10"))
+        except (OSError, ValueError):
+            pass
+    with tempfile.TemporaryDirectory(prefix="verify-") as tmp:
+        done = Path(tmp) / "gate-done"
+
+        def one(proof):
+            name, command = proof
+            if name == "speed":
+                command = command + ["--since", str(since), "--done", str(done)]
+            try:
+                return run(command)
+            finally:
+                if name == "gate":
+                    done.touch()
+        with ThreadPoolExecutor(len(PROOFS)) as pool:
+            results = list(pool.map(one, PROOFS))
+    proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
+               "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
+              for (name, _), (code, lines) in zip(PROOFS, results)]
+    failed = [proof["name"] for proof in proofs if not proof["ok"]]
+    if "--json" in sys.argv:
+        print(json.dumps({"ok": not failed, "proofs": proofs}, indent=1))
+        return 1 if failed else 0
+    for proof in proofs:
+        print(f"{'ok  ' if proof['ok'] else 'FAIL'}  {proof['name']:8} {proof['last']}")
+    for proof in proofs:
+        if not proof["ok"]:
+            print(f"\n--- {proof['name']} (exit {proof['exit']}), last {len(proof['tail'])} lines:")
+            print("\n".join(proof["tail"]))
+            print(f"next: {proof['next']}")
+    print(f"\nVERIFY FAILED: {', '.join(failed)}" if failed else f"VERIFY OK ({len(PROOFS)} proofs)")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

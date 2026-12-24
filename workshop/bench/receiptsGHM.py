@@ -111,7 +111,7 @@ def standing(bench, rows: list[dict] | None = None, universe: list[str] | None =
     for piece in universe:
         alone = [r for r in parsed if not r["group"] and not r["whole"] and r["pieces"] == [piece]]
         group = [r for r in parsed if r["group"] and piece in r["pieces"]]
-        verdicts = {r["verdict"] for r in alone}
+        verdicts = {r["verdict"] for r in alone if not r["stale"]}   # a STALE row (two sides not one round) decides nothing
         if "RECEIPT" in verdicts and "COSTS" in verdicts:
             word, why = "no receipt yet", "MIXED: RECEIPT and COSTS on different questions"
         elif "RECEIPT" in verdicts:
@@ -145,6 +145,24 @@ def void_reason(sheet: str) -> str:
         if label in str(sheet):
             return why
     return ""
+
+
+VOID_SPANS = {   # (sheet label, first t, last t): rows of that sheet in that window graded a spoiled copy
+    ("d0d6ea331103", "2026-12-18T09:50:00", "2026-12-18T10:26:00"):
+        "[void-3]: doctorGHM's whole path walked exam sessions into the real GHM, and later copies held their answers (2026-12-18)",
+}
+
+
+def void_row(row: dict) -> str:
+    """Why one usage.txt row cannot decide anything, or "": its sheet is void, it lies in a void window, or the session
+    worked in the real checkout instead of its copy (`escaped`, benchGHM.escaped)."""
+    sheet, t = str(row.get("sheet") or ""), str(row.get("t") or "")
+    if row.get("escaped"):
+        return f"[escaped]: {row['escaped']} tool calls named the real checkout"
+    for (label, first, last), why in VOID_SPANS.items():
+        if label in sheet and first <= t <= last:
+            return why
+    return void_reason(sheet)
 
 
 def preset_standing(bench, rows: list[dict]) -> dict:
@@ -336,6 +354,8 @@ def selftest(bench) -> int:
     result = standing(bench, rows, ["keep.one", "keep.two", "mixed.one", "group.a", "group.b", "tools.lean"])
     check("a piece whose removal costs more is RECEIPT", result["keep.one"]["standing"] == "RECEIPT")
     check("a piece whose removal saves is COSTS", result["keep.two"]["standing"] == "COSTS")
+    win = [dict(r, repo="C:\\x") for r in arm("lean-x~stale.one", "q6", 0, 0.05)]   # other machine than lean-x: STALE
+    check("a STALE COSTS decides nothing", standing(bench, win + arm("lean-x", "q6", 0, 0.10), ["stale.one"])["stale.one"]["standing"] == "no receipt yet")
     check("receipt and cost on different questions read as no receipt yet", result["mixed.one"]["standing"] == "no receipt yet"
           and "MIXED" in result["mixed.one"]["why"])
     check("a piece only inside a group is not isolated: no receipt yet, counted under the group",
@@ -344,6 +364,9 @@ def selftest(bench) -> int:
           and result["tools.lean"]["named"] == [])
     check("a sheet TESTS.md voids is void; an ordinary one is not",
           bool(void_reason("wide-exam.toml b3d04fd9397b")) and not void_reason("wide-exam.toml c8fc1f123a30"))
+    check("a row is void by its sheet, its window or its escape; an ordinary row is not",
+          bool(void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:03:27"})) and bool(void_row({"escaped": 3}))
+          and bool(void_row({"sheet": "wide-exam.toml b3d04fd9397b"})) and not void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:36:13"}))
     parsed = parse_rent(["| tools.lean | lean-long 7291 | momentum (sonnet) | 6/5 | +0.079 | 0.16-0.54 | 0.21-0.54 | +10,210 | +4.8 | 6/6 / 5/5 | COSTS (STALE: x) |"])
     check("a rent row parses to its piece, preset and verdict without the STALE note",
           parsed and parsed[0]["pieces"] == ["tools.lean"] and parsed[0]["verdict"] == "COSTS" and parsed[0]["stale"])

@@ -16,7 +16,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 CODE = (".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs")
@@ -50,14 +52,15 @@ def orphans(top: Path) -> list:
 def selftest() -> int:
     top = kit.sandbox()
     for name, text in {"used.py": "X = 1\n", "main.py": "import used\nprint(used.X)\n", "lonely.py": "Y = 2\n",
-                       "notes.md": "see [a](docs/linked.md)\n", "docs/linked.md": "hi\n", "docs/lost.md": "hi\n",
+                       "notes.md": "see [a](docs/linked.md)\n", "docs/linked.md": "hi\n", "docs/lost.md": "hi\n", "pkg/tool.py": "Z = 3\n", "notes2.md": "run tool.py by hand\n",
                        "run.py": "if __name__ == '__main__':\n    pass\n", "tests/test_x.py": "pass\n"}.items():
         (top / name).parent.mkdir(exist_ok=True)
         (top / name).write_text(text, encoding="utf-8")
     kit.git(top, "add", ".")
     got = orphans(top)
     bad = ["missed lonely.py"] * ("lonely.py" not in got) + ["missed docs/lost.md"] * ("docs/lost.md" not in got)
-    bad += [f"false orphan {f}" for f in got if f not in ("lonely.py", "docs/lost.md", "notes.md", "main.py")]
+    bad += [f"false orphan {f}" for f in got if f not in ("lonely.py", "docs/lost.md", "notes.md", "main.py", "notes2.md")]
+    bad += ["pkg/tool.py, named by file name in a page, called an orphan"] * ("pkg/tool.py" in got)
     return kit.report("ORPHANS UNREF", bad)
 
 

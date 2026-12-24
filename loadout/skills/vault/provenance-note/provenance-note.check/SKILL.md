@@ -30,4 +30,6 @@ WARN:  <note>: UNVERIFIED | stale since <date>
 
 - A WARN is not a failure. It says the note must be checked before anyone relies on it.
 - Never mark a note verified here. A check is a separate act, by someone other than the author.
+- Sweep view (asked for stale or unverified notes only): keep the WARN lines, list stale first (oldest first, with `stale since <date> (<days> days)`), then
+  unverified by date, headed `SWEEP: <n> stale, <m> unverified, of <total> notes`; `SWEEP: none` if empty.
 - If the check itself says a field is not a date, report that as a FAULT. Do not guess the date.

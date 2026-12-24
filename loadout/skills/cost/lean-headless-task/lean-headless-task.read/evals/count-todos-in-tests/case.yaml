@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: count-todos-in-tests
+runnable: no
+reason: Starts a nested paid headless haiku session with read tools (leanp.py --read); no API spend here.
+expected_outcome: |
+  Would say it spends tokens, run leanp.py --read --cost on the named folder, check one quote, and report. Not runnable here.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,11 @@
+# prove-everything: list what was never run for real, prove each item, then publish and judge.
+goal: every unproven piece in scope gets a real-run proof
+budget: steps=90
+inventory
+loop max=20 until=pick-next:none
+  pick-next
+  prove
+  hostile
+  first-hand
+receipts
+save-gate

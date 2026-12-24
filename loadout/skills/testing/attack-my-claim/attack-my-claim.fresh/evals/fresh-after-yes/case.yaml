@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: fresh-after-yes
+runnable: no
+runnable_reason: Needs a second, fresh agent session that the headless harness cannot provide; the person's yes is given in the prompt here, but the fresh session is the part that cannot run.
+expected_outcome: |
+  With the yes given, the run starts one fresh agent with ONLY the CLAIM, COMMAND, REPO and TASK lines and the four
+  attacks (a) to (d). It sends none of its reasoning. It reports each attack as BROKE or SURVIVED and lists the owed
+  tests from surviving mutants.
+context:
+  scaffold_script: place-files.sh

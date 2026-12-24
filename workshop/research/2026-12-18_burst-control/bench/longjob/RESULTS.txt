@@ -1,0 +1,11 @@
+Long job bench (2026-12-18, haiku, headless claude 2.1.352): `python -B bench.py live|fresh N REP`.
+live = one leanp session (Chat, as --job); fresh = one new leanp session per message, state only in inv.py.
+N   arm    usd (per run)            mean     tokens (mean)  score
+4   live   .0015 .0021              .0018     57k           all 4/4
+4   fresh  .0018 .0021              .0020     64k           all 4/4   (+08% $)
+8   live   .0032 .0035              .0034    119k           all 8/8
+8   fresh  .0045 .0047              .0046    138k           all 8/8   (+36% $)
+12  live   .0063 .0064 .0058        .0062    236k           all 12/12
+12  fresh  .0079 .0080 .0068        .0076    230k           all 12/12 (+23% $, -2% tokens)
+Verdict: DROPPED. No cost crossover up to 12 messages. Tokens converge by 12 (history catches the fixed start),
+but each fresh session pays cache writes again, so dollars stay 20-35% higher. leanp unchanged.

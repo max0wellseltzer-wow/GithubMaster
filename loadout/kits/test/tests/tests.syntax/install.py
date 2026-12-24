@@ -1,4 +1,4 @@
-"""A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) is said in the edit's own turn.
+"""A file an edit left unparsable (Python, JSON, TOML, JavaScript, shell) or holding a conflict marker is said in the edit's own turn.
 
     python <GithubMaster>/loadout/kits/test/tests/tests.syntax/install.py <repo>
 
@@ -25,5 +25,5 @@ def install(repo: Path) -> None:
 
 
 if __name__ == "__main__":
-    install(Path(sys.argv[1]))
+    install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("tests.syntax installed")

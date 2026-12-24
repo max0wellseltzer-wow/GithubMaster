@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+sys.path[:0] = [str(HERE)]
+if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      # beside decides; in GithubMaster the kit's folder, after the standard library
+    sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
 PY = re.compile(r"^\s*(?:from\s+([\w.]+)\s+import\s+([^#\n]+)|import\s+([\w., ]+))", re.M)
@@ -78,6 +80,20 @@ def selftest() -> int:
     bad += ["a.py not counted"] * (got.get("pkg/a.py") != 1)
     bad += ["u.js fan-in not 2"] * (got.get("web/u.js") != 2)
     bad += ["unimported file listed"] * ("c.py" in got or "web/v.js" in got)
+    # a package is imported by its folder name; only the top 15 are listed, equal counts by path
+    (top / "aapkg").mkdir()
+    (top / "aapkg" / "__init__.py").write_text("Y = 1\n", encoding="utf-8")
+    (top / "d.py").write_text("import aapkg\n", encoding="utf-8")
+    for n in range(17):
+        (top / f"m{n:02d}.py").write_text("Z = 1\n", encoding="utf-8")
+    (top / "imp.py").write_text("".join(f"import m{n:02d}\n" for n in range(17)), encoding="utf-8")
+    kit.git(top, "add", ".")
+    rows = ranking(top)
+    bad += ["a package's __init__.py was not counted for `import aapkg`"] * (dict(rows).get("aapkg/__init__.py") != 1)
+    bad += [f"{len(rows)} files listed, not the top 15"] * (len(rows) != 15)
+    ones = [name for name, n in rows if n == 1]
+    bad += ["files of equal fan-in are not in path order"] * (ones != sorted(ones))
+    bad += ["the most imported file is not first"] * (rows[0] != ("pkg/core.py", 2) and rows[0][1] != 2)
     return kit.report("GRAVITY FANIN", bad)
 
 

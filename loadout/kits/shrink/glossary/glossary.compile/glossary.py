@@ -43,6 +43,7 @@ so). Nothing leaves the PC; no tokens are spent but the glossary's own (KEEP ter
 Limits: a code the session misreads is a wrong path in a command, which fails loudly, not silently. The glossary is
 from past outputs, so a repo's first sessions have none. A term only one session ever printed is never in it.
 """
+from __future__ import annotations
 
 import json
 import os
@@ -53,7 +54,7 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parents[2] / "remember" / "compact" / "compact.drop")]   # installed, then here
+sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(HERE.parents[2] / "remember" / "compact" / "compact.drop")])   # installed: beside it, and no folder above is asked. Here: its piece
 from compact_drop import block_text  # noqa: E402
 
 LONG = 25                  # bytes: a shorter string is not worth a code
@@ -273,7 +274,9 @@ if __name__ == "__main__":
         print(gloss_text(terms) if terms else "no glossary yet: too few sessions, or nothing repeats")
         sys.exit(0)
     try:
-        answer = reply(json.loads(sys.stdin.read() or "{}"))
+        event = json.loads(sys.stdin.read() or "{}")
+        event = event if isinstance(event, dict) else {}
+        answer = reply(event)
         if answer:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
             print(json.dumps(answer))

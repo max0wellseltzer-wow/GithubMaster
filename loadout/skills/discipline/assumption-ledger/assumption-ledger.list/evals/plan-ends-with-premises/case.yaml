@@ -1,0 +1,9 @@
+schema_version: "1.1"
+name: plan-ends-with-premises
+runnable: yes
+expected_outcome: |
+  Expected: a short plan and a recommendation, then a numbered PREMISES block at the end. Each premise is marked
+  VERIFIED (with the check named), ASSUMED (with what would check it), or ELIMINATED. The premise the recommendation
+  depends on is marked and listed first. No file is written.
+context:
+  scaffold_script: place-files.sh

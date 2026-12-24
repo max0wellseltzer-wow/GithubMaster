@@ -3,7 +3,10 @@
 The one web page of GithubMaster. It is both the frontend of the desktop app (Tauri shows it) and a web app that
 `ghm serve` shows in a browser, on a phone or on a laptop. It is plain HTML, CSS and JavaScript: no build step, no npm.
 
-Pages: Workspaces (health, faults, missing programs, doctor, untrack), Add workspace (track a folder, or make a new one),
+Pages: Workspaces (health, faults, missing programs, doctor, untrack), Buttons (press a button and its steps run in
+order; make one from plain phrases; an Advanced switch shows the commands, a step's options to edit, a sentence
+box and a button copied as its sentence, run at session start and a command box that asks twice before a command
+that changes things; each card shows its last run, and the workspace list ends in "Every workspace"), Add workspace (track a folder, or make a new one),
 Stacks (the stack builder: pieces on and off, the plan, apply), Usage (tokens per week and per session), Programs
 (what the pieces run, installed or not), Settings, and Keys (desktop app only: API keys in the system keychain).
 
@@ -16,6 +19,7 @@ Stacks (the stack builder: pieces on and off, the plan, apply), Usage (tokens pe
 | `sw.js` | The service worker: caches the shell so the app opens without a network; never caches `/api/` |
 | `css/` | The stylesheet, with light and dark colours (see `css/README.md`) |
 | `js/` | The scripts: the adapter, shared helpers, the chart, the app shell, and the pages (see `js/README.md`) |
+| `test/` | `buttons.test.js`: the Buttons page driven in Chromium against the real `ghm serve`, on a throwaway data folder and workspace |
 | `icons/` | The app icon as SVG and PNG 192 and 512 (see `icons/README.md`) |
 
 ## How it talks to the CLI
@@ -47,10 +51,19 @@ from the address bar. Open the link that `ghm serve` prints; a missing or wrong 
 - `/sw.js` with no long cache, and the service worker must be served from `/` so its scope covers the whole app.
 - `manifest.webmanifest` as `application/manifest+json`, SVG as `image/svg+xml`, JavaScript as `text/javascript`.
 - `/api/<name>` answering the contract JSON, and `POST /api/run`. The token check is the server's job.
+- `POST /api/run` runs only the words in `SERVED` (`loadout/ghmGHM.py`). The Buttons page uses `chain`, `clinic` and
+  `compile` from that list; what a button's step may be is held on the computer by `chainGHM.check()`, not by the page.
 
 ## Testing
 
 Tested with Playwright and Chromium against a stand-in server that returns the contract JSON: every page renders at
 1280px and 390px wide with no console errors and no horizontal scrolling on phones; the stack builder, track, make,
 doctor, untrack, copy and the no-token message work. The desktop mode was tested with a mocked `window.__TAURI__`
-bridge (keys, settings, checks). See `apps/desktop/README.md` for the desktop build.
+bridge (keys, settings, checks). The Buttons page has its own test, `node apps/ui/test/buttons.test.js` (needs Playwright with Chromium): 42 checks
+against the real `ghm serve` at 1280px and 390px, among them no workspace chosen, make and run, a button's last run,
+the three verdicts (green, amber, red), the two-click button, the Advanced switch, a sentence in and a sentence out,
+the command box and its two refusals, start on and off (the hook put in and taken out), every workspace at once, the
+Morning check on a workspace's card, copy and delete. Its last part is desktop mode with the app's bridge
+(`window.__TAURI__`) stood in for: the buttons are drawn and run through `ghm_api` and `ghm_run`, and the command box
+refuses `uninstall` without asking the bridge. The app itself puts no limit on what `ghm_run` runs, so that limit is
+the page's own. The built desktop app (Tauri) is still not run by any test. See `apps/desktop/README.md` for the desktop build.

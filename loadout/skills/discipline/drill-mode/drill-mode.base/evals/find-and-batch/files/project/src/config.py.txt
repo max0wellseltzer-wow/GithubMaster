@@ -1,0 +1,5 @@
+DEFAULT_TIMEOUT = 30
+RETRIES = 3
+
+def load(env):
+    return {'timeout': env.get('TIMEOUT', DEFAULT_TIMEOUT)}
