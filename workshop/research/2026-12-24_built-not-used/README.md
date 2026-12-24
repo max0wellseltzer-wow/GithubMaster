@@ -16,7 +16,7 @@ were driven once with made-up events. No saving below is measured unless a numbe
 | An approved change lost with its branch | GithubMaster's own gate was to be `gate.still` ("yes replace", 2026-12-04, commit 125a252c2; -57% on the gatefire job). The port of 2026-12-13 brought the piece and not the wiring | `.claude/switchboard.json`, preset `ship-guarded` |
 | The bench refused two sleep jobs together | Each adds a line to `config/night.txt`, which the bench read as one overwriting the other | `benchGHM.SHARED` |
 | Programs with no door | 22 workshop reports were named only in `workshop/bench/README.md` | `ghm run` lists and runs them |
-| Selftests nothing ran | 49 workshop programs had one and no gate ran it; `pocketGHM`'s was failing | the gate runs them (Linux), pocketGHM mended |
+| Selftests nothing ran | 49 workshop programs had one and no gate ran it; `pocketGHM`'s was failing, `fulluseGHM`'s failed when the temp folder is behind a link | the gate runs them (Linux), both mended |
 
 ## In use now, each opt-in
 

@@ -64,7 +64,7 @@ class _Lock:
 
 def _rows(path: Path) -> list:
     try:
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_text(encoding="utf-8").split("\n")          # not splitlines: U+2028 in an event is no new line
     except OSError:
         return []
     out = []
