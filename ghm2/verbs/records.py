@@ -126,3 +126,9 @@ def context(args: list) -> int:
     board = place.loadout() / "kits" / "limit" / "switchboard" / "switchboard.base" / "switchboard.py"
     sys.stdout.flush()
     return subprocess.run([sys.executable, "-B", str(board), *(args or ["show"])]).returncode
+
+
+@verb("latest", help="[<folder>]: is this the newest GithubMaster, and which preset is on")
+def latest(args: list) -> int:
+    sys.stdout.flush()
+    return subprocess.run([sys.executable, "-B", str(place.loadout() / "latestGHM.py"), *args]).returncode

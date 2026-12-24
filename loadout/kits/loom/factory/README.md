@@ -1,0 +1,60 @@
+# The factory: tickets in, proved pull requests out, nothing hosted
+
+Label a GitHub issue `factory`. A worker picks it up in its own throwaway machine, fixes it, the repo's own checks
+prove the change, a pull request opens, red checks send it back, and you are asked on the issue when something is
+unclear. Nothing of the factory runs between events, so a job waiting on you costs nothing.
+
+## Set it up (once per repo)
+
+1. In a terminal: `ghm apply <your repo folder> factory`. It ends with `STACK OK factory`.
+2. Open `<repo>/.claude/factory.json` and name your checks, for example `"checks": {"tests": "npm test"}`.
+   Check: `python .claude/hooks/factory_recipe.py prove` runs them and prints a table; every row must say `passed`.
+3. On your own PC run `claude setup-token`, copy the token it prints, and on github.com open the repo's
+   Settings > Secrets and variables > Actions > New repository secret. Name: `CLAUDE_CODE_OAUTH_TOKEN`.
+4. Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull
+   requests". If the install printed a `"ci": {"dispatch": ...}` line, add it to `.claude/factory.json`.
+5. Commit and push `.claude/` and `.github/workflows/factory.yml` to the default branch.
+
+Check it worked: open an issue, add the label `factory`. Within a minute a comment titled "Factory ledger" appears
+on the issue and the label `factory:working` is added.
+
+## Use it
+
+| You do | The factory does |
+|---|---|
+| Label an issue `factory` | queues it, runs it, opens a PR that says `Refs #N` with the proof |
+| Get a question on the issue (label `factory:needs-you`) | waits, at no cost. Your next comment is the answer |
+| Comment while it works | hands your words to the next run as a steer |
+| `/factory stop` | stops the job |
+| `/factory retry` | gives it its runs again |
+| `/factory take` | hands the branch to you; `/factory back` returns it |
+| `python .claude/hooks/factory.py board` | every job on one screen: stage, runs, dollars, what is next |
+
+It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
+proved at the PR's exact commit, green, small, and outside every high-risk path. Everything else waits for you.
+After a merge it watches the default branch; a red one is reverted by a pull request.
+
+Try it with no GitHub at all: `python .claude/hooks/factory.py --hub <an empty folder> add "a title"`, then the
+same command with `tick` in place of `add "a title"`.
+
+## What each part is
+
+| Part of a hosted factory | Here | Piece |
+|---|---|---|
+| Queue, event store, dashboard | the issue, one ledger comment on it, a `factory:<stage>` label | `factory.line` |
+| Reconciler | `factory.py plan`: every decision is folded from the ledger | `factory.line` |
+| Recipe: setup, checks, risk | `.claude/factory.json`, plus the gate in `.claude/ship.json` | `factory.recipe` |
+| Sandbox and agent | `ghm away`: a clone that cannot push, capped in dollars, tokens, minutes and plan share | `factory.work` |
+| PR, CI loop, merge, revert | `ship.py` and code that reads the checks | `factory.land` |
+| Webhooks, workflows, cron | one GitHub Actions workflow: plan (writes), work (read-only token), land (writes) | `factory.actions` |
+
+## Not proved yet, and not built
+
+- No real ticket has gone through it on GitHub: the proof so far is each piece's `--selftest`, with a stand-in
+  worker and a stand-in GitHub.
+- The worker holds the model token it runs on. It holds no token that can write to the repo.
+- The checks run on the machine the worker ran on. The landing job trusts that result only for the job's own
+  branch and the exact commit, and grades the risk again itself. Your CI is the proof that machine cannot touch:
+  keep `merge.auto` at `never` on a repo that has no CI.
+- Tickets come from GitHub issues only (no Slack, no Linear). The worker is Claude Code only.
+- A branch that conflicts with the default branch is handed to you, not mended.

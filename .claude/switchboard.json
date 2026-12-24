@@ -9,16 +9,18 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:guard",
       "event": "PreToolUse",
-      "matcher": "Edit|Write|MultiEdit|Bash",
+      "matcher": "Edit|Write|MultiEdit|Bash|PowerShell",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/layout/guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:rtk_guard",
@@ -27,7 +29,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/shrink/rtk/rtk.base/rtk_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:rtk.hook",
@@ -45,7 +48,8 @@
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/herdr/herdr.verbs/herdr_guard.py\"",
       "timeout": 1800,
       "mode": "on",
-      "cap": 0
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "PreToolUse:skill_cue.edit",
@@ -53,7 +57,7 @@
       "matcher": "Edit|Write|MultiEdit",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" edit",
       "timeout": 10,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -71,7 +75,7 @@
       "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -89,7 +93,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -98,7 +102,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -107,7 +111,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py\" --stop",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -125,7 +129,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -134,7 +138,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -143,7 +147,7 @@
       "matcher": "",
       "command": "F=\"$CLAUDE_PROJECT_DIR/.claude/hooks/fresh_start.py\"; [ -f \"$F\" ] && python -S -B \"$F\" || true",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -152,7 +156,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rejected.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -161,7 +165,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loom_deck.py\" --hook",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -169,6 +173,24 @@
       "event": "PreModelSwitch",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/cache/cache.keep/cache_keep.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_ansi.hook",
+      "event": "PostToolUse",
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_ansi.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_paths",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell|Glob|Grep",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_paths.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0
@@ -188,7 +210,7 @@
       "matcher": "Bash",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" bash",
       "timeout": 10,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -197,7 +219,7 @@
       "matcher": "Read|Bash|PowerShell|Edit|Write|MultiEdit",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_ledger.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -233,7 +255,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rejected.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -242,7 +264,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_stub.py\" --end",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -251,7 +273,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent_start.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "quiet",
       "cap": 0
     },
     {
@@ -260,7 +282,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/plan_guard.py\"",
       "timeout": 90,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -269,7 +291,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/skill_cue.py\" prompt",
       "timeout": 10,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -278,7 +300,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/merge_queue_nudge.py\"",
       "timeout": 10,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -287,7 +309,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/index/index.defs/defs_map.py\" --hook",
       "timeout": 10,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -296,7 +318,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 90,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -305,7 +327,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_line.py\" --prompt",
       "timeout": 90,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -314,7 +336,7 @@
       "matcher": "",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guide_brace.py\" --hook",
       "timeout": 90,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -352,6 +374,15 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 800
+    },
+    {
+      "id": "SessionStart:rtk_guard.start",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rtk_guard.py\" --start",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
     },
     {
       "id": "Stop:sweep_hookfiles",
@@ -404,7 +435,7 @@
       "matcher": "Bash|PowerShell",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -413,7 +444,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -422,7 +453,7 @@
       "matcher": "compact|clear",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_same.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -431,7 +462,7 @@
       "matcher": "Edit|Write|MultiEdit|Bash",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/law_edge.py\" --hook",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -440,7 +471,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_laws.py\"",
       "timeout": 1800,
-      "mode": "on",
+      "mode": "off",
       "cap": 0
     },
     {
@@ -448,6 +479,33 @@
       "event": "Stop",
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/bill.py\" --receipt workshop/bench/sessions.csv",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:config_seal.hook",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/config_seal.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:config_seal.hook",
+      "event": "PostToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/config_seal.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:trim_shell",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_shell.py\"",
       "timeout": 1800,
       "mode": "on",
       "cap": 0

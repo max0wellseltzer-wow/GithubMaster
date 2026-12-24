@@ -1,0 +1,6 @@
+FROM: cloud session on branch claude/parser-fix
+TO: 
+TOPIC: parser fix ready for the PC
+NEEDS: Max - run the bench on the PC
+
+Run: python -B workshop/bench/benchGHM.py --selftests --changed

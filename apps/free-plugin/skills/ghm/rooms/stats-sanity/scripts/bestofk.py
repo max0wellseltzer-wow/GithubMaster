@@ -19,4 +19,9 @@ def main(a):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
+    try:
+        sys.exit(main(sys.argv))
+    except ValueError:
+        sys.exit("bestofk: K must be a whole number and P a number\nusage: python3 -I bestofk.py K [P]")

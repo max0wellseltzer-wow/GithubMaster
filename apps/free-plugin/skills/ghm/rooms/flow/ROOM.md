@@ -26,6 +26,9 @@ position, the modules and the rules ride in the `ghm continue` packet, so a new 
 - **write** (an essay, post, letter): goal > plan > work > attack (avoid-ai-writing room) > decide > save
 - **learn** (a topic): goal > split > loop [ pick-next > explain room > check (quiz the user) ] > save
 - **fix** (a bug): goal > debug-root-cause room > work > check > decide > save
+- **create** (art, stories, songs, designs, videos, games: anything made in pieces that must match): goal > canon room > loop [ pick-next > plan > work > check (against CANON) > decide (the user picks; record MADE, Rejected and any taste) ] > save > handoff
+- **design** (posters, logos, social posts, slides, brand sets): goal > canon room (Principles, Look, sizes) > loop max 5 [ 2-3 directions as sibling branches (artifact-build, SVG) > check (design_check.py against CANON) > decide (the user chooses one, drops the rest with a reason: canon.py mark) ] > save (exports + CANON.md) > handoff
+- **video** (promos, reels, explainers, music videos): goal > canon room (Work: aspect, fps, length; Look; Sound: track, BPM) > shots (Shots list + storyboard artifact, one frame per shot) > loop max 5 [ cut as a branch > work > check (canon.py check: shots in order, no gaps, sum to length; Look and Words line by line) > decide ] > save (edit list, prompts, CANON.md) > handoff
 
 User commands: `ghm flow build <goal>` starts a flow; `ghm flow` shows where we are; `ghm flow next` does the next
 block; `ghm flow compose plan > work > check x3 > save` makes a custom flow (`x3` = loop max 3);

@@ -73,6 +73,28 @@ python workshop/lab/fleetGHM.py --list     # the jobs and their item counts; spe
 python workshop/lab/fleetGHM.py --go       # every job until the cap (default $115)
 ```
 
+## The evolver
+
+`evolverGHM.py` is the agent that evolves the context layers. Each cycle has six steps:
+
+1. Code gathers GHM's own evidence: the retire report, the shelf, the parent's pieces and past verdicts.
+2. A read-only Agent SDK session proposes one change to a parent preset: add, delete, swap, shift (load order) or mutate.
+3. Code builds the change as a bench arm or a draft preset (`presets/experiments/drafts/evo-*.json`).
+4. `seriesGHM --cap` tests the candidate against its parent. One that looks better sits a second, fresh round (`--confirm`, 5 runs an arm).
+5. Code, never the agent, judges it in `workshop/lab/evolver-out/ledger.jsonl`. KEEP needs both rounds: as often right and at least 5% cheaper, or right more often at under 10% more cost. The other verdicts are NOT CONFIRMED, DROP and NOT ENOUGH.
+6. A KEEP becomes a draft preset and the parent of the next cycle, so wins add up. A losing draft is deleted; its pieces stay in the ledger.
+
+It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. `--cap` is
+the total of all launches on this PC, at most $120: every session takes its share from one book
+(`~/.githubmaster/evolver-money.jsonl`) before it starts and is held to it by `--max-budget-usd`. Set the same limit on
+the key at platform.claude.com too: a second PC keeps a book of its own. `test_evolver.py` covers the money path with a
+stand-in `claude`. It commits nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
+
+```
+python -B workshop/lab/evolverGHM.py --cap 120     # cycles until the cap (parent keel, headroom, haiku screening)
+python -B workshop/lab/evolverGHM.py --show        # the ledger; spends nothing
+```
+
 ## Found by the lab so far
 
 - `fractal.py build` crashed with a traceback on a fresh clone, because `graphify-out/graph.json` is not

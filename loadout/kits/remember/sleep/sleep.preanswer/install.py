@@ -4,7 +4,7 @@
     python install.py --selftest
 
 Card 087, bred from S12 (about 5 times less test-time compute, the source's number) and the night layer. Copies sleep_preanswer.py and hookkit.py to .claude/hooks/, and adds one line to config/night.txt for sleep.runner.
-At session end it reads the transcripts beside the session's own, keeps read-only commands (git status, git log, git diff, git branch, git rev-parse, ls, pwd; no shell metacharacter) that start in at least half of them, runs each under 10 seconds, and saves up to 300 bytes of output stamped with HEAD in ghm-night/preanswer.json. sleep.brief shows it only while HEAD still equals the stamp; when sleep_brief.py sits beside, it is run once more. Counted inside the brief's 600 tokens.
+At session end it reads the transcripts beside the session's own, keeps read-only commands (git status, git log, git diff, git branch, git rev-parse, ls, pwd; no shell metacharacter) that start in at least half of them, runs each under 10 seconds, and saves up to 300 bytes of output stamped with HEAD in ghm-night/preanswer.json. sleep.brief, run by hand, shows it only while HEAD still equals the stamp, inside its 600 tokens.
 Only adds a line to config/night.txt (sleep.runner runs it at session end) and names that file as allowed.
 Why: the first commands of a session repeat, and their answer can be waiting.
 Cost every session: no bytes at start; seconds at session end; the output is inside the handbrief's 600 tokens.

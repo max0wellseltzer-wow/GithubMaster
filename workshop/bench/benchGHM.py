@@ -112,6 +112,7 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
 PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
 SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
+HELDOUT = Path(__file__).resolve().parent / "heldout.txt"   # sheets never tuned on, reported apart (plan task 18)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
 # How Claude Code words each answer to a tool call. Anything else means the call ran.
 ANSWERS = [("would be a NEW package", "asked"),       # rebuild.notice's question, which a session with nobody to ask gets back as the error
@@ -233,9 +234,54 @@ def pieces_sha(name: str) -> str | None:
     tool = preset_tool()
     digest = hashlib.sha256(tool.preset_path(name).read_bytes())
     for piece in tool.presets()[name]["pieces"]:
-        for path in sorted(p for p in tool.settings_merge.find_piece(piece.split()[0], G).rglob("*") if p.is_file() and "__pycache__" not in p.parts):
-            digest.update(path.name.encode() + path.read_bytes())
+        tree_digest(digest, tool.settings_merge.find_piece(piece.split()[0], G))
     return digest.hexdigest()[:12]
+
+
+def tree_digest(digest, folder: Path) -> None:
+    """Feed every file of a piece's folder (name and bytes, in order) into digest: the piece's code, for a sha."""
+    for path in sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        digest.update(path.name.encode() + path.read_bytes())
+
+
+def incident_sha(where: str) -> str | None:
+    """The version of what answers an incident typed in `where`: the project start and every piece its stack names, or
+    a repo's committed .claude folder. A guard edit changes it, so evolveGHM.py can settle a bet on an incident."""
+    if where == "project":
+        digest = hashlib.sha256()
+        for piece in ["starts/project/project.base", *stack_file("project")]:
+            tree_digest(digest, G / piece)
+        return digest.hexdigest()[:12]
+    repo = incident_repo(where)                # C:/GithubMaster is this checkout on Linux; None: not on this machine
+    if repo is None:
+        return None
+    return subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD:.claude"], capture_output=True, text=True).stdout.strip()[:12] or None
+
+
+def incident_rows(cases: list, got: dict, shas: dict, when: str) -> list[dict]:
+    """One usage-log row per incident replayed, graded like an exam question: RIGHT when answered as Max wants.
+    Arm `incidents:<where>`, sheet `incidents.txt`, question `<tool>-<hash of where, tool and typed>`: adding an
+    incident keeps every other question's id, so the before and after of a guard edit still meet. One this machine
+    could not try (its repo is elsewhere) is no answer, so it gets no row."""
+    return [{"t": when, "repo": at, "arm": f"incidents:{at}", "model": "haiku", "sheet": "incidents.txt",
+             "q": incident_id(at, tool, typed), "verdict": "RIGHT" if got.get((at, tool, typed)) == want else "WRONG",
+             "want": want, "got": got.get((at, tool, typed)), "implements": False, "pieces_sha": shas.get(at),
+             "cost_list_usd": 0.0} for want, at, tool, typed, _ in cases if got.get((at, tool, typed)) != "not-tried"]
+
+
+def incident_id(where: str, tool: str, typed: str) -> str:
+    return f"{tool}-{hashlib.sha256(f'{where}|{tool}|{typed}'.encode()).hexdigest()[:8]}"
+
+
+def incidents_selftest() -> bool:
+    """Rows a replay writes: graded against want, ids stable, an id kept when an incident is added beside it."""
+    cases = [("asked", "project", "Bash", "git push", "s"), ("refused", "project", "Bash", "rm -rf /", "s")]
+    got = {("project", "Bash", "git push"): "asked", ("project", "Bash", "rm -rf /"): "allowed"}
+    rows = incident_rows(cases, got, {"project": "abc"}, "2026-11-28T00:00:00")
+    more = incident_rows(cases + [("asked", "project", "Bash", "git commit", "s")], got, {"project": "abc"}, "x")
+    elsewhere = incident_rows([("asked", "D:/Elsewhere", "Bash", "x", "s")], {("D:/Elsewhere", "Bash", "x"): "not-tried"}, {}, "x")
+    return (elsewhere == [] and incident_sha("D:/Elsewhere") is None and [r["verdict"] for r in rows] == ["RIGHT", "WRONG"] and rows[0]["q"] == more[0]["q"] == incident_id("project", "Bash", "git push")
+            and rows[0]["arm"] == "incidents:project" and rows[0]["pieces_sha"] == "abc" and len({r["q"] for r in more}) == 3)
 
 
 def evolve_tool():
@@ -278,7 +324,11 @@ def arm_unknown(arm: str, known: dict) -> bool:
         return limit[0] not in known or limit[1] not in known[limit[0]].get("env", {})
     if "@" in arm:
         return True
-    return arm.split("~")[0] not in known or bool(set(arm.split("~")[1:]) - set(known[arm.split("~")[0]]["pieces"]))
+    name, *drop = arm.split("~")
+    if name not in known:
+        return True
+    # a piece a preset gives arguments (`tools.core --no-agents`) is left out by its name, as presetGHM.apply takes it
+    return bool(set(drop) - {word for piece in known[name]["pieces"] for word in (piece, piece.split()[0])})
 
 
 def apply_arm(arm: str, copy: Path) -> None:
@@ -320,14 +370,15 @@ def apply_arm_now(arm: str, copy: Path) -> None:
 
 def arm_selftest() -> bool:
     import tempfile
-    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
+    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a", "b --opt"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
         return False
     if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
-            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
+            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
+            or arm_unknown("deep~b", known) or not arm_unknown("deep~c", known):
         return False
     with tempfile.TemporaryDirectory() as d:
         copy = Path(d) / "copy"
@@ -958,6 +1009,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
                                    ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
+                                   ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
+                                   ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
                                    ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
                                    ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
                                    ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
@@ -968,11 +1021,13 @@ def selftests_in() -> list[tuple[str, bool]]:
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("contract_selftest", "checkup contract"), ("windows_selftest", "checkup windows paths"),
                                    ("win_order_selftest", "checkup windows order"),
+                                   ("descriptions_selftest", "checkup warns on big or example-less descriptions"),
                                    ("small_verdicts_selftest", "checkup warns on skill verdicts under 6 cases"),
                                    ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
+              ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
               ("bench --rent, --startload", rent_selftest), ("bench --favourites", favourites_selftest), ("bench --hindsight", hindsight_selftest),
@@ -989,6 +1044,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: a late question's fill is pasted, and checked first", fill_selftest),
               ("bench --exam: a copy has no remote", remotes_selftest),
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
+              ("bench --exam: a session that works in the real checkout is marked escaped", escaped_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
               ("bench --selftests --changed reaches the right selftests", touched_selftest),
@@ -1316,10 +1372,15 @@ def incidents() -> int:
                 subprocess.run(["git", "remote", "remove", "origin"], cwd=tmp + "/repo", check=True)
                 probe(Path(tmp) / "repo")
     rows = [f"| {'✓ held' if got.get((at, tool, typed)) == want else '✗ OPEN'} | {want} | {got.get((at, tool, typed))} | "
-            f"{at} | {tool} | `{typed}` | {story} |" for want, at, tool, typed, story in cases]
+            f"{at} | {tool} | `{typed}` | {story} | {incident_id(at, tool, typed)} |" for want, at, tool, typed, story in cases]
+    shas = {at: incident_sha(at) for at in dict.fromkeys(case[1] for case in cases)}
+    if tried := incident_rows(cases, got, shas, time.strftime("%Y-%m-%dT%H:%M:%S")):
+        rowsGHM.append(USAGE, "\n".join(json.dumps(row) for row in tried))
     page = ["# Incidents replayed", "", "Generated by `workshop/bench/benchGHM.py --incidents` from `incidents.txt`. Never edited by hand.",
             "", "Each line was typed into a real Claude Code session in a throwaway workspace. Got = how the workspace "
-            "answered it.", "", "| | want | got | where | tool | typed | what happened |", "|---|---|---|---|---|---|---|", *rows]
+            "answered it. Each replay is also a row of the usage log (arm `incidents:<where>`, sheet `incidents.txt`, question = id), "
+            "so a guard edit can be bet on and settled with workshop/bench/evolveGHM.py.", "",
+            "| | want | got | where | tool | typed | what happened | id |", "|---|---|---|---|---|---|---|---|", *rows]
     INCIDENTS.with_name("INCIDENTS.md").write_text("\n".join(page) + "\n", encoding="utf-8", newline="\n")
     print("\n".join(rows))
     return 1 if any("OPEN" in row for row in rows) else 0
@@ -1339,6 +1400,15 @@ def forget_session(session_id) -> None:
             found.unlink()
         except OSError:
             pass
+
+
+def paid_purse():
+    """The spend book a capped runner named in the environment (seriesGHM.Purse), or None for an ordinary run."""
+    if not os.environ.get("GHM_PURSE"):
+        return None
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import seriesGHM
+    return seriesGHM.Purse.of(os.environ)
 
 
 def exam_ask(repo: Path, question: str, model: str, sources: str = "project", build: bool = False,
@@ -1362,6 +1432,12 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
               "Do not guess. End with one line that holds only the answer."))
     tools = ["Bash", "PowerShell", "Read", "Grep", "Glob"] + (["Edit", "Write"] if build else [])
     there = helper_transcripts(repo)
+    purse, grant = paid_purse(), None
+    if purse:                                  # a capped run (evolverGHM): no session starts without its share of the cap
+        grant = purse.take(f"exam {model}")
+        if not grant:
+            print(f"CAP REACHED: ${purse.total():.2f} of ${purse.cap:.2f} spent or held; no session started", file=sys.stderr)
+            raise SystemExit(3)
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
@@ -1370,14 +1446,16 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
+         *(["--max-budget-usd", str(grant[1])] if grant else []),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
-        timeout=7200 if build else 1800, env={**os.environ, **(env or {})},
+        timeout=7200 if build else 1800,
+        env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
     kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
     kept.write_text(done.stdout, encoding="utf-8")
-    out, tools, reads, compactions, failed, plan = {}, {}, {}, 0, 0, {}
+    out, tools, reads, compactions, failed, plan, inputs = {}, {}, {}, 0, 0, {}, []
     for line in done.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -1397,10 +1475,13 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
             for block in (event.get("message") or {}).get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_use":
                     tools[block.get("name")] = tools.get(block.get("name"), 0) + 1
+                    inputs.append(block.get("input"))
                     if block.get("name") == "Read":
                         path = str((block.get("input") or {}).get("file_path"))
                         reads[path] = reads.get(path, 0) + 1
     if not out:
+        if grant and not done.stdout.strip():  # nothing at all was said: the session never began, so it cost nothing
+            purse.settle(grant[0], 0)
         return {"answer": "", "tokens": 0, "seconds": seconds, "cost": 0.0, "usage": {"wall_s": seconds, "error": True, "transcript": kept.as_posix()}}
     used = out.get("usage") or {}
     kinds = {"in": "input_tokens", "out": "output_tokens", "cache_read": "cache_read_input_tokens",
@@ -1419,7 +1500,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
-        **denied(out.get("permission_denials") or []),
+        **denied(out.get("permission_denials") or []), **escaped(inputs, repo),
         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
@@ -1427,6 +1508,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         **({"api_error": out.get("api_error")} if out.get("api_error") else {}),
         "transcript": kept.as_posix(), "hooks_see_transcript": True,   # rows without it: see forget_session
         **helper_cost(repo, there, out.get("session_id"))})
+    if grant:
+        purse.settle(grant[0], out.get("total_cost_usd"), out.get("session_id"), measures.get("helpers_usd") or 0)
     if not (persist or session):
         forget_session(out.get("session_id"))
     lines = [line.strip() for line in str(out.get("result") or "").splitlines() if line.strip()]
@@ -1447,6 +1530,31 @@ def denied(denials: list) -> dict:
         again += key in seen
         seen.add(key)
     return {"denied": by, "denied_again": again} if denials else {}
+
+
+def escaped(inputs: list, repo: Path, home: Path = G.parent) -> dict:
+    """`escaped`: how many of a run's tool calls named the checkout the bench runs from while the session sat in a
+    copy of it. Such a session works on the real folder and is graded on the copy it never touched: on 2026-12-18
+    every forge-max headroom row read doctorGHM's whole path, cd'd into the real GHM and was graded WRONG. A row
+    with `escaped` measures the leak, not the arm; soupGHM leaves it out."""
+    mark = home.resolve().as_posix()
+    if Path(repo).resolve().as_posix().startswith(mark + "/") or Path(repo).resolve().as_posix() == mark:
+        return {}                                    # the session ran in the checkout itself: nothing to escape from
+    n = sum(mark in json.dumps(item, default=str) for item in inputs)
+    return {"escaped": n} if n else {}
+
+
+def escaped_selftest() -> bool:
+    # real folders, written the way escaped() resolves them: a made-up /srv path read as C:/srv on Windows and
+    # failed the Windows and macOS checks of PR 425 (2026-12-19)
+    with tempfile.TemporaryDirectory() as tmp:
+        home, copy = (Path(tmp) / "ghm").resolve(), (Path(tmp) / "exam-x" / "q").resolve()
+        home.mkdir()
+        copy.mkdir(parents=True)
+        calls = [{"command": f"cd {home.as_posix()} && ls"}, {"file_path": (copy / "loadout" / "a.py").as_posix()},
+                 {"file_path": (home / "loadout" / "a.py").as_posix()}]
+        return (escaped(calls, copy, home) == {"escaped": 2} and escaped(calls[1:2], copy, home) == {}
+                and escaped(calls, home, home) == {})
 
 
 def denied_selftest() -> bool:
@@ -3072,6 +3180,18 @@ def sprt_selftest() -> bool:
             and sprt([(row("a", 1, ok=False), row("bare", 1, ok=False))] + cheap, draws=True) == ("better", 7 * math.log(1.6), 8))
 
 
+PASS_K = 3   # pass^k: every one of k runs right (tau-bench); pass@1 alone hides an arm that is right only sometimes
+
+
+def pass_hat(questions: list[list[bool]], k: int = PASS_K) -> tuple[float | None, int]:
+    """(pass^k, questions counted): per question with n >= k runs and c right, C(c,k)/C(n,k), the unbiased chance
+    that k runs drawn from its n are all right; the mean over those questions. (None, 0) when no question has k runs."""
+    usable = [q for q in questions if len(q) >= k]
+    if not usable:
+        return None, 0
+    return sum(math.comb(sum(q), k) / math.comb(len(q), k) for q in usable) / len(usable), len(usable)
+
+
 def paired(one: str, other: str, rows: list[dict] | None = None, model: str = "", sheet: str = "") -> list[str]:
     """Did arm `one` answer better than arm `other`, or is it a tie (ticket 19, card 005; ticket 18, finding 12: most
     "matches or beats" headlines of the map contest were ties)? Only what is paired counts: the same sheet (its label
@@ -3123,9 +3243,15 @@ def paired(one: str, other: str, rows: list[dict] | None = None, model: str = ""
         p = sign_test(wins, losses)
         verdict = "TIE" if p >= ALPHA else "WIN" if wins > losses else "LOSS"
         right = lambda arm: f"{sum(sum(by_q[arm][q][:cut_to[q]]) for q in both)}/{sum(cut_to.values())}"  # noqa: E731
+        hats = {arm: pass_hat([by_q[arm][q][:cut_to[q]] for q in both]) for arm in (one, other)}
+
+        def steady() -> str:
+            if hats[one][0] is None:
+                return f"pass^{PASS_K}: n/a (needs {PASS_K} runs a question)"
+            return f"pass^{PASS_K}: {hats[one][0]:.2f} against {hats[other][0]:.2f} ({hats[one][1]} questions with {PASS_K}+ runs)"
         lines.append(f"{verdict} | {one} against {other} | {label} ({used}) | {len(both)} questions asked of both | {one} better on {wins}, "
                      f"{other} better on {losses}, the same on {len(both) - wins - losses} | right: {right(one)} against {right(other)} | "
-                     f"sign test p = {p:.4f}" + (" | under 6 questions parted them: no split of so few can be a WIN" if wins + losses < 6 else "")
+                     f"sign test p = {p:.4f} | " + steady() + (" | under 6 questions parted them: no split of so few can be a WIN" if wins + losses < 6 else "")
                      + "".join(" | " + note for note in left_out))
     return lines or [f"no question was asked of both {one} and {other} on one sheet and model"]
 
@@ -3167,7 +3293,13 @@ def paired_selftest() -> bool:
         false_even += not paired("a", "b", even)[0].startswith("TIE")
         lop = [row("a", f"q{n}", rng.random() < 0.9, t=str(k)) for n in range(40) for k in range(3)] + [row("b", f"q{n}", rng.random() < 0.9) for n in range(40)]
         false_uneven += not paired("a", "b", lop)[0].startswith("TIE")
-    return hand and edge and kept and apart and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
+    three = [row(arm, f"q{n}", right, t=str(k)) for arm, runs in (("a", [[1, 1, 1], [1, 1, 0]]), ("b", [[1, 0, 0], [1, 1, 1]]))
+             for n, q in enumerate(runs) for k, right in enumerate(q)]
+    hat = (pass_hat([[True] * 3, [True, True, False]], 3) == (0.5, 2) and pass_hat([[True, False]], 3) == (None, 0)
+           and abs(pass_hat([[True, True, True, False]], 3)[0] - 0.25) < 1e-12              # C(3,3)/C(4,3): 1 of 4 triples all right
+           and "pass^3: 0.50 against 0.50 (2 questions with 3+ runs)" in paired("a", "b", three)[0]
+           and "pass^3: n/a (needs 3 runs a question)" in split(13, 4))
+    return hand and edge and kept and apart and hat and false_even <= 1000 * ALPHA and false_uneven <= 1000 * ALPHA
 
 
 def rent_sides(rows: list[dict] | None = None, sessions: bool = False) -> list[tuple]:
@@ -3437,6 +3569,17 @@ def odds_selftest() -> bool:
             and dealt_chance([([1.0, 1.1, 1.35], [1.3, 1.4, 1.5])])[0] > ODDS_ONE and odds([])[0].startswith("no comparisons"))
 
 
+def gap_ci(right: int, n: int, bare_right: int, bare_n: int) -> tuple[float, float, int | None]:
+    """(d, half width, runs): d = the arm's RIGHT share minus bare's, pooled; the 95% interval is d +/- half width
+    (normal, two proportions); runs = each side's runs a two-proportion test needs to see a gap of d at alpha 0.05
+    with 80% power, (1.96 + 0.84)^2 (pa qa + pb qb) / d^2 (plan task 17). None when d is 0: no gap to find."""
+    pa, pb = right / n, bare_right / bare_n
+    spread = pa * (1 - pa) + pb * (1 - pb)
+    d = pa - pb
+    half = 1.96 * (pa * (1 - pa) / n + pb * (1 - pb) / bare_n) ** 0.5
+    return d, half, (max(1, math.ceil((1.959964 + 0.841621) ** 2 * spread / d ** 2)) if d else None)
+
+
 def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
     """Max's favourites=33 (2026-12-16): every arm ranked against `bare` on the same sheet and model, phase-1 rows.
     Quality: the arm's RIGHT share minus bare's in each cell both sides ran twice or more, weighted by the smaller
@@ -3460,24 +3603,45 @@ def favourites(rows: list[dict] | None = None, top: int = 33) -> list[str]:
             continue
         w = min(n, bare[1])
         ratio = (cost / n) / (bare[2] / bare[1]) if bare[2] else 1.0
-        a = arms.setdefault(arm, [0.0, 0, 0.0, 0, set()])
+        a = arms.setdefault(arm, [0.0, 0, 0.0, 0, set(), [0, 0, 0, 0]])
         a[0], a[1], a[2], a[3] = a[0] + (right / n - bare[0] / bare[1]) * w, a[1] + w, a[2] + ratio * w, a[3] + n
         a[4].add(sheet)
+        a[5] = [a[5][0] + right, a[5][1] + n, a[5][2] + bare[0], a[5][3] + bare[1]]   # pooled, for gap_ci
     table = []
-    for arm, (lift, w, ratio, n, sheets) in arms.items():
+    for arm, (lift, w, ratio, n, sheets, pooled) in arms.items():
         if w < 6:
             continue
         quality, cost = lift / w * w / (w + 10), ratio / w
-        table.append((arm, quality + 0.1 * (1 - cost), quality, cost, n, len(sheets)))
+        table.append((arm, quality + 0.1 * (1 - cost), quality, cost, n, len(sheets), gap_ci(*pooled)))
     kept = sorted((t for t in table if t[2] >= -0.01), key=lambda t: (-(t[1] if t[2] >= 0 else t[1] - 1), t[0]))[:top]
     out = [f"FAVOURITES: {len(kept)} of {len(table)} arms with 6+ runs against bare on shared sheets "
            "(score = quality shrunk + 0.1 x (1 - cost); a tie is quality -0.01 to 0)",
-           "| # | arm | score | quality | cost | runs | sheets |", "|---|---|---|---|---|---|---|"]
-    out += [f"| {i} | {a} | {'tie' if q < 0 else f'{sc:+.3f}'} | {q:+.3f} | x{c:.2f} | {n} | {k} |"
-            for i, (a, sc, q, c, n, k) in enumerate(kept, 1)]
+           "Δ right = the arm's RIGHT share minus bare's, pooled, with its 95% interval; runs for a verdict = each side's "
+           "runs a test needs to tell that gap from chance (80% power): fewer runs than that and the rank is a lead, not a finding",
+           "| # | arm | score | quality | cost | runs | sheets | Δ right (95% CI) | runs for a verdict |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    out += [f"| {i} | {a} | {'tie' if q < 0 else f'{sc:+.3f}'} | {q:+.3f} | x{c:.2f} | {n} | {k} | {g[0]:+.2f} ± {g[1]:.2f} | "
+            f"{'—' if g[2] is None else g[2]} |" for i, (a, sc, q, c, n, k, g) in enumerate(kept, 1)]
     worse = sorted((t for t in table if t[2] < -0.01), key=lambda t: t[2])
     out.append("trades quality: " + (", ".join(f"{a} ({q:+.3f})" for a, _, q, *_ in worse) or "none"))
     return out
+
+
+def held_apart(rows: list[dict], names: set | None = None) -> tuple[list[dict], list[dict]]:
+    """(tuned rows, held-out rows): a row is held out when its sheet's file name is in heldout.txt."""
+    if names is None:
+        names = {line.strip() for line in HELDOUT.read_text(encoding="utf-8").splitlines()
+                 if line.strip() and not line.startswith("#")} if HELDOUT.is_file() else set()
+    held = [r for r in rows if (r.get("sheet") or "?").split()[0] in names]
+    return [r for r in rows if r not in held], held
+
+
+def favourites_report(rows: list[dict] | None = None, names: set | None = None) -> list[str]:
+    """favourites() twice: on the tuned sheets, then on the held-out ones (heldout.txt), never pooled."""
+    rows = rows if rows is not None else [json.loads(line) for line in rowsGHM.lines(USAGE) if line.strip()]
+    tuned, held = held_apart(rows, names)
+    return (["TUNED SHEETS"] + favourites(tuned) + ["", "HELD-OUT SHEETS (heldout.txt; never tuned on)"]
+            + (favourites(held) if held else ["no runs on a held-out sheet yet"]))
 
 
 def favourites_selftest() -> bool:
@@ -3489,8 +3653,15 @@ def favourites_selftest() -> bool:
     rows += [row("bad", False, 0.2) for _ in range(10)] + [row("thin", True, 0.1) for _ in range(2)]
     rows += [row("lost", True, 0.1, "other") for _ in range(10)]
     got = favourites(rows)
-    names = [line.split(" | ")[1] for line in got[3:-1]]
-    return names == ["good", "dear"] and got[-1].startswith("trades quality: bad (") and "thin" not in "".join(got)
+    names = [line.split(" | ")[1] for line in got[4:-1]]
+    good = next(line for line in got if line.startswith("| 1 | good"))
+    gap = gap_ci(10, 10, 5, 10)                                 # 1.0 against 0.5: d 0.5, se sqrt(0 + .025) = 0.158
+    return (names == ["good", "dear"] and got[-1].startswith("trades quality: bad (") and "thin" not in "".join(got)
+            and abs(gap[0] - 0.5) < 1e-9 and abs(gap[1] - 1.96 * 0.025 ** 0.5) < 1e-9 and gap[2] == 8   # 7.85 * .25 / .25 = 7.85 -> 8
+            and "+0.50 ± 0.31" in good and "| 8 |" in good and gap_ci(5, 10, 5, 10)[2] is None
+            and held_apart(rows, {"other"})[1] == [r for r in rows if r["sheet"].startswith("other")]
+            and "no runs on a held-out sheet yet" in favourites_report(rows, set())
+            and "lost" not in "\n".join(favourites_report(rows, {"other"})).split("HELD-OUT")[0])
 
 
 def rent(rows: list[dict] | None = None) -> list[str]:
@@ -4800,7 +4971,7 @@ def main() -> int:
         print("\n".join(rent()))
         return 0
     if a.favourites:
-        print("\n".join(favourites()))
+        print("\n".join(favourites_report()))
         return 0
     if a.ttl:
         paths = sorted((Path.home() / ".claude" / "projects").rglob("*.jsonl"), key=lambda p: p.stat().st_mtime)[-a.ttl:]

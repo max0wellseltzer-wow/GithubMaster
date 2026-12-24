@@ -1,0 +1,17 @@
+# The software factory with nothing hosted (2026-12-23, Max: "build one that is 3 times better because of how well
+# it uses and networks within GHM for free"). A GitHub issue with the label `factory` is a ticket. One comment on it
+# is the job's ledger: every event, in order, and the stage is folded from it, so nothing is lost and nothing runs
+# while a job waits on the owner. The worker is `ghm away` (a clone that cannot push, capped in dollars, tokens,
+# minutes and share of the week's plan), the proof is the repo's own checks run by code (factory.json, plus the gate
+# in ship.json), the delivery is ship.py (push, PR, CI read by code), and GitHub Actions is the wake-up: a job that
+# plans, a job that works with a read-only token, a job that lands. It merges on its own only when the recipe says
+# `"merge": {"auto": "low"}` and code graded the change low; a red main after a merge is reverted by a PR.
+# To stack on any other stack. Order matters: ship.py and the bus first, the recipe before the line that reads it,
+# the workflow last (it names what is missing). Not measured as a stack: no real ticket has gone through it yet.
+kits/limit/breath/breath.ship
+kits/loom/bus/bus.base
+kits/loom/factory/factory.recipe
+kits/loom/factory/factory.line
+kits/loom/factory/factory.work
+kits/loom/factory/factory.land
+kits/loom/factory/factory.actions

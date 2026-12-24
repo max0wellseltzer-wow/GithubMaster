@@ -3,12 +3,12 @@
     python -S -B .claude/hooks/sleep_rent.py [days]    the job sleep.runner runs; writes <git folder>/ghm-night/rent.txt
     python sleep_rent.py --selftest
 
-Installed pieces = the hook scripts wired in .claude/settings.json (by file stem, hookkit excluded). A receipt = a row
+Installed pieces = the hook scripts in force (settings, switchboard slots, the start list; by file stem, the runners excluded). A receipt = a row
 of the test ledger (config/ledger.md, ledger.record's L2 log: `date|kind|task|model|arm|value|usd|transcript|row`) whose
 arm names the piece (the stem and the arm match once dots, dashes and underscores are dropped). A piece is proposed when
 its newest receipt is older than `days` (default 30, or GHM_RENT_DAYS), when it has none, or when that receipt's sheet
-label (the task up to its first `:`) is not the newest sheet label of the ledger. The list is for Max to read: this
-script deletes, edits and uninstalls nothing. Silent (no file) when there is no ledger or no installed hook script.
+label (the task up to its first `:`) is not the newest sheet label of the ledger. The list is for Max to read, on
+weeklyGHM's page: this script uninstalls nothing. Silent (no file, and an older list goes) when nothing is proposed.
 """
 
 from __future__ import annotations
@@ -29,12 +29,15 @@ NAME = re.compile(r"[\w.-]+\.py")
 squash = lambda s: re.sub(r"[._-]", "", s.lower())  # noqa: E731
 
 
+RUNNERS = ("hookkit.py", "switchboard.py", "cache_startpack.py")   # they run pieces; no receipt is theirs to have
+
+
 def installed(top: Path) -> list:
-    try:
-        text = json.dumps(json.loads((top / ".claude" / "settings.json").read_text(encoding="utf-8")).get("hooks", {}))
-    except (OSError, ValueError):
-        return []
-    return sorted({n[:-3] for n in NAME.findall(text) if n != "hookkit.py"})
+    """The hook scripts in force, by file stem (kit.hooks_in_force: settings, switchboard slots that are not off,
+    the start list). settings.json alone names only the runners where a switchboard runs the hooks, and no piece
+    behind it was asked for a receipt (2026-12-18)."""
+    text = "\n".join(row["command"] for row in kit.hooks_in_force(top) if not row["runner"])
+    return sorted({n[:-3] for n in NAME.findall(text) if n not in RUNNERS})
 
 
 def rows(top: Path) -> list:
@@ -67,9 +70,10 @@ def propose(top: Path, days: int, today: datetime.date | None = None) -> list:
 
 
 def night(top: Path, days: int) -> int:
-    found = propose(top, days)
-    if found:
-        path = kit.home(top) / "ghm-night" / "rent.txt"
+    found, path = propose(top, days), kit.home(top) / "ghm-night" / "rent.txt"
+    if not found:
+        path.unlink(missing_ok=True)        # a list that no longer holds would stay on the owner's page
+    else:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("Proposed for removal (nothing was removed; Max decides):\n" + "\n".join(found) + "\n", encoding="utf-8")
     return len(found)
@@ -91,9 +95,25 @@ def selftest() -> int:
     got = propose(top, 30)
     want = ["moved_piece: newest receipt is on sheet label 'sheetA 1', not 'sheetB 1'", "none_piece: no receipt", "old_piece: newest receipt 60 days old"]
     bad += [f"proposals wrong: {got}"] * (sorted(got) != sorted(want))
+    run = lambda line: {"hooks": [{"command": line}]}  # noqa: E731
+    held = (top / ".claude" / "settings.json").read_text(encoding="utf-8")
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
+        "Stop": [run("python .claude/hooks/switchboard.py run Stop")], "SessionStart": [run("python .claude/hooks/cache_startpack.py --hook")]}}), encoding="utf-8")
+    (top / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+        {"event": "Stop", **cmd("slot_piece")["hooks"][0]}, {"event": "Stop", "mode": "off", **cmd("off_piece")["hooks"][0]}]}), encoding="utf-8")
+    (top / ".claude" / "startpack.txt").write_text("first " + cmd("list_piece")["hooks"][0]["command"] + "\n", encoding="utf-8")
+    bad += [f"pieces a switchboard slot or the start list runs are not the installed ones: {installed(top)}"] * (
+        installed(top) != ["list_piece", "slot_piece"])
+    (top / ".claude" / "switchboard.json").unlink()
+    (top / ".claude" / "startpack.txt").unlink()
+    (top / ".claude" / "settings.json").write_text(held, encoding="utf-8")
     before = sorted(p.name for p in (top / ".claude").rglob("*"))
     bad += ["night count wrong"] * (night(top, 30) != 3)
     bad += ["something removed or edited"] * (sorted(p.name for p in (top / ".claude").rglob("*")) != before)
+    listed = kit.home(top) / "ghm-night" / "rent.txt"
+    bad += ["no list was written"] * (not listed.is_file())
+    (top / LEDGER).unlink()
+    bad += ["a list that no longer holds was kept"] * (night(top, 30) != 0 or listed.exists())
     bad += ["hookkit proposed"] * any(g.startswith("hookkit") for g in got)
     return kit.report("sleep.rent", bad)
 

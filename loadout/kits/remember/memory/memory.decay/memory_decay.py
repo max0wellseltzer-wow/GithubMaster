@@ -18,7 +18,9 @@ reads every file of a folder .claude/recall.json names, and memory.base lists ev
 note kept there would still be loaded. Nothing is deleted; `unarchive` moves every listed note back (a note whose old
 place holds a file again stays where it is, and is said). Not counted: a note loaded at start by
 memory.tiers, a passage recall.focus hands over, a note printed through the shell; so a tier can look cold and be in
-use. nearest: memory.base `sweep` (a note past its own stale-after date); delta: here cold is measured by use, not
+use. Where recall.cited is installed, `cold` also says how many of the sessions that read a note used it in their last
+reply, and lists apart the notes read in UNUSED or more sessions and used in none (they are not cold: archive leaves
+them, and a person judges them). nearest: memory.base `sweep` (a note past its own stale-after date); delta: here cold is measured by use, not
 by a date the writer guessed. Cost every session: none; one hook process after every Read. Standard library only.
 """
 from __future__ import annotations
@@ -26,11 +28,13 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 DAYS = 60
+UNUSED = 3          # sessions that read a note, none of which used it, before the note is named
 
 
 def folders(root: Path) -> list[Path]:
@@ -60,6 +64,40 @@ def reply(told: dict, root: Path | None = None, today: str = "") -> None:
     store.parent.mkdir(parents=True, exist_ok=True)
     store.write_text(json.dumps(counts, indent=0, sort_keys=True), encoding="utf-8")
     return None
+
+
+def used(root: Path) -> dict[str, tuple[int, int]]:
+    """{note: (sessions that read it, sessions whose last reply used it)}, from recall.cited's log in the git folder. It
+    writes a line at every reply's end, so a session counts once, as used when any of its lines says so."""
+    try:
+        found = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=root, capture_output=True, text=True).stdout.strip()
+        rows = ((Path(found) if found else root / ".claude") / "scratch" / "cited.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return {}
+    by_note: dict[str, dict] = {}
+    for row in rows:
+        try:
+            line = json.loads(row)
+            notes = line["notes"].items()
+        except (ValueError, KeyError, TypeError, AttributeError):
+            continue
+        for note, was in notes:
+            sessions = by_note.setdefault(note, {})
+            sessions[line.get("session")] = bool(was) or sessions.get(line.get("session"), False)
+    return {note: (len(sessions), sum(sessions.values())) for note, sessions in by_note.items()}
+
+
+def cold_lines(root: Path, days: int = DAYS) -> list[str]:
+    """What `cold` prints: the cold notes, then the notes read again and again and never used."""
+    rows, uses = cold(root, days), used(root)
+    out = [f"{reads:>4} reads  last {last:<10}  {note}" + (f"  (used by {uses[note][1]} of {uses[note][0]} sessions)" if note in uses else "")
+           for note, reads, last in rows]
+    out.append(f"{len(rows)} notes not read in {days} days." if rows else f"Every note was read in the last {days} days.")
+    idle = sorted((-read, note) for note, (read, cited) in uses.items() if read >= UNUSED and not cited and (root / note).is_file())
+    if idle:
+        out += [f"Read in {UNUSED} or more sessions and used in no last reply (not cold; judge them yourself):"]
+        out += [f"{-read:>4} sessions  {note}" for read, note in idle]
+    return out
 
 
 def cold(root: Path, days: int = DAYS, now: float | None = None) -> list[tuple[str, int, str]]:
@@ -154,6 +192,17 @@ def selftest() -> int:
     bad += ["a note read today was called cold"] * ("2020-01-03_old-read-today.md" in found)
     bad += ["a new note was called cold"] * any(name.endswith("_new.md") for name in found)
     bad += ["the least read did not come first"] * (found[:1] != ["2020-01-01_old-unread.md"])
+    bad += ["use was told with no log of it"] * any("used" in line for line in cold_lines(root))
+    log = root / ".claude" / "scratch" / "cited.jsonl"           # recall.cited's, where there is no git folder
+    log.parent.mkdir()
+    long_ago, today = "memory/decisions/2020-01-02_old-read-long-ago.md", "memory/decisions/2020-01-03_old-read-today.md"
+    log.write_text("".join(json.dumps({"session": s, "at": "2026-12-01", "notes": n}) + "\n" for s, n in (
+        ("a", {long_ago: True, today: False}), ("a", {long_ago: False, today: False}), ("b", {long_ago: False, today: False}),
+        ("c", {today: False, "memory/gone.md": False}))) + "broken\n[1]\n", encoding="utf-8")
+    bad += [f"use was counted as {used(root)}"] * (used(root).get(long_ago) != (2, 1) or used(root).get(today) != (3, 0))
+    said = cold_lines(root)
+    bad += [f"cold said {said}"] * (not any(long_ago in line and "used by 1 of 2 sessions" in line for line in said)
+                                    or not said[-1].endswith(today) or "3 sessions" not in said[-1] or any("gone.md" in line for line in said))
     moved = archive(root)
     bad += ["archive did not move every cold note"] * (len(moved) != len(found))
     bad += ["an archived note is still in the memory folder"] * any((root / note).exists() for note in moved)
@@ -191,10 +240,7 @@ if __name__ == "__main__":
         rest = sys.argv[2:]
         days = int(rest[rest.index("--days") + 1]) if "--days" in rest else DAYS
         repo = next((a for a in rest if not a.startswith("--") and not a.isdigit()), os.environ.get("CLAUDE_PROJECT_DIR") or ".")
-        rows = cold(Path(repo).resolve(), days)
-        for note, reads, last in rows:
-            print(f"{reads:>4} reads  last {last:<10}  {note}")
-        print(f"{len(rows)} notes not read in {days} days." if rows else f"Every note was read in the last {days} days.")
+        print("\n".join(cold_lines(Path(repo).resolve(), days)))
         sys.exit(0)
     if sys.argv[1:2] in (["archive"], ["unarchive"]):
         rest = sys.argv[2:]

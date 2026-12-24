@@ -4,4 +4,4 @@ allowed_tools: [Skill, Read]
 tags: [learning]
 ---
 
-Explain what an API is. I'm not technical at all.
+ghm Explain what an API is. I'm not technical at all.

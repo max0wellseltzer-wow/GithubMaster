@@ -60,7 +60,9 @@ def read_text(path: Path) -> str:
 def pieces(repo: Path) -> list[dict]:
     """Every row of PIECES.md: path, name (its last part), group (kits/<group>/ or None), what, refuses."""
     out = []
-    for line in read_text(repo / "workshop/maps/PIECES.md").splitlines():
+    sys.path[:0] = [p for p in [str(Path(__file__).resolve().parent)] if p not in sys.path]
+    import mapGHM          # PIECES.md is generated, not committed: written first when missing (not in a temp repo)
+    for line in mapGHM.text(repo).splitlines():
         m = PIECE_ROW.match(line)
         if not m:
             continue

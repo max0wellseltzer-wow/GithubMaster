@@ -114,6 +114,8 @@ def save(target: Path, settings: dict) -> None:
     if target.parent.name == ".claude":
         own_file(target.parent.parent, target)
     board = target.with_name("switchboard.json")
+    if target.name == "settings.json":
+        unlist(target, settings)
     slots = None
     if target.name == "settings.json" and board.is_file():    # a switchboard workspace: new hooks become its slots
         slots = json.loads(board.read_text(encoding="utf-8-sig"))
@@ -126,6 +128,28 @@ def save(target: Path, settings: dict) -> None:
     if slots is not None:
         swap_in(board, json.dumps(slots, indent=2) + "\n")
     swap_in(target, text)
+
+
+def unlist(target: Path, settings: dict) -> None:
+    """Take out of `settings` each SessionStart hook the workspace's start list already runs (.claude/startpack.txt,
+    read by kits/hookkit.hooks_in_force: the one reader of where hooks are listed). An installer sees its start hook
+    missing from settings.json, adds it, and the hook then ran twice at every start: once from the list and once as
+    a new hook or slot (found 2026-12-18 with doctor.base's start_hook on GithubMaster)."""
+    starts = settings.get("hooks", {}).get("SessionStart") if isinstance(settings.get("hooks"), dict) else None
+    if not starts or not target.with_name("startpack.txt").is_file():
+        return
+    source = lambda matcher: "" if matcher in (None, "*") else matcher  # noqa: E731
+    listed = {(source(row["matcher"]), row["command"]) for row in piece(LOADOUT / "kits" / "hookkit.py").hooks_in_force(
+        target.parent.parent, "SessionStart") if row["source"] == "startpack.txt"}
+    kept = []
+    for group in starts:
+        left = [hook for hook in group.get("hooks", []) if (source(group.get("matcher")), hook.get("command")) not in listed]
+        if left:
+            kept.append({**group, "hooks": left})
+    if kept:
+        settings["hooks"]["SessionStart"] = kept
+    else:
+        del settings["hooks"]["SessionStart"]
 
 
 def usage_lines(doc: str | None) -> str:
@@ -495,6 +519,22 @@ def unhook_scripts(repo: Path, needle: str, matcher: str | None = None, script: 
     if removed:
         save(target, settings)
     return removed
+
+
+def unpermit(repo: Path, kind: str, rules: list) -> int:
+    """Take rules out of permissions.<kind> in the repo's settings.json (a piece that stopped writing them).
+    Returns how many went; the file is not written when none did."""
+    target = repo_folder(repo) / ".claude" / "settings.json"
+    if not target.is_file():
+        return 0
+    settings = json.loads(target.read_text(encoding="utf-8-sig"))
+    have = settings.get("permissions", {}).get(kind, [])
+    kept = [rule for rule in have if rule not in rules]
+    if len(kept) == len(have):
+        return 0
+    settings["permissions"][kind] = kept
+    save(target, settings)
+    return len(have) - len(kept)
 
 
 def unhook(repo: Path, needle: str, matcher: str | None = None, script: bool = False) -> int:
@@ -1689,6 +1729,21 @@ def selftest() -> int:
         command = start_hook(repo, own)
         if not command.startswith('python -B "$CLAUDE_PROJECT_DIR/loadout/toolGHM.py"'):
             problems.append(f"a tool inside the repo is not named under a live $CLAUDE_PROJECT_DIR (escaped, it never runs): {command}")
+        # the start list already runs the tool: settings.json then names only cache_startpack.py --hook (2026-12-18)
+        target = repo / ".claude" / "settings.json"
+        held = target.read_text(encoding="utf-8")
+        target.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py" --hook'}]}]}}), encoding="utf-8")
+        (repo / ".claude" / "startpack.txt").write_text(f"# list\nfirst {command}\n", encoding="utf-8")
+        start_hook(repo, own)
+        if "toolGHM.py" in target.read_text(encoding="utf-8"):
+            problems.append("a start hook the start list already runs was added to settings.json: it runs twice")
+        (repo / ".claude" / "startpack.txt").write_text("# list\n", encoding="utf-8")
+        start_hook(repo, own)
+        if "toolGHM.py" not in target.read_text(encoding="utf-8"):
+            problems.append("a start hook the start list does not run was not added")
+        (repo / ".claude" / "startpack.txt").unlink()
+        target.write_text(held, encoding="utf-8")
     with tempfile.TemporaryDirectory() as tmp:            # Windows, planted: PATH names the WSL launcher first
         git_exe, bash_exe = Path(tmp) / "Git" / "cmd" / "git.exe", Path(tmp) / "Git" / "bin" / "bash.exe"
         wsl = {"bash": r"C:\Windows\System32\bash.exe", "git": str(git_exe)}

@@ -7,7 +7,7 @@
 
 The start set: CLAUDE.md and CLAUDE.local.md at the repo's root, .claude/settings.json, .mcp.json and .claude/rules/*.md.
 Each file's sha-256 is kept in the git folder through hookkit (never tracked), as the first start's record. A file added or
-removed since is named too. Compact starts are left alone (cache.resetlog logs those).
+removed since is named too. Compact starts are left alone (cache.resetlog tells of those).
 Why: card 156 (bred from `cache.handoff` x `cache.freeze`, symbiogenesis): handoff carries state; freeze compares starts; this
 child checks that a resumed or cleared session loads the same prefix as the first start. Card kill test: dies if every
 resume differs for a cause no edit can change (then there is nothing to fix). Not measured yet.
