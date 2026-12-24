@@ -12,7 +12,8 @@ Told once, in order of worth, with no side effects: a script registered twice (i
 .claude/hooks copy) runs once, keyed on its file name and arguments; a block two hooks print alike is told
 once; the preset's rules come first, then the card index, then the state packet, then the rest, so a cut at
 CAP takes the least of it; lines meant for the session that started (RTK savings, the doctor's report) are
-left out; a group whose matcher names another source (compact) is not run. Hooks run with GHM_SUBAGENT=1,
+left out, and the doctor, all of whose lines are such, is not run at all (16.9 s a helper against 0.7 s, same text,
+2026-12-24); a group whose matcher names another source (compact) is not run. Hooks run with GHM_SUBAGENT=1,
 so the ones that write state (the doctor's told stamp, a graph rebuild) can leave it alone. A lean-reader or
 Explore agent gets the card index only. Any other part (kind "other": notices, fault lists, reminders) is
 given as its first line only, at most HEADLINE bytes: the subagent learns it exists, the owner's detail stays
@@ -63,6 +64,7 @@ FOR_TYPE = {"lean-reader": {"cards", "memory"}, "Explore": {"cards"}, "apex-read
             "claude-code-guide": set(), "statusline-setup": set()}
 MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
              "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
+NOT_RUN = ("subagent_start.py", "doctorGHM.py")     # this hook itself; and one whose every line is MAIN_ONLY, which may also mend and stamp "told"
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 
@@ -153,7 +155,7 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     for row in start_commands(settings):
         command = str(row.get("command") or "").strip()
         key = sub_key(command)
-        if not matches(row) or not command or not key or "subagent_start.py" in command or key in ran:
+        if not matches(row) or not command or not key or any(name in command for name in NOT_RUN) or key in ran:
             continue                              # a hook registered twice (two copies of one script) runs once
         ran.add(key)
         jobs.append((command, key))
@@ -282,15 +284,20 @@ def selftest() -> int:
             "print('@ .  repo  3 files\\nThis repo has a card index. use it')\n"
             "print('RTK is on: 9 tokens saved')\n"
             "print('PRESET lean-x\\n1. one\\n2. two\\n3. three\\n4. four\\n5. five')\n", encoding="utf-8")
+        (hooks / "doctorGHM.py").write_text("import os\nopen(os.path.join(os.path.dirname(__file__), 'doctor-ran.txt'), 'w').close()\n"
+                                            "print('doctorGHM: 1 fault')\n", encoding="utf-8")
         (ROOT / "loadout").mkdir()
         (ROOT / "loadout/count_hook.py").write_text((hooks / "count_hook.py").read_text(), encoding="utf-8")
         run = lambda where, *args: {"hooks": [{"type": "command",  # noqa: E731
                                               "command": f'python -S -B "$CLAUDE_PROJECT_DIR/{where}/count_hook.py"' + "".join(" " + a for a in args)}]}
         (ROOT / ".claude/settings.json").write_text(json.dumps({"hooks": {"SessionStart": [
+            {"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"'}]},
             say("OTHER FIRST"), run(".claude/hooks"), run("loadout"), say("OTHER FIRST"),
             say("OTHER HEAD\nOTHER LINE TWO"),
             dict(say("ONLY AT COMPACT"), matcher="compact")]}}), encoding="utf-8")
         text = told({"agent_type": "lean-worker"})
+        if (hooks / "doctor-ran.txt").exists():
+            problems.append("the doctor was run for a subagent, which is told none of its lines")
         ran = (hooks / "ran.txt").read_text() if (hooks / "ran.txt").is_file() else ""
         if ran != "1":
             problems.append(f"a script registered twice ran {len(ran)} times, or without GHM_SUBAGENT=1 ({ran!r})")
