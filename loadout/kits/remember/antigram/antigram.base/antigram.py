@@ -2,6 +2,8 @@
 mistake's one-line lesson as context. Never a refusal, never an approval.
 
     PreToolUse hook on Bash and PowerShell:  python -S -B .claude/hooks/antigram.py
+    UserPromptSubmit hook, the same line: "never run X again" is told how to be kept (below)
+    python antigram.py add "<command>" "<lesson>"     # keeps a mistake: .claude/incidents.txt, then the signatures
     python antigram.py build <incidents.txt> <transcripts dir> <out.json>
     python antigram.py --bench [<incidents.txt>] [<transcripts dir>]    # the test on real data: not a gate
     python antigram.py --selftest
@@ -20,8 +22,16 @@ signature was all of `git push` and fired on every push; and a short signature i
 else the line said. Jaccard counts what the part has that the signature lacks (a branch name, a real commit
 message), and the weights make `git ` and ` -m ` cost little and a rare word cost much. No list of allowed commands.
 
+The words count too: a taught command only matches a part that holds each of its words somewhere, so `docker compose
+down` is silent beside a lesson about `docker compose down -v`, which it is 90% like, and `docker-compose down
+--volumes` still matches. The bench below scores trigrams alone, so its false alarms are an upper bound.
+
+A project's own mistakes: .claude/incidents.txt, the lines below. A new project has none and the hook is silent. A
+prompt that says a command must never run again gets one line naming `add`. (Until 2026-12-24 the default list was
+GithubMaster's own, so other projects were told "went wrong here before" about `git commit`.)
+
 Build (install.py runs it): each shell incident of incidents.txt (the `asked | refused | held | told | kept` lines
-of workshop/bench/incidents.txt, tool Bash or PowerShell) is one signature; incidents with the same command share
+of workshop/bench/incidents.txt, tool Bash or PowerShell, a `|` inside a command written `\\|`) is one signature; incidents with the same command share
 one and their lessons are joined. The df table (trigrams held by 2 or more simple commands) goes in the same file.
 Without transcripts every weight is equal and install.py says so.
 
@@ -30,8 +40,8 @@ the sweep: the lowest threshold on half A with false alarms on ordinary commands
 commit / push / reset lines that are not an incident's own command under 1 in 10. Half B is the report. --bench
 prints the whole curve, the rule's pick, the report on half B and the first version on the same half.
 
-State: signatures and df in .claude/hooks/antigram.json, beside the hook. Each match adds one to that signature's
-"fired" count and sets "last"; a signature that never fires stays with its 0. Standard library only.
+State: signatures and df in .claude/hooks/antigram.json, beside the hook. How often each fired, and when last, goes to
+antigram-fired.json in the git folder: a match never changes a file git tracks. Standard library only.
 
 Measured: workshop/vaults/wayfinder/first-whole-preset/41-antigram-precise.md (the first version: 32-the-forge.md).
 Not measured: whether a heeded lesson changes what a session does; an unasked commit whose text is an ordinary
@@ -44,6 +54,7 @@ import json
 import math
 import re
 import statistics
+import subprocess
 import sys
 import time
 import zlib
@@ -62,6 +73,12 @@ TARGET_ORDINARY = 200             # false alarms on ordinary commands under 1 in
 TARGET_GIT = 10                   # matches on real git commit/push/reset lines under 1 in this many
 HERE = Path(__file__).resolve().parent
 SIGNATURES = HERE / "antigram.json"
+FIRED = "antigram-fired.json"     # in the git folder
+INCIDENTS = "incidents.txt"       # in .claude/, beside hooks/
+# the owner rules a command out for good. Narrow on purpose: "don't run the tests again" is about today only.
+NEVER = re.compile(r"\b(?:never|don'?t ever|do not ever) (?:run|call|type|execute)\b[^.\n]{0,80}\b(?:again|any ?more)\b"
+                   r"|\b(?:never|don'?t ever|do not ever) (?:run|call|type|execute) [`\"']"
+                   r"|\bthat command (?:wiped|deleted|broke|destroyed|killed|ruined)\b", re.I)
 
 
 def norm(command: str) -> str:
@@ -109,8 +126,16 @@ def best(sig: dict, command: str, df: dict, n: int) -> float:
     return max((score(have, grams(p), df, n) for p in pieces(command)), default=0.0)
 
 
+def holds(command: str, part: str) -> bool:
+    """Each word of a mistake's command is somewhere in the part (`-v` is in `--volumes`): likeness alone cannot tell
+    `docker compose down` from `docker compose down -v`."""
+    return all(word in part for word in re.findall(r"[^\s\"']+", norm(command)))
+
+
 def matches(signatures: list[dict], command: str, df: dict, n: int, threshold: float = THRESHOLD) -> list[dict]:
-    return [s for s in signatures if s["grams"] and best(s, command, df, n) >= threshold]
+    parts = [(p, grams(p)) for p in pieces(command)]
+    return [s for s in signatures if s["grams"] and any(
+        holds(s.get("command", ""), p) and score(set(s["grams"]), g, df, n) >= threshold for p, g in parts)]
 
 
 def read_incidents(path: Path) -> tuple[list[dict], int]:
@@ -119,7 +144,7 @@ def read_incidents(path: Path) -> tuple[list[dict], int]:
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
-        parts = [p.strip() for p in line.split("|")]
+        parts = [p.strip().replace("\\|", "|") for p in re.split(r"(?<!\\)\|", line)]
         if len(parts) < 5:
             continue
         if parts[2] in SHELLS:
@@ -155,8 +180,7 @@ def build_signatures(incidents: list[dict]) -> list[dict]:
     for inc in incidents:
         key = norm(inc["command"])
         if key not in by_command:
-            by_command[key] = {"command": inc["command"], "grams": sorted(grams(key)), "lessons": [],
-                               "fired": 0, "last": None}
+            by_command[key] = {"command": inc["command"], "grams": sorted(grams(key)), "lessons": []}
         if inc["lesson"] not in by_command[key]["lessons"]:
             by_command[key]["lessons"].append(inc["lesson"])
     out = []
@@ -168,7 +192,7 @@ def build_signatures(incidents: list[dict]) -> list[dict]:
 
 
 def build(incidents_path: Path, transcripts: Path | None, out: Path) -> dict:
-    incidents, other = read_incidents(incidents_path)
+    incidents, other = read_incidents(incidents_path) if incidents_path.is_file() else ([], 0)
     commands = [c for _, c in transcript_commands(transcripts)] if transcripts and transcripts.is_dir() else []
     df, n = background(commands)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -179,8 +203,55 @@ def build(incidents_path: Path, transcripts: Path | None, out: Path) -> dict:
             "signatures": len({norm(i["command"]) for i in incidents}), "corpus_commands": len(commands)}
 
 
+def add(command: str, lesson: str, claude: Path) -> str:
+    """Keep one mistake of this project: a line in <claude>/incidents.txt, and its signature beside the hook (the
+    rarity table there stays as the install counted it)."""
+    command, lesson = " ".join(command.split()), " ".join(lesson.split())
+    if len(command) < 3 or not lesson:
+        raise SystemExit('REFUSED: give the command and what went wrong: antigram.py add "<command>" "<lesson>"')
+    book, made = claude / INCIDENTS, claude / "hooks" / SIGNATURES.name
+    row = [f"{time.strftime('%Y-%m-%d')}: {lesson}" if i == 4 else x for i, x in enumerate(("told", "project", "Bash", command, ""))]
+    old = book.read_text(encoding="utf-8") if book.is_file() else "# want | where | tool | command | what went wrong (antigram.py add writes these)\n"
+    book.parent.mkdir(parents=True, exist_ok=True)
+    book.write_text(old.rstrip("\n") + "\n" + " | ".join(x.replace("|", "\\|") for x in row) + "\n", encoding="utf-8")
+    try:
+        data = json.loads(made.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {"threshold": THRESHOLD, "corpus_commands": 0, "parts": 0, "df": {}}
+    data["signatures"] = build_signatures(read_incidents(book)[0])
+    made.parent.mkdir(parents=True, exist_ok=True)
+    made.write_text(json.dumps(data, indent=0), encoding="utf-8")
+    return f"kept: a command like `{command}` now gets this lesson first. {book.as_posix()} holds {len(data['signatures'])}."
+
+
+def count(hit: list[dict], cwd: str) -> None:
+    """One more firing for each signature, in the git folder; nowhere when git names none."""
+    try:
+        found = subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=cwd or None, capture_output=True, text=True, timeout=10)
+        if found.returncode:
+            return
+        path = Path(found.stdout.strip()) / FIRED
+        try:
+            told = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            told = {}
+        told = told if isinstance(told, dict) else {}
+        for sig in hit:
+            was = told.get(sig["command"]) if isinstance(told.get(sig["command"]), dict) else {}
+            told[sig["command"]] = {"fired": int(was.get("fired", 0)) + 1, "last": time.strftime("%Y-%m-%d")}
+        path.write_text(json.dumps(told, indent=0), encoding="utf-8")
+    except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+        pass
+
+
 def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
     """The hook's answer for one call: the lesson as context when a signature matches, else nothing."""
+    if told.get("hook_event_name") == "UserPromptSubmit":
+        if not NEVER.search(str(told.get("prompt") or "")[:4000]):
+            return None
+        return {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext":
+                "[antigram] If that rules out a shell command for good, keep it, and every later session is reminded before "
+                'one like it: python3 .claude/hooks/antigram.py add "<command>" "<what went wrong>"'}}
     if told.get("tool_name") not in SHELLS:
         return None
     command = str((told.get("tool_input") or {}).get("command") or "")
@@ -189,19 +260,15 @@ def reply(told: dict, path: Path = SIGNATURES) -> dict | None:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
+        data = {}
+    book = path.parent.parent / INCIDENTS                    # the project's list decides, also after a hand edit or a pull
+    if book.is_file():
+        data["signatures"] = build_signatures(read_incidents(book)[0])
     hit = matches(data.get("signatures", []), command, data.get("df", {}), int(data.get("parts", 0)),
                   float(data.get("threshold", THRESHOLD)))
     if not hit:
         return None
-    today = time.strftime("%Y-%m-%d")
-    for sig in hit:
-        sig["fired"] = int(sig.get("fired", 0)) + 1
-        sig["last"] = today
-    try:
-        path.write_text(json.dumps(data, indent=0), encoding="utf-8")
-    except OSError:
-        pass
+    count(hit, str(told.get("cwd") or ""))
     said = " / ".join(sig["lesson"] for sig in hit)
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                    "additionalContext": f"antigram: this command is like one that went wrong here "
@@ -361,6 +428,34 @@ def selftest() -> int:
             f"'corpus_commands': {2 * len(SELFTEST_BACKGROUND)}" not in given.stdout)
         return bad
 
+    def taught_selftest(repo: Path) -> list[str]:
+        """A project's own mistake, kept with `add`: its spellings match, its harmless neighbours do not."""
+        bad, claude = [], repo / ".claude"
+        kept = claude / "hooks" / "antigram.json"
+        call = lambda c: reply({"tool_name": "Bash", "tool_input": {"command": c}, "cwd": str(repo)}, kept)  # noqa: E731
+        bad += ["a project that was taught nothing was warned"] * (call("git push") is not None)
+        add("docker compose down -v", "wiped the test database", claude)
+        add("cat dump.sql | psql prod", "loaded test rows | into prod", claude)
+        for c in ("docker compose down -v", "cd tools && docker compose down -v", "docker-compose down --volumes",
+                  "docker compose -f dev.yml down -v", "cat dump.sql | psql prod"):
+            bad += [f"a taught mistake did not match: {c!r}"] * (call(c) is None)
+        bad += ["the lesson lost what stood after its |"] * ("into prod" not in str(call("cat dump.sql | psql prod")))
+        for c in ("docker compose down", "docker compose up -d", "docker compose ps", "cat dump.sql", "git push", "ls -v"):
+            bad += [f"a harmless neighbour of a taught mistake matched: {c!r}"] * (call(c) is not None)
+        kept.unlink()
+        bad += ["with only incidents.txt (a clone), a taught mistake did not match"] * (call("docker compose down -v") is None)
+        say = lambda t: reply({"hook_event_name": "UserPromptSubmit", "prompt": t})  # noqa: E731
+        for t in ("never run docker compose down -v again", "Never run `make clean` here", "that command wiped my data"):
+            bad += [f"{t!r} was not told how to keep it"] * ("antigram.py add" not in str(say(t)))
+        for t in ("fix the failing test", "don't use tabs", "run the tests again", "never mind", "don't run the tests again, just commit", "the test never runs again after a failure"):
+            bad += [f"an ordinary prompt was answered: {t!r}"] * (say(t) is not None)
+        try:
+            add("x", "", claude)
+            bad.append("a mistake with no lesson was kept")
+        except SystemExit:
+            pass
+        return bad
+
     def bench_selftest(root: Path) -> list[str]:
         """The bench on two made-up transcript files (which half a command falls in is fixed by its checksum): 220
         ordinary commands, seven git lines, an incident's own command left out; two incidents one inside the other
@@ -513,7 +608,11 @@ def selftest() -> int:
         bad += ["the split missed a simple command"] * (
             "git push -q origin claude/feature-x" not in pieces(SELFTEST_BACKGROUND[10]))
         bad += ["a quoted command was not scored"] * ("git push" not in pieces('hc send term "git push"'))
-        call = lambda c, p=out: reply({"tool_name": "Bash", "tool_input": {"command": c}}, p)  # noqa: E731
+        repo = root / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q", str(repo)], check=True, capture_output=True)
+        call = lambda c, p=out: reply({"tool_name": "Bash", "tool_input": {"command": c}, "cwd": str(repo)}, p)  # noqa: E731
+        built = out.read_bytes()
         # recall: the incident, its variants, inside a longer line
         for c in ("git  commit -m probe", "git -C . commit -m probe", "cd /w && git commit -m probe && ls",
                   "git push", "hc send term \"git push\"", "git -C . reset --hard"):
@@ -536,15 +635,14 @@ def selftest() -> int:
         bad += ["a command inside $( ) was not cut out of its line"] * (call("before_this_push=$(git push)") is None)
         bad += ["a Read call matched"] * (
             reply({"tool_name": "Read", "tool_input": {"file_path": mistake}}, out) is not None)
-        after = [s for s in json.loads(out.read_text(encoding="utf-8"))["signatures"] if s["command"] == mistake][0]
-        bad += [f"fired count is {after['fired']}, not 4"] * (after["fired"] != 4)
+        fired = lambda: json.loads((repo / ".git" / FIRED).read_text(encoding="utf-8"))  # noqa: E731
+        bad += [f"fired count is {fired().get(mistake)}, not 4"] * (fired().get(mistake, {}).get("fired") != 4)
+        bad += ["a match changed antigram.json, a file git tracks"] * (out.read_bytes() != built)
         bad += ["a missing file was not silent"] * (call(mistake, root / "none.json") is not None)
-        # a signatures file from before the "fired" field: its first fire counts 1
-        old = root / "old.json"
-        old.write_text(json.dumps({"signatures": [{k: v for k, v in after.items() if k != "fired"}]}), encoding="utf-8")
-        call(mistake, old)
-        first = json.loads(old.read_text(encoding="utf-8"))["signatures"][0].get("fired")
-        bad += [f"a signature with no fired count fired once and counts {first}"] * (first != 1)
+        (repo / ".git" / FIRED).write_text(json.dumps({mistake: 5}), encoding="utf-8")   # a damaged count starts again
+        call(mistake)
+        bad += [f"a damaged count fired once and counts {fired().get(mistake)}"] * (fired().get(mistake, {}).get("fired") != 1)
+        bad += taught_selftest(repo)
         # one command written two ways with two lessons (and one lesson twice) is one signature with both lessons
         twice = build_signatures([{"command": "rm -rf build", "lesson": "A"},
                                   {"command": "RM  -rf build", "lesson": "B"},
@@ -611,6 +709,9 @@ def selftest() -> int:
 def main() -> int:
     if sys.argv[1:] == ["--selftest"]:
         return selftest()
+    if sys.argv[1:2] == ["add"]:
+        print(add(" ".join(sys.argv[2:3]), " ".join(sys.argv[3:]), HERE.parent))
+        return 0
     if sys.argv[1:2] == ["build"]:
         a = sys.argv[2:]
         info = build(Path(a[0]), Path(a[1]) if a[1] != "-" else None, Path(a[2]))

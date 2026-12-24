@@ -4,19 +4,20 @@
     python install.py --selftest      the installer's own checks; the hook's are in route_focus.py --selftest
 
 Copies route_focus.py, hookkit.py (kits/) and synapse.py (from index.synapse, the way index.sessions reaches index.trigram)
-to <repo>/.claude/hooks/ and wires ONE hook entry of its own, on UserPromptSubmit. SubagentStart is NOT wired: the hooks
+to <repo>/.claude/hooks/ and wires one hook entry of its own on UserPromptSubmit (the card) and one on SessionStart (startup: the table is learned
+again in the background when it is missing or 12 hours old). SubagentStart is NOT wired: the hooks
 reference lists what that event carries (the common fields, `agent_id`, `agent_type`) and a prompt is not among them, so a
 hook there could never build a card and would cost a process at every helper's start for nothing (route_focus.py says more).
 It is its own entry: it does not go through route.nerve or route.reflex and does not touch their lines; it stacks with either. Nothing else is
 written: the table (synapse.json) and the ledger (lace-cards.jsonl, not route.reflex's lace-ledger.jsonl: one file, one writer) live in the git folder, made by `synapse.py learn` and by
-the hook, never tracked. Without a table the hook says nothing; run `python .claude/hooks/synapse.py learn` once.
+the hook, never tracked. Without a table the hook says nothing; the start hook learns one from this checkout's transcripts.
 Before the first write it asks about every place it will write (settings_merge.ready: no folder on the way is a link or a file,
 no place holds a folder or a pipe, the settings parse and have the shape they are edited as), and it copies synapse.py before it
 wires the hook, so a hook is never wired whose import is missing. Safe to run twice; a link at a copy's name is replaced, never
 written through.
 Why: no code runs at prompt time today (grounding note hooks-plumbing, gap G2), so a session that is not told where past
 sessions like this one went searches for it first. route_focus.py says what the card is and when it is silent.
-Cost every session: 0 bytes at start; one hook process per prompt (route_focus.py has the cost and the worst case).
+Cost every session: 0 bytes at start; one hook process per start and per prompt (route_focus.py has the cost and the worst case).
 Measured: not measured on the bench; no token saving and no hit rate is claimed here.
 """
 
@@ -31,7 +32,7 @@ G = next(p for p in HERE.parents if p.name == "loadout")   # loadout/, at any de
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402   kit, place, ready: the one way a piece's file reaches a workspace
 
-HOOKS = {"UserPromptSubmit": ""}             # not SubagentStart: that event carries no prompt (the docstring says where that is read)
+HOOKS = {"UserPromptSubmit": "", "SessionStart": "startup"}             # not SubagentStart: that event carries no prompt (the docstring says where that is read)
 LINE = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/route_focus.py" --hook'
 
 
@@ -59,7 +60,7 @@ def selftest() -> int:
         found = [h["command"] for group in hooks.get(event, []) for h in group.get("hooks", [])]
         bad += [f"{event} holds {found}, wanted its one line {LINE!r}"] * (found != [LINE])
     bad += [f"hooks for other events were wired: {sorted(hooks)}"] * (sorted(hooks) != sorted(HOOKS))
-    bad += [f"hooks holds the keys {sorted(hooks)}, wanted exactly ['UserPromptSubmit'] (SubagentStart carries no prompt)"] * (sorted(hooks) != ["UserPromptSubmit"])   # written out, not read from HOOKS
+    bad += [f"hooks holds the keys {sorted(hooks)}, wanted exactly ['SessionStart', 'UserPromptSubmit'] (SubagentStart carries no prompt)"] * (sorted(hooks) != ["SessionStart", "UserPromptSubmit"])   # written out, not read from HOOKS
 
     other = Path(tempfile.mkdtemp())                     # beside another piece's hook: both stay, in order, and a tuned limit stays
     (other / ".claude").mkdir()

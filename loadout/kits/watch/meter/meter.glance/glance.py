@@ -15,8 +15,10 @@ Extended 2026-12-18 (idea #42): the same line also shows, each only when it is k
                assistant rows (the payload's transcript_path), one count per message id (a message is written in parts)
     leak P%    cache writes / all input tokens: the share of context paid at the write price instead of read
     deck #ID   Deck's active task (DECK_HOME or ~/.deck state.json; the focus project's first), when Deck is there
-    trips N    guard trips today: hook refusals in today's transcripts of this project (a PreToolUse deny, a blocking
-               hook error). Their wording is fixture-tested here; no real refusal was in a transcript to check against
+    trips N    guard trips today: the tool calls a hook refused in today's transcripts of this project, once each: a
+               tool_result marked is_error whose text starts with `PreToolUse:` (seen in a real transcript of Claude
+               Code, 2026-12-24). Until then the words were counted wherever they stood: 3 for one refusal, and 3 for
+               a grep that printed them
 """
 
 from __future__ import annotations
@@ -52,8 +54,20 @@ def line(rows: list[int]) -> str:
     return f"spent {sum(rows)} / cap {cap}, {direction(rows)}"
 
 
-TRIP = re.compile(r"hook_blocking_error|hook_denied|hook_permission_decision|PreToolUse:\w+ hook (?:error|denied)"
-                  r"|permissionDecision\W+deny|blocked by (?:a )?hook|hook (?:denied|blocked) this")
+TRIP = re.compile(r"PreToolUse:[\w-]+ hook (?:error|denied|blocking)")
+
+
+def refusals(line: str) -> int:
+    """How many tool calls one transcript row says a hook refused."""
+    if '"tool_result"' not in line or "PreToolUse:" not in line:
+        return 0
+    try:
+        body = (json.loads(line).get("message") or {}).get("content")
+    except (ValueError, AttributeError):
+        return 0
+    text = lambda c: c if isinstance(c, str) else "".join(str(p.get("text") or "") for p in c or [] if isinstance(p, dict))  # noqa: E731
+    return sum(isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error") is True
+               and bool(TRIP.match(text(b.get("content")))) for b in body if isinstance(body, list))
 
 
 def session(transcript: str) -> tuple[int, int]:
@@ -103,7 +117,8 @@ def trips(transcript: str, now: float | None = None) -> int:
         try:
             if time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)) != day:
                 continue
-            count += len(TRIP.findall(path.read_text(encoding="utf-8", errors="replace")))
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                count += sum(map(refusals, handle))
         except OSError:
             continue
     return count
@@ -152,7 +167,14 @@ def selftest() -> int:
     talk.write_text("\n".join(json.dumps(r) for r in [
         {"type": "assistant", "message": {"id": "m1", "usage": {**usage, "output_tokens": 1}}},
         {"type": "assistant", "message": {"id": "m1", "usage": usage}},
-        {"type": "user", "attachment": {"type": "hook_blocking_error", "hookEvent": "PreToolUse"}},
+        {"type": "attachment", "attachment": {"type": "hook_blocking_error", "hookEvent": "PreToolUse"}},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": True,
+                                                                  "content": "PreToolUse:Edit hook error: not here"}]},
+         "toolUseResult": "Error: PreToolUse:Edit hook error: not here"},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": False,
+                                                                  "content": "a.log: PreToolUse:Edit hook error: old"}]}},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": True,
+                                                                  "content": "Exit code 1\nPreToolUse:Edit hook denied this"}]}},
         {"type": "user", "content": "nothing here"}]) + "\n", encoding="utf-8")
     deck = here.with_name("deck")
     deck.mkdir()
