@@ -127,6 +127,23 @@ def bare(command: str) -> str:
     return re.sub(r'^sh\s+"[^"]*hookrun"\s+', "", command.strip())
 
 
+_WARM_PY = re.compile(r"^python[\d.]*(\s+-[A-Za-z]+)*\s+")
+_FOLDER = re.compile(r'"?[^"\s]*[\\/]([\w.+-]+\.py)"?')
+
+
+def hook_key(command: str) -> str:
+    """What makes two commands one hook: no hookrun wrapper, no python flags, no folder before the script's name."""
+    return _FOLDER.sub(r"\1", _WARM_PY.sub("python ", bare(command)))
+
+
+def same_hook(a: str, b: str) -> bool:
+    """One hook however it is run: `python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/x.py" --start`, the piece's own
+    `.../loadout/kits/.../x.py --start` and the warm `sh .../hookrun python ... x.py --start` are the same hook (no two
+    hook files share a name: checkupGHM). Matched on the exact command, an installer run again on GithubMaster added
+    `rtk_guard~2` beside the slot that runs the piece where it lives, and the guard ran twice per Bash (2026-12-18)."""
+    return a == b or hook_key(a) == hook_key(b)
+
+
 def packed(repo: Path) -> set:
     """The start hooks cache.startpack runs itself (its list, `first ` and `@REGEX ` marks taken off)."""
     listed = repo / ".claude" / "startpack.txt"
@@ -136,17 +153,17 @@ def packed(repo: Path) -> set:
 
 def absorb(settings: dict, board: dict, pack: set = frozenset()) -> dict:
     """Move every plain (not async) hook in settings into board's slots; wire one board entry per event.
-    A hook already a slot (same event, matcher and command) is dropped from settings, never doubled. While a slot runs
-    cache.startpack, a start hook its list (pack) holds is no slot of its own: it ran twice and the session read its
+    A hook already a slot (same event, matcher and hook: same_hook) is dropped from settings, never doubled. While a slot
+    runs cache.startpack, a start hook its list (pack) holds is no slot of its own: it ran twice and the session read its
     text twice (2026-12-18: an apply re-wired doctorGHM, readyGHM, state_packet and plan_guard; doctor's 473 B came twice)."""
     starts = any(s["event"] == "SessionStart" and "cache_startpack" in s["command"] for s in board["slots"])
     doubled = (lambda event, command: starts and event == "SessionStart" and bare(command) in pack)
     board["slots"] = [s for s in board["slots"] if not doubled(s["event"], s["command"])]
-    # one hook, one slot per event and matcher: `sh .../hookrun python x.py` and `python x.py` are the same hook, and an
-    # apply that wired the bare form beside the wrapped one ran it twice (2026-12-18: save_ladder at 3 events, plan_guard)
+    # one hook, one slot per event and matcher: `sh .../hookrun python x.py`, `python x.py` and the piece's own path are
+    # the same hook, and an apply that wired one form beside another ran it twice (2026-12-18: save_ladder, plan_guard)
     seen, once = set(), []
     for s in board["slots"]:
-        same = (s["event"], s.get("matcher", ""), bare(s["command"]))
+        same = (s["event"], s.get("matcher", ""), hook_key(s["command"]))
         if same not in seen:
             seen.add(same)
             once.append(s)
@@ -163,7 +180,7 @@ def absorb(settings: dict, board: dict, pack: set = frozenset()) -> dict:
                     left.append(hook)
                     continue
                 if doubled(event, command) or any(
-                        s["event"] == event and bare(s["command"]) == bare(command) and s.get("matcher", "") == group.get("matcher", "")
+                        s["event"] == event and same_hook(s["command"], command) and s.get("matcher", "") == group.get("matcher", "")
                         for s in board["slots"]):
                     continue
                 sid, n = f"{event}:{slot_name(command)}", 2
@@ -695,6 +712,19 @@ def selftest() -> int:
             assert is_board(json_in(repo, SETTINGS)["hooks"]["UserPromptSubmit"][0]["hooks"][0]["command"])
             assert run("UserPromptSubmit", {"prompt": "hi"})[1]["hookSpecificOutput"]["additionalContext"] == "X"
             assert settings_merge.unhook(repo, "x.py") == 1 and "UserPromptSubmit" not in json_in(repo, SETTINGS)["hooks"]
+            # the same hook run from its installed copy beside a slot that runs it warm where it lives: not doubled
+            lives = 'sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" python -S -B "$CLAUDE_PROJECT_DIR/loadout/kits/zz/zz.py"'
+            b = json_in(repo, MANIFEST)
+            b["slots"].append({"id": "PreToolUse:zz", "event": "PreToolUse", "matcher": "Bash", "command": lives,
+                               "timeout": 1800, "mode": "on", "cap": 0})
+            write_whole(repo / MANIFEST, b)
+            n = len(b["slots"])
+            settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command",
+                                 "command": 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/zz.py"'}]}]})
+            assert len(json_in(repo, MANIFEST)["slots"]) == n, "a hook already a slot under another path was doubled"
+            assert same_hook(lives + " --start", "python -B .claude/hooks/zz.py --start")
+            assert not same_hook(lives, lives + " --start") and not same_hook(lives, lives.replace("zz.py", "zy.py"))
+            assert settings_merge.unhook(repo, "/zz.py") == 1
 
         set_lever(repo, "env.MAX_THINKING_TOKENS", "8000")
         set_lever(repo, "claudeMdExcludes", '["**/old/CLAUDE.md"]')
