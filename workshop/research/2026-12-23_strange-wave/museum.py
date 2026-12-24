@@ -1,10 +1,10 @@
-"""museum.py: everything in this folder on one page to play with: the dream, the music, the rock, the hollows.
+"""museum.py: everything in this folder on one page to play with, from the dream to the sealed bets.
 
     python -B museum.py OUT.html      write the page (page.html with today's numbers put in); nothing else is written
     python -B museum.py --selftest
 
 The music: one column is one hour of GHM's history, one voice is one part of the repo, a commit is a note and a fix is
-the note a half step off. Reads git only.
+the note a half step off. The scars room installs every guard alone in temp folders (about 20 s); the rest reads git only.
 """
 from __future__ import annotations
 
@@ -15,10 +15,13 @@ from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
+import antibodies
+import confess
 import dream
 import ghosts
 import hollows
 import strata
+import tree
 
 VOICES = ["loadout", "workshop", "apps", "elsewhere"]
 
@@ -49,6 +52,30 @@ def tokens(text: str) -> list[list[str]]:
     return [[t, next(iter(ghosts.words(t)), "")] for t in re.split(r"([A-Za-z]{3,})", text) if t]
 
 
+def scars(got: dict) -> list[list]:
+    """[the act, where it comes from, the guards that stop it alone], the least guarded first."""
+    return sorted(([n, why, got["stops"][n]] for n, why in got["antigens"]), key=lambda r: len(r[2]))
+
+
+def rooms(alive: dict[str, str]) -> dict:
+    """The second wave's rooms: the tree and its twins, the scars, the confessions, the sealed bets."""
+    sheet = json.loads((Path(__file__).parent / "bets.json").read_text(encoding="utf-8"))
+    codes = tree.code()
+    twins = tree.converge(tree.pairs(alive, codes))
+    said = confess.confessions()
+    return {
+        "tree": tree.branches(ghosts.vectors(codes)[0]),
+        "twins": [[a, b, round(job, 2), round(how, 2)] for job, how, a, b in twins],
+        "says": {n: re.sub(rf"(?i)^(\W*({'|'.join(map(re.escape, [n, *re.split(r'[.+]', n)]))})\b[.:]*)+\s*", "", " ".join(alive[n].split()))[:170] for t in twins for n in t[2:]},
+        "scars": scars(antibodies.record()),
+        "sins": [[n, deed, where] for n, deed, where, owned in said if not owned],
+        "owned": sum(r[3] for r in said),
+        "bets": {**{k: sheet[k] for k in ("placed", "due", "seal")},
+                 "touched": sorted(sheet["bets"]["touched"].items(), key=lambda b: (-b[1], b[0])),
+                 "fixed": sheet["bets"]["fixed"]},
+    }
+
+
 def data() -> dict:
     alive, dead = ghosts.pieces(), ghosts.dead()
     vecs, weight = ghosts.vectors(alive)
@@ -69,6 +96,7 @@ def data() -> dict:
         "alive": {n: {w: round(x, 3) for w, x in v.items()} for n, v in vecs.items()},
         "hollows": hollows.hollows(vecs, 12),
         "prophecy": hollows.prophecy(hollows.DAYS),
+        **rooms(alive),
     }
 
 
@@ -77,6 +105,7 @@ def selftest() -> int:
                 "@@2026-01-02T03:50:05-05:00|add z\n\nloadout/a\n@@2026-01-03T01:00:00-05:00|docs\n\nREADME.md\n")
     assert got == {"start": "2026-01-02", "hours": 48, "notes": [[3, 0, 2, 1], [25, 3, 1, 0]]}, got
     assert tokens("A red cat.") == [["A ", ""], ["red", "red"], [" ", ""], ["cat", "cat"], [".", ""]]
+    assert scars({"antigens": [["a", "x"], ["b", "y"]], "stops": {"a": ["g"], "b": []}}) == [["b", "y", []], ["a", "x", ["g"]]]
     page = (Path(__file__).parent / "page.html").read_text(encoding="utf-8")
     assert page.count("/*DATA*/null") == 1
     print("MUSEUM OK")

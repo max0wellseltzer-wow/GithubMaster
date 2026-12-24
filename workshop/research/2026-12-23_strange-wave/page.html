@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>GithubMaster asleep</title>
-<meta name="claude:search" content="A night-time museum of strange experiments on a code repository. Read a dream spoken by deleted tools and slide the censor up or down, play the commit history as music, drill through the layers of a rules file, and fuse two tools into a new one. Dark petrol and pink, with a big moon over a house. Also: generative music, git visualisation, word blender.">
+<meta name="claude:search" content="A night-time museum of strange experiments on a code repository. Read a dream spoken by deleted tools and slide the censor up or down, play the commit history as music, drill through the layers of a rules file, fuse two tools into a new one, walk a family tree, hear confessions, and grow a cyst. Dark petrol and pink, with a big moon over a house. Also: generative music, git visualisation, word blender.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -38,6 +38,14 @@ code{font:14px/1.5 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:16px;font-variant-numeric:tabular-nums}
 th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line)}th:first-child,td:first-child{text-align:left}th{color:var(--soft);font-weight:400}td.w{color:var(--pink);font-weight:700}
 .big{font:700 clamp(44px,8vw,76px)/1 Fraunces,Georgia,serif;color:var(--pink);display:block;margin-bottom:6px}
+#tree svg{display:block;width:100%;height:auto;max-width:820px;margin:auto;touch-action:manipulation}
+#tree path{fill:none;stroke:#4f8a8b;stroke-width:1.1}#tree .tw{stroke:var(--pink);stroke-width:1.6;opacity:.6}#tree .tw.on{stroke-width:4;opacity:1}
+#tree circle{fill:var(--soft)}#tree circle.on{fill:var(--pink)}
+.scar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding:11px 0;border-bottom:1px solid var(--line)}.scar p{grid-column:1/-1;margin:0;font-size:15px}
+.scar strong{font-weight:700;color:var(--soft)}.scar.thin strong{color:#ffe3a8}.scar.naked strong{color:var(--pink)}
+blockquote{font:500 clamp(22px,3.2vw,32px)/1.35 Fraunces,Georgia,serif;margin:0 0 16px;max-width:26em;min-height:5.4em}
+#cell svg{display:block;width:100%;max-width:380px;margin:auto}#lump{transition:r .5s}#log{min-height:8em;font:14px/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}#log p{margin:0 0 6px}#log .c{color:var(--pink);font:500 19px/1.4 Fraunces,Georgia,serif}
+@media (prefers-reduced-motion:reduce){#lump{transition:none}}
 </style></head><body>
 <section id="night"><h1>What GithubMaster dreams about</h1>
 <svg viewBox="0 0 1200 430" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A house on a hill at night with one lit window under a pink moon">
@@ -70,6 +78,19 @@ th,td{text-align:right;padding:9px 8px;border-bottom:1px solid var(--line)}th:fi
 <p>I sent the miner back to six past days. It saw only the tools of that day, named its 20 best empty places, and was scored on how close the tools born later came to them. Random pairs of tools got the same chance 200 times.</p>
 <div class="scroll"><table><thead><tr><th>Sent back to</th><th>Alive</th><th>Born later</th><th>Miner</th><th>Random</th><th>Random did as well</th></tr></thead><tbody id="proph"></tbody></table></div>
 <p style="margin-top:18px">It worked while GithubMaster was small. By mid December it was worse than guessing: the later tools went somewhere else. The six days share many of the same later tools, so read this as one hint, not six proofs.</p></div></section>
+<section class="deep"><div><h2>Bats and birds: tools that evolved twice</h2>
+<p>Every living tool hangs on this tree by how its code is written, so relatives sit side by side. A pink arc joins two tools that promise the same job although they are no relatives, the way bats and birds both ended up with wings.</p>
+<div class="row"><label>Look at a pair<select id="twin"></select></label></div>
+<div class="cols"><div id="tree"></div><div id="twins" aria-live="polite"></div></div></div></section>
+<section><div><h2>Old wounds, and who still guards them</h2>
+<p>Each line is an accident that really happened, or an attack kept for practice. I tried it against every guard on its own. <strong id="bare"></strong></p><div id="scars"></div><button class="quiet" id="more"></button></div></section>
+<section class="deep"><div><h2>The confessional</h2><p class="soft">I compared what each tool's code can do with what its own words admit. <span id="honest"></span></p>
+<blockquote id="sin" aria-live="polite"></blockquote><p><code id="proof"></code></p><button id="next">Hear another</button></div></section>
+<section><div class="cols"><div><h2>Sealed bets on next week</h2><p id="sealed"></p><p class="soft">Sent back to six past days, the bettor lost to flat odds until December 11 and has beaten them since, so these may be worth something. The seal makes it plain if a bet is changed later.</p><p><code id="wax"></code></p>
+<label>What will happen to<select id="fam"></select></label><p id="odds" style="margin-top:14px" aria-live="polite"></p></div><div id="top"></div></div></section>
+<section class="deep"><div><h2>Grow a cyst</h2><p>This one is real: it is a new piece for Ember. When the same command keeps failing the same way, something small forms inside the session. It remembers what you stopped noticing. It can only whisper, at the 3rd, 6th and 12th failure.</p>
+<div class="cols"><div id="cell"><svg viewBox="0 0 300 220" role="img" aria-label="A cell with a growing lump inside"><path d="M40 115C35 45 110 15 170 25S275 75 265 130 190 205 125 200 45 175 40 115z" fill="#154347" stroke="#4f8a8b" stroke-width="4"/><circle cx="195" cy="80" r="20" fill="#0d2b2e"/><circle id="lump" cx="125" cy="125" r="0" fill="#ff9fa8"/></svg></div>
+<div><div class="row"><button id="runit">Run the tests</button><button class="quiet" id="edit">Edit cart.py</button><button class="quiet" id="look">Look somewhere else</button><button class="quiet" id="smother">Smother it</button></div><div id="log" aria-live="polite"></div></div></div></div></section>
 <script>{
 const D=/*DATA*/null,$=i=>document.getElementById(i),pc=x=>Math.round(x*100)+'%',esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
@@ -122,4 +143,33 @@ function fuse(){const a=$('a').value,b=$('b').value,A=D.alive[a],B=D.alive[b],m=
 const set=(a,b)=>{$('a').value=a;$('b').value=b;fuse()};$('a').onchange=$('b').onchange=fuse;const any=()=>N[Math.floor(Math.random()*N.length)];$('fuse').onclick=()=>set(any(),any());
 $('holes').innerHTML=D.hollows.map((h,i)=>`<button data-i="${i}">${esc(h[1])} + ${esc(h[2])}</button>`).join('');$('holes').onclick=e=>{const i=e.target.dataset.i;if(i)set(D.hollows[i][1],D.hollows[i][2])};set(D.hollows[9][1],D.hollows[9][2]);
 $('proph').innerHTML=D.prophecy.map(r=>`<tr><td>${nice(r.day)}</td><td>${r.lived}</td><td>${r.born}</td><td class="${r.hollows>r.pairs?'w':''}">${r.hollows.toFixed(3)}</td><td>${r.pairs.toFixed(3)}</td><td>${pc(r.pairs_as_good)}</td></tr>`).join('');
+// tree
+const S=t=>document.createElementNS('http://www.w3.org/2000/svg',t),leaf={},sv=S('svg'),R=300;sv.setAttribute('viewBox','-330 -330 660 660');sv.setAttribute('role','img');sv.setAttribute('aria-label','Family tree of every living tool, drawn as a circle');
+let count=0;const size=t=>typeof t==='string'?1:size(t[0])+size(t[1]),all=size(D.tree),depth=t=>typeof t==='string'?0:1+Math.max(depth(t[0]),depth(t[1])),deep=depth(D.tree);
+const at2=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r].map(x=>x.toFixed(1)).join(' '),line=(d,k)=>{const p=S('path');p.setAttribute('d',d);if(k)p.setAttribute('class',k);sv.append(p);return p};
+function grow(t){if(typeof t==='string'){const a=count++/all*2*Math.PI;leaf[t]=a;return[a,R]}const x=grow(t[0]),y=grow(t[1]),r=R*(1-Math.pow(depth(t)/deep,.6))*.96,a=(x[0]+y[0])/2;
+ line(`M${at2(x[0],x[1])}L${at2(x[0],r)}A${r} ${r} 0 ${y[0]-x[0]>Math.PI?1:0} 1 ${at2(y[0],r)}L${at2(y[0],y[1])}`);return[a,r]}
+grow(D.tree);const arcs=D.twins.map(([a,b])=>line(`M${at2(leaf[a],R)}Q0 0 ${at2(leaf[b],R)}`,'tw')),dots={};
+for(const n in leaf){const c=S('circle'),[x,y]=at2(leaf[n],R+5).split(' '),t=S('title');t.textContent=n;c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',2.6);c.append(t);sv.append(c);dots[n]=c}
+$('tree').append(sv);$('twin').innerHTML=D.twins.map((t,i)=>`<option value="${i}">${esc(t[0])} and ${esc(t[1])}</option>`).join('');
+function twin(){const i=+$('twin').value,t=D.twins[i];arcs.forEach((p,j)=>p.classList.toggle('on',j===i));for(const n in dots){const on=n===t[0]||n===t[1];dots[n].classList.toggle('on',on);dots[n].setAttribute('r',on?8:2.6)}
+ $('twins').innerHTML=`<h3>${esc(t[0])}</h3><p>${esc(D.says[t[0]])}</p><h3>${esc(t[1])}</h3><p>${esc(D.says[t[1]])}</p><p class="soft">Likeness in words ${t[2]}, in code ${t[3]}. It is a place to look, not proof that one is spare.</p>`}
+$('twin').onchange=twin;twin();
+// scars
+const bareN=D.scars.filter(s=>!s[2].length).length,thinN=D.scars.filter(s=>s[2].length===1).length;$('bare').textContent=`${bareN===1?'One has':bareN+' have'} no guard that stops it alone, and ${thinN} hang on a single one.`;
+let open=false;function wounds(){$('scars').innerHTML=(open?D.scars:D.scars.slice(0,7)).map(([n,w,g])=>`<div class="scar ${g.length?g.length<2?'thin':'':'naked'}"><code>${esc(n)}</code><strong>${g.length?g.length<2?'only '+esc(g[0]):g.length+' guards':'nothing'}</strong><p class="soft">${esc(w)}</p></div>`).join('');$('more').style.marginTop='18px';$('more').textContent=open?'Show fewer':`Show all ${D.scars.length}`}
+$('more').onclick=()=>{open=!open;wounds()};wounds();
+// confessions
+$('honest').textContent=`They own up to ${D.owned} deeds. ${D.sins.length} go unsaid, all of them small.`;let si=0;
+function sin(){const[n,d,w]=D.sins[si++%D.sins.length],sw=d.startsWith('obeys ');$('sin').textContent=sw?`I am ${n}. There is a hidden switch in me called ${d.slice(6)}. Set it and I behave differently. I never wrote that down.`:`I am ${n}. I ${({'deletes files':'delete a file of my own','goes to the network':'go out to the network','starts a model':'start a model','changes git':'change git','refuses a call':'refuse calls','kills a process':'kill a process'})[d]||d}, and nothing I say about myself mentions it.`;$('proof').textContent=w}
+$('next').onclick=sin;sin();
+// bets
+const B=D.bets;$('sealed').textContent=`On ${nice(B.placed)} GithubMaster bet on which of its ${B.touched.length} parts would be touched, and which would need fixing, by ${nice(B.due)}. The score can be counted the day after.`;$('wax').textContent='seal '+B.seal;
+const T=Object.fromEntries(B.touched);$('fam').innerHTML=Object.keys(T).sort().map(n=>`<option>${esc(n)}</option>`).join('');function bet(){const n=$('fam').value;$('odds').innerHTML=`<strong>${pc(T[n])}</strong> that someone touches it, <strong>${pc(B.fixed[n]||0)}</strong> that something in it has to be fixed.`}
+$('fam').onchange=bet;$('fam').value=B.touched[0][0];bet();$('top').innerHTML='<h3 style="margin-top:0">Surest to be touched</h3>'+B.touched.slice(0,12).map(([n,p])=>`<div class="bar"><span style="overflow-wrap:anywhere">${esc(n)}</span><span><u style="width:${p*100}%"></u></span><em>${pc(p)}</em></div>`).join('');
+// cyst: the same rule as ember/pieces/cyst.py
+let fails=0,edits=0,cured=false,dead=false;const say=(t,c)=>{const p=document.createElement('p');p.textContent=t;if(c)p.className='c';$('log').prepend(p);while($('log').children.length>7)$('log').lastChild.remove()},lump=()=>$('lump').setAttribute('r',dead||fails<2?0:Math.min(58,8+fails*4.2));
+$('runit').onclick=()=>{if(cured){say('4 passed');if(fails>2&&!dead)say(`The cyst has dissolved: pytest passes after ${fails} failures.`,'c');fails=edits=0;cured=false;lump();return}fails++;say(`TypeError: total is undefined (failure ${fails})`);lump();
+ if(!dead&&[3,6,12].includes(fails))say(`Something small in this session has watched pytest fail ${fails} times with the same error. ${edits?'Between them only cart.py was edited':'Between them no file was edited'}, and the error did not move. It wonders if the cause is somewhere else.`,'c')};
+$('edit').onclick=()=>{edits++;say('edited cart.py')};$('look').onclick=()=>{cured=true;say('opened prices.py, found the missing total, fixed it')};$('smother').onclick=()=>{dead=!dead;$('smother').textContent=dead?'Let it live':'Smother it';say(dead?'.ember/smother created. It is quiet now.':'.ember/smother removed.');lump()};
 }</script></body></html>
