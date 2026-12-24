@@ -102,15 +102,14 @@ const kfmt=n=>n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e4?Math.round(n/1e3)+'k':n.toLoc
 function sigText(s){return s.k==='write'?s.path+' '+s.text.slice(0,400):s.k==='start'?'good morning, new session ':s.k==='read'?s.path+' '+s.text.slice(0,300):s.text}
 const isBad=v=>v==='refuse'||v==='ask'||v==='back';
 /* one trip through the rack; dur is seconds for the head of the signal to cross */
-function trip(sig,rows,dur,done){trip0(sig,rows,dur,done);Buddy.go(fx)}
-function trip0(sig,rows,dur,done){
+function trip(sig,rows,dur,done){
  const s=sig.s,pre=sigText(s),post=s.k==='command'?(s.out||''):s.k==='read'||s.k==='write'?s.text:'',loud=rows.filter(r=>r.v!=='quiet'),quiet=rows.filter(r=>r.v==='quiet');
  let list=rows;if(rows.length>9)list=rows.filter(r=>r.v!=='quiet'||quiet.indexOf(r)<Math.max(0,9-loud.length));
  const x0=34,x1=Wd-52,st=list.map((r,i)=>({r,x:x0+(x1-x0)*(i+1)/(list.length+1),p:info(r.m),hit:0}));
  const firstPost=st.findIndex(a=>a.r.e.startsWith('PostTool')),runX=s.k==='command'&&post?(firstPost<0?x1-22:firstPost===0?st[0].x-(st[0].x-x0)*.45:(st[firstPost-1].x+st[firstPost].x)/2):null;
  const big=Math.max(pre.length,s.k==='write'?s.text.length:0,s.k==='read'?s.text.length:0),n0=mass(big),n1=runX!=null?mass(post.length):n0,N=Math.max(n0,n1);
  const stop=st.find(a=>isBad(a.r.v)),swaps=st.filter(a=>a.r.v==='swap'),end=swaps.length?swaps[swaps.length-1].r.to:post.length||big;
- fx={sig,st,x0,x1,runX,N,n0,n1,a0:ampl(big),a1:runX!=null?ampl(post.length):ampl(big),stop,end,pre,post:post.slice(0,900)||pre,t:0,dur,len:dur*.75,done,landed:0,rows,harm:sig.harm&&!stop&&!(sig.i!==4&&rows.some(r=>r.v==='swap'||(r.v==='say'&&r.e!=='SessionStart')))}}
+ fx={sig,st,x0,x1,runX,N,n0,n1,a0:ampl(big),a1:runX!=null?ampl(post.length):ampl(big),stop,end,pre,post:post.slice(0,900)||pre,t:0,dur,len:dur*.75,done,landed:0,rows,harm:sig.harm&&!stop&&!(sig.i!==4&&rows.some(r=>r.v==='swap'||(r.v==='say'&&r.e!=='SessionStart')))};Buddy.go(fx)}
 const jit=(i,k)=>((Math.imul(i+1,2654435761^k*40503)>>>0)%1000)/1000;
 function drawFx(dt){
  const f=fx;f.t+=dt;const mid=Hd*.54,v=(f.x1-f.x0)/f.dur,mono='600 13px ui-monospace,Menlo,Consolas,monospace';
