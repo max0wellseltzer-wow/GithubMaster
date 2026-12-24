@@ -78,8 +78,19 @@ def retired(name, _home={}):
 
 def install(name, ws, seen, depth=0):
     """One piece by its own installer; what it says it needs first goes in first."""
-    path = installer(name) or retired(name)
-    if not path: return "no such piece"
+    path = installer(name)
+    if not path:        # a retired piece brings the helper files of its day, and modules share them: what was there, and today's kit, stay
+        path, hooks = retired(name), ws / ".claude" / "hooks"
+        if not path: return "no such piece"
+        had = {p: p.read_bytes() for p in hooks.glob("*") if p.is_file()} if hooks.is_dir() else {}
+        why = lay_in(path, ws, seen, depth)
+        for p, data in had.items(): p.write_bytes(data)
+        if (hooks / "hookkit.py").is_file(): (hooks / "hookkit.py").write_bytes((LOADOUT / "kits/hookkit.py").read_bytes())
+        return why
+    return lay_in(path, ws, seen, depth)
+
+
+def lay_in(path, ws, seen, depth):
     for _ in range(4):
         q = subprocess.run([sys.executable, "-B", str(path), str(ws)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
         if q.returncode == 0: return ""
@@ -155,6 +166,19 @@ def cabled(rack, mods, ws):
         m["hooks"] = [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cable_{slug(n)}.py"'] for e in dict.fromkeys(h[0] for h in m["hooks"])]
 
 
+def stepped(rack, mods, ws):
+    """Modules folded into a flowblock: their hooks and rules count only while the flow runner is on that block (hybrid.during)."""
+    for r in rack["mods"]:
+        m = next((x for x in mods if x["name"] == r["n"]), None)
+        if not m or not r.get("steps"): continue
+        if not all(isinstance(b, str) and re.fullmatch(r"[a-z][a-z0-9-]{2,29}", b) for b in r["steps"]): sys.exit(f"REFUSED: {r['n']} names a flowblock this file can't use")
+        slug = re.sub(r"\W+", "_", r["n"])[:60]; runner(ws)
+        side = json.dumps({"name": r.get("name", r["n"]), "hooks": m["hooks"]}, ensure_ascii=False)
+        (ws / f".claude/hooks/during_{slug}.py").write_text(f'"""Made in GHM modular: {r["n"]}, only during {", ".join(r["steps"])}."""\nimport hybrid\n\nX = {side}\nBLOCKS = {json.dumps(r["steps"])}\nRULES = {json.dumps(m["deny"])}\n\nif __name__ == "__main__":\n    hybrid.during(X, "{slug}", BLOCKS, RULES)\n', encoding="utf-8")
+        events = list(dict.fromkeys([h[0] for h in m["hooks"]] + ["PreToolUse"]))
+        m["hooks"], m["deny"] = [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/during_{slug}.py"'] for e in events], []
+
+
 def wire(rack, ws):
     """Every module of the rack in ws, with its dials, edits, hybrids and cables: (what each one runs, what went wrong)."""
     mods, notes = [], []
@@ -170,7 +194,7 @@ def wire(rack, ws):
         else: hooks, deny, why = place(m, ws)
         if why: notes.append({"m": name, "note": "not installed: " + why[:200]}); continue
         mods.append({"name": name, "hooks": hooks, "deny": deny})
-    cabled(rack, mods, ws)
+    cabled(rack, mods, ws); stepped(rack, mods, ws)
     return mods, notes
 
 
@@ -359,6 +383,7 @@ def put_rack(given, project):
     put(part, ws)
     for m in rack["mods"]:
         if m.get("own") or m.get("hybrid"): print("IN", m["n"], "(yours)")
+        if m.get("steps"): print("FOLDED", m["n"], "works during:", ", ".join(m["steps"]))
         for c in m.get("links") or []: print(f"CABLE {c['from']} -> {m['n']}: {c['kind']}")
         if m.get("skill"):
             q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), m["n"]], capture_output=True, text=True)

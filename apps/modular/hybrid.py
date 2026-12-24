@@ -8,6 +8,10 @@ Two modules can also stay two and be joined by a cable: what the first did then 
 
     import hybrid; hybrid.linked(X, "slug", [["wake", 0, "slug of the first"]])      its cables; [] for one that only sends
 
+A module folded into a flowblock works only while GithubMaster's flow runner is on that block:
+
+    import hybrid; hybrid.during(X, "slug", ["my-block"], ["Read(.env*)"])           the blocks it is in, and its permission rules
+
 Launching a hook, reading its answer, softening, hardening and cutting are GithubMaster's own flow.mod (flow_mod.py).
 At a moment only one parent hears, a kind that is about sharing a moment lets that parent work as it always did.
 A hybrid that fails says nothing, as flow.mod does.
@@ -164,6 +168,54 @@ def linked(X, slug, cables):
         me["n"] += bool(r["v"]); me["name"] = X["name"]
         if r["words"]: me["words"] = r["words"][:2000]
         kit.save(top, f"cable-{slug}.json", me)
+    except Exception as e:
+        kit.swallowed(ev, e); return
+    sys.stdout.write(r["out"]); sys.stderr.write(r["err"])
+    sys.exit(r["code"])
+
+
+def step_now(top, blocks):
+    """Which step of which run the flow runner (flow.py) is on, and the run's goal, when that step is one of `blocks`; else nothing."""
+    try:
+        run = (Path(top) / ".flow" / "current").read_text(encoding="utf-8").strip()
+        st = json.loads((Path(top) / ".flow" / run / "state.json").read_text(encoding="utf-8"))
+        name = st["prog"][st["pc"]].get("name", "") if st["status"] == "running" else ""
+        return (f"{run}/{st['steps']}", str(st.get("goal") or "")) if any(name == b or name.startswith(b + "-with-") for b in blocks) else ("", "")
+    except (OSError, ValueError, LookupError, TypeError, AttributeError): return "", ""
+
+
+def forbidden(rules, ev, top):
+    """The permission rule, such as Read(./.env), that this tool call breaks."""
+    tool, given = ev.get("tool_name"), ev.get("tool_input") or {}
+    what = str(given.get("command" if tool == "Bash" else "file_path") or "").replace("\\", "/")
+    what = what.removeprefix(Path(top).as_posix() + "/")
+    for r in rules:
+        m = re.fullmatch(r"(\w+)\((.*)\)", r)
+        if not m:
+            if r == tool: return r
+            continue
+        if tool != m[1] and (m[1], tool) != ("Edit", "Write"): continue
+        glob = m[2][:-2] + "*" if m[2].endswith(":*") else m[2]
+        glob = re.sub(r"\*+/?", "*", glob.removeprefix("./"))
+        if re.fullmatch("".join(".*" if c == "*" else re.escape(c) for c in glob), what, re.S): return r
+    return ""
+
+
+def during(X, slug, blocks, rules=()):
+    ev = kit.event()
+    try:
+        top, name = kit.root(ev), ev["hook_event_name"]
+        step, goal = step_now(top, blocks)
+        if not step: return
+        rule = forbidden(rules, ev, top) if name == "PreToolUse" else ""
+        r = stop_with(name, "Permission rule: " + rule) if rule else ask(X, ev, top)
+        # a session starts and a person speaks before the step does, so what X does then, it does as its step begins
+        book = kit.load(top, f"during-{slug}.json")
+        if name in ("PreToolUse", "PostToolUse") and book.get("step") != step:
+            base = {k: v for k, v in ev.items() if not k.startswith("tool_")}
+            first = [ask(X, {**base, "hook_event_name": "SessionStart", "source": "startup"}, top), ask(X, {**base, "hook_event_name": "UserPromptSubmit", "prompt": goal}, top)]
+            words = "\n".join(dict.fromkeys(x["words"] for x in first if x["words"]))
+            if r["v"] != "stop" or not words: kit.save(top, f"during-{slug}.json", {"step": step}); r = join(name, r, note(name, words)) if words else r
     except Exception as e:
         kit.swallowed(ev, e); return
     sys.stdout.write(r["out"]); sys.stderr.write(r["err"])
