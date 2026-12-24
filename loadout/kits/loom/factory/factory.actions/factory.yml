@@ -1,0 +1,153 @@
+# The factory's wake-up. Written by GithubMaster's factory.actions; the factory itself is .claude/hooks/factory*.py
+# and its recipe is .claude/factory.json. This file only says when to look and which job may do what:
+#   plan   reads every ticket, takes in the owner's comments, looks at PRs and at main. Writes to GitHub. Runs no
+#          worker and none of the worker's code.
+#   work   one job per ticket due a run. Holds the model token and a read-only repo token: the worker and the checks
+#          on its code run here, where nothing can push, open a PR or merge.
+#   land   takes the run's result (a file and a bundle), pushes the branch and opens the PR. Writes to GitHub. Runs
+#          none of the worker's code.
+# Nothing from an issue or a comment is put into a command here: jobs get an issue number and read the rest themselves.
+name: factory
+
+on:
+  issues:
+    types: [labeled]
+  issue_comment:
+    types: [created]
+__CI_TRIGGER__  schedule:
+    - cron: "__CRON__"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  plan:
+    # a label or a comment counts only from someone who may write to the repo, and never on a pull request's thread
+    if: >-
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_run' ||
+      (github.event_name == 'issues' && github.event.label.name == '__LABEL__') ||
+      (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+       contains(github.event.issue.labels.*.name, '__LABEL__') &&
+       !startsWith(github.event.comment.body, '<!-- ghm-factory'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: factory-plan
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    outputs:
+      work: ${{ steps.plan.outputs.work }}
+    steps:
+      - name: anything open?
+        id: open
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "count=$(gh api "repos/$GITHUB_REPOSITORY/issues?labels=__LABEL__&state=open&per_page=1" --jq length)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.open.outputs.count != '0'
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FACTORY_TOKEN || github.token }}
+      - uses: actions/setup-python@v5
+        if: steps.open.outputs.count != '0'
+        with:
+          python-version: "3.12"
+      - name: plan
+        id: plan
+        if: steps.open.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN || github.token }}
+        run: |
+          git config user.name "factory"
+          git config user.email "factory@users.noreply.github.com"
+          python -B .claude/hooks/factory.py plan --json "$RUNNER_TEMP/due.json"
+          echo "work=$(python -c 'import json, sys; print(json.dumps(json.load(open(sys.argv[1]))["work"]))' "$RUNNER_TEMP/due.json")" >> "$GITHUB_OUTPUT"
+
+  work:
+    needs: plan
+    if: needs.plan.outputs.work != '' && needs.plan.outputs.work != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: __MINUTES__
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.plan.outputs.work) }}
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: the worker's tools
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          git clone --quiet --depth 1 --branch "__GHM_REF__" "__GHM_REPO__" "$RUNNER_TEMP/ghm"
+      - name: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          GHM_HOME: ${{ runner.temp }}/ghm
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          git config user.name "factory"
+          git config user.email "factory@users.noreply.github.com"
+          python -B .claude/hooks/factory_work.py run --issue "$ISSUE" --out "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: factory-${{ matrix.issue }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 3
+
+  land:
+    needs: [plan, work]
+    if: always() && needs.plan.outputs.work != '' && needs.plan.outputs.work != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.plan.outputs.work) }}
+    concurrency:
+      group: factory-land-${{ matrix.issue }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.FACTORY_TOKEN || github.token }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: factory-${{ matrix.issue }}
+          path: ${{ runner.temp }}/out
+      - name: land
+        env:
+          GH_TOKEN: ${{ secrets.FACTORY_TOKEN || github.token }}
+          ISSUE: ${{ matrix.issue }}
+        run: |
+          git config user.name "factory"
+          git config user.email "factory@users.noreply.github.com"
+          python -B .claude/hooks/factory_land.py deliver --issue "$ISSUE" --from "$RUNNER_TEMP/out"
