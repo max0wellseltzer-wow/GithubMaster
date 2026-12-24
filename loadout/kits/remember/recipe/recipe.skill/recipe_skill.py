@@ -6,8 +6,9 @@
 A process that worked once is worth keeping as a skill, so the next product starts at step one of a known path
 instead of a blank prompt. A session asked to "turn what we did into a skill" writes from its memory of the session,
 which a compaction has thinned. This writes from the transcript: the owner's prompts in order (the steps), the tools
-and helpers used, the files made. The transcript is the newest for this checkout under ~/.claude/projects/ unless
-one is named. The draft goes to docs/skill-drafts/<name>/SKILL.md, never to .claude/skills/: it holds this project's
+and helpers used, the files made. The transcript is the newest for this checkout under ~/.claude/projects/ that holds
+two prompts or more besides the wish for a skill (a new session opened only to ask for it is not the process), unless
+one is named; the line it prints says which. The draft goes to docs/skill-drafts/<name>/SKILL.md, never to .claude/skills/: it holds this project's
 names and its corrections, and it is a skill only after the owner generalizes it (its checklist says how) and moves
 it. An existing draft is never overwritten.
 """
@@ -33,11 +34,21 @@ DRAFTS = Path("docs") / "skill-drafts"
 WRITERS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 
 
+WISH = re.compile(r"\bskill\b", re.I)
+
+
+def steps_of(rows: list) -> list:
+    """The process: what the owner typed, without a last prompt that only asks for the skill."""
+    said = asks(rows)
+    return said[:-1] if len(said) > 1 and WISH.search(said[-1]) and len(said[-1].split()) <= 20 else said
+
+
 def newest(top: Path) -> Path | None:
-    """The newest transcript Claude Code kept for this checkout."""
+    """The newest transcript Claude Code kept for this checkout that holds a process; the newest of all when none does."""
     slug = re.sub(r"[^A-Za-z0-9]", "-", str(top))
     found = sorted((Path.home() / ".claude" / "projects" / slug).glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
-    return found[-1] if found else None
+    whole = (p for p in reversed(found) if len(steps_of(kit.transcript({"transcript_path": str(p)}))) > 1)
+    return next(whole, found[-1] if found else None)
 
 
 def asks(rows: list) -> list:
@@ -65,7 +76,7 @@ def commands(top: Path, session: str) -> str:
 
 
 def draft(name: str, rows: list, top: Path, session: str = "") -> str:
-    steps, tools, helpers, made = asks(rows), Counter(), Counter(), []
+    steps, tools, helpers, made = steps_of(rows), Counter(), Counter(), []
     for _, tool, ask in kit.tool_uses(rows):
         tools[tool] += 1
         if tool in ("Agent", "Task") or tool == "Skill":
@@ -110,7 +121,7 @@ def main(argv: list) -> int:
         return 1
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "SKILL.md").write_text(draft(names[0], rows, top, source.stem if source else ""), encoding="utf-8")
-    print(f"drafted: {folder / 'SKILL.md'} ({len(asks(rows))} step(s)). Generalize it with its checklist, then move it.")
+    print(f"drafted: {folder / 'SKILL.md'} ({len(steps_of(rows))} step(s) of session {source.stem if source else '?'}). Generalize it with its checklist, then move it.")
     return 0
 
 
@@ -118,6 +129,8 @@ def selftest() -> int:
     import contextlib
     import io
     import json
+    import os
+    import subprocess
     top = kit.sandbox()
     rows = [{"type": "user", "message": {"role": "user", "content": "Research the audience for a running band. Then plan."}},
             {"type": "user", "message": {"role": "user", "content": "<command-name>/clear</command-name>"}},
@@ -147,8 +160,22 @@ def selftest() -> int:
     bad += ["did not write"] * (first != 0 or not (out / "SKILL.md").is_file())
     bad += ["overwrote a draft"] * (again != 1)
     bad += ["took a bad name"] * (named != 2)
+    # the command itself: a refusal has its exit code; the session that only asks for the skill is not the one drafted
+    home = top / "home"
+    kept = home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top.resolve()))
+    kept.mkdir(parents=True)
+    (kept / "work.jsonl").write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    (kept / "asking.jsonl").write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "save it as a skill"}}) + "\n", encoding="utf-8")
+    os.utime(kept / "work.jsonl", (1, 1))
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
+    run = lambda: subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "band-site"], cwd=str(top), env=env, capture_output=True, text=True)  # noqa: E731
+    one, two = run(), run()
+    bad += [f"drafted from the wrong session: {one.stdout.strip()}"] * (one.returncode != 0 or "2 step(s) of session work" not in one.stdout)
+    bad += [f"a refused draft exited {two.returncode}, not 1"] * (two.returncode != 1 or "REFUSED" not in two.stdout)
+    last = rows + [{"type": "user", "message": {"role": "user", "content": "Now save this as a skill"}}]
+    bad += ["the wish for a skill became a step of it"] * (len(steps_of(last)) != 2)
     return kit.report("recipe.skill", bad)
 
 
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else main(sys.argv[1:])
+    sys.exit(selftest() if sys.argv[1:2] == ["--selftest"] else main(sys.argv[1:]))
