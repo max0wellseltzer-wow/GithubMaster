@@ -1,0 +1,61 @@
+{
+ "away": {
+  "for": "Work run while Max is away: headless `claude -p` or a scheduled task, capped, undoable, ending in a note. Deep Work's 'rest right': the run works while he does not.",
+  "workflow": [
+   "PRESET away (whole; do not mix with another preset's steps). Session type: away. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+   "1. The prompt says: the goal and its done command; what may change; what must not; the caps (--max-turns, --max-budget-usd); where the result goes.",
+   "2. Only what can be undone: no push to master, no deletes, no settings changes. Max's decisions go on the OPEN list.",
+   "3. Commit on a branch at each checked step, so a stopped run leaves work, not a mess.",
+   "4. End: RESULT / FILES / OPEN / Next; a reply to a question ends on its answer. The shutdown stub carries it to the next `deep` session."
+  ]
+ },
+ "batch": {
+  "for": "Many small, similar, shallow tasks done in one pass by helpers, with one review at the end. Deep Work's 'batch the shallows'.",
+  "workflow": [
+   "PRESET batch (whole; do not mix with another preset's steps). Session type: batch. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+   "1. List every task first, one line each. Group those that touch the same files.",
+   "2. Give each group to a helper (they run on haiku here) with the exact files and the check. Run them together.",
+   "3. One review pass over all results at the end, not one per task: diff, run the check, keep or redo.",
+   "4. A task that needs real design goes on the OPEN list for a `deep` session.",
+   "5. End: task / result / check, then RESULT / FILES / OPEN; a reply to a question ends on its answer."
+  ]
+ },
+ "deep": {
+  "for": "One hard task in one unbroken block: one goal, no switching, the shutdown note written before stopping. Deep Work's cast-iron block.",
+  "workflow": [
+   "PRESET deep (whole; do not mix with another preset's steps). Session type: deep. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+   "1. First message: `goal: <one line> | done: <command>`. No goal, no work: ask Max for one.",
+   "2. One task. A second goal is a new session: finish or stub this one and ask Max to /clear.",
+   "3. No model or effort switch and no new MCP server mid-session: each empties the prompt cache.",
+   "4. Run the `done:` command before saying done. A guard's refusal is information: fix the cause.",
+   "5. Before stopping: RESULT / FILES / OPEN / Next; a reply to a question ends on its answer."
+  ]
+ },
+ "plan": {
+  "for": "Deciding what to build before building it: read, ask, write the plan. Deep Work's 'plan right'. Ends with a fresh session.",
+  "workflow": [
+   "PRESET plan (whole; do not mix with another preset's steps). Session type: plan right. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+   "1. First message: `goal: <the outcome> | done: <the check that proves it>`.",
+   "2. Read only. The one file written is the plan (docs/60-plans/ACTIVE.md where the layout has one).",
+   "3. Ask Max each open choice once, your pick first. Write each answer as a `- [ ]` step with its check.",
+   "4. End: RESULT / FILES / OPEN, then ask Max to /clear and start a `deep` session on the plan; a reply to a question ends on its answer."
+  ]
+ },
+ "review": {
+  "for": "Judging one change against its plan, in a fresh session, building nothing. Deep Work's 'say no': the highest-value judgement.",
+  "workflow": [
+   "PRESET review (whole; do not mix with another preset's steps). Session type: review. Switch type with `presetGHM.py apply <type> .`; the pieces stay, only these steps and the limits change.",
+   "1. Start after /clear: `goal: review <branch or PR> | done: <the gate or test command>`.",
+   "2. Read the diff against its base, and the plan it claims to follow. No edits, no commits.",
+   "3. Run the gate or the tests once. Check each claim against a file:line or an output.",
+   "4. Each finding: file:line, what breaks, how to see it. NONE FOUND when nothing survives.",
+   "5. End: verdict (land / fix first / drop), then RESULT / FILES / OPEN; a reply to a question ends on its answer."
+  ]
+ },
+ "stub-only": {
+  "for": "The stub test's arm: shutdown.stub and nothing else, so a resume's saving is the stub's alone.",
+  "workflow": [
+   "PRESET stub-only (a bench arm: shutdown.stub alone). No steps of its own."
+  ]
+ }
+}
