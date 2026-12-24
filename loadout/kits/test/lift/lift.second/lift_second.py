@@ -1,11 +1,13 @@
 """lift.second: at Stop, write a diff-and-ask packet by code and send the session once to a cheap second reader.
 
     Stop hook:  python -S -B .claude/hooks/lift_second.py --hook
+    By hand:    python .claude/hooks/lift_second.py --packet ["what was asked"]      the same packet, now
     python lift_second.py --selftest
 
-Builds the core only: this hook calls no model. When the work tree differs from HEAD by at least GHM_SECOND_LINES
-changed lines (10 unset), it writes the packet (the session's first prompt as the ask, and `git diff HEAD`, 12,000
-characters at most) to second-read.md in the git folder, and blocks once per session: start one haiku subagent that
+Builds the core only: this hook calls no model. The work is all that changed since the session began: commits, edits
+and new files (by hand: since the branch left its upstream or origin's main branch). When that is at least
+GHM_SECOND_LINES changed lines (10 unset), it writes the packet (the session's first prompt as the ask, and the diff,
+12,000 characters at most) to second-read.md in the git folder, and blocks once per session: start one haiku subagent that
 reads ONLY that file and answers in at most five lines; fix what it confirms; note its token cost (card 042). The
 haiku call itself is the session's, not this script's. Silent: no diff, a small diff, already asked, inside a block.
 """
@@ -14,7 +16,9 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import sys
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -37,25 +41,46 @@ def first_ask(path: str) -> str:
     return "(the ask was not found in the transcript)"
 
 
+def work(top: Path, stamp: str) -> str:
+    """The diff since `stamp` (when the session began), or since the branch left its upstream: commits, edits, new files."""
+    base = kit.git(top, "rev-parse", "-q", "--verify", f"HEAD@{{{stamp.split('.')[0].rstrip('Z')}+0000}}").strip() if stamp else next(
+        filter(None, (kit.git(top, "merge-base", "HEAD", ref).strip() for ref in ("@{upstream}", "origin/HEAD", "origin/main"))), "")
+    parts, began = [kit.git(top, "diff", base or "HEAD")], datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp() if stamp else 0
+    for name in filter(None, kit.git(top, "ls-files", "-z", "-o", "--exclude-standard").split("\0")):
+        if (top / name).is_file() and (top / name).stat().st_mtime >= began:
+            parts.append(kit.git(top, "diff", "--no-index", "--", os.devnull, name)[:CAP])
+    return "".join(parts)
+
+
+def packed(top: Path, diff: str, moved: int, ask: str) -> str:
+    """Writes the packet; the words that hand it to a second reader."""
+    packet = kit.home(top) / "second-read.md"
+    packet.write_text(f"# The ask\n{ask}\n\n# The diff\n{diff[:CAP]}\n", encoding="utf-8")
+    return (f"lift.second: {moved} changed lines. Before stopping, start ONE haiku subagent that reads only "
+            f"{packet} (the ask and the diff) and returns at most five lines of faults. Fix those you confirm, "
+            "note its token cost, then stop.")
+
+
+def changed_lines(diff: str) -> int:
+    return sum(1 for x in diff.splitlines() if x[:1] in "+-" and x[:3] not in ("+++", "---"))
+
+
 def reply(ev: dict, env: dict | None = None) -> dict | None:
     env, top = os.environ if env is None else env, kit.root(ev)
     if ev.get("hook_event_name") != "Stop" or ev.get("stop_hook_active"):
         return None
-    diff = kit.git(top, "diff", "HEAD")
+    told = str(ev.get("transcript_path") or "")
+    diff = work(top, next((str(r["timestamp"]) for r in kit.transcript(ev) if r.get("timestamp")), ""))
     try:
         floor = int(env.get("GHM_SECOND_LINES") or 10)
     except ValueError:
         floor = 10
-    moved = sum(1 for x in diff.splitlines() if x[:1] in "+-" and x[:3] not in ("+++", "---"))
+    moved = changed_lines(diff)
     done = kit.load(top, "second-read-said.json")
     if not diff or moved < floor or done.get(str(ev.get("session_id", ""))):
         return None
     kit.save(top, "second-read-said.json", {**done, str(ev.get("session_id", "")): True})
-    packet = kit.home(top) / "second-read.md"
-    packet.write_text(f"# The ask\n{first_ask(str(ev.get('transcript_path') or ''))}\n\n# The diff\n{diff[:CAP]}\n", encoding="utf-8")
-    return kit.block(f"lift.second: {moved} changed lines. Before stopping, start ONE haiku subagent that reads only "
-                     f"{packet} (the ask and the diff) and returns at most five lines of faults. Fix those you confirm, "
-                     "note its token cost, then stop.")
+    return kit.block(packed(top, diff, moved, first_ask(told)))
 
 
 def selftest() -> int:
@@ -75,8 +100,32 @@ def selftest() -> int:
     bad += ["the packet lacks the ask or the diff"] * ("fix the parser" not in text or "+v29 = 29" not in text)
     bad += ["asked twice in a session"] * (reply(ev, {}) is not None)
     bad += ["asked inside a block"] * (reply({**ev, "session_id": "t", "stop_hook_active": True}, {}) is not None)
+    # 2026-12-24: work in a new file, and work already committed, was never read
+    kit.git(top, "add", "a.py")
+    kit.git(top, "commit", "-qm", "t")
+    note.write_text(json.dumps({"type": "user", "timestamp": "2001-01-01T00:00:00.000Z", "message": {"content": "add a parser"}}) + "\n", encoding="utf-8")
+    now = {**ev, "transcript_path": str(note)}
+    got = reply({**now, "session_id": "u"}, {})
+    bad += ["work committed in the session was not read"] * (not got or "+v29 = 29" not in packet.read_text(encoding="utf-8"))
+    note.unlink()
+    (top / "new").mkdir()
+    (top / "new" / "b.py").write_text("".join(f"w{i} = {i}\n" for i in range(30)), encoding="utf-8")
+    got = reply({**ev, "session_id": "v"}, {})
+    bad += ["work in a new file was not read"] * (not got or "+w29 = 29" not in packet.read_text(encoding="utf-8"))
+    by_hand = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "--packet", "add a parser"], cwd=top, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    bad += [f"--packet by hand: {by_hand.stdout[:200]!r}"] * (by_hand.returncode != 0 or "30 changed lines" not in by_hand.stdout)
     return kit.report("lift.second", bad)
 
 
+def main(argv: list) -> int:
+    if argv[:1] != ["--packet"]:
+        kit.run(reply)
+    top = kit.root({})
+    diff = work(top, "")
+    moved = changed_lines(diff)
+    print(packed(top, diff, moved, " ".join(argv[1:]) or "(not given: judge the diff by itself)") if moved else "lift.second: nothing changed here")
+    return 0
+
+
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else sys.exit(main(sys.argv[1:]))
