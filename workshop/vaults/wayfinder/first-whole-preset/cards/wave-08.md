@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`.
 
-### 071 `ledger.asof`
+### 071 ledger.asof
 - asks: what did we believe at commit X, and which row said so?
 - runs: decisions and bench rows in the form of card 002, each tied to a commit; `asof <commit or date>` answers by code.
 - costs: 0 at start.
@@ -10,15 +10,15 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: 20 blind questions about this repo's past decisions, no fewer right than reading the tickets.
 - dies if: fewer right, or the ledger takes more upkeep than the tickets.
 
-### 072 `ledger.books`
+### 072 ledger.books
 - asks: does each piece of a preset pay for itself, and does the whole stay no worse than bare?
-- runs: two entries a piece a round: what it cost, what it bought (usage saved, or right answers gained). `books.py <preset>` exits non-zero when the sum is worse than bare.
+- runs: two entries a piece a round: what it cost, what it bought (usage saved, or right answers gained). books.py <preset> exits non-zero when the sum is worse than bare.
 - costs: a check at commit time.
 - rests on: far parent `baladger`; Max's two-sided quality budget (ticket 18, family 10).
 - floor: a preset with no rows is "not judged", never "balanced".
 - dies if: its verdicts only repeat `--rent`.
 
-### 073 `ledger.cite`
+### 073 ledger.cite
 - asks: does every number in a page still match its row?
 - runs: a number in a page carries a row key; the check recomputes it from `usage.txt` at commit time.
 - costs: a check at commit time.
@@ -42,7 +42,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: a commit that does not exist is refused.
 - dies if: dates alone answer the 20 questions of card 071 as well.
 
-### 076 `memory.boxes`
+### 076 memory.boxes
 - asks: which facts earn a place in every start?
 - runs: each memory line sits in a box; one a session had to work out again moves to box 1 (always loaded); one loaded and unused sinks a box. A script reads the transcripts and moves them.
 - costs: box 1 at every start, under a byte budget.
@@ -58,7 +58,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: silent on the PC, and silent when nothing is at risk.
 - dies if: never fires across ten cloud sessions.
 
-### 078 `budget.forecast`
+### 078 budget.forecast
 - asks: what will this task cost, from its levers?
 - runs: the token cost simulator's model as a script; it prints a forecast, and after the run, how far it missed.
 - costs: none.
@@ -74,10 +74,10 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: it finds a planted bloat turn, 10 of 10.
 - dies if: `budget.bill` already names the same turn.
 
-### 080 `skills.librarian`
+### 080 skills.librarian
 - asks: which three skills does this repo's work need?
 - runs: at session start, `find.py` from the brain repo on the repo's purpose line; three skill names are told. It refuses, loudly, where the brain repo is not cloned.
 - costs: three lines at start.
-- rests on: language assignment 12. Nearest neighbour: `skills.base` (a list kept by hand). The delta: found, not listed.
+- rests on: language assignment 12. Nearest neighbour: skills.base (a list kept by hand). The delta: found, not listed.
 - floor: the same three names on every start (card 009 passes).
 - dies if: sessions never open a named skill.

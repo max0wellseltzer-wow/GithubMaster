@@ -1,10 +1,11 @@
-"""Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist.
+"""Install the file-claim check (claims_files.py): "I created `x`" is not said about a file that does not exist, and a file
+the person's list asked for is not dropped in silence.
 
     python <GithubMaster>/loadout/checks/claims/claims.files/install.py <repo>
     python install.py --selftest
 
-Copies claims_files.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop hook. claims.tests' twin. One
-process per stop; no tokens unless it blocks, and then once. Stacks on anything. Safe to run again.
+Copies claims_files.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop and SubagentStop hook. claims.tests'
+twin. One process per stop; no tokens unless it blocks, and then once. Stacks on anything. Safe to run again.
 """
 
 import sys
@@ -16,7 +17,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "claims_files.py", {"Stop": ""})
+    settings_merge.kit(HERE, repo, "claims_files.py", {"Stop": "", "SubagentStop": ""})
 
 
 def selftest() -> int:
@@ -29,7 +30,7 @@ def selftest() -> int:
         assert sorted(p.name for p in hooks.iterdir()) == ["claims_files.py", "hookkit.py"]
         assert (hooks / "claims_files.py").read_text(encoding="utf-8") == (HERE / "claims_files.py").read_text(encoding="utf-8")
         settings = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
-        assert settings.count("hooks/claims_files.py") == 1 and '"Stop"' in settings, settings
+        assert settings.count("hooks/claims_files.py") == 2 and '"Stop"' in settings, settings
         install(repo)                                                    # again: the same, not doubled
         assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == settings
         assert sorted(p.name for p in hooks.iterdir()) == ["claims_files.py", "hookkit.py"]

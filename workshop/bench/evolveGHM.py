@@ -409,10 +409,10 @@ def selftest() -> bool:
 
 
 CLINIC_PIECE = {   # finding kind -> (piece that would act on it, level, what the edit does)
-    "tall": ("kits/find/reads/reads.once", "tool", "the Read of a file over 2000 lines goes by offset/limit, not the top 2000"),
+    "tall": ("kits/shrink/trim/trim.shell", "tool", "the Read of a file over 2000 lines goes by offset/limit, not the top 2000"),
     "wide": ("kits/shrink/trim/trim.pointer", "hook", "a line over 2000 chars is rewrapped where it is written, or pointed to"),
     "shallow": ("kits/shrink/trim/trim.pointer", "hook", "the largest recurring intake kinds are trimmed to a pointer"),
-    "flare": ("kits/remember/sleep/sleep.brief", "text", "after one failure the brief says change approach"),
+    "flare": ("checks/allergist/allergist.base", "text", "after one failure, another approach"),
     "stiff": ("checks/physiotherapist/physiotherapist.base", "hook", "a slow hook is made async or lighter"),
 }
 
@@ -452,7 +452,7 @@ def clinic_bet_selftest() -> bool:
     assert [(c, k, n) for c, k, n, _, _ in got] == [("optometrist", "tall", 2), ("optometrist", "wide", 1), ("allergist", "flare", 1),
                                                  ("allergist", "zork", 1)], got
     lines = clinic_bet_lines(text, "S", "A")
-    assert lines[0].startswith("bet S A --piece kits/find/reads/reads.once --level tool --failed ") and "x2" in lines[0], lines
+    assert lines[0].startswith("bet S A --piece kits/shrink/trim/trim.shell --level tool --failed ") and "x2" in lines[0], lines
     assert all(re.search(r"--level (%s)\b" % "|".join(LEVELS), ln) for ln in lines) and len(lines) == 4, lines
     assert "--piece checks/allergist/allergist.base --level text" in lines[3] and clinic_bet_lines("x clear\n") == []
     return True

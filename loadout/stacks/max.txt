@@ -1,6 +1,6 @@
 # Every tool at its fullest on a project that has its folders (starts/project/project.base makes them): full,
 # plus the fractal cards and their rules, the vault drawn as a canvas, one graph across the repos in
-# config/repos.txt, memory notes tied to the files they name, the library skills the work needs, the doctor, the
+# config/repos.txt, memory notes tied to the files they name, the doctor, the
 # acupuncturist, the coroner and the somnologist at every start, long output cut to a pointer and a warning before a warm prompt cache is thrown away.
 stack full
 kits/limit/deny/deny.base
@@ -20,7 +20,6 @@ kits/find/fractal/fractal.obsidian
 kits/remember/obsidian/obsidian.base+canvas
 kits/find/graphify/graphify.base+repos
 kits/remember/memory/memory.graph
-kits/limit/skills/skills.base
 kits/shrink/trim/trim.pointer
 kits/limit/cache/cache.keep
 checks/doctor/doctor.base

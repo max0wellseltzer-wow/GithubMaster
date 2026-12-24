@@ -1,6 +1,6 @@
 """ledger.drift: Counts ledger rows whose file hash has changed.
 
-Card 109, bred from `ledger.asof` x `drift-anchor-math-session` (symbiogenesis). Why: a ledger row that rests on
+Card 109, bred from ledger.asof x `drift-anchor-math-session` (symbiogenesis). Why: a ledger row that rests on
 a file stays believed after the file changes; at startup the session is told how many rows are stale.
 Cost every session: 0 at start when nothing is stale, about 200 bytes when rows are; one hook run a session.
 Measured: not measured.

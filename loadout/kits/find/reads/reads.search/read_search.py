@@ -10,8 +10,8 @@ all its parameters). When the same ask returns the same answer (its time aside),
 nothing changed since that search. A different answer, another pattern, path or mode, and an answer under MIN bytes
 pass untouched. A compaction or a /clear removes the earlier copy, so SessionStart (compact, clear) and PreCompact
 forget. The line says how to get the list anyway: ask again with another `head_limit`.
-nearest: reads.once (the Read tool), trim.same (shell commands, so `rg` and `find`); delta: the Glob and Grep tools,
-which neither sees. The line goes where the tool puts its answer (`filenames` and `content`); how Claude Code renders a
+nearest: trim.same (shell commands, so `rg` and `find`); delta: the Glob and Grep tools,
+which it does not see. The line goes where the tool puts its answer (`filenames` and `content`); how Claude Code renders a
 Glob or Grep answer a hook changed has not been seen in a live session.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """

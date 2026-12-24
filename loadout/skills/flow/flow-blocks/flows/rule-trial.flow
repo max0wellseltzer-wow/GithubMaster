@@ -1,0 +1,11 @@
+# rule-trial: every guard hook stands trial: show one thing you refuse.
+set: fascinating
+goal: every guard of this workspace has a witness that it refuses something, or a proposal to retire it
+why: guards pile up and nobody removes one, because nobody knows which still work; a trial shows it in minutes
+when: are my hooks or guards working, which hooks do nothing, too many hooks, dead hooks, does this guard ever fire or block, clean up hooks
+leaves: VERDICTS.md: each guard, what it alone holds, and which refuse innocent work
+skills: hook-preflight, block-no-verify-hook, lessons-sweep
+vars: only=
+budget: steps=20
+arraign-guards
+speak-for-silent

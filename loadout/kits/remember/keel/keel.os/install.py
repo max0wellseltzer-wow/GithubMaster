@@ -6,7 +6,7 @@ override old ones, and a Stop gate while an obligation is open. Stacks on any pr
     python install.py --selftest
 
 Copies keel.py and kits/hookkit.py to .claude/hooks/ and wires SessionStart, UserPromptSubmit, PostToolUse (edits and
-shell commands) and Stop. Safe to run again.
+shell commands), PostToolUseFailure (a check that failed) and Stop. Safe to run again.
 """
 
 import sys
@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
-EVENTS = {"SessionStart": "", "UserPromptSubmit": "", "PostToolUse": "Edit|Write|MultiEdit|NotebookEdit|Bash", "Stop": ""}
+EVENTS = {"SessionStart": "", "UserPromptSubmit": "", "PostToolUse": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+          "PostToolUseFailure": "Bash", "Stop": ""}
 
 
 def install(repo: Path) -> None:

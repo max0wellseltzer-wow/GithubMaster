@@ -44,7 +44,6 @@ HAND = {
     "subagents.lean": ("RECEIPT", "23 section 1: lean helpers, 5 v 5 haiku"),
     "fractal.base": ("RECEIPT", "23 section 1: cards before files (with fractal.rules)"),
     "fractal.rules": ("RECEIPT", "23 section 1: cards before files (with fractal.base)"),
-    "skills.base": ("RECEIPT", "23 section 1: one finder line, lamp"),
     "skills.lang": ("RECEIPT", "23 section 1: the one needed skill installed"),
     "recall.focus": ("RECEIPT", "23 section 1: focus.py, quality floor NOT met on brain handoffs"),
     "compact.window": ("no receipt yet", "23 section 2: lead, n=1"),
@@ -57,9 +56,6 @@ HAND = {
     "trim.quiet": ("no receipt yet", "23 section 2: lead, no billed row"),
     "tools.unused": ("no receipt yet", "23 section 2: lead, one start"),
     "lift.changed": ("no receipt yet", "23 section 2: lead"),
-    "reads.once": ("COSTS", "TESTS.md L1 [reads]: COSTS, opus, 3 runs a side"),
-    "reads.fence": ("COSTS", "TESTS.md L1 [reads]: COSTS, opus, 3 runs a side"),
-    "reads.outline": ("no receipt yet", "TESTS.md L1 [reads]: no receipt yet"),
 }
 
 

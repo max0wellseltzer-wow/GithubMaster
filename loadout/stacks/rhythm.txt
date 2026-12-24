@@ -14,6 +14,4 @@ kits/remember/packet/packet.state
 kits/remember/packet/packet.handbrief
 kits/remember/compact/compact.window
 kits/remember/compact/compact.seal
-checks/dusk/dusk.rotate
 checks/nap/nap.outside
-checks/nap/nap.gap

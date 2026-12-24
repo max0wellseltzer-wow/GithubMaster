@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workflow job ticket</title>
+<meta name="claude:search" content="A job ticket for starting a proven coding workflow from a phone. You type what you want in plain words, the nearest workflows come up, you tap one, and a button opens Claude Code with the ask filled in. Cobalt ground with one large paper ticket. Also: workflow launcher, task picker, start page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#2347e0,#101a4d);--on:#fff;--paper:light-dark(#fffdf7,#e9e6dc);--ink:#14182e;--soft:#5b607a;--hot:#ff5a36;--line:#14182e2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--on);font:17px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:clamp(20px,4vw,48px) max(16px,4vw) 64px}
+h1{font-size:clamp(32px,7vw,50px);line-height:1.05;margin:0 0 18px;font-weight:700}h2{font-size:22px;margin:44px 0 10px}
+.ticket{background:var(--paper);color:var(--ink);border-radius:18px;display:grid;box-shadow:0 14px 0 #0003}
+.ask,.stub{padding:clamp(18px,3vw,30px)}
+.stub{border-top:3px dashed var(--line);position:relative}
+.stub:before,.stub:after{content:"";position:absolute;width:28px;height:28px;border-radius:50%;background:var(--bg);top:-15px}
+.stub:before{left:-14px}.stub:after{right:-14px}
+label,.cap{display:block;font-weight:500;color:var(--soft);font-size:15px;margin:0 0 6px}
+textarea,input{width:100%;font:inherit;color:inherit;background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 14px}
+textarea{min-height:104px;resize:vertical;font-size:19px}input{min-height:46px;font-size:16px}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.near{display:grid;gap:8px;margin:14px 0 0}
+button{font:inherit;color:inherit;cursor:pointer;text-align:left}
+.near button,.all button{background:#fff;border:2px solid var(--line);border-radius:12px;padding:11px 14px;min-height:48px;width:100%}
+button b{display:block}button span{color:var(--soft);font-size:15px;line-height:1.35;display:block}
+button[aria-pressed=true]{border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+dl{margin:0 0 18px;display:grid;gap:12px}dt{color:var(--soft);font-size:15px}dd{margin:0}#name{font-size:26px;font-weight:700;line-height:1.15}
+.stamp{display:inline-block;border:3px solid var(--hot);color:#c93a18;border-radius:8px;padding:2px 12px;font-weight:700;transform:rotate(-4deg)}
+a.go{display:block;text-align:center;background:var(--hot);color:#14182e;font-weight:700;font-size:20px;text-decoration:none;border-radius:14px;padding:16px;margin:18px 0 10px}
+a.go[aria-disabled=true]{background:#d9d7cf;color:#5b607a}
+.small{font-size:15px;color:var(--soft);margin:0}details{margin-top:14px}summary{cursor:pointer;min-height:44px;align-content:center;font-weight:500}
+.all{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));color:var(--ink)}.all button{background:var(--paper)}
+ol{padding-left:22px;margin:0;max-width:66ch}ol li{margin:8px 0}
+@media(min-width:860px){.ticket{grid-template-columns:1.15fr 1fr}.stub{border-top:0;border-left:3px dashed var(--line)}.stub:before,.stub:after{left:-15px;right:auto;top:-14px}.stub:after{top:auto;bottom:-14px}}
+</style></head><body><main>
+<h1>Write the job ticket</h1>
+<div class="ticket">
+<section class="ask"><label for="ask">What do you want done?</label>
+<textarea id="ask" placeholder="The login page crashes when the email has a plus sign"></textarea>
+<div class="near" id="near" aria-live="polite"></div>
+<details><summary>Which repo?</summary><label for="repo">Owner and name on GitHub</label><input id="repo" autocapitalize="off" autocomplete="off" spellcheck="false"></details></section>
+<section class="stub"><dl><div><dt>Workflow</dt><dd id="name"></dd></div><div><dt>You will hold</dt><dd id="leaves"></dd></div><div><dt>It is over when</dt><dd id="goal"></dd></div><div id="needrow"><dt>Claude will look for, or ask you</dt><dd id="needs"></dd></div></dl>
+<span class="stamp" id="stamp">Not started</span>
+<a class="go" id="go" target="_blank" rel="noopener">Open in Claude</a>
+<p class="small">Claude Code opens with this ticket written out. Nothing starts until you press send there.</p></section>
+</div>
+<h2>What happens after you press send</h2>
+<ol><li>Claude judges your words first. If the workflow does not fit, it says so and does the job as plain work.</li><li>Claude does the steps. The checks are run by a program, and Claude cannot mark its own work as passed.</li><li>The last message is this ticket, filled in: done or not done, by which check, and what was left for you.</li></ol>
+<div id="sets"></div>
+</main><script>{
+const D = /*DATA*/null;
+// chooser
+const DULL = new Set(D.dull), ENDS = ["ization","ations","ation","ingly","ments","ment","ings","ing","ies","edly","ed","es","er","ly","s","e"];
+function stems(text) {
+  const out = [];
+  for (let w of (text.toLowerCase().replaceAll("'", "").match(/[a-z0-9]+/g) || [])) {
+    if (DULL.has(w) || w.length < 2) continue;
+    const end = ENDS.find(e => w.endsWith(e) && w.length - e.length >= 3);
+    if (end) w = w.slice(0, -end.length);
+    out.push(w.length > 3 && w.at(-1) === w.at(-2) ? w.slice(0, -1) : w);
+  }
+  return out;
+}
+function nearest(words) {
+  const asked = [...new Set(stems(words))], low = words.toLowerCase(), n = D.cards.length;
+  const rare = Object.fromEntries(asked.map(w => [w, Math.log(1 + n / (0.5 + D.cards.filter(c => Object.hasOwn(c.bag, w)).length))]));
+  const named = c => new RegExp("(^|[^\\w-])" + c.name + "($|[^\\w-])").test(low);
+  return D.cards.map(c => ({name: c.name, card: c, exact: named(c), score: Math.round(100 * asked.reduce((s, w) => s + (Object.hasOwn(c.bag, w) ? rare[w] * c.bag[w] / (c.bag[w] + 1.5) : 0), 0)) / 100}))
+    .filter(x => x.score > 0 || x.exact).sort((a, b) => b.exact - a.exact || b.score - a.score || (a.name < b.name ? -1 : 1));
+}
+// end of chooser
+const $ = id => document.getElementById(id), HOME = "max0wellseltzer-wow/GithubMaster";
+const say = name => name.replaceAll("-", " ").replace(/^./, c => c.toUpperCase());
+const keep = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const repoName = () => $("repo").value.trim().replace(/^(https?:\/\/)?(www\.)?github\.com\//i, "").replace(/(\.git)?\/*$/, "") || HOME;
+let chosen = "", mine = false;
+function button(card, more) {
+  const b = document.createElement("button"), t = document.createElement("b"), s = document.createElement("span");
+  b.type = "button"; b.dataset.name = card.name; t.textContent = say(card.name); s.textContent = more; b.append(t, s);
+  b.onclick = () => { chosen = card.name; mine = true; draw(); if (b.closest("#sets")) $("ask").scrollIntoView({block: "center"}); };
+  return b;
+}
+function ticket(card) {
+  const ask = $("ask").value.trim(), repo = repoName(), home = repo.toLowerCase() === HOME.toLowerCase();
+  const at = home ? "." : "/tmp/ghm", clone = D.branch ? ` -b ${D.branch}` : "";
+  return `works: ${card.name}\n\n${ask}\n\n(${home ? "" : `First, if ${at} is not there: git clone --depth 1${clone} https://github.com/${HOME} ${at}\n`}Is the ${card.name} workflow right for this? If yes: python3 ${at}/loadout/skills/flow/flow-blocks/flow.py run ${card.name} --goal "<my words above>", then do each step it prints. If not: \`flow.py pick\` names others, or do it as plain work and say so. End with the card it prints, in plain words.)`;
+}
+function draw() {
+  const found = nearest($("ask").value).slice(0, 3), names = found.map(x => x.name);
+  if (!mine || !chosen) chosen = names[0] || "";
+  const show = mine && chosen && !names.includes(chosen) ? [D.cards.find(c => c.name === chosen), ...found.map(x => x.card)].slice(0, 3) : found.map(x => x.card);
+  $("near").replaceChildren(...show.map(c => button(c, c.goal)));
+  for (const b of document.querySelectorAll("button[data-name]")) b.setAttribute("aria-pressed", b.dataset.name === chosen);
+  const card = D.cards.find(c => c.name === chosen), ready = card && $("ask").value.trim(), repo = repoName(), go = $("go");
+  $("name").textContent = card ? say(card.name) : "Say what you want, and it comes up";
+  $("leaves").textContent = card ? card.leaves : "What the workflow leaves behind";
+  $("goal").textContent = card ? card.goal : "The runner's own check says so";
+  $("needrow").hidden = !(card && card.needs.length); $("needs").textContent = card ? card.needs.join("; ") : "";
+  $("stamp").textContent = ready ? "Ready to send" : "Not started";
+  go.setAttribute("aria-disabled", !ready);
+  const q = ready ? new URLSearchParams({q: ticket(card), repo}) : null;
+  if (q && D.branch && repo.toLowerCase() === HOME.toLowerCase()) q.set("branch", D.branch);
+  if (q) go.href = "https://claude.ai/code/new?" + q.toString().replaceAll("+", "%20"); else go.removeAttribute("href");
+}
+for (const [set, title] of Object.entries(D.sets)) {
+  const h = document.createElement("h2"), all = document.createElement("div"); h.textContent = title; all.className = "all";
+  all.append(...D.cards.filter(c => c.set === set).map(c => button(c, c.goal))); $("sets").append(h, all);
+}
+$("repo").value = keep("works-repo") || HOME; $("ask").value = keep("works-ask") || "";
+$("ask").oninput = () => { keep("works-ask", $("ask").value); draw(); };
+$("repo").oninput = () => { keep("works-repo", $("repo").value.trim()); draw(); };
+draw();
+}</script></body></html>

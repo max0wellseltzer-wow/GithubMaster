@@ -32,6 +32,18 @@
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },
     {
+      "name": "twenty-two",
+      "source": "./.claude/skills/twenty-two",
+      "description": "22 finished little programs Claude calls from plain words: a card trick that can't fail, a whodunit, a word maze, a new board game, an island map, a tune from a name, a dinner timetable, a fair split, a paper sundial and more. One skill; needs Node 18.",
+      "version": "1.0.0",
+      "category": "productivity",
+      "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/.claude/skills/twenty-two",
+      "strict": false,
+      "skills": [
+        "./"
+      ]
+    },
+    {
       "name": "ghm-lean",
       "source": "./",
       "description": "GithubMaster's savers and catches as hooks in any repo: shorter output, a state packet and compaction that keep the work, a warm cache, tests without a turn, what was not found, and the orbit checks (swallowed hook errors, apology loops, claimed files, unbacked test claims, the way back after a destructive command, a question left unanswered, a long silence, stray __pycache__).",
@@ -318,6 +330,15 @@
             ]
           }
         ]
+      },
+      "mcpServers": {
+        "ghm": {
+          "command": "python",
+          "args": [
+            "-B",
+            "${CLAUDE_PLUGIN_ROOT}/apps/mcp/ghm_mcp.py"
+          ]
+        }
       }
     },
     {
@@ -339,16 +360,6 @@
       "strict": false,
       "hooks": {
         "PostToolUse": [
-          {
-            "matcher": "Read",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
-                "timeout": 1800
-              }
-            ]
-          },
           {
             "matcher": "Glob|Grep",
             "hooks": [
@@ -405,16 +416,6 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
-                "timeout": 1800
-              }
-            ]
-          },
-          {
-            "matcher": "compact|clear",
-            "hooks": [
-              {
-                "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
                 "timeout": 1800
               }
@@ -445,28 +446,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_once.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.once/read_once.py\"",
-                "timeout": 1800
-              }
-            ]
-          },
-          {
-            "hooks": [
-              {
-                "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.search/read_search.py\"",
-                "timeout": 1800
-              }
-            ]
-          }
-        ],
-        "PreToolUse": [
-          {
-            "matcher": "Read",
-            "hooks": [
-              {
-                "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_outline.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/reads/reads.outline/read_outline.py\"",
                 "timeout": 1800
               }
             ]
@@ -537,7 +517,7 @@
             ]
           },
           {
-            "matcher": "Bash",
+            "matcher": "Bash|Read",
             "hooks": [
               {
                 "type": "command",
@@ -547,7 +527,7 @@
             ]
           },
           {
-            "matcher": "Write",
+            "matcher": "Write|Edit|MultiEdit",
             "hooks": [
               {
                 "type": "command",

@@ -23,3 +23,6 @@ workshop/vaults/pieces/pieces.canvas
 # pictures GHM draws of itself (workshop/maps/HOMES.txt): rebuilt on demand, never committed
 workshop/maps/pictures/*.html
 workshop/maps/pictures/*.svg
+
+# the marble rolling through clack right now, this clone's own
+apps/clack/rolling.lid

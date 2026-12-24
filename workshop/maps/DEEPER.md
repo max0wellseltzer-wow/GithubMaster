@@ -46,7 +46,7 @@ The report's five session types are presets in `loadout/presets/experiments/rhyt
 All five fix the same pieces (the `rhythm` stack's, `shutdown.stub+ask` for `shutdown.stub`, plus deny, trim and the cache warning)
 and differ only in their steps and limits, so `presetGHM.py apply <type> .` switches type and leaves nothing behind
 (`presetGHM --selftest` holds them to that). Their limits are starting values, not measured: they move to `use/` after a bench row.
-`briefs.base` (report rank 7) gives start text one owner: it folds every SessionStart hook into a `briefs.json` in the workspace's `.claude/`
+briefs.base (report rank 7) gives start text one owner: it folds every SessionStart hook into a `briefs.json` in the workspace's `.claude/`
 and runs them from one hook, stable text first, under one byte budget, and on a resume shows only the parts that
 changed. On a `full` workspace (2026-11-30): a fresh start the same (7.0 KB, under the 9 KB budget); a resume
 2,623 B before, 752 B after, 0 B when nothing changed. It is the one installer that takes other pieces' hooks out of
@@ -107,7 +107,7 @@ every piece's code and draws that network. A port is a file name; a block is a d
     python -B workshop/bench/blocksGHM.py stacks      a stack with a piece whose feeder it does not hold
 
 `verifyGHM` runs `check`: an installed hook that reads a name no piece writes, while a close name is written;
-or a stack that holds a reader without its writer (2026-12-23: `reins` had `cache.price` without `budget.meter`).
+or a stack that holds a reader without its writer (2026-12-23: `reins` had cache.price without `budget.meter`).
 A name built at run time is invisible to it; state it in the piece: `PORTS = {"gives": [...], "needs": [...]}`.
 Why: on 2026-12-18 the doctor did not read `.claude/switchboard.json` and called eleven running hooks dead.
 
@@ -140,9 +140,8 @@ every session start (`--start`), where a finding is told once a day.
 | neurologist | memory under pressure: what each compaction summary dropped of the files edited, scripts run and standing asks before it | on demand |
 | hospitalist | handoffs: each `handoffs/` note, memory working note and shutdown stub graded by whether the next session used its names | on demand |
 
-The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on. The
-confession hook (`loadout/checks/claims/claims.confess`, not installed here) asks a session once at its end which rule
-it broke; `claims_confess.py --read <repo>` groups the answers. `memory.py search WORDS` logs a search that finds
+The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on.
+`memory.py search WORDS` logs a search that finds
 nothing, and `memory.py misses` groups those into gaps. `audiologistGHM.py <repo> --aid` writes, for each deaf, faint or
 still-unheard voice, a draft one-line rewrite (its first ask first) and the bytes it would save a session, to
 a `<repo>.hearing-aid.md` in `workshop/vaults/repos/`; it never edits a hook.
