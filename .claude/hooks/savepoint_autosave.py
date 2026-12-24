@@ -8,7 +8,7 @@ session's own branch, so a reclaimed cloud container loses nothing.
 Ported from the brain repo's .claude/hooks/autosave.py (max0wellseltzer-wow/brain#20), not written twice: same rules,
 on hookkit, plus the keep list. On each edit it commits the edited path only (never `add -A`) as
 "wip(autosave): <path>" with --no-verify (a WIP save, not a finished commit: the gate runs on the session's own
-commits), then pushes in the background: one pusher at a time, 2 s wait so a burst of edits goes up in one push,
+commits), then pushes in the background: 2 s wait so a burst of edits goes up in one push, a save made during a push gets its own,
 retries 1/2/4/8 s, `git push -u origin <branch>` to the branch the session is on and nothing else.
 It stays silent and saves nothing when: the branch is not claude/* (so never master or main, never a detached HEAD);
 the file is outside the checkout, ignored by git, looks like a secret (.env, *.pem, *.key, id_*, credentials*,
@@ -45,12 +45,18 @@ TRAILER = "\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
 
 
 def ok(top, *args: str) -> bool:
-    """git in `top` succeeded (GIT_* dropped, as hookkit.git does)."""
+    """git in `top` succeeded (GIT_* dropped, as hookkit.git does). While another git holds the index it is asked again,
+    for 3 s at most: the Stop hooks run side by side, and a `git status` of one made this one's commit fail unsaid."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    try:
-        return subprocess.run(["git", *args], cwd=str(top), capture_output=True, timeout=60, env=env).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
+    for wait in (0.1, 0.2, 0.4, 0.8, 1.5, None):
+        try:
+            done = subprocess.run(["git", *args], cwd=str(top), capture_output=True, timeout=60, env=env)
+        except (OSError, subprocess.SubprocessError):
+            return False
+        if not done.returncode or wait is None or b"index.lock" not in done.stderr:
+            return done.returncode == 0
+        time.sleep(wait)
+    return False
 
 
 def off() -> bool:
@@ -154,13 +160,15 @@ def save(path: str, push: bool = True) -> str:
 def background_push(top: str, branch: str, gitdir: str) -> None:
     lock = os.path.join(gitdir, "autosave-push.lock")
     try:
-        if time.time() - os.path.getmtime(lock) < 120:
-            return                                  # a pusher is already waiting; it pushes this commit too
+        if time.time() - os.path.getmtime(lock) < 20:
+            return                                  # a pusher is waiting to begin: it pushes this commit too
     except OSError:
         pass
     open(lock, "w").close()
-    script = (f"sleep 2; for i in 1 2 4 8; do git push -q -u origin 'refs/heads/{branch}:refs/heads/{branch}' "
-              f"&& break; sleep $i; done; rm -f '{lock}'")
+    # the lock goes before the push begins: a save made while one is under way needs a pusher of its own. Held to the end,
+    # it kept that commit here until the next edit, and a session's last edit has none (2026-12-24)
+    script = (f"sleep 2; rm -f '{lock}'; for i in 1 2 4 8; do git push -q -u origin 'refs/heads/{branch}:refs/heads/{branch}' "
+              f"&& break; sleep $i; done")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     subprocess.Popen(["bash", "-c", script], cwd=top, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, start_new_session=True, env=env)
@@ -215,7 +223,7 @@ def selftest() -> int:
     bad += ["it spoke"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read", "cwd": str(top),
                                   "tool_input": {"file_path": str(f)}}) is not None)
     bad += ["a Read made a commit"] * (kit.git(top, "rev-parse", "HEAD") != head)
-    bad += stop_and_start_selftest()
+    bad += stop_and_start_selftest() + held_and_pushing_selftest()
     wt = top.parent / (top.name + "-wt")                       # a linked worktree, where GithubMaster's sessions work
     kit.git(top, "worktree", "add", "-q", str(wt), "-b", "claude/wt")
     (wt / "w.txt").write_text("w", encoding="utf-8")
@@ -259,6 +267,49 @@ def stop_and_start_selftest() -> list:
     bad += [f"start did not point at the remote's autosaved work: {said}"] * (
         "origin/claude/y holds 1 commit" not in said or "merge --ff-only origin/claude/y" not in said)
     return bad
+
+
+def held_and_pushing_selftest() -> list:
+    """The index held by another git for a moment, and an edit saved while an earlier save is still being pushed."""
+    import threading
+    top = kit.sandbox()
+    t, bad = str(top), []
+    kit.git(top, "checkout", "-q", "-B", "claude/z")
+    f = top / "z.txt"
+    f.write_text("1", encoding="utf-8")
+    held = Path(place(t)[1]) / "index.lock"
+    held.write_text("", encoding="utf-8")
+    freed = threading.Timer(0.5, held.unlink)
+    freed.start()
+    bad += ["an edit made while another git held the index was not saved"] * (save(str(f), push=False) != "saved")
+    freed.join()
+    kit.git(top, "remote", "remove", "origin")
+    far = top.parent / (top.name + "-far.git")
+    kit.git(top, "init", "-q", "--bare", str(far))
+    kit.git(top, "remote", "add", "origin", far.as_posix())
+    begun, go_on = far / "begun", far / "go-on"
+    hook = far / "hooks" / "pre-receive"
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f"#!/bin/sh\n: > '{begun.as_posix()}'\nfor i in $(seq 100); do [ -e '{go_on.as_posix()}' ] && exit 0; sleep 0.1; done\n",
+                    encoding="utf-8", newline="\n")
+    hook.chmod(0o755)
+
+    def until(what, seconds: float) -> bool:
+        end = time.time() + seconds
+        while not what() and time.time() < end:
+            time.sleep(0.05)
+        return bool(what())
+    kit.git(top, "-C", str(far), "config", "core.hooksPath", (far / "hooks").as_posix())
+    f.write_text("2", encoding="utf-8")
+    save(str(f))
+    if not until(begun.exists, 30):
+        return bad + ["the push never began"]
+    f.write_text("3", encoding="utf-8")                  # the last edit of a session, made while the first is on its way
+    save(str(f))
+    go_on.write_text("", encoding="utf-8")
+    tip = kit.git(top, "rev-parse", "HEAD").strip()
+    there = lambda: kit.git(top, "ls-remote", "origin", "refs/heads/claude/z").startswith(tip)
+    return bad + ["an edit saved during a push was never pushed"] * (not until(there, 30))
 
 
 if __name__ == "__main__":
