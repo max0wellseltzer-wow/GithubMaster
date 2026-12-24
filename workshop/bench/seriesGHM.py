@@ -317,7 +317,7 @@ def selftest() -> bool:
                 f.write("2026-06-03T00:00 | r | opus | 1/1 right | $5.00 | m.toml abc | arm k\n")
             with paid_usage.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({"t": "2026-06-03T00:00", "arm": "k", "model": "opus", "sheet": "m.toml abc",
-                                    "q": "q", "cost_list_usd": 5.0}) + "\n")
+                                    "q": "q", "cost_list_usd": 4.0, "helpers_usd": 1.0}) + "\n")
             return subprocess.CompletedProcess(cmd, 0)
         no_key = tournament(paid, cap=20, environ={"PATH": "x"}, sit=fake_paid, usage=paid_usage, exams=exams) == 2 \
             and envs == [] and paid_env({"CONSOLE_API_KEY": "k", "CLAUDE_CODE_REMOTE": "true"})[0] is None
@@ -448,13 +448,16 @@ class Purse:
     at its budget between turns, so MARGIN of the cap is never handed out: it pays for a last turn that runs over."""
     MARGIN, LEAST, EACH = 2.0, 0.05, 5.0     # $ held back; too little to start on; the most one session may be given
 
-    def __init__(self, path, cap: float):
-        self.path, self.cap = Path(path), float(cap)
+    def __init__(self, path, cap: float, each: float = EACH):
+        self.path, self.cap, self.each = Path(path), float(cap), float(each)
 
     @classmethod
     def of(cls, environ):
-        """The purse the environment names (GHM_PURSE and GHM_PURSE_CAP), else None. One with no cap raises."""
-        return cls(environ["GHM_PURSE"], environ["GHM_PURSE_CAP"]) if environ.get("GHM_PURSE") else None
+        """The purse the environment names (GHM_PURSE, GHM_PURSE_CAP and, for one session's most, GHM_PURSE_EACH), else
+        None. One with no cap raises."""
+        if not environ.get("GHM_PURSE"):
+            return None
+        return cls(environ["GHM_PURSE"], environ["GHM_PURSE_CAP"], environ.get("GHM_PURSE_EACH") or cls.EACH)
 
     def rows(self) -> dict:
         """{id: its last line}."""
@@ -484,7 +487,7 @@ class Purse:
             f.flush()
             os.fsync(f.fileno())
 
-    def take(self, what: str, most: float = EACH) -> tuple | None:
+    def take(self, what: str, most: float | None = None) -> tuple | None:
         """(id, dollars) for one session, already written down; None when the cap is reached. A lock file keeps two
         runners from handing out the same dollars."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
@@ -498,7 +501,7 @@ class Purse:
                     raise SystemExit(f"REFUSED: {lock} is held. If no paid run is going, delete that file.") from None
                 time.sleep(0.1)
         try:
-            usd = round(min(most, self.left()), 4)
+            usd = round(min(self.each if most is None else most, self.left()), 4)
             if usd < self.LEAST:
                 return None
             name = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{os.urandom(4).hex()}"
@@ -536,6 +539,8 @@ def purse_selftest() -> bool:
             f.write('{"id": "torn", "us\n')
         torn = again.total() == 13.0 and Purse(book, 20).left() == 5.0
         named = Purse.of({}) is None and Purse.of({"GHM_PURSE": str(book), "GHM_PURSE_CAP": "20"}).left() == 5.0
+        small = Purse.of({"GHM_PURSE": str(Path(tmp) / "small.jsonl"), "GHM_PURSE_CAP": "20", "GHM_PURSE_EACH": "1.0"})
+        named = named and small.take("a")[1] == 1.0 and small.take("b", 1.5)[1] == 1.5
         # with a purse its book, not the tournament's own rows, decides whether the next run ($5, no history) starts
         a, none = argparse.Namespace(sheet="none.toml", model="haiku"), Path(tmp) / "none.txt"
         gate = all(bool(cap_check(cap, [], a, none, none, lambda text: None, Purse(book, cap))("k")) == stops

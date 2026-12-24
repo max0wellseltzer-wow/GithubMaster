@@ -325,17 +325,15 @@ def apply_arm_now(arm: str, copy: Path) -> None:
 
 def arm_selftest() -> bool:
     import tempfile
-    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a"]}}
+    known = {"deep": {"env": {"GHM_SEAL_AT": "250000"}, "pieces": ["a", "b --opt"]}}
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
         return False
     if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
         return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
-            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known):
-        return False
-    argued = {"deep": {"pieces": ["a --x"]}}
-    if arm_unknown("deep~a", argued) or not arm_unknown("deep~b", argued):
+            or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
+            or arm_unknown("deep~b", known) or not arm_unknown("deep~c", known):
         return False
     with tempfile.TemporaryDirectory() as d:
         copy = Path(d) / "copy"
