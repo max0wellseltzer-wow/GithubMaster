@@ -509,7 +509,7 @@ def show(net: dict, told: dict) -> None:
 
 TAP = r'''
 import atexit, json, os, runpy, sys
-seen = set()
+seen, PROGRAM = set(), sys.argv[1]
 def hook(event, args):
     if event == "open" and isinstance(args[0], str):
         path, mode, flags = args
@@ -520,10 +520,10 @@ def hook(event, args):
     else:
         return
     frame = sys._getframe(1)
-    while frame and (frame.f_code.co_filename.startswith(("<", os.path.dirname(os.__file__))) or frame.f_code.co_filename.endswith("hookkit.py")):
+    while frame and frame.f_code.co_filename != PROGRAM:       # the program's own line, whatever wraps the write
         frame = frame.f_back
     if frame:
-        seen.add((frame.f_code.co_filename, frame.f_lineno, path))
+        seen.add((frame.f_lineno, path))
 atexit.register(lambda: open(os.environ["GHM_TAP"], "w", encoding="utf-8").write(json.dumps(sorted(seen))))
 sys.addaudithook(hook)
 sys.argv = sys.argv[1:]
@@ -543,8 +543,8 @@ def watch(path: Path, root: Path = ROOT) -> list:
                        env={**os.environ, "GHM_TAP": str(log)})
         got = json.loads(log.read_text(encoding="utf-8")) if log.is_file() else []
     out = set()
-    for where, line, name in got:
-        if Path(where).name == path.name and line in known and not any(tells(n) for n in known[line]):
+    for line, name in got:
+        if line in known and not any(tells(n) for n in known[line]):
             out.add((line, short(name)))
     return sorted(out)
 
