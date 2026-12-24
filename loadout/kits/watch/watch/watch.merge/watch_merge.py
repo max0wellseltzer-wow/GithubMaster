@@ -8,7 +8,8 @@ A PR that is ready waits until someone notices; a PR that is not ready gets merg
   2. pushed         HEAD is the upstream commit
   3. PR open        an open PR has this branch as head (the `gh` CLI, 15 seconds per call at most)
   4. no conflicts   GitHub calls it mergeable (unknown while GitHub is still computing: wait)
-  5. CI             every check run on HEAD passed, was skipped or is neutral. Runs GitHub never started for
+  5. CI             every check run on HEAD passed or is neutral. A skipped one is never counted as passed: on a
+                    draft, or when all were skipped, the full check has not run. Runs GitHub never started for
                     billing ("spending limit", "payments have failed") do not block: CI did not run, it is said so.
                     A run still going: wait. A run that failed on the code: Claude fixes it first. No run at all
                     after 10 minutes, or on a PR with conflicts, is said as such: waiting does not start one.
@@ -184,7 +185,13 @@ def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
         return WAIT, f"CI: {len(going)} of {len(runs)} jobs still running{how_long(owner, repo, going, base)}: wait"
     failed = [r for r in runs if r.get("conclusion") not in GOOD]
     if not failed:
-        return OK, f"CI: {len(runs)} jobs passed"
+        skipped = sum(r.get("conclusion") == "skipped" for r in runs)
+        line = f"CI: {len(runs) - skipped} jobs passed" + (f", {skipped} skipped" if skipped else "")
+        if skipped and pr.get("draft"):
+            return WAIT, line + ': the full check runs after "Ready for review": click it, then wait'
+        if skipped == len(runs):
+            return NO, line + ": nothing was tested: Claude looks why"
+        return OK, line
     notes = asked(["api", f"repos/{owner}/{repo}/check-runs/{failed[0].get('id')}/annotations"])
     notes = " ".join(str(n.get("message")) for n in notes if isinstance(n, dict)) if isinstance(notes, list) else ""
     if BILLING.search(notes):
@@ -319,10 +326,10 @@ def selftest() -> int:
     answers = {}
     gh = lambda args: next((v for k, v in answers.items() if k in args[-1]), "")  # noqa: E731
     pr = {"number": 12, "html_url": "https://github.com/acme/app/pull/12", "mergeable": True, "draft": True}
+    green = {"status": "completed", "conclusion": "success"}
+    skip = {"status": "completed", "conclusion": "skipped"}
     answers.update({"feat&state=open": json.dumps([{"number": 12}]), "pulls/12": json.dumps(pr),
-                    "check-runs?": json.dumps({"check_runs": [
-                        {"status": "completed", "conclusion": "success"},
-                        {"status": "completed", "conclusion": "skipped"}]})})
+                    "check-runs?": json.dumps({"check_runs": [green]})})
     log = Path(str(top) + "-t.jsonl")                     # outside the repo: inside, it would make the tree dirty
     log.write_text("", encoding="utf-8")
     ev = {"cwd": str(top), "hook_event_name": "Stop", "transcript_path": str(log)}
@@ -356,6 +363,14 @@ def selftest() -> int:
     kit.save(top, "owner-todo.json", {})
     bad += ["other prompt answered"] * (reply(dict(ask, prompt="merge these two lists")) is not None)
     kit.save(top, STATE, {})
+    # a skipped job is no passed job: a draft's checks were mostly skipped, and "6 jobs passed" got it merged unchecked
+    for draft, runs, mark, want in ((True, [green] * 2 + [skip] * 4, WAIT, "CI: 2 jobs passed, 4 skipped: the full check runs after"),
+                                    (False, [green] * 2 + [skip] * 4, OK, "CI: 2 jobs passed, 4 skipped"),
+                                    (False, [skip] * 3, NO, "CI: 0 jobs passed, 3 skipped: nothing was tested")):
+        answers["pulls/12"], answers["check-runs?"] = json.dumps(dict(pr, draft=draft)), json.dumps({"check_runs": runs})
+        got = said(ask)
+        bad += [f"skipped jobs, draft {draft}: {got}"] * (f"{mark} {want}" not in got or ("YES, merge" in got) != (mark == OK))
+    answers["pulls/12"] = json.dumps(pr)
     # billing: failed runs that never started do not block
     answers["check-runs?"] = json.dumps({"check_runs": [{"id": 7, "status": "completed", "conclusion": "failure"}]})
     answers["7/annotations"] = json.dumps([{"message": "The job was not started because recent account payments "
