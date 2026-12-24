@@ -302,7 +302,8 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
     note = handoff(repo)
     if note:      # second line, so the cap never cuts it
         lines.insert(1, f"newest handoff ({max(0, int((time.time() - written(note)) // 3600))} h old): {note.as_posix()} ; read it first.")
-    lines.append("Go on from here: check the files named above, not the whole repo.")
+    if edited or note or not all("uncommitted (0)" in line for line in now["open"]):      # no file is named above without one of these
+        lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
 
@@ -407,6 +408,11 @@ def selftest() -> int:
     (repo / "handoffs" / f"{time.strftime('%Y-%m-%d_%H%M', time.localtime(time.time() - 7300))}_x_handoff.md").write_text("new\n", encoding="utf-8")
     bad += ["a note's age is not the one in its name"] * ("newest handoff (2 h old)" not in packet(repo, str(log)))
     shutil.rmtree(repo / "handoffs")
+    empty = Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", "--template=", str(empty)], capture_output=True)
+    bad += ["a packet that names no file sent the reader to the files named above"] * ("files named above" in packet(empty))
+    (empty / "new.py").write_text("x = 1\n", encoding="utf-8")
+    bad += ["a packet that names an uncommitted file lost its last line"] * ("files named above" not in packet(empty))
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
     (repo / ".claude").mkdir(exist_ok=True)
