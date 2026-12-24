@@ -217,7 +217,7 @@ Most small kits share `loadout/kits/hookkit.py` (read the event, find the checko
 A saving is not universal: what pays on a long session can cost more on a two-prompt one.
 `loadout/presets/use/` holds most of these; `loadout/presets/experiments/<family>/` holds bench arms (cross, cs, cx, heir, helpers, lace,
 lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each testing one idea against a `use/` preset, and
-`loadout/presets/experiments/drafts/` holds presets not yet benched. Two rows below live outside `use/`: `bone-ledger` in `loadout/presets/experiments/layers/`, and `soup-champion`, in
+`loadout/presets/experiments/drafts/` holds presets not yet benched. Three rows below live outside `use/`: `keel` in `loadout/presets/experiments/keel/`, `bone-ledger` in `loadout/presets/experiments/layers/`, and `soup-champion`, in
 `loadout/presets/experiments/soup/` (names are frozen). A preset is named by its file name alone, in any folder.
 
 | Situation | Preset | Why (its own `for`) |
