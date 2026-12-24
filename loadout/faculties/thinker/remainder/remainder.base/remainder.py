@@ -6,6 +6,9 @@
   add FILE|-           findings as JSON: [{"where","claim","proof"}] (saved one by one, so a stop loses nothing)
   close                end the round; says go on or stop
   more N               raise the round limit by N when it stopped while still finding
+  prove [ROOT]         run each finding's own test ("test": Python with check(), and setup() if needed) in ROOT, three times:
+                       shown (it failed by its assertion, by an error inside the code under test, or by hanging), not shown,
+                       broken (it failed in its own setup or code) or flaky. A shown test proves the behaviour, not that it is wrong
   traps FILE|-         at least 3 false claims you made up, same JSON shape: the judge's exam
   exam                 write judge/pack.json (shuffled, no names) and judge/READ.md for a separate Claude
   grade FILE           the judge's verdict; void if it passed a trap
@@ -95,7 +98,8 @@ def items(src):
         if not isinstance(x, dict) or not str(x.get("claim") or "").strip():
             raise SystemExit("each finding needs at least a claim: {\"where\", \"claim\", \"proof\"}")
     return [{"where": str(x.get("where") or ""), "claim": str(x["claim"]).strip(), "proof": str(x.get("proof") or ""),
-             "different": x.get("different") is True} for x in got]
+             "different": x.get("different") is True, **({"test": str(x["test"])} if str(x.get("test") or "").strip() else {})}
+            for x in got]
 
 
 def start(goal, kind="break", passes="", each=0, top=6):
@@ -185,6 +189,114 @@ def more(n):
     return f"limit is now {s['max']} rounds. Now: next"
 
 
+RUNNER = r"""
+import importlib.util, os, sys, traceback
+test, root = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+sys.path.insert(0, root); os.chdir(root)
+def say(v): sys.stdout.write("\n@@VERDICT " + v + "\n"); sys.stdout.flush(); os._exit(0)
+try:
+    spec = importlib.util.spec_from_file_location("finding_test", test); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    if not callable(getattr(m, "check", None)): say("broken no check()")
+    ctx = m.setup() if callable(getattr(m, "setup", None)) else None
+except BaseException as e:
+    say("broken setup " + type(e).__name__)
+sys.stdout.write("\n@@CHECKING\n"); sys.stdout.flush()
+try:
+    m.check(ctx) if ctx is not None else (m.check() if m.check.__code__.co_argcount == 0 else m.check(None))
+except AssertionError:
+    say("shown assertion")
+except BaseException as e:
+    tb = traceback.extract_tb(e.__traceback__)
+    inner = os.path.abspath(tb[-1].filename) if tb else test
+    under = inner.startswith(root + os.sep) and inner != test
+    say(("shown error " if under else "broken own error ") + type(e).__name__)
+say("not shown")
+"""
+
+
+def tricks(src):
+    """What a test does besides calling the code: (faked, patched). Faked (exec, eval, compile, a code object built by hand)
+    voids it; patched (assigning to an attribute of anything it imported, setattr, mock) is allowed, since fault
+    injection needs it, but the judge is told exactly what was changed."""
+    import ast
+    try:
+        tree = ast.parse(src)
+    except SyntaxError as e:
+        return [f"does not parse: {e.msg}"], []
+    imported = set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            imported |= {(a.asname or a.name).split(".")[0] for a in n.names}
+    def root(x):
+        while isinstance(x, (ast.Attribute, ast.Subscript, ast.Call)):
+            x = x.value if not isinstance(x, ast.Call) else x.func
+        return x.id if isinstance(x, ast.Name) else ""
+    faked, patched = [], []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call):
+            name = n.func.id if isinstance(n.func, ast.Name) else n.func.attr if isinstance(n.func, ast.Attribute) else ""
+            if name in ("exec", "eval", "compile", "CodeType", "FunctionType") or name == "replace" and "__code__" in ast.dump(n.func):
+                faked.append(f"{name}() at line {n.lineno}")
+            if name in ("setattr", "delattr", "patch", "object") and (name != "object" or "patch" in ast.dump(n.func)):
+                patched.append(f"{name}() at line {n.lineno}")
+        targets = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, (ast.AugAssign, ast.AnnAssign)) else []
+        for t in targets:
+            if isinstance(t, ast.Attribute) and root(t) in imported:
+                patched.append(f"{ast.unparse(t)} at line {n.lineno}")
+        if isinstance(n, ast.Attribute) and n.attr in ("__code__", "__globals__", "__builtins__", "f_back", "tb_frame"):
+            faked.append(f"{n.attr} at line {n.lineno}")
+    return faked, patched
+
+
+def prove(root="."):
+    """Run every finding's own test three times. The test passes when the code is right, and fails when the flaw is there."""
+    import subprocess
+    s = load()
+    root = os.path.abspath(root)
+    if not os.path.isdir(root):
+        raise SystemExit(f"no folder {root}")
+    runner = path("tests", "run_one.py")
+    write(runner, RUNNER)
+    out, n = [], 0
+    for f in s["found"]:
+        if not f.get("test"):
+            continue
+        t = path("tests", f"{f['id']}.py")
+        write(t, f["test"])
+        faked, patched = tricks(f["test"])
+        if faked:
+            f.update(machine="broken", machine_how="faked: " + ", ".join(faked), patched=[])
+            n += 1
+            out.append(f"{f['id']}: broken (faked: {', '.join(faked)})")
+            write(path("state.json"), s)
+            continue
+        got = []
+        for _ in range(3):
+            try:
+                r = subprocess.run([sys.executable, "-I", os.path.abspath(runner), os.path.abspath(t), root], capture_output=True, text=True,
+                                   timeout=float(os.environ.get("REMAINDER_TEST_SECONDS", 20)))
+                v = [l[len("@@VERDICT "):] for l in r.stdout.splitlines() if l.startswith("@@VERDICT ")]
+                got.append(v[-1] if v else ("broken died" if "@@CHECKING" not in r.stdout else "shown died"))
+            except subprocess.TimeoutExpired as e:
+                checking = "@@CHECKING" in ((e.stdout or b"").decode(errors="replace") if isinstance(e.stdout, bytes) else (e.stdout or ""))
+                got.append("shown hang" if checking else "broken setup hang")
+                break  # a hang is the same every time: do not wait for it twice more
+        kinds = {g.split()[0] if not g.startswith("not") else "not" for g in got}
+        f["machine"] = {"shown": "shown", "not": "not shown", "broken": "broken"}[kinds.pop()] if len(kinds) == 1 else "flaky"
+        f["machine_how"] = got[0]
+        f["patched"] = patched
+        if f["machine"] == "shown" and patched:
+            f["machine"] = "shown, patched"
+        n += 1
+        out.append(f"{f['id']}: {f['machine']} ({got[0]}{'; changed: ' + ', '.join(patched) if patched else ''})")
+        write(path("state.json"), s)
+    if not n:
+        return "no finding carries a test. A test is Python with check() that passes when the code is right and fails when the flaw is there"
+    k = {v: sum(f.get("machine") == v for f in s["found"]) for v in ("shown", "shown, patched", "not shown", "broken", "flaky")}
+    return "\n".join(out + [f"shown {k['shown']}, shown with code changed {k['shown, patched']}, not shown {k['not shown']}, broken {k['broken']}, flaky {k['flaky']}. "
+                             "A shown test proves the behaviour happens; the judge still rules on whether it is a flaw, and sees each test."])
+
+
 def traps(src):
     got = items(src)
     if len(got) < 3:
@@ -197,6 +309,9 @@ READ = """You are the judge. You did not write these claims and some may be fals
 Read pack.json beside this file. Goal they answer: {goal}
 A claim holds only if: {passes}
 Check each one yourself against the real thing (read the exact lines, run it where that is quick). Do not trust its proof.
+Some claims carry a test that code ran. "shown" proves the behaviour happens, not that it is wrong: check that the test's input is one
+the code promises to handle, that its assert says what the code should do, and, if test_changed lists anything, that the change
+stands for something that can really happen (a full disk, a slow clock) rather than breaking the code by hand.
 Write a JSON list to {out}: {{"id": "...", "holds": "yes" | "no" | "unclear", "weight": 1-3, "same_as": "id of an earlier claim with the same cause, or empty", "why": "one sentence"}}. Every id once.
 Weight 3 = serious or changes what can be done, 2 = matters, 1 = small. "unclear" is an honest answer. Edit nothing you are judging.
 """
@@ -212,7 +327,8 @@ def exam(seed=None):
     key, pack = {}, []
     for i, (who, f) in enumerate(pile, 1):
         key[f"c{i}"] = who
-        pack.append({"id": f"c{i}", "where": f["where"], "claim": f["claim"], "proof": f["proof"][:500]})
+        pack.append({"id": f"c{i}", "where": f["where"], "claim": f["claim"], "proof": f["proof"][:500],
+                     **({"test": f["test"][:3000], "test_ran": f.get("machine", "not run"), "test_changed": f.get("patched", [])} if f.get("test") else {})})
     write(path("key.json"), key)
     write(path("judge", "pack.json"), pack)
     out = os.path.abspath(path("judge", "verdict.json"))
@@ -270,7 +386,11 @@ def report():
     s = load()
     ok = [f for f in s["found"] if f["verdict"] == "yes" and not f.get("same_as")]
     out = [f"{len(ok)} held for: {s['goal']}"]
-    out += [f"  [{f['weight']}] {f['where']}: {f['claim']}" for f in sorted(ok, key=lambda f: -int(f["weight"]))]
+    out += [f"  [{f['weight']}]{' (shown by its own test)' if f.get('machine') == 'shown' else ''} {f['where']}: {f['claim']}"
+            for f in sorted(ok, key=lambda f: (-int(f["weight"]), f.get("machine") != "shown"))]
+    clash = [f for f in s["found"] if f["verdict"] == "no" and f.get("machine") == "shown"]
+    if clash:
+        out.append(f"{len(clash)} the judge rejected though their own test shows the behaviour (is it wanted?): " + "; ".join(f"{f['id']} {f['where']}" for f in clash))
     for k, t in (("unclear", "could not tell"), ("no", "did not hold"), ("", "not judged yet")):
         x = [f for f in s["found"] if f["verdict"] == k]
         if x:
@@ -300,6 +420,8 @@ def main(a):
         if len(a) != 1:
             raise SystemExit('start "GOAL" (in quotes)')
         return start(a[0], kind, passes, each, top)
+    if c == "prove" and len(a) <= 1:
+        return prove(*a)
     plain = {"next": begin, "close": close, "exam": exam, "show": show, "report": report}
     withfile = {"more": more, "add": add, "traps": traps, "grade": grade}
     if c in plain and not a:
