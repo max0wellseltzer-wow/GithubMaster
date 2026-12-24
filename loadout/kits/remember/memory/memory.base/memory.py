@@ -47,7 +47,7 @@ HARMFUL when a later tool error carries one of its names or most of its title's 
 the note was about. A use can be both, or neither. Counts are a floor: a note obeyed in what was written is not seen.
 
 STATE: what a reader must know before believing a note, worked out each time it is handed over, never written in it
-(from Deck's proven memory and dechch's note ages, 2026-12-24). `WRONG`: its proof's last run here failed; it is left
+(from Deck's proven memory, 2026-12-24). `WRONG`: its proof's last run here failed; it is left
 out of the start. `proven <date>`: the last run held and is younger than its half-life. `PR N merged`: git holds
 the merge of a PR the note names and does not itself call merged. `x.py gone`, `x.py changed since`: a file it names is not what it
 was. `add` keeps a short hash of each repo file the note names (`files:`), so this is exact and needs no history; an
@@ -826,9 +826,9 @@ def state_selftest() -> list[str]:
         # --when: the title is kept as a cue every clone reads, and a cue that is none is refused with no note written
         if note("failures", "bad cue", "x", when="when:x") != "REFUSED" or note("facts", "stage by name", "x", when="cmd:git add -A") == "REFUSED":
             problems.append("--when took a cue that is none, or refused one that is")
-        shared = (ROOT / "config/cues.txt").read_text(encoding="utf-8") if (ROOT / "config/cues.txt").is_file() else ""
-        if "cmd:git add -A | stage by name (memory/facts/" not in shared or "bad cue" in shared:
-            problems.append(f"--when did not share its cue: {shared!r}")
+        said = [(c["cue"], c["text"]) for c in cues().capsules(ROOT)]
+        if len(said) != 1 or said[0][0] != "cmd:git add -A" or not said[0][1].startswith("stage by name (memory/facts/"):
+            problems.append(f"--when did not share its cue: {said}")
         # order: a note sessions act on rises above a newer one they never act on
         first = [n for n in notes("facts") if n["path"] in (still, moved)]
         top = first[0]["path"]

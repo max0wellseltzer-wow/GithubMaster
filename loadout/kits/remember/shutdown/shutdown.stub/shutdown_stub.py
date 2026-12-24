@@ -314,7 +314,10 @@ def start(event: dict) -> int:
         return 0
     folder = home()
     stubs = sorted((folder / FOLDER).glob("*_*.md")) if folder and (folder / FOLDER).is_dir() else []
-    if not stubs:
+    if not stubs:                       # open items can outlive the stubs (a cleaned folder)
+        rest = still_open(folder / FOLDER, "") if folder else ""
+        if rest:
+            print(rest)
         return 0
     seen, said, newest = folder / FOLDER / "shown", "", stubs[-1].stem.rpartition("_")[2]
     try:
@@ -396,6 +399,13 @@ def open_selftest() -> list[str]:
             problems.append("done did not close one item, or closed one that is not there")
     if "rotate the staging key" in begin():
         problems.append("a closed item was said again")
+    away = [(f, f.with_suffix(".away")) for f in folder.glob("*_*.md")]
+    for f, aside in away:
+        f.rename(aside)
+    if "Windows" not in begin():
+        problems.append("an open item was not said once the stubs were gone")
+    for f, aside in away:
+        aside.rename(f)
     for _ in range(SHOWS + 1):
         begin()
     if book(folder) or "Windows" in begin():
