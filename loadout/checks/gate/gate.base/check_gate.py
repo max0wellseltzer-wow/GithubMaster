@@ -551,11 +551,13 @@ def selftest() -> int:
         code, out, err = stop_once(event2)
         case("once the list passes, the git state is asked about", code == 2 and UNCOMMITTED in err, f"exit {code}, {err[:200]}")
         (repo / "a.txt").write_text("bad\n", encoding="utf-8")
-        (repo / ".git" / "hooks").mkdir(exist_ok=True)
-        (repo / ".git" / "hooks" / "pre-commit").write_text("python check_gate.py --run\n", encoding="utf-8")
+        gated = base / "gated"               # its own hooks folder: a machine may name one for every repo
+        gated.mkdir()
+        (gated / "pre-commit").write_text("python check_gate.py --run\n", encoding="utf-8")
+        git_run("config", "core.hooksPath", str(gated))
         code, out, err = stop_once({**event2, "session_id": "gated"})
         case("where commits meet the list, the Stop leaves it to them", code == 2 and UNCOMMITTED in err, f"exit {code}, {err[:200]}")
-        (repo / ".git" / "hooks" / "pre-commit").unlink()
+        git_run("config", "--unset", "core.hooksPath")
         (repo / CHECKS).unlink()
         subprocess.run(["git", "reset", "-q"], cwd=repo, capture_output=True)
 
