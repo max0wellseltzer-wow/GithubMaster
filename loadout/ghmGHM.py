@@ -13,6 +13,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm plan <repo> <stack> [...]    what a stack would install; installs nothing (--measured: its bench row)
     ghm                              where you are, what is wrong, the one command to run next (this list: ghm help)
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
+    ghm latest [<folder>]            is this the newest GithubMaster, and which preset is on; run by code at every start, 0 tokens
     ghm fix [<repo>] [--plan]        the doctor's faults repaired; what only a person can decide is left, with its command
     ghm ready [<repo>|--all] [--install-tools]   the programs the pieces run (rtk, graphify, uv, python...)
     ghm usage <repo> [--week]        what the workspace's sessions spent
@@ -1303,8 +1304,8 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "blocked": "blockedGHM.py",
-               "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
+               "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:

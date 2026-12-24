@@ -62,6 +62,7 @@
 35-play-bare | play --keep {new}
 46-almanac-empty | almanac --repo {new}
 47-fortune-bad  | fortune --bogus
+48-latest-bad   | latest --bogus
 48-blocked | blocked "PreToolUse:Bash hook error: guard.curlpipe: a download is run unread. Download it to a file, read the file, then run that file." --repo {new}
 49-blocked-unknown | blocked "it is broken" --repo {new}
 48-compare-same | compare {ws} {ws}
