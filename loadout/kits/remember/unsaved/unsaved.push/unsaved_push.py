@@ -8,7 +8,8 @@
 
 Which work. The repo the session works in, every git repo directly beside it (its parent folder's children, so a
 cloud session's other clones count), every submodule of those, and every worktree of each. In each: files not
-committed (untracked included, ignored left out), commits on any local branch or detached worktree HEAD that no
+committed (untracked included, ignored left out, those left uncommitted on purpose with `sweep_hookfiles.py keep`
+included: git status hides them, so nothing else would save them), commits on any local branch or detached worktree HEAD that no
 remote-tracking ref reaches, stashes, and savepoints (refs/savepoints/, the savepoint kit's). "Pushed" means
 reachable from a remote-tracking ref as this checkout last saw it: no fetch.
 
@@ -169,7 +170,19 @@ def worktrees(repo: Path) -> list[dict]:
     return rows
 
 
-def dirty(tree: Path) -> list[str]:
+def held_back(tree: Path, keeping: list[str]) -> list[str]:
+    """The files `keep` hides from git status (hookkit.kept) that differ from what is committed: a new one it lists in
+    .git/info/exclude, a tracked one it marks skip-worktree."""
+    if not keeping:
+        return []
+    ask = lambda *args: [x for x in out(tree, "--literal-pathspecs", "ls-files", "-z", *args, "--", *keeping).split("\0") if x]  # noqa: E731
+    new = ask("--others", "--exclude-per-directory=.gitignore")
+    known = {row.partition("\t")[2]: row.split()[1] for row in ask("-s") if (tree / row.partition("\t")[2]).is_file()}
+    now = out(tree, "hash-object", "--", *known).split() if known else []
+    return new + [path for (path, sha), is_now in zip(known.items(), now) if sha != is_now]
+
+
+def dirty(tree: Path, keeping: list[str] = ()) -> list[str]:
     parts, paths = out(tree, "status", "--porcelain", "-z", "-uall").split("\0"), []
     skip = False
     for part in parts:
@@ -178,7 +191,7 @@ def dirty(tree: Path) -> list[str]:
             continue
         paths.append(part[3:])
         skip = part[0] in "RC"
-    return paths
+    return paths + [p for p in held_back(tree, list(keeping)) if p not in paths]
 
 
 def changed_names(repo: Path, sha: str, base: str = "") -> list[str]:
@@ -200,13 +213,16 @@ def personal(repo: Path, sha: str, remote: str = "origin") -> bool:
     return any(d in PERSONAL or d.split(".")[0] in PERSONAL for d in (m.rpartition("@")[2] for m in mails))
 
 
-def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
+def snapshot(tree: Path, paths: list[str], keeping: list[str] = ()) -> tuple[str, list[str]]:
     """(a commit of the worktree's files with secrets left out, or "", the secrets left out)."""
+    kept = [p for p in paths if any(p == k.rstrip("/") or p.startswith(k.rstrip("/") + "/") for k in keeping)]
     folder = out(tree, "rev-parse", "--absolute-git-dir")
     if not folder:
         return "", []
     side = Path(folder) / "ghm-unsaved.index"
     git(tree, "add", "-A", index=side)
+    for start in range(0, len(kept), 500):               # `keep` lists these in .git/info/exclude, which add -A obeys
+        git(tree, "--literal-pathspecs", "add", "-f", "--", *kept[start:start + 500], index=side)
     by_text = secret_files(tree, paths, side)
     secrets = [p for p in paths if secret_name(p) or p in by_text]
     head = out(tree, "rev-parse", "-q", "--verify", "HEAD")
@@ -235,10 +251,12 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "personal": [], "behind": [], "specs": [],
              "tips": []}
 
+    keeping = kit.kept(repo)                             # one list for the clone, its worktrees included
+
     def look(row: dict) -> tuple:
         tree = Path(row["worktree"])
-        paths = dirty(tree)
-        made = snapshot(tree, paths) if paths else ("", [])
+        paths = dirty(tree, keeping)
+        made = snapshot(tree, paths, keeping) if paths else ("", [])
         count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0) \
             if row.get("detached") and row.get("HEAD") else 0
         mine = [bool(sha) and personal(repo, sha, remote) for sha in (made[0], count and row["HEAD"])]
@@ -667,6 +685,27 @@ def selftest() -> int:
     bad += [f"a later session was told that the saved branches exist only here: {later!r}"] * (
         "kept from an earlier push" not in later or "so branch spoils exist only here" not in later)
     (top / ".git" / "hooks" / "pre-push").unlink()
+
+    git(top, "checkout", "-q", "-b", "held", "master")   # files kept uncommitted on purpose: hidden from git status, saved here
+    git(top, "clean", "-fdq")
+    (top / "kept.txt").write_text("finished, waiting for a yes\n", encoding="utf-8")
+    (top / "kept dir").mkdir()
+    for name in ("in.txt", ".env"):
+        (top / "kept dir" / name).write_text("x\n", encoding="utf-8")
+    (top / "README.md").write_text("# changed, kept\n", encoding="utf-8")
+    (top / ".git" / "info").mkdir(exist_ok=True)
+    (top / ".git" / kit.KEEP_LIST).write_text("kept.txt\nkept dir\nREADME.md\nm.txt\nnot-there.txt\n", encoding="utf-8")
+    (top / ".git" / "info" / "exclude").write_text("/kept.txt\n/kept dir\n", encoding="utf-8")
+    git(top, "update-index", "--skip-worktree", "--", "README.md")
+    bad += ["the case is wrong: a kept file shows in git status"] * (out(top, "status", "--porcelain") != "")
+    found = dirty(top, kit.kept(top))
+    bad += [f"the kept files that differ were misread: {found}"] * (sorted(found) != ["README.md", "kept dir/.env", "kept dir/in.txt", "kept.txt"])
+    reply(ev(sid="s11"))
+    tree = out(origin, "ls-tree", "-r", "--name-only", "refs/backup/s11/files/work").splitlines()
+    bad += [f"files kept uncommitted on purpose were not backed up: {tree}"] * (not {"kept.txt", "kept dir/in.txt"} <= set(tree))
+    bad += ["a kept change to a tracked file was not backed up"] * (
+        "changed, kept" not in out(origin, "show", "refs/backup/s11/files/work:README.md"))
+    bad += ["a kept secret was uploaded"] * ("kept dir/.env" in tree)
 
     plain = Path(tempfile.mkdtemp(prefix="unsaved-plain-"))
     bad += ["spoke outside git"] * (reply({"hook_event_name": "Stop", "cwd": str(plain), "session_id": "p"}) is not None)
