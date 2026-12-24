@@ -57,3 +57,14 @@ while this machine was busy, and one is a 900 second timeout taken for a time. T
 
 **5, 11 or 14 broken self-tests?** 13 different ones. Counted again on the old commit: 5 of the 134 nobody ran were red on an ordinary machine, 3 of them old experiments the gate leaves out.
 On the bench's strict machine 11 of those the gate took in were red. One more came with master, and one more under Windows line endings. The 14 counted `ghpush.py` twice: it was red on both.
+
+## Mended since (2026-12-24, after Max said "Redo the repair")
+
+The numbers above are from before this and stand as they were. No session was run again, so none of this is measured by the test.
+
+- **Autosave:** both faults the plain sessions found. The new self-test fails on the old push and on the old index code.
+- **Speed check:** the 1.4 times slower self-test is SLOW now, and one nobody touched still passes. The margin over master's time is 1.25, and both sides are timed three times, the shortest counting. The added limits were made again
+  from each test alone: a test may take 3 times its own time, as the check always meant, not up to 15. So 2 times slower on a test inside its limit still passes, here as before.
+- **Baton's `heal`:** a step for what `ghm fix` can't mend, and files a tool wrote must be committed before the next check. All five faults were walked through by a script,
+  with the hand edits written into it, and graded RIGHT.
+- **The doctor** says so when its own start hook is gone, which is job 7's fault.
