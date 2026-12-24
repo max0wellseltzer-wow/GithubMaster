@@ -49,10 +49,21 @@
 44-spell         | spell
 45-fleet         | fleet leaks {ws}
 33-context-none  | context show {ws}
+48-bare-here     |
+49-fix-alive     | fix {ws}
+50-fix-plan      | fix {ws} --plan
+51-go-again      | go {ws}
+52-api-here      | api here {ws}
+55-help-command  | help fix
+56-json-wrap     | --json doctor {ws}
+53-agents        | agents {ws}
+54-tune          | tune {ws}
 34-play-owner | play owner Zed
 35-play-bare | play --keep {new}
 46-almanac-empty | almanac --repo {new}
 47-fortune-bad  | fortune --bogus
+48-blocked | blocked "PreToolUse:Bash hook error: guard.curlpipe: a download is run unread. Download it to a file, read the file, then run that file." --repo {new}
+49-blocked-unknown | blocked "it is broken" --repo {new}
 48-compare-same | compare {ws} {ws}
 49-surface-none | surface {ws} check
 50-quarantine-bare | quarantine

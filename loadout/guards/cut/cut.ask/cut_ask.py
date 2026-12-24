@@ -28,7 +28,7 @@ Watched:
                     `.` included, with uncommitted changes
     wiped work      a shell `rm -r` of a whole tree (`.`, `./`, `/*`, `~`, `$HOME`, `*`, `..`), `git reset --hard`, `git clean`
                     with -f or --force (any flag order), `git checkout -f .`, `git restore .` (not --staged), `git stash clear`
-                    or `git stash drop`, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
+                    or `git stash drop`, `git stash pop` or `apply` of work stashed on another branch, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
                     `find` that deletes (-delete, -exec rm) with no name, path or age filter from a whole tree; an `rm -r`
                     of the project folder itself or a folder holding it, `cd` followed through the command. These skip the refusal: a second thought does not help, so they go
                     straight to the permission prompt ("ask"). `cut: ok` lets them through for that turn too.
@@ -307,6 +307,21 @@ def why_wipe(ev: dict, top: Path | None = None) -> str:
     return ""
 
 
+def others_stash(ev: dict, top: Path) -> str:
+    """The branch a `git stash pop` or `apply` brings work back from, when it is not the branch checked out: every worktree
+    and session of a repository shares one stash list, so the newest entry may be someone else's half-done work."""
+    for argv in [words(a) for reading in readings(ev) for a in reading]:
+        if argv[:2] != ["git", "stash"] or argv[2:3] not in (["pop"], ["apply"]):
+            continue
+        which = next((m.group(1) for a in argv[3:] if (m := re.fullmatch(r"(?:stash@\{)?(\d+)\}?", a))), "0")
+        entries = kit.git(top, "stash", "list", "--format=%gs").splitlines()
+        made = re.match(r"(?:WIP on|On) (.+?): ", entries[int(which)]) if int(which) < len(entries) else None
+        here = kit.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
+        if made and here and made.group(1) not in (here, "(no branch)"):
+            return made.group(1)
+    return ""
+
+
 def recent(table: dict, sid: str, value) -> dict:
     """The table with sid set to value (or removed when value is falsy), moved last, and only the last SESSIONS kept."""
     rest = {k: v for k, v in table.items() if k != sid}
@@ -339,6 +354,11 @@ def reply(ev: dict) -> dict | None:
         return ask(f"{ALARM} [cut.ask] THROWN-AWAY WORK {ALARM} This command {gone} and cannot be undone. Allow only if "
                    "you asked for exactly this; deny and commit or stash first. `cut: ok` in your next prompt skips "
                    "this for that turn.")
+    theirs = others_stash(ev, top) if ev.get("tool_name") == "Bash" and "stash" in kit.command(ev) else ""
+    if theirs:
+        return ask(f"{ALARM} [cut.ask] ANOTHER BRANCH'S STASH {ALARM} This brings back work that was stashed on the branch {theirs}, "
+                   "not this one. It may be another session's. Allow only if you want it here; `git stash list` shows them all. "
+                   "`cut: ok` in your next prompt skips this for that turn.")
     why, key = why_shell(ev, top) if ev.get("tool_name") == "Bash" else why_edit(ev, top)
     if not why:
         return None
@@ -493,6 +513,18 @@ def selftest() -> int:
               "find build -delete", "find . -type d -empty -delete", "cd .. && rm -rf other-folder",
               f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +"):
         bad += [f"innocent wipe asked: {c}"] * (tool("Bash", command=c, sid="w2") is not None)
+    shelf = kit.sandbox()
+    (shelf / "a.txt").write_text("one\n", encoding="utf-8")
+    for args in (("config", "user.email", "t@t"), ("config", "user.name", "t"), ("add", "."), ("commit", "-qm", "a"), ("checkout", "-qb", "mine")):
+        kit.git(shelf, *args)
+    pop = lambda c: decision(reply({"cwd": str(shelf), "session_id": "w3", "hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": c}}))  # noqa: E731
+    for text in ("two\n", "three\n"):
+        (shelf / "a.txt").write_text(text, encoding="utf-8")
+        kit.git(shelf, "stash", "push", "-q", "-m", text.strip())
+        kit.git(shelf, "checkout", "-qB", "theirs" if text == "two\n" else "mine")
+    # stash@{0} was made on theirs, stash@{1} on mine; mine is checked out
+    bad += [f"another branch's stash not asked: {c}" for c in ("git stash pop", "git stash apply", "git stash pop stash@{0}", "cd . && git stash pop --index") if pop(c) != "ask"]
+    bad += [f"own stash asked: {c}" for c in ("git stash pop stash@{1}", "git stash apply 1", "git stash list", "git stash") if pop(c) == "ask"]
     bad += ["state not pruned"] * (len(kit.load(top, STATE).get("seen", {})) > SESSIONS)
     return kit.report("CUT.ASK", bad)
 

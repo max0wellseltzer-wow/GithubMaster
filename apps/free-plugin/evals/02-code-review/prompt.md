@@ -4,7 +4,7 @@ allowed_tools: [Skill, Read]
 tags: [coding]
 ---
 
-Can you review this function before I ship it?
+ghm Can you review this function before I ship it?
 
 ```python
 def apply_discount(price, percent):

@@ -89,6 +89,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
     args = sys.argv[1:]
+    if not args:
+        sys.exit("usage: python -B install.py <repo> [--handoffs <folder>]   (or --selftest)\nnext: pass the workspace folder to install into.")
     where = args[args.index("--handoffs") + 1] if "--handoffs" in args else ""
     install(Path(args[0]), where)
     print("cache.handoff installed")

@@ -4,7 +4,7 @@ allowed_tools: [Skill, Read]
 tags: [data]
 ---
 
-Here's my lease. What's the notice period if I want to leave early?
+ghm Here's my lease. What's the notice period if I want to leave early?
 
 1. PARTIES. This agreement is between Northside Rentals LLC ("Landlord") and the undersigned ("Tenant").
 2. TERM. The lease runs 12 months from March 1.
