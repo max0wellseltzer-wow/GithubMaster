@@ -2,25 +2,25 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 151 `cache.gap`
+### 151 cache.gap
 - bred: `cache.keep` x `timebox.minutes`, heterosis (keep pings to hold the cache; the child only measures the idle gap and says plainly when the 5-minute window has lapsed, at no extra call)
 - asks: has the cache already expired before this prompt?
 - runs: UserPromptSubmit: stores the time of the last Stop in `scratch/cache/last.txt`; prints one line `gap 7m: cache cold` when the gap passes the window.
 - costs: one line only on a lapse; one hook run per prompt.
-- rests on: `cache.keep`, `cache.price`, `timebox.minutes`.
+- rests on: `cache.keep`, cache.price, `timebox.minutes`.
 - floor: no line when the gap is under the window (0 false lines in 50 prompts).
 - dies if: its lapse call disagrees with the usage record on 3 of 20 prompts.
 
-### 152 `cache.resetlog`
-- bred: `cache.price` x `compact.probe`, crossover (price estimates a break; the child records the real cost of each compaction, as prefix bytes before and after)
+### 152 cache.resetlog
+- bred: cache.price x `compact.probe`, crossover (price estimates a break; the child records the real cost of each compaction, as prefix bytes before and after)
 - asks: what did this compaction cost the cache?
 - runs: PreCompact and SessionStart `compact`: write bytes of the start set before and after, to `scratch/cache/compact.tsv`.
 - costs: 0 at start; two hook runs per compaction.
-- rests on: `cache.price`, `compact.probe`.
+- rests on: cache.price, `compact.probe`.
 - floor: none; logs only.
 - dies if: the logged figure is more than 10 percent off the usage record on 5 compactions.
 
-### 153 `cache.mcporder`
+### 153 cache.mcporder
 - bred: `cache.lint` x `json.skeleton`, crossover (lint hashes text; the child hashes the order of server and tool keys in `.mcp.json` and settings, since a reorder rewrites the prefix with no text change)
 - asks: did the order of servers or tools change?
 - runs: SessionStart: reads `.mcp.json` and `settings.json`, hashes the key order, compares with `scratch/cache/order.sha`, prints one line on a change.
@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: none; read only.
 - dies if: no hit on the repo's start set after 3 machines are compared (nothing to find).
 
-### 156 `cache.resume`
+### 156 cache.resume
 - bred: `cache.handoff` x `cache.freeze`, symbiogenesis (handoff carries state and freeze compares starts; the child checks that a resumed or cleared session loads the same prefix as the first start)
 - asks: does a resume start with the same prefix as the original?
 - runs: SessionStart `resume|clear`: hashes the start set, compares with `scratch/cache/first.sha`, prints one line on a difference.
@@ -66,11 +66,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the share is under 20 percent on a real 5-way spawn and a rewrite of the briefs does not raise it.
 
 ### 158 cache.knee
-- bred: `cache.price` x `lagrange-points`, pollination (price gives one cost; the child finds the start size past which the cost per right answer climbs, from the logs)
+- bred: cache.price x `lagrange-points`, pollination (price gives one cost; the child finds the start size past which the cost per right answer climbs, from the logs)
 - asks: how big can the start be before it costs more than it gives?
 - runs: `knee.py`: reads `proof.tsv` and usage lines, fits cost against start bytes, prints the knee in bytes.
 - costs: 0 at start.
-- rests on: `cache.price`; brain `lagrange-points`.
+- rests on: cache.price; brain `lagrange-points`.
 - floor: none; read only.
 - dies if: fewer than 30 logged sessions, or the knee moves by over 30 percent between two halves of the log.
 
@@ -84,11 +84,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: its totals differ from the transcript by over 5 percent on 3 sessions.
 
 ### 160 `cache.stub`
-- bred: `cache.startfile` x `reads.outline`, graft (startfile guards size by warning; the child writes the fix: it moves a long section to a file and leaves a one-line pointer, dry run first)
+- bred: cache.startfile x `reads.outline`, graft (startfile guards size by warning; the child writes the fix: it moves a long section to a file and leaves a one-line pointer, dry run first)
 - asks: how small can the start file be made without losing the section?
 - runs: `stub.py FILE --over N [--apply]`: prints the sections over N bytes and the pointer lines that replace them; writes only with `--apply`, leaving the old text in `docs/`.
 - costs: saves bytes at start; the pointer line costs about 80 bytes a section.
-- rests on: `cache.startfile`, `reads.outline`.
+- rests on: cache.startfile, `reads.outline`.
 - floor: the wide task stays as right as with the full file.
 - dies if: the pointers are not followed when needed on 5 of 10 questions about a moved section.
 

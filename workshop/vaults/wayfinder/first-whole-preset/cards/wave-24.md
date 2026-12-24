@@ -20,7 +20,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: every key path in the original is listed in the skeleton; 0 missing in 50 files.
 - dies if: the model fetches the stored whole in more than half of the cases.
 
-### 233 `tools.price`
+### 233 tools.price
 - bred: `tools.core` x `context-audit`, heterosis (tools.core names the keepers; context-audit says what is wasteful in prose; the child prints one number per tool, in bytes at start)
 - asks: what does each tool cost me before I type?
 - runs: `price.py`: reads the settings and the tool list and prints bytes per tool, biggest first, with the sum.

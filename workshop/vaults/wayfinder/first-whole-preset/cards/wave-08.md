@@ -58,7 +58,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: silent on the PC, and silent when nothing is at risk.
 - dies if: never fires across ten cloud sessions.
 
-### 078 `budget.forecast`
+### 078 budget.forecast
 - asks: what will this task cost, from its levers?
 - runs: the token cost simulator's model as a script; it prints a forecast, and after the run, how far it missed.
 - costs: none.
