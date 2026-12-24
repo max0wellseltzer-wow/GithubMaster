@@ -33,6 +33,8 @@ tests/test_gauntlet*.py and tests/test_replays*.py are run last, in the workspac
 The copy of a git checkout is a clone that shares the checkout's objects (read, never written) and has no remote,
 with the files git shows as changed or new, and all of .claude, laid over it; a folder git does not hold is copied
 whole and committed. (The first PC run, 2026-12-24, copied and committed brain file by file: 7 of its 15 minutes.)
+A checkout inside the workspace (a session's worktree under .claude/worktrees, a clone) is left out and counted on
+the `copy` line: it is the repo once more and none of this workspace's hooks (on the PC, 237 s of GithubMaster's copy).
 Lines are printed as they come: `copy` first, then each hook's, so a run that is stopped has said what it found.
 
 A hook may start a job that outlives it (on the PC a graph rebuild did, once per call, and they slowed every later
@@ -275,7 +277,12 @@ def copied(ws: Path, home: Path, root: Path, env: dict) -> str:
 
     def asked(*words: str):                                           # of the checkout itself: as its owner's git reads it,
         return subprocess.run(["git", "--no-optional-locks", *words], cwd=ws, capture_output=True)   # and nothing written
-    took, mark = [], time.monotonic()
+    took, mark, inside = [], time.monotonic(), set()
+
+    def leave(folder: str, names: list) -> set:                      # quarantine's list, and a checkout inside the folder:
+        own = {n for n in names if os.path.lexists(os.path.join(folder, n, ".git"))}   # a session's worktree under .claude
+        inside.update(os.path.join(folder, n) for n in own)           # is the whole repo once more, and no hook of this one
+        return set(quarantineGHM.LEAVE(folder, names)) | own
 
     def lap() -> None:
         nonlocal mark
@@ -302,18 +309,22 @@ def copied(ws: Path, home: Path, root: Path, env: dict) -> str:
             at += 1
         for name in map(os.fsdecode, changed):
             here, there = ws / name, box / name
-            if here.is_dir() and not here.is_symlink():
-                shutil.copytree(here, there, ignore=quarantineGHM.LEAVE, symlinks=True, dirs_exist_ok=True)
+            if here.is_dir() and not here.is_symlink():                # git names a folder only when it is a checkout itself
+                if leave(str(here.parent), [here.name]):
+                    continue
+                shutil.copytree(here, there, ignore=leave, symlinks=True, dirs_exist_ok=True)
             elif here.exists() or here.is_symlink():
                 there.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(here, there, follow_symlinks=False)
             elif there.is_file() or there.is_symlink():
                 there.unlink()                                        # deleted in the checkout
         if (ws / ".claude").is_dir():                                 # what git is told to ignore there is still what runs
-            shutil.copytree(ws / ".claude", box / ".claude", ignore=quarantineGHM.LEAVE, symlinks=True, dirs_exist_ok=True)
+            shutil.copytree(ws / ".claude", box / ".claude", ignore=leave, symlinks=True, dirs_exist_ok=True)
         lap()
-        return (f"a clone of its checkout, with {len(changed)} changed or new file(s) and .claude laid over it "
-                f"(HOME {took[0]:.0f} s, clone {took[1]:.0f} s, laid over {took[2]:.0f} s)")
+        files = len(changed) - sum(os.path.normpath(ws / name) in map(os.path.normpath, inside) for name in map(os.fsdecode, changed))
+        return (f"a clone of its checkout, with {files} changed or new file(s) and .claude laid over it"
+                + f", {len(inside)} checkout(s) inside it left out" * bool(inside)
+                + f" (HOME {took[0]:.0f} s, clone {took[1]:.0f} s, laid over {took[2]:.0f} s)")
     shutil.rmtree(box, ignore_errors=True)                            # no checkout of its own, or no clone to be had
     shutil.copytree(ws, box, ignore=quarantineGHM.LEAVE, symlinks=True)
     for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "copy"]):
@@ -476,7 +487,8 @@ def selftest() -> int:
                    "                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)\n",
         # only in the last run, where the folder is a git checkout: the copy is a clone, and the clone has no remote
         "late": "import subprocess, sys\nsys.stdin.buffer.read()\n"
-                "assert not subprocess.run(['git', 'remote'], capture_output=True).stdout.strip(), 'the copy has a remote'\n",
+                "assert not subprocess.run(['git', 'remote'], capture_output=True).stdout.strip(), 'the copy has a remote'\n"
+                "import pathlib\nassert not list(pathlib.Path('.claude').rglob('whole.txt')), 'a checkout inside was copied'\n",
     }
     python = f'"{Path(sys.executable).as_posix()}"'
     with tempfile.TemporaryDirectory(prefix="ghm-gauntlet-test-") as tmp:
@@ -524,12 +536,18 @@ def selftest() -> int:
         (ws / ".claude" / "hooks" / "late.py").write_text(hooks["late"], encoding="utf-8")
         (ws / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [quoted("late")]}]}}), encoding="utf-8")
         (ws / "tests" / "test_replays.py").unlink()
+        # a session's worktree and a clone, both inside .claude: each a whole repo more, and no hook of this workspace
+        for at, words in ((".claude/worktrees/one", ["worktree", "add", "-q", ".claude/worktrees/one", "-b", "one"]),
+                          (".claude/kept/two", ["clone", "-q", "--template=", ".", ".claude/kept/two"])):
+            subprocess.run(["git", *CALM, *words], cwd=ws, capture_output=True, check=True)
+            (ws / at / "whole.txt").write_text("a checkout of its own\n", encoding="utf-8")
         state = lambda: subprocess.run(["git", "--no-optional-locks", *CALM, "status", "--porcelain"], cwd=ws, capture_output=True).stdout  # noqa: E731
         before = state()
         held = report(ws, home=home)
         assert held[0] == 0 and held[1][-1].startswith("GAUNTLET ws: HELD: 1 hooks, ") and "not judged" not in held[1][-1], held
         assert held[1][0].startswith("copy       ws: a clone of its checkout, with 3 changed or new file(s)"), held[1][0]
-        assert state() == before and before.count(b"\n") == 3, "the gauntlet changed the checkout it was given"
+        assert "2 checkout(s) inside it left out" in held[1][0], held[1][0]
+        assert state() == before and before.count(b"\n") == 5, "the gauntlet changed the checkout it was given"
         assert set(temp.glob("ghm-gauntlet-*")) == there, "the run of a clone left its temp folder behind"
     assert PYTHON3.search('python3 "x.py"') and PYTHON3.search("cd x && python3.11 x.py") and not PYTHON3.search('python "python3_notes.py"')
     assert not PYTHON3.search('"/usr/bin/python3" x.py') and not PYTHON3.search("/usr/bin/python3 x.py")
