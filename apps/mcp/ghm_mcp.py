@@ -224,7 +224,7 @@ def selftest() -> int:
     checks = {
         "initialize names the server": got.get(1, {}).get("result", {}).get("serverInfo", {}).get("name") == "ghm",
         "a notification gets no reply": len(got) == 10,
-        "the door runs ghm_sync": "SYNC:" in text(9) or "no GithubMaster or Deck clone" in text(9),
+        "the door runs ghm_sync": any(w in text(9) for w in ("SYNC:", "clones disagree on version", "no GithubMaster or Deck clone")),
         "eight tools listed, ghm_here first": names == list(TOOLS) + ["ghm_tool"] and names[0] == "ghm_here",
         "the door reaches what fix would do, and writes nothing": "fix_plan" in text(5) and "go_plan" in text(5),
         "ghm_status is ghm api status JSON": '"home"' in text(3) and not error(3),

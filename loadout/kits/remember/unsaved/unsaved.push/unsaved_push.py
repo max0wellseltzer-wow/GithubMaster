@@ -306,21 +306,69 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     return found
 
 
-def backup(repo: Path, found: dict, done: dict) -> None:
-    """Push the refspecs once per set; a refused set is not retried. Sets found['outcome']."""
+# A remote that refuses refs/backup (the cloud proxy answers 403) refuses it for every session. The refusal is kept
+# beside the repo's shared git folder, by the set less its session's name, so the next session or worktree with the
+# same unsaved set does not upload it again to be refused: each new session paid that push (7 to 9 s on a clone
+# with 742 staged files, 2026-12-24) and the speed proof's SessionEnd failed in every worktree of it. Kept a day: a
+# policy can change. Only a refusal is kept (403, denied, rejected), never a network failure.
+REFUSED, REFUSED_FOR = "ghm-unsaved-refused.json", 24 * 3600
+
+
+def policy(text: str) -> str:
+    """The line of a failed push that says it was refused by a rule, not lost to the network: the proxy's 403, a
+    server's denied or rejected, or the repo's own pre-push check ("Push refused: lossy merge ..." from
+    pushcheckGHM: it refused the 38 backup refs of this clone at every SessionEnd, 3 s each, 2026-12-24). '' if none."""
+    return next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
+                 or "rejected" in line or "refused" in line.lower()), "")[:80]
+
+
+def refusals(repo: Path) -> Path | None:
+    code, shared = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(shared.strip()) / REFUSED if code == 0 and shared.strip() else None
+
+
+def shared_digest(found: dict, session: str) -> str:
+    specs = sorted(s.replace(f"refs/backup/{session}/", "refs/backup/*/") for s in found["specs"])
+    return hashlib.sha1(json.dumps([found["remote"], specs, found["secrets"], found["personal"]]).encode()).hexdigest()
+
+
+def backup(repo: Path, found: dict, done: dict, session: str = "") -> None:
+    """Push the refspecs once per set; a refused set is not retried, by this session or another. Sets
+    found['outcome']."""
     if found["outcome"]:
         return
     key = str(repo)
     if done.get(key, {}).get("digest") == found["digest"]:
         found["outcome"] = done[key]["outcome"]
         return
+    kept, shared = refusals(repo), shared_digest(found, session)
+    try:
+        before = json.loads(kept.read_text(encoding="utf-8")) if kept and kept.is_file() else {}
+    except (OSError, ValueError):
+        before = {}
+    seen = before.get(shared) if isinstance(before, dict) else None
+    if isinstance(seen, dict) and isinstance(seen.get("at"), (int, float)) and time.time() - seen["at"] < REFUSED_FOR:
+        found["outcome"] = f"refused ({str(seen.get('why', 'refused'))[:60]}; kept from an earlier push)"
+        done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
+        return
     # --force: the refs are this session's own backups, moved as the work moves. No --no-verify: the repo's pre-push
     # hook (GithubMaster's refuses a retired address) has its say on every push.
     code, text = git(repo, "push", "--force", "--quiet", found["remote"], *found["specs"])
-    refused = next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
-                    or "rejected" in line or "error" in line.lower()), "refused")[:80]
+    why = policy(text)
+    refused = why or next((line.strip() for line in text.splitlines() if "error" in line.lower()), "refused")[:80]
     found["outcome"] = "pushed" if code == 0 else f"refused ({refused})"
     done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
+    if code != 0 and why and kept:
+        now = time.time()
+        fresh = {k: v for k, v in (before if isinstance(before, dict) else {}).items()
+                 if isinstance(v, dict) and isinstance(v.get("at"), (int, float)) and now - v["at"] < REFUSED_FOR}
+        fresh[shared] = {"at": now, "why": why}
+        try:
+            tmp = kept.with_name(f"{kept.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(fresh), encoding="utf-8")
+            os.replace(tmp, kept)
+        except OSError:
+            pass
 
 
 def outside(scan: Path, since: float) -> list[str]:
@@ -396,7 +444,7 @@ def reply(ev: dict, push: bool = True) -> dict | None:
     for repo in checkouts:
         f = survey(repo, session, push)
         if push:
-            backup(repo, f, done)
+            backup(repo, f, done, session)
             if name == "SessionEnd":
                 last_resort(repo, f)
         found.append(f)
@@ -531,7 +579,8 @@ def selftest() -> int:
 
     hook = origin / "hooks" / "pre-receive"
     # bytes, so a \r never reaches the shebang (benchGHM --selftests --crlf makes write_text write \r\n)
-    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo 'HTTP 403' >&2; exit 1;; esac; done\n")
+    hook.write_bytes(b"#!/bin/sh\nwhile read o n r; do case $r in refs/backup/*) echo x >> tried.txt; echo 'HTTP 403' >&2;"
+                     b" exit 1;; esac; done\n")
     hook.chmod(0o755)
     git(top, "checkout", "-q", "-b", "claude/x")
     git(top, "push", "-q", "-u", "origin", "claude/x")
@@ -544,6 +593,19 @@ def selftest() -> int:
     bad += ["--ask spoke a line (that is --stop's job)"] * ("systemMessage" in again)
     bad += ["--ask sent back a turn already sent back"] * (again.get("decision") == "block")
     bad += ["SessionEnd spoke"] * (reply(ev("SessionEnd", sid="s7")) is not None)
+    tried = lambda: len((origin / "tried.txt").read_text().split()) if (origin / "tried.txt").exists() else 0  # noqa: E731
+    bad += [f"a set refused once was uploaded again by later sessions ({tried()} pushes)"] * (tried() != 1)
+    kept = json.loads((top / ".git" / REFUSED).read_text(encoding="utf-8"))
+    for row in kept.values():
+        row["at"] -= REFUSED_FOR + 1                                                    # a day on: the policy may have changed
+    (top / ".git" / REFUSED).write_text(json.dumps(kept), encoding="utf-8")
+    reply(ev(sid="s7b"))
+    bad += [f"a refusal older than a day was still kept ({tried()} pushes)"] * (tried() != 2)
+    for said, rule in (("error: RPC failed; HTTP 403 curl 22", True), ("Push refused: lossy merge, these files", True),
+                       (" ! [remote rejected] refs/backup/x (denied)", True),
+                       ("fatal: unable to access 'https://x/': Could not resolve host: x", False),
+                       ("error: failed to push some refs to 'https://x'", False)):
+        bad += [f"policy() misread {said!r}"] * (bool(policy(said)) != rule)
     pushed = out(origin, "ls-tree", "-r", "--name-only", "refs/heads/claude/x").split()
     bad += ["SessionEnd's last resort did not push to the session's own branch"] * ("late.txt" not in pushed)
     bad += ["the local branch was moved"] * ("late.txt" in out(top, "ls-tree", "-r", "--name-only", "HEAD").split())
