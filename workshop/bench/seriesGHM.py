@@ -121,7 +121,8 @@ def series(sheet: str, arms: list[str], runs: int, since: str, run_one, exams: P
 
 def series_runs(usage: Path, sheet: str, arms: list[str], since: str, model: str = "") -> list[list[dict]]:
     """usage.txt rows of the sheet after `since`, cut into runs. A run is a stretch of rows of one arm; a build exam's
-    rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm."""
+    rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm; a
+    question sheet's rows carry none, so there a question the run has already asked does."""
     name, runs, prev = Path(sheet).name, [], None
     try:
         lines = rowsGHM.lines(usage)
@@ -136,7 +137,8 @@ def series_runs(usage: Path, sheet: str, arms: list[str], since: str, model: str
         if not isinstance(r, dict) or r.get("stop") == "api_error" or r.get("arm") not in arms or str(r.get("t", "")) <= since \
                 or str(r.get("sheet", "")).split(" ")[0] != name or (model and r.get("model") != model):
             continue
-        if prev is None or r["arm"] != prev["arm"] or ("phase" in r and r["phase"] <= prev.get("phase", 0)):
+        if prev is None or r["arm"] != prev["arm"] or ("phase" in r and r["phase"] <= prev.get("phase", 0)) \
+                or ("phase" not in r and any(r.get("q") == x.get("q") for x in runs[-1])):
             runs.append([])
         runs[-1].append(r)
         prev = r
@@ -258,6 +260,10 @@ def selftest() -> bool:
         lines, table = grade(usage, "x.toml", ["a", "c"], "2026-05-01", need=1, min_compactions=1, ceilings=("c",))
         graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[1] == "    missed: late-x x1" \
             and lines[-1] == "VERDICT: c leads"
+        asked = Path(tmp) / "asked.txt"                     # a question sheet's rows have no phase: 3 runs of 2 questions
+        asked.write_text("\n".join(json.dumps({"t": "2026-06-02T00:00", "arm": "a", "sheet": "x.toml abc", "q": q, "verdict": v})
+                                   for q, v in (("q1", "RIGHT"), ("q2", "WRONG")) * 3) + "\n", encoding="utf-8")
+        graded = graded and grade(asked, "x.toml", ["a"], "", need=3)[1] == {"a": (3, 6, 3)}
         # wait_for, with a fake clock: counts change on the 3rd look; a runner gone; nothing happening until timeout
         now, looks = [0.0], iter([{"a": 0}, {"a": 0}, {"a": 0}, {"a": 1}])
         tick = lambda seconds: now.__setitem__(0, now[0] + seconds)
