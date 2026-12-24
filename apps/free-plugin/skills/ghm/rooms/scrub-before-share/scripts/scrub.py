@@ -59,4 +59,9 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv))
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
+    try:
+        sys.exit(main(sys.argv))
+    except OSError as e:
+        sys.exit(f"scrub: {e.strerror}: {e.filename}\nusage: python3 -I scrub.py FILE|- [--names \"A,B\"] [--scan]")

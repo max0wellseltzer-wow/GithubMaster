@@ -77,4 +77,9 @@ def main(args):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    if {"-h", "--help"} & set(sys.argv[1:]):
+        sys.exit(print(__doc__))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except OSError as e:
+        sys.exit(f"instr_lines: {e.strerror}: {e.filename}\nusage: python3 -I instr_lines.py instructions.md [repo_folder]")

@@ -4,4 +4,4 @@ allowed_tools: [Skill, Read]
 tags: [asking]
 ---
 
-Make my resume better.
+ghm Make my resume better.
