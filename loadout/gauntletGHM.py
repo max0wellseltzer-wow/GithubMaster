@@ -30,6 +30,17 @@ answer. `backslash` is judged against the same event with the same path written 
 file is there, so what is found is the way the path is written and never a missing file. The workspace's own
 tests/test_gauntlet*.py and tests/test_replays*.py are run last, in the workspace.
 
+The copy of a git checkout is a clone that shares the checkout's objects (read, never written) and has no remote,
+with the files git shows as changed or new, and all of .claude, laid over it; a folder git does not hold is copied
+whole and committed. (The first PC run, 2026-12-24, copied and committed brain file by file: 7 of its 15 minutes.)
+Lines are printed as they come: `copy` first, then each hook's, so a run that is stopped has said what it found.
+
+A hook may start a job that outlives it (on the PC a graph rebuild did, once per call, and they slowed every later
+hook and kept the temp folder from being removed). What a hook's calls leave running is ended when the hook has
+answered, and told in one `left` line: on Windows through a job object, which also ends it all when this run is
+stopped; elsewhere by ending what still names the copy in its command line (a process that does not is missed).
+A daemon that serves hooks (GithubMaster's hookd) is such a job too: each hook it serves starts it again.
+
 Everything a hook does it does in the copy, with HOME a throwaway; the network and other processes are not held
 back (quarantine's limit). A strain made on Linux is a likeness: the PC itself is still the last word.
 """
@@ -95,13 +106,93 @@ def body(physio, hook: dict, tool: str, ws: Path, strain: str = "") -> bytes:
     return json.dumps(event).encode("utf-8")
 
 
-def start(physio, hook: dict, stdin: bytes, ws: Path, env: dict, strain: str = ""):
+def windows_job() -> tuple:
+    """(kernel32, a job object): every process put in the job, and all they start, end when its last handle closes."""
+    import ctypes
+    from ctypes import wintypes
+    api = ctypes.WinDLL("kernel32", use_last_error=True)
+    api.CreateJobObjectW.restype = api.OpenProcess.restype = wintypes.HANDLE
+    api.CreateJobObjectW.argtypes = (ctypes.c_void_p, wintypes.LPCWSTR)
+    api.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+    api.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD)
+    api.QueryInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p)
+    api.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+    api.TerminateJobObject.argtypes = (wintypes.HANDLE, wintypes.UINT)
+    api.CloseHandle.argtypes = (wintypes.HANDLE,)
+
+    class Basic(ctypes.Structure):                       # JOBOBJECT_BASIC_LIMIT_INFORMATION
+        _fields_ = [("process_time", ctypes.c_int64), ("job_time", ctypes.c_int64), ("flags", wintypes.DWORD),
+                    ("least_set", ctypes.c_size_t), ("most_set", ctypes.c_size_t), ("active", wintypes.DWORD),
+                    ("affinity", ctypes.c_size_t), ("priority", wintypes.DWORD), ("scheduling", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):                    # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("process_memory", ctypes.c_size_t),
+                    ("job_memory", ctypes.c_size_t), ("peak_process", ctypes.c_size_t), ("peak_job", ctypes.c_size_t)]
+    job = api.CreateJobObjectW(None, None)
+    if not job:
+        raise OSError(ctypes.get_last_error(), "CreateJobObjectW")
+    limits = Extended()
+    limits.basic.flags = 0x2000                                                               # KILL_ON_JOB_CLOSE
+    if not api.SetInformationJobObject(job, 9, ctypes.byref(limits), ctypes.sizeof(limits)):  # 9: the extended limits
+        api.CloseHandle(job)
+        raise OSError(ctypes.get_last_error(), "SetInformationJobObject")
+    return api, job
+
+
+class Pen:
+    """What one hook's calls start, held so that what they leave running can be ended (the module's words say why)."""
+
+    def __init__(self, root: Path) -> None:
+        self.root, self.api, self.job = str(root), None, None
+        if os.name == "nt":
+            try:
+                self.api, self.job = windows_job()
+            except (OSError, AttributeError, ValueError):   # no job to be had here: the hooks are run all the same
+                self.job = None
+
+    def take(self, proc) -> None:
+        if self.job:
+            handle = self.api.OpenProcess(0x0101, False, proc.pid)          # the rights to put it in a job and to end it
+            if handle:
+                self.api.AssignProcessToJobObject(self.job, handle)         # refused for one already gone: nothing to hold
+                self.api.CloseHandle(handle)
+
+    def end(self) -> int:
+        """End what is still running; how many processes that was."""
+        if self.job:
+            import ctypes
+            from ctypes import wintypes
+            told = (wintypes.DWORD * 12)()               # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: [10] is the processes alive
+            known = self.api.QueryInformationJobObject(self.job, 1, ctypes.byref(told), ctypes.sizeof(told), None)
+            self.api.TerminateJobObject(self.job, 1)
+            self.api.CloseHandle(self.job)
+            self.job = None
+            return int(told[10]) if known else 0
+        if os.name == "nt":
+            return 0
+        try:
+            listed = subprocess.run(["ps", "-A", "-o", "pid=,args="], capture_output=True, text=True, encoding="utf-8",
+                                    errors="replace", timeout=WAIT).stdout
+        except (OSError, subprocess.SubprocessError):
+            return 0
+        left = [int(line.split()[0]) for line in listed.splitlines() if self.root in line and line.split()[0].isdigit()]
+        for pid in left:
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass                                     # it ended by itself between the listing and here
+        return len(left)
+
+
+def start(physio, hook: dict, stdin: bytes, ws: Path, env: dict, strain: str = "", pen: Pen | None = None):
     """The hook started as Claude Code starts it, its event already handed over (so several can run at once)."""
     call = physio.hook_call(hook["command"], ws)
     more = {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"} if strain == "cp1252" else {}
     proc = subprocess.Popen(call["args"], shell=call["shell"], cwd=ws, env={**env, "CLAUDE_PROJECT_DIR": str(ws), **more},
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             start_new_session=os.name != "nt")
+    if pen:
+        pen.take(proc)
     try:
         proc.stdin.write(stdin)
         proc.stdin.close()
@@ -137,9 +228,9 @@ def answer(proc, wait: float = WAIT) -> tuple:
     return proc.returncode, any(line.startswith("Traceback (most recent call last)") for line in lines), (lines or [""])[-1][:160]
 
 
-def ask(physio, hook: dict, tool: str, ws: Path, env: dict, strain: str = "") -> tuple:
+def ask(physio, hook: dict, tool: str, ws: Path, env: dict, strain: str = "", pen: Pen | None = None) -> tuple:
     try:
-        return answer(start(physio, hook, body(physio, hook, tool, ws, strain), ws, env, strain))
+        return answer(start(physio, hook, body(physio, hook, tool, ws, strain), ws, env, strain, pen))
     except OSError as error:
         return "no answer", False, str(error)
 
@@ -171,19 +262,77 @@ def linked(root: Path, ws: Path) -> Path | None:
     return None
 
 
-def gauntlet(ws: Path, root: Path, only: list | None = None, quick: bool = False, home: Path | None = None) -> tuple[list, dict]:
-    """(lines, counts) for one workspace's hooks, run in a copy under root."""
+def copied(ws: Path, home: Path, root: Path, env: dict) -> str:
+    """The workspace as root/ws beside quarantine's throwaway HOME, and how it was made (the module's words say why)."""
+    import quarantineGHM
+    box = root / "ws"
+
+    def git(where: Path, *words: str):                                # in the copy: the throwaway HOME, no machine config
+        return subprocess.run(["git", *CALM, *words], cwd=where, capture_output=True, env=env)
+
+    def asked(*words: str):                                           # of the checkout itself: as its owner's git reads it,
+        return subprocess.run(["git", "--no-optional-locks", *words], cwd=ws, capture_output=True)   # and nothing written
+    (root / "none").mkdir()
+    quarantineGHM.copy_in(root / "none", home, root)                  # the HOME; root/ws comes out empty
+    (root / "tmp").mkdir(exist_ok=True)                               # where playGHM.make_env points TMPDIR
+    top = asked("rev-parse", "--show-toplevel")
+    whole = top.returncode == 0 and Path(os.fsdecode(top.stdout.strip())).resolve() == ws.resolve()
+    if whole and subprocess.run(["git", *CALM, "clone", "-q", "--shared", "--template=", str(ws), "ws"], cwd=root,
+                                capture_output=True).returncode == 0:
+        git(box, "remote", "remove", "origin")                       # nothing a hook does in the copy reaches the checkout
+        names = asked("status", "--porcelain", "-z", "--untracked-files=all").stdout.split(b"\0")
+        changed, at = [], 0
+        while at < len(names) and names[at]:
+            changed.append(names[at][3:])
+            if names[at][:1] in (b"R", b"C"):                         # a rename is told as two names: the old one follows
+                changed.append(names[at + 1])
+                at += 1
+            at += 1
+        for name in map(os.fsdecode, changed):
+            here, there = ws / name, box / name
+            if here.is_dir() and not here.is_symlink():
+                shutil.copytree(here, there, ignore=quarantineGHM.LEAVE, symlinks=True, dirs_exist_ok=True)
+            elif here.exists() or here.is_symlink():
+                there.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(here, there, follow_symlinks=False)
+            elif there.is_file() or there.is_symlink():
+                there.unlink()                                        # deleted in the checkout
+        if (ws / ".claude").is_dir():                                 # what git is told to ignore there is still what runs
+            shutil.copytree(ws / ".claude", box / ".claude", ignore=quarantineGHM.LEAVE, symlinks=True, dirs_exist_ok=True)
+        return f"a clone of its checkout, with {len(changed)} changed or new file(s) and .claude laid over it"
+    shutil.rmtree(box, ignore_errors=True)                            # no checkout of its own, or no clone to be had
+    shutil.copytree(ws, box, ignore=quarantineGHM.LEAVE, symlinks=True)
+    for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "copy"]):
+        git(box, *words)                                              # hooks ask git about the folder
+    return "every file, committed (the folder is no git checkout of its own)"
+
+
+def cleared(root: Path) -> None:
+    """The temp folder removed, git's read-only objects too (Windows keeps those when asked plainly)."""
+    def again(remove, path, _) -> None:
+        try:
+            os.chmod(path, 0o700)
+            remove(path)
+        except OSError:
+            pass                                                      # held open by something else: left behind
+    for _ in range(3):                                                # a process just ended may hold a file a moment longer
+        shutil.rmtree(root, **({"onexc": again} if sys.version_info >= (3, 12) else {"onerror": again}))
+        if not root.exists():
+            break
+        time.sleep(0.5)
+
+
+def gauntlet(ws: Path, root: Path, say, only: list | None = None, quick: bool = False, home: Path | None = None) -> dict:
+    """One workspace's hooks, run in a copy under root: each line is handed to say() as it comes; the counts."""
     import physiotherapistGHM as physio
     import playGHM
-    import quarantineGHM
-    quarantineGHM.copy_in(ws, home or Path.home(), root)
-    box, env = root / "ws", playGHM.make_env(root)
-    for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "copy"]):
-        subprocess.run(["git", *CALM, *words], cwd=box, capture_output=True, env=env)      # hooks ask git about the folder
+    box, env, began = root / "ws", playGHM.make_env(root), time.monotonic()
+    how = copied(ws, home or Path.home(), root, env)
+    say(f"copy       {ws.name}: {how}, {time.monotonic() - began:.0f} s")
     strains = [s for s in STRAINS if not only or s in only]
     spaced = bool(re.search(r"\s", str(root)))
     link = linked(root, box) if "spaces" in strains and not spaced else None
-    lines, count = [], {"hooks": 0, "calls": 0, "found": 0, "unjudged": 0}
+    count, lingered = {"hooks": 0, "calls": 0, "found": 0, "unjudged": 0}, []
     for hook in physio.hooks_of(box):
         if quick and (hook["event"] not in physio.PROBE_EVENTS or hook["async"]):
             continue
@@ -195,58 +344,63 @@ def gauntlet(ws: Path, root: Path, only: list | None = None, quick: bool = False
         def found(strain: str, got: tuple, base: tuple, where: str) -> None:
             count["found"] += 1
             what = got[0] if isinstance(got[0], str) else f"exit {got[0]}" + (" and a traceback" if got[1] else "")
-            lines.append(f"FOUND      {strain:<9} {name}: {what}, where {where} gave exit {base[0]}"
-                         + (f" ({got[2]})" if got[2] else ""))
+            say(f"FOUND      {strain:<9} {name}: {what}, where {where} gave exit {base[0]}" + (f" ({got[2]})" if got[2] else ""))
         if "python3" in strains and PYTHON3.search(hook["command"]):
             count["found"] += 1
-            lines.append(f"FOUND      python3   {name}: Windows has no `python3`; the installers write `python`")
-        began = time.monotonic()
-        plain = ask(physio, hook, tool, box, env)
-        took = time.monotonic() - began
-        again = ask(physio, hook, tool, box, env) if took <= SLOW else plain
-        count["calls"] += 2
-        why = (f"its plain event gives {plain[0]}" + (f" ({plain[2]})" if plain[2] else "") if isinstance(plain[0], str) else
-               f"its plain event ends in a traceback ({plain[2]})" if plain[1] else f"its plain event takes {took:.0f} s" if took > SLOW else
-               f"its plain answer changes from call to call (exit {plain[0]}, then {again[0]})" if again[:2] != plain[:2] else "")
-        if why:
-            count["unjudged"] += 1
-            lines.append(f"not judged {name}: {why}")
-            continue
-        for strain in strains:
-            base, where = plain, "its plain event"
-            if strain == "backslash":
-                if body(physio, hook, tool, box, "slash") == body(physio, hook, tool, box):
-                    continue                                     # an event with no path, command or prompt in it
-                base, where = ask(physio, hook, tool, box, env, "slash"), f"the same path written {NIX}"
-                count["calls"] += 1
-                if isinstance(base[0], str) or base[1]:
-                    continue                                     # it cannot take a file that is not there: nothing to judge
-                got = [ask(physio, hook, tool, box, env, strain)]
-            elif strain in ("cp1252", "crlf"):
-                got = [ask(physio, hook, tool, box, env, strain)]
-            elif strain == "spaces" and link:
-                got = [ask(physio, hook, tool, link, env)]
-            elif strain == "parallel":
-                procs = [start(physio, hook, body(physio, hook, tool, box), box, env) for _ in range(MANY)]
-                got = [answer(proc) for proc in procs]
-            elif strain == "killed":
-                for part in (0.1, 0.5):
-                    proc = start(physio, hook, body(physio, hook, tool, box), box, env)
-                    time.sleep(min(took * part, 2.0))
-                    stop(proc)
-                    proc.wait()
-                got = [ask(physio, hook, tool, box, env)]
-            else:
+            say(f"FOUND      python3   {name}: Windows has no `python3`; the installers write `python`")
+        pen = Pen(root)
+        try:
+            began = time.monotonic()
+            plain = ask(physio, hook, tool, box, env, pen=pen)
+            took = time.monotonic() - began
+            again = ask(physio, hook, tool, box, env, pen=pen) if took <= SLOW else plain
+            count["calls"] += 2
+            why = (f"its plain event gives {plain[0]}" + (f" ({plain[2]})" if plain[2] else "") if isinstance(plain[0], str) else
+                   f"its plain event ends in a traceback ({plain[2]})" if plain[1] else f"its plain event takes {took:.0f} s" if took > SLOW else
+                   f"its plain answer changes from call to call (exit {plain[0]}, then {again[0]})" if again[:2] != plain[:2] else "")
+            if why:
+                count["unjudged"] += 1
+                say(f"not judged {name}: {why}")
                 continue
-            count["calls"] += len(got) + (2 if strain == "killed" else 0)
-            bad = [g for g in got if g[:2] != base[:2]]
-            if bad:
-                found(strain, bad[0], base, where)
+            for strain in strains:
+                base, where = plain, "its plain event"
+                if strain == "backslash":
+                    if body(physio, hook, tool, box, "slash") == body(physio, hook, tool, box):
+                        continue                                     # an event with no path, command or prompt in it
+                    base, where = ask(physio, hook, tool, box, env, "slash", pen), f"the same path written {NIX}"
+                    count["calls"] += 1
+                    if isinstance(base[0], str) or base[1]:
+                        continue                                     # it cannot take a file that is not there: nothing to judge
+                    got = [ask(physio, hook, tool, box, env, strain, pen)]
+                elif strain in ("cp1252", "crlf"):
+                    got = [ask(physio, hook, tool, box, env, strain, pen)]
+                elif strain == "spaces" and link:
+                    got = [ask(physio, hook, tool, link, env, pen=pen)]
+                elif strain == "parallel":
+                    procs = [start(physio, hook, body(physio, hook, tool, box), box, env, pen=pen) for _ in range(MANY)]
+                    got = [answer(proc) for proc in procs]
+                elif strain == "killed":
+                    for part in (0.1, 0.5):
+                        proc = start(physio, hook, body(physio, hook, tool, box), box, env, pen=pen)
+                        time.sleep(min(took * part, 2.0))
+                        stop(proc)
+                        proc.wait()
+                    got = [ask(physio, hook, tool, box, env, pen=pen)]
+                else:
+                    continue
+                count["calls"] += len(got) + (2 if strain == "killed" else 0)
+                bad = [g for g in got if g[:2] != base[:2]]
+                if bad:
+                    found(strain, bad[0], base, where)
+        finally:
+            lingered += [(name, left) for left in [pen.end()] if left]
+    if lingered:                                                  # one line: a hook daemon is left by every hook it serves
+        say(f"left       {len(lingered)} hook(s) left {sum(left for _, left in lingered)} process(es) running when they had answered, "
+            "ended here: " + "; ".join(name for name, _ in lingered[:3]) + (f"; and {len(lingered) - 3} more" if len(lingered) > 3 else ""))
     if "spaces" in strains and not link:
-        lines.append("not run    spaces: " + ("this machine has no temp folder without a space in its path, so every call "
-                                               "above was already made under it" if spaced else
-                                               "no link with a space in its name could be made here"))
-    return lines, count
+        say("not run    spaces: " + ("this machine has no temp folder without a space in its path, so every call above "
+                                     "was already made under it" if spaced else "no link with a space in its name could be made here"))
+    return count
 
 
 def own_tests(ws: Path) -> list[tuple[str, bool, str]]:
@@ -266,20 +420,25 @@ def own_tests(ws: Path) -> list[tuple[str, bool, str]]:
     return out
 
 
-def report(ws: Path, only: list | None = None, quick: bool = False, own: bool = True, home: Path | None = None) -> tuple[int, list[str]]:
-    root = Path(tempfile.mkdtemp(prefix="ghm-gauntlet-", dir=spaceless()))
-    began = time.monotonic()
+def report(ws: Path, only: list | None = None, quick: bool = False, own: bool = True, home: Path | None = None, out=None) -> tuple[int, list[str]]:
+    """(exit code, every line). Each line also goes to out() as it comes, when one is given."""
+    root, lines, began = Path(tempfile.mkdtemp(prefix="ghm-gauntlet-", dir=spaceless())), [], time.monotonic()
+
+    def say(line: str) -> None:
+        lines.append(line)
+        if out:
+            out(line)
     try:
-        lines, count = gauntlet(ws, root, only, quick, home)
+        count = gauntlet(ws, root, say, only, quick, home)
     finally:
-        shutil.rmtree(root, ignore_errors=True)
+        cleared(root)
     failed = 0
     for name, passed, last in own_tests(ws) if own else []:
         failed += not passed
-        lines.append(f"{'own        ' if passed else 'FOUND      own       '}{name}: {last}")
+        say(f"{'own        ' if passed else 'FOUND      own       '}{name}: {last}")
     bad = count["found"] + failed
-    lines.append(f"GAUNTLET {ws.name}: {'HELD' if not bad else f'{bad} FOUND'}: {count['hooks']} hooks, {count['calls']} calls on a copy"
-                 + (f", {count['unjudged']} not judged" if count["unjudged"] else "") + f", {time.monotonic() - began:.0f} s")
+    say(f"GAUNTLET {ws.name}: {'HELD' if not bad else f'{bad} FOUND'}: {count['hooks']} hooks, {count['calls']} calls on a copy"
+        + (f", {count['unjudged']} not judged" if count["unjudged"] else "") + f", {time.monotonic() - began:.0f} s")
     return (1 if bad else 0), lines
 
 
@@ -295,6 +454,15 @@ def selftest() -> int:
         "torn": "import os, sys, time\nfrom pathlib import Path\nsys.stdin.buffer.read()\nmark = Path(os.environ['CLAUDE_PROJECT_DIR']) / 'torn.half'\n"
                 "assert not mark.exists(), 'a half-written state'\nmark.write_text('x')\ntime.sleep(0.6)\nmark.unlink()\n",
         "loud": "raise SystemExit(sum(1 for _ in open('/no/such/file')))\n",
+        # starts a job that outlives it, as a graph rebuild does: it writes to a file outside the copy until it is ended
+        "lingers": "import os, subprocess, sys\nsys.stdin.buffer.read()\n"
+                   "beat = 'import sys, time\\nwhile True:\\n    open(sys.argv[2], \"a\").write(\"x\")\\n    time.sleep(0.2)\\n'\n"
+                   "apart = {'creationflags': 0x208} if os.name == 'nt' else {'start_new_session': True}\n"
+                   "subprocess.Popen([sys.executable, '-c', beat, os.environ['CLAUDE_PROJECT_DIR'], os.environ['GAUNTLET_BEAT']],\n"
+                   "                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)\n",
+        # only in the last run, where the folder is a git checkout: the copy is a clone, and the clone has no remote
+        "late": "import subprocess, sys\nsys.stdin.buffer.read()\n"
+                "assert not subprocess.run(['git', 'remote'], capture_output=True).stdout.strip(), 'the copy has a remote'\n",
     }
     python = f'"{Path(sys.executable).as_posix()}"'
     with tempfile.TemporaryDirectory(prefix="ghm-gauntlet-test-") as tmp:
@@ -303,12 +471,16 @@ def selftest() -> int:
         (ws / "tests").mkdir()
         (home / ".claude").mkdir(parents=True)
         for name, text in hooks.items():
-            (ws / ".claude" / "hooks" / f"{name}.py").write_text(text, encoding="utf-8")
+            if name != "late":
+                (ws / ".claude" / "hooks" / f"{name}.py").write_text(text, encoding="utf-8")
+        beat, temp = Path(tmp) / "beat", Path(spaceless() or tempfile.gettempdir())
+        os.environ["GAUNTLET_BEAT"] = str(beat)
+        there = set(temp.glob("ghm-gauntlet-*"))
         quoted = lambda name: {"type": "command", "command": f'{python} "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}.py"', "timeout": 1800}  # noqa: E731
         bare = {"type": "command", "command": f"{python} $CLAUDE_PROJECT_DIR/.claude/hooks/good.py", "timeout": 1800}
         three = {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR/.claude/hooks/good.py"', "timeout": 1800}
         (ws / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
-            "UserPromptSubmit": [{"hooks": [quoted(n) for n in ("good", "charmap", "winpath", "newline", "racer", "torn", "loud")] + [bare]}],
+            "UserPromptSubmit": [{"hooks": [quoted(n) for n in ("good", "charmap", "winpath", "newline", "racer", "torn", "loud", "lingers")] + [bare]}],
             "Stop": [{"hooks": [three]}]}}), encoding="utf-8")
         (ws / "tests" / "test_gauntlet_mine.py").write_text("import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        pass\n", encoding="utf-8")
         (ws / "tests" / "test_replays.py").write_text("import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.fail('an incident came back')\n", encoding="utf-8")
@@ -322,14 +494,29 @@ def selftest() -> int:
         assert any(line.startswith("FOUND      python3   Stop") for line in lines), said
         assert any(line.startswith(("FOUND      spaces ", "not run    spaces")) and ("good.py" in line or "not run" in line) for line in lines), said
         assert "own        tests/test_gauntlet_mine.py: Ran 1 test" in said and "FOUND      own       tests/test_replays.py" in said, said
-        assert code == 1 and " FOUND: 9 hooks, " in lines[-1] and "1 not judged" in lines[-1], lines[-1]
+        assert code == 1 and " FOUND: 10 hooks, " in lines[-1] and "1 not judged" in lines[-1], lines[-1]
+        assert lines[0].startswith("copy       ws: every file, committed"), lines[0]
+        assert [line.startswith("left       1 hook(s) left ") and "lingers.py" in line for line in lines if line.startswith("left ")] == [True], said
+        beats = beat.stat().st_size
+        time.sleep(0.7)
+        assert beats and beat.stat().st_size == beats, "a job a hook started was still running after the run"
+        assert set(temp.glob("ghm-gauntlet-*")) == there, "the run left its temp folder behind"
         assert not (ws / "racer.lock").exists() and not (ws / "torn.half").exists(), "a hook ran in the workspace itself"
         only = report(ws, only=["crlf"], quick=True, own=False, home=home)
-        assert [line.split()[1] for line in only[1] if line.startswith("FOUND")] == ["crlf"] and "8 hooks" in only[1][-1], only
-        (ws / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [quoted("good")]}]}}), encoding="utf-8")
+        assert [line.split()[1] for line in only[1] if line.startswith("FOUND")] == ["crlf"] and "9 hooks" in only[1][-1], only
+        # a git checkout: the copy is a clone with what is uncommitted laid over it (new settings, a new hook, a file gone)
+        for words in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-q", "-m", "as it was"]):
+            subprocess.run(["git", *CALM, *words], cwd=ws, capture_output=True, check=True)
+        (ws / ".claude" / "hooks" / "late.py").write_text(hooks["late"], encoding="utf-8")
+        (ws / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": [{"hooks": [quoted("late")]}]}}), encoding="utf-8")
         (ws / "tests" / "test_replays.py").unlink()
+        state = lambda: subprocess.run(["git", "--no-optional-locks", *CALM, "status", "--porcelain"], cwd=ws, capture_output=True).stdout  # noqa: E731
+        before = state()
         held = report(ws, home=home)
-        assert held[0] == 0 and held[1][-1].startswith("GAUNTLET ws: HELD: 1 hooks, "), held
+        assert held[0] == 0 and held[1][-1].startswith("GAUNTLET ws: HELD: 1 hooks, ") and "not judged" not in held[1][-1], held
+        assert held[1][0].startswith("copy       ws: a clone of its checkout, with 3 changed or new file(s)"), held[1][0]
+        assert state() == before and before.count(b"\n") == 3, "the gauntlet changed the checkout it was given"
+        assert set(temp.glob("ghm-gauntlet-*")) == there, "the run of a clone left its temp folder behind"
     assert PYTHON3.search('python3 "x.py"') and PYTHON3.search("cd x && python3.11 x.py") and not PYTHON3.search('python "python3_notes.py"')
     assert not PYTHON3.search('"/usr/bin/python3" x.py') and not PYTHON3.search("/usr/bin/python3 x.py")
     assert set(STRAINS) == {"cp1252", "backslash", "spaces", "crlf", "parallel", "killed", "python3"}
@@ -355,8 +542,7 @@ def main(argv: list[str]) -> int:
         if not ws.is_dir():
             print(f"REFUSED: {ws.as_posix()} is not a folder")
             return 2
-        one, lines = report(ws, only or None, "--quick" in flags, "--no-own" not in flags)
-        print("\n".join(lines))
+        one, _ = report(ws, only or None, "--quick" in flags, "--no-own" not in flags, out=lambda line: print(line, flush=True))
         code = max(code, one)
     return code
 
