@@ -81,10 +81,14 @@ def tail(text: str, key: str) -> str:
 
 def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000, max_minutes: float = 120.0,
         plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time,
-        branch: str = "", base: str = "") -> dict:
+        branch: str = "", base: str = "", sweep: str = "") -> dict:
     """`branch` and `base` are for a caller that runs one job more than once (the factory, kits/loom/factory): the run
     is cut from `base` (a ref of the repo; the job's own branch on a later run) onto `branch`, and comes back as that
-    branch. Without them: away/<date>-<slug>, cut from master."""
+    branch. Without them: away/<date>-<slug>, cut from master.
+    `sweep` is a commit message: files the run left uncommitted are committed under it, by code, before the branch
+    comes back. A workspace whose rules ask before `git commit` (GHM's keel preset does) gives a headless run nobody
+    to ask, so its work stayed in the clone (measured 2026-12-24: the factory's first real run wrote the change,
+    passed the tests and came back with 0 commits). Ignored files stay out. Without it: left files are only named."""
     repo = repo.resolve()
     claude = claude or shlex.split(os.environ.get("AWAY_CLAUDE", "claude"))
     shut = load(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py", "away_shutdown_stub")
@@ -124,6 +128,11 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
     finally:
         try:
             if not held and (tree / ".git").exists():
+                if sweep and git(tree, "status", "--porcelain")[1].strip():
+                    who = [part for key, fallback in (("user.name", "ghm away"), ("user.email", "ghm-away@users.noreply.github.com"))
+                           for part in ("-c", f"{key}={git(repo, 'config', key)[1].strip() or fallback}")]
+                    git(tree, "add", "--all")
+                    git(tree, *who, "-c", "commit.gpgsign=false", "commit", "-q", "-m", sweep)
                 result["commits"] = git(tree, "log", f"{master_before}..{branch}", "--format=%h %s")[1].splitlines()
                 result["left"] = git(tree, "status", "--porcelain")[1].splitlines()
                 if result["commits"]:
@@ -262,7 +271,9 @@ def asst(i, n, text="working"):
     say(type="assistant", message={"id": f"m{i}", "model": "claude-sonnet-5-5", "content": [{"type": "text", "text": text}], "usage": {"input_tokens": 10, "output_tokens": n}})
 open("work.txt", "a").write("x\n")
 subprocess.run(["git", "add", "work.txt"]); subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@f", "commit", "-qm", "fake work"])
-if mode == "ok":
+if mode == "loose":
+    open("loose.txt", "w").write("y\n")
+if mode in ("ok", "loose"):
     asst(1, 100, "did it\nNext: write the tests\nNeeds Max: pick the name")
     say(type="result", subtype="success", is_error=False, total_cost_usd=0.05, result="did it\nNext: write the tests\nNeeds Max: pick the name")
 elif mode == "hog":
@@ -349,6 +360,12 @@ def selftest() -> int:
             bad.append(f"a git push reached the real repo or its remote, or the clone kept a remote: {pushed!r}")
         if not r.get("fetched") or git(repo, "rev-parse", "--verify", "-q", r["branch"])[0]:
             bad.append("the branch was not fetched back into the real repo")
+        r, repo, text, same = trial("loose")
+        if len(r["commits"]) != 1 or not any("loose.txt" in line for line in r["left"]):
+            bad.append(f"a file the run left uncommitted was not reported: {r['commits']} {r['left']}")
+        r, repo, text, same = trial("loose", sweep="swept: what the run left")
+        if len(r["commits"]) != 2 or r["left"] or "loose.txt" not in git(repo, "ls-tree", "-r", "--name-only", r["branch"])[1] or not same:
+            bad.append(f"sweep did not commit what the run left: {r['commits']} {r['left']}")
         r, repo, text, same = trial("plan", plan_stop=0.9)
         if r["state"] != "capped" or "seven_day" not in r["why"]:
             bad.append(f"plan stop did not stop the run: {r['state']} {r['why']}")

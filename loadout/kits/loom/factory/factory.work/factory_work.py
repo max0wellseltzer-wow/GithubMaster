@@ -51,6 +51,8 @@ RULES = """How this run ends, and nothing else counts:
 - Never guess what the owner wants. If the ticket, the owner's words below and the repo do not decide a choice that
   changes behaviour, stop and make your last line `Needs Max: <one question, with the options you see>`.
 - Commit your work on this branch in small commits. You cannot push, fetch or merge, and you need not: code does.
+  If a commit is refused or waits for an approval, leave the files as they are and go on: code commits what you
+  leave. That is never a question for the owner.
 - Run the checks listed below yourself before you stop. After you stop, code runs them again on your last commit; a
   change whose checks fail is sent back to a new run with the failure. Saying "done" proves nothing.
 - Do only this ticket. Do not edit .claude/factory.json, .github/, hooks or CLAUDE.md unless the ticket asks for it.
@@ -162,7 +164,8 @@ def run(job, top: Path, away=None) -> dict:
     try:
         kept = {} if (ghm and (ghm / "workshop/bench/benchGHM.py").is_file()) else {"plan_check": lambda share: ""}
         got = away.run(brief(job, top, recipe, ghm), Path(top), max_usd=caps["max_usd"], max_tokens=caps["max_tokens"],
-                       max_minutes=caps["max_minutes"], plan_stop=caps["plan_stop"], branch=branch, base=start, **kept)
+                       max_minutes=caps["max_minutes"], plan_stop=caps["plan_stop"], branch=branch, base=start,
+                       sweep=f"{' '.join(job.ticket['title'].split())[:72]} (#{job.id})", **kept)
     finally:
         os.environ.update(held)
     commits = got.get("commits") or []
@@ -225,7 +228,8 @@ def git(*a): subprocess.run(["git", "-c", "user.name=w", "-c", "user.email=w@w",
 open("brief.seen", "w", encoding="utf-8").write(task + "\nTOKEN=" + os.environ.get("GH_TOKEN", "none"))
 if mode != "ask":
     open("vote.py", "a", encoding="utf-8").write("ok = %s\n" % (mode == "good"))
-    git("add", "vote.py", "brief.seen"); git("commit", "-q", "-m", "add the vote label")
+    if mode == "bad":                                    # "good" leaves its work uncommitted: code commits what a run leaves
+        git("add", "vote.py", "brief.seen"); git("commit", "-q", "-m", "add the vote label")
 last = "Needs Max: Stars or thumbs?" if mode == "ask" else "Needs Max: nothing"
 print(json.dumps({"type": "result", "result": "did it\nNext: review\n" + last, "total_cost_usd": 0.25}), flush=True)
 '''
@@ -289,6 +293,8 @@ def selftest() -> int:
             again = hookkit.git(top, "show", f"{branch}:brief.seen")
             bad += ["the second run did not go on from the first run's branch"] * (green["branch"] != branch or
                                                                                  len(hookkit.git(top, "log", "--format=%s", f"main..{branch}").splitlines()) != 2)
+            bad += ["work the run could not commit was not committed by code, under the ticket's name"] * (
+                hookkit.git(top, "log", "-1", "--format=%s", branch).strip() != "Add a vote label (#1)" or green["commits"] != 1)
             bad += ["the second brief lacks the failure or the owner's words"] * ("fix this first" not in again or "Use thumbs." not in again)
             bad += ["a change whose checks pass was not proved green and low"] * (not green["proof"]["ok"] or green["risk"][0] != "low")
             bad += ["the proof is not for the branch's last commit"] * (green["proof"]["sha"] != hookkit.git(top, "rev-parse", branch).strip())
