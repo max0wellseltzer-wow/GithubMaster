@@ -156,7 +156,7 @@
    "hooks": {
     "PostToolUse": [
      {
-      "matcher": "Bash",
+      "matcher": "Bash|PowerShell",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_ansi.py\" --hook"
      }
     ]
@@ -3269,7 +3269,6 @@
   ".claude/hooks/budget_meter.py": "kits/limit/budget/budget.meter/budget_meter.py",
   ".claude/hooks/budget_spend.py": "kits/limit/budget/budget.spend/budget_spend.py",
   ".claude/hooks/budget_tide.py": "kits/limit/budget/budget.tide/budget_tide.py",
-  ".claude/hooks/cache_blame.py": "kits/limit/cache/cache.blame/cache_blame.py",
   ".claude/hooks/cache_hookbytes.py": "kits/limit/cache/cache.hookbytes/cache_hookbytes.py",
   ".claude/hooks/cache_probe.py": "kits/limit/cache/cache.probe/cache_probe.py",
   ".claude/hooks/cache_stub.py": "kits/limit/cache/cache.stub/cache_stub.py",
@@ -3365,7 +3364,7 @@
   ".claude/hooks/trace_frames.py": "kits/shrink/trace/trace.frames/trace_frames.py",
   ".claude/hooks/triage.py": "kits/test/lift/lift.triage/triage.py",
   ".claude/hooks/tries.py": "kits/test/ledger/ledger.tries/tries.py",
-  ".claude/hooks/trigram_index.py": "kits/find/index/index.trigram/trigram_index.py",
+  ".claude/hooks/trigram_index.py": "kits/find/index/index.sessions/trigram_index.py",
   ".claude/hooks/trim_ansi.py": "kits/shrink/trim/trim.ansi/trim_ansi.py",
   ".claude/hooks/trim_blob.py": "kits/shrink/trim/trim.blob/trim_blob.py",
   ".claude/hooks/trim_diff.py": "kits/shrink/trim/trim.diff/trim_diff.py",
