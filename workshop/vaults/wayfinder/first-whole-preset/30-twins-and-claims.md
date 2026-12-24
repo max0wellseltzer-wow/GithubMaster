@@ -17,7 +17,11 @@ Worktree w-twins, branch w-twins. Paid runs: none ($0). `benchGHM.py` not edited
 
 Method: every piece's first docstring paragraph (128 rows of `workshop/maps/PIECES.md`) read and grouped by the job done; the suspects named in the brief checked in code and in the presets (`loadout/presets/**/*.json`, count of presets that name the piece); selftests run (`install.py --selftest`), not counted from source. The `--selftests` count is the one printed by each piece.
 
+<<<<<<< HEAD
 Two things were checked that the brief named and that do not exist: `ledger.run` (there is no such piece; the ledger pieces are `ledger.record`, ledger.cite, `ledger.warm`) and packet.brief (no such piece; `packet.handbrief` is a mode of `packet.state`).
+=======
+Two things were checked that the brief named and that do not exist: `ledger.run` (there is no such piece; the ledger pieces are `ledger.record`, ledger.cite, `ledger.warm`) and packet.brief (no such piece; `packet.handbrief` is a mode of `packet.state`).
+>>>>>>> claude/retire-3-memory-and-trims
 
 | # | group | pieces (presets naming it; selftest) | what each does that the other does not | recommendation |
 |---|---|---|---|---|

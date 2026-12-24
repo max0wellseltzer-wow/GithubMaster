@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`.
 
-### 071 `ledger.asof`
+### 071 ledger.asof
 - asks: what did we believe at commit X, and which row said so?
 - runs: decisions and bench rows in the form of card 002, each tied to a commit; `asof <commit or date>` answers by code.
 - costs: 0 at start.
@@ -10,9 +10,9 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: 20 blind questions about this repo's past decisions, no fewer right than reading the tickets.
 - dies if: fewer right, or the ledger takes more upkeep than the tickets.
 
-### 072 `ledger.books`
+### 072 ledger.books
 - asks: does each piece of a preset pay for itself, and does the whole stay no worse than bare?
-- runs: two entries a piece a round: what it cost, what it bought (usage saved, or right answers gained). `books.py <preset>` exits non-zero when the sum is worse than bare.
+- runs: two entries a piece a round: what it cost, what it bought (usage saved, or right answers gained). books.py <preset> exits non-zero when the sum is worse than bare.
 - costs: a check at commit time.
 - rests on: far parent `baladger`; Max's two-sided quality budget (ticket 18, family 10).
 - floor: a preset with no rows is "not judged", never "balanced".

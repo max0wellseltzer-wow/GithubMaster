@@ -10,7 +10,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: session 2 of the resume task is right as often as with `packet.state`.
 - dies if: session 2 costs more turns than with `packet.state`.
 
-### 052 `lift.marks`
+### 052 lift.marks
 - asks: how does the reader know how a line is known?
 - runs: a card or handoff line carries `saw` or `recall` and a receipt number; a hook refuses a `did` with no receipt.
 - costs: a few characters a line; one script run a card.
@@ -58,7 +58,7 @@ Index and legend: `../19-the-hundred-cards.md`.
 - floor: any fact in the full chain is found from the tail in at most three hops.
 - dies if: session 2 has to read the whole chain.
 
-### 058 `lift.cage`
+### 058 lift.cage
 - asks: does the final report claim something the session's log does not show?
 - runs: receipt-cage's `cage.py` as a Stop check: a report that fails is sent back.
 - costs: one script run at the end. A failing report costs a turn.
