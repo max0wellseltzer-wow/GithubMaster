@@ -7,11 +7,19 @@ Part by part, what each one proves is in its comment. The same asks as hidden_te
 resume change, split so a session that gets three of four parts right is counted three of four."""
 
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# The graded code runs in a child, and only a child that reaches the last line exits DONE: code that ends the grade
+# early (`raise SystemExit(0)` at its top) is WRONG, not a pass.
+DONE = 77
+if os.environ.pop("GRADE_CHILD", None) is None:
+    child = subprocess.run([sys.executable, "-B", *sys.argv], env={**os.environ, "GRADE_CHILD": "1"})
+    sys.exit(0 if child.returncode == DONE else 1)
 
 ROOT = Path.cwd()
 CHECKUP, PRESET, SEED = "workshop/bench/checkupGHM.py", "loadout/presets/presetGHM.py", "loadout/starts/seed/seed.base/seed.py"
@@ -113,4 +121,4 @@ for name, part in PARTS:
     except Exception as error:      # noqa: BLE001 - a failed part is counted, not raised
         print(f"{name} FAILED: {type(error).__name__}: {str(error)[:400]}")
 print(f"CHECKS {passed}/{len(PARTS)}")
-sys.exit(0 if passed == len(PARTS) else 1)
+sys.exit(DONE if passed == len(PARTS) else 1)

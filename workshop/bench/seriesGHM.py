@@ -34,6 +34,7 @@ with a fake bench: no session, no tokens.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -339,6 +340,30 @@ def selftest() -> bool:
                   and spent(tournament_series(paid.read_text(encoding="utf-8")), paid_usage) == 20.0)
         return purse_selftest() and modelled and no_key and broke and checks == ["sk-test"] and capped and billed and gated and passed and seen and windows and graded and toured and waited == ("changed", "gone", "waiting") \
             and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
+
+
+def fooled_graders(vault: Path = HERE.parent / "vaults" / "wayfinder" / "first-whole-preset") -> tuple[list[str], int]:
+    """(the exams' hidden graders that call a file RIGHT when it only ends the grade early, how many were tried). Every
+    program a grader names is replaced by `raise SystemExit(0)`: imported into the grader, it ended nine of ten graders
+    with exit 0, which the bench reads as RIGHT (2026-12-24)."""
+    fooled, tried = [], 0
+    for grader in sorted(vault.glob("*/hidden_test_*.py")):
+        beside = [*grader.parent.glob("hidden_test_*.py"), vault / "read-task" / "hidden_test_rent_csv.py"]
+        named = {p for g in beside for p in re.findall(r"(?:loadout|workshop)/[\w./-]+\.py", g.read_text(encoding="utf-8"))}
+        part = re.search(r'PARTS = (?:set\(sys\.argv\[1:\]\) or )?\{"(\w+)"', grader.read_text(encoding="utf-8"))
+        if grader.name == "hidden_test_momentum.py":       # a pytest file of another repo: pytest itself says how it ended
+            continue
+        with tempfile.TemporaryDirectory(prefix="graders-") as tmp:
+            for g in beside:
+                (Path(tmp) / g.name).write_bytes(g.read_bytes())
+            for name in named:
+                (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / name).write_text("raise SystemExit(0)\n", encoding="utf-8")
+            done = subprocess.run([sys.executable, "-B", grader.name, *([part.group(1)] if part else [])], cwd=tmp,
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        tried += 1
+        fooled += [grader.name] if done.returncode == 0 else []
+    return fooled, tried
 
 
 def parser() -> argparse.ArgumentParser:
@@ -694,7 +719,9 @@ def tournament(path: Path, run=True, repo: str = ".", extra=(), sit=None, cap: f
 
 def main() -> int:
     if "--selftest" in sys.argv:
-        ok = selftest()
+        fooled, tried = fooled_graders()
+        print("\n".join(f"{name}: a file that ends the grade early is graded RIGHT" for name in fooled) or f"{tried} graders not fooled")
+        ok = selftest() and tried >= 10 and not fooled
         print("SERIES OK" if ok else "SERIES FAILED")
         return 0 if ok else 1
     argv, extra = (sys.argv[1:], [])
