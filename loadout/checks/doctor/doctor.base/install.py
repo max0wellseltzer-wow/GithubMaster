@@ -6,7 +6,9 @@
 One SessionStart hook that runs loadout/doctorGHM.py --start on the workspace. It prints nothing while every
 piece is present, current and running, so it costs a session no context then; a fault is one line each
 (what the lines mean: the docstring of loadout/doctorGHM.py), told to one session and not again to the next
-ones until a day has passed. It never blocks a session from starting.
+ones until a day has passed. It never blocks a session from starting. A fault `ghm fix` mends (a piece missing or
+broken, in a workspace that records its stack or preset) it has ghm fix repair, then says so in one line
+(doctorGHM.start_fix(): at most 30 s, and only when there is such a fault).
 Nothing is copied into the workspace: the hook runs the doctor where GithubMaster keeps it, at the path this
 installer was run from, because the doctor compares the workspace with GithubMaster and is nothing without it.
 Stacks on anything. In GithubMaster's own settings the hook names the doctor under $CLAUDE_PROJECT_DIR, so a

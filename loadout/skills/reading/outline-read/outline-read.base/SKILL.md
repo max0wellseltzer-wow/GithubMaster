@@ -12,7 +12,7 @@ then only the lines you need.
 
 1. Print the outline of the file:
    ```bash
-   python3 -S -B {{GHM}}/loadout/kits/find/reads/reads.outline/read_outline.py <file>
+   python3 -S -B {{GHM}}/loadout/kits/shrink/trim/trim.shell/read_outline.py <file>
    ```
    Each line is a line range, a kind (`def`, `class`, a heading) and its name, with a short gist.
 2. Pick the range or ranges that answer the question. Prefer the smallest one.

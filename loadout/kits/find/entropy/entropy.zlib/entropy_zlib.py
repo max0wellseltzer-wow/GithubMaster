@@ -6,7 +6,7 @@
 
 A file is flagged when its compressed size is under 15% of its size (generated, repetitive data), its average line
 is over 300 characters, or one line is over 5000 (minified code, embedded data). Prints the flagged files, worst
-first, and the lines to add to .claudeignore or a reads fence (reads.fence) so a session reads a slice, not the whole.
+first, and the lines to add to .claudeignore or a Read deny rule so a session reads a slice, not the whole.
 """
 
 from __future__ import annotations

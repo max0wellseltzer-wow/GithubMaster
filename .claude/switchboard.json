@@ -400,7 +400,7 @@
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py\" --hook",
       "timeout": 1800,
       "mode": "on",
-      "cap": 800
+      "cap": 0
     },
     {
       "id": "SessionStart:rtk_guard.start",

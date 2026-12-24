@@ -3,16 +3,15 @@
     PostToolUse hook for Read, and SessionStart / PreCompact:  python -S -B .claude/hooks/trim_diff.py
     python trim_diff.py --selftest
 
-reads.once answers a re-read of an unchanged file with one line. A re-read of a changed file (the session's own
-edits, a script's, a pull) still brings the whole file again. This hook keeps, per session and per agent, the text
-each Read returned for one (file, offset, limit), keyed as reads.once keys it. When the same read returns different
+A re-read of a changed file (the session's own edits, a script's, a pull) brings the whole file again. This hook keeps, per session and per agent, the text
+each Read returned for one (file, offset, limit). When the same read returns different
 text, the session is given the unified diff against the kept copy instead, its hunk line numbers the file's own
-(the read's startLine added), when the diff is at most half the text. A first read, an unchanged one (reads.once's
-job), an image, a notebook, a text over CAP bytes pass untouched. A compaction or a /clear takes the kept copy out
-of the context, so SessionStart (compact, clear) and PreCompact forget, as reads.once does. The line always says how
+(the read's startLine added), when the diff is at most half the text. A first read, an unchanged one,
+an image, a notebook, a text over CAP bytes pass untouched. A compaction or a /clear takes the kept copy out
+of the context, so SessionStart (compact, clear) and PreCompact forget. The line always says how
 to get the whole text: Read with another offset or limit. State: one folder per session in the system temp folder,
 one file per read key holding its text, written whole beside it and swapped in (os.replace): Read hooks run in
-parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library and reads.once's read_once.py (copied beside it).
+parallel, and a sibling read never writes back another key's old text; nothing is written in the repo. Standard library only.
 """
 from __future__ import annotations
 
@@ -27,24 +26,26 @@ import tempfile
 import time
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-LOADOUT = None if HERE.parent.name == ".claude" else next((p for p in HERE.parents if p.name == "loadout"), None)   # in GithubMaster; installed (in .claude/hooks), None: all sits beside HERE and no folder above is asked
-if LOADOUT:
-    sys.path.append(str(LOADOUT))
-    import settings_merge                                         # the one lookup: a piece by its name, at any depth
-sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('reads.once',)] if LOADOUT else [])   # installed, then in GithubMaster
-import read_once  # noqa: E402
-
 CAP = 1_000_000
 HOME = Path(tempfile.gettempdir()) / "ghm-trim-diff"
 
 
+def ledger(session: str, home: Path) -> Path:
+    return home / (re.sub(r"[^A-Za-z0-9_-]", "", session)[:80] or "none")
+
+
+def load(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def reply(told: dict, home: Path = HOME) -> dict | None:
-    read_once.HOME = home                                    # reads.once's ledger and loader, on this piece's own folder
     session = str(told.get("session_id") or "")
     if told.get("hook_event_name") in ("PreCompact", "SessionStart"):
         if told.get("hook_event_name") == "PreCompact" or told.get("source") in ("compact", "clear"):
-            shutil.rmtree(read_once.ledger(session), ignore_errors=True)
+            shutil.rmtree(ledger(session, home), ignore_errors=True)
         return None
     out, ask = told.get("tool_response"), told.get("tool_input") or {}
     if told.get("tool_name") != "Read" or not isinstance(out, dict) or out.get("type") != "text":
@@ -55,8 +56,8 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     text = file["content"]
     key = json.dumps([str(told.get("agent_id") or ""), os.path.normcase(str(file.get("filePath") or ask.get("file_path"))),
                       ask.get("offset"), ask.get("limit")])
-    path = read_once.ledger(session) / hashlib.sha1(key.encode()).hexdigest()
-    before = read_once.load(path).get("text")
+    path = ledger(session, home) / hashlib.sha1(key.encode()).hexdigest()
+    before = load(path).get("text")
     path.parent.mkdir(parents=True, exist_ok=True)
     whole = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     whole.write_text(json.dumps({"text": text}), encoding="utf-8")
@@ -148,7 +149,7 @@ def selftest() -> int:
     body = "".join(f"line {i}\n" for i in range(1, 201))
     changed = body.replace("line 150\n", "line 150 edited\n")
     bad += ["a first read was changed"] * (read(body) is not None)
-    bad += ["an unchanged read was changed (reads.once's job)"] * (read(body) is not None)
+    bad += ["an unchanged read was changed (it is not this piece's job)"] * (read(body) is not None)
     got = read(changed) or {}
     shown = got.get("content", "")
     bad += ["a changed re-read was not given as its diff"] * ("+line 150 edited" not in shown or "-line 150\n" not in shown)

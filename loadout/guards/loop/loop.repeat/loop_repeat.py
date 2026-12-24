@@ -5,8 +5,8 @@
 
 A session that calls the same tool with the same input again and again, getting the same answer back each time, is
 in a loop: every round costs a turn, and the answer will not change by asking again. loop.cycle catches the edit
-loop (a file put back into bytes it held before); breaker.trip catches a command failing the same way; reads.once
-catches a Read of unchanged bytes. This catches the rest: any tool, success or failure, asked the same thing a third
+loop (a file put back into bytes it held before); breaker.trip catches a command failing the same way.
+This catches the rest: any tool, success or failure, asked the same thing a third
 time in a row.
 
     PreToolUse        counts the call: the same tool and input as the last call (whitespace aside: `make` and
