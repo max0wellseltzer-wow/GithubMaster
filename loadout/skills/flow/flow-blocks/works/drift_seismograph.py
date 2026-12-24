@@ -158,7 +158,7 @@ def selftest() -> int:
             b.write({name: f"{side} {n}\n"})
             git(b.repo, "add", "-A")
             subprocess.run(["git", "-c", "user.name=w", "-c", "user.email=w@example.com", "commit", "-qm", f"{side} {n}", "--no-gpg-sign"], cwd=b.repo, check=True,
-                           env={**os.environ, "GIT_COMMITTER_DATE": f"2099-01-01T{n:02d}:{'00' if side == 'app' else '30'}:00Z"})
+                           env={**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")}, "GIT_COMMITTER_DATE": f"2099-01-01T{n:02d}:{'00' if side == 'app' else '30'}:00Z"})
     git(b.repo, "-c", "user.name=w", "-c", "user.email=w@example.com", "merge", "-q", "-s", "ours", "-m", "both", "--no-gpg-sign", "notes")
     said = b.expect("two branches side by side", record, "done")
     b.check("branches are joined end to end into a run nobody worked: " + said[-300:], b.job.load("SEISMO.json")["alarms"] == 2)
