@@ -3,7 +3,7 @@
 # checked against their sources (on packet.state, which they need), tool outputs nothing used dropped before compaction, approaches turned down kept,
 # a mistake made here told before it is made again, the commands that worked recorded, owed work mined at Stop, one
 # question about open work at Stop, promises no later reply says were kept shown at the next start, and a helper's card
-# patches checked. Not measured as a stack.
+# patches checked, a reminder said when its file, command or failure comes up. Not measured as a stack.
 kits/find/recall/recall.again
 kits/find/recall/recall.ledger
 kits/find/recall/recall.situate --path README.md
@@ -14,6 +14,7 @@ kits/remember/packet/packet.receipts
 kits/remember/compact/compact.drop
 kits/remember/compact/compact.rejected
 kits/remember/antigram/antigram.base
+kits/remember/capsule/capsule.cue
 kits/remember/recipe/recipe.bash
 kits/remember/shutdown/shutdown.mine
 kits/remember/shutdown/shutdown.stub+ask
