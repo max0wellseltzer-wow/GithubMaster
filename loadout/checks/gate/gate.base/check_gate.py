@@ -1,15 +1,17 @@
 """The gate: every command in config/checks.txt must pass. Installed by gate.base as
 .claude/hooks/check_gate.py. Standard library only.
 
-    Stop hook     first asks about git state, with the four messages of ~/.claude/stop-hook-git-check.sh
-                  (uncommitted, untracked, Unverified commits, unpushed). Silent while a git command that
-                  writes to this checkout is running (found in /proc: Linux only). Otherwise it asks once per
-                  state per session: an unchanged state is noted in notice-ledger.jsonl, not sent again
-                  (gate-commit-sent.json). Then the list runs, unless it last passed on this tree byte for byte
-                  (gate-passed.txt: a stop after only answering cost a ~94 s list again, 2026-12-12): a failure sends the session back with the last
-                  lines of the check's output (exit 2), up to LIMIT times in one turn. If a check still fails
-                  after that, the response is shut down there and Max is shown why (`continue: false`). Every
-                  message says how many times the session has been sent back and what happens at the limit.
+    Stop hook     runs the list when the session left work behind: uncommitted or unpushed changes, or a commit made
+                  since it began. Not when it last passed on this tree byte for byte (gate-passed.txt: a stop after
+                  only answering cost a ~94 s list again, 2026-12-12), and not where git's own pre-commit hook runs
+                  it (--commits): there every commit has met it. A failure sends the session back with the last lines
+                  of the check's output (exit 2), up to LIMIT times in one turn. If a check still fails after that,
+                  the response is shut down there and Max is shown why (`continue: false`). Every message says how
+                  many times the session has been sent back and what happens at the limit.
+                  Then it asks about git state, with the four messages of ~/.claude/stop-hook-git-check.sh
+                  (uncommitted, untracked, Unverified commits, unpushed), once per state per session: an unchanged
+                  state is noted in notice-ledger.jsonl, not sent again (gate-commit-sent.json). Silent while a git
+                  command that writes to this checkout is running (found in /proc: Linux only).
     --run         runs the whole list now, whatever the state, and reports each line. Exit 1 on a
                   failure. This is what a git pre-commit hook calls, so a commit made by any route
                   meets the same list. Under a hook (git lends GIT_INDEX_FILE) the staged tree is read before
@@ -20,8 +22,8 @@
     --guard       PreToolUse hook (Bash, installed with --commits): exit 2 for a command that lets a commit skip the git
                   hook: commit/merge --no-verify (or a prefix), commit -n (also -anm), core.hooksPath set by -c,
                   GIT_CONFIG_* or `git config`, commit-tree / update-ref HEAD, or a write to .githooks/.
-    --selftest    four cases on a throwaway repo: a clean tree is silent; a new dirty state is sent once; the
-                  same state again is silent and noticed; a git commit running in the repo is silent and noticed.
+    --selftest    on a throwaway repo: a clean tree is silent; a new dirty state is sent once; the same state again
+                  is silent and noticed; a git commit running is silent and noticed; when the list runs, and when not.
 
 Status: live in this repo's own Stop hook (.claude/settings.json) since 2026-12-06, on Max's yes (neural-lace
 ticket 02). The cloud launcher still wires its own ~/.claude/stop-hook-git-check.sh as a second Stop hook
@@ -44,6 +46,7 @@ because a session that can delete a failing check will.
 
 from __future__ import annotations
 
+import calendar
 import contextlib
 import hashlib
 import io
@@ -335,16 +338,43 @@ def tree() -> str:
     return digest.hexdigest()
 
 
+def commit_gated() -> bool:
+    """Does git itself run this list before each commit here (--commits, or GithubMaster's own hook)? Then a commit
+    has met it already, and the Stop leaves work in progress to the commit."""
+    try:
+        return "check_gate.py" in (ROOT / git("rev-parse", "--git-path", "hooks") / "pre-commit").read_text(
+            encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+
+
+def made_here(event: dict) -> bool:
+    """Was HEAD committed since this session began (its transcript's first timestamp)? A session that only answers in
+    a clean checkout is not made to wait for the list."""
+    try:
+        with open(str(event.get("transcript_path") or ""), encoding="utf-8", errors="replace") as rows:
+            first = next(filter(None, (re.search(r'"timestamp": ?"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)', row) for row in rows)))[1]
+        began = calendar.timegm(time.strptime(first, "%Y-%m-%dT%H:%M:%S"))
+        return int(git("log", "-1", "--format=%ct") or 0) >= began
+    except (OSError, StopIteration, ValueError):
+        return False
+
+
 def stop(event: dict) -> int:
     head = git("rev-parse", "HEAD")
     porcelain = git("status", "--porcelain")
     behind = unpushed_commits(git("branch", "--show-current"))
-    if not (porcelain or behind):
+    gated = commit_gated()
+    if not (porcelain or behind) and (gated or not made_here(event)):
         return 0
     if settling():
         ledger("settling: a git command that writes to this checkout is running, so this Stop was silent. "
                "The state is not recorded; the next Stop judges it again.")
         return 0
+    if not gated:            # the list first: until 2026-12-24 the ask below left before it, so in a repo with a remote
+        sent = run_list(event)   # no Stop ever ran it, and a session was told to push work that failed it
+        if sent is not None:
+            return sent
     message = git_ask()
     if message:
         state = hashlib.sha256(f"{head}\n{porcelain}\n{behind}".encode("utf-8")).hexdigest()
@@ -356,10 +386,16 @@ def stop(event: dict) -> int:
         ledger("asked about git state: " + message.splitlines()[0][:180])
         print(message, file=sys.stderr)
         return 2
+    return (run_list(event) or 0) if gated else 0
+
+
+def run_list(event: dict) -> int | None:
+    """The list, unless it last passed on this very tree. None when it passed; else the hook's exit code, with the
+    failure told."""
     done, now = (git_folder() or Path(os.devnull)) / "gate-passed.txt", tree()
     try:                # the list already passed on this exact tree (a stop after only answering: ~94 s again, 2026-12-12)
         if done.read_text(encoding="utf-8") == now:
-            return 0
+            return None
     except OSError:
         pass
     for command in commands():
@@ -387,7 +423,7 @@ def stop(event: dict) -> int:
         done.write_text(now, encoding="utf-8")
     except OSError:
         pass
-    return 0
+    return None
 
 
 def refuses(cmd: str) -> str:
@@ -423,7 +459,7 @@ def refuses(cmd: str) -> str:
                 return f"`git {sub}` skips the hook (--no-verify)"
     return ""
 def selftest() -> int:
-    """Four cases on a throwaway repo with a bare remote. A clean tree is silent. A new dirty state is sent back once.
+    """Cases on a throwaway repo with a bare remote. A clean tree is silent. A new dirty state is sent back once.
     The same state again is silent and noticed. A git commit running in the repo is silent and noticed (where there
     is no /proc that step is skipped, and the case only says so)."""
     import tempfile
@@ -496,6 +532,32 @@ def selftest() -> int:
             finally:
                 os.environ.pop("GIT_INDEX_FILE", None)
             case(label, want in said.getvalue() and code == (1 if want == "GATE FAILED" else 0), said.getvalue()[-200:])
+        # a failing list is told at the Stop itself, before any "commit and push", and after a commit and push too
+        log = base / "t.jsonl"
+        log.write_text('{"type":"user","timestamp":"2020-01-01T00:00:00.000Z"}\n', encoding="utf-8")
+        event2 = {"session_id": "list", "transcript_path": str(log)}
+        (repo / CHECKS).write_text("git grep -q good -- a.txt\n", encoding="utf-8")
+        code, out, err = stop_once(event2)
+        case("a failing check is told before the ask to commit", code == 2 and "CHECK FAILED" in err and UNCOMMITTED not in err, err[:200])
+        git_run("add", "-A")
+        git_run("commit", "-qm", "broken")
+        git_run("push", "-q", "origin", "main")
+        code, out, err = stop_once(event2)
+        case("a failing commit that was pushed is told too", code == 2 and "CHECK FAILED" in err, f"exit {code}, {err[:200]}")
+        log.write_text('{"type":"user","timestamp":"2099-01-01T00:00:00.000Z"}\n', encoding="utf-8")
+        code, out, err = stop_once(event2)
+        case("a session that made no commit is not held for an old one", code == 0 and not err, f"exit {code}, {err[:200]}")
+        (repo / "a.txt").write_text("good\n", encoding="utf-8")
+        code, out, err = stop_once(event2)
+        case("once the list passes, the git state is asked about", code == 2 and UNCOMMITTED in err, f"exit {code}, {err[:200]}")
+        (repo / "a.txt").write_text("bad\n", encoding="utf-8")
+        gated = base / "gated"               # its own hooks folder: a machine may name one for every repo
+        gated.mkdir()
+        (gated / "pre-commit").write_text("python check_gate.py --run\n", encoding="utf-8")
+        git_run("config", "core.hooksPath", str(gated))
+        code, out, err = stop_once({**event2, "session_id": "gated"})
+        case("where commits meet the list, the Stop leaves it to them", code == 2 and UNCOMMITTED in err, f"exit {code}, {err[:200]}")
+        git_run("config", "--unset", "core.hooksPath")
         (repo / CHECKS).unlink()
         subprocess.run(["git", "reset", "-q"], cwd=repo, capture_output=True)
 
@@ -503,17 +565,20 @@ def selftest() -> int:
             (repo / "a.txt").write_text("three\n", encoding="utf-8")
             slow = base / "slowhooks"
             slow.mkdir()
-            (slow / "pre-commit").write_text("#!/bin/sh\nsleep 3\n", encoding="utf-8", newline="\n")
+            # the hook says it is up, then holds the commit open until it is let go (or ~30 s pass): no guessed sleep
+            (slow / "pre-commit").write_text('#!/bin/sh\necho up >&2\ni=0\nwhile [ ! -e "$0.go" ] && [ $i -lt 600 ]; do sleep 0.05; '
+                                             'i=$((i+1)); done\n', encoding="utf-8", newline="\n")
             (slow / "pre-commit").chmod(0o755)
             # the hooks folder goes in the environment, not argv: a temp folder with a space in its name would split there
             lent = {**os.environ, "GIT_CONFIG_COUNT": "2", "GIT_CONFIG_KEY_0": "core.hooksPath", "GIT_CONFIG_VALUE_0": str(slow),
                     "GIT_CONFIG_KEY_1": "commit.gpgsign", "GIT_CONFIG_VALUE_1": "false"}
             commit = subprocess.Popen(["git", "commit", "-qam", "slow"], cwd=repo, env=lent,
-                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            time.sleep(1.0)
+                                      stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            commit.stderr.readline()            # "up", or nothing if the commit ended without its hook
             before = ledger_text()
             code, out, err = stop_once(event)
-            commit.wait(timeout=60)
+            (slow / "pre-commit.go").touch()
+            commit.communicate(timeout=60)
             case("a git commit running in the repo is silent and noticed",
                  code == 0 and not err and "settling" in ledger_text()[len(before):], f"exit {code}, stderr {err[:120]!r}")
         else:

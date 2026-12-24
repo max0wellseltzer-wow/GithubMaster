@@ -70,12 +70,30 @@
       "cap": 0
     },
     {
+      "id": "PreToolUse:edit_near",
+      "event": "PreToolUse",
+      "matcher": "Edit|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_near.py\" --hook",
+      "timeout": 15,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "PreToolUse:save_ladder",
       "event": "PreToolUse",
       "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_ladder.py\"",
       "timeout": 1800,
       "mode": "off",
+      "cap": 0
+    },
+    {
+      "id": "PreToolUse:capsule_cue",
+      "event": "PreToolUse",
+      "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/capsule_cue.py\" --hook",
+      "timeout": 15,
+      "mode": "on",
       "cap": 0
     },
     {
@@ -223,6 +241,15 @@
       "cap": 0
     },
     {
+      "id": "PostToolUse:capsule_cue",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/capsule_cue.py\" --hook",
+      "timeout": 15,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "PreCompact:compact_keep",
       "event": "PreCompact",
       "matcher": "",
@@ -340,6 +367,15 @@
       "cap": 0
     },
     {
+      "id": "UserPromptSubmit:capsule_cue",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/capsule_cue.py\" --hook",
+      "timeout": 15,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "SessionEnd:shutdown_stub.end",
       "event": "SessionEnd",
       "matcher": "",
@@ -373,7 +409,7 @@
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/cache_startpack.py\" --hook",
       "timeout": 1800,
       "mode": "on",
-      "cap": 800
+      "cap": 0
     },
     {
       "id": "SessionStart:rtk_guard.start",
@@ -475,6 +511,33 @@
       "cap": 0
     },
     {
+      "id": "Stop:callers_sig",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/callers_sig.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_tests",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_files",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\"",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
       "id": "Stop:bill.receipt",
       "event": "Stop",
       "matcher": "",
@@ -507,6 +570,60 @@
       "matcher": "Bash|PowerShell",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_shell.py\"",
       "timeout": 1800,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:flow_works",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/guide/flow/flow.works/flow_works.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:flow_works",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/guide/flow/flow.works/flow_works.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:flow_works",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/guide/flow/flow.works/flow_works.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PreToolUse:guard_frozen",
+      "event": "PreToolUse",
+      "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/guard/guard.frozen/guard_frozen.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "Stop:claims_flow",
+      "event": "Stop",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/checks/claims/claims.flow/claims_flow.py\" --hook",
+      "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:goal_drift",
+      "event": "PostToolUse",
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/goal/goal.drift/goal_drift.py\" --hook",
+      "timeout": 30,
       "mode": "on",
       "cap": 0
     }

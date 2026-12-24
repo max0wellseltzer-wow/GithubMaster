@@ -1,0 +1,214 @@
+login crashes again when email has a plus sign, this is the 3rd time, make sure it never comes back	red-lock
+date parser is off by one on leap years, sort it out and prove it was broken before you touch it	red-lock
+cart total goes negative w two coupons pls squash this for good	red-lock
+ok i just dumped like 9 things on you above, do all of em and tick each one off w evidence	ask-proof
+last time you skipped half my list. go thru everything i wrote and dont drop anything this time	ask-proof
+theres a bunch of asks buried in that wall of text, get every single one done and show me	ask-proof
+about to put this up for review, can u get rid of the debug prints and random whitespace stuff first	clean-diff
+my branch is a mess, unrelated junk everywhere, make it presentable before teammates see it	clean-diff
+strip out anything that doesnt belong in this feature branch b4 i open the PR	clean-diff
+coverage says 94% but i dont trust it, if i broke something would anything even go red??	true-tests
+feel like our specs just assert true lol. can you check they actually notice when code is wrong	true-tests
+mess with the code on purpose and see if the suite complains, then fill the holes	true-tests
+npm run build takes 4 min its killing me, get it down and give me before/after numbers	fast-proof
+pytest is crawling, speed it up and time it so i know its real	fast-proof
+why does the lint script take forever.. make it quick, i want actual timings	fast-proof
+CLAUDE.md is like 900 lines now and eats my context every session, cut it down	lean-start
+our agents.md got way too fat, move the stuff thats rarely needed somewhere else	lean-start
+every chat starts w 20k tokens of rules loaded, trim that thing	lean-start
+gotta run, write down where we are so tmrw i can pick this up in a new chat	safe-handoff
+context almost full, dump what the next claude needs to know to keep going	safe-handoff
+im stopping here for tonight, jot down whats done whats left and what not to touch	safe-handoff
+go through payments.py really carefully, what's wrong in there and how many problems do you think you missed	planted-liar
+i dont trust this one file, dig for sneaky mistakes and tell me roughly how much is still lurking	planted-liar
+can you audit scheduler.ts for subtle errors n give me a guess on what u didnt catch	planted-liar
+everyone does caching the same boring way, give me something weird i wouldnt think of	cage-match
+need a name + concept for the onboarding flow but not the generic ai answer pls	cage-match
+how would you structure this plugin api? dont give me the first thing that comes to mind, surprise me	cage-match
+based on the git log what am i probably gonna be editing next week	prophecy
+can you guess which parts of the codebase get changed next? wanna see if you're right	prophecy
+predict where the next 10 commits land, like file names	prophecy
+if we lost src/parser tomorrow could someone recreate it from the docs? make that possible	resurrection
+write up the auth module so thoroughly that a stranger could recode it from zero	resurrection
+need a spec of the queue lib detailed enough that i could delete the code and get it back	resurrection
+i have like 14 hooks in settings and no clue which ones ever block anything	rule-trial
+are my pretooluse guards even working or just sitting there, test each one	rule-trial
+which of these hooks are dead weight? turn them off one at a time or whatever and see	rule-trial
+polish this readme over and over till theres nothing left to fix	fixed-point
+keep going on the design doc, pass after pass, stop only when a pass finds nothing	fixed-point
+reread and edit the proposal in a loop until it settles down	fixed-point
+been committing like crazy for 2 weeks but did we actually get closer to shipping or nah	drift-seismograph
+look at the last 50 commits, how much was real progress vs just fiddling	drift-seismograph
+feels like im spinning my wheels, did any of this weeks work matter for the main thing	drift-seismograph
+someone keeps breaking config.yaml in dumb ways, look at how its always been and block changes that dont fit	law-gate
+figure out from past commits what patterns our json data always follows then stop anyone violating them	law-gate
+prices.csv always had unique ids and sorted dates i think? work out whats always been true n enforce it	law-gate
+theres gotta be an existing skill for making terraform docs, go look thru that huge collection and grab it	skill-loan
+dont write one from scratch, see if somebody already made a skill for pdf invoices and use that	skill-loan
+can we just pull in a premade skill for accessibility audits from the big catalog	skill-loan
+want to install this other plugin but scared it'll overwrite my settings.json, can u check first	safe-dock
+will running their setup script nuke the hooks i already have??	safe-dock
+before i add that tool make sure its hooks and mine can live together	safe-dock
+our PROTOCOL.md has like 40 rules, which ones does anything actually check and which are just words	law-compiler
+go line by line thru the spec and tell me what's backed by code vs just wishful thinking	law-compiler
+how much of our written process is actually enforced? i bet most of it is honor system	law-compiler
+utils folder got copy pasted into both the api and web repos and now theyre different, which is right? sync em	twin-tide
+same scripts live in two repos and drifted apart, figure out whos latest per file and make them match	twin-tide
+i edited the shared configs in one project and forgot the other one, or maybe vice versa, even them out	twin-tide
+just patched that timezone thing here, do my other projects have the same problem?	fix-ferry
+found a nasty regex hole in this repo, go see if i made the same mistake elsewhere	fix-ferry
+that null check fix from yesterday, pretty sure i copied that code into 3 other repos, can u look	fix-ferry
+can i get this flow into fab0 so it runs there	fab0-bridge
+turn the bugfix workflow into a fab0 pipeline file	fab0-bridge
+hey convert one of these to whatever format fab0 wants and make sure it validates	fab0-bridge
+rename userId to accountId in this file	none
+whats the difference between git rebase and merge again	none
+add a dark mode toggle to the settings page	none
+can you explain what this reducer does	none
+lol ok thanks that worked great	none
+how do i undo my last commit but keep the changes	none
+what node version should i be using rn	none
+add a csv export button on the orders table	none
+is postgres or sqlite better for a tiny side project	none
+bump the version to 2.4.1 pls	none
+whats a closure, explain like im new	none
+morning! hows it going	none
+change the button color to blue and make it a bit bigger	none
+write me a regex that matches us phone numbers	none
+need a new endpoint that returns the users last 5 orders	none
+where in the code do we send the welcome email	none
+translate these error strings to spanish	none
+# two sets written by helpers who had seen only one line a flow; blind when first run (2026-12-24: sure and right on 31 and 23 of 42 asks, sure and wrong on 2 and 5; the right one among the first five for 41 of 42 on the second), tuned on since
+the invoice total is off by one cent when theres a discount. can you fix it, but show me a failing test before you touch the code	red-lock
+Login throws a 500 if the email has a plus sign in it. I want to see it break first, then the fix, then the same check go green.	red-lock
+ok so a bunch of things: rename the settings page, bump the timeout to 30s, delete the old banner, add my name to the credits, and update the changelog. last time you skipped two of these so prove to me every single one got done	ask-proof
+here's my whole brain dump, like 14 different requests in one message. go through all of it and at the end give me evidence for each item, don't just say done	ask-proof
+tidy up this branch so i can send it to Priya for review	clean-diff
+my feature branch has debug prints, a stray json file and some unrelated formatting changes. Get it into a state where a reviewer only sees what matters	clean-diff
+we have 400 unit tests and everything is always green, which makes me suspicious. would they even notice if somebody broke the code?	true-tests
+are the tests for the parser actually worth anything or are they just for show	true-tests
+npm run build takes 4 minutes, make it quicker and show me before/after timings	fast-proof
+this script is painfully slow on the big csv. speed it up but i want real numbers side by side, and the output has to stay identical	fast-proof
+our CLAUDE.md is huge and gets loaded every time i open a chat, can u trim it without losing the rules that matter	lean-start
+I burn like 12k tokens before I even type anything because of the instructions file. cut it down	lean-start
+im about to run out of context. write something up so the next chat can pick up where we stopped and not have to guess what's true	safe-handoff
+Wrap up for today and leave notes for tomorrow's session. Last time the notes said the migration was finished and it wasn't, so make sure whatever you write down is actually checked.	safe-handoff
+go bug hunting in billing.py and tell me roughly how many you think you haven't found	planted-liar
+Review scheduler.ts for hidden defects. I also want an honest estimate of what is still lurking in there after you finish	planted-liar
+every time i ask for ideas for the landing page i get the same boring stuff. give me something i wouldnt expect	cage-match
+How should we do rate limiting? Don't give me the standard token bucket answer everybody gives, I want a genuinely different approach that still holds up	cage-match
+which files are we most likely going to be touching next week, based on the git history?	prophecy
+Can you predict where the next changes in this repo will land? I want to assign reviewers ahead of time.	prophecy
+write docs for the cache module that are so complete someone could delete the code and write it again just from the docs	resurrection
+if we lost src/auth tomorrow, would the readme be enough to recreate it? make it so	resurrection
+do my pre-commit hooks still actually block anything? i have a feeling they stopped working months ago	rule-trial
+Test that the guard which is supposed to stop force pushes and secrets really fires. Try to get past each one.	rule-trial
+keep polishing this about page over and over till you cant find anything left to change	fixed-point
+Edit the onboarding guide, then edit your edit, and so on. Stop only when another pass makes no difference.	fixed-point
+we said the goal this month was getting the mobile app out. looking at the last 50 commits, are we even working on that	drift-seismograph
+i feel like ive been busy for two weeks but not on the thing that matters. check what we've been doing against the plan	drift-seismograph
+someone keeps messing up our products.json with bad edits. figure out what has always held for that file and stop anything that breaks it	law-gate
+The csv files in data/ get corrupted now and then: negative prices, duplicate ids. Look at the history, work out the patterns that never got violated, and enforce them on every commit.	law-gate
+is there already a skill out there for making powerpoint decks? grab it and use it for this instead of writing your own	skill-loan
+i need to parse some weird EDI files. see if somebody has a ready made skill in the library we can use just for today	skill-loan
+I want to try that new plugin pack but im scared it overwrites my settings.json. will it?	safe-dock
+Before I run this installer from github, check whether it would clobber the hooks and config I already have	safe-dock
+our release protocol has 30 rules in it. which of those does anything in the code really check and which are just words	law-compiler
+Go through CONTRIBUTING.md line by line and tell me what's enforced by a script and what relies on people being nice	law-compiler
+utils/dates.py exists in both the api repo and the web repo and theyre slightly different. which one's the latest	twin-tide
+I've got two copies of the same config loader in two projects and I can't remember which I updated last. Sort out which is ahead before I overwrite the wrong one.	twin-tide
+i just fixed that timezone bug here. pretty sure i copy pasted that code into my other projects too, can you check they dont have it	fix-ferry
+The path traversal hole we patched yesterday: do any of my other repositories still have the same hole?	fix-ferry
+take the pipeline we use here and get it running on fab0	fab0-bridge
+can fab0 run this for me instead of you doing it step by step in here? set that up	fab0-bridge
+whats the difference between a list and a tuple in python	none
+hey good morning, hows it going	none
+rename the variable `tmp` to `user_count` in main.py	none
+add a dark mode toggle to the settings page	none
+Build me a small REST endpoint that returns the current weather for a city, with caching.	none
+what does this regex do? ^\d{3}-\d{4}$	none
+translate this error message to german please	none
+thanks that's perfect!	none
+how do i undo my last git commit but keep the changes	none
+make the button blue	none
+explain how the login flow works in this project	none
+I want a new page where customers can upload a photo and crop it before saving. Use whatever library you think is best.	none
+what's the capital of australia	none
+bump the version number to 2.4.1	none
+write a sql query that gives me the top 10 customers by revenue last quarter	none
+should i use postgres or sqlite for a hobby project with maybe 20 users?	none
+add type hints to helpers.py	none
+create a discord bot that posts the daily standings of our fantasy league every morning at 9	none
+can you open README.md and tell me what the project is about	none
+commit this and push	none
+add a --verbose flag to the cli	none
+the cart total goes negative when you apply two coupons, sort it out and show me it really was broken before you touched it	red-lock
+whats the difference between a left join and an inner join again	none
+ok lots of things: rename the settings page, drop the old logo, add a phone field to signup, sort orders by date, update the readme, bump the version, and email link in footer. go through every single one at the end and show me it's there	ask-proof
+add a dark mode toggle to the header pls	none
+my sales import script takes like 9 minutes, get it way down and time old vs new side by side so i can see	fast-proof
+yes do that please	none
+every chat starts by eating a ton of tokens on our CLAUDE.md, its 900 lines. cut it down without losing the stuff that matters	lean-start
+I have 400 passing tests and still ship broken stuff every week. Would they even notice if the code was wrong?	true-tests
+make the player jump a little higher, feels sluggish	none
+I'm off to bed, leave something for whoever picks this up tomorrow so they don't have to redo everything or believe things that aren't so	safe-handoff
+go through parser.py really hard for mistakes nobody has noticed, and give me an estimate of how many you probably still missed	planted-liar
+everyone tells me to use a queue for this. give me something I wouldn't have thought of, not the textbook reply	cage-match
+which files are we most likely gonna be touching over the next couple weeks, going by the history?	prophecy
+can you write a python script that renames all my photos by the date they were taken	none
+if someone deleted the billing folder tomorrow could a new dev write it again just from what we've written down? make that true	resurrection
+I set up a bunch of pre-commit blocks months ago, no idea if any still fire. try to trip each one	rule-trial
+keep going over the landing page text, pass after pass, until you've got no more edits left to make	fixed-point
+thanks, that looks great	none
+been coding for 3 weeks straight and im not sure any of it gets us closer to launch. look at the commits and tell me honestly	drift-seismograph
+prices.csv keeps getting wrecked by bad edits. work out what has held in every past version and block anything that breaks it	law-gate
+surely somebody already made something for turning PDFs into flashcards with claude? look around and use theirs for this one instead of writing our own	skill-loan
+want to try that new agent kit from github but scared it'll overwrite my hooks and config in ~/.claude. check before I run the installer	safe-dock
+our release checklist has 14 musts in it. how many does the CI actually stop you from breaking and how many are just words	law-compiler
+utils/dates.ts exists in both the app repo and the admin repo and they dont match anymore. which one is ahead?	twin-tide
+just patched that timezone thing in the api. pretty sure I copy pasted the same code into my other projects, can you check them	fix-ferry
+kick off the nightly report pipeline over in fab0 and tell me when its finished	fab0-bridge
+How do I undo my last git commit but keep the changes?	none
+this branch is a mess, debug prints everywhere and half finished stuff in the commits. tidy it so Dana can look at it without cringing	clean-diff
+Enemies sometimes walk through walls after a level reload. Please repair it, and I want a test that goes red on the old code first.	red-lock
+why is my docker container exiting right away with code 0	none
+Please do all of these and don't skip any like last time: fix the typo in the title, move search to the left, delete the beta banner, add csv export, translate the errors to Spanish. Then give me evidence for each, one by one.	ask-proof
+build me a leaderboard screen that shows the top 10 scores with names	none
+webpack build is painfully slow (3+ min). speed it up, prove it with before/after numbers over several runs, same output	fast-proof
+get my feature branch into shape before I open the PR, only the changes that belong there	clean-diff
+are the unit tests for the invoice module worth anything or just there for the coverage number	true-tests
+what do you think about using sqlite for a small shop site?	none
+The file with our project rules gets read at the start of every single conversation and it's huge, can we shrink it down to the essentials?	lean-start
+context is nearly full. write down where we are, what's verified and what's only a guess, so a fresh chat can carry on	safe-handoff
+add a column for VAT to the invoice table and show it on the pdf	none
+something's off in scheduler.js but I can't say what. dig out every defect you can, and tell me how confident you are that none are left	planted-liar
+convert this json to csv	none
+Name for my budgeting app. first ten ideas that pop in your head are banned, I want the weird good one	cage-match
+hmm not sure, what would you pick?	none
+Guess what's going to change next in this codebase, and we'll check in a month whether you were right	prophecy
+write a short readme for this script, just how to install and run it	none
+I want the docs for the save-game system so complete that you could throw the code away and get the same behaviour back from them alone	resurrection
+can u explain what this regex does ^\d{3}-\d{4}$	none
+Is the thing that's supposed to stop me pushing secrets still alive? Poke it, and all the other safety scripts too	rule-trial
+rename getUser to fetchUser everywhere	none
+Polish the onboarding guide, then reread your own version and polish again, and only stop when another read turns up zero edits	fixed-point
+the button on the contact page should be green not blue	none
+We said this quarter was about faster checkout. Does what got merged this month have anything to do with that or did we wander off?	drift-seismograph
+make a script that backs up my notes folder to a usb stick every sunday	none
+nobody ever had duplicate ids or a negative stock in inventory.json until last week. learn from the old versions what normal looks like and refuse saves that dont fit	law-gate
+no, the other one	none
+is there an existing add-on out there for making release notes? go look, pick a good one and use it here just this once	skill-loan
+how many rows in customers.csv have no email	none
+gonna install a second plugin pack next to the one I've got. will the two fight, or will I lose my current setup?	safe-dock
+Can you set up a login page with google sign in? Next.js, keep it simple	none
+take CONTRIBUTING.md line by line and tell me what's truly checked by a script versus what we're just trusting folks to follow	law-compiler
+morning! what were we working on yesterday	none
+my eslint config is in two projects and I've edited both at different times, no clue which is the latest. compare please	twin-tide
+run the tests please	none
+We solved the login redirect loop here today. Do any of my other repos have that same mistake sitting in them?	fix-ferry
+whats a good free host for a tiny flask app	none
+theres a flow set up in fab0 for processing invoices, start it with this months folder pls	fab0-bridge
+could you summarise this meeting transcript in five bullets and list who has to do what	none
+split this 600 line component into smaller ones, nothing should look different	none
+go ahead and push it	none
+add sound effects when a coin is picked up and a mute button in the pause menu	none

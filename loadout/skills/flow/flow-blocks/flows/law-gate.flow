@@ -1,0 +1,14 @@
+# law-gate: a repo's unwritten laws, read from its history by Assay and proved to bite before GHM's gate trusts them.
+set: joining
+goal: a gate made of what was always true of this repo, each law shown to go red when broken
+why: GHM's gate checks what someone thought of; Assay finds what nobody wrote down, and the planted break shows the join works
+when: protect my data files, a file got corrupted or lost rows, what must never change, always been true, guard the records, use assay, learn the rules from git history, wrecked by bad edits, held in every past version
+leaves: GATE.md, for the owner to add to the check list
+then: clean-diff: the gate, made ready to review
+skills: do-not-reopen-lookup
+vars: held=10 assay= target=
+budget: steps=20
+mine-laws
+loop max=3 until=laws-bite:pass else=stop
+  choose-laws
+  laws-bite

@@ -6,7 +6,7 @@
     python trim_rare.py --selftest
 
 Why: card 035, bred from child trigrare (prior art: winnowing fingerprints). A test run repeated after a small fix
-prints almost the same text; trim.diff covers a re-Read, trim.search a byte-identical search, nothing the same
+prints almost the same text; trim.diff covers a re-Read, reads.search a repeated search, nothing the same
 command's changed output. Each shell output of 400 bytes or more gets a fingerprint: its 24 smallest CRC-32 values
 among the trigrams that occur once in it and hold two letters or digits (a trigram that occurs once in a text and is
 shared by two texts marks them as one; a hash order picks which, as winnowing does). Two outputs sharing 60% of the

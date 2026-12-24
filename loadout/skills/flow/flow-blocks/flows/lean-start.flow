@@ -1,0 +1,14 @@
+# lean-start: the rules page every request pays for, cut without losing a rule.
+set: productive
+goal: the page every session loads is lighter, and every rule and name in it is still found
+why: CLAUDE.md is paid for on every request of every session; cutting by eye loses rules, so each one is sealed first
+when: CLAUDE.md is too long, bloated instructions, rules file, startup context, loaded at startup, burning tokens before I type, shorten the rules, trim the memory file
+leaves: the lighter page, the pages it links, and what each request saves
+then: clean-diff: the lighter page, made ready to review
+skills: agent-md-refactor, skill-shelf, token-usage-guide, crafting-effective-readmes
+vars: page=CLAUDE.md cut=30 anyway=
+budget: steps=20
+weigh-page
+loop max=3 until=still-said:pass else=stop
+  slim-page
+  still-said

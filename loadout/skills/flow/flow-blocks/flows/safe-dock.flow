@@ -1,0 +1,13 @@
+# safe-dock: another system (Deck, a plugin, a second harness) moves in only after five rehearsals show it takes nothing away.
+set: joining
+goal: the other system runs beside GHM, and every rule that was here still is
+why: installers read settings that people have edited by hand; one that starts over on a file it cannot read wipes every rule in it
+when: install deck, a harness or another tool or plugin next to ghm, will their setup or installer overwrite wipe or nuke my hooks and settings, run both together, before I install it
+leaves: DOCK.md: what the guest does to five kinds of workspace, and a snapshot to go back to
+then: rule-trial: every guard still refuses what it did before the guest came
+skills: hook-preflight, powershell-windows
+needs: guest its install command with {dock} for the folder
+vars: guest_at=
+budget: steps=20
+rehearse-dock stop=unsafe
+dock-for-real

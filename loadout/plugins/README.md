@@ -17,7 +17,7 @@ Each folder here is one plugin. Its hooks run the pieces' own files in place, so
 |---|---|
 | `ghm-lean` | savers and the orbit checks |
 | `ghm-guard` | guards, limits, the way back |
-| `ghm-find` | no reread or search paid twice |
+| `ghm-find` | no search paid twice |
 | `ghm-guide` | goal, time box, picked up where left |
 
 Rules:

@@ -16,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "trim_ansi.py", {"PostToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "trim_ansi.py", {"PostToolUse": "Bash|PowerShell"}, "--hook")
 
 
 if __name__ == "__main__":

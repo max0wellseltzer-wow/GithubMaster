@@ -755,15 +755,15 @@ class Scratch:
         if not kept.strip().endswith(": lf"):       # sh dies on CRLF, and a clone under core.autocrlf=true writes it
             raise SystemExit("HOOKD FAILED: .gitattributes no longer keeps loadout/hookd/hookrun at LF")
         subprocess.run(["git", "clone", "-q", "--shared", "-c", "core.autocrlf=false", REPO, self.repo], check=True)
-        listed = subprocess.run(["git", "-C", REPO, "ls-files", "-z", "-m", "-o", "-d", "-t", "--exclude-standard"],
-                                capture_output=True, check=True).stdout.decode("utf-8", "surrogateescape").split("\0")
-        for entry in filter(None, listed):
-            kind, path = entry[0], entry[2:]
+        # what differs from HEAD, staged too: in the middle of a merge the settings named hooks the scratch did not have (2026-12-24)
+        ask_git = lambda *words: subprocess.run(["git", "-C", REPO, *words], capture_output=True,
+                                                check=True).stdout.decode("utf-8", "surrogateescape").split("\0")
+        for path in filter(None, ask_git("diff", "--name-only", "--no-renames", "-z", "HEAD") + ask_git("ls-files", "-z", "-o", "--exclude-standard")):
             source, target = os.path.join(REPO, path), os.path.join(self.repo, path)
             if os.path.isfile(source):
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 shutil.copy2(source, target)
-            elif kind == "R" and os.path.exists(target):
+            elif os.path.exists(target):
                 os.remove(target)
         subprocess.run(git + ["add", "-A"], check=True)
         subprocess.run(git + ["commit", "-q", "--no-verify", "--allow-empty", "-m", "scratch"], check=True)

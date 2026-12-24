@@ -32,7 +32,6 @@ Stages: queued, working, needs-you, pr, merged, done, stopped, yours. Events: fi
 worked, proved, landed, ci, merged, main, reverted, closed, stopped, taken, retried, gave_up (FOLDS below is the table).
 Pieces beside this one do the steps `plan` names: factory.recipe (checks, proof, risk), factory.work (the isolated
 run), factory.land (PR, CI look, merge, revert). Each is used when its file is beside this one, and named when not.
-Events are also sent to the loom bus (.claude/hooks/loom_bus.py, kind `factory`) when that piece is installed.
 Cost: 0 model calls. One `plan` is 1 GitHub call for the list and 1 per open job.
 """
 from __future__ import annotations
@@ -227,7 +226,6 @@ class Job:
             self.hub.stage(self.id, after)
             if after == "done":
                 self.hub.shut(self.id, True)
-        heard(self.hub.top, self.id, row)
         return row
 
     def tell(self, text: str) -> None:
@@ -252,16 +250,6 @@ class Job:
                                       digest=self.digest))
             job = self.state
         return taken
-
-
-def heard(top, ident, row: dict) -> None:
-    """The same event on the loom bus, when that piece is here: other pieces read one file instead of asking GitHub."""
-    bus = beside("loom_bus") if top and (Path(top) / ".claude" / "hooks" / "loom_bus.py").is_file() else None
-    if bus:
-        try:
-            bus.emit(top, "factory", job=ident, **{k: v for k, v in row.items() if k not in ("n", "at")})
-        except OSError:
-            pass
 
 
 def trunk(top, ref: bool = False) -> str:

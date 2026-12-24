@@ -3,7 +3,7 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 191 index.inverted
-- bred: `index.words` x `index.sections`, crossover (words found by section, so the answer is a heading and not a line)
+- bred: index.words x index.sections, crossover (words found by section, so the answer is a heading and not a line)
 - asks: which heading holds this word?
 - runs: `inverted.py <word>`; reads the section table; prints heading path.
 - costs: 0 at start.
@@ -12,7 +12,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: the heading is wrong in more than 2 of 30 spot checks.
 
 ### 192 index.minhash
-- bred: `index.bloom` x `trim.novel`, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
+- bred: index.bloom x trim.novel, heterosis (an estimate of near-duplicate overlap, where bloom answers only seen or not)
 - asks: is this text nearly a copy of something stored?
 - runs: `minhash.py <file>`; 64 hashes per file under `scratch/mh/`; prints best overlap and the file.
 - costs: disk only.
@@ -21,7 +21,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: it calls a 90% copy under 70% on 20 pairs.
 
 ### 193 index.cascade
-- bred: `index.bloom` x `index.trigram`, grafting (bloom first, then trigram, so most misses cost one lookup)
+- bred: index.bloom x `index.trigram`, grafting (bloom first, then trigram, so most misses cost one lookup)
 - asks: does this string occur at all, cheaply?
 - runs: `cascade.py <string>`; checks bloom, then trigram only on a maybe.
 - costs: 0 at start.
@@ -38,7 +38,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: live lines are byte-identical after apply.
 - dies if: it removes a live line in any of 20 trials.
 
-### 195 `index.seal`
+### 195 index.seal
 - bred: `index.hash` x `forward-spec-hash-verify`, crossover (one sealed file of hashes for every index, checked in one pass)
 - asks: were any of my indexes changed behind my back?
 - runs: `seal.py write|check`; writes `index.seal.json`; SessionStart prints one line on mismatch.
@@ -48,7 +48,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: start time rises over 30 ms with 20 indexes.
 
 ### 196 index.lookup
-- bred: `trim.search` x `index.finder`, mediant (a path-and-line answer first, with context only on request, between trim.search and finder)
+- bred: trim.search x index.finder, mediant (a path-and-line answer first, with context only on request, between trim.search and finder)
 - asks: where is it, in one line?
 - runs: PostToolUse, matcher `Grep`; trims results over 40 lines to path:line plus the first 20.
 - costs: 0 at start; hook under 15 ms.
@@ -57,7 +57,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: output bytes fall under 30% against trim.search alone.
 
 ### 197 index.alias
-- bred: `index.finder` x `skills-index`, grafting (a one-line reach-for-this note per name, found by word)
+- bred: index.finder x `skills-index`, grafting (a one-line reach-for-this note per name, found by word)
 - asks: which piece do I want for this job?
 - runs: alias.py <words>; reads a generated catalog; prints 5 names with one line each.
 - costs: 0 at start.
@@ -66,7 +66,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: fewer than 24 of 30 jobs find the right piece.
 
 ### 198 index.vocab
-- bred: `index.words` x `sleep.index`, crossover (a vocabulary file of words used in the notes, rebuilt at stop, for query rewriting)
+- bred: index.words x sleep.index, crossover (a vocabulary file of words used in the notes, rebuilt at stop, for query rewriting)
 - asks: which words does this repo actually use?
 - runs: Stop hook; writes `scratch/vocab.txt` sorted by count; no reads at start.
 - costs: 0 at start; hook under 100 ms.
@@ -83,8 +83,8 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: totals match `du` within 1%.
 - dies if: the top 10 holds no folder that du's top 10 lacks.
 
-### 200 `index.merge`
-- bred: `index.chunk` x `index.chunks`, meiosis (one merge pass joins small shard files, so file count stays low)
+### 200 index.merge
+- bred: index.chunk x index.chunks, meiosis (one merge pass joins small shard files, so file count stays low)
 - asks: can I join the many small index files?
 - runs: `merge.py <dir>`; joins files under 4 KB; prints before and after counts.
 - costs: disk only.

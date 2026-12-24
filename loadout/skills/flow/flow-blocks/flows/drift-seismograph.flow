@@ -1,0 +1,13 @@
+# drift-seismograph: is the work serving the goal, or has the method eaten it? Read off the commits.
+set: fascinating
+goal: the owner sees how much of the work moved the goal, and picks the next act on purpose
+why: drift is never decided, it accretes; a picture of the commits shows it, and only the owner can call it deliberate
+when: am I making progress, going in circles, spinning my wheels, are we drifting, what have we really done, busywork, on track, closer to the goal or shipping, did any of this work matter, lately, recent weeks, busy but not on the thing that matters
+leaves: READING.md, SEISMO.json and a picture of every commit
+then: ask-proof goal="do the act that {dir}/READING.md ends on": the next act, proved
+skills: finish-everything, retro, source-labels
+vars: commits=400
+budget: steps=20
+name-anchor
+record-drift
+read-seismo
