@@ -1,0 +1,35 @@
+# loadout/kits/reflex: code answers in place of the model
+
+A reflex is a trigger that code answers, so the model spends no tokens on it: a knee-jerk that never reaches the brain.
+Running the code costs CPU; that is fine. Model tokens are what a reflex saves.
+
+## What belongs here (one test)
+
+Does the piece **answer or decide something the model would otherwise spend tokens on**?
+
+| Answer | Kind | Home |
+|---|---|---|
+| yes: it replaces a model turn or a model decision | reflex | here |
+| no, it only wires, copies or runs other pieces (`hookkit.py`, `settings_merge.py`, installers, `hookd`) | glue | where it is shared (`loadout/kits/hookkit.py`, `loadout/`) |
+| no, it adds context for the model to read (a card, a map, an index) | map | `kits/find/` |
+
+Glue serves reflexes, but it is not one: put it here and this folder means "everything".
+
+## Pieces
+
+| Piece | What it answers |
+|---|---|
+| `route/route.reflex` | an exact read-only phrase (`status`, `staged`, `unpushed`, `today`, ...; `shortcuts` lists them) with a command's output; the prompt never reaches the model. Table: `.claude/reflexes.json` |
+| `route/route.dispatch` | which preset a task needs, from a table of rules, and why: no model, no network (`dispatch.py "<task>"`) |
+| `route/route.nerve` | the same hook behind a native first layer (Rust): about 1 ms to show a prompt is not a reflex. Saves milliseconds, not tokens. Installed INSTEAD of `route.reflex` |
+
+Pieces keep their names (`route.reflex`, `route.nerve`): a piece is found by name alone, so stacks and presets are unchanged.
+The design notes are the neural lace: `workshop/vaults/wayfinder/neural-lace/`.
+
+## Candidates still elsewhere (judged against the test, not moved)
+
+- `kits/find/route/route.dupspawn`: refuses a Task whose brief was already sent. A guard that saves a whole helper run; borderline.
+
+To add a reflex: say what model turn it replaces and how often that turn happens, keep it read-only and exact-match,
+give it an escape to the model, and prove it fires with a `--selftest`. A copy-paste brief for building more:
+`workshop/research/2026-12-19_zero-token-shortcuts-prompt.md`.
