@@ -6,7 +6,7 @@
 Copies read_search.py to .claude/hooks/ and adds it as a PostToolUse hook on Glob and Grep and as a SessionStart and
 PreCompact hook (a compaction or /clear makes it forget, because the earlier copy is gone). It changes what the
 session reads, never what runs. One hook process after every search; no tokens unless it acts, and then fewer.
-Stacks on anything, reads.once and trim.same included. Safe to run again.
+Stacks on anything, trim.same included. Safe to run again.
 """
 
 import sys

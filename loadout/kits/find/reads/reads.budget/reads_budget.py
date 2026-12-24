@@ -5,10 +5,10 @@
 
 The first FREE (40) reads of a task always pass whole. After that a read passes while the bytes passed so far plus
 this file's size stay within BUDGET; past it the read is refused and the refusal carries the file's outline
-(reads.outline's outline function, copied beside this script), so the next read can ask for the lines it needs. A
+(read_outline.py's outline function, trim.shell's helper, copied beside this script), so the next read can ask for the lines it needs. A
 read with offset or limit is never counted or refused. The running total lives in scratch/reads_spent.json in the
 git folder, never tracked. Silent when a read passes.
-Why: card 222 of breed batch 03, bred from reads.outline (always shortens) x reads.once (skips repeats): the child
+Why: card 222 of breed batch 03, bred from two pieces retired 2026-12-24, reads.outline (always shortens) x reads.once (skips repeats): the child
 lets early work run whole and shortens only after a byte budget is spent, so early work loses nothing. Parents:
 reads.outline, reads.once.
 Cost every session: one hook run per Read; a small state read and write. Measured: not measured.
@@ -25,7 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KITS = next((p for p in HERE.parents if p.name == "kits"), HERE)
-sys.path[:0] = [str(HERE.parent / "reads.outline"), str(HERE), str(KITS)]   # beside it, or in the source tree
+sys.path[:0] = [str(KITS / "shrink" / "trim" / "trim.shell"), str(HERE), str(KITS)]   # beside it, or in the source tree
 import hookkit as kit  # noqa: E402
 from read_outline import outline  # noqa: E402
 

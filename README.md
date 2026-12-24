@@ -273,7 +273,7 @@ installs without a hook running twice. From this private repo, add the marketpla
     /plugin marketplace add max0wellseltzer-wow/GithubMaster
     /plugin install ghm-lean@githubmaster   # savers and the orbit checks
     /plugin install ghm-guard@githubmaster  # guards, limits, the way back
-    /plugin install ghm-find@githubmaster   # no reread or search paid twice
+    /plugin install ghm-find@githubmaster   # no search paid twice
     /plugin install ghm-guide@githubmaster  # goal, time box, picked up where left
 
 A repo that has a piece installed runs its own copy; the plugin's hook for it stands aside.

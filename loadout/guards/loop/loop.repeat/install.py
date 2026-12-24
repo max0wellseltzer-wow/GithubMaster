@@ -5,7 +5,7 @@
 Copies loop_repeat.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse and PostToolUse hook on every
 tool, and a UserPromptSubmit hook (the person speaking starts the row over). Its docstring says what is counted and
 what is not caught. One hook process before and after each tool call; no tokens unless it refuses. Stacks on
-anything; beside loop.cycle, breaker.trip and reads.once it catches what they leave. Safe to run again.
+anything; beside loop.cycle and breaker.trip it catches what they leave. Safe to run again.
 """
 
 import sys
