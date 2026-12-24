@@ -1,0 +1,3 @@
+# command: ghm --json fleet drift {ws} {ws}
+{"command": ["ghm", "fleet", "drift", "{ws}", "{ws}"], "exit": 2, "ok": false, "answer": "unsure", "verdict": "REFUSED: a fleet is three folders or more; found 2: name them (ghm fleet drift <a> <b> <c>)", "lines": ["REFUSED: a fleet is three folders or more; found 2: name them (ghm fleet drift <a> <b> <c>)"], "errors": []}
+[exit 2]

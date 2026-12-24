@@ -190,6 +190,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
+| `baton/` | not a kind of piece: the lines and stations `ghm baton` walks. A line is a job in a few lines of text; GHM does and proves its steps, fab0 holds it while it waits for you, a clock or another session (`loadout/batonGHM.py` says why and how) |
 | `practices/` | Max's own words on ways of working no hook can enforce |
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |

@@ -1,0 +1,37 @@
+# The baton lines. The form is at the top of loadout/batonGHM.py; `batonGHM.py check` proves each one can be walked.
+# Chosen 2026-12-24 from 44 that were saved on fab0 and tried: a choice, not a proof that they are the best ones
+# (workshop/research/2026-12-24_baton/ says what was left out, and how to find out).
+
+line improve: GHM is checked, its worst finding is fixed and proved here and on GitHub's machines, and you decide.
+  visits 4
+  check = run checkup -> clear find, found find
+  find = mind triangulate found|nothing -> found fix, nothing done
+  fix = mind prove-then-fix fixed|stuck -> fixed prove, stuck find
+  prove = run verify -> clear open, found fix
+  open = mind commit-work opened|cannot -> opened machines, cannot dropped
+  machines = wait 20m -> timeout ci, yes ci, no dropped
+  ci = run ci -> clear review, found fix, unsure machines
+  review = ask 7d "The pull request is proved and green. Merge it, or say redo?" -> yes done, redo fix, no dropped
+
+line heal: The doctor looks at a workspace, a repair is planned, you say yes, and the doctor is asked again until it is quiet.
+  visits 6
+  look = run doctor -> clear done, found plan
+  plan = run fix-plan -> clear done, found ok
+  ok = ask 7d "Repair what the doctor found?" -> yes fix, no dropped
+  fix = run fix -> clear look, found look
+
+line promise: Every promise in CONTRACT.md is held against the saved output that should show it, until none is loose.
+  visits 6
+  read = run contract -> clear done, found mend
+  mend = mind stale-docs-sweep mended|needs-owner -> mended read, needs-owner ok
+  ok = ask 7d "A promise can only be kept or dropped by you. Drop it?" -> yes read, no dropped
+
+line dock: A stranger's installer runs in a copy with a throwaway home. If it reaches outside, it is turned away unasked.
+  dock = run quarantine {*} -> clear ok, found dropped
+  ok = ask 7d "It stayed inside. Let it in?" -> yes done, no dropped
+
+line cut: Taking a piece out needs two yeses from you with a full day between them, and either no keeps it in.
+  first = ask 7d "Take this piece out? You will be asked once more, tomorrow." -> yes night, no done
+  night = wait 1d -> timeout second, no done
+  second = ask 7d "A day has passed. Still take it out?" -> yes cut, no done
+  cut = mind safe-rename-apply cut|in-use -> cut done, in-use dropped

@@ -497,13 +497,17 @@ def selftest() -> int:
         (root / MEASURED_DIR).mkdir()
         (root / PAPER_DIR).mkdir()
         (root / MEASURED_DIR / "placeholder.txt").write_text("TODO: measure this lever")
-        (root / MEASURED_DIR / "café.txt").write_text("saved 30 percent")
-        (root / PAPER_DIR / "café.md").write_text("paper idea")
+        try:
+            (root / MEASURED_DIR / "café.txt").write_text("saved 30 percent")
+            (root / PAPER_DIR / "café.md").write_text("paper idea")
+            accents = True
+        except UnicodeEncodeError:             # an ASCII file system can hold no such name, so nothing to confuse
+            accents = False
         bad += ["a file holding placeholder text was counted as a measurement"] * (
             not source_problem(str(root / MEASURED_DIR / "placeholder.txt")))
         found = find_levers(root)
-        bad += ["NFC and NFD spellings of one lever were counted as a measured and a paper-only lever"] * (
-            found["paper_only"] != [] or [row["name"] for row in found["measured"]] != ["café"])
+        bad += ["NFC and NFD spellings of one lever were counted as a measured and a paper-only lever"] * (accents and (
+            found["paper_only"] != [] or [row["name"] for row in found["measured"]] != ["café"]))
     real = find_levers(HERE)  # the check reads the one listing find_levers made, not a second one that can differ
     for folder in (MEASURED_DIR, PAPER_DIR):
         accounted = sorted(real["counted"][folder] + [name for name, _ in real["skipped"][folder]])

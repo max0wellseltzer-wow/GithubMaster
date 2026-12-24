@@ -530,6 +530,13 @@ print("end", what)
 '''
 
 
+def near() -> str | None:
+    """Where a proof's folders go. A Unix socket's path ends at about 104 bytes, and a client past that quietly runs plain
+    python, as it should: so a long TMPDIR (the gate's own is) proves nothing here, and /tmp takes its place."""
+    import tempfile
+    return "/tmp" if len(tempfile.gettempdir()) > 40 and os.path.isdir("/tmp") else None
+
+
 def selftest(hooks: bool = True) -> int:
     """Both clients against plain python on a sample script (every exit path, stdin, cwd, a shadowing module, an edited
     module, another environment, a stale server, a killed client, side by side), then every wired hook."""
@@ -542,7 +549,7 @@ def selftest(hooks: bool = True) -> int:
     if sys.platform == "win32" or not hasattr(os, "fork"):
         print("HOOKD OK (Windows: hooks run plain python; nothing to prove)")
         return 0
-    with tempfile.TemporaryDirectory(prefix="hookd-") as top:
+    with tempfile.TemporaryDirectory(prefix="hookd-", dir=near()) as top:
         tmp, work = os.path.join(top, "t"), os.path.join(top, "loadout", "hookd")
         os.makedirs(tmp)
         os.makedirs(work)
@@ -742,8 +749,12 @@ class Scratch:
         import shutil
         import subprocess
         self.repo, self.home, self.tmp = (os.path.join(top, name) for name in ("repo", "home", "tmp"))
-        git = ["git", "-c", "user.name=hookd", "-c", "user.email=hookd@example.invalid", "-C", self.repo]
-        subprocess.run(["git", "clone", "-q", "--shared", REPO, self.repo], check=True)
+        git = ["git", "-c", "user.name=hookd", "-c", "user.email=hookd@example.invalid", "-c", "commit.gpgsign=false",
+               "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "-C", self.repo]
+        kept = subprocess.run(["git", "-C", REPO, "check-attr", "eol", "loadout/hookd/hookrun"], capture_output=True, text=True).stdout
+        if not kept.strip().endswith(": lf"):       # sh dies on CRLF, and a clone under core.autocrlf=true writes it
+            raise SystemExit("HOOKD FAILED: .gitattributes no longer keeps loadout/hookd/hookrun at LF")
+        subprocess.run(["git", "clone", "-q", "--shared", "-c", "core.autocrlf=false", REPO, self.repo], check=True)
         listed = subprocess.run(["git", "-C", REPO, "ls-files", "-z", "-m", "-o", "-d", "-t", "--exclude-standard"],
                                 capture_output=True, check=True).stdout.decode("utf-8", "surrogateescape").split("\0")
         for entry in filter(None, listed):
@@ -819,7 +830,7 @@ def wired_hooks() -> list:
     hooks = wired()
     if not hooks:
         return ["no python hook of " + ", ".join(EVENTS) + " in .claude/settings.json"]
-    with tempfile.TemporaryDirectory(prefix="hookd-hooks-") as top:
+    with tempfile.TemporaryDirectory(prefix="hookd-hooks-", dir=near()) as top:
         scratch = Scratch(top)
         plan = [(event, matcher, warm, plain, label, given)
                 for event, matcher, warm, plain in hooks for label, given in samples(event, matcher, scratch.repo)]
@@ -850,7 +861,7 @@ def bench(runs: int = 5) -> int:
     import tempfile
     import time
     rows = []
-    with tempfile.TemporaryDirectory(prefix="hookd-bench-") as top:
+    with tempfile.TemporaryDirectory(prefix="hookd-bench-", dir=near()) as top:
         scratch = Scratch(top)
         scratch.reset()
         if not scratch.start():

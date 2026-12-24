@@ -22,6 +22,7 @@ down in words; check config/renames.txt, memory/ and workshop/vaults/sessions/UN
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,7 @@ def strays(repo: Path, base: str, under: str, skip: set, code: bool) -> list:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-24)
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
 

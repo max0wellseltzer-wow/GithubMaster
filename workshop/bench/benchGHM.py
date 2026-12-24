@@ -940,6 +940,16 @@ SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests o
 SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot checked\b|\bno bash found\b", re.I)
 
 
+BENCH_TOOLS = (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
+               ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
+               ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
+               ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
+               ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
+               ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
+               ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
+               ("rowsGHM", "bench logs, one file per row (rowsGHM)"))
+
+
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
     SKIPS.clear()
@@ -961,7 +971,15 @@ def selftests_in() -> list[tuple[str, bool]]:
     # and this repo's own hooks and skill scripts (.claude/hooks, .claude/skills/<skill>/): they run in every session
     # here, and nothing tested them before 2026-12-04 (skill_cue.py, ci_triage.py, hot.py, already.py were added then)
     plugins += sorted([*(G.parent / ".claude" / "hooks").glob("*.py"), *(G.parent / ".claude" / "skills").glob("*/*.py")])
-    paths = [path for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins
+    # Every other selftest too: until 2026-12-24 the skills' scripts, the bench's and the build's own tools were asked by
+    # nothing, 100 of them; on the machine above 9 were red the first time anybody ran them. So the rule is turned round:
+    # a selftest runs because it is there, and only what is named here is left out. ASKED run elsewhere in the gate;
+    # LEFT_OUT are dated experiments and other people's code, kept as they were on their day.
+    ASKED = {"benchGHM", "surfaceGHM", "checkupGHM", "makeGHM", "lookGHM", *(tool for tool, _ in BENCH_TOOLS)}
+    LEFT_OUT = ("evals", "research", "lab", "wayfinder", "archived")
+    plugins += sorted(p for root in ("workshop", ".claude/bin", "cloud-environment/nightshift") for p in (G.parent / root).rglob("*.py")
+                      if p.stem not in ASKED and not set(p.relative_to(G.parent).parts) & set(LEFT_OUT))
+    paths = [path for path in sorted(p for p in G.rglob("*.py") if "evals" not in p.parts) + plugins
              if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
     if CHANGED is not None:
         paths = [path for path in paths if touched(path, CHANGED)]
@@ -1006,14 +1024,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     tools = [("names freeze (staged)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"], {"cwd": G.parent}),
              ("homes (HOMES.txt)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"], {"cwd": G.parent}),
              *((label, [sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"], {"capture_output": True})
-               for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
-                                   ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
-                                   ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
-                                   ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
-                                   ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
-                                   ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
-                                   ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
-                                   ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
+               for tool, label in BENCH_TOOLS),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
                                    ("constitution_selftest", "checkup constitution"))),
@@ -2107,7 +2118,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", "config", "core.hooksPath", hooks_path], cwd=copy, check=True)
                 # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
                 # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
-                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
             elif (copy / ".git").is_dir():
@@ -2119,7 +2130,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", "remote", "remove", remote], cwd=copy, capture_output=True)
                 # The hidden folders read as ~320 deleted files: 57 sessions on 2026-11-28 spent turns on git stash /
                 # restore over a tree that looked broken. One commit makes it read clean.
-                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "--allow-empty", "-m", "the copy"], cwd=copy, check=True,
                                capture_output=True)
@@ -2138,7 +2149,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
                     # place of the work left (wide-resume, 2026-11-29: 12 of 15 sessions missed change 3).
-                    subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                    subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=copy, check=True, capture_output=True)
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)

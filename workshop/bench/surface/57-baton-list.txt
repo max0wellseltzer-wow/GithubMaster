@@ -1,0 +1,7 @@
+# command: ghm baton list
+improve    GHM is checked, its worst finding is fixed and proved here and on GitHub's machines, and you decide.
+heal       The doctor looks at a workspace, a repair is planned, you say yes, and the doctor is asked again until it is quiet.
+promise    Every promise in CONTRACT.md is held against the saved output that should show it, until none is loose.
+dock       A stranger's installer runs in a copy with a throwaway home. If it reaches outside, it is turned away unasked.
+cut        Taking a piece out needs two yeses from you with a full day between them, and either no keeps it in.
+[exit 0]

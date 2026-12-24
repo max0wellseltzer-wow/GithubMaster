@@ -113,6 +113,7 @@ def claimed() -> None:
 
 def selftest() -> bool:
     """A throwaway repo with an origin: plan sees an add, an edit and a delete with their modes; refuse holds its lines."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-24)
     with tempfile.TemporaryDirectory() as tmp:
         origin, work = Path(tmp, "origin"), Path(tmp, "work")
         quiet = {"capture_output": True, "check": True}

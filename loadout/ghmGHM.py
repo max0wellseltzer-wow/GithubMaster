@@ -5,8 +5,10 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm help <command>               that command's row of CONTRACT.md: what you give, what you get, what it writes, exit codes
-    ghm --json <command...>          any command, answered as one JSON: exit, ok, verdict (its last line), lines, data
+    ghm --json <command...>          any command, answered as one JSON: exit, ok, answer, verdict, lines, data
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
+    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and fab0 holds it
+                                     while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
@@ -1071,18 +1073,25 @@ NEVER_ENDS = ("serve", "mcp", "console")     # they run until stopped: there is 
 
 def wrapped_json(argv: list) -> int:
     """`ghm --json <command...>`: that command run as it is, its answer wrapped in one JSON document, so a program or
-    an agent reads `ok`, `exit` and `verdict` (the last line, where every tool here puts its verdict) and never
-    parses prose. `data` is there when the command itself printed JSON. Nothing is asked: stdin is closed."""
+    an agent reads `ok`, `answer` and `verdict` and never parses prose. A command that baton/stations.txt knows has an
+    `answer` (clear, found, unsure or broke) and the line that says it; for any other, `verdict` is the last line that
+    is not a `next:` hint. Until 2026-12-24 it was the last line whatever it said, so `ghm --json doctor` on a broken
+    workspace answered `next: ghm fix ...`. `data` is there when the command itself printed JSON; stdin is closed."""
+    sys.path.insert(0, str(home() / "loadout"))
+    import batonGHM
     if argv[:1] and argv[0] in NEVER_ENDS:
-        print(json.dumps({"command": ["ghm", *argv], "exit": 1, "ok": False, "lines": [], "errors": [],
+        print(json.dumps({"command": ["ghm", *argv], "exit": 1, "ok": False, "answer": "broke", "lines": [], "errors": [],
                           "verdict": f"REFUSED: ghm {argv[0]} runs until it is stopped; --json wraps commands that end"}))
         return 1
     ran = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), *argv], capture_output=True, text=True,
                          encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
     lines = ran.stdout.splitlines()
     told = [line for line in lines + (ran.stderr.splitlines() if ran.returncode else []) if line.strip()]
+    known = batonGHM.answer_for(argv, ran.returncode, ran.stdout, ran.stderr)
+    last = next((line for line in reversed(told) if not line.startswith("next:")), told[-1] if told else "")
     out = {"command": ["ghm", *argv], "exit": ran.returncode, "ok": ran.returncode == 0,
-           "verdict": told[-1].strip() if told else "", "lines": lines, "errors": ran.stderr.splitlines()}
+           "answer": known["verdict"] if known else None, "verdict": known["say"] if known else last.strip(),
+           "lines": lines, "errors": ran.stderr.splitlines()}
     try:
         out["data"] = json.loads(ran.stdout)
     except ValueError:
@@ -1304,7 +1313,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}

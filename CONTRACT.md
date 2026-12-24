@@ -19,7 +19,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm` (nothing after it) | nothing | the workspace you stand in (this folder or the nearest one above with a stack): its stack and preset, then `alive: ...` or `N faults:` with the first five, then `next: <the one command to run>`, then `every command: ghm help`. Not a workspace: `<folder>: not a GHM workspace`, `next: ghm go` | 0, 1 faults | 48-bare-here |
 | `ghm help` | nothing | every command, one line each | 0 | not pinned (list grows) |
 | `ghm help <command>` | a command's words (`fix`, `api here`) | each row of this page whose command starts with them: the command, then `you give:`, `you get:`, `writes:`, `exit:`, `case:` lines | 0, 1 no such command (`REFUSED: ...`) | 55-help-command |
-| `ghm --json <command...>` | any command that ends (not `serve`, `mcp`, `console`) | that command run as it is (it writes what it writes), answered as one JSON: `command`, `exit`, `ok`, `verdict` (its last line), `lines`, `errors` (stderr), and `data` when it printed JSON itself. Nothing is asked: stdin is closed | the command's own | 56-json-wrap |
+| `ghm --json <command...>` | any command that ends (not `serve`, `mcp`, `console`) | that command run as it is (it writes what it writes), answered as one JSON: `command`, `exit`, `ok`, `answer` (clear, found, unsure or broke, for a command that loadout/baton/stations.txt knows how to read; else null), `verdict` (the line that says it; else the last line that is no next: hint), `lines`, `errors` (stderr), and `data` when it printed JSON itself. Nothing is asked: stdin is closed | the command's own | 56-json-wrap, 59-json-unsure |
 | `ghm where` | nothing | the folder GHM runs from | 0 | 01-where |
 | `ghm version` | nothing | `githubmaster <version>` | 0 | 02-version |
 | `ghm contract` | nothing | this page, from any folder (the label of the box) | 0 | 30-contract |
@@ -43,6 +43,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm api here [<ws>]` | folder (default: here) | bare `ghm` as one JSON: `path`, `workspace`, `stacks`, `preset`, `alive`, `faults` (each: `line`, `kind`, `fix_does_it`, `remedy`), `missing_programs`, `next` (the one command to run now; empty when nothing is wrong), `next_why` | 0 | 52-api-here |
 | `ghm api commands` | nothing | every row of this page as JSON: `command`, `you give`, `you get`, `writes`, `exit`, `case`, `changes_files`, `pinned` | 0 | not pinned (list grows) |
 | `ghm tune [<ws>] [--json]` | folder (default: here) | the workspace's newest session: its hook events ranked by rent (tokens x the turns that re-read them), under each the slots that print on it (mode, tokens kept last run), then the switch commands; ends `PROPOSAL only: nothing was changed. ...`; no transcript: `no session transcript with hook output to rank: ...`. `--json`: `path`, `turns`, `switchboard`, `events` | 0 | 54-tune (no transcript) |
+| `ghm baton list`, `ghm baton check` | nothing | the lines, name and what each is for; check: every line can be walked to an end, ends `BATON OK (N lines, N stations)` | nothing | 0, 1 when check finds a fault | 57-baton-list, 58-baton-check |
 | `ghm agents [<ws>]` | folder (default: here) | the workspace's deny rules, ask rules and checks as one block for `AGENTS.md`, for agents that do not read `.claude/` (Codex, Cursor, Gemini). Ends with the git hooks that refuse a commit or push for every agent (`Enforced for every agent`), when the repo has any. It prints; the owner pastes | 0 | 53-agents |
 | `ghm clinic --names` | nothing | one line per clinician: its plain name, its name, what it checks. `--only` takes either name | 0 | not pinned (list grows) |
 | `ghm api <name>` | here, commands, status, stacks, presets, pieces, programs, plan, usage, chains | one JSON document and nothing else; given wrong (unknown name, missing or bad args, `--help`): `{"error": what is wrong, "usage": how to call it}` | 0, 1 given wrong | not pinned (lists grow) |
@@ -103,6 +104,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm serve [--lan]` | stays running (dashboard server) |
 | `ghm setup`, `ghm shell-integration install\|remove`, `ghm uninstall --self` | change the PC itself |
 | `ghm console` | interactive prompt |
+| `ghm baton start <line>\|say\|go\|hand\|take\|recheck` | runs GHM's own checks, slow by nature; keeps the baton in the checkout's `.git/baton.json` and commits nothing. Ends in `YOURS <step>`, `HAND OVER to <who>` and the JSON a fab0 step is completed with, `BROKE <step>` or `BATON DONE`. It never calls fab0 and never sends the owner's word |
 | `ghm spell '<a-b>=<word>' --meaning "<line>"` | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | slow; clone only |
 | `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | spends money: runs `claude -p` (capped, on its own branch) |

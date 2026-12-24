@@ -31,6 +31,7 @@ GHM = HERE.parents[1]
 sys.path[:0] = [str(GHM / "loadout" / "kits"), str(GHM / "loadout" / "kits" / "test" / "golden" / "golden.snap")]
 import hookkit as kit  # noqa: E402
 sys.path.insert(0, str(GHM / "loadout"))
+import contractdiffGHM  # noqa: E402
 import warmrun  # noqa: E402
 from golden_snap import HEAD, SHOWN  # noqa: E402
 
@@ -190,7 +191,7 @@ def main(args: list) -> int:
     if args:
         print(__doc__)
         return 2
-    said = sweep()
+    said = sweep() + [f"contract: {fault}" for fault in contractdiffGHM.here()[0]]
     print("\n".join(said) if said else f"SURFACE HOLDS: {len(cases())} ghm commands print what they promised")
     return 1 if [s for s in said if not s.startswith("saved ")] else 0
 

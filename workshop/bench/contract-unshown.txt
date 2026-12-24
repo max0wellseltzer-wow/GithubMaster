@@ -1,0 +1,27 @@
+# Promises in CONTRACT.md whose output no pinned case shows yet, word for word as contractdiffGHM.py prints them.
+# This list may only shrink: write the case that shows one (surface/cases.txt), then take its line out. Never add a line
+# to make a new difference pass; fix the page or the program. Began 2026-12-24.
+row `ghm` (nothing after it)` says it prints `N faults:`; no output of 48-bare-here holds it
+row `ghm` (nothing after it)` says it prints `next: ghm go`; no output of 48-bare-here holds it
+row `ghm --json <command...>` says it prints `data`; no output of 56-json-wrap, 59-json-unsure holds it
+row `ghm fleet census <owner/repo>`, `fleet collisions <base> <branch>...`, `fleet leaks [<ws>]` says it prints `CONFLICT:`; no output of 45-fleet holds it
+row `ghm fleet census <owner/repo>`, `fleet collisions <base> <branch>...`, `fleet leaks [<ws>]` says it prints `git merge-tree`; no output of 45-fleet holds it
+row `ghm api here [<ws>]` says it prints `line`; no output of 52-api-here holds it
+row `ghm api here [<ws>]` says it prints `kind`; no output of 52-api-here holds it
+row `ghm api here [<ws>]` says it prints `fix_does_it`; no output of 52-api-here holds it
+row `ghm api here [<ws>]` says it prints `remedy`; no output of 52-api-here holds it
+row `ghm tune [<ws>] [--json]` says it prints `PROPOSAL only: nothing was changed. ...`; no output of 54-tune holds it
+row `ghm tune [<ws>] [--json]` says it prints `path`; no output of 54-tune holds it
+row `ghm tune [<ws>] [--json]` says it prints `turns`; no output of 54-tune holds it
+row `ghm tune [<ws>] [--json]` says it prints `switchboard`; no output of 54-tune holds it
+row `ghm tune [<ws>] [--json]` says it prints `events`; no output of 54-tune holds it
+row `ghm agents [<ws>]` says it prints `AGENTS.md`; no output of 53-agents holds it
+row `ghm agents [<ws>]` says it prints `Enforced for every agent`; no output of 53-agents holds it
+row `ghm play [--keep <dir>] <command> ...` says it prints `changed:`; no output of 34-play-owner, 35-play-bare holds it
+row `ghm play [--keep <dir>] <command> ...` says it prints `removed:`; no output of 34-play-owner, 35-play-bare holds it
+row `ghm latest [<folder>]` says it prints `GHM OK: ...`; no output of 48-latest-bad holds it
+row `ghm latest [<folder>]` says it prints `GHM CHECK: ...`; no output of 48-latest-bad holds it
+row `ghm blocked ["<refusal>"|-|--paste] [--repo <folder>] [--json]` says it prints `NOT PROVEN.`; no output of 48-blocked, 49-blocked-unknown holds it
+row `ghm compare <wsA> <wsB> [--all|--json]` says it prints `DIFFERENT: N kinds differ`; no output of 48-compare-same, 51-compare-nobase holds it
+row `ghm compare <wsA> <wsB> [--all|--json]` says it prints `DRIFT: N of M folders differ from the fleet`; no output of 48-compare-same, 51-compare-nobase holds it
+row `ghm compare <wsA> <wsB> [--all|--json]` says it prints `SAME: the fleet agrees`; no output of 48-compare-same, 51-compare-nobase holds it

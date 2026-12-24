@@ -121,7 +121,7 @@ def selftest() -> int:
         assert got == ["frugal", "quality", "safe", "probes"], got
         assert "measured start 0 bytes" in dict(pick(f, {"quality": "0 bytes"}))["quality"]
         md = Path(tmp) / "S.md"
-        md.write_text("| **stack lean** | a | ✓ | 3 | 80 bytes (~20 tokens) | x |\n")
+        md.write_text("| **stack lean** | a | ✓ | 3 | 80 bytes (~20 tokens) | x |\n", encoding="utf-8")
         assert stack_start_bytes(md) == {"lean": "80 bytes"}, stack_start_bytes(md)
         assert json.loads(report(app, True))["stacks"][0]["stack"] == "frugal"
     print("fitGHM selftest OK")
