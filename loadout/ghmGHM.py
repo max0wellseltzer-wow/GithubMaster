@@ -24,6 +24,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      and what each workspace lacks that most of the others have (fleetGHM)
     ghm context [show [<repo>]|adopt|on|quiet|off|cap|budget|move|lever|rent|release ...]   every hook a slot with a switch:
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
+    ghm context trial start SLOT..|read|stop SLOT..   does a hook earn its place? half the ordinary sessions run without
+                                     it, by a coin, and `read` says what it saves or costs; no paid run (switchboard.trial)
     ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch and what the
                                      bench measured it is worth; proposes off only what the bench calls SIMPLIFY; changes nothing
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
