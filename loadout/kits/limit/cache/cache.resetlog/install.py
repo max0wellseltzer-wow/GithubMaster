@@ -1,4 +1,4 @@
-"""cache.resetlog: Logs the bytes of the start set before and after each compaction, to show what a compaction cost the cache.
+"""cache.resetlog: tells the owner when the start set changed across a compaction, so its cached copy was written again.
 
     python -B install.py <repo>          copies cache_resetlog.py and hookkit.py to .claude/hooks/, wires PreCompact and SessionStart:compact
     python -B cache_resetlog.py --selftest   the proof; exit 0 means it works

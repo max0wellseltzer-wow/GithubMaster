@@ -7,8 +7,8 @@ Reads the session transcripts that sit beside the one in GHM_TRANSCRIPT (the sam
 Bash commands, and keeps those that start in at least half of the sessions (two at least). Only a read-only command is
 ever run: its first words must be one of SAFE and it holds no shell metacharacter. Each runs under 10 seconds, its output
 cut to 300 bytes, and the result is saved in <git folder>/ghm-night/preanswer.json stamped with HEAD; sleep.brief shows
-it only while HEAD still equals the stamp (an output older than the last commit is never shown). When sleep_brief.py sits
-beside, it is run once more so the handbrief holds the new output. Silent with no sibling transcripts.
+it, when asked for the brief, only while HEAD still equals the stamp (an output older than the last commit is never
+shown). Silent with no sibling transcripts.
 """
 
 from __future__ import annotations
@@ -64,8 +64,6 @@ def night(top: Path, transcript: str) -> int:
         except (OSError, subprocess.SubprocessError, ValueError):
             continue
     kit.save(top, "ghm-night/preanswer.json", {"commit": kit.git(top, "rev-parse", "HEAD").strip(), "items": items})
-    if (HERE / "sleep_brief.py").is_file():
-        subprocess.run([sys.executable, "-S", "-B", str(HERE / "sleep_brief.py")], cwd=top, capture_output=True, timeout=30)
     return len(items)
 
 

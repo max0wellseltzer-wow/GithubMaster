@@ -24,7 +24,7 @@ redo" is the commits made since the session began, worded "closed" and "never": 
 words were read right 14 times of 14 where "seal" and "refuse" were read right 12 of 14.
 
 Carries the open questions (the assistant's last lines ending in "?" with no user turn after, up to 3 of 60 characters,
-about 200 bytes inside the same CAP) from handoff.ask, and the age-out of @dated lines from packet.expiry (folded 2026-12-18).
+about 200 bytes inside the same CAP) from handoff.ask, the session's type where goal.word set one in this session, and the age-out of @dated lines from packet.expiry (folded 2026-12-18).
 """
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ import shutil
 import subprocess
 import sys
 import time
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 # The files a tool call writes, shell writes included: kits/hookkit.py, beside this script (the installer copies it)
@@ -147,9 +147,11 @@ def brief(repo: Path, transcript_path: str | None = None) -> str:
     done = now["done"]
     test = repo / "scratch" / "out" / "last-test.txt"
     tested = "; last test run: " + test.read_text(encoding="utf-8", errors="replace") if test.is_file() else ""
+    word = kind(repo, transcript_path)
+    typed = f"session type {word}; " if word else ""
     said_parts = {
         "L0": f"{root.name} on " + " | ".join(now["at"]),
-        "Now": f"task as last typed: {asked or '(none found)'} / last said: {said or '(none)'}",
+        "Now": f"{typed}task as last typed: {asked or '(none found)'} / last said: {said or '(none)'}",
         "Changed": " | ".join(now["diff"]).replace("none", "nothing uncommitted differs") if len(now["diff"]) == 1
                    else " | ".join(now["diff"]),
         "Open": " | ".join(now["open"]) + tested,
@@ -235,6 +237,18 @@ def expire(text: str, days: int, today: date) -> str:
     return "\n".join([x for x in live if x not in moved] + (["expired:"] + tail if tail else [])) + "\n"
 
 
+def kind(repo: Path, transcript_path: str | None) -> str:
+    """The one-word type goal.word wrote (.claude/session-type.txt) for THIS session, with where its steps are; '' when
+    the file is older than the session: goal.word never takes it away, so it may be another session's word."""
+    chosen, since = repo / ".claude" / "session-type.txt", began(transcript_path)
+    try:
+        start = datetime.fromisoformat(since.replace("Z", "+00:00")).timestamp()
+        word = chosen.read_text(encoding="utf-8").strip()[:20] if chosen.stat().st_mtime >= start else ""
+    except (OSError, ValueError):
+        return ""
+    return f"{word} (go on with its steps: .claude/hooks/session_types.json)" if word else ""
+
+
 def packet(repo: Path, transcript_path: str | None = None) -> str:
     asked, said, edited = transcript(transcript_path)
     now = state(repo)
@@ -258,6 +272,9 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
                       if l.strip().startswith("- [ ]")][:6]
         if open_items:
             lines.append("plan, open: " + " | ".join(short(i[5:], 90) for i in open_items))
+    word = kind(repo, transcript_path)
+    if word:
+        lines.insert(1, f"session type: {word}")
     note = handoff(repo)
     if note:      # second line, so the cap never cuts it
         lines.insert(1, f"newest handoff ({int((time.time() - note.stat().st_mtime) // 3600)} h old): {note.as_posix()} ; read it first.")
@@ -357,6 +374,14 @@ def selftest() -> int:
     bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
+    (repo / ".claude").mkdir(exist_ok=True)
+    typed = repo / ".claude" / "session-type.txt"
+    typed.write_text("deep\n", encoding="utf-8")              # goal.word's file, written after this session began (2020)
+    bad += ["the session's type was not in the packet or the handbrief"] * (
+        "session type: deep (go on with its steps" not in packet(repo, str(log)) or "session type deep (go on" not in brief(repo, str(log)))
+    os.utime(typed, (0, 0))
+    bad += ["a type older than the session was given to it"] * (kind(repo, str(log)) != "")
+    typed.unlink()
     qlog = repo.parent / (repo.name + "-q.jsonl")
     ask = lambda role, text: {"type": role, "message": {"role": role, "content": [{"type": "text", "text": text}]}}  # noqa: E731
     qlog.write_text("\n".join(json.dumps(e) for e in [ask("user", "go"), ask("assistant", "Done.\nShip it?")]), encoding="utf-8")

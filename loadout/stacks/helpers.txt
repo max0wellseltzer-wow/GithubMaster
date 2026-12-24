@@ -3,7 +3,7 @@
 # (retrylimit), a helper's long report saved to a file with its head sent back (returncap, which also names a report longer
 # than its brief allowed), the model and state at a resume or compaction named (stamp), and one line when a helper passes
 # its byte cap (stoploss); one helper per top folder in parallel, at most 6 live (pool), and each helper's usage
-# kept as a ledger line (helpcost). Only pastecap may rewrite the brief (route/README.md: one Task-prompt rewriter per stack).
+# kept as a ledger line (helpcost), which `helpcost.py verdict` moves into the ledger of runs (ledger.run, a command). Only pastecap may rewrite the brief (route/README.md: one Task-prompt rewriter per stack).
 # From the 2026-12-18 idle triage (workshop/research/2026-12-18_idle-triage.md). No saving measured.
 kits/find/route/route.dupspawn
 kits/find/route/route.pastecap
@@ -12,4 +12,5 @@ kits/find/route/route.returncap
 kits/find/route/route.stamp
 kits/find/route/route.stoploss
 kits/find/route/route.pool
+kits/test/ledger/ledger.run
 kits/find/route/route.helpcost

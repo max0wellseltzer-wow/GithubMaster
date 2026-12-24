@@ -6,7 +6,8 @@
     python -B workshop/bench/lawGHM.py price --people 5 --sessions-a-day 4 --mix haiku=0.5,sonnet=0.5 --turns 20
     python -B workshop/bench/lawGHM.py bet ARM SHEET --model M [--runs N] [--dry]   the live cost law bets in forecasts.txt
     python -B workshop/bench/lawGHM.py replicate LAW                     the smallest run plan that settles LAW elsewhere
-    python -B workshop/bench/lawGHM.py replicate LAW --rows F --where W [--dry]   score those runs, one row in replications.txt
+    python -B workshop/bench/lawGHM.py replicate LAW --rows F --where W [--dry]   score those runs, one row in replications.txt;
+                                                                         `ask` then says how the law did elsewhere
     python -B workshop/bench/lawGHM.py --selftest
 
 A law record (one JSON line in laws.txt): name, form (loglog: ln y = ln a + b ln x | linlog: y = a + b ln x),
@@ -26,6 +27,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import statistics
 import sys
 import tempfile
@@ -346,7 +348,30 @@ def usd(v):
     return f"${v:.3f}" if v < 1 else f"${v:.2f}"
 
 
-def ask(q, laws, rows, model="sonnet", turns=20, nbytes=0):
+def elsewhere(name, path):
+    """What other people's runs said of this law (replications.txt, the newest row a place): '' when none could tell."""
+    newest = {}
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+        try:
+            row = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and row.get("law") == name and row.get("verdict") != "too-few":
+            newest[str(row.get("where"))[:24]] = str(row.get("verdict"))
+    if not newest:
+        return ""
+    worst = sorted(newest.items(), key=lambda kv: (kv[1] != "refuted", kv[1] == "confirmed"))
+    return "; elsewhere: " + ", ".join(f"{verdict} by {where}" for where, verdict in worst[:3]) + (f" and {len(worst) - 3} more" if len(worst) > 3 else "")
+
+
+def ask(q, laws, rows, model="sonnet", turns=20, nbytes=0, reps=None):
+    """One answer; where a law gives it, with what runs made elsewhere said of that law (elsewhere)."""
+    said = answer(q, laws, rows, model, turns, nbytes)
+    named = re.search(r"\blaw ([^\s,]+)", said)
+    return said + (elsewhere(named.group(1), reps or REPLICATIONS) if named else "")
+
+
+def answer(q, laws, rows, model, turns, nbytes):
     ql = q.lower()
     if "startcost" in ql or "start cost" in ql or "start load" in ql:
         (pi, po, pr, pw), src = prices(rows, model)
@@ -607,6 +632,10 @@ def selftest():
                     score(h, there(p["n"], 1.2, level=50), "pricier", "2026-01-04", rp)["verdict"]]
         check("replication: same law confirmed, flatter refuted, 4 rows too-few, other prices level-differs",
               verdicts == ["confirmed", "refuted", "too-few", "level-differs"])
+        told = ask("cost", L, loaded, "haiku", 20, reps=rp)
+        check("ask says how the law did elsewhere, the refutation first, and nothing of too few runs",
+              told.startswith(a) and "; elsewhere: refuted by flatter, " in told and "confirmed by same" in told and "small" not in told and len(told) / 3.5 < 100)
+        check("ask is unchanged for a law nobody ran elsewhere", ask("cost", L, loaded, "sonnet", 20, reps=rp) == ask("cost", L, loaded, "sonnet", 20, reps=Path(d) / "none"))
         check("replication rows come back as JSON lines", [json.loads(x)["where"] for x in rp.read_text().splitlines()]
               == ["same", "flatter", "small", "pricier"])
     print("OK" if ok else "FAILED")

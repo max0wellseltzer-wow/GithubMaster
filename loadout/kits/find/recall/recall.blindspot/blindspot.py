@@ -1,7 +1,6 @@
-"""recall.blindspot: which questions did I get asked that no memory note answers? Lists them, and writes the list.
+"""recall.blindspot: which questions did I get asked that no memory note answers? Lists them.
 
     python .claude/hooks/blindspot.py <transcript dir> <memory dir>     prints the unanswered questions, one per line
-                                                                     and writes them to scratch/blindspots.txt
     python -B blindspot.py --selftest
 
 Card 203, bred from recall.absent x transcript-recall-test (crossover: absent finds missing notes by guess; the transcript
@@ -10,7 +9,7 @@ Why: a question asked again and again, with no note behind it, is a gap the memo
 past transcript (.jsonl in the transcript dir) is its first user line. Its rare words are the words of 4 or more letters
 that are not stop words. A question is answered when some memory file (*.md under the memory dir) holds 2 or more of
 its rare words. Unanswered questions are listed; a question with no rare words counts as answered (there is nothing to
-look for). Reads transcripts only; writes one list file, scratch/blindspots.txt, under the folder it is run from.
+look for). Reads transcripts only and writes nothing: redirect the output to keep it.
 Cost every session: 0 at start; script on demand. Measured: not measured (the floor, that the next 20 sessions ask the
 top 5 gaps less often after notes are added, is not run). Standard library only.
 """
@@ -87,8 +86,5 @@ if __name__ == "__main__":
         sys.exit(selftest())
     asked = [question(p) for p in sorted(Path(sys.argv[1]).glob("*.jsonl"))]
     left = unanswered([q for q in asked if q], Path(sys.argv[2]))
-    out = Path("scratch") / "blindspots.txt"
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text("".join(text.splitlines()[0] + "\n" for text in left), encoding="utf-8", newline="\n")
     for text in left:
         print(text.splitlines()[0])

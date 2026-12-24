@@ -7,7 +7,7 @@ Installs the SubagentStop hook subagent_card.py as .claude/hooks/subagent_card.p
 the parent's context and is read again by every later request of the parent; a reply over GHM_CARD_BYTES
 (default 6,000; 0 turns it off) is held once, so the long text goes to scratch/agents/<agent_id>.md and the
 parent is handed the path and the findings, at most 1,500 bytes. Each reply's size is one line in the ledger
-<git dir>/ghm-subagent-cards.jsonl. The helper types themselves (lean-reader, lean-worker) are subagents.lean;
+<git dir>/ghm-subagent-cards.jsonl, which `subagent_card.py report` counts. The helper types themselves (lean-reader, lean-worker) are subagents.lean;
 the allowance a helper is told at its start is route.allowance: this one holds the reply that came back anyway.
 Safe to run again. In no preset.
 """

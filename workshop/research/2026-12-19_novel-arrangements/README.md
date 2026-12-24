@@ -49,7 +49,8 @@ To check, not yet checked: four `route.*` pieces match the `Task` tool and none 
 1. **Phylogeny.** A tree of life of pieces from text distance and git birth order. Convergent evolution (two lineages
    reaching one function) is a twin the dupes checks cannot see, because the names and code differ.
 2. **Metabolism.** Each piece's reads and writes (files, ledgers, `.git/` notes) as a food web. An output no piece
-   or person reads is waste; an input nobody writes is starvation.
+   or person reads is waste; an input nobody writes is starvation. Built 2026-12-23: `workshop/bench/metabolismGHM.py`
+   (outputs); `blocksGHM.py loose` lists the starved inputs.
 3. **Vaccination record.** Past incidents (handoffs, Article 15 tests) as antigens and guards as antibodies: replay
    each incident against each guard and map which incidents nothing would catch today.
 4. **Start-byte market.** Pieces bid for SessionStart bytes with their measured lift; a stack is whatever clears a
