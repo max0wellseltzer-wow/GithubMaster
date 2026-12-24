@@ -1179,7 +1179,7 @@ def selftest():
                 + collect.SESSION_URL + "session_whoA\n") in item[4], item[4]
         assert (f" brain#35 is open-draft (saved copy, not looked up now): https://github.com/{OWNER}/brain/pull/35 The bullet names your PC: that part is yours "
                 "to do there, then `5 done`.\n") in item[5] and "- Kind: anywhere (any session" in item[5], item[5]
-        # a saved state is never said as today's: #161 was asked for on 2026-12-24 as `open-draft`, merged 11 days before
+        # a saved state is never said as today's: the pull request can have merged since
         asked = []
         fresh = ask_menu(who, today=DAY, look=lambda *ref: asked.append(ref) or "merged")[0]
         assert "brain#35 is merged (checked now): https" in fresh and asked == [("brain", 35)], (asked, fresh)

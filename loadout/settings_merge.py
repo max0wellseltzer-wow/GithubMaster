@@ -209,7 +209,7 @@ def forms(rules: list) -> list:
     """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
     shells, and each git rule also as `git -C <folder> ...`. `Write(<path>)` beside its `Edit(<path>)` is left out:
     Claude Code matches no Write rule, only the Edit one, for every tool that edits, and says so in a line per rule at
-    every start (11 to 18 lines on the owner's PC). Any other rule is returned as it is."""
+    every start. Any other rule is returned as it is."""
     out = []
     for rule in rules:
         if rule.startswith("Write(") and "Edit" + rule[5:] in rules:

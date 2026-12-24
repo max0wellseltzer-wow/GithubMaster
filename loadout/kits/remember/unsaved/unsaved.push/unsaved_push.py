@@ -357,7 +357,7 @@ SPLIT_FOR = 30      # seconds in which a refused push is still halved; after tha
 
 def push_parts(repo: Path, remote: str, specs: list[str]) -> tuple[list[str], str]:
     """(the refspecs that did not arrive, git's words on the last refusal). One push for all of them; refused by a rule,
-    each half again, so one bad ref does not keep the others here (38 were, 2026-12-24). A 403 is the remote refusing
+    each half again, so one bad ref does not keep the others here. A 403 is the remote refusing
     every backup and a network failure is no refusal: neither is halved."""
     left, words, until, waiting = [], "", time.time() + SPLIT_FOR, [specs]
     while waiting:

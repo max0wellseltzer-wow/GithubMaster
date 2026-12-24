@@ -48,7 +48,7 @@ ASKS = re.compile(r"\b(can (i|we) merge|merge (it )?(yet|now)|ready to merge|(do
                   r"time to merge|is it mergeable)\b", re.I)
 MERGED = re.compile(r"^\W*(i\s+)?(merged|i merged it|merged it|done merging|it'?s merged)\W*$", re.I)
 CLOSE = re.compile(r"\b(can (i|we) (close|end|stop)( (it|this|the session|now))?|ready to (close|end)|"
-                   r"(close( out)?|archive) (the|this) (session|sesh))\b|"             # archive: his most used word for it
+                   r"(close( out)?|archive) (the|this) (session|sesh))\b|"             # archive: closing it too
                    r"\b((can|should|shall) (i|we)|(i|we) can|(ready|time) to) (just )?archive( (it|this|now|soon))?\s*([^\w\s]|$)|"
                    r"(?<!the )(?<!an )(?<!our )(?<!your )\barchive\s*\?", re.I)
 STARTED = re.compile(r"agentId: ([0-9a-z]{8,})|running in background with ID: ([0-9a-z]{6,})")
@@ -351,11 +351,11 @@ def selftest() -> int:
                                                   "feature" not in got)
     got = said(dict(ask, prompt="can I close the session?"))
     bad += [f"close not answered yes: {got}"] * ("YES, the session can end" not in got or "merge of PR #12" not in got)
-    for asks_it in ("archive?", "so archive? do not be lazy", "can we archive?", "can we archive this session?", "archive??",
-                    "ok we can archive this sesh now?", "should we archive or what are the next steps? archive?", "good time to archive?",
+    for asks_it in ("archive?", "so archive? check it well", "can we archive?", "can we archive this session?", "archive??",
+                    "fine, we can archive this sesh now?", "is anything left, or should we archive?", "good time to archive?",
                     "so can we close out this session?"):
         bad += [f"not read as a closing question: {asks_it}"] * ("the session can end" not in said(dict(ask, prompt=asks_it)))
-    for other in ("what is in the archive?", "can we archive the old notes?", "keep its archives updated", "the files got archived yes?"):
+    for other in ("what is in the archive?", "can we archive the old notes?", "keep its archives updated", "were the logs archived?"):
         bad += [f"read as a closing question: {other}"] * (reply(dict(ask, prompt=other)) is not None)
     # closed without a merge: the work is in no base, so "no open PR waiting" is no yes
     held = dict(answers)
@@ -384,7 +384,7 @@ def selftest() -> int:
     kit.save(top, "owner-todo.json", {})
     bad += ["other prompt answered"] * (reply(dict(ask, prompt="merge these two lists")) is not None)
     kit.save(top, STATE, {})
-    # a skipped job is no passed job: a draft's checks were mostly skipped, and "6 jobs passed" got it merged unchecked
+    # a skipped job is no passed job: most of a draft's checks are skipped, so "6 jobs passed" would say too much
     for draft, runs, mark, want in ((True, [green] * 2 + [skip] * 4, WAIT, "CI: 2 jobs passed, 4 skipped: the full check runs after"),
                                     (False, [green] * 2 + [skip] * 4, OK, "CI: 2 jobs passed, 4 skipped"),
                                     (False, [skip] * 3, NO, "CI: 0 jobs passed, 3 skipped: nothing was tested")):
@@ -410,7 +410,7 @@ def selftest() -> int:
     bad += ["no runs with workflows told ready"] * (reply(ev) is not None)
     from datetime import datetime, timedelta, timezone
     bad += ["a commit just pushed is not told to wait"] * ("not started yet: wait" not in said(ask))
-    # no check ever started: said as such, not "wait a minute" for ever (sessions waited overnight on it)
+    # no check ever started: said as such, not "wait a minute" for ever
     answers["pulls/12"] = json.dumps(dict(pr, mergeable=False))
     got = said(ask)
     bad += [f"no checks for a conflict reads as a wait: {got}"] * ("no checks ran on this commit: GitHub starts none on a PR "

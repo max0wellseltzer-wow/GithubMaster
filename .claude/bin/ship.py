@@ -526,7 +526,7 @@ def selftest() -> int:
             replies["repos/me/proj/commits"] = {"check_runs": runs}
             got = look(top)[0]
             bad += [f"look gave {got}, wanted {want}"] * (got != want)
-        # a skipped check is no green one: a draft skips most jobs, and "5 checks green" was said of 1 (4 skipped)
+        # a skipped check is no green one: a draft skips most jobs, so count the green ones alone
         won, skip = {**job, "conclusion": "success"}, {**job, "conclusion": "skipped"}
         for draft, runs, want in ((True, [won] + [skip] * 4, ("WAITING", "1 checks green, 4 skipped: the full")),
                                   (False, [won] + [skip] * 4, ("READY", "1 checks green, 4 skipped: u/7")),
