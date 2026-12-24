@@ -77,6 +77,13 @@ jobs:
       - name: the selftests again with Windows newlines (one Linux run finds what only Windows showed)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: python -B workshop/bench/benchGHM.py --selftests --crlf
+      # a draft gets no Mac and a ready pull request waits hours for one: the selftests it touched run in a Linux dressed
+      # as a Mac. It warns and never fails the check: only the real Mac is proof (workshop/bench/pocketmacGHM.py)
+      - name: what only a Mac would show, in the selftests this pull request touched (a warning)
+        if: github.event_name == 'pull_request' && matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          sudo -E env "PATH=$PATH" "HOME=$HOME" "$(command -v python)" -B workshop/bench/pocketmacGHM.py changed "$(git merge-base "origin/${{ github.base_ref }}" HEAD)" ||
+            echo "::warning::A selftest this pull request touches fails in a Linux dressed as a Mac. The step above names it."
       - name: nothing exists twice
         run: python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
       - name: GithubMaster's checkup
