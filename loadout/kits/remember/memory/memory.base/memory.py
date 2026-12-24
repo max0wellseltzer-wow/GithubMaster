@@ -5,6 +5,9 @@ Installed by memory.base as .claude/hooks/memory.py. Standard library only. It i
                                                    [--stale-after YYYY-MM-DD] [--replaces PATH] [--by WHO]
                                                    [--proof "CMD" [--half 7d]]   the command that shows the note is
                                                    true: run at once, and again by `prove` once older than --half
+                                                   [--when CUE]   file:GLOB, cmd:REGEX, fail:REGEX or
+                                                   prompt:REGEX: capsule.cue says the title when it comes up, in every
+                                                   clone, and never before (config/cues.txt)
                                                    [--ask "QUESTION"]   a question for Max, in a FREE type: it
                                                    shows in his Waiting on Max dashboard; he fills in `answer:`
                                                    and the next session is shown it at start
@@ -352,8 +355,31 @@ def prove(paths: list[str], every: bool, trust: bool) -> int:
     return 1 if wrong or missing else 0
 
 
+def cue_file() -> Path | None:
+    """capsule.cue's script, beside this one or in GithubMaster's kits; None where it is not installed."""
+    places = (HERE.parent / "capsule_cue.py", HERE.parents[2] / "capsule/capsule.cue/capsule_cue.py")
+    return next((path for path in places if path.is_file()), None)
+
+
+def cues():
+    import importlib.util
+    path = cue_file()
+    if path is None:
+        return None
+    spec = importlib.util.spec_from_file_location("capsule_cue", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def add(a: argparse.Namespace) -> int:
-    known = types()
+    known, when_, cue = types(), getattr(a, "when", ""), None
+    if when_:
+        cue = cues()
+        why = cue.wrong(when_) if cue else "capsule.cue is not installed here (loadout/kits/remember/capsule/capsule.cue)"
+        if why or " | " in when_:
+            print(f"REFUSED: --when: {why or 'no bar with spaces in a cue'}", file=sys.stderr)
+            return 1
     if a.type not in known:
         print(f"REFUSED: {a.type!r} is not a memory type. Types: {', '.join(known)}. A new one is a line {OWNER} adds in {TYPES}.",
               file=sys.stderr)
@@ -377,7 +403,7 @@ def add(a: argparse.Namespace) -> int:
         print(f"REFUSED: --half: {error}", file=sys.stderr)
         return 1
     cut = [name for name, value in (("title", a.title), ("--by", a.by), ("--stale-after", a.stale_after), ("--replaces", a.replaces),
-                                    ("--proof", proof),
+                                    ("--proof", proof), ("--when", when_),
                                     *(("--source", one) for one in a.source)) if value and value.splitlines() != [value]]
     if cut:                                     # one field a line, read back by splitlines(): a \x85 or \u2028 in --by forges
         print(f"REFUSED: a line break in {', '.join(cut)}; each is one line of the note's head.", file=sys.stderr)  # answer: yes
@@ -407,6 +433,9 @@ def add(a: argparse.Namespace) -> int:
     if proof:
         keep(PROOFS, {**kept(PROOFS), path.relative_to(ROOT).as_posix(): held})
     print(path.relative_to(ROOT).as_posix())
+    if cue:
+        cue.share(ROOT, when_, f"{a.title} ({path.relative_to(ROOT).as_posix()})")
+        print(f"said when {when_} comes up: commit {cue.SHARED} with the note")
     return 0
 
 
@@ -461,7 +490,7 @@ def start(event: dict | None = None) -> int:
     full = os.environ.get("GHM_START") == "full"       # the bench's other arm: the start as it was before task 7
     cap, per_type, body_chars = (2_000, 3, 400) if full else (CAP, PER_TYPE, BODY)
     out = ["MEMORY: learned something that outlives this session? `python .claude/hooks/memory.py add <type> \"<title>\" "
-           "--body ...` (types: " + ", ".join(types()) + "; --replaces, never edit). `list` all, `search <words>` a path."]
+           "--body ...` (types: " + ", ".join(types()) + "; --replaces, never edit" + ("; --when cmd:RE|file:GLOB|prompt:RE says it then" if cue_file() else "") + "). `list` all, `search <words>` a path."]
     if full:
         found = [note for note in found if note["asked"]] + [note for note in found if not note["asked"]]
         picks, state = found, {}
@@ -794,6 +823,12 @@ def state_selftest() -> list[str]:
             problems.append(f"another clone's proof ran without --trust, or its note kept a verdict: {said}")
         if quiet([], True, True)[0] != 1 or quiet(["memory/facts/none.md"], False, False)[0] != 1:
             problems.append("--trust did not run the proof, or a note that is not there passed")
+        # --when: the title is kept as a cue every clone reads, and a cue that is none is refused with no note written
+        if note("failures", "bad cue", "x", when="when:x") != "REFUSED" or note("facts", "stage by name", "x", when="cmd:git add -A") == "REFUSED":
+            problems.append("--when took a cue that is none, or refused one that is")
+        shared = (ROOT / "config/cues.txt").read_text(encoding="utf-8") if (ROOT / "config/cues.txt").is_file() else ""
+        if "cmd:git add -A | stage by name (memory/facts/" not in shared or "bad cue" in shared:
+            problems.append(f"--when did not share its cue: {shared!r}")
         # order: a note sessions act on rises above a newer one they never act on
         first = [n for n in notes("facts") if n["path"] in (still, moved)]
         top = first[0]["path"]
@@ -1019,6 +1054,7 @@ def main() -> int:
     one.add_argument("--stale-after", default="")
     one.add_argument("--replaces", default="")
     one.add_argument("--by", default="claude-code")
+    one.add_argument("--when", default="", help="file:GLOB, cmd:REGEX, fail:REGEX or prompt:REGEX: said when it comes up (capsule.cue)")
     one.add_argument("--proof", default="", help="a command that exits 0 while the note is true")
     one.add_argument("--half", default="", help="how long one run of the proof counts: 30m, 12h, 7d (the default)")
     one.add_argument("--ask", default="", help=f"a question only {OWNER} can answer; they fill in the note's answer field")

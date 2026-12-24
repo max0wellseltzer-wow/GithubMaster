@@ -3,6 +3,7 @@
     a prompt     capsule: when <cue> <reminder>             stored for this clone, confirmed
     a command    python .claude/hooks/capsule_cue.py add <cue> "<reminder>" [--once] [--days N] [--share]
                  python .claude/hooks/capsule_cue.py list | drop ID
+                 python .claude/hooks/memory.py add <type> "<title>" --when <cue>     a memory note, said then (as --share)
     the hook     python -S -B .claude/hooks/capsule_cue.py --hook      (PreToolUse, PostToolUse, PostToolUseFailure,
                                                                         UserPromptSubmit)
     python capsule_cue.py --selftest
@@ -84,6 +85,14 @@ def add(top, cue: str, text: str, days: float = DAYS, once: bool = False) -> dic
     return item
 
 
+def share(top, cue: str, text: str) -> None:
+    """A line more in the file every clone reads."""
+    path = Path(top) / SHARED
+    path.parent.mkdir(exist_ok=True)
+    old = path.read_text(encoding="utf-8") if path.is_file() else "# cue | reminder: said when the cue comes up (capsule.cue)\n"
+    path.write_text(old + ("" if old.endswith("\n") else "\n") + f"{cue} | {' '.join(text.split())[:TEXT]}\n", encoding="utf-8", newline="\n")
+
+
 def drop(top, ids: set) -> list:
     items = [c for c in capsules(top) if not c.get("shared")]
     gone = [c for c in items if c["id"] in ids]
@@ -151,7 +160,7 @@ def reply(ev: dict) -> dict | None:
 
 def cli(args: list) -> int:
     top = kit.root({})
-    share, once = "--share" in args, "--once" in args
+    shared, once = "--share" in args, "--once" in args
     args = [a for a in args if a not in ("--share", "--once")]
     days = DAYS
     if "--days" in args[:-1]:
@@ -175,11 +184,8 @@ def cli(args: list) -> int:
         if why:
             print(f"REFUSED: {why}", file=sys.stderr)
             return 1
-        if share:
-            path = Path(top) / SHARED
-            path.parent.mkdir(exist_ok=True)
-            old = path.read_text(encoding="utf-8") if path.is_file() else "# cue | reminder: said when the cue comes up (capsule.cue)\n"
-            path.write_text(old + ("" if old.endswith("\n") else "\n") + f"{cue} | {text[:TEXT]}\n", encoding="utf-8")
+        if shared:
+            share(top, cue, text)
             print(f"shared in {SHARED}: commit it")
         else:
             print(f"stored as {add(top, cue, text, days, once)['id']}")
