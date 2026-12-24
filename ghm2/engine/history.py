@@ -54,7 +54,7 @@ def _log(repo: Path, rev: str) -> list[dict]:
     return commits
 
 
-def cut_short(repo: Path) -> bool:
+def only_recent(repo: Path) -> bool:
     """Does this copy hold only recent history (a shallow clone)? Then no count, streak or oldest file can be told."""
     return _git(repo, "rev-parse", "--is-shallow-repository").stdout.strip() == "true"
 
@@ -80,7 +80,7 @@ def commits_of(repo: Path) -> tuple[list[dict], set]:
         pass
     new = _log(repo, f"{base}..{head}" if base else head) if base != head else []
     commits = new + old
-    if (new or not old) and not cut_short(repo):
+    if (new or not old) and not only_recent(repo):
         try:
             cache.write_text(json.dumps({"head": head, "commits": commits, "whole": True}))
         except OSError:
@@ -94,7 +94,7 @@ def _top(counter: Counter, key):
 
 def almanac(repo: Path, today: datetime.date | None = None) -> dict:
     today = today or datetime.date.today()
-    if cut_short(repo):
+    if only_recent(repo):
         return {"commits": None, "cut_short": True}
     commits, tracked = commits_of(repo)
     r: dict = {"commits": len(commits)}
