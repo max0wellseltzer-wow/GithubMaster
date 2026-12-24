@@ -17,6 +17,8 @@ cuts one string, the folder, from every tool that prints paths. Cost every sessi
 fewer. Standard library only; no state.
 Carries the directory-count fold from trim.tree (folded 2026-12-18): with --tree, an ls or find listing over 3,000 bytes
 becomes one line per directory with its count and the 5 rarest file types; ` # all` shows it whole. Off by default; no state.
+Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
+saves 2,769 B net of trim.pointer, standing before it, and hides no error line; installed here.
 """
 from __future__ import annotations
 
