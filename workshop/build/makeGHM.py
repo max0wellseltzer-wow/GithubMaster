@@ -84,7 +84,7 @@ STEPS = {
   1. Open the file(s) just made. Fill every TODO: the docstring (what, why, cost per session, measured or
      "not measured"), the work, selftest(). Two shapes: plain (install.py does it all) or --hook (a hook script on
      loadout/kits/hookkit.py does the work; install.py is two lines). Copy moves from a real piece:
-       smallest:   loadout/kits/find/reads/reads.fence/install.py
+       smallest:   loadout/kits/test/lift/lift.snapshot/install.py
        options:    loadout/kits/limit/skills/skills.lang/install.py
        a hook:     loadout/kits/remember/decide/decide.log/ (decide_log.py + a two-line install.py)
      Use loadout/settings_merge.py (merge, env, plugins, check, start_hook...), never write settings by hand.
@@ -219,7 +219,7 @@ def steps(kind: str) -> int:
 
 
 def make_piece(where: str, says: str, new_family: bool = False, hook: str | None = None) -> int:
-    """Two shapes. Plain: install.py does the work and holds the selftest (reads.fence). With --hook: a hook script
+    """Two shapes. Plain: install.py does the work and holds the selftest (lift.snapshot). With --hook: a hook script
     on loadout/kits/hookkit.py holds the work and the selftest, and install.py is two lines (decide.log)."""
     parts = where.replace("\\", "/").strip("/").removeprefix("loadout/").split("/")
     kits = parts[:1] == ["kits"]
@@ -631,8 +631,8 @@ def selftest() -> int:
               for name in ("flowGHM", "opsGHM")}
     ROOT = Path(tempfile.mkdtemp())
     try:
-        (ROOT / "loadout" / "kits" / "find" / "reads" / "reads.fence").mkdir(parents=True)
-        (ROOT / "loadout" / "kits" / "find" / "reads" / "reads.fence" / "install.py").write_text('"""x"""\n')
+        (ROOT / "loadout" / "kits" / "find" / "reads" / "reads.search").mkdir(parents=True)
+        (ROOT / "loadout" / "kits" / "find" / "reads" / "reads.search" / "install.py").write_text('"""x"""\n')
         (ROOT / "loadout" / "stacks").mkdir()
         (ROOT / "loadout" / "presets" / "use").mkdir(parents=True)
         vault = ROOT / "workshop" / "vaults" / "wayfinder"
@@ -653,7 +653,7 @@ def selftest() -> int:
         bad += ["the new piece does not compile"] * (not made.is_file() or not _compiles(made))
         bad += ["the new piece's install() does not refuse with TODO"] * (made.is_file() and TODO not in made.read_text())
         bad += ["a piece was made twice"] * runs("piece", "kits/find/reads/reads.slim", "again")
-        bad += ["a taken piece name was allowed"] * runs("piece", "kits/find/reads/reads.fence", "x")
+        bad += ["a taken piece name was allowed"] * runs("piece", "kits/find/reads/reads.search", "x")
         bad += ["a new family was made without --new-family"] * runs("piece", "kits/find/zap/zap.base", "x")
         bad += ["a bad piece folder name was allowed"] * runs("piece", "kits/find/reads/slim", "x")
         bad += ["a missing kit group was allowed"] * runs("piece", "kits/nope/reads/reads.y", "x")
@@ -665,12 +665,12 @@ def selftest() -> int:
         bad += ["the lint passed a TODO preset"] * (not any("TODO" in item for item in lint_draft))
         bad += ["the lint passed an empty pieces list"] * (not any("empty" in item for item in lint_draft))
         good = json.loads(draft.read_text()) if draft.is_file() else {}
-        good.update(pieces=["reads.fence"], workflow=["PRESET draft-one", "1. go"], leaves_out=[], env={},
+        good.update(pieces=["reads.search"], workflow=["PRESET draft-one", "1. go"], leaves_out=[], env={},
                     measured="", **{"for": "testing"})
         good.pop("judged", None)
         draft.write_text(json.dumps(good))
         bad += ["the lint failed a good preset: " + "; ".join(check_preset(draft))] * bool(check_preset(draft))
-        good["pieces"] = ["reads.fence", "reads.fence", "nope.base"]
+        good["pieces"] = ["reads.search", "reads.search", "nope.base"]
         good["workflow"] = ["x" * (WORKFLOW_MAX + 1)]
         draft.write_text(json.dumps(good))
         said = " ".join(check_preset(draft))
@@ -678,7 +678,7 @@ def selftest() -> int:
         bad += ["the lint missed an unknown piece"] * ("nope.base" not in said)
         bad += ["the lint missed long steps"] * ("bytes" not in said)
         used = ROOT / "loadout/presets/use/draft-two.json"
-        good.update(name="draft-two", pieces=["reads.fence"], workflow=["ok"], measured="")
+        good.update(name="draft-two", pieces=["reads.search"], workflow=["ok"], measured="")
         used.write_text(json.dumps(good))
         said = " ".join(check_preset(used))
         bad += ["the lint let an unmeasured preset sit in use/"] * ("measured" not in said)
@@ -720,7 +720,7 @@ def selftest() -> int:
         bad += ["a made-up hook event was allowed"] * runs("piece", "kits/find/reads/reads.odd", "x", "--hook", "OnLunch")
         bad += ["an unmeasured preset was promoted"] * runs("promote", "draft-one", "when testing")
         moved = json.loads(draft.read_text())
-        moved.update(pieces=["reads.fence"], workflow=["ok"], measured="sheet s, arm draft-one: -20% against bare, 6/6 RIGHT",
+        moved.update(pieces=["reads.search"], workflow=["ok"], measured="sheet s, arm draft-one: -20% against bare, 6/6 RIGHT",
                      **{"for": "Testing it. More words."})
         draft.write_text(json.dumps(moved))
         with contextlib.redirect_stdout(io.StringIO()):

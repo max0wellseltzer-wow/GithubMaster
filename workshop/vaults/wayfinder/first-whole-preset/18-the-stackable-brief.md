@@ -34,7 +34,7 @@ a claim: no piece here has shown it, and you report the score a blind test gives
 ## What a stackable is here (the form every one of yours must have)
 
 - One folder: `loadout/kits/<family>/<family>.<name>/` (or `guards/`, `checks/`), holding `install.py` and
-  whatever it copies into a workspace. Copy the shape of `loadout/kits/find/reads/reads.fence/install.py` (the
+  whatever it copies into a workspace. Copy the shape of `loadout/kits/find/reads/reads.hash/install.py` (the
   smallest) or `loadout/kits/limit/skills/skills.lang/install.py` (options, a refusal, a selftest).
 - `install.py <repo>` only adds, is safe to run twice, and refuses before it writes when something it needs is
   missing. `install.py --selftest` proves it on a temp folder and exits 0.
