@@ -235,11 +235,7 @@ PIECE = {
     "chaos.env": [9],             # a tool: what a command quietly depends on (time zone, locale, seed, cwd, HOME)
     "deep.check": [9],            # at a stop, changed files' tests run twice and against flipped operators
     "golden.snap": [9],           # a command's output stored in tests/golden/, rechecked before every session end
-    "ledger.armer": [12],         # does a saver's hook act on planted waste and stay quiet on none (a bench check)
-    "ledger.cite": [9],           # a number that names its row says what the row says
-    "ledger.control": [12],       # the bench's verdict with a STALE or fresh mark on the control (a bench check)
     "ledger.record": [9],         # the ledger of runs: a test run and what was decided from it
-    "ledger.refs": [9],           # each exam sheet's reference solution run again: the exam's answers are right
     "ledger.run": [9],            # one command appends a run and its decision to the ledger
     "ledger.warm": [12],          # did every arm start equally warm (a bench check)
     "lift.changed": [9],          # the tests of what changed pass

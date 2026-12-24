@@ -59,9 +59,9 @@ family only by a receipt.
 - floor: the holdout sheet is opened once, at the end.
 - dies if: the noise run crowns a winner: then the gate is fixed and no winner ships.
 
-### 098 `lab.panel`
+### 098 lab.panel
 - asks: which lever did this preset forget?
-- runs: a panel of slots for a preset (start, reads, tool output, turns, cache, memory, output, routing, proof, lifecycle); `panel.py <preset>` prints each slot as filled, or empty on purpose, or forgotten.
+- runs: a panel of slots for a preset (start, reads, tool output, turns, cache, memory, output, routing, proof, lifecycle); panel.py <preset> prints each slot as filled, or empty on purpose, or forgotten.
 - costs: none.
 - rests on: harness `create/inspiration-library.md`, P1: an empty slot is a forgotten component.
 - floor: it reports; it does not fail a preset.

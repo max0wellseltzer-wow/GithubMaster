@@ -17,4 +17,3 @@ kits/find/reads/reads.search
 kits/shrink/trim/trim.jsonkeys
 kits/shrink/trim/trim.ansi
 kits/shrink/trim/trim.generated
-kits/test/lift/lift.budget

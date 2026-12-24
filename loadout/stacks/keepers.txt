@@ -19,7 +19,6 @@ kits/remember/recipe/recipe.bash
 kits/remember/shutdown/shutdown.mine
 kits/remember/shutdown/shutdown.stub+ask
 kits/find/route/route.card
-checks/dusk/dusk.dirty
 checks/dusk/dusk.promises
 kits/remember/compact/compact.lossdiff
 kits/find/recall/recall.pinned

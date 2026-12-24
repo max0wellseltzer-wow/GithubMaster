@@ -2,7 +2,7 @@
 
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
-### 261 `dusk.dirty`
+### 261 dusk.dirty
 - bred: sleep.handoff x `precommit-bundle`, crossover (handoff says what was done; the gate half lists exactly which files are dirty, so the child names unsaved work that neither names alone)
 - asks: which files were left uncommitted when the session ended?
 - runs: SessionEnd hook, no matcher: runs `git status --porcelain`, writes `scratch/dusk/dirty.txt` (path, state, size). Next SessionStart reads one line: the count and the three largest.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the sum matches budget.startgate within 1%.
 - dies if: growth never exceeds 10% in a month, so it never speaks.
 
-### 267 `nap.gap`
+### 267 nap.gap
 - bred: `keep-going-latency` x `sleep.runner`, crossover (the skill measures idle gaps after a turn ends; the runner uses idle time; the child learns how long the idle time is)
 - asks: how long do I usually have before the next prompt?
 - runs: Stop hook stamps `scratch/nap/stop.ts`; UserPromptSubmit hook computes the gap and appends it to `gaps.csv`. `gap.py --median` prints the median and the 20th percentile.
@@ -68,9 +68,9 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 ### 268 nap.slice
 - bred: `sleep.runner` x `timebox.minutes`, symbiogenesis (the runner starts jobs; timebox fits a job to a budget; the child cuts each job to the 20th percentile idle gap)
 - asks: how much background work fits before the user is back?
-- runs: script `slice.py JOB...`: reads `gaps.csv` from `nap.gap`, runs queued jobs in order, stops starting new ones once elapsed passes the 20th percentile, defers the rest.
+- runs: script `slice.py JOB...`: reads `gaps.csv` from nap.gap, runs queued jobs in order, stops starting new ones once elapsed passes the 20th percentile, defers the rest.
 - costs: 0 at start.
-- rests on: `sleep.runner`, `timebox.minutes`, `nap.gap`.
+- rests on: `sleep.runner`, `timebox.minutes`, nap.gap.
 - floor: jobs started late block the next prompt for 0 s (checked on 50 gaps).
 - dies if: a plain runner with a fixed 10 s cap blocks no more often.
 

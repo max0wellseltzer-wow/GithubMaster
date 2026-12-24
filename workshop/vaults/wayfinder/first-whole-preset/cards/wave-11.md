@@ -3,11 +3,11 @@
 Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two parents and the operator. Nothing here is measured.
 
 ### 101 claims.ahead
-- bred: `ledger.cite` x `one-ahead-claims`, crossover (cite checks a claim has a source; ahead checks the source came first; the child flags claims with no evidence earlier in the same turn, which neither does)
+- bred: ledger.cite x `one-ahead-claims`, crossover (cite checks a claim has a source; ahead checks the source came first; the child flags claims with no evidence earlier in the same turn, which neither does)
 - asks: did the answer claim an outcome before any tool result in that turn showed it?
 - runs: Stop hook, no matcher. Reads the last turn from the transcript path in the hook input; finds sentences with outcome words (passed, fixed, works, built) and checks a tool result sits before each. Writes one line to stderr naming the unbacked sentences.
 - costs: about 600 bytes at start (one rule line), one hook run a turn.
-- rests on: `ledger.cite`, `one-ahead-claims`.
+- rests on: ledger.cite, `one-ahead-claims`.
 - floor: right answers on the wide task fall by no more than 1 question in 20; no more than 2 false flags in 50 turns.
 - dies if: on 50 hand-marked turns it misses more than a third of the unbacked claims, or flags more than 10% of backed ones.
 
@@ -56,12 +56,12 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: none on tasks; its own error: agrees with a full check on 30 answers in at least 27.
 - dies if: over 30 answers a 3-line sample misses a bad citation more than 3 times in 10.
 
-### 107 `ledger.tolerance`
-- bred: `ledger-tolerance-audit` x `ledger.control`, crossover (audit lists what a ledger command accepts; control keeps a control row; the child feeds a ledger bad rows and reports which pass)
+### 107 ledger.tolerance
+- bred: `ledger-tolerance-audit` x ledger.control, crossover (audit lists what a ledger command accepts; control keeps a control row; the child feeds a ledger bad rows and reports which pass)
 - asks: what bad rows does the ledger accept without complaint?
-- runs: `tolerance.py LEDGER_CMD`. Writes 8 malformed rows to a temp copy (missing field, repeat id, future date), runs the verify command on each, prints those that pass. Never touches the real ledger.
+- runs: tolerance.py LEDGER_CMD. Writes 8 malformed rows to a temp copy (missing field, repeat id, future date), runs the verify command on each, prints those that pass. Never touches the real ledger.
 - costs: 0 at start; one run when the ledger code changes.
-- rests on: `ledger-tolerance-audit`, `ledger.control`.
+- rests on: `ledger-tolerance-audit`, ledger.control.
 - floor: none on tasks; the real ledger is byte-identical after a run.
 - dies if: it finds nothing that a read of the verify code did not, on 3 ledger versions.
 
@@ -75,11 +75,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: on 40 hand-marked lines it agrees with the hand mark on fewer than 28.
 
 ### 109 `ledger.drift`
-- bred: `ledger.asof` x `drift-anchor-math-session`, symbiogenesis (asof says what was true at a date; anchor holds a fixed point; the child stores a file hash with each row and says which rows now point at changed files)
+- bred: ledger.asof x `drift-anchor-math-session`, symbiogenesis (asof says what was true at a date; anchor holds a fixed point; the child stores a file hash with each row and says which rows now point at changed files)
 - asks: which ledger rows rest on a file that has changed since?
 - runs: SessionStart hook. Reads each row's `path` and `sha` columns, hashes the file, prints the count of stale rows and the first 3 ids.
 - costs: about 200 bytes at start when stale rows exist, else 0; one run a session.
-- rests on: `ledger.asof`, `drift-anchor-math-session`.
+- rests on: ledger.asof, `drift-anchor-math-session`.
 - floor: session start time rises by no more than 0.2 seconds on 200 rows; right answers do not fall.
 - dies if: stale rows it reports are not stale on 10 of 10 hand checks, or it finds none in a repo where 5 were edited.
 

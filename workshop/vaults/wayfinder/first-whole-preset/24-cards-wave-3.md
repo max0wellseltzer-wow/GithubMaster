@@ -22,8 +22,8 @@ State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or wh
 
 | Card | Name | State before | Bin now | Piece or why not | Receipt (real data) |
 |---|---|---|---|---|---|
-| 6 | `ledger.asof` | untouched | SAVES-KNOWN | not built: `memory.changelog` (`asof`) already answers "as of DATE" in the codebook form | its selftest: 20 of 20 dated questions (ticket 19, 002) |
-| 7 | `ledger.control` | untouched | OPEN-WITH-DECIDER | not built: a bench change, not a piece. The premise holds: 23 of 56 rounds in `usage.txt` have no bare arm | the kill test (bare drift between days vs runs) cannot run: no sheet+model has bare on 2 days with 3+ runs |
+| 6 | ledger.asof | untouched | SAVES-KNOWN | not built: `memory.changelog` (`asof`) already answers "as of DATE" in the codebook form | its selftest: 20 of 20 dated questions (ticket 19, 002) |
+| 7 | ledger.control | untouched | OPEN-WITH-DECIDER | not built: a bench change, not a piece. The premise holds: 23 of 56 rounds in `usage.txt` have no bare arm | the kill test (bare drift between days vs runs) cannot run: no sheet+model has bare on 2 days with 3+ runs |
 | 23 | cache.order | decided (22-cards) | COSTS | not built: measured, saves 0 | 22-cards.md: -0.04% with the exclude switch, 5 v 5 |
 | 24 | cache.edit | untouched | OPEN-WITH-DECIDER | built: the piece folder cache.edit (removed 2026-11-30: master's cache.startfile does the same job) | 15 real Edit and Write calls in this session replayed: 0 named; no CLAUDE.md or rule file in either repo |
 | 27 | route.reader | untouched | OPEN-WITH-DECIDER | not built: its kill test is a paid helper comparison (3 v 3), not spent. No existing counter nudges a lead, so it is not a rebuild | this session's lead read 7 distinct targets; not enough to set N |
@@ -34,7 +34,7 @@ State before = from ticket 19 "Built so far" and `22-cards.md`. Piece path or wh
 | 62 | `trim.quiet` | built | SAVES-KNOWN | built before this round | ticket 19: 324,868 to 105,756 bytes on brain's 611 passing selftests; 20 bench rows (`x+trim.quiet`) in usage.txt |
 | 71 | `tools.unused` | built (`kits/limit/tools/`) | OPEN-WITH-DECIDER | no usage row; receipt is one real start (ticket 19: 39 to 8 tools, -54%) | none run this round |
 | 75 | `packet.fix` | untouched | SAVES-KNOWN | not built: `packet.handbrief` already holds the last closed commit ("Do not redo"), the tested state and the open moves (`Open`) | `state_packet.py now` on this worktree: shows the task, the git head and the next step; the open list comes from the plan file, which this worktree does not have (so the open part of the handbrief was read from the code, not run) |
-| 87 | `lift.cage` | untouched | UNMEASURABLE-AS-STATED | not built: the card runs receipt-cage's `cage.py`, which is fetched from an artifact and is not on this machine; its floor needs headroom tasks, which do not exist yet (ticket 19, "Before any wave") | `find` for `cage.py` on this machine and brain: none |
+| 87 | lift.cage | untouched | UNMEASURABLE-AS-STATED | not built: the card runs receipt-cage's `cage.py`, which is fetched from an artifact and is not on this machine; its floor needs headroom tasks, which do not exist yet (ticket 19, "Before any wave") | `find` for `cage.py` on this machine and brain: none |
 
 ## The five-bin tally (13 cards)
 - SAVES-NEW: 0
@@ -52,7 +52,7 @@ The meter floor. On the one transcript here, 13.9% of next requests break the 10
 
 ## Next decider
 Max's call on the price layer: is a floor of 10% over one transcript enough to let any piece act on `.claude/layers/price.json`? The answer decides whether the 13.9% breaks matter. Until then no piece reads it except `settings_merge.layer`'s selftest.
-Second: a paid bare run per round for `ledger.control` (about $2 cap), to measure bare drift between days.
+Second: a paid bare run per round for ledger.control (about $2 cap), to measure bare drift between days.
 
 ## Not verified
 - Whether any stack that includes these pieces saves tokens against bare: no 5 v 5 round was run, and no paid run was spent (paid spend: $0.00).

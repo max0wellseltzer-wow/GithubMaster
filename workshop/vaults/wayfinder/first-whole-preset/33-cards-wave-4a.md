@@ -8,7 +8,7 @@ files: `loadout/kits/find/index/index.sessions/`, `loadout/kits/find/route/route
 
 No card in this wave cuts billed tokens by a measured amount against bare. None was run 5 v 5. Every number below comes from a command run in this session, or is quoted with its source file. Paid spend: $0.00 (no `claude -p` run).
 
-Numbering: ticket 19 carries two series. The numbered table (rows 1 to 100, used by ticket 24) is the one used here: 8 `ledger.armed`, 9 `ledger.plan`, 10 `ledger.warm`, 28 `route.card`, 38 index.chunk, 39 `index.sessions`, 44 `recall.focus`. The three-digit list in "Built so far" and `cards/wave-*.md` is another series with other names for the same numbers (008 `budget.count`, 009 `cache.lint`, 010 `ledger.control`, 028 `recall.edges`, 038 `tools.codemode`, 039 recall.seen, 044 route.cardpatch). Those seven were not classed here. route.cardpatch is the same idea as card 28; recall.seen is the same idea as card 39 (this round's `index.sessions` answers it).
+Numbering: ticket 19 carries two series. The numbered table (rows 1 to 100, used by ticket 24) is the one used here: 8 `ledger.armed`, 9 `ledger.plan`, 10 `ledger.warm`, 28 `route.card`, 38 index.chunk, 39 `index.sessions`, 44 `recall.focus`. The three-digit list in "Built so far" and `cards/wave-*.md` is another series with other names for the same numbers (008 `budget.count`, 009 `cache.lint`, 010 ledger.control, 028 `recall.edges`, 038 `tools.codemode`, 039 recall.seen, 044 route.cardpatch). Those seven were not classed here. route.cardpatch is the same idea as card 28; recall.seen is the same idea as card 39 (this round's `index.sessions` answers it).
 
 ## The cards
 State before = ticket 19's table and "Built so far". Receipt = the real-data check run for the card in this round.

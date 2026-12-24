@@ -30,7 +30,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a session working from the queue closes no more gaps than one working from the raw list on 10 gaps.
 
 ### 284 assay.count
-- bred: `lift.cage` x `five-bin-test-triage`, crossover (cage fences the edit; the child also counts asserts per test, catching tests that cannot fail)
+- bred: lift.cage x `five-bin-test-triage`, crossover (cage fences the edit; the child also counts asserts per test, catching tests that cannot fail)
 - asks: does this test file contain a test with no assert?
 - runs: PostToolUse, matcher `Edit|Write` on `test_*.py`: `ast` walk, counts `assert` and `pytest.raises` per test function, warns for zero.
 - costs: one hook run per test edit; 0 bytes when all tests assert.
@@ -83,7 +83,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: a deterministic pass gives 3/3 and a deterministic fail 0/3, on 20 claims.
 - dies if: the vote differs from a single run on fewer than 1 in 50 real claims (it adds cost, no information).
 
-### 290 `lift.bisect`
+### 290 lift.bisect
 - bred: `tests.lastfail` x `lift.changed`, grafting (lastfail says what fails; changed says what moved; the child names the first commit where that test failed)
 - asks: which commit broke this test?
 - runs: `bisect.py node`: walks `git log --first-parent` of the files in `lift.changed`, tests each in a temporary `git worktree`, prints the first bad commit. Removes the worktree.

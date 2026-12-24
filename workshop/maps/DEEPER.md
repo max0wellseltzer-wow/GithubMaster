@@ -140,9 +140,8 @@ every session start (`--start`), where a finding is told once a day.
 | neurologist | memory under pressure: what each compaction summary dropped of the files edited, scripts run and standing asks before it | on demand |
 | hospitalist | handoffs: each `handoffs/` note, memory working note and shutdown stub graded by whether the next session used its names | on demand |
 
-The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on. The
-confession hook (`loadout/checks/claims/claims.confess`, not installed here) asks a session once at its end which rule
-it broke; `claims_confess.py --read <repo>` groups the answers. `memory.py search WORDS` logs a search that finds
+The audiologist also takes `--halflife`: the turn after which a start or prompt hook voice stops being acted on.
+`memory.py search WORDS` logs a search that finds
 nothing, and `memory.py misses` groups those into gaps. `audiologistGHM.py <repo> --aid` writes, for each deaf, faint or
 still-unheard voice, a draft one-line rewrite (its first ask first) and the bytes it would save a session, to
 a `<repo>.hearing-aid.md` in `workshop/vaults/repos/`; it never edits a hook.

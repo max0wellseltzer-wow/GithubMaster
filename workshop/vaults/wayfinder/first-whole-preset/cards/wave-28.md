@@ -47,7 +47,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no job lost after a crash (stale pid cleared in 20 of 20 kills).
 - dies if: jobs never overlap in the current runner anyway.
 
-### 276 `dusk.rotate`
+### 276 dusk.rotate
 - bred: sleep.fold x `bigwrite.cap`, heterosis (fold shrinks memory; the cap bounds one write; the child bounds the whole scratch/dusk folder)
 - asks: do the sleep files grow without limit?
 - runs: SessionEnd hook: keeps the newest 20 files and 200 KB in each of `scratch/dusk` and `scratch/nap`, deletes older, writes one line to `rotate.log`.
@@ -74,7 +74,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: every listed card truly has no commit in N days (0 wrong in 50).
 - dies if: every card has been touched in the last 30 days.
 
-### 279 `nap.timings`
+### 279 nap.timings
 - bred: `sleep.runner` x `idle-load-sweeper`, crossover (two samples a few seconds apart, applied to hooks)
 - asks: how many milliseconds does each of my hooks cost?
 - runs: script `timings.py`: reads `.claude/settings.json`, runs each hook command with a sample stdin 5 times, prints median ms and a start-byte count per event; also run by SessionEnd to append to `timings.csv`.
