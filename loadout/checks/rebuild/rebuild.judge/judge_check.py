@@ -128,13 +128,18 @@ def check() -> int:
         if answer is None:
             print("judge_check: the small model could not be reached, so nothing was judged.")
         else:
-            for rel in pending:
-                kept[marks[rel]] = "NEW"
-            for line in answer.splitlines():
-                head, _, why = line.strip().strip("`").partition(":")
+            judged = {} if old else dict.fromkeys(pending, "NEW")     # nothing here yet to redo
+            for line in answer.replace("*", "").replace("`", "").splitlines():
+                head, _, why = line.partition(":")
                 parts = head.split()
                 if len(parts) == 4 and parts[0] == "REDOES" and parts[2] == "=" and parts[1] in pending and parts[3] in old:
-                    kept[marks[parts[1]]] = f"{parts[3]}:{why}"
+                    judged[parts[1]] = f"{parts[3]}:{why}"
+                elif len(parts) > 1 and parts[0] == "NEW" and parts[1].rstrip(".,") in pending:
+                    judged.setdefault(parts[1].rstrip(".,"), "NEW")
+            kept.update({marks[rel]: verdict for rel, verdict in judged.items()})
+            unread = [rel for rel in pending if rel not in judged]      # no verdict kept: asked again next time
+            if unread:
+                print("judge_check: no clear answer, so not judged: " + ", ".join(unread))
             if store.parent.is_dir():
                 store.write_text(json.dumps(kept), encoding="utf-8")
     found = [(rel, kept[marks[rel]]) for rel in new if kept.get(marks[rel], "NEW") != "NEW"]
@@ -182,6 +187,13 @@ def selftest() -> int:
         asked = len(calls)
         cases += [("the same file again fails", run("NEW src/quote_cache.py"), 1),
                   ("and is not sent to the model twice", len(calls), asked)]
+        (root / "src/quote_cache.py").write_text('"""Fetch quotes, a third time."""\ndef fetch_quotes(value):\n' + filler + "    return value\n", encoding="utf-8")
+        cases += [("an answer that cannot be read", run("Sorry, I cannot tell. It may REDOES something."), 0),
+                  ("is not kept as NEW: the file is asked about again", run("**REDOES** src/quote_cache.py = `src/price_store.py`: both load prices"), 1)]
+        (root / "src/quote_cache.py").write_text('"""Something new."""\ndef fetch_news(value):\n' + filler + "    return value\n", encoding="utf-8")
+        asked = len(calls)
+        cases += [("a new file the model says is new", run("NEW src/quote_cache.py."), 0), ("stays judged", run("no answer"), 0),
+                  ("with one call", len(calls), asked + 1)]
         (root / guard.ALLOWED).write_text("quote_cache\n", encoding="utf-8")
         cases.append(("a second build the owner allowed", run("REDOES src/quote_cache.py = src/price_store.py: same"), 0))
         (root / guard.ALLOWED).unlink()
