@@ -192,6 +192,14 @@ workshop/bench/soup.txt -> workshop/bench/soup.d/00000000_legacy.txt
 # 2026-12-13, Max: "Generated maps: stop committing them" (PR 325, ported 2026-12-18)
 workshop/maps/PIECES.md -> (deleted)
 workshop/vaults/pieces/pieces.canvas -> (deleted)
+# 2026-12-19, Max: "Yes you have my full permission" (renumber PR 443's surface cases 34-40, which shared numbers with master's)
+workshop/bench/surface/34-bare-here.txt -> workshop/bench/surface/48-bare-here.txt
+workshop/bench/surface/35-fix-alive.txt -> workshop/bench/surface/49-fix-alive.txt
+workshop/bench/surface/36-fix-plan.txt -> workshop/bench/surface/50-fix-plan.txt
+workshop/bench/surface/37-go-again.txt -> workshop/bench/surface/51-go-again.txt
+workshop/bench/surface/38-api-here.txt -> workshop/bench/surface/52-api-here.txt
+workshop/bench/surface/39-help-command.txt -> workshop/bench/surface/55-help-command.txt
+workshop/bench/surface/40-json-wrap.txt -> workshop/bench/surface/56-json-wrap.txt
 # 2026-12-19, Max: "Yes" (make reflex a kind; move route.reflex and route.nerve into it)
 loadout/kits/find/route/route.reflex -> loadout/kits/reflex/route/route.reflex
 loadout/kits/find/route/route.nerve -> loadout/kits/reflex/route/route.nerve

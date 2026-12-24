@@ -80,7 +80,11 @@ def tail(text: str, key: str) -> str:
 
 
 def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000, max_minutes: float = 120.0,
-        plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time) -> dict:
+        plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time,
+        branch: str = "", base: str = "") -> dict:
+    """`branch` and `base` are for a caller that runs one job more than once (the factory, kits/loom/factory): the run
+    is cut from `base` (a ref of the repo; the job's own branch on a later run) onto `branch`, and comes back as that
+    branch. Without them: away/<date>-<slug>, cut from master."""
     repo = repo.resolve()
     claude = claude or shlex.split(os.environ.get("AWAY_CLAUDE", "claude"))
     shut = load(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py", "away_shutdown_stub")
@@ -88,10 +92,15 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
     if plan_check is None:
         bench = load(G.parent / "workshop/bench/benchGHM.py", "away_bench")
         plan_check = bench.plan_held
-    base = "master" if git(repo, "rev-parse", "--verify", "-q", "master")[0] == 0 else "HEAD"
+    named = bool(branch)
+    base = base or ("master" if git(repo, "rev-parse", "--verify", "-q", "master")[0] == 0 else "HEAD")
     master_before = git(repo, "rev-parse", base)[1]
-    branch = f"away/{time.strftime('%Y-%m-%d')}-{slug(task)}"
-    tree = repo.parent / f"{repo.name}.away" / branch.split("/", 1)[1]
+    branch = branch or f"away/{time.strftime('%Y-%m-%d')}-{slug(task)}"
+    tree = repo.parent / f"{repo.name}.away" / branch.split("/", 1)[-1]
+    for again in range(2, 100 if named else 2):        # a named job's later run: a folder of its own, the earlier one kept
+        if not tree.exists():
+            break
+        tree = tree.with_name(f"{branch.split('/', 1)[-1]}.{again}")
     result = {"branch": branch, "worktree": tree, "state": "failed", "why": "", "text": "", "cost": 0.0, "tokens": 0,
               "max_usd": max_usd, "fetched": False}
     held = ""
@@ -103,7 +112,7 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
             tree.parent.mkdir(parents=True, exist_ok=True)
             code, out = git(repo, "clone", "-q", "--local", "--no-hardlinks", str(repo), str(tree))
             if not code:
-                code, out = git(tree, "checkout", "-q", "-b", branch, master_before)
+                code, out = git(tree, "checkout", "-q", "-B" if named else "-b", branch, master_before)
             if not code:
                 code, out = git(tree, "remote", "remove", "origin")
             if code or git(tree, "remote")[1]:
@@ -122,7 +131,7 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
                     result["fetched"] = not code
                     if code:
                         result["fetch_error"] = out or "git fetch failed (branch exists already?)"
-            result["master_moved"] = git(repo, "rev-parse", base)[1] != master_before
+            result["master_moved"] = base != branch and git(repo, "rev-parse", base)[1] != master_before
         except Exception as error:
             result.setdefault("why", "")
             result["why"] += f" (and the wrap-up crashed: {error})"

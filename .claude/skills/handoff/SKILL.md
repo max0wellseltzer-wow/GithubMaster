@@ -29,4 +29,7 @@ A handoff is a verb: do the legwork, so the user only approves and clicks.
    - a title from the goal;
    - a prompt naming the branch, the fetch-and-checkout command, the note's path ("read it first, then do its Next: line"), and the user's standing rules for this work.
    Then tell the user one line: click the card to start it, and pick the model there if they named one.
+   The branch is the next session's from then on: push nothing more to it. Further work here goes on a new branch
+   from the default branch (2026-12-23: a session kept pushing to the branch it had handed over, and the two
+   sessions' pushes were rejected in turn).
 3. No such tool: end with one fenced block the user pastes into a new session: `Read <path> on branch <branch> and continue from its Next: line.`
