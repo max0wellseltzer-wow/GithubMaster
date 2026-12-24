@@ -29,7 +29,7 @@
     "autoMemoryEnabled": false,
     "awaySummaryEnabled": false,
     "skillListingBudgetFraction": 0.001,
-    "skillListingMaxDescChars": 250
+    "skillListingMaxDescChars": 1000
   },
   "workflow": [
     "PRESET spark-telephoto (keep the far things sharp)",
