@@ -39,7 +39,7 @@ SKIP = re.compile(r"(^|/)(\.claude|\.github|(README|CLAUDE|AGENTS|GEMINI|CHANGEL
 def orphans(top: Path) -> list:
     named, stems, ask = {}, {}, {}                 # word -> the files (two are enough) that hold it; the files asked about
     read = []
-    for f in kit.git(top, "-c", "core.quotePath=false", "ls-files").splitlines():
+    for f in kit.git(top, "ls-files").splitlines():
         path, kind = top / f, Path(f).suffix.lower()
         try:
             if not path.is_file() or path.stat().st_size > BIG:
