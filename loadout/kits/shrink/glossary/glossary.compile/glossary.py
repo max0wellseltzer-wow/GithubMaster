@@ -32,7 +32,7 @@ is braced, `{§12}`, so it never runs into the digits after it. What is left alo
   - output of a command that prints a file's text (cat, head, tail, sed, nl, awk, less, more, bat, type,
     Get-Content, git show/diff/blame): a session copies such text into Edit's `old_string`, which must match the
     file byte for byte, so it must see the file as it is;
-  - a command ending in ` # all`: the raw output, as trim.pointer and trim.novel also do;
+  - a command ending in ` # all`: the raw output, as trim.pointer also does;
   - Read, Grep and Glob: Read is a file's text (above); a Grep or Glob answer is a list of paths a session reads
     next, and how Claude Code shows a changed Grep or Glob answer has not been seen live;
   - a helper (agent_id set): it is not shown a parent's start text, so it was never told the codes;

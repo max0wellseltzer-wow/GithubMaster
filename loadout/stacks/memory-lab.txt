@@ -15,7 +15,6 @@ kits/remember/memory/memory.changelog
 #   python <GithubMaster>/loadout/kits/find/recall/recall.focus/install.py <repo>
 checks/nap/nap.links
 kits/find/recall/recall.symbolcheck
-kits/find/recall/recall.antigen
 kits/find/recall/recall.blindspot
 kits/find/recall/recall.cited
 kits/find/recall/recall.diffnote

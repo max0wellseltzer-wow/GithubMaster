@@ -83,11 +83,11 @@ import graph_fresh as fresh  # noqa: E402
 
 BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rules.py write`), by no hook: fractal.rules says so
            # commands, by no hook: each installer's docstring names the command (stacks meters, memory-lab, toolbox)
-           "budget_count.py", "cache_lint.py", "changelog.py", "check_line.py", "chunk_store.py", "defs_map.py",
+           "budget_count.py", "cache_lint.py", "changelog.py", "defs_map.py",
            "digests.py", "recall_probe.py", "skill_cap.py", "trigram_index.py",
-           "sleep_brief.py", "sleep_cards.py",     # sleep.brief, sleep.cards: print when asked, no night job since 2026-12-23
+           "sleep_cards.py",     # sleep.cards: prints when asked, no night job since 2026-12-23
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
-           "guide_why.py", "guide_whyline.py",     # guide.why, guide.whyline: tools run on demand
+           "guide_whyline.py",     # guide.whyline: a tool run on demand
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
 ELSEWHERE = {"first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name

@@ -1,5 +1,5 @@
 """The outline of a big file: every class, function and heading with its line range. trim.shell's own helper, copied
-beside its hook; reads.budget and the outline-read skill use the same file.
+beside its hook; the outline-read skill uses the same file.
 
     python read_outline.py <file>          print the outline
     python read_outline.py --selftest

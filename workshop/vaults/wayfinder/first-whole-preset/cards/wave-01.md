@@ -19,7 +19,7 @@ Every size under "costs" is a limit the selftest holds, not a measurement.
 - floor: `asof` is right on 20 of 20 dated questions about `TESTS.md`; a file with two current values for one fact is refused.
 - dies if: the checker passes a file a reader gets wrong, or `asof` misses one of the 20.
 
-### 003 `ledger.refs`
+### 003 ledger.refs
 - asks: does every task's grade still have exactly one right answer?
 - runs: `refs.py rerun`: each exam sheet keeps a reference solution; the command applies it to a clean copy and expects PASS, and expects FAIL on the committed repo. One line for `config/checks.txt` (Max adds it).
 - costs: 0 at start. Seconds a sheet at commit time.
@@ -27,17 +27,17 @@ Every size under "costs" is a limit the selftest holds, not a measurement.
 - floor: replaying commit `114e610`'s ambiguity makes the rerun fail; no sheet that is sound is reported.
 - dies if: the replay is not caught.
 
-### 004 `ledger.armer`
+### 004 ledger.armer
 - asks: does a saver act on the waste it claims to fix, and stay quiet where there is none?
-- runs: `armer.py <piece>`: feeds the piece's hook one planted transcript built to waste in its way, and one with none; counts the times it acted on each. No model.
+- runs: armer.py <piece>: feeds the piece's hook one planted transcript built to waste in its way, and one with none; counts the times it acted on each. No model.
 - costs: 0 at start, 0 hooks.
 - rests on: far parent `armer`; the EVO harness, 3(e): run the search on pure noise, and if noise wins, fix the gate.
 - floor: a piece that acts on the quiet transcript is reported BREACHED, every time.
 - dies if: a saver that costs in the bench (reads.fence, F2) passes both runs: then the gate tells nothing the bench does not.
 
-### 005 `recall.exam`
+### 005 recall.exam
 - asks: did a recall piece really beat another, or is it a tie?
-- runs: `recall_exam.py`: frozen questions in a file the piece's author did not write, both arms answered blind, paired sign test, prints WIN, LOSS or TIE with the counts.
+- runs: recall_exam.py: frozen questions in a file the piece's author did not write, both arms answered blind, paired sign test, prints WIN, LOSS or TIE with the counts.
 - costs: 0 at start. Model calls only when run, and it prints their cost.
 - rests on: F12 (most headlines of the map contest were ties); the corpus-triage-spark harness, rule 3 (recompute; the author's numbers are hypotheses).
 - floor: two identical arms are called TIE in 20 of 20 trials.
@@ -75,7 +75,7 @@ Every size under "costs" is a limit the selftest holds, not a measurement.
 - floor: a planted timestamp in a hook's text is named; the repo's own stable hooks pass.
 - dies if: a real cache break at the start goes unnamed.
 
-### 010 `ledger.control`
+### 010 ledger.control
 - asks: is this saving measured against today's bare, or last week's?
 - runs: `--rent` learns one rule: a saving whose bare rows are older than N days, or from another sheet label, is printed STALE. A practice of the ledger, not an invention.
 - costs: one bare run a round (it prints that cost).

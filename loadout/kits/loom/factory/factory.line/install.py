@@ -11,8 +11,8 @@ bill all day. This piece keeps the same promises with nothing running between ev
 comment on it is the ledger, its label is the stage, and `factory.py plan` derives the next step from the ledger
 alone, so a crash, a lost event or a year's wait loses nothing (factory.py's docstring has the whole design).
 What it adds: .claude/hooks/factory.py and .claude/hooks/hookkit.py. No hook, no setting, no rule.
-It works with, and names when missing: breath.ship (GitHub through ship.py's `api`), bus.base (events on the loom
-bus), factory.recipe, factory.work, factory.land.
+It works with, and names when missing: breath.ship (GitHub through ship.py's `api`),
+factory.recipe, factory.work, factory.land.
 Cost every session: 0 at start, 0 hook runs, 0 model calls. Measured: not measured (no job has run through it yet).
 """
 

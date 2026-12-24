@@ -4,7 +4,7 @@
                                                                and the files re-edited in the last 10 commits
     python watch_churn.py --selftest
 
-Shared by watch.age, watch.rhythm, watch.timeline, watch.authors, watch.reverts and watch.retro, which copy
+Shared by watch.age, watch.authors, watch.reverts and watch.retro, which copy
 this file beside themselves: history() parses git log once, sample() picks the biggest files, blame() reads
 who wrote each line and when, put() makes a dated commit for selftests, cli() reads the tool's arguments.
 """
