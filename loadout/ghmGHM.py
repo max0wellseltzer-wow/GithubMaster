@@ -4,14 +4,16 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 `python loadout/ghmGHM.py <command>`. Every command below is a thin door into a tool that already exists here
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
-    ghm help <command>               that command's row of CONTRACT.md: what you give, what you get, what it writes, exit codes
-    ghm --json <command...>          any command, answered as one JSON: exit, ok, verdict (its last line), lines, data
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
     ghm plan <repo> <stack> [...]    what a stack would install; installs nothing (--measured: its bench row)
-    ghm                              where you are, what is wrong, the one command to run next (this list: ghm help)
+    ghm                              where you are, what is wrong, the one command to run next
+    ghm help [<command>]             every command, one line each, made from CONTRACT.md (this list is the code's copy);
+                                     with a command (fix, api here): its rows whole: you give, you get, writes, exit
+    ghm <any command> --json         one JSON document: the command's own JSON, else its output whole in an envelope
+    ghm --json <command...>          the command run as it is, always in the envelope: exit, ok, verdict (its last line), lines, data
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm latest [<folder>]            is this the newest GithubMaster, and which preset is on; run by code at every start, 0 tokens
     ghm fix [<repo>] [--plan]        the doctor's faults repaired; what only a person can decide is left, with its command
@@ -22,7 +24,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      and what each workspace lacks that most of the others have (fleetGHM)
     ghm context [show [<repo>]|adopt|on|quiet|off|cap|budget|move|lever|rent|release ...]   every hook a slot with a switch:
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
-    ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch; changes nothing
+    ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch and what the
+                                     bench measured it is worth; proposes off only what the bench calls SIMPLIFY; changes nothing
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
@@ -999,8 +1002,26 @@ def here() -> Path:
     return next((folder for folder in (at, *at.parents) if has_ghm(folder)), at)
 
 
+def recorded_preset(repo: Path) -> list[str]:
+    """The `ghm preset apply` words that put a preset-only workspace's recorded preset back: [] when the workspace
+    records a stack (config/stack.txt: `ghm apply` is its update) or no preset. A preset applied --local (its record
+    .claude/state/preset-local.json, presetGHM.RECORD) is applied --local again, so nothing git sees is written."""
+    repo, record = Path(repo), Path(repo) / ".claude" / "preset.txt"
+    if (repo / "config" / "stack.txt").is_file() or not record.is_file():
+        return []
+    name = (record.read_text(encoding="utf-8", errors="replace").split() or [""])[0]
+    if not re.fullmatch(r"[\w.+-]+", name) or not any((home() / "loadout" / "presets").rglob(f"{name}.json")):
+        return []                                     # no such preset: the doctor's `preset` fault says so
+    return ["apply", name, repo.as_posix(), *(["--local"] if (repo / ".claude" / "state" / "preset-local.json").is_file() else [])]
+
+
 def said(command: str, repo: Path) -> str:
-    """A doctor's remedy as a person types it here: the folder left out when it is the one they stand in."""
+    """A doctor's remedy as a person types it here: the folder left out when it is the one they stand in. In a
+    workspace that records only a preset, `ghm apply` has no stack to apply: its remedy is the preset applied again."""
+    words = recorded_preset(repo)
+    if words and "ghm apply {ws}" in command:
+        command = command.replace("ghm apply {ws}", "ghm preset " + shlex.join(words[:2]) + f' "{repo.as_posix()}"'
+                                  + (" --local" if words[3:] else ""))
     return command.replace(" {ws}", "" if repo == here() else f' "{repo.as_posix()}"')
 
 
@@ -1054,41 +1075,106 @@ def commands() -> list:
     return out
 
 
-def help_for(words: list) -> int:
-    """`ghm help fix`: the rows of CONTRACT.md whose command starts with those words, each field on its own line.
-    The page is the one description of a command (the bench holds it true), so help reads it and keeps none."""
-    rows = [row for row in commands() if row["command"].split()[1:1 + len(words)] == words]
-    for row in rows:
-        print(row["command"])
-        print("".join(f"  {key}: {value}\n" for key, value in row.items() if key not in ("command", "changes_files", "pinned")), end="")
+def verbs_of(row: dict) -> set:
+    """The words after each `ghm` in a contract row's command: `ghm track <ws> / ghm untrack <ws>` is both."""
+    return set(re.findall(r"\bghm ([a-z][\w-]*)", row["command"]))
+
+
+HELP_WIDTH = 120     # the longest line `ghm help` prints: a row's gist is cut to fit, its command never
+
+
+def help_text(words: list) -> tuple[str, int]:
+    """`ghm help [<command>]`, made from CONTRACT.md's rows (commands()), so the help and the page cannot disagree: the
+    page is the one list, and the bench holds it true. Bare: every row on one line, its command and what you get, by
+    the page's sections. With words (`fix`, `api here`): each row whose command starts with them, or, for one word, each
+    row that word is a command of (`ghm track <ws> / ghm untrack <ws>`), whole. No page (a package that lost it): the
+    docstring's list, said as such, and `ghm setup --force` to put the page back."""
+    rows = commands()
     if not rows:
-        print(f"REFUSED: CONTRACT.md has no command starting `ghm {' '.join(words)}`. `ghm help` lists them.")
-    return 0 if rows else 1
+        return (__doc__.split("\n\nWhere GithubMaster lives")[0] + "\n\n(CONTRACT.md is missing, so this is the code's own "
+                "list: `ghm setup --force` puts the page back)\n", 0)
+    if words:
+        mine = [row for row in rows if row["command"].split()[1:1 + len(words)] == words] \
+            or ([row for row in rows if words[0] in verbs_of(row)] if len(words) == 1 else [])
+        if not mine:
+            return (f"REFUSED: CONTRACT.md has no command starting `ghm {' '.join(words)}`. Every command: ghm help\n", 1)
+        return "".join(f"{row['command']}\n" + "".join(f"  {key}: {value}\n" for key, value in row.items()
+                                                       if key not in ("command", "changes_files", "pinned"))
+                       + f"  changes files: {'yes' if row['changes_files'] else 'no'}\n" for row in mine), 0
+    out, section = [], None
+    for row in rows:
+        kind = "writes: changes files" if row["changes_files"] else "read-only: changes nothing" if row["pinned"] else \
+               "not run by the surface test (network, a question, the PC itself, slow)"
+        if kind != section:
+            out += ([""] if section else []) + [kind]
+            section = kind
+        gist = re.split(r"(?<=[^.])\. |; ", (row.get("you get") or "").replace("`", ""))[0]
+        line = f"  {row['command']:<36}  "
+        if len(line) > 40:                  # a long command keeps its words: what you get goes under it
+            out.append(line.rstrip())
+            line = " " * 40
+        room = HELP_WIDTH - len(line)
+        out.append(line + (gist if len(gist) <= room else gist[:room - 3].rstrip() + "..."))
+    out += ["", "one command whole: ghm help <command>.  As JSON: ghm help --json.  Any command with --json: one JSON document.",
+            "The page they come from: ghm contract"]
+    return "\n".join(out) + "\n", 0
 
 
-NEVER_ENDS = ("serve", "mcp", "console")     # they run until stopped: there is no last line to wrap
+NATIVE_JSON = {"tune", "fit", "sync"}            # these print their own JSON for --json (CONTRACT.md says so)
+NO_JSON = {"serve": "stays running", "mcp": "stays running and speaks JSON-RPC on stdio already",
+           "console": "is a prompt to stay in", "shell-integration": "changes the PC's file managers; run it without --json"}
 
 
-def wrapped_json(argv: list) -> int:
-    """`ghm --json <command...>`: that command run as it is, its answer wrapped in one JSON document, so a program or
-    an agent reads `ok`, `exit` and `verdict` (the last line, where every tool here puts its verdict) and never
-    parses prose. `data` is there when the command itself printed JSON. Nothing is asked: stdin is closed."""
-    if argv[:1] and argv[0] in NEVER_ENDS:
-        print(json.dumps({"command": ["ghm", *argv], "exit": 1, "ok": False, "lines": [], "errors": [],
-                          "verdict": f"REFUSED: ghm {argv[0]} runs until it is stopped; --json wraps commands that end"}))
+def enveloped(argv: list, wrap: bool = False) -> int:
+    """Any command as one JSON document, so a program or an agent reads `ok`, `exit`, `verdict` (the last line, where
+    every tool here puts its verdict) and `next`, and never parses prose. Two ways to ask:
+    `ghm --json <command...>` (wrap): the command run as it is, always in the envelope;
+    `ghm <command> ... --json`: its own JSON where it has one (`api`, `tune`, `fit`, `sync`, `context show|rent`, `chain
+    run`; bare `ghm` is `api here`, `help` and `contract` are `api commands`, `version` and `where` give one key), else
+    the envelope. The envelope: {"command", "exit", "ok", "verdict", "lines", "errors", "next", "contract"}, and "data"
+    when the command printed JSON itself. `next` is the command its last `next:` line names, `contract` the CONTRACT.md
+    rows of its word. The command runs alone (no stdin, so nothing can wait for an answer). The lines are the words a
+    person reads, never a second version of them, so a program and a person cannot be told two things."""
+    rest = list(argv) if wrap else [arg for arg in argv if arg != "--json"]
+    word = rest[0] if rest else ""
+    if word in NO_JSON:
+        told = f"REFUSED: ghm {word} {NO_JSON[word]}: there is no one JSON document to give"
+        print(json.dumps({"command": ["ghm", *rest], "exit": 1, "ok": False, "verdict": told, "lines": [], "errors": [],
+                          "error": told.removeprefix("REFUSED: "), "usage": f"ghm {word} (without --json)"}))
         return 1
-    ran = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), *argv], capture_output=True, text=True,
-                         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
-    lines = ran.stdout.splitlines()
-    told = [line for line in lines + (ran.stderr.splitlines() if ran.returncode else []) if line.strip()]
-    out = {"command": ["ghm", *argv], "exit": ran.returncode, "ok": ran.returncode == 0,
-           "verdict": told[-1].strip() if told else "", "lines": lines, "errors": ran.stderr.splitlines()}
+    if not wrap and word in ("", "help", "contract", "version", "where") and len(rest) <= 1:
+        answer = {"": lambda: standing(here()), "help": commands, "contract": commands,
+                  "version": lambda: {"version": __version__}, "where": lambda: {"home": home().as_posix()}}[word]()
+        print(json.dumps(answer, default=str))
+        return 0
     try:
-        out["data"] = json.loads(ran.stdout)
+        done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), *rest], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT,
+                              env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+        code, stdout, errors = done.returncode, done.stdout, done.stderr.splitlines()
+    except subprocess.TimeoutExpired:
+        code, stdout, errors = 124, "", [f"STOPPED: still running after {ALONE_TIMEOUT} seconds with nobody to answer it"]
+    lines = stdout.splitlines()
+    said = [line for line in lines + (errors if code else []) if line.strip()]
+    told = [line.split("next:", 1)[1].strip() for line in lines if line.lstrip().startswith("next:")]
+    out = {"command": ["ghm", *rest], "exit": code, "ok": code == 0, "verdict": said[-1].strip() if said else "",
+           "lines": lines, "errors": errors, "next": re.split(r"\s{2,}\(", told[-1])[0] if told else "",
+           "contract": [row["command"] for row in commands() if word in verbs_of(row)]}
+    try:
+        out["data"] = json.loads(stdout)
     except ValueError:
         pass
     print(json.dumps(out))
-    return ran.returncode
+    return code
+
+
+def wants_json(argv: list) -> bool:
+    """Whether `--json` is asked of ghm itself, not handed to a command that prints its own JSON for it."""
+    if "--json" not in argv or argv[:1] == ["api"] or (argv[:1] and argv[0] in NATIVE_JSON):
+        return False
+    if argv[:1] == ["context"] and (argv[1:2] in (["show"], ["rent"]) or len([a for a in argv if a != "--json"]) == 1):
+        return False
+    return argv[:2] != ["chain", "run"]
 
 
 def status() -> int:
@@ -1126,7 +1212,8 @@ def fix(argv: list) -> int:
     does what its lines used to tell a person to do: the carried hook copies put back or taken out (the doctor's own
     start repairs), then the recorded stack applied again when a fault is one apply mends (doctorGHM.MEND). What only
     a person can decide (a hook copy edited in the workspace, a program to install, a settings key named twice) is
-    left, each with its command. --plan shows the same and writes nothing."""
+    left, each with its command. A workspace with a preset and no stack has its recorded preset applied again instead
+    (recorded_preset; until 2026-12-18 it got only the doctor's own repairs). --plan shows the same and writes nothing."""
     plan = "--plan" in argv
     folders = [arg for arg in argv if not arg.startswith("-")]
     repo = Path(folders[0]).resolve() if folders else here()
@@ -1143,11 +1230,13 @@ def fix(argv: list) -> int:
     did = [f"put back {name} from GithubMaster" for name in doctor.refresh(repo)]
     did += [f"took out {name}: nothing here runs it" for name in doctor.unserved(repo)]
     did += [f"took the twin hook {name} out of .claude/settings.local.json" for name in doctor.untwin(repo)]
-    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and apply.chosen(repo)[0]:
-        done = subprocess.run([sys.executable, "-B", str(tool("applyGHM.py")), str(repo)], capture_output=True, text=True,
+    again = (["applyGHM.py", str(repo)], "stack") if apply.chosen(repo)[0] else \
+            (["presets/presetGHM.py", *recorded_preset(repo)], "preset") if recorded_preset(repo) else None
+    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and again:
+        done = subprocess.run([sys.executable, "-B", str(tool(again[0][0])), *again[0][1:]], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
         last = ((done.stdout if not done.returncode else done.stderr or done.stdout).strip().splitlines() or ["no output"])[-1]
-        did.append(f"applied the recorded stack again: {last}")
+        did.append(f"applied the recorded {again[1]} again: {last}")
     after = doctor.faults(repo)
     print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}, {len(before) - len([f for f in after if f in before])} fixed")
     print("".join(f"    {line}\n" for line in did), end="")
@@ -1197,35 +1286,119 @@ def go(argv: list) -> int:
 BOARD_TOOL = "kits/limit/switchboard/switchboard.base/switchboard.py"
 
 
-def tuned(rent: dict, shown: dict, top: int = 5) -> list:
+WORTH_MARGIN = 0.10   # retireGHM simplify's margin: without the piece is "no worse" when RIGHT and at most 10% dearer
+WORDS = ("SIMPLIFY", "KEEP", "MORE RUNS")      # retireGHM.simplify()'s verdicts, in its own order
+
+
+def hook_piece(command: str, shipped: dict) -> str:
+    """The GHM piece a hook command runs (the folder with the install.py above its script), "" when none: a hook of
+    the workspace's own, or a GHM tool that is not a piece (doctorGHM.py --start). `shipped` is doctorGHM.SHIPPED."""
+    for name in re.findall(r"[\w.-]+\.py", command or ""):
+        source = shipped.get(Path(name).name)
+        folder = next((up for up in (source.parents if source else []) if (up / "install.py").is_file()), None)
+        if folder:
+            return folder.name
+    return ""
+
+
+def bench_worth(pieces: set, holders: dict, margin: float = WORTH_MARGIN) -> dict:
+    """What the bench measured each piece is worth: per piece {verdict, arms, needs}. The measurement is retireGHM's
+    simplify test (Fishtest's simplification SPRT) of each `<preset>~<piece>` leave-one-out arm usage.txt holds against
+    its `<preset>`: SIMPLIFY (no worse without it), KEEP, MORE RUNS. It reads rows the bench already has (no run, no
+    token): ~3 s for every arm on 2026-12-18 (retireGHM simplify --all: 3.4 s CPU, 14 arms), where rent() and odds(),
+    which judge cost alone, took 30 s. `holders` is {piece: [presets naming it]}, for the arm a piece never had.
+    No bench (a package without workshop/bench/usage.txt): every piece UNMEASURED, and `needs` says so."""
+    bench = home() / "workshop" / "bench"
+    out = {piece: {"verdict": "UNMEASURED", "arms": [], "needs": ""} for piece in pieces if piece}
+    rows = []
+    if out and (bench / "retireGHM.py").is_file() and (bench / "usage.txt").is_file():
+        import importlib.util
+        sys.path.insert(0, str(bench))
+        spec = importlib.util.spec_from_file_location("retire_for_tune", bench / "retireGHM.py")
+        retire = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(retire)
+        from nextGHM import graded
+        from powerGHM import measured_cvs
+        rows = graded(bench / "usage.txt")
+        cvs = measured_cvs(rows)
+        arms = {row["arm"] for row in rows if row.get("arm")}
+        for arm in sorted(arms):
+            preset, _, piece = arm.partition("~")
+            if piece in out and "~" not in piece and preset in arms:
+                said = retire.simplify(rows, preset, piece, margin, cv=cvs[len(cvs) // 2] if cvs else None)[0]
+                used = re.search(r"(\d+) of (\d+) rounds", said)
+                out[piece]["arms"].append({"arm": arm, "against": preset, "verdict": next(w for w in WORDS if f": {w} " in said),
+                                           "rounds": int(used.group(2)) if used else 0})
+    run = "ghm run bench --exam <repo> --questions <sheet.toml> --arm {p} --arm {p}~{piece}"
+    for piece, worth in out.items():
+        said = {arm["verdict"] for arm in worth["arms"]}
+        worth["verdict"] = "KEEP" if "KEEP" in said else "SIMPLIFY" if said == {"SIMPLIFY"} else \
+                           "MORE RUNS" if said else "UNMEASURED"
+        first = (worth["arms"] or [{"against": (holders.get(piece) or [""])[0]}])[0]["against"]
+        worth["needs"] = "" if worth["verdict"] in ("KEEP", "SIMPLIFY") else \
+            "the bench is not here (a clone of GithubMaster has it)" if not rows else \
+            f"more rounds: {run.format(p=first, piece=piece)}" if worth["arms"] else \
+            f"a leave-one-out arm: {run.format(p=first, piece=piece)}" if first else \
+            f"a preset that holds {piece}, then its leave-one-out arm <preset>~{piece}"
+    return out
+
+
+def hooked(repo: Path) -> list:
+    """The hooks .claude/settings.json and settings.local.json run, as slots with no switch: what tune joins to the
+    rent when the workspace has no switchboard (`ghm context adopt` gives them switches)."""
+    out = []
+    for name in ("settings.json", "settings.local.json"):
+        for event, groups in (read_json(Path(repo) / ".claude" / name).get("hooks") or {}).items():
+            for group in groups if isinstance(groups, list) else []:
+                for hook in (group.get("hooks") or []) if isinstance(group, dict) else []:
+                    command = hook.get("command", "") if isinstance(hook, dict) else ""
+                    scripts = re.findall(r"([\w.-]+)\.py", command)
+                    out.append({"id": f"{event}:{scripts[-1] if scripts else command.split()[0] if command.split() else '?'}",
+                                "event": event, "command": command, "mode": "on", "switch": False})
+    return out
+
+
+def tuned(rent: dict, shown: dict, top: int = 5, worth: dict | None = None) -> list:
     """What the newest session paid for its hooks, joined to the switches that change it: one row per hook event,
-    dearest first: {event, tokens, rent, slots: [{id, mode, cap, kept, ms}]}. `ghm context rent` says what an event
-    cost and `ghm context show` what each slot printed; a person had to hold one against the other."""
-    slots, last = (shown.get("board") or {}).get("slots", []), shown.get("last") or {}
+    dearest first: {event, tokens, rent, slots: [{id, mode, cap, kept, ms, piece, worth, needs}]}. `ghm context
+    rent` says what an event cost and `ghm context show` what each slot printed; a person had to hold one against the
+    other. `worth` is bench_worth()'s: a slot's piece and what the bench measured it is worth."""
+    slots, last, worth = (shown.get("board") or {}).get("slots") or shown.get("hooks") or [], shown.get("last") or {}, worth or {}
     rows = []
     for source, cost in (rent.get("sources") or {}).items():
         parts = source.split(":")
         if not parts[0].startswith("hook") or len(parts) < 2:
             continue
         mine = [{"id": slot["id"], "mode": slot.get("mode", "on"), "cap": slot.get("cap", 0),
-                 "kept": (last.get(slot["id"]) or {}).get("kept"), "ms": (last.get(slot["id"]) or {}).get("ms")}
+                 "kept": (last.get(slot["id"]) or {}).get("kept"), "ms": (last.get(slot["id"]) or {}).get("ms"),
+                 "piece": slot.get("piece", ""),
+                 "worth": (worth.get(slot.get("piece")) or {}).get("verdict", "NOT A PIECE" if not slot.get("piece") else "UNMEASURED"),
+                 "needs": (worth.get(slot.get("piece")) or {}).get("needs", "" if slot.get("piece") else
+                                                                    "nothing can: the bench measures GHM pieces, and this hook is not one")}
                 for slot in slots if slot.get("event") == parts[1]]
         rows.append({"event": parts[1], "source": source, "tokens": cost.get("tokens", 0), "rent": cost.get("rent", 0),
                      "slots": sorted(mine, key=lambda slot: -(slot["kept"] or 0))})
     return sorted(rows, key=lambda row: -row["rent"])[:top]
 
 
+THRESHOLD = ("a slot is proposed off only when the bench measured its piece no worse without it: every leave-one-out "
+             f"arm <preset>~<piece> reads SIMPLIFY (retireGHM simplify, margin {WORTH_MARGIN:.0%}); KEEP keeps it; "
+             "MORE RUNS or no arm proposes nothing and names the run that would decide")
+
+
 def tune(argv: list) -> int:
-    """`ghm tune [<ws>] [--json]`: where the newest session's context went to hooks, and the switch for each. It
-    changes nothing and judges nothing: no hook is called too dear here, because what a hook is worth is not in a
-    transcript. It ranks, and prints the commands a person would type to cap, quiet or switch off a slot."""
+    """`ghm tune [<ws>] [--json]`: where the newest session's context went to hooks, the switch for each, and what the
+    bench measured each slot's piece is worth (bench_worth). The threshold is the bench's, never a token count: a
+    slot is proposed off only when its piece reads SIMPLIFY (THRESHOLD). A transcript says what a hook cost, never
+    what it bought; a leave-one-out arm on the bench says both. It changes nothing."""
     as_json = "--json" in argv
     folders = [arg for arg in argv if not arg.startswith("-")]
     repo = Path(folders[0]).resolve() if folders else here()
     ask = lambda *words: subprocess.run([sys.executable, "-B", str(tool(BOARD_TOOL)), *words, "--json"], capture_output=True,  # noqa: E731
                                         text=True, encoding="utf-8", errors="replace", cwd=str(repo), stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+    _, doctor, _, usage = own_tools()
     # this workspace's own newest transcript: `context rent` with no name takes the newest on the PC, any folder's
-    mine = sorted((path for folder in own_tools()[3].project_dirs(repo) for path in folder.glob("*.jsonl")), key=lambda path: path.stat().st_mtime)
+    mine = sorted((path for folder in usage.project_dirs(repo) for path in folder.glob("*.jsonl")), key=lambda path: path.stat().st_mtime)
     try:
         rent = json.loads(ask("rent", str(mine[-1])).stdout) if mine else {}
     except ValueError:
@@ -1234,9 +1407,27 @@ def tune(argv: list) -> int:
         shown = json.loads(ask("show", str(repo)).stdout)
     except ValueError:
         shown = {}
+    board = bool(shown.get("board"))
+    if not board:
+        shown["hooks"] = hooked(repo)
+    slots = (shown.get("board") or {}).get("slots") or shown.get("hooks") or []
+    for slot in slots:
+        slot["piece"] = hook_piece(slot.get("command", ""), doctor.SHIPPED)
     rows = tuned(rent, shown)
+    worth = {}
+    if rows:                          # the bench is read only when there is something to judge
+        presets = own_tools()[0].settings_merge.piece(tool("presets/presetGHM.py")).presets()
+        named = {slot["piece"] for row in rows for slot in row["slots"] if slot["piece"]}
+        holders = {piece: sorted(key for key, value in presets.items() if any(item.split()[0].rsplit("/", 1)[-1] == piece
+                                                                               for item in value.get("pieces", []))) for piece in named}
+        worth = bench_worth(named, holders)
+        rows = tuned(rent, shown, worth=worth)
+    off = [slot["id"] for row in rows for slot in row["slots"] if slot["worth"] == "SIMPLIFY"]
+    proposals = [f"ghm context off {slot}" for slot in dict.fromkeys(off)]
     if as_json:
-        print(json.dumps({"path": repo.as_posix(), "turns": rent.get("turns", 0), "switchboard": bool(shown.get("board")), "events": rows}))
+        print(json.dumps({"path": repo.as_posix(), "turns": rent.get("turns", 0), "switchboard": board, "events": rows,
+                          "threshold": THRESHOLD, "proposals": proposals,
+                          "worth": {piece: value for piece, value in sorted(worth.items())}}))
         return 0
     if not rows:
         print(f"{repo.as_posix()}: no session transcript with hook output to rank: run a session here first")
@@ -1246,8 +1437,19 @@ def tune(argv: list) -> int:
         print(f"  {row['rent']:>9} rent  {row['tokens']:>6} tok  {row['source']}")
         for slot in row["slots"][:4]:
             kept = "not run yet" if slot["kept"] is None else f"{slot['kept']} tok kept last run"
-            print(f"      {slot['mode']:<6}{slot['id']}  ({kept})")
-    if shown.get("board"):
+            print(f"      {slot['mode']:<6}{slot['id']}  ({kept})  worth: {slot['worth']}" + (f" ({slot['piece']})" if slot["piece"] else ""))
+    counts = {word: sum(1 for value in worth.values() if value["verdict"] == word) for word in (*WORDS, "UNMEASURED")}
+    print(f"worth: the {len(worth)} GHM pieces these hooks run, as the bench measured them: " + ", ".join(f"{n} {word}" for word, n in counts.items()))
+    needs = {piece: value["needs"] for piece, value in sorted(worth.items()) if value["needs"]}
+    print("".join(f"    {piece}: needs {what}\n" for piece, what in list(needs.items())[:6]), end="")
+    if len(needs) > 6:
+        print(f"    ... {len(needs) - 6} more: ghm tune --json")
+    print(f"threshold: {THRESHOLD}")
+    if proposals:
+        print("proposed: " + " ; ".join(proposals if board else ["ghm context adopt", *proposals]))
+    else:
+        print("proposed: nothing: no slot's piece is measured no worse without it")
+    if board:
         print("switches: ghm context cap <slot> <tokens> | ghm context quiet <slot> | ghm context off <slot> | ghm context budget <event> <tokens>")
     else:
         print("no switchboard here, so no switch yet: `ghm context adopt` gives every hook one (`ghm context release` undoes it)")
@@ -1259,15 +1461,16 @@ def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
         return selftest()
+    if argv[:1] == ["--json"]:
+        return enveloped(argv[1:], wrap=True)
+    if wants_json(argv):
+        return enveloped(argv)
     if not argv:
         return status()
-    if argv[:1] == ["--json"]:
-        return wrapped_json(argv[1:])
-    if argv[0] == "help" and argv[1:]:
-        return help_for(argv[1:])
     if argv[:1] in (["-h"], ["--help"], ["help"]):
-        print(__doc__.split("\n\nWhere GithubMaster lives")[0])
-        return 0
+        text, code = help_text(argv[1:])
+        print(text, end="")
+        return code
     word, rest = argv[0], argv[1:]
     if word in ("version", "--version"):
         print(f"githubmaster {__version__}")
@@ -1291,6 +1494,7 @@ def main(argv: list | None = None) -> int:
         print(page.read_text(encoding="utf-8"), end="")
         return 0
     if word == "api":
+        rest = [arg for arg in rest if arg != "--json"]          # its answer is JSON already
         try:
             print(json.dumps(api(rest[0] if rest else "", rest[1:]), default=str))
             return 0
@@ -1311,6 +1515,8 @@ def main(argv: list | None = None) -> int:
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
+        if word == "context" and rest == ["--json"]:          # `ghm context --json` is `ghm context show --json`
+            rest = ["show", "--json"]
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse", "agents") else
                                              ["show"] if word == "context" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
@@ -1542,6 +1748,28 @@ def selftest() -> int:
             if wrap_codes != [0, 1, 1, 0] or [d["ok"] for d in docs] != [True, False, False, True] or docs[0]["verdict"] != home().as_posix() \
                     or "REFUSED" not in docs[1]["verdict"] or "REFUSED" not in docs[2]["verdict"] or not isinstance(docs[3].get("data"), list):
                 problems.append(f"ghm --json did not wrap a command's exit and last line: {wrap_codes} {[d['verdict'] for d in docs]}")
+            # ghm help is CONTRACT.md's rows, one line each; every verb the docstring lists has its rows by `ghm help <verb>`
+            text, code = help_text([])
+            if code or any(row["command"] not in text for row in listed.values()) \
+                    or any(len(line) > HELP_WIDTH for line in text.splitlines() if not line.startswith("  ghm ")):
+                problems.append("ghm help is not every CONTRACT.md row, one line each within HELP_WIDTH")
+            verbs = {word for line in __doc__.splitlines() if line.startswith("    ghm ")
+                     for word in re.findall(r"(?:^\s+ghm |\| )([a-z][\w-]*)", line)}
+            unhelped = sorted(verb for verb in verbs if help_text([verb])[1])
+            if unhelped or help_text(["nope"])[1] != 1:
+                problems.append(f"ghm help <verb> found no CONTRACT.md row for {unhelped}, or took an unknown word")
+            # --json on every command: its own JSON where it has one, else the command's output whole in an envelope
+            for words, want in ((["brief", "--json"], {"exit": 0, "lines": BRIEF.splitlines()}),
+                                (["nope", "--json"], {"exit": 1, "ok": False}), (["version", "--json"], {"version": __version__}),
+                                (["serve", "--json"], {"usage": "ghm serve (without --json)"})):
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    main(words)
+                try:
+                    answer = json.loads(out.getvalue())
+                except ValueError:
+                    answer = {}
+                if len(out.getvalue().splitlines()) != 1 or any(answer.get(key) != value for key, value in want.items()):
+                    problems.append(f"ghm {' '.join(words)} did not print one JSON document with {want}: {out.getvalue()[:300]!r}")
             if bare_code != 1 or "2 faults" not in said.getvalue() or "next: ghm fix" not in said.getvalue():
                 problems.append(f"bare ghm in a workspace with a fault did not say so with `next: ghm fix`: {said.getvalue()!r}")
             if plan_code != 0 or not still_lost or "PLAN ONLY" not in planned.getvalue() or lost.name not in planned.getvalue():
@@ -1550,6 +1778,32 @@ def selftest() -> int:
                 problems.append(f"ghm fix did not put a deleted hook file back: {fixed.getvalue()!r}")
             if again_code != 0 or "NOTHING TO FIX" not in again.getvalue():
                 problems.append(f"ghm fix on an alive workspace did not say NOTHING TO FIX: {again.getvalue()!r}")
+            # a workspace with a preset and no stack: `ghm apply` has nothing to apply, so fix applies the recorded
+            # preset again, and its plan names that command (until 2026-12-18 it fixed only the doctor's own repairs)
+            only = Path(tmp) / "preset-only"
+            only.mkdir()
+            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+            subprocess.run([sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only", str(only)],
+                           capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+            gone = only / ".claude" / "hooks" / "shutdown_stub.py"
+            gone.unlink(missing_ok=True)
+            with contextlib.redirect_stdout(io.StringIO()) as planned:
+                fix([str(only), "--plan"])
+            with contextlib.redirect_stdout(io.StringIO()) as fixed:
+                fix_code = fix([str(only)])
+            if f'fix does: ghm preset apply stub-only "{only.resolve().as_posix()}"' not in planned.getvalue() \
+                    or fix_code or not gone.is_file() or "applied the recorded preset again" not in fixed.getvalue():
+                problems.append(f"ghm fix on a preset-only workspace did not apply its preset again: {planned.getvalue()!r} {fixed.getvalue()!r}")
+            # ghm fix at session start (Max, 2026-12-18): the doctor's start hook runs it when a fault is one it mends,
+            # says so in one line, and is silent at the next start, when nothing is left to repair
+            gone.unlink(missing_ok=True)
+            start = lambda: subprocess.run([sys.executable, "-B", str(tool("doctorGHM.py")), "--start", str(only)],  # noqa: E731
+                                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+            first, second = start(), start()
+            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
+                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
+                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
             rows = tuned({"sources": {"result:Bash": {"tokens": 900, "rent": 9000}, "hook_success:Stop": {"tokens": 5, "rent": 50},
                                       "hook_success:PreToolUse:Bash": {"tokens": 40, "rent": 400}}},
                          {"board": {"slots": [{"id": "PreToolUse:a", "event": "PreToolUse"}, {"id": "PreToolUse:b", "event": "PreToolUse", "mode": "quiet"},
@@ -1557,6 +1811,23 @@ def selftest() -> int:
             if [row["event"] for row in rows] != ["PreToolUse", "Stop"] or [slot["id"] for slot in rows[0]["slots"]] != ["PreToolUse:b", "PreToolUse:a"] \
                     or rows[0]["slots"][1]["kept"] is not None:
                 problems.append(f"tune did not rank hook events by rent with their slots, dearest slot first, tools left out: {rows}")
+            # tune's threshold is the bench's: a slot's piece found from its command, and the bench's word for it carried
+            piece_dir = Path(tmp) / "loadout" / "kits" / "x" / "x.cut"
+            piece_dir.mkdir(parents=True)
+            (piece_dir / "install.py").write_text("", encoding="utf-8")
+            (piece_dir / "cut.py").write_text("", encoding="utf-8")
+            if hook_piece('python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/cut.py" x', {"cut.py": piece_dir / "cut.py"}) != "x.cut" \
+                    or hook_piece("rtk hook claude", {"cut.py": piece_dir / "cut.py"}):
+                problems.append("tune's hook_piece did not find the piece a hook command runs, or found one where there is none")
+            rows = tuned({"sources": {"hook_success:Stop": {"tokens": 5, "rent": 50}}},
+                         {"hooks": [{"id": "Stop:cut", "event": "Stop", "piece": "x.cut"}, {"id": "Stop:own", "event": "Stop", "piece": ""}]},
+                         worth={"x.cut": {"verdict": "SIMPLIFY", "needs": ""}})
+            if [(slot["id"], slot["worth"]) for slot in rows[0]["slots"]] != [("Stop:cut", "SIMPLIFY"), ("Stop:own", "NOT A PIECE")] \
+                    or "nothing can" not in rows[0]["slots"][1]["needs"]:
+                problems.append(f"tune did not carry the bench's worth to each slot: {rows}")
+            unmeasured = bench_worth({"no.such.piece"}, {"no.such.piece": []})["no.such.piece"]
+            if unmeasured["verdict"] != "UNMEASURED" or not unmeasured["needs"]:
+                problems.append(f"tune's bench_worth called a piece with no leave-one-out arm measured, or said nothing it needs: {unmeasured}")
             mine = repo / "notes.md"
             mine.write_text("the owner's own file\n", encoding="utf-8")
             files = lambda: sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)  # noqa: E731
