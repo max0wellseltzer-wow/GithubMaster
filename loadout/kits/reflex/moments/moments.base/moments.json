@@ -1,0 +1,3414 @@
+{
+ "version": 1,
+ "rows": [
+  {
+   "piece": "entropy.zlib",
+   "kind": "request",
+   "moment": "the owner asks which files are too big or generated for Claude to read whole",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|list|find|show)\\b[^.?!\\n]{0,40}\\bfiles?\\b[^.?!\\n]{0,60}\\b(minified|too (big|large) (for (claude|you|the context)|to read)|(not|never|n't) (be )?read whole|(eat|fill|flood|waste|bloat)\\w* (up )?(the |your |my )?(context|tokens))\\b|\\b(which|what|list|find|show)\\b[^.?!\\n]{0,30}\\b(minified|machine-made) (files|code)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/entropy_zlib.py",
+   "how": "answer",
+   "does": "lists the 20 largest generated, minified and data files, and the rule that shuts one off",
+   "words": [
+    "which files are too big for Claude to read whole",
+    "what files are eating my context",
+    "list the minified files"
+   ]
+  },
+  {
+   "piece": "json.skeleton",
+   "kind": "auto",
+   "moment": "a shell command printed 8 KB or more of JSON",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 8000,
+      "output": "^\\s*[\\[{]",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "shows its keys, types, counts and the values that differ, and names the file with the whole",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/json_skeleton.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "reads.hash",
+   "kind": "auto",
+   "moment": "Claude reads a file part again that has not changed",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Read"
+    }
+   ],
+   "does": "refuses the repeat and points at the copy already read",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Read",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/reads_hash.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "reads.search",
+   "kind": "auto",
+   "moment": "Claude asks the same Glob or Grep again",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Glob|Grep",
+     "when": {
+      "bytes": 200
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "compact|clear"
+    },
+    {
+     "event": "PreCompact"
+    }
+   ],
+   "does": "answers with one line when the result is the same",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Glob|Grep",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\""
+     }
+    ],
+    "PreCompact": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "compact|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/read_search.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trace.frames",
+   "kind": "auto",
+   "moment": "an output holds a long Python traceback",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 1000,
+      "output": "Traceback \\(most recent call last\\)",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "keeps the project's own frames and the error, counts the library's",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trace_frames.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.ansi",
+   "kind": "auto",
+   "moment": "an output holds terminal colours or a progress bar",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash",
+     "when": {
+      "output": "[\\x1b\\r]",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "takes out the colour codes and the old states of the bar",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_ansi.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.blob",
+   "kind": "auto",
+   "moment": "an output holds a line no one reads (minified code, base64, hex)",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 2000,
+      "output": "(?:^|\\n)[^\\n]{2000}|[A-Za-z0-9+/=_-]{400}",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "puts a tag in its place and names the file with the whole",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_blob.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.diff",
+   "kind": "auto",
+   "moment": "a file is read again after it changed",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Read"
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "compact|clear"
+    },
+    {
+     "event": "PreCompact"
+    }
+   ],
+   "does": "gives the diff against the copy already read",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Read",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_diff.py\""
+     }
+    ],
+    "PreCompact": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_diff.py\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "compact|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_diff.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.echo",
+   "kind": "auto",
+   "moment": "a command prints back what Claude just wrote",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 400
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit"
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "compact|clear"
+    },
+    {
+     "event": "PreCompact"
+    }
+   ],
+   "does": "answers in one line, and prints any line that is new",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_echo.py\""
+     }
+    ],
+    "PreCompact": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_echo.py\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "compact|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_echo.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.generated",
+   "kind": "auto",
+   "moment": "a lock file, minified file or generated code is read whole",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Read"
+    }
+   ],
+   "does": "gives its first 20 lines and its size",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Read",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_generated.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.install",
+   "kind": "auto",
+   "moment": "a package install worked",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 1200,
+      "command": "\\b(npm|pnpm|yarn|bun|pip3?|uv|poetry|conda|apt(-get)?|brew|winget|cargo|go|gem|bundle|composer|dotnet|mvn)\\s",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "keeps the warnings and the tally, not the progress",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_install.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.jsonkeys",
+   "kind": "auto",
+   "moment": "a connected app answered with 10 KB or more of JSON",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "mcp__.*",
+     "when": {
+      "bytes": 10000
+     }
+    }
+   ],
+   "does": "shows its keys, types and first item, and names the file with the whole",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "mcp__.*",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_jsonkeys.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.paths",
+   "kind": "auto",
+   "moment": "an output repeats the project folder's whole path",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 300,
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "shows the paths relative to the project",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_paths.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.predict",
+   "kind": "auto",
+   "moment": "a command says what it should print (# expect: ...)",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 290,
+      "command": "#\\s*expect:",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "answers 'as predicted' with the line that says so; a surprise comes whole",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_predict.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.quiet",
+   "kind": "auto",
+   "moment": "the tests, the lint or a repo check passed",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\b(pytest|unittest|mypy|ruff|flake8|eslint|tsc|test|lint|vet|clippy)\\b|--selftests?\\b",
+      "not_command": "# all\\s*$"
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "not_command": "\\b(pytest|unittest|mypy|ruff|flake8|eslint|tsc|test|lint|vet|clippy)\\b|--selftests?\\b|# all\\s*$",
+      "has": [
+       "config/checks.txt"
+      ]
+     }
+    }
+   ],
+   "does": "gives one line: passed, the tally, and how many warnings",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_quiet.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.rare",
+   "kind": "auto",
+   "moment": "a command prints almost what an earlier one printed",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 400
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "compact|clear"
+    }
+   ],
+   "does": "gives only what changed, and how to get the whole",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_rare.py\" --hook"
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "compact|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_rare.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "trim.shell",
+   "kind": "auto",
+   "moment": "a whole big file is printed with cat or sed",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "bytes": 400,
+      "command": "\\b(cat|sed)\\s",
+      "not_command": "# all\\s*$"
+     }
+    }
+   ],
+   "does": "gives its outline with line ranges",
+   "edits": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_shell.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "budget.cap",
+   "kind": "auto",
+   "moment": "the session has spent more than the limit the owner gave it with `cap: <dollars>` (or in the settings)",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*cap:\\s*\\$?\\d"
+     }
+    },
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "takes the limit, and tells the owner once when the session's spend passes it",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_cap.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_cap.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "budget.dead",
+   "kind": "request",
+   "moment": "the owner asks what fills or weighs down this session",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what|which)\\b.{0,40}\\b(fill\\w*|eat(s|ing)?|tak(es?|ing) up|weigh\\w*|clog\\w*|bloat\\w*)\\b.{0,15}\\b(this|my|the|our|your) (whole )?(context|session|conversation)( window)?\\b(?! ?(menu|manager|storage|store|object|cookie|class|table|id|key|token|of the|processor|provider))|\\bwhy (is|are)\\b.{0,10}\\b(this|my|the|our|your) (whole )?(context|session|conversation)( window)?\\b(?! ?(menu|manager|storage|store|object|cookie|class|table|id|key|processor|provider)).{0,20}\\b(big|full|large|long|heavy)\\b|\\bdead weight\\b.{0,30}\\b(context|session|conversation)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/dead_weight.py",
+   "how": "answer",
+   "does": "names the files that were read and never used again, with their share of what was read",
+   "words": [
+    "what is filling up my context?",
+    "why is this conversation so big already",
+    "which files weigh this session down"
+   ]
+  },
+  {
+   "piece": "budget.meter",
+   "kind": "auto",
+   "moment": "a prompt in a conversation of more than 150,000 tokens, and again each 50,000 further on",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "says what every further turn costs and that a handoff and /clear is cheaper; writes the price file that budget.tide reads",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_meter.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_meter.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "budget.price",
+   "kind": "auto",
+   "moment": "the first prompt of a session asks for what was dear in three earlier sessions",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "gives the median cost of those sessions and what the cheapest did differently",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/price_tag.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "budget.spend",
+   "kind": "auto",
+   "moment": "a call to a paid image, video, voice or 3D service",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash",
+     "when": {
+      "command": "higgsfield|replicate|elevenlabs|heygen|ideogram|midjourney|lumalabs|runway|leonardo|meshy|suno|stability\\.ai|kie\\.ai|\\bfal\\b|openai\\.com/v1/(images|videos)"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "WebFetch"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "mcp__.*(higgsfield|replicate|fal|kie|elevenlabs|runwayml|lumalabs|ideogram|midjourney|suno|meshy|heygen|[A-Z]).*"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*spend:\\s*\\d"
+     }
+    }
+   ],
+   "does": "refuses it until the owner allows a number of calls with `spend: <n>`, then counts them down",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|WebFetch|mcp__.*",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_spend.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_spend.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "budget.tide",
+   "kind": "auto",
+   "moment": "the first prompt after a pause longer than the cache lives",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "prices going on against a fresh start, only when the fresh start saves a third or more (needs budget.meter's row on)",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_meter.py\""
+     },
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/budget_tide.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "budget.window",
+   "kind": "auto",
+   "moment": "a prompt when the five-hour usage window has passed 80% of the week's largest",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "says once a window how much is used and when it resets",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/usage_window.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "cache.hookbytes",
+   "kind": "request",
+   "moment": "the owner asks what the hooks add to a session",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(how much|how many|what|which)\\b.{0,30}(?<!react )\\bhooks?\\b.{0,30}\\b(bytes|tokens)\\b(?! to\\b)|\\bhow (much|expensive) (do|does|are|is)\\b.{0,20}(?<!react )\\bhooks?\\b.{0,20}(\\bcosts?\\b|\\badds?\\b|\\?|$)|\\b(cost|price|bytes|tokens|weight) (of|from) (my |the |these |all |your )*hooks?\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/cache_hookbytes.py",
+   "how": "answer",
+   "does": "bytes, times and the changing share of what each hook put into this session",
+   "words": [
+    "how much do my hooks cost",
+    "which hook adds the most tokens",
+    "show me the bytes from the hooks"
+   ]
+  },
+  {
+   "piece": "cache.probe",
+   "kind": "request",
+   "moment": "the owner asks whether session starts come from the prompt cache",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(is|are|does|do|did|was|were|how|why)\\b.{0,40}\\bprompt[- ]cache\\b.{0,30}\\b(work\\w*|warm|cold|hits?|used|read)\\b|\\b(session|claude'?s?|my) starts?\\b.{0,40}\\b(cached?|cold|warm)\\b|\\bcache\\b.{0,30}\\b(session|claude|my) starts?\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/cache_probe.py",
+   "how": "answer",
+   "does": "how much of each of the last six starts was read from the cache",
+   "words": [
+    "is the prompt cache working?",
+    "are my session starts cached or cold",
+    "how much of the cache is hit at my starts"
+   ]
+  },
+  {
+   "piece": "cache.stub",
+   "kind": "request",
+   "moment": "the owner finds CLAUDE.md too long",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(shorten|shrink|trim|slim|cut|split|reduce)\\b.{0,50}\\bCLAUDE\\.md\\b|\\bCLAUDE\\.md\\b.{0,50}\\b(too (long|big|large)|shorter|smaller|shrink|trim|slim)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/cache_stub.py CLAUDE.md --over 800",
+   "how": "answer",
+   "does": "a dry run: the sections over 800 bytes, where each would move and which hold rules",
+   "words": [
+    "my CLAUDE.md is too long",
+    "shrink CLAUDE.md",
+    "can you make CLAUDE.md smaller"
+   ]
+  },
+  {
+   "piece": "cache.twins",
+   "kind": "request",
+   "moment": "the owner asks whether CLAUDE.md says things twice",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bCLAUDE\\.md\\b.{0,60}\\b(repeat\\w*|twice|duplicat\\w*|redundan\\w*|same (rule|thing|line))\\b|\\b(repeat\\w*|duplicat\\w*|twice|redundan\\w*)\\b.{0,60}\\b(CLAUDE\\.md|start files?)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/cache_twins.py --lines",
+   "how": "answer",
+   "does": "each rule that stands twice in the start files, with both line numbers",
+   "words": [
+    "does CLAUDE.md repeat itself?",
+    "find duplicate rules in CLAUDE.md"
+   ]
+  },
+  {
+   "piece": "cache.unused",
+   "kind": "request",
+   "moment": "the owner asks which parts of CLAUDE.md are never used",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|any|find|list|show|are there|is|are)\\b.{0,40}\\b(unused|never used|not used|dead|ignored)\\b.{0,25}\\b(in|of|from) (my |the |our |this )?(CLAUDE\\.md|start text)\\b|\\b(which|what|any|find|list|show|is|are|does|do)\\b.{0,40}\\b(CLAUDE\\.md|start text)\\b.{0,40}\\b(unused|never used|not used|ignored|dead|still (used|needed)|any(one|body) uses?|no ?(one|body) uses?)(?! (\\w+ )?(imports?|variables?|functions?|code|files?|args?|arguments?|modules?|links?|helpers?|deps|dependenc\\w*)\\b)"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/unused.py . --last 10",
+   "how": "answer",
+   "does": "each block of start text with how many of the last ten sessions acted on it",
+   "words": [
+    "which parts of CLAUDE.md are never used",
+    "is everything in CLAUDE.md still needed",
+    "find unused sections in CLAUDE.md"
+   ]
+  },
+  {
+   "piece": "compact.haiku",
+   "kind": "auto",
+   "moment": "a message in a Haiku session that is about to cross 100,000 tokens, where every request costs five times as much",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "stops the message once and tells the owner to /compact first",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/haiku_line.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "compact.lossdiff",
+   "kind": "auto",
+   "moment": "the first prompt or tool call after a compaction",
+   "on": [
+    {
+     "event": "PreCompact"
+    },
+    {
+     "event": "PostCompact"
+    },
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "PostToolUse",
+     "when": {
+      "has": [
+       ".git/lossdiff.json"
+      ]
+     }
+    }
+   ],
+   "does": "names the tickets, numbers, files and commits of the talk that the summary dropped",
+   "hooks": {
+    "PostCompact": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_lossdiff.py\" --hook"
+     }
+    ],
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_lossdiff.py\" --hook"
+     }
+    ],
+    "PreCompact": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_lossdiff.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/compact_lossdiff.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "spend.abort",
+   "kind": "auto",
+   "moment": "the 41st helper or the 81st web call of a session, or a call past the owner's own .claude/abort.json",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Agent|Task|WebFetch|WebSearch"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
+     "when": {
+      "has": [
+       ".claude/abort.json"
+      ]
+     }
+    }
+   ],
+   "does": "refuses it with the count and the file that raises the limit",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/spend_abort.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "timebox.minutes",
+   "kind": "auto",
+   "moment": "the owner starts a message with `timebox: <time>`; later, when that time is up",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "PostToolUse",
+     "when": {
+      "has": [
+       ".git/timebox-minutes.json"
+      ]
+     }
+    }
+   ],
+   "does": "counts the minutes and tells Claude to wrap up, also in the middle of a long turn",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/timebox_minutes.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/timebox_minutes.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "tools.codemode",
+   "kind": "auto",
+   "moment": "the same edit is made in a fourth file",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit"
+    }
+   ],
+   "does": "says once: change the rest with one command",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/tools_codemode.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "tools.mcpgate",
+   "kind": "request",
+   "moment": "the owner asks which MCP servers are never used",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(mcp|mcp servers?|mcp tools?|connectors?)\\b.{0,50}\\b(unused|never (use|used|called)|not used|don'?t use|do not use|still (use|need)|can go)\\b|\\b(unused|never used|turn off|drop|remove|disable)\\b.{0,20}\\bmcp (servers?|tools?)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/tools_mcpgate.py --k 10 --config .mcp.json",
+   "how": "answer",
+   "does": "the MCP servers no session called in the last ten",
+   "words": [
+    "which MCP servers are never used?",
+    "find unused mcp servers",
+    "which mcp servers do I still need"
+   ]
+  },
+  {
+   "piece": "wip.cap",
+   "kind": "auto",
+   "moment": "a new file is about to be touched while more than twelve of this session's files are uncommitted",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit"
+    }
+   ],
+   "does": "refuses it until a savepoint is committed",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wip_cap.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "assay.flip",
+   "kind": "request",
+   "moment": "the owner doubts that a test would notice a wrong result",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(would|does|do|will|could|can)\\b[^.?!\\n]{0,30}\\b(tests?|test_\\w+)\\b[^.?!\\n]{0,20}\\b(even |really |actually )?(notice|catch|detect)\\b|\\b(tests?|test_\\w+)\\b[^.?!\\n]{0,20}\\b(prove|check|test)s? (anything|nothing)\\b|\\b(are|is) (the|these|this|my|our) tests? (any good|worth anything|too weak|weak)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/assay_flip.py <source.py> <test.py>",
+   "how": "offer",
+   "does": "breaks one line in a copy of the project and says KILLED (the test noticed) or SURVIVED (it did not)",
+   "words": [
+    "would test_store even notice a wrong result?",
+    "do these tests actually catch anything",
+    "are the tests any good"
+   ]
+  },
+  {
+   "piece": "assay.order",
+   "kind": "auto",
+   "moment": "Claude stops after it changed or added a test file",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "names the tests that pass in order and fail in reverse, so lean on another test",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/assay_order.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "chaos.env",
+   "kind": "request",
+   "moment": "something works here and fails on another machine",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bworks? (on|for) (my|his|her|their|our|this|one) (machine|computer|laptop|pc)\\b|\\b(works?|pass(es)?|runs?|fine) (here|locally|on my \\w+)\\b[^.?!\\n]{0,40}\\b(fails?|breaks?|broken|red|not|doesn'?t|crash(es)?)\\b|\\b(fails?|breaks?|crash(es)?|red) (only )?(on|in) (ci|github|the server|(an)?other (machine|computer|pc)|(his|her|their) \\w+)\\b[^.?!\\n]{0,40}\\b(here|locally|on my|on mine)\\b|\\b(only (fails?|breaks?)|(fails?|breaks?) only) (on|in) (ci|github|(an)?other (machine|computer|pc))\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/chaos_env.py -- <command>",
+   "how": "offer",
+   "does": "runs the command under another time zone, language, hash seed, home and folder, and names the one that changes its result",
+   "words": [
+    "it works on my machine but fails on CI, why?",
+    "passes locally, red on GitHub",
+    "the script only fails on another computer"
+   ]
+  },
+  {
+   "piece": "dry.switch",
+   "kind": "auto",
+   "moment": "the owner types `dry: on` or `dry: off`, and every edit or shell command while it is on",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*dry:"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+     "when": {
+      "has": [
+       ".claude/dry"
+      ]
+     }
+    }
+   ],
+   "does": "refuses edits and writing commands, lets reading go on",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/dry_switch.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/dry_switch.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "gate.still",
+   "kind": "auto",
+   "moment": "Claude stops while the project's own checks fail",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "has": [
+       "config/checks.txt"
+      ]
+     }
+    }
+   ],
+   "does": "sends it back with the failure; when nothing changed since, stops and shows the owner",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/still_gate.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "lift.dupes",
+   "kind": "request",
+   "moment": "the owner asks which tests say the same thing twice",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(duplicated?|redundant|repeated|identical|double) (unit )?tests\\b|\\btests\\b[^.?!\\n]{0,30}\\b(duplicat\\w+|redundant|(say|do|check|test)(ing)? the same( thing)?|copies of each other)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/dupes.py .",
+   "how": "answer",
+   "does": "groups the tests whose bodies are the same but for their own names",
+   "words": [
+    "are there duplicate tests in here?",
+    "which tests check the same thing",
+    "find redundant tests"
+   ]
+  },
+  {
+   "piece": "lift.numbers",
+   "kind": "auto",
+   "moment": "Claude's report gives a measurement",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\d"
+     }
+    }
+   ],
+   "does": "sends it back once with the numbers that nothing in the session shows",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/lift_numbers.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "lift.second",
+   "kind": "request",
+   "moment": "the owner wants the work read by a second pair of eyes",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(second|another|fresh|extra|other) (pair of |set of )?(eyes?|reader|opinion|look)\\b[^.?!\\n]{0,30}\\b(on|at|over|about|before)\\b[^.?!\\n]{0,20}\\b(this|it|that|the (change|diff|work|code|branch|pr)|my (change|diff|work|code|branch|pr)|i|we|merg\\w+|push\\w*)\\b|\\bhave (someone|somebody|another (agent|claude|model|helper)) (else )?(read|check|look (at|over)|review)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/lift_second.py --packet \"<what was asked>\"",
+   "how": "offer",
+   "does": "packs the ask and the whole change into one file for ONE cheap helper to read",
+   "words": [
+    "get a second pair of eyes on this before I merge",
+    "have another agent check it",
+    "I want a second opinion on the diff"
+   ]
+  },
+  {
+   "piece": "lift.snapshot",
+   "kind": "request",
+   "moment": "a big change is asked for that must break nothing",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(without|not?|don'?t|never|nothing) (break|breaking|broken)\\b[^.?!\\n]{0,20}\\b(tests?|anything|something|existing)\\b|\\bwhat (did (i|we|you|it|that|this)|have (i|we|you)) (break|broken?)\\b|\\b(which|what) tests?\\b[^.?!\\n]{0,20}\\b(stopped|used to) (pass|work)\\w*\\b|\\bmake sure (that )?(nothing|no tests?) (breaks?|stops)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/snap.py save   # now, before the change; after it: python3 .claude/hooks/snap.py diff",
+   "how": "offer",
+   "does": "names each test that passed at the save and fails or is gone now",
+   "words": [
+    "split store.py in two without breaking any tests",
+    "which tests stopped passing",
+    "what did we break?"
+   ]
+  },
+  {
+   "piece": "lift.tests",
+   "kind": "auto",
+   "moment": "Claude stops after it changed something, in a project with one test command",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "runs the command; red, or a new test that asserts nothing, goes back to Claude once",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/lift_tests.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "lift.todo",
+   "kind": "auto",
+   "moment": "Claude stops with a stub or a TODO in the lines it wrote",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "names file and line of each, once a session",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/lift_todo.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "lift.triage",
+   "kind": "request",
+   "moment": "a test run is red in a project that keeps a list of known failures",
+   "on": [
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "pytest|unittest|--selftest|\\btest\\b|rspec|jest|vitest|ctest",
+      "output": "\\bFAILED\\b|\\bFAIL: |\\bERROR\\b",
+      "has": [
+       "scratch/known_fails.txt"
+      ]
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "pytest|unittest|--selftest|\\btest\\b|rspec|jest|vitest|ctest",
+      "output": "\\bFAILED\\b|\\bFAIL: |\\bERROR\\b",
+      "has": [
+       "scratch/known_fails.txt"
+      ]
+     }
+    }
+   ],
+   "run": "<the test command> 2>&1 | python3 .claude/hooks/triage.py --fails",
+   "how": "offer",
+   "does": "splits the failures into new ones and ones on the list",
+   "words": [
+    "which of these failures are new?"
+   ],
+   "once": "session"
+  },
+  {
+   "piece": "rerun.ci",
+   "kind": "request",
+   "moment": "Claude has just read the log of a red CI run",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\bgh run view\\b[^\\n]*--log",
+      "output": "\\bFAILED \\S+::|::\\S.* FAILED\\b|\\b(FAIL|ERROR): \\w+ \\("
+     }
+    }
+   ],
+   "run": "gh run view <run id> --log-failed > /tmp/ci.log; python3 .claude/hooks/rerun_ci.py /tmp/ci.log",
+   "how": "offer",
+   "does": "runs each failed test once here: REAL (fails here too), PASSES here (rerun CI once) or MISSING",
+   "words": [
+    "is the CI failure real?"
+   ],
+   "once": "session"
+  },
+  {
+   "piece": "run.fixtests",
+   "kind": "request",
+   "moment": "the owner wants failing tests fixed in a session of their own",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(fix|repair|mend)\\b[^.?!\\n]{0,20}\\btests?\\b[^.?!\\n]{0,40}\\b((in|with) (a|its|their|another) (\\w+ )?(session|agent)( of (its|their) own)?|on the side|in the background|cheaply|for (less|cheap)|(without|not|don'?t) (chang|touch|edit)\\w* (the |any |a )?tests?)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/bin/fixtests.py --test \"<the test command>\"",
+   "how": "offer",
+   "does": "one small headless session (it costs money) fixes the code; says FIXED, NOT FIXED or TESTS TOUCHED, with the price",
+   "words": [
+    "fix the failing tests in a separate session",
+    "fix the tests cheaply",
+    "fix the failing tests without touching the tests"
+   ]
+  },
+  {
+   "piece": "scope.onething",
+   "kind": "auto",
+   "moment": "the owner types `one: <the one thing>`, and each new session after that",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*one:"
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear"
+    }
+   ],
+   "does": "tells the session the one thing this build must do well",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_onething.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_onething.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "scope.path",
+   "kind": "auto",
+   "moment": "the owner types `scope: <path>`, and each edit while it holds",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*scope:"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit"
+    }
+   ],
+   "does": "refuses edits outside that path",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_path.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/scope_path.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "stop.decider",
+   "kind": "auto",
+   "moment": "a check passes after Claude edited a file",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "test|\\bcheck|lint|mypy|ruff|flake8|\\btox\\b|\\bjest\\b|rspec|\\btsc\\b|clippy|go vet"
+     }
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "test|\\bcheck|lint|mypy|ruff|flake8|\\btox\\b|\\bjest\\b|rspec|\\btsc\\b|clippy|go vet"
+     }
+    }
+   ],
+   "does": "tells Claude once that it may stop; again only after a check failed",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_decider.py\""
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/stop_decider.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "tests.autotest",
+   "kind": "auto",
+   "moment": "after an edit of a Python file, in a project with tests/ and pytest",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit",
+     "when": {
+      "path": "\\.py$",
+      "has": [
+       "tests/"
+      ]
+     }
+    }
+   ],
+   "does": "runs the tests and gives the result in the same turn",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_hook.py\" --edit"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "tests.flaky",
+   "kind": "auto",
+   "moment": "a test command failed",
+   "on": [
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash",
+     "when": {
+      "command": "pytest|unittest|--selftest|\\btest\\b|rspec|jest|vitest|ctest",
+      "not_command": ">|\\brm\\s"
+     }
+    }
+   ],
+   "does": "runs it once more; says so when it passes with nothing changed",
+   "hooks": {
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "tests.prefetch",
+   "kind": "auto",
+   "moment": "a session starts in a project with tests/ and pytest",
+   "on": [
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear",
+     "when": {
+      "has": [
+       "tests/"
+      ]
+     }
+    }
+   ],
+   "does": "gives the failing tests and their reasons; silent when green",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_hook.py\" --start"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "acupuncturist.base",
+   "kind": "auto",
+   "moment": "a session starts in a repo where work is stuck: a stale lock, a half-done merge, commits on no remote, a swollen CLAUDE.md",
+   "on": [
+    {
+     "event": "SessionStart"
+    }
+   ],
+   "does": "names each blocked point with the one command that frees it, once a day",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -B \"$GHM/loadout/acupuncturistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "coroner.base",
+   "kind": "auto",
+   "moment": "a new session starts after one that was cut off, failed or left a question open",
+   "on": [
+    {
+     "event": "SessionStart",
+     "matcher": "startup"
+    }
+   ],
+   "does": "says how the last session here ended and what to check first, once; nothing while another session is at work here",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -B \"$GHM/loadout/coronerGHM.py\" --start \"$CLAUDE_PROJECT_DIR\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "docs.commands",
+   "kind": "auto",
+   "moment": "Claude writes a command into a .md file",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit",
+     "when": {
+      "path": "\\.md$"
+     }
+    }
+   ],
+   "does": "names each script path that is not there and each /plugin line Claude Code does not take",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/docs_commands.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "doctor.cloud",
+   "kind": "request",
+   "moment": "the owner asks which hooks, servers or status line do not run in a cloud session",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|do|does|will|are|is|why)\\b[^.?!\\n]{0,50}\\b(hooks?|mcp servers?|mcps?|status ?line|guards?)\\b[^.?!\\n]{0,60}\\b(in|on|from|inside) (a |the |my )?(cloud|web|claude\\.ai|remote|project thread)"
+     }
+    }
+   ],
+   "run": "python3 -B .claude/hooks/doctor_cloud.py .",
+   "how": "offer",
+   "does": "lists every hook, MCP server and status line of the repo and whether it runs in a cloud session",
+   "words": [
+    "which of my hooks do not run in the cloud?",
+    "do my MCP servers work in a cloud session?",
+    "why is my status line missing on the web?"
+   ]
+  },
+  {
+   "piece": "guard.canary",
+   "kind": "request",
+   "moment": "the owner asks whether the guards still work",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(do|does|are|is|did|will|check|test|prove|verify|see|make sure)\\b[^.?!\\n]{0,30}\\b(guards|guard hooks?|safety hooks?|force-?push guard|secrets? guard)\\b[^.?!\\n]{0,30}\\b(still|really|actually|work(s|ing)?|catch(es)?|stops?|refuses?|block(s|ing)?)\\b",
+      "has": [
+       ".claude/hooks/*.py"
+      ],
+      "not_prompt": "\\b(normal|ordinary|honest|harmless|legit\\w*) (work|commands?|things)\\b|\\bblock\\w* me\\b"
+     }
+    }
+   ],
+   "run": "python3 -B .claude/hooks/canary.py",
+   "how": "offer",
+   "does": "gives each guard the bad input it exists for, in a throwaway repo, and names one that lets it through",
+   "words": [
+    "do my guards still work?",
+    "check that the guards really block a force push",
+    "is the secrets guard working?"
+   ]
+  },
+  {
+   "piece": "guard.fence",
+   "kind": "auto",
+   "moment": "an edit takes out lines that an earlier commit put there on purpose",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|MultiEdit"
+    }
+   ],
+   "does": "gives the commit's own words, author and date, once per commit",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Edit|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_fence.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.running",
+   "kind": "auto",
+   "moment": "a shell command stops a process or a service",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash",
+     "when": {
+      "command": "kill|stop|crontab"
+     }
+    }
+   ],
+   "does": "refuses to stop what this session did not start, until the owner has a say",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_running.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.sentinel",
+   "kind": "request",
+   "moment": "the owner asks which hook keeps blocking ordinary work",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|why|find|check|do|does|is|are)\\b[^.?!\\n]{0,40}\\b(hooks?|guards)\\b[^.?!\\n]{0,40}\\b(block(s|ed|ing)?|refus(es?|ed|ing)|stop(s|ped|ping)|den(y|ies|ied|ying)|in (the|my|your) way|false alarms?)\\b",
+      "has": [
+       ".claude/hooks/*.py"
+      ],
+      "not_prompt": "force|secret"
+     }
+    }
+   ],
+   "run": "python3 -B .claude/hooks/sentinel.py",
+   "how": "offer",
+   "does": "gives every guard of the repo ordinary work and names each one that refuses it",
+   "words": [
+    "which hook keeps blocking me?",
+    "why does the hook refuse git status?",
+    "are my guards blocking normal work?"
+   ]
+  },
+  {
+   "piece": "logs.append",
+   "kind": "auto",
+   "moment": "Claude stops after a log that calls itself append-only lost lines or was deleted",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "sends it back once with the file and the first lost line",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/append_check.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "nap.links",
+   "kind": "auto",
+   "moment": "a turn wrote a note whose links lead nowhere",
+   "on": [
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "tells the owner, not Claude, how many and the first one",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_links.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "nap.outside",
+   "kind": "auto",
+   "moment": "the owner sends a message and files changed since Claude last stopped",
+   "on": [
+    {
+     "event": "Stop"
+    },
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "names up to five of the files that changed while the session was idle",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_outside.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_outside.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "nap.stale",
+   "kind": "request",
+   "moment": "the owner asks which cards have gone untouched",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|list|show|find|any|are there)\\b[^.?!\\n]{0,30}\\bcards?\\b[^.?!\\n]{0,40}\\b(gone stale|stale|untouched|forgotten|idle|not (been )?(touched|changed)|no(body|t)? (has )?touched|gather(ing)? dust)\\b|\\b(which|what|list|show|find|any)\\b[^.?!\\n]{0,20}\\b(stale|untouched|forgotten|idle) cards\\b",
+      "has": [
+       "cards/*.md",
+       "cards/**/*.md",
+       "*/cards/*.md"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/nap_stale.py --days 30",
+   "how": "answer",
+   "does": "lists the cards with no commit in 30 days, oldest first",
+   "words": [
+    "which cards have gone stale?",
+    "list the forgotten cards",
+    "are there cards nobody has touched for a month?"
+   ]
+  },
+  {
+   "piece": "pharmacist.base",
+   "kind": "auto",
+   "moment": "a session starts in a Python repo whose declared packages do not match what is installed or imported",
+   "on": [
+    {
+     "event": "SessionStart",
+     "when": {
+      "has": [
+       "pyproject.toml",
+       "requirements*.txt"
+      ]
+     }
+    }
+   ],
+   "does": "names each package that is missing, unused, undeclared or at another version, with the command, once a day",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -B \"$GHM/loadout/pharmacistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "somnologist.base",
+   "kind": "auto",
+   "moment": "a session starts in a repo with worktrees, merged branches or leftover copies nobody woke for days",
+   "on": [
+    {
+     "event": "SessionStart"
+    }
+   ],
+   "does": "names each with the command that puts it to rest, once a day; deletes nothing",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -B \"$GHM/loadout/somnologistGHM.py\" --start \"$CLAUDE_PROJECT_DIR\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "decide.feedback",
+   "kind": "auto",
+   "moment": "the owner types `feedback: <who> | <what>` or `fixed: <n>`; a new session while items are open",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*(feedback|fixed):"
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear",
+     "when": {
+      "has": [
+       "docs/feedback.md"
+      ]
+     }
+    }
+   ],
+   "does": "logs what people said, shows the oldest open items at a start, closes them",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/decide_feedback.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/decide_feedback.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "decide.voice",
+   "kind": "auto",
+   "moment": "the owner types `voice: <their words>`; a prompt that asks for copy while docs/voice.md exists",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*voice:"
+     }
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(re-?)?(write|draft|word|phrase|polish|punch up|come up with)\\b[^.\\n]*\\b(\\w*\\s?copy|headlines?|taglines?|slogans?|\\w+\\s?page|hero|posts?|tweets?|newsletter|ads?|description)\\b",
+      "has": [
+       "docs/voice.md"
+      ]
+     }
+    }
+   ],
+   "does": "keeps the audience's words and points at them when copy is written",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/decide_voice.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "goal.four",
+   "kind": "auto",
+   "moment": "the owner starts a prompt with `ramble:`",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*ramble:"
+     }
+    }
+   ],
+   "does": "names the open questions of a ramble (what for, what it looks like, when done, good enough)",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/goal_four.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "index.cold",
+   "kind": "request",
+   "moment": "the owner asks which folders nobody has touched for a long time",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(folders?|director(y|ies)|parts of (the|this|our) repo)\\b.{0,60}\\b(untouched|not (been )?(touched|changed)|haven'?t (been )?(touched|changed)|unchanged|nobody (touches|touched)|cold|abandoned)\\b|\\b(untouched|cold|abandoned) (folders?|directories)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/cold_files.py .",
+   "how": "answer",
+   "does": "lists the folders with no commit in a year; it writes nothing",
+   "words": [
+    "which folders have not been touched in a year",
+    "list the abandoned folders"
+   ]
+  },
+  {
+   "piece": "index.count",
+   "kind": "request",
+   "moment": "the owner asks how many tokens a file or text is",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bhow many tokens\\b.{0,30}\\b(is|are|does|do|would|in)\\b(?!.{0,40}\\b(session|context|left|used?|using|spent|spend|cost|turn|today|week|month)\\b)|\\b(token count|count the tokens) (of|in|for)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/count.py real {words}",
+   "how": "offer",
+   "does": "counts a file's real tokens (one small model call a file)",
+   "words": [
+    "how many tokens is CLAUDE.md",
+    "count the tokens in docs/handoff.md"
+   ]
+  },
+  {
+   "piece": "index.design",
+   "kind": "request",
+   "moment": "the owner asks whether colours, fonts or sizes have drifted",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(design (system|tokens?)|colou?rs?|palette|fonts?|styles?|styling)\\b.{0,50}\\b(drift\\w*|consistent|inconsistent|consistency|near.?twins?|duplicated?|too many)\\b|\\b(drifted|inconsistent|duplicate|too many|near.?twin)\\b.{0,15}\\b(colou?rs?|fonts?|styles|font sizes)\\b|\\b(which|how many|list (all )?(the )?)\\s?(colou?rs|fonts)\\b",
+      "has": [
+       "*.css",
+       "*.html",
+       "**/*.css",
+       "**/*.scss",
+       "**/*.html",
+       "**/*.jsx",
+       "**/*.tsx",
+       "**/*.vue",
+       "**/*.svelte"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/index_design.py .",
+   "how": "answer",
+   "does": "lists the colours, fonts and sizes in use and names near-twins",
+   "words": [
+    "are the colours on the site consistent",
+    "how many fonts do we use"
+   ]
+  },
+  {
+   "piece": "index.hash",
+   "kind": "request",
+   "moment": "the owner asks what changed since a named job last ran",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what|which)\\b.{0,30}\\b(changed|new)\\b.{0,10}\\bsince\\b.{0,40}\\b(index\\w*|digest\\w*|summar\\w+|night (run|job)|job|marked)\\b",
+      "has": [
+       ".claude/digests.json"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/digests.py changed {words}",
+   "how": "offer",
+   "does": "names the files new, changed or gone since the job marked them",
+   "words": [
+    "which files changed since the last index build"
+   ]
+  },
+  {
+   "piece": "index.sessions",
+   "kind": "request",
+   "moment": "the owner asks what an earlier session said",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what|where|which|find|search|look|did|who|when|remember)\\b.{0,80}\\b(last|earlier|previous|past|old|older|other|another)( \\w+)? (sessions?|chats?|conversations?|transcripts?)\\b",
+      "not_prompt": "^\\s*(go on|continue|resume|pick up|carry on)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/sessions.py find {words}",
+   "how": "answer",
+   "does": "finds the lines of past sessions that hold the words, with session and turn",
+   "words": [
+    "what did we say about the exporter last session",
+    "find 'retention limit' in my old sessions"
+   ]
+  },
+  {
+   "piece": "packet.delta",
+   "kind": "auto",
+   "moment": "a reply that ends after new commits; the next session's start",
+   "on": [
+    {
+     "event": "Stop"
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear|compact"
+    }
+   ],
+   "does": "tells a new session what the last one was asked and which commits came of it",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\""
+     },
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/delta_chain.py\""
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\""
+     },
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/delta_chain.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "packet.fix",
+   "kind": "auto",
+   "moment": "the owner types `next: a; b; c` or `fix: <command>`; the next session's start",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "^\\s*(next|fix):"
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear|resume"
+    }
+   ],
+   "does": "gives the next session the last commit, the next moves and one command",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup|clear|resume",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/packet_fix.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/packet_fix.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.absent",
+   "kind": "auto",
+   "moment": "a search or a read that finds nothing; the next session's start",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Glob|Grep"
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Read"
+    },
+    {
+     "event": "SessionStart",
+     "when": {
+      "has": [
+       ".claude/absent.jsonl"
+      ]
+     }
+    }
+   ],
+   "does": "tells the next session what was looked for and is not there",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Glob|Grep",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\""
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Read",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.again",
+   "kind": "auto",
+   "moment": "the first prompt of a session",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "hands over the answer an earlier session gave to the same request",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/again.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.blindspot",
+   "kind": "request",
+   "moment": "the owner asks which of their questions no note answers",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what|which)\\b.{0,40}\\b(questions?|requests?|things)\\b.{0,40}\\b(no|without|not in|missing from|lack)\\b.{0,30}\\b(notes?|memory|docs?)\\b|\\b(gaps?|blind ?spots?|holes?|missing)\\b.{0,15}\\b(in|from) (the |my |our |your )?(memory|notes)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/blindspot.py",
+   "how": "answer",
+   "does": "lists past sessions' first requests that no note covers",
+   "words": [
+    "which questions have no note behind them",
+    "what gaps are in the memory"
+   ]
+  },
+  {
+   "piece": "recall.cited",
+   "kind": "auto",
+   "moment": "a reply's end, where memory.decay keeps count of the notes read",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "has": [
+       ".claude/memory-reads.json"
+      ]
+     }
+    }
+   ],
+   "does": "records which notes read were used, for memory.decay's `cold` list; says nothing",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/recall_cited.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.diffnote",
+   "kind": "auto",
+   "moment": "a new session after the memory changelog grew",
+   "on": [
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear",
+     "when": {
+      "has": [
+       "**/*.md"
+      ]
+     }
+    }
+   ],
+   "does": "shows the changelog rows added since the last look",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup|clear",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/recall_diffnote.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.dupe",
+   "kind": "request",
+   "moment": "the owner asks whether notes repeat or contradict each other",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(?:notes?|docs?|documents?|documentation|memory)\\b.{0,40}\\b(contradict\\w*|disagree\\w*|conflict\\w*|duplicat\\w*|repeat each other|say the same|overlap\\w*|dead links?|orphan\\w*)\\b|\\b(contradict\\w*|duplicated?|conflicting|overlapping|orphan(ed)?|dead links?)\\b.{0,20}\\b(?:notes?|docs?|documents?|documentation|memory)\\b",
+      "has": [
+       "**/*.md"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/dupe.py . ; python3 -S -B .claude/hooks/dupe.py --keys . ; python3 -S -B .claude/hooks/dupe.py --links .",
+   "how": "offer",
+   "does": "pairs notes that say the same, keys with different numbers, dead links",
+   "words": [
+    "do any of my notes contradict each other",
+    "find duplicate notes"
+   ]
+  },
+  {
+   "piece": "recall.pinned",
+   "kind": "auto",
+   "moment": "a compaction, where notes hold `pin:` lines",
+   "on": [
+    {
+     "event": "PreCompact",
+     "when": {
+      "has": [
+       "**/*.md"
+      ]
+     }
+    }
+   ],
+   "does": "puts the pinned lines into the summary request",
+   "hooks": {
+    "PreCompact": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/recall_pinned.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.situate",
+   "kind": "auto",
+   "moment": "a prompt that the project's notes answer",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "has": [
+       ".claude/recall.json"
+      ],
+      "not_prompt": "^\\s*/"
+     }
+    }
+   ],
+   "does": "adds the passages of the notes that match, only when they share telling words",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/recall_focus.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recall.symbolcheck",
+   "kind": "request",
+   "moment": "the owner asks whether the notes still match the code",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(?:notes?|docs?|documents?|documentation|memory)\\b.{0,40}\\b(stale|out ?dated|out of date|up to date|still (right|true|correct|valid|match\\w*|exists?)|(match|fit)(es)? the code)\\b|\\b(stale|outdated|out.of.date)\\b.{0,20}\\b(?:notes?|docs?|documents?|documentation|memory)\\b",
+      "has": [
+       "docs/*.md",
+       "memory/**/*.md"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/symbolcheck.py",
+   "how": "answer",
+   "does": "lists code names in memory/ and docs/ that stand in no code file any more",
+   "words": [
+    "are the docs still right",
+    "which notes are out of date"
+   ]
+  },
+  {
+   "piece": "shutdown.mine",
+   "kind": "auto",
+   "moment": "a last reply that promises work and ends",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "\\b(I['\\u2019]ll|I will|going to|let me|next,? I)\\b"
+     }
+    }
+   ],
+   "does": "sends the session back once: do it now or say why not",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/shutdown_mine.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "sleep.runner",
+   "kind": "auto",
+   "moment": "a session's end, where config/night.txt lists jobs",
+   "on": [
+    {
+     "event": "SessionEnd",
+     "when": {
+      "has": [
+       "config/night.txt"
+      ]
+     }
+    }
+   ],
+   "does": "starts the night jobs in their own process",
+   "hooks": {
+    "SessionEnd": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/sleep_runner.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "antigram.base",
+   "kind": "auto",
+   "moment": "before a shell command like one this project recorded as a mistake; and when the owner rules a command out for good",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "has": [
+       ".claude/incidents.txt"
+      ]
+     }
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(never|don'?t ever|do not ever) (run|call|type|execute)\\b|\\bthat command (wiped|deleted|broke|destroyed|killed|ruined)\\b"
+     }
+    }
+   ],
+   "does": "puts the recorded lesson in front of the command; tells how to keep a new one",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/antigram.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/antigram.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "firstlook.refs",
+   "kind": "auto",
+   "moment": "the owner asks for something that is looked at, and references/ holds examples they chose",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "has": [
+       "references/*"
+      ],
+      "prompt": "\\b(pages?|web ?sites?|sites?|ui|ux|css|re-?design|layout|mock-?ups?|wireframes?|logos?|banners?|posters?|typography|fonts?|hero|look and feel|visual|colou?r|design|restyle|style)\\b"
+     }
+    }
+   ],
+   "does": "names the first five references with their shape and says to open the pictures with Read",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/firstlook_refs.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guide.pc",
+   "kind": "request",
+   "moment": "the owner asks for the commands to run on their Windows PC",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(commands?|lines?|steps?|what (do|should|can) i (run|paste|type|do))\\b[^.\\n]{0,60}\\b(powershell|(my|the) (windows )?pc|(my|on|for) windows)\\b|\\b(powershell|windows|pc) (commands?|lines?|steps?)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/guide_pc.py 'C:\\<repo folder>' \"<step>\" \"<step>\"",
+   "how": "offer",
+   "does": "turns each step into one PowerShell 5 line that first goes to the repo folder and stops anywhere else, or refuses it with the reason",
+   "words": [
+    "give me the commands to run on my PC",
+    "what do I paste in PowerShell to get this",
+    "write it as PowerShell lines please",
+    "what should I run on my Windows PC to update"
+   ]
+  },
+  {
+   "piece": "ledger.drift",
+   "kind": "auto",
+   "moment": "a session starts and a recorded fact's file has changed since; the owner asks to be told when a file changes",
+   "on": [
+    {
+     "event": "SessionStart",
+     "matcher": "startup",
+     "when": {
+      "has": [
+       "config/ledger.jsonl",
+       "claims.md"
+      ]
+     }
+    },
+    {
+     "event": "Stop",
+     "when": {
+      "has": [
+       "config/ledger.jsonl"
+      ]
+     }
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(tell|warn|remind|alert) (me|us) (if|when|once|whenever)\\b|\\bpin (this|that|the) (fact|claim|number|result|finding)\\b"
+     }
+    }
+   ],
+   "does": "counts and names the recorded facts whose file changed; tells how to record one",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/ledger_drift.py\" --hook"
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/ledger_drift.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/ledger_drift.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "ledger.grades",
+   "kind": "auto",
+   "moment": "after an edit to a file of graded claims (`id | grade | text | from: ids`)",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write",
+     "when": {
+      "path": "\\.(md|txt)$"
+     }
+    }
+   ],
+   "does": "names each claim that says more than its weakest source",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/grades.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "ledger.record",
+   "kind": "request",
+   "moment": "the owner asks to keep the result of a run or an experiment",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(record|log|save|keep|write down) (this|that|the|these|those|all|every|each) ([\\w-]+ ){0,2}(runs?(?![ -]?time)|bench(mark)? results?|benchmarks?|experiments?|measurements?|trials?)\\b(?! (time|of each))|\\bkeep a (record|log|ledger) of (the |these |all |every |each )?([\\w-]+ )?(runs?|experiments?|trials?)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/ledger.py add --task <what was tried> --model <model or -> --arm <variant> --verdict RIGHT|WRONG --usd <cost>",
+   "how": "offer",
+   "does": "keeps a run in config/ledger.md, summed per variant; `decide ... --decided X --because Y` keeps what was chosen and why",
+   "words": [
+    "record this run in the ledger",
+    "keep a record of these experiments",
+    "log that benchmark result",
+    "save all three trials"
+   ]
+  },
+  {
+   "piece": "ledger.tries",
+   "kind": "request",
+   "moment": "the owner asks which variant won",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "has": [
+       "config/ledger.md"
+      ],
+      "prompt": "\\b(which|what) (arm|variant|config(uration)?|setup|setting|prompt|model)\\b[^.\\n]{0,40}\\b(won|wins|best|cheapest|winner)\\b|\\bbest of (how many|n)\\b|\\bwho won\\b|\\bwhat (is|was) the (winner|winning (arm|variant|setup))\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/tries.py",
+   "how": "answer",
+   "does": "the surest variant of each task, with how many were tried",
+   "words": [
+    "which variant won?",
+    "which model was the cheapest that got it right",
+    "what was the winning arm"
+   ]
+  },
+  {
+   "piece": "owner.todo",
+   "kind": "auto",
+   "moment": "Claude's reply leaves something only the owner can do; the next session starts; the owner asks what is left for them",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "👉|\\b(for you|you('ll| will)?( still)? (need|have) to|only you|need(s|ed)? from you|over to you|your (part|turn)|(what|things?) you)\\b"
+     }
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear|resume"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what do i (do|need to do|have to do)|what'?s left for me|my to-?dos?|owner to-?dos?)\\b|^\\s*to-?dos?\\s*\\??\\s*$|^\\s*done\\s+(all|\\d)"
+     }
+    }
+   ],
+   "does": "keeps what Claude asked of the owner, shows it at the next start and on \"what do I do\", ticks it off on \"done 2\"",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup|clear|resume",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\""
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/owner_todo.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recipe.bash",
+   "kind": "auto",
+   "moment": "after a command that worked (kept without a word); the third session that runs the same three commands in a row; the owner asks for a script of what was done",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|Edit|Write",
+     "when": {
+      "not_command": "^\\s*(ls|cat|head|tail|grep|rg|pwd|wc|git (status|log|diff|show))\\b[^;&|<>$`\\n]*$"
+     }
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(script|recipe|replay)\\b"
+     }
+    }
+   ],
+   "does": "offers a script for a chore done by hand again and again, or for this session's commands",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|Edit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/recipe_bash.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/recipe_bash.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "recipe.skill",
+   "kind": "request",
+   "moment": "the owner asks to keep what was just done as a skill",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(turn|make|save|keep|write|draft|store)\\b[^.\\n]{0,60}\\b(into|as|in) (a |an |our |my )?(new |reusable |own )?skill\\b|\\bmake (a|an?other|the) skill (out of|from|for) (this|that|it|what)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/recipe_skill.py <lowercase-name>",
+   "how": "offer",
+   "does": "drafts the skill from the transcript (your prompts in order, tools, files made) into docs/skill-drafts/, never over an older draft",
+   "words": [
+    "turn what we just did into a skill",
+    "save this as a skill",
+    "make a skill out of this process"
+   ]
+  },
+  {
+   "piece": "route.allowance",
+   "kind": "auto",
+   "moment": "a helper starts",
+   "on": [
+    {
+     "event": "SubagentStart"
+    }
+   ],
+   "does": "tells the helper how long its reply may be and after how many calls to stop, unless its brief asks otherwise",
+   "hooks": {
+    "SubagentStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/allowance.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "route.dupspawn",
+   "kind": "auto",
+   "moment": "before a helper is sent",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Agent|Task"
+    }
+   ],
+   "does": "refuses a brief already sent this session when nothing has changed since",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Agent|Task",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/route_dupspawn.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "route.stoploss",
+   "kind": "auto",
+   "moment": "after each answer a helper reads",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Read|Bash|PowerShell|Grep|Glob|WebFetch|WebSearch|mcp__.*",
+     "when": {
+      "helper": true
+     }
+    }
+   ],
+   "does": "tells one helper once that it has read past its cap",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/route_stoploss.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "route.card",
+   "kind": "request",
+   "moment": "the owner asks to remember what was learned about a file or folder, in a repo with fractal cards",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "has": [
+       ".claude/fractal*",
+       ".claude/hooks/fractal.py",
+       "graphify-out/graph.json"
+      ],
+      "prompt": "\\b(remember|keep|note|save|write down) (that |this |it |what (you|we|the helpers?|it) (just )?(found|learned|learnt|know|read)[^.\\n]{0,20} )?(about|on|for|to) (this|that|the|each|its|every) ([\\w./-]+ ){0,2}(card|folder|file|module|package)s?\\b|\\b(update|patch|fill in) the ([\\w./-]+ )?cards?\\b"
+     }
+    }
+   ],
+   "run": "echo '{\"<folder/ or file>\": \"<one line about it>\"}' | python3 .claude/hooks/card_patch.py apply -",
+   "how": "offer",
+   "does": "puts one checked line on the card of a file or folder; a missing file or a false quote refuses it",
+   "words": [
+    "remember what you learned about this folder",
+    "keep what the helper found for the src/ folder",
+    "update the cards"
+   ]
+  },
+  {
+   "piece": "route.helpcost",
+   "kind": "request",
+   "moment": "before a helper is started from the shell with `claude -p`",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash",
+     "when": {
+      "command": "(^|[;&|(\\n]\\s*|\\s)claude\\s([^;&|\\n]*\\s)?(-p|--print)\\b",
+      "not_command": "helpcost\\.py|--selftest"
+     }
+    }
+   ],
+   "once": "session",
+   "run": "python3 .claude/hooks/helpcost.py run --arm <variant> --task <task> -- claude -p --output-format json ...",
+   "how": "offer",
+   "does": "the same start line through this wrapper leaves its model, tokens and cost in .claude/state/helper-ledger.txt, a failure too"
+  },
+  {
+   "piece": "route.focus",
+   "kind": "auto",
+   "moment": "the owner's prompt begins like past sessions did; and at a start, when the table is missing or 12 hours old",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup"
+    }
+   ],
+   "does": "names the files those sessions went to; the start learns the table in the background and says nothing",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/route_focus.py\" --hook"
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/route_focus.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "route.reflex",
+   "kind": "auto",
+   "moment": "the owner types a phrase git alone can answer (status, recent commits, unpushed); or comes back after an hour to a session of 150,000 tokens",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "answers from git with no model request; warns once that the cache has expired and /compact is cheaper",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/reflex.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "coupling.git",
+   "kind": "auto",
+   "moment": "after an edit to a file that usually changes together with another",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit"
+    }
+   ],
+   "does": "names up to three files that changed with it in at least half of its commits, once a file",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/coupling_git.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "graphify.base+repos",
+   "kind": "auto",
+   "moment": "before a new code file is written, where config/repos.txt names other projects",
+   "on": [
+    {
+     "event": "SessionStart",
+     "when": {
+      "has": [
+       "config/repos.txt"
+      ]
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Write",
+     "when": {
+      "path": "\\.\\w+$",
+      "has": [
+       "config/repos.txt"
+      ]
+     }
+    }
+   ],
+   "does": "names what another project of the owner already defines under the same name, and where",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_repos.py\""
+     }
+    ],
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py\""
+     },
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/graph_repos.py\" --start"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "gravity.fanin",
+   "kind": "request",
+   "moment": "the owner asks which files the rest of the code leans on",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|find|list|show)\\b[^.?!\\n]{0,40}\\b(files?|modules?)\\b[^.?!\\n]{0,40}\\b(most (imported|used|depended)|imported (the )?most|(everything|everyone|most of the (code|project)|the rest)( else)? (depends?|leans?|relies|builds?|imports?))\\b|\\b(most[- ]imported|most[- ]depended[- ]on|core|central|load-bearing) (files|modules)\\b(?=[^.?!\\n]*\\?|\\s*$| (of|in) (this|the|our|my))|\\bwhich (files?|modules?) (should|do|must) (i|we|you) read first\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/gravity_fanin.py",
+   "how": "answer",
+   "does": "lists the 15 files most others import",
+   "words": [
+    "which files does most of the project import?",
+    "what are the core modules of this repo",
+    "which files should I read first"
+   ]
+  },
+  {
+   "piece": "mirror.agents",
+   "kind": "request",
+   "moment": "the owner asks for an AGENTS.md, or for other agents to follow the same rules",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(make|write|create|add|generate|update|sync|refresh|need|want|build|mirror)\\b[^.?!\\n]{0,50}\\bAGENTS\\.md\\b|\\b(codex|cursor|copilot|gemini|aider|other agents?)\\b[^.?!\\n]{0,40}\\b(follow|obey|know|keep|get|see)\\b[^.?!\\n]{0,20}\\b(the |our |my )?(same )?(rules|CLAUDE\\.md)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/mirror_agents.py",
+   "how": "answer",
+   "does": "prints the block for AGENTS.md: the rule files, what is denied or asked first, and the checks; it writes nothing",
+   "words": [
+    "write an AGENTS.md for this repo",
+    "make Codex follow the same rules",
+    "sync AGENTS.md with my Claude settings"
+   ]
+  },
+  {
+   "piece": "orphans.unref",
+   "kind": "request",
+   "moment": "the owner asks which files nothing uses",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(unused|orphan(ed)?|unreferenced|dead) (files?|scripts?|modules?)\\b|\\b(files?|scripts?|modules?)\\b[^.?!\\n]{0,20}\\b(nothing|nobody|no ?one|no other file)\\b[^.?!\\n]{0,12}\\b(uses?|names?|imports?|needs?|references?|calls?|mentions?)\\b|\\b(which|what) (files?|scripts?|modules?)\\b[^.?!\\n]{0,30}\\b(are(n't| not)|is(n't| not)|not|never) (being )?(used|referenced|imported|needed)\\b|\\b(which|what) (files?|scripts?|modules?) (are|is) (unused|orphaned|dead|unreferenced)\\b",
+      "not_prompt": "\\b(unused|dead) (files?|scripts?|modules?) (descriptor|handle|system|in (the )?trash)"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/orphans_unref.py",
+   "how": "answer",
+   "does": "lists tracked files no other file names: a question, not a verdict",
+   "words": [
+    "which files are unused?",
+    "find orphaned scripts",
+    "what files does nothing use"
+   ]
+  },
+  {
+   "piece": "page.cta",
+   "kind": "request",
+   "moment": "the owner asks whether a page leads its reader to the button or form it is for",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(call[- ]to[- ]action|cta)s?\\b|\\bdead[- ]ends?\\b[^.?!\\n]{0,30}\\b(page|site|section)\\b|\\b(page|site|sections?)\\b[^.?!\\n]{0,30}\\bdead[- ]ends?\\b|\\b(page|site|section)\\b[^.?!\\n]{0,40}\\b(leads?|points?|brings?|gets?)\\b[^.?!\\n]{0,30}\\b(to|people|visitors?|readers?)\\b[^.?!\\n]{0,20}\\b(button|form|book(ing)?|sign[- ]?up|order|checkout)\\b",
+      "has": [
+       "*.html",
+       "*/*.html",
+       "**/*.html"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/page_cta.py <page.html>",
+   "how": "offer",
+   "does": "for each section: does it hold the page's main action, point elsewhere, or end dead",
+   "words": [
+    "does every section have a call to action?",
+    "are there dead ends on the landing page",
+    "does the page lead people to the booking form"
+   ]
+  },
+  {
+   "piece": "page.ship",
+   "kind": "request",
+   "moment": "the owner asks whether a web page can go out; and before a command that publishes one",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(page|site|web ?site|landing page|html)\\b[^.?!\\n]{0,40}\\b(ready (to|for) (ship|publish|launch|go live|deploy|share|send|release)|go(es)? live|broken links?|placeholders?)\\b|\\b(ship|publish|launch|deploy|check|share)\\b[^.?!\\n]{0,20}\\b(the |my |our |this )(web ?site|landing page|site|page|html)\\b(?! (object|class|table|cache|size|number|fault|component|template))|\\b(broken|dead) links?\\b",
+      "has": [
+       "*.html",
+       "*/*.html",
+       "**/*.html"
+      ]
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "\\b(netlify deploy|vercel( deploy| --prod|\\s*$)|surge\\s|wrangler (pages )?(deploy|publish)|firebase deploy|gh-pages|aws s3 (sync|cp)\\b.*(html|site|public|dist))",
+      "not_command": "page_ship\\.py",
+      "has": [
+       "*.html",
+       "*/*.html",
+       "**/*.html"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/page_ship.py <site folder>",
+   "how": "offer",
+   "does": "finds dead links, missing pictures, localhost links and placeholder text in a site folder; exit 1 on a FAIL",
+   "words": [
+    "is the site ready to go live?",
+    "check the landing page before I share it",
+    "any broken links on the page"
+   ]
+  },
+  {
+   "piece": "page.stranger",
+   "kind": "request",
+   "moment": "the owner asks how a page reads to someone who has never seen it",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(stranger|visitor|newcomer|first[- ]time (reader|visitor|user)|someone new|customer|somebody new)s?\\b[^.?!\\n]{0,50}\\b(see|sees|understand|get|gets|think|read|reads|know|land)\\b[^.?!\\n]{0,40}\\b(page|site|it|first)\\b|\\b(page|site)\\b[^.?!\\n]{0,40}\\b(clear|make sense|understandable|first (screen|impression))\\b[^.?!\\n]{0,30}\\b(to|for|stranger|visitor|someone|people|\\?)|\\bfirst (screen|impression) of (the|my|this|our) (page|site|landing page)\\b",
+      "has": [
+       "*.html",
+       "*/*.html",
+       "**/*.html"
+      ]
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/page_stranger.py <page.html>",
+   "how": "offer",
+   "does": "reads the page as a stranger does: what is it, what do I do, why believe it, can everyone read it",
+   "words": [
+    "what does a visitor see first on the page?",
+    "is the landing page clear to someone new",
+    "would a stranger understand this page"
+   ]
+  },
+  {
+   "piece": "watch.age",
+   "kind": "request",
+   "moment": "the owner asks how old the code is, or which parts are oldest",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bhow old (is|are) (the |this |our |my )?(code( ?base)?|repo|folders?|parts?|modules?)\\b|\\b(which|what|where)\\b[^.?!\\n]{0,30}\\b(oldest|youngest|newest)\\b[^.?!\\n]{0,15}\\b(code|folders?|parts?|modules?)\\b|\\b(oldest|youngest) (code|folders?|parts?) (in|of) (the|this|our|my)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/watch_age.py",
+   "how": "answer",
+   "does": "the median and oldest age of the lines in each top-level folder",
+   "words": [
+    "how old is this code?",
+    "which is the oldest code in the repo",
+    "what are the oldest folders"
+   ]
+  },
+  {
+   "piece": "watch.authors",
+   "kind": "request",
+   "moment": "the owner asks who wrote or knows which part of the code",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bwho (wrote|knows|owns|built|made|maintains) (most of |all of )?(the |this |that |our |which |what )?([\\w./-]+ )?(code( ?base)?|parts?|folders?|modules?|repo|project)\\b|\\bbus factor\\b|\\bonly one person (knows|wrote|understands)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/watch_authors.py",
+   "how": "answer",
+   "does": "the main author of each folder and their share of its lines",
+   "words": [
+    "who wrote most of this code?",
+    "what is the bus factor here",
+    "who knows which part of the repo"
+   ]
+  },
+  {
+   "piece": "watch.churn",
+   "kind": "request",
+   "moment": "the owner asks which files keep changing",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|list|find|show)\\b[^.?!\\n]{0,20}\\b(files?|parts?|modules?|code)\\b[^.?!\\n]{0,25}\\b(keeps? (changing|being (changed|edited|rewritten|touched)|getting (changed|edited|rewritten))|chang(e|es|ed|ing) (the )?(most|all the time|again and again|most often)|(most|often) (changed|edited|rewritten)|churn\\w*)\\b|\\b(hot ?spots?|most[- ](changed|edited) files|(code|file) churn)\\b(?! (on|in) the (map|page|image|screen))"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/watch_churn.py",
+   "how": "answer",
+   "does": "the files changed in the most commits of the last 90 days, and those edited again in the last ten",
+   "words": [
+    "which files keep changing?",
+    "what are the most changed files",
+    "show me the hotspots"
+   ]
+  },
+  {
+   "piece": "watch.ci",
+   "kind": "auto",
+   "moment": "a session starts on a commit whose CI failed",
+   "on": [
+    {
+     "event": "SessionStart"
+    }
+   ],
+   "does": "says why CI failed in one line, or that it never ran for billing; once a commit",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "startup|clear|resume",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_ci.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "watch.design",
+   "kind": "auto",
+   "moment": "after an edit that writes a raw colour in a project with named colours",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit",
+     "when": {
+      "path": "\\.(css|scss|sass|less|html?|jsx|tsx|vue|svelte|astro)$"
+     }
+    }
+   ],
+   "does": "names the token that holds that colour, or the nearest one",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_design.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "watch.merge",
+   "kind": "auto",
+   "moment": "the owner asks \"can I merge\", says \"merged\" or asks to close; and once when the PR is ready",
+   "on": [
+    {
+     "event": "Stop"
+    },
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\bmerge(d|able|\\b)|\\bmerging\\b|\\b(can (i|we) (close|end|stop)|ready to (close|end)|close (the|this) session)\\b"
+     }
+    }
+   ],
+   "does": "answers from git and GitHub: YES with the steps, or NOT YET with what is missing and who does it",
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_merge.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_merge.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "watch.retro",
+   "kind": "request",
+   "moment": "the owner asks what happened in the project this week",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what|how) (did|have|has|was|were|happened|changed|got)\\b[^.?!\\n]{0,40}\\b(this|last|past) (week|month|\\d+ days)\\b(?!['’]s? (run|bill|report|invoice))|\\b(retro|retrospective|weekly (summary|review|recap)|week in review|recap of the week)\\b",
+      "not_prompt": "\\b(sales|revenue|customers?|orders?|weather|spen[dt]|cost|tokens?|usage|sessions?)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/watch_retro.py",
+   "how": "answer",
+   "does": "the last seven days on one screen: commits, reverts, most touched files, biggest commit, new to-dos (--days 30 for a month)",
+   "words": [
+    "what did we do this week?",
+    "what changed in the last week",
+    "give me a weekly summary"
+   ]
+  },
+  {
+   "piece": "watch.reverts",
+   "kind": "request",
+   "moment": "the owner asks what was tried and taken out again",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(what|which|have we|did we|has|was|find|list|show)\\b[^.?!\\n]{0,50}\\b(tried (and|but|then) (\\w+ ){0,3}(backed out|reverted|undone|undid|removed|dropped|taken out|abandoned)|(got |been |were |was )?(reverted|backed out|undone|rolled back)|undid)\\b(?! (by|to|in) (this|the) (function|commit you))|\\b(list|show|find) (all |the |past )*(reverts|reverted commits|failed attempts|backouts)\\b",
+      "not_prompt": "^\\s*(please )?(revert|undo|roll ?back)\\b|\\bwhy (was|is|were)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/watch_reverts.py",
+   "how": "answer",
+   "does": "lists the reverts in git's history, also the silent ones that no message names",
+   "words": [
+    "what have we tried and backed out?",
+    "which changes were reverted",
+    "list the reverts"
+   ]
+  },
+  {
+   "piece": "watch.silence",
+   "kind": "auto",
+   "moment": "after a tool, when nothing was said to the owner for five minutes",
+   "on": [
+    {
+     "event": "PostToolUse"
+    }
+   ],
+   "does": "asks for one plain line on what is being done and what is left; once a silence",
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_silence.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "watch.swallowed",
+   "kind": "auto",
+   "moment": "a session starts after a hook failed without a word",
+   "on": [
+    {
+     "event": "SessionStart"
+    }
+   ],
+   "does": "names each hook that failed, how often, and its last error; once",
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/watch_swallowed.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "watch.todos",
+   "kind": "request",
+   "moment": "the owner asks which TODO or FIXME marks the newest commits left in the code",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(which|what|any|list|show|find|new|recent|open|left|remaining|are there)\\b[^.?!\\n]{0,30}\\b(TODOs?|FIXMEs?|to-?do (marks?|comments?|markers?))\\b[^.?!\\n]{0,30}\\b(added|new|recent(ly)?|left|open|still|remain(ing)?|in the (code|repo|project)|last|commits?)\\b|\\b(new|recent|latest|open|remaining) (TODOs|FIXMEs|(TODO|FIXME|to-?do) (marks?|comments?|markers?))\\b|\\b(list|show|find) (me )?(all |the |our )*(TODOs|FIXMEs)\\b",
+      "not_prompt": "\\b(my|for me|todo (app|list|item|page|api|component))\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/watch_todos.py --list",
+   "how": "answer",
+   "does": "the TODO, FIXME, XXX and HACK lines added in the last ten commits that still stand in their file",
+   "words": [
+    "any TODOs left in the code?",
+    "which TODOs were added lately",
+    "list the FIXMEs"
+   ]
+  }
+ ],
+ "files": {
+  ".claude/bin/fixtests.py": "kits/limit/run/run.fixtests/fixtests.py",
+  ".claude/hooks/absent.py": "kits/find/recall/recall.absent/absent.py",
+  ".claude/hooks/again.py": "kits/find/recall/recall.again/again.py",
+  ".claude/hooks/allowance.py": "kits/find/route/route.allowance/allowance.py",
+  ".claude/hooks/antigram.json": {
+   "made by": "antigram.base",
+   "text": "{\n\"threshold\": 0.38,\n\"corpus_commands\": 0,\n\"parts\": 0,\n\"df\": {},\n\"signatures\": []\n}"
+  },
+  ".claude/hooks/antigram.py": "kits/remember/antigram/antigram.base/antigram.py",
+  ".claude/hooks/append_check.py": "checks/logs/logs.append/append_check.py",
+  ".claude/hooks/assay_flip.py": "checks/assay/assay.flip/assay_flip.py",
+  ".claude/hooks/assay_order.py": "checks/assay/assay.order/assay_order.py",
+  ".claude/hooks/bill.py": "kits/limit/budget/budget.bill/bill.py",
+  ".claude/hooks/blindspot.py": "kits/find/recall/recall.blindspot/blindspot.py",
+  ".claude/hooks/budget_cap.py": "kits/limit/budget/budget.cap/budget_cap.py",
+  ".claude/hooks/budget_meter.py": "kits/limit/budget/budget.meter/budget_meter.py",
+  ".claude/hooks/budget_spend.py": "kits/limit/budget/budget.spend/budget_spend.py",
+  ".claude/hooks/budget_tide.py": "kits/limit/budget/budget.tide/budget_tide.py",
+  ".claude/hooks/cache_blame.py": "kits/limit/cache/cache.blame/cache_blame.py",
+  ".claude/hooks/cache_hookbytes.py": "kits/limit/cache/cache.hookbytes/cache_hookbytes.py",
+  ".claude/hooks/cache_probe.py": "kits/limit/cache/cache.probe/cache_probe.py",
+  ".claude/hooks/cache_stub.py": "kits/limit/cache/cache.stub/cache_stub.py",
+  ".claude/hooks/cache_twins.py": "kits/limit/cache/cache.twins/cache_twins.py",
+  ".claude/hooks/canary.py": "checks/guard/guard.canary/canary.py",
+  ".claude/hooks/card_patch.py": "kits/find/route/route.card/card_patch.py",
+  ".claude/hooks/chaos_env.py": "kits/test/chaos/chaos.env/chaos_env.py",
+  ".claude/hooks/check_gate.py": "checks/gate/gate.base/check_gate.py",
+  ".claude/hooks/cold_files.py": "kits/find/index/index.cold/cold_files.py",
+  ".claude/hooks/compact_lossdiff.py": "kits/remember/compact/compact.lossdiff/compact_lossdiff.py",
+  ".claude/hooks/count.py": "kits/find/index/index.count/count.py",
+  ".claude/hooks/coupling_git.py": "kits/find/coupling/coupling.git/coupling_git.py",
+  ".claude/hooks/dead_weight.py": "kits/limit/budget/budget.dead/dead_weight.py",
+  ".claude/hooks/decide_feedback.py": "kits/remember/decide/decide.feedback/decide_feedback.py",
+  ".claude/hooks/decide_voice.py": "kits/remember/decide/decide.voice/decide_voice.py",
+  ".claude/hooks/delta_chain.py": "kits/remember/packet/packet.delta/delta_chain.py",
+  ".claude/hooks/digests.py": "kits/find/index/index.hash/digests.py",
+  ".claude/hooks/docs_commands.py": "checks/docs/docs.commands/docs_commands.py",
+  ".claude/hooks/doctor_cloud.py": "checks/doctor/doctor.cloud/doctor_cloud.py",
+  ".claude/hooks/dry_switch.py": "kits/limit/dry/dry.switch/dry_switch.py",
+  ".claude/hooks/dupe.py": "kits/find/recall/recall.dupe/dupe.py",
+  ".claude/hooks/dupes.py": "kits/test/lift/lift.dupes/dupes.py",
+  ".claude/hooks/entropy_zlib.py": "kits/find/entropy/entropy.zlib/entropy_zlib.py",
+  ".claude/hooks/firstlook_refs.py": "kits/find/firstlook/firstlook.refs/firstlook_refs.py",
+  ".claude/hooks/focus.py": {
+   "made by": "recall.situate",
+   "text": "#!/usr/bin/env python3\n\"\"\"focus.py: build a small per-question context from a big folder of text, verbatim, by section.\nTested 2026-11-19 on a 627k-token corpus (docs + memory), 36 held-out questions (corrected key): answer key in the context\n33/36 at ~1.1k real tokens, 34/36 at ~2.6k (reader-graded full 88.6k memory: 33/36).\nCorrection lines: a line recording \"old -> new\" whose old number sits in a picked passage is appended after the passages\n(<= 4 lines, <= 150 tokens over --budget): raw sources keep superseded values, and this puts the newer one beside them.\nBudget estimate checked: 970 estimated vs 939 real tokens.\nUsage: python3 focus.py DIR_OR_FILES... -q \"question\" [--budget 1000] [--out ctx.md]\n       python3 focus.py DIR -Q questions.txt --budget 1000 --outdir ctx/      (one context file per question line)\n       with -q and --outdir the file is q_<question words>_<hash>.md, so a single rerun never overwrites a batch; '#' lines in -Q files are comments\nSections: markdown headers; long sections split at blank lines to <= --max tokens; .py at top-level def/class.\nScore: BM25 over sections + boosts for exact numbers/ids/symbols from the question. Output = top sections, verbatim,\nwith file/section labels, until the budget; then the reader instruction (quote or NOT IN CONTEXT).\"\"\"\nimport argparse, bisect, collections, functools, hashlib, itertools, math, os, re, sys\ntry:\n    import tiktoken; _e = tiktoken.get_encoding(\"o200k_base\"); TOK = lambda s: int(len(_e.encode(s)) * 1.5)  # real Claude ~1.5x o200k for markdown\nexcept Exception: TOK = lambda s: len(s) // 2  # conservative: dense markdown measured ~1.9 chars per real token\n@functools.lru_cache(maxsize=None)\ndef stem(w):\n    for x in (\"ing\", \"ed\", \"es\", \"s\"):\n        if len(w) > len(x) + 3 and w.endswith(x): return w[: -len(x)]\n    return w\nW = lambda s: [stem(w) for w in re.findall(r\"[a-z0-9]+(?:\\.[0-9]+)?\", s.lower())]\nSTOP = set(\"the a an of to in and or is are was were be for on with as by at from that this which what how why does did do it its into than then\".split())\ndef sections(path, mx):\n    \"\"\"split a file into (file, heading, text) chunks of <= mx tokens; bare headings are glued to what follows,\n    no chunk is heading-only, and every later piece of a split section repeats its heading\"\"\"\n    t = open(path, encoding=\"utf-8\", errors=\"replace\").read(); out = []; name = os.path.basename(path)\n    if path.endswith(\".py\"): parts = re.split(r\"\\n(?=(?:def |class )\\S)\", t)\n    else: parts = re.split(r\"\\n(?=#{1,4} )\", t)\n    merged, pend = [], \"\"\n    for p in parts:\n        if not p.strip(): continue\n        if not path.endswith(\".py\") and re.fullmatch(r\"#{1,4} [^\\n]*\", p.strip()): pend += p.strip() + \"\\n\"; continue\n        merged.append(pend + p); pend = \"\"\n    if pend: merged.append(pend)\n    for p in merged:\n        head = p.strip().split(\"\\n\")[0][:80]\n        if TOK(p) <= mx: out.append((name, head, p)); continue\n        cur, body = \"\", False\n        for para in re.split(r\"\\n\\s*\\n\", p):\n            if body and TOK(cur + para) > mx:\n                out.append((name, head, cur)); cur, body = (head + \" (cont.)\\n\\n\" if head.startswith(\"#\") else \"\"), False\n            cur += para + \"\\n\\n\"; body = body or not re.fullmatch(r\"(#{1,4} [^\\n]*\\n?)+\", para.strip() + \"\\n\")\n        if body: out.append((name, head, cur))\n    return out\ndef load(paths, mx):\n    files = []\n    for p in paths:\n        if os.path.isdir(p):\n            for r, _, fs in os.walk(p): files += [os.path.join(r, f) for f in sorted(fs) if f.endswith((\".md\", \".txt\", \".py\", \".csv\", \".tsv\"))]\n        else: files.append(p)\n    return [s for f in files for s in sections(f, mx)]\n_IX = {}\ndef index(secs):\n    \"\"\"per-section term counts, lengths, lower-case text and word sets: built once per loaded corpus, reused by every question\"\"\"\n    k = id(secs)\n    if k not in _IX:\n        docs = [collections.Counter(w for w in W(s[2]) if w not in STOP) for s in secs]\n        _IX.clear(); _IX[k] = dict(docs=docs, lens=[sum(d.values()) for d in docs], df=collections.Counter(w for d in docs for w in d),\n                                    low=[s[2].lower() for s in secs], sets=[set(W(s[2])) for s in secs])\n        L = _IX[k][\"low\"]; _IX[k][\"big\"] = \"\\x00\".join(L); _IX[k][\"starts\"] = list(itertools.accumulate([0] + [len(x) + 1 for x in L[:-1]]))\n    return _IX[k]\ndef rank(secs, q):\n    ix = index(secs); docs, df = ix[\"docs\"], ix[\"df\"]; N = len(docs); avg = sum(ix[\"lens\"]) / max(N, 1)\n    qw = [w for w in W(q) if w not in STOP]\n    exact = [t for t in re.findall(r\"\\b[A-Za-z]*\\d[\\w.\\-]*|\\b[A-Z][A-Za-z]*[A-Z0-9]\\w*|\\\"[^\\\"]+\\\"\", q)]\n    cw = [w for w in re.findall(r\"[a-z][a-z-]+\", q.lower()) if w not in STOP]\n    exact += [f\"{x} {y}\" for x, y in zip(cw, cw[1:])]  # adjacent content-word pairs as phrases\n    big, starts = ix[\"big\"], ix[\"starts\"]\n    def hits(t):  # ids of sections containing pattern t: one scan of the joined text instead of one test per section\n        t = t.lower().strip('\"'); out, i = set(), big.find(t) if t else -1\n        while i >= 0: out.add(bisect.bisect_right(starts, i) - 1); i = big.find(t, i + 1)\n        return out\n    H = {t: hits(t) for t in set(exact)}\n    bws = {t: (math.log(1 + (N - len(h) + .5) / (len(h) + .5)) if h else 0) for t, h in H.items()}  # boost weighted by how rare the pattern is\n    boost = collections.Counter()\n    for t, h in H.items():\n        for i in h: boost[i] += bws[t]\n    sc = []\n    for i, d in enumerate(docs):\n        L = ix[\"lens\"][i]; s = 0.0\n        for w in qw:\n            if w in d: idf = math.log(1 + (N - df[w] + .5) / (df[w] + .5)); s += idf * d[w] * 2.2 / (d[w] + 1.2 * (.25 + .75 * L / avg))\n        s += boost[i]\n        sc.append((s, i))\n    return [i for s, i in sorted(sc, reverse=True) if s > 0]\nNUM = re.compile(r\"(?<![\\w.])-?\\d+(?:\\.\\d+)?(?:e-?\\d+)?(?![\\w.])\")\ndef corrections(secs):\n    \"\"\"lines that record a change 'old -> new' (retraction registers, correction notes): (old numbers, line)\"\"\"\n    out, seen = [], set()\n    for f, h, body in secs:\n        for l in body.splitlines():\n            if \"->\" not in l or len(l) > 400 or l in seen: continue\n            olds = {n for part in l.split(\"->\")[:-1] for n in NUM.findall(part[-60:]) if len(n.strip(\"-0.\")) >= 2}\n            if olds: seen.add(l); out.append((olds, f, l.strip()))\n    return out\ndef build(secs, q, budget, corr=None):\n    out, used, seen = [], 60, []\n    for i in rank(secs, q):\n        f, h, body = secs[i]\n        if budget - used < 40: break  # nothing useful still fits\n        sh = index(secs)[\"sets\"][i]\n        block = f\"[{f} | {h}]\\n{body.strip()}\\n\"; t = TOK(block)\n        if used + t > budget: continue\n        if any(len(sh & o) / max(1, len(sh | o)) > .7 for o in seen): continue  # skip near-duplicates of what is already IN the context\n        seen.append(sh); out.append(block); used += t\n        if used > budget * .95: break\n    if corr:  # a picked passage holds a value a correction line says was replaced: add that line (it is the newer fact)\n        nums = set(NUM.findall(\"\\n\".join(out))); add = []\n        for olds, f, l in corr:\n            if olds & nums and l not in \"\\n\".join(out) and TOK(l) + used <= budget + 150: add.append(f\"[{f} | correction] {l}\"); used += TOK(l)\n            if len(add) >= 4: break\n        if add: out.append(\"\\n\".join(add) + \"\\n\")\n    return (\"\\n\".join(out) + f\"\\nQuestion: {q}\\nAnswer only from the text above. Quote the line you rely on. If passages disagree, use the one a correction, retraction or later-dated source marks as current (file numbers are not dates); name the other value; if nothing settles it, give both. If it is not there, answer NOT IN CONTEXT.\\n\"), used\nif __name__ == \"__main__\":\n    a = argparse.ArgumentParser(); a.add_argument(\"paths\", nargs=\"+\"); a.add_argument(\"-q\"); a.add_argument(\"-Q\"); a.add_argument(\"--budget\", type=int, default=1000)\n    a.add_argument(\"--max\", type=int, default=300); a.add_argument(\"--out\"); a.add_argument(\"--outdir\"); x = a.parse_args()\n    secs = load(x.paths, x.max); corr = corrections(secs); qs = [x.q] if x.q else [l.strip() for l in open(x.Q) if l.strip() and not l.lstrip().startswith(\"#\")]  # \"#\" lines are comments\n    if x.outdir: os.makedirs(x.outdir, exist_ok=True)\n    for n, q in enumerate(qs, 1):\n        ctx, used = build(secs, q, x.budget, corr)\n        if x.outdir: open(f\"{x.outdir}/q{n:03d}.md\" if x.Q else f\"{x.outdir}/q_{'_'.join(W(q))[:40]}_{hashlib.sha1(q.encode()).hexdigest()[:6]}.md\", \"w\").write(ctx)  # -q never overwrites a -Q batch\n        elif x.out: open(x.out, \"w\").write(ctx)\n        else: sys.stdout.write(ctx)\n        print(f\"q{n}: ~{used} real tokens, {len(secs)} sections searched\", file=sys.stderr)\n"
+  },
+  ".claude/hooks/goal_four.py": "kits/limit/goal/goal.four/goal_four.py",
+  ".claude/hooks/grades.py": "kits/test/ledger/ledger.grades/grades.py",
+  ".claude/hooks/graph_fresh.py": "kits/find/graphify/graphify.base/graph_fresh.py",
+  ".claude/hooks/graph_repos.py": "kits/find/graphify/graphify.base+repos/graph_repos.py",
+  ".claude/hooks/graph_serve.py": "kits/find/graphify/graphify.base/graph_serve.py",
+  ".claude/hooks/gravity_fanin.py": "kits/find/gravity/gravity.fanin/gravity_fanin.py",
+  ".claude/hooks/guard_fence.py": "guards/guard/guard.fence/guard_fence.py",
+  ".claude/hooks/guard_running.py": "guards/guard/guard.running/guard_running.py",
+  ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
+  ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
+  ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
+  ".claude/hooks/index_design.py": "kits/find/index/index.design/index_design.py",
+  ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",
+  ".claude/hooks/ledger.py": "kits/test/ledger/ledger.record/ledger.py",
+  ".claude/hooks/ledger_drift.py": "kits/test/ledger/ledger.drift/ledger_drift.py",
+  ".claude/hooks/lift_numbers.py": "kits/test/lift/lift.numbers/lift_numbers.py",
+  ".claude/hooks/lift_second.py": "kits/test/lift/lift.second/lift_second.py",
+  ".claude/hooks/lift_tests.py": "kits/test/lift/lift.tests/lift_tests.py",
+  ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
+  ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
+  ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
+  ".claude/hooks/nap_outside.py": "checks/nap/nap.outside/nap_outside.py",
+  ".claude/hooks/nap_stale.py": "checks/nap/nap.stale/nap_stale.py",
+  ".claude/hooks/orphans_unref.py": "kits/find/orphans/orphans.unref/orphans_unref.py",
+  ".claude/hooks/owner_todo.py": "kits/remember/owner/owner.todo/owner_todo.py",
+  ".claude/hooks/packet_fix.py": "kits/remember/packet/packet.fix/packet_fix.py",
+  ".claude/hooks/page_cta.py": "kits/test/page/page.cta/page_cta.py",
+  ".claude/hooks/page_ship.py": "kits/test/page/page.ship/page_ship.py",
+  ".claude/hooks/page_stranger.py": "kits/test/page/page.stranger/page_stranger.py",
+  ".claude/hooks/price_tag.py": "kits/limit/budget/budget.price/price_tag.py",
+  ".claude/hooks/prices.json": "kits/limit/budget/budget.bill/prices.json",
+  ".claude/hooks/read_outline.py": "kits/shrink/trim/trim.shell/read_outline.py",
+  ".claude/hooks/read_search.py": "kits/find/reads/reads.search/read_search.py",
+  ".claude/hooks/reads_hash.py": "kits/find/reads/reads.hash/reads_hash.py",
+  ".claude/hooks/recall_cited.py": "kits/find/recall/recall.cited/recall_cited.py",
+  ".claude/hooks/recall_diffnote.py": "kits/find/recall/recall.diffnote/recall_diffnote.py",
+  ".claude/hooks/recall_focus.py": "kits/find/recall/recall.focus/recall_focus.py",
+  ".claude/hooks/recall_pinned.py": "kits/find/recall/recall.pinned/recall_pinned.py",
+  ".claude/hooks/recipe_bash.py": "kits/remember/recipe/recipe.bash/recipe_bash.py",
+  ".claude/hooks/recipe_skill.py": "kits/remember/recipe/recipe.skill/recipe_skill.py",
+  ".claude/hooks/reflex.py": "kits/reflex/route/route.reflex/reflex.py",
+  ".claude/hooks/rerun_ci.py": "checks/rerun/rerun.ci/rerun_ci.py",
+  ".claude/hooks/route_dupspawn.py": "kits/find/route/route.dupspawn/route_dupspawn.py",
+  ".claude/hooks/route_focus.py": "kits/find/route/route.focus/route_focus.py",
+  ".claude/hooks/route_stoploss.py": "kits/find/route/route.stoploss/route_stoploss.py",
+  ".claude/hooks/scope_onething.py": "kits/limit/scope/scope.onething/scope_onething.py",
+  ".claude/hooks/scope_path.py": "kits/limit/scope/scope.path/scope_path.py",
+  ".claude/hooks/sentinel.py": "checks/guard/guard.sentinel/sentinel.py",
+  ".claude/hooks/sessions.py": "kits/find/index/index.sessions/sessions.py",
+  ".claude/hooks/shutdown_mine.py": "kits/remember/shutdown/shutdown.mine/shutdown_mine.py",
+  ".claude/hooks/situate.py": "kits/find/recall/recall.situate/situate.py",
+  ".claude/hooks/sleep_runner.py": "kits/remember/sleep/sleep.runner/sleep_runner.py",
+  ".claude/hooks/snap.py": "kits/test/lift/lift.snapshot/snap.py",
+  ".claude/hooks/spend_abort.py": "kits/limit/spend/spend.abort/spend_abort.py",
+  ".claude/hooks/state_packet.py": "kits/remember/packet/packet.state/state_packet.py",
+  ".claude/hooks/still_gate.py": "checks/gate/gate.still/still_gate.py",
+  ".claude/hooks/stop_decider.py": "kits/test/stop/stop.decider/stop_decider.py",
+  ".claude/hooks/symbolcheck.py": "kits/find/recall/recall.symbolcheck/symbolcheck.py",
+  ".claude/hooks/synapse.py": "kits/find/index/index.synapse/synapse.py",
+  ".claude/hooks/tests_flaky.py": "kits/test/tests/tests.flaky/tests_flaky.py",
+  ".claude/hooks/tests_hook.py": "kits/test/tests/tests.autotest/tests_hook.py",
+  ".claude/hooks/timebox_minutes.py": "kits/limit/timebox/timebox.minutes/timebox_minutes.py",
+  ".claude/hooks/tools_codemode.py": "kits/limit/tools/tools.codemode/tools_codemode.py",
+  ".claude/hooks/tools_mcpgate.py": "kits/limit/tools/tools.mcpgate/tools_mcpgate.py",
+  ".claude/hooks/trace_frames.py": "kits/shrink/trace/trace.frames/trace_frames.py",
+  ".claude/hooks/triage.py": "kits/test/lift/lift.triage/triage.py",
+  ".claude/hooks/tries.py": "kits/test/ledger/ledger.tries/tries.py",
+  ".claude/hooks/trigram_index.py": "kits/find/index/index.trigram/trigram_index.py",
+  ".claude/hooks/trim_ansi.py": "kits/shrink/trim/trim.ansi/trim_ansi.py",
+  ".claude/hooks/trim_blob.py": "kits/shrink/trim/trim.blob/trim_blob.py",
+  ".claude/hooks/trim_diff.py": "kits/shrink/trim/trim.diff/trim_diff.py",
+  ".claude/hooks/trim_echo.py": "kits/shrink/trim/trim.echo/trim_echo.py",
+  ".claude/hooks/trim_generated.py": "kits/shrink/trim/trim.generated/trim_generated.py",
+  ".claude/hooks/trim_install.py": "kits/shrink/trim/trim.install/trim_install.py",
+  ".claude/hooks/trim_jsonkeys.py": "kits/shrink/trim/trim.jsonkeys/trim_jsonkeys.py",
+  ".claude/hooks/trim_paths.py": "kits/shrink/trim/trim.paths/trim_paths.py",
+  ".claude/hooks/trim_predict.py": "kits/shrink/trim/trim.predict/trim_predict.py",
+  ".claude/hooks/trim_quiet.py": "kits/shrink/trim/trim.quiet/trim_quiet.py",
+  ".claude/hooks/trim_rare.py": "kits/shrink/trim/trim.rare/trim_rare.py",
+  ".claude/hooks/trim_shell.py": "kits/shrink/trim/trim.shell/trim_shell.py",
+  ".claude/hooks/unused.py": "kits/limit/cache/cache.unused/unused.py",
+  ".claude/hooks/usage_window.py": "kits/limit/budget/budget.window/usage_window.py",
+  ".claude/hooks/watch_age.py": "kits/watch/watch/watch.age/watch_age.py",
+  ".claude/hooks/watch_authors.py": "kits/watch/watch/watch.authors/watch_authors.py",
+  ".claude/hooks/watch_churn.py": "kits/watch/watch/watch.churn/watch_churn.py",
+  ".claude/hooks/watch_ci.py": "kits/watch/watch/watch.ci/watch_ci.py",
+  ".claude/hooks/watch_design.py": "kits/watch/watch/watch.design/watch_design.py",
+  ".claude/hooks/watch_merge.py": "kits/watch/watch/watch.merge/watch_merge.py",
+  ".claude/hooks/watch_retro.py": "kits/watch/watch/watch.retro/watch_retro.py",
+  ".claude/hooks/watch_reverts.py": "kits/watch/watch/watch.reverts/watch_reverts.py",
+  ".claude/hooks/watch_silence.py": "kits/watch/watch/watch.silence/watch_silence.py",
+  ".claude/hooks/watch_swallowed.py": "kits/watch/watch/watch.swallowed/watch_swallowed.py",
+  ".claude/hooks/watch_todos.py": "kits/watch/watch/watch.todos/watch_todos.py",
+  ".claude/hooks/wip_cap.py": "kits/limit/wip/wip.cap/wip_cap.py"
+ },
+ "ignore": [
+  ".claude/budget-cap.said",
+  ".claude/count-fit.json",
+  ".claude/digests.json",
+  ".claude/layers/",
+  ".claude/ledger/",
+  ".claude/moments/__pycache__/",
+  ".claude/sessions.sqlite",
+  ".claude/state/",
+  "scratch/blob/",
+  "scratch/cited.jsonl",
+  "scratch/json/",
+  "scratch/nap/",
+  "scratch/seen_at.json"
+ ],
+ "plant": {
+  ".claude/reflexes.json": "[\n {\n  \"say\": [\n   \"status\",\n   \"what changed\"\n  ],\n  \"run\": [\n   \"git\",\n   \"status\",\n   \"--short\"\n  ],\n  \"why\": \"working tree changes\"\n },\n {\n  \"say\": [\n   \"recent commits\"\n  ],\n  \"run\": [\n   \"git\",\n   \"log\",\n   \"--oneline\",\n   \"-10\"\n  ],\n  \"why\": \"the last ten commits\"\n },\n {\n  \"say\": [\n   \"which branch\"\n  ],\n  \"run\": [\n   \"git\",\n   \"branch\",\n   \"--show-current\"\n  ],\n  \"why\": \"the current branch\"\n },\n {\n  \"say\": [\n   \"branches\",\n   \"list branches\"\n  ],\n  \"run\": [\n   \"git\",\n   \"branch\",\n   \"-vv\"\n  ],\n  \"why\": \"local branches, their upstreams and tips\"\n },\n {\n  \"say\": [\n   \"diff\",\n   \"what did i change\"\n  ],\n  \"run\": [\n   \"git\",\n   \"diff\",\n   \"--stat\"\n  ],\n  \"why\": \"unstaged changes, by file\"\n },\n {\n  \"say\": [\n   \"staged\",\n   \"what's staged\",\n   \"what is staged\"\n  ],\n  \"run\": [\n   \"git\",\n   \"diff\",\n   \"--stat\",\n   \"--cached\"\n  ],\n  \"why\": \"staged changes, by file\"\n },\n {\n  \"say\": [\n   \"last commit\"\n  ],\n  \"run\": [\n   \"git\",\n   \"log\",\n   \"-1\",\n   \"--stat\"\n  ],\n  \"why\": \"the newest commit and its files\"\n },\n {\n  \"say\": [\n   \"unpushed\",\n   \"what's unpushed\",\n   \"what is unpushed\"\n  ],\n  \"run\": [\n   \"git\",\n   \"log\",\n   \"--oneline\",\n   \"@{u}..HEAD\"\n  ],\n  \"why\": \"commits the upstream lacks (git says so when there is no upstream)\"\n },\n {\n  \"say\": [\n   \"history\",\n   \"commit graph\"\n  ],\n  \"run\": [\n   \"git\",\n   \"log\",\n   \"--oneline\",\n   \"--graph\",\n   \"--decorate\",\n   \"-20\"\n  ],\n  \"why\": \"the last twenty commits as a graph\"\n },\n {\n  \"say\": [\n   \"today\",\n   \"today's commits\",\n   \"what did i do today\"\n  ],\n  \"run\": [\n   \"git\",\n   \"log\",\n   \"--oneline\",\n   \"--since=midnight\"\n  ],\n  \"why\": \"commits since midnight\"\n },\n {\n  \"say\": [\n   \"stashes\",\n   \"stash list\"\n  ],\n  \"run\": [\n   \"git\",\n   \"stash\",\n   \"list\"\n  ],\n  \"why\": \"the stash\"\n },\n {\n  \"say\": [\n   \"authors\",\n   \"who commits\"\n  ],\n  \"run\": [\n   \"git\",\n   \"shortlog\",\n   \"-sn\",\n   \"--no-merges\",\n   \"HEAD\"\n  ],\n  \"why\": \"commit counts by author\"\n }\n]\n"
+ }
+}

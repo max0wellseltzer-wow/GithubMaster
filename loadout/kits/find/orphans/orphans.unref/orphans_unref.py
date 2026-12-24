@@ -40,6 +40,8 @@ def orphans(top: Path) -> list:
     named, stems, ask = {}, {}, {}                 # word -> the files (two are enough) that hold it; the files asked about
     read = []
     for f in kit.git(top, "ls-files").splitlines():
+        if f.startswith(".claude/moments/"):       # GithubMaster's sleeping pieces name many files that are none of this project's
+            continue
         path, kind = top / f, Path(f).suffix.lower()
         try:
             if not path.is_file() or path.stat().st_size > BIG:

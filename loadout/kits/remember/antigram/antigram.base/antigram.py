@@ -209,7 +209,7 @@ def add(command: str, lesson: str, claude: Path) -> str:
     command, lesson = " ".join(command.split()), " ".join(lesson.split())
     if len(command) < 3 or not lesson:
         raise SystemExit('REFUSED: give the command and what went wrong: antigram.py add "<command>" "<lesson>"')
-    book, made = claude / INCIDENTS, claude / "hooks" / SIGNATURES.name
+    book, made = claude / INCIDENTS, SIGNATURES if SIGNATURES.parent.parent == claude else claude / "hooks" / SIGNATURES.name
     row = [f"{time.strftime('%Y-%m-%d')}: {lesson}" if i == 4 else x for i, x in enumerate(("told", "project", "Bash", command, ""))]
     old = book.read_text(encoding="utf-8") if book.is_file() else "# want | where | tool | command | what went wrong (antigram.py add writes these)\n"
     book.parent.mkdir(parents=True, exist_ok=True)

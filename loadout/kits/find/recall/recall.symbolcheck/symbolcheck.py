@@ -42,7 +42,8 @@ def code_files(repo: Path) -> list:
     """The repo's code files: the ones git lists (tracked, and new ones it does not ignore), or, in a folder without git, the ones on disk."""
     try:
         done = subprocess.run(["git", "-C", str(repo), "ls-files", "-z", "--cached", "--others", "--exclude-standard"], capture_output=True)
-        found = [repo / name for name in done.stdout.decode("utf-8", "replace").split("\0") if name] if done.returncode == 0 else []
+        found = [repo / name for name in done.stdout.decode("utf-8", "replace").split("\0")
+                 if name and not name.startswith(".claude/moments/")] if done.returncode == 0 else []
     except OSError:
         found = []
     if not found:

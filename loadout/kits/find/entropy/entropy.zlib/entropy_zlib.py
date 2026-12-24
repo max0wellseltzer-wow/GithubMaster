@@ -32,6 +32,8 @@ def flagged(top: Path, files: list | None = None) -> list:
     """Tracked files, or only the files named (tracked or not: graphify-out/graph.json is git-ignored)."""
     rows = []
     for f in files if files is not None else kit.git(top, "ls-files").splitlines():
+        if files is None and f.startswith(".claude/moments/"):         # GithubMaster's own, no part of the project
+            continue
         try:
             raw = (top / f).read_bytes()
         except OSError:

@@ -55,7 +55,8 @@ def files_of(module: str, importer: str, ends: dict) -> list:
 
 
 def ranking(top: Path) -> list:
-    files = [f for f in kit.git(top, "ls-files").splitlines() if f.endswith((".py",) + JSEXT)]
+    files = [f for f in kit.git(top, "ls-files").splitlines() if f.endswith((".py",) + JSEXT)
+             and not f.startswith(".claude/moments/")]        # GithubMaster's own, no part of the project
     have = set(files)
     ends = {}
     for f in files:

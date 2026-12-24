@@ -26,6 +26,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch and what the
                                      bench measured it is worth; proposes off only what the bench calls SIMPLIFY; changes nothing
+    ghm do "<what you want to know>" one of the workspace's sleeping tools, found by plain words and run now (moments.base)
+    ghm moments [<words>|off <piece>|on <piece>]   the pieces asleep in this workspace, and the moment each wakes at
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
     ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
@@ -1542,6 +1544,14 @@ def main(argv: list | None = None) -> int:
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
+    if word in ("do", "moments"):
+        there = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / ".claude" / "moments" / "moments.py").is_file()), None)
+        if there is None:
+            print("REFUSED: no sleeping pieces here: `ghm apply . moments` brings them (0 bytes at session start)")
+            return 1
+        verb = ["ask", *rest] if word == "do" else rest if rest[:1] in (["on"], ["off"]) else ["list", *rest]
+        return subprocess.run([sys.executable, "-B", str(there / ".claude" / "moments" / "moments.py"), *verb], cwd=there,
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(there)}).returncode
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
