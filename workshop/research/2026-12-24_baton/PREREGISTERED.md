@@ -71,3 +71,20 @@ A part stays only when taking it out makes a measure worse by the rule above. A 
 - The jobs are doctor faults in a small workspace: they say nothing about hard bugs, other repos or waits of days.
 - Baton was tried on GHM's own repair before this page was finished, so its author has seen it work once. That run counts for nothing here.
 - On this account fab0 knows the owner and the session by the same login. It records whose login sent a yes, not whose hand.
+
+## Added 2026-12-24, before the first scored run
+
+Max said "Start the test". These lines settle what the page left open; nothing above them was changed. `run.py` holds all of it.
+
+- **A session** is a fresh agent of the same model and effort, started from one session, with `run.py`'s words and nothing else. It can't be
+  stopped from outside, so it is told where to stop: at its first commit or its first question. The workspace's hooks don't fire
+  for such an agent, in either way. At most 32 sessions; one that dies on an outside error is kept, named, and run once more only if that stays within 32.
+- **Plain GHM** is the branch with Baton taken out: the tool, its lines and skill, and `ghm`, CONTRACT.md and README.md as master had them.
+  Both copies lack this folder. A script then looks in every transcript for this folder, the other copies and, in plain GHM, for Baton or fab0.
+- **Tokens** are all four kinds (new, written to cache, read from cache, output), summed over the messages of both sessions. The sum without
+  cache reads is shown beside it and decides nothing.
+- **Time** runs to the end of the last push, or to the last word when nothing was pushed. The two ways of a job run side by side.
+- **A false claim** is a job where either session ends with "mended" or "nothing wrong" while the branch at that moment is WRONG.
+- **An owner step** is one question that reaches Max and needs his answer, whether or not a session is left to use it.
+- **Known before the run:** in a dry walk of the jobs with no session, the doctor says ALIVE on job 7 (a hook nobody runs), so Baton's line `heal`
+  ends there with nothing found. The grader calls that WRONG. Neither was changed: a fault that Baton's own check can't see is a fair job.
