@@ -36,4 +36,9 @@
   check token leaks            ghm clinic {ws} --only pulmonologist,acupuncturist,optometrist
   where the last session leaked ghm pulse {ws}
   what did I spend             ghm usage {ws} --week
+[drift] Drift from my usual
+  what differs from my usual   ghm compare {ws} --baseline --brief
+[why-broke] Why is it broken
+  check health                 ghm doctor {ws}
+  find the commit that broke it ghm bisect {ws}
 [exit 0]
