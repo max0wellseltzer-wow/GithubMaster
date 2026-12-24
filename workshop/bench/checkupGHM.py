@@ -1095,8 +1095,9 @@ def small_verdicts_selftest() -> bool:
 
 DESC_GLOBS = ("loadout/skills/**/SKILL.md", ".claude/skills/**/SKILL.md", "apps/*plugin*/skills/**/SKILL.md",
               ".claude/agents/*.md", "loadout/**/agents/*.md")
-# 250 = skillListingMaxDescChars in every preset (listing cut); 2026-12-23 data: median 292, p90 385 B, so 250 flags 72%: warn one by one only past 500 (above p90+), count the rest.
-DESC_CAP, DESC_BIG = 250, 500
+# 1000 = skillListingMaxDescChars in every preset (listing cut; was 250 until 2026-12-24, which cut 280 of 355 descriptions:
+# median 298, p90 391, max 951 B). Warn one by one past 500 (above p90), count any the listing cuts.
+DESC_CAP, DESC_BIG = 1000, 500
 DESC_EXAMPLE = re.compile(r"\buse (when|for|it|this|to|before|after|proactively|whenever)\b|\bwhen (the user|you|asked|asking|user|a user)\b|"
                           r"\btrigger|\be\.g\.|\bfor example\b|`[^`]+`|[\"\u201c][^\"\u201d]{3,}[\"\u201d]|(?<!\w)/[a-z][\w-]+|\.py\b|\b(invoke|run|ask)s? ", re.I)
 
