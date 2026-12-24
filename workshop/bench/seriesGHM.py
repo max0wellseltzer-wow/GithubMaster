@@ -151,8 +151,10 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
     """The series' grade, by code: per arm, its runs, how many count, the score and the compactions of each run.
     The score is the late questions (rows with `late_q`) where the sheet has them, else every row's verdict.
     A run of an arm not in `ceilings` with fewer than `min_compactions` compactions is void (it says nothing about
-    compaction). Returns the report's lines and {arm: (right, asked, counted runs)}."""
-    out, table = [], {}
+    compaction). Only runs of the newest version count (the sheet's text and the arm's pieces, as nextGHM reads them): an
+    older one measured something else. Returns the report's lines and {arm: (right, asked, counted runs)}."""
+    out, table, older = [], {}, {}
+    version = lambda run: (run[0].get("sheet"), run[0].get("pieces_sha") or "")  # noqa: E731
     for arm in arms:
         mine = [run for run in series_runs(usage, sheet, [arm], since, model) if run[0]["arm"] == arm]
         counted, right, asked, notes, missed = 0, 0, 0, [], {}
@@ -161,8 +163,10 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
             scored = [(r.get("late_verdict") == "RIGHT") for r in late] if late else [(r.get("verdict") == "RIGHT") for r in run]
             comp = sum(int(r.get("compactions") or 0) for r in run)
             void = arm not in ceilings and comp < min_compactions
-            notes.append(f"{sum(scored)}/{len(scored)} c{comp}" + (" VOID" if void else ""))
-            if not void:
+            old = version(run) != version(mine[-1])
+            older[arm] = str(run[-1].get("t")) if old else older.get(arm)
+            notes.append(f"{sum(scored)}/{len(scored)} c{comp}" + (" VOID" if void else "") + (" OLDER" if old else ""))
+            if not void and not old:
                 counted, right, asked = counted + 1, right + sum(scored), asked + len(scored)
                 for r in (late or run):
                     if (r.get("late_verdict") if late else r.get("verdict")) != "RIGHT":
@@ -175,7 +179,9 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
             out.append("    missed: " + ", ".join(f"{q} x{n}" for q, n in sorted(missed.items(), key=lambda kv: -kv[1])))
     short = [a for a, (_, _, n) in table.items() if n < need]
     if short:
-        out.append(f"NO VERDICT YET: under {need} counted runs for " + ", ".join(short) + " (rule 2)")
+        out.append(f"NO VERDICT YET: under {need} counted runs for " + ", ".join(short) + " (rule 2)"
+                   + "".join(f"; {a} has runs of older pieces or an older sheet: buy the missing with --arm {a} --since {older[a]}"
+                             for a in short if older.get(a)))
     else:
         best = max(table, key=lambda a: (table[a][0] / table[a][1]) if table[a][1] else -1)
         tied = [a for a in table if table[a][1] and table[a][0] * table[best][1] == table[best][0] * table[a][1]]
@@ -265,6 +271,15 @@ def selftest() -> bool:
         asked.write_text("\n".join(json.dumps({"t": "2026-06-02T00:00", "arm": "a", "sheet": "x.toml abc", "q": q, "verdict": v})
                                    for q, v in (("q1", "RIGHT"), ("q2", "WRONG")) * 3) + "\n", encoding="utf-8")
         graded = graded and grade(asked, "x.toml", ["a"], "", need=3)[1] == {"a": (3, 6, 3)}
+        # runs of older pieces do not count toward the verdict, and the line says how to buy the missing ones
+        mixed = Path(tmp) / "mixed.txt"
+        mixed.write_text("\n".join(json.dumps({"t": f"2026-06-0{i}T00:00", "arm": "a", "sheet": "x.toml abc", "q": "q1",
+                                               "verdict": v, "pieces_sha": sha})
+                                   for i, (v, sha) in enumerate((("WRONG", "old"), ("RIGHT", "new"), ("RIGHT", "new")), 1)) + "\n",
+                         encoding="utf-8")
+        said, table = grade(mixed, "x.toml", ["a"], "", need=3)
+        graded = graded and table == {"a": (2, 2, 2)} and said[-1].endswith("--arm a --since 2026-06-01T00:00") \
+            and grade(mixed, "x.toml", ["a"], "", need=2)[0][-1] == "VERDICT: a leads"
         # wait_for, with a fake clock: counts change on the 3rd look; a runner gone; nothing happening until timeout
         now, looks = [0.0], iter([{"a": 0}, {"a": 0}, {"a": 0}, {"a": 1}])
         tick = lambda seconds: now.__setitem__(0, now[0] + seconds)
@@ -424,7 +439,7 @@ def costs(exams: Path, sheet: str, arm: str, since: str, model: str = "") -> lis
 
 def status(text: str, usage: Path = USAGE, exams: Path = EXAMS) -> tuple:
     """(the status block, every series done?) from usage.txt and exams.txt: nothing in it is typed by hand."""
-    lines, done = [STATUS[0], "status at " + time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + "Z"], True
+    lines, done, open_ = [STATUS[0], "status at " + time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + "Z"], True, False
     for a in tournament_series(text):
         have = count(exams, a.sheet, a.arm, a.since, a.model)
         done = done and all(have[arm] >= a.runs for arm in a.arm)
@@ -435,7 +450,9 @@ def status(text: str, usage: Path = USAGE, exams: Path = EXAMS) -> tuple:
                          f" cost {', '.join(costs(exams, a.sheet, arm, a.since, a.model)) or '-'}")
         lines += ["  " + line for line in grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions,
                                                 tuple(a.ceiling), a.model)[0][-1:]]
-    lines.append("DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/"
+        open_ = open_ or "NO VERDICT YET" in lines[-1]
+    lines.append("DONE: every run is in, but a line above says NO VERDICT YET and why: that first" if done and open_ else
+                 "DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/"
                  if done else "OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>")
     return "\n".join(lines + [STATUS[1]]), done
 
