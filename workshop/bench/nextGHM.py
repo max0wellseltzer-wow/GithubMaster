@@ -60,6 +60,7 @@ sys.path.insert(0, str(HERE))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import cost, whole_sessions  # noqa: E402  the one definition of a run's whole cost (lead plus helpers), and of a run
 from evolveGHM import qname  # noqa: E402  a question with its phase, as the bets name it
+from receiptsGHM import void_row  # noqa: E402  why a row can decide nothing
 
 GM = HERE.parents[1]
 USAGE = HERE / "usage.txt"
@@ -88,7 +89,7 @@ def _graded_text(text: str) -> list[dict]:
         except ValueError:
             continue
         if (row.get("verdict") in GRADED and row.get("arm") and row.get("sheet") and row.get("cost_list_usd") is not None
-                and row.get("stop") != "api_error"):
+                and row.get("stop") != "api_error" and not void_row(row)):
             rows.append(row)
     return rows
 
@@ -392,6 +393,9 @@ def selftest() -> int:
              if x[:3] in ("1. ", "2. ", "3. ") and "removes" in x]),
         "a crashed API call is no verdict": len(_graded_text('{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 0, "stop": "api_error"}\n'
                                                          '{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 1, "stop": "completed"}')) == 1,
+        "a void run (its copy held the answers, or it worked in the real repo) is no verdict":
+            _graded_text('{"verdict": "RIGHT", "arm": "a", "sheet": "wide-exam.toml b3d04fd9397b", "cost_list_usd": 1}\n'
+                         '{"verdict": "RIGHT", "arm": "a", "sheet": "s", "cost_list_usd": 1, "escaped": 2}') == [],
         "an arm run on two repo copies says so": arms_of([dict(r, repo=f"/c{i % 2}") for i, r in enumerate(rows)
                                                           if r["sheet"] == "clear"])["lean"].get("copies") == 2,
     }
