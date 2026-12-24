@@ -250,9 +250,112 @@ def step(s):
     return rows + more
 
 
+# ---- flows: GHM's own flow.py, run in the page ------------------------------------------------------------
+FLOWS = "/ghm/loadout/skills/flow/flow-blocks"
+REPO = "/flows"
+runner = []
+
+
+def flow_lib(lib):
+    """GHM's flow.py with its blocks and flows, loaded as it stands."""
+    for n, t in lib["blocks"].items(): put(f"{FLOWS}/blocks/{n}.md", t)
+    for n, t in lib["flows"].items(): put(f"{FLOWS}/flows/{n}.flow", t)
+    put(FLOWS + "/flow.py", lib["py"])
+    F = types.ModuleType("ghm_flow"); F.__file__ = FLOWS + "/flow.py"
+    exec(compile(lib["py"], F.__file__, "exec"), F.__dict__)
+    runner[:] = [F]
+
+
+def flow_write(F, repo, f):
+    """The flow as GHM's files: <repo>/.claude/flow/{flows,blocks}. A step with snap-ons becomes a block of its own.
+    Returns (text, new blocks, path of each program line)."""
+    from pathlib import Path
+    home, made = Path(repo) / ".claude" / "flow", {}
+    for sub in ("blocks", "flows"): shutil.rmtree(home / sub, ignore_errors=True) if repo == REPO else None; (home / sub).mkdir(parents=True, exist_ok=True)
+    def keep(n, t): made[n] = t; (home / "blocks" / (n + ".md")).write_text(t, encoding="utf-8")
+    for n, t in (f.get("own") or {}).items(): keep(n, t)
+
+    def snapped(s):
+        if not s.get("snap"): return s["n"]
+        n, i, b = s["n"] + "-with-" + "-".join(x["id"] for x in s["snap"])[:40].strip("-"), 2, F.block(Path(repo), s["n"])
+        if not b: return s["n"]
+        text = re.sub(r"(?m)^name:.*$", "name: " + n, b["path"].read_text(encoding="utf-8"), count=1).rstrip()
+        text += "\n" + "".join("\n" + x["line"] for x in s["snap"]) + "\n"
+        while made.get(n, text.replace(n, n)) != text: n, i = f"{n}-{i}", i + 1; text = re.sub(r"(?m)^name:.*$", "name: " + n, text, count=1)
+        keep(n, text); return n
+
+    def real(gate, body):
+        return next((snapped(s) for s in body if s["t"] == "b" and s["n"] == gate), None) or next((r for s in body if s["t"] == "loop" for r in [real(gate, s["body"])] if r != gate), gate)
+
+    def walk(steps, pad, path):
+        lines, at = [], []
+        for i, s in enumerate(steps):
+            p = path + [i]
+            if s["t"] == "loop":
+                more, inner = walk(s["body"], pad + "  ", p)
+                gate, _, exits = s["until"].partition(":")
+                lines += [f"{pad}loop max={s['max']} until={real(gate, s['body'])}:{exits}"] + more; at += [p] + inner + [p]
+            elif s["t"] == "use": lines.append(f"{pad}use {s['n']}"); at += [p] * len(F.flatten(F.parse(Path(repo), s["n"])[1]))
+            else: lines.append(pad + " ".join([snapped(s)] + [f'{k}="{str(v).replace(chr(34), "")}"' if re.search(r"[\s'\\]", str(v)) else f"{k}={v}" for k, v in (s.get("args") or {}).items() if v != ""])); at.append(p)
+        return lines, at
+    lines, at = walk(f["steps"], "", [])
+    head = ["# made in GHM modular", "goal: " + (" ".join((f.get("goal") or "").split()) or "(give one with --goal)")]
+    cap = " ".join(f"{k}={v}" for k, v in (f.get("budget") or {}).items() if v)
+    text = "\n".join(head + (["budget: " + cap] if cap else []) + lines) + "\n"
+    (home / "flows" / (f["n"] + ".flow")).write_text(text, encoding="utf-8")
+    return text, made, at
+
+
+def flow_look(F, f):
+    """What GHM's own check says of the flow, its price, and which step hands which file to which."""
+    from pathlib import Path
+    text, made, at = flow_write(F, REPO, f); bad = F.faults(Path(REPO), f["n"]); _, steps, _ = F.parse(Path(REPO), f["n"])
+    try: prog = F.flatten(steps)
+    except ValueError: prog = []
+    wires, left = [], {}
+    for i, op in enumerate(prog):
+        b = F.block(Path(REPO), op["name"]) if op["op"] == "block" else None
+        if not b: continue
+        for x in b["in"]:
+            if x not in ("goal", "last", "on") and re.search(r"[./]", x): wires.append({"file": x, "to": at[i], "from": left.get(x), "name": b["file"]})
+        for x in b["out"]: left[x] = at[i]
+    try: cost = F.price(Path(REPO), steps)
+    except ValueError: cost = 0
+    return {"text": text, "made": made, "faults": bad, "price": cost, "wires": wires}
+
+
+def flow_state(F, st, at):
+    from pathlib import Path
+    on = st["status"] == "running"; op = st["prog"][st["pc"]] if on else {}; b = F.block(Path(REPO), op["name"]) if on else {}
+    now, most = F.round_of(st) if on else (0, 0)
+    return {"status": st["status"], "at": at[st["pc"]] if on else None, "name": op.get("name"), "kind": b.get("kind"), "exits": b.get("exits", []), "round": now, "max": most, "steps": st["steps"],
+            "say": F.instructions(Path(REPO), st).rsplit("\n-- when finished", 1)[0].partition("\n")[2] if on else "", "log": F.history(Path(REPO), st)}
+
+
+def flow(q):
+    from pathlib import Path
+    if q.get("lib"): flow_lib(q["lib"])
+    if not runner: return {"error": "no lib"}
+    F = runner[0]; os.makedirs(REPO, exist_ok=True); os.chdir(REPO); keep = sys.stdout; sys.stdout = io.StringIO()
+    try:
+        if q["op"] == "look": return flow_look(F, q["flow"])
+        if q["op"] == "start":
+            shutil.rmtree(REPO + "/.flow", ignore_errors=True); _, _, at = flow_write(F, REPO, q["flow"])
+            st = F.start(Path(REPO), q["flow"]["n"], q["flow"].get("goal", "")); runner[1:] = [at]; return flow_state(F, st, at)
+        st = F.load(Path(REPO)); b = F.block(Path(REPO), st["prog"][st["pc"]]["name"]); room = Path(REPO, ".flow", st["id"])
+        for o in b["out"]:   # a walk makes no real work, so the file a step should leave is a stand-in
+            p = room / o
+            if o.endswith("/"): p.mkdir(parents=True, exist_ok=True)
+            else: p.parent.mkdir(parents=True, exist_ok=True); p.write_text("a stand-in\n")
+        F.record(Path(REPO), st, q.get("exit", ""), q.get("note", "")); return flow_state(F, st, runner[1])
+    except SystemExit as e: return {"error": str(e.code)}
+    finally: sys.stdout = keep
+
+
 def api(text):
     q = json.loads(text)
     try:
+        if q["do"] == "flow": return json.dumps(flow(q), default=str)
         if q["do"] == "build": build(q["mods"]); return json.dumps({"ok": True})
         if q["do"] == "play":
             build(q["mods"]); 

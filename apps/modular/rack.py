@@ -8,12 +8,13 @@
     python3 rack.py see PATH                       a file read
     python3 rack.py done "the closing message"     the reply that would end the session
     python3 rack.py receipt                        what the rack did, as one JSON object
+    python3 rack.py flow FLOW.json|BASE64 PROJECT         put a flow from the flow workshop in a project, checked by GHM's flow.py
     python3 rack.py default RACK.json|BASE64 NAME         write the rack into this GithubMaster clone as the new default preset
 
-Run all but `build` and `default` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
+Run all but `build`, `flow` and `default` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
-import base64, json, os, pathlib, re, shlex, subprocess, sys, time
+import base64, importlib.util, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -159,6 +160,23 @@ def make_default(rack, name, root=None):
         if m.get("off"): print(f"BY HAND {m['n']}: the owner unplugged it at moments {m['off']} (0 start, 1 ask, 2 before, 3 after, 4 finish)")
 
 
+def put_flow(given, project):
+    """The flow as GHM's own files in PROJECT/.claude/flow, then flow.py's word on it. Files of the same name are kept as they were."""
+    f, repo = read_rack(given), pathlib.Path(project).resolve()
+    if not repo.is_dir(): sys.exit(f"REFUSED: no folder {repo}")
+    if not re.fullmatch(r"[a-z][a-z0-9-]{2,29}", f.get("n", "")): sys.exit("REFUSED: the flow needs a name of 3 to 30 small letters, digits and dashes")
+    spec = importlib.util.spec_from_file_location("ghm_flow", LOADOUT / "skills/flow/flow-blocks/flow.py"); F = importlib.util.module_from_spec(spec); spec.loader.exec_module(F)
+    here = repo / ".claude" / "flow"
+    with tempfile.TemporaryDirectory() as t:
+        engine.flow_write(F, t, f); bad, made = F.faults(pathlib.Path(t), f["n"]), pathlib.Path(t, ".claude", "flow")
+        if bad: sys.exit("REFUSED: the flow does not pass GHM's check:\n" + "\n".join(bad))
+        new = {p.relative_to(made): p.read_text(encoding="utf-8") for p in made.rglob("*.*")}
+        clash = [str(p) for p, text in new.items() if (here / p).exists() and (here / p).read_text(encoding="utf-8") != text]
+        if clash: sys.exit(f"REFUSED: {here} already has a different {', '.join(clash)}. Name the flow something else, or move those files away. Nothing was changed.")
+        for p, text in new.items(): (here / p).parent.mkdir(parents=True, exist_ok=True); (here / p).write_text(text, encoding="utf-8"); print("wrote", here / p)
+    print(f"GHM's check: ok. In {repo}, tell Claude: run the flow {f['n']} with python {(LOADOUT / 'skills/flow/flow-blocks/flow.py').as_posix()} run {f['n']}")
+
+
 class Rack:
     def __init__(self):
         self.ws = git(".", "rev-parse", "--show-toplevel").strip() or os.getcwd()
@@ -169,7 +187,7 @@ class Rack:
 
     def fire(self, event, extra):
         ev = {"session_id": engine.SID, "transcript_path": str(self.tr), "cwd": self.ws, "hook_event_name": event, "permission_mode": "default", **extra}
-        rows, stop = [], None
+        rows, stop, land, kept = [], None, dict(ev), {}   # side by side, as Claude Code runs them: each sees ev, `land` is what comes out
         env = {**os.environ, "CLAUDE_PROJECT_DIR": self.ws, "CLAUDE_CODE_SESSION_ID": engine.SID}
         for m in self.mods:
             rule = event == "PreToolUse" and engine.rule_hit(m["deny"], extra["tool_name"], extra["tool_input"])
@@ -183,14 +201,17 @@ class Rack:
                 r.update(m=m["name"], e=event, ms=round((time.perf_counter() - t) * 1000, 1))
                 if r["v"] == "swap":
                     was = engine.size(ev["tool_response"])
-                    ev["tool_response"] = r["new"] if isinstance(r["new"], dict) else {**ev["tool_response"], "stdout": str(r["new"])}
-                    r["from"], r["to"] = was, engine.size(ev["tool_response"])
-                if r["v"] == "rewrite": ev["tool_input"] = {**ev["tool_input"], **r["new"]}
+                    land["tool_response"] = r["new"] if isinstance(r["new"], dict) else {**ev["tool_response"], "stdout": str(r["new"])}
+                    r["from"], r["to"] = was, engine.size(land["tool_response"])
+                if r["v"] == "rewrite": land["tool_input"] = {**ev["tool_input"], **r["new"]}
+                if r["v"] in ("swap", "rewrite"):
+                    if r["v"] in kept: kept[r["v"]].update(v="lost", by=m["name"])
+                    kept[r["v"]] = r
                 rows.append(r)
         for r in rows:
             if r["v"] in ("refuse", "ask") and stop != "refuse": stop = r["v"]
-            if r["v"] not in ("quiet", "swap"): print(f"RACK {r['m']} [{r['v']}]: {r['text'].strip()[:1500]}")
-        return rows, stop, ev
+            if r["v"] not in ("quiet", "swap", "lost"): print(f"RACK {r['m']} [{r['v']}]: {r['text'].strip()[:1500]}")
+        return rows, stop, land
 
     def log(self, step, rows):
         rows = [{k: (v[:600] if isinstance(v, str) else v) for k, v in r.items() if k != "new"} for r in rows]
@@ -222,6 +243,7 @@ def main(a):
     if len(a) < 1 or a[0] in ("-h", "--help"): print(__doc__); return
     if a[0] == "build": return build(a[1], a[2])
     if a[0] == "default": return make_default(a[1], a[2])
+    if a[0] == "flow": return put_flow(a[1], a[2] if len(a) > 2 else ".")
     r, what = Rack(), a[1] if len(a) > 1 else ""
     if a[0] == "start": r.log({"k": "start"}, r.fire("SessionStart", {"source": "startup"})[0])
     elif a[0] == "ask": rows = r.fire("UserPromptSubmit", {"prompt": what})[0]; engine.say("user", what); r.log({"k": "prompt", "text": what[:300]}, rows)
