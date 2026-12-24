@@ -18,7 +18,7 @@ name exactly once and no built-in type has it. Each set of broken calls is said 
 Why: Deck's `callers` brace listed the places holding NAME( after every parameter change. Tried so (each edit answered
 with its broken calls), helpers doing one job of three such changes did no better than without, in 7 and 4 calls against
 3 and 3: they look for the callers themselves. What is left is the call they miss, so this waits for the stop. In 400
-commits of Deck's history that is one call, real, hidden by a bare except: workshop/research/2026-12-24_deck-ideas/edits.md.
+commits of real history that is one call, real, hidden by a bare except: workshop/research/2026-12-24_deck-ideas/edits.md.
 Cost: 0 bytes at start, one python -S run a stop (a git diff; a git grep only when a signature changed); no tokens unless
 a call is left broken. Not caught: a name passed about as a value, getattr, a call built in a string.
 Standard library only.

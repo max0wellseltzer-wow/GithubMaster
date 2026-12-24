@@ -7,7 +7,7 @@ When old_string is not in the file but the same lines are there with other spaci
 meant, the edit is refused with that exact text to use. An edit that would work, and one with nothing near, pass in
 silence. Copies edit_near.py and kits/hookkit.py to .claude/hooks/. Stacks on anything; its nearest piece is
 tests.syntax (kits/test/tests/tests.syntax), which looks at a file after an edit landed. Safe to run again.
-Why: Deck's `nearmiss` and dechch's edit repair (workshop/research/2026-12-24_deck-ideas/edits.md).
+Why: Deck's `nearmiss` (workshop/research/2026-12-24_deck-ideas/edits.md).
 Cost every session: 0 bytes at start, one python -S run per Edit; tokens only on an edit that would have failed.
 """
 

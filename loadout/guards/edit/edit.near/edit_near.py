@@ -15,8 +15,8 @@ Anything else (no close block, two that are as close, a file over MAX_LINES, mor
 passes, and Claude Code's own error stands. An Edit whose old text is in the file always passes. So the worst case is
 the failure there would have been anyway. Curly quotes pass too: Claude Code matches those by itself.
 
-Why: Deck's `editfix` brace rewrote the Edit (updatedInput); in dechch's first real session, on Max's PC, 2026-12-09,
-Claude Code ignored that and the Edit failed, so dechch refuses with the exact text instead, and so does this. On
+Why: Deck's `editfix` brace rewrote the Edit (updatedInput); in a real session on Max's PC, 2026-12-09, Claude
+Code ignored that and the Edit failed, so this refuses with the exact text instead. On
 2026-12-24 Claude Code 2.1.358 failed both plain cases tried (a two-space slip, spaces for tabs). The `wording` half is
 new here. Built 2026-12-24 (workshop/research/2026-12-24_deck-ideas/edits.md has the measurement).
 Cost: 0 bytes at start; one python -S run per Edit; tokens only in place of a failed Edit. Standard library only.
