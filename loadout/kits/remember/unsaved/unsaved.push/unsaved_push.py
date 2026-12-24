@@ -306,21 +306,62 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     return found
 
 
-def backup(repo: Path, found: dict, done: dict) -> None:
-    """Push the refspecs once per set; a refused set is not retried. Sets found['outcome']."""
+# A remote that refuses refs/backup (the cloud proxy answers 403) refuses it for every session. The refusal is kept
+# beside the repo's shared git folder, by the set less its session's name, so the next session or worktree with the
+# same unsaved set does not upload it again to be refused: each new session paid that push (7 to 9 s on a clone
+# with 742 staged files, 2026-12-24) and the speed proof's SessionEnd failed in every worktree of it. Kept a day: a
+# policy can change. Only a refusal is kept (403, denied, rejected), never a network failure.
+REFUSED, REFUSED_FOR = "ghm-unsaved-refused.json", 24 * 3600
+
+
+def refusals(repo: Path) -> Path | None:
+    code, shared = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return Path(shared.strip()) / REFUSED if code == 0 and shared.strip() else None
+
+
+def shared_digest(found: dict, session: str) -> str:
+    specs = sorted(s.replace(f"refs/backup/{session}/", "refs/backup/*/") for s in found["specs"])
+    return hashlib.sha1(json.dumps([found["remote"], specs, found["secrets"], found["personal"]]).encode()).hexdigest()
+
+
+def backup(repo: Path, found: dict, done: dict, session: str = "") -> None:
+    """Push the refspecs once per set; a refused set is not retried, by this session or another. Sets
+    found['outcome']."""
     if found["outcome"]:
         return
     key = str(repo)
     if done.get(key, {}).get("digest") == found["digest"]:
         found["outcome"] = done[key]["outcome"]
         return
+    kept, shared = refusals(repo), shared_digest(found, session)
+    try:
+        before = json.loads(kept.read_text(encoding="utf-8")) if kept and kept.is_file() else {}
+    except (OSError, ValueError):
+        before = {}
+    seen = before.get(shared) if isinstance(before, dict) else None
+    if isinstance(seen, dict) and isinstance(seen.get("at"), (int, float)) and time.time() - seen["at"] < REFUSED_FOR:
+        found["outcome"] = f"refused ({str(seen.get('why', 'refused'))[:60]}; kept from an earlier push)"
+        done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
+        return
     # --force: the refs are this session's own backups, moved as the work moves. No --no-verify: the repo's pre-push
     # hook (GithubMaster's refuses a retired address) has its say on every push.
     code, text = git(repo, "push", "--force", "--quiet", found["remote"], *found["specs"])
-    refused = next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
-                    or "rejected" in line or "error" in line.lower()), "refused")[:80]
+    why = next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
+                or "rejected" in line), "")[:80]
+    refused = why or next((line.strip() for line in text.splitlines() if "error" in line.lower()), "refused")[:80]
     found["outcome"] = "pushed" if code == 0 else f"refused ({refused})"
     done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
+    if code != 0 and why and kept:
+        now = time.time()
+        fresh = {k: v for k, v in (before if isinstance(before, dict) else {}).items()
+                 if isinstance(v, dict) and isinstance(v.get("at"), (int, float)) and now - v["at"] < REFUSED_FOR}
+        fresh[shared] = {"at": now, "why": why}
+        try:
+            tmp = kept.with_name(f"{kept.name}.{os.getpid()}.tmp")
+            tmp.write_text(json.dumps(fresh), encoding="utf-8")
+            os.replace(tmp, kept)
+        except OSError:
+            pass
 
 
 def outside(scan: Path, since: float) -> list[str]:
