@@ -314,6 +314,14 @@ def survey(repo: Path, session: str, push: bool) -> dict:
 REFUSED, REFUSED_FOR = "ghm-unsaved-refused.json", 24 * 3600
 
 
+def policy(text: str) -> str:
+    """The line of a failed push that says it was refused by a rule, not lost to the network: the proxy's 403, a
+    server's denied or rejected, or the repo's own pre-push check ("Push refused: lossy merge ..." from
+    pushcheckGHM: it refused the 38 backup refs of this clone at every SessionEnd, 3 s each, 2026-12-24). '' if none."""
+    return next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
+                 or "rejected" in line or "refused" in line.lower()), "")[:80]
+
+
 def refusals(repo: Path) -> Path | None:
     code, shared = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
     return Path(shared.strip()) / REFUSED if code == 0 and shared.strip() else None
