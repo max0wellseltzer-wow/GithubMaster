@@ -188,7 +188,17 @@ def handoff(repo: Path) -> Path | None:
     if not notes and (repo / "scratch").is_dir():
         notes = sorted((n for n in (repo / "scratch").rglob("*.md") if "handoff" in n.name.lower()),
                        key=lambda n: n.stat().st_mtime)
-    return notes[-1] if notes and time.time() - notes[-1].stat().st_mtime < WEEK else None
+    return notes[-1] if notes and age(notes[-1]) < WEEK else None
+
+
+def age(note: Path) -> float:
+    """Seconds since the note was written: by the date in its name, since a fresh clone gives every file today's
+    time (an old note was called "0 h old" in each new cloud session), else by the file's own time."""
+    try:
+        written = time.mktime(time.strptime(note.name[:10], "%Y-%m-%d"))
+    except ValueError:
+        written = 0
+    return time.time() - (min(written, note.stat().st_mtime) if written else note.stat().st_mtime)
 
 
 def open_questions(path: str | None, window: int = 40, keep: int = 3) -> list[str]:
@@ -277,7 +287,7 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
         lines.insert(1, f"session type: {word}")
     note = handoff(repo)
     if note:      # second line, so the cap never cuts it
-        lines.insert(1, f"newest handoff ({int((time.time() - note.stat().st_mtime) // 3600)} h old): {note.as_posix()} ; read it first.")
+        lines.insert(1, f"newest handoff ({int(age(note) // 3600)} h old): {note.as_posix()} ; read it first, unless a handoff was pasted: that one wins.")
     lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
@@ -372,6 +382,11 @@ def selftest() -> int:
     (repo / "scratch").mkdir(exist_ok=True)
     (repo / "scratch" / "handoff.md").write_text("left: change 3\n", encoding="utf-8")
     bad += ["a handoff in scratch/ was not named"] * ("scratch/handoff.md ; read it first" not in packet(repo, str(log)))
+    (repo / "handoffs").mkdir(exist_ok=True)
+    old = repo / "handoffs" / "2020-01-01_0000_x_handoff.md"
+    old.write_text("long done\n", encoding="utf-8")
+    bad += ["an old note in a fresh clone was named as new"] * (old.name in packet(repo, str(log)))
+    old.unlink()
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
     (repo / ".claude").mkdir(exist_ok=True)

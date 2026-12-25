@@ -128,6 +128,12 @@ def deliver(job, top: Path, result: dict) -> str:
     return "landed"
 
 
+def stalled(runs: list) -> list:
+    """The checks that ended without a verdict: cancelled, or never given a runner. Not red, and not green."""
+    return sorted({r.get("name", "?") for r in runs if r.get("status") == "completed"
+                   and r.get("conclusion") not in ("success", "neutral", "skipped") and r.get("conclusion") not in tools()[0].FAILED})
+
+
 def look(job, top: Path) -> str:
     """One look at the job's PR. Returns what it found: merged, closed, waiting, red, ready or told."""
     ship, recipe_mod = tools()
@@ -162,7 +168,7 @@ def look(job, top: Path) -> str:
     # ship's look calls a PR ready when nothing failed. A check that was cancelled or never got a runner did not fail and
     # did not pass (the first ticket on GitHub, 2026-12-25: 14 green, 1 cancelled, and the owner was told "green").
     runs = (ship.api(f"repos/{repo}/commits/{head}/check-runs?per_page=100") or {}).get("check_runs") or []
-    unrun = sorted({r.get("name", "?") for r in runs if r.get("status") == "completed" and r.get("conclusion") not in ("success", "neutral", "skipped")})
+    unrun = stalled(runs)
     blocks = [why for why, bad in (("the recipe says `merge.auto` is \"never\"", recipe["merge"]["auto"] != "low"),
                                    (f"{len(unrun)} check(s) did not run to an end: {', '.join(unrun[:4])}", bool(unrun)),
                                    (f"the change was graded {state['risk'] or 'high'} risk", state["risk"] != "low"),
@@ -240,8 +246,11 @@ def watch(job, top: Path) -> str:
         detail = "; ".join(f"{r.get('name', 'a check')}: {v or 'failed'}" for r, v in zip(failed, verdicts))[:500]
         return revert(job, top, sha, detail)
     if runs and all(r.get("status") == "completed" for r in runs):
-        job.add("main", state="green", sha=sha)
-        job.tell(f"**Done.** Merged as `{sha[:10]}`, and main's {len(runs)} check(s) are green there.")
+        unrun = stalled(runs)                     # nothing failed; a check with no verdict is said, never counted as green
+        job.add("main", state="green", sha=sha, **({"unrun": unrun} if unrun else {}))
+        job.tell(f"**Done.** Merged as `{sha[:10]}`. Nothing failed on main there: {len(runs) - len(unrun)} of main's {len(runs)} checks are "
+                 f"green and {len(unrun)} did not run to an end ({', '.join(unrun[:4])})." if unrun else
+                 f"**Done.** Merged as `{sha[:10]}`, and main's {len(runs)} check(s) are green there.")
         job.add("closed")
         return "green"
     if job.now() - state["since"] > recipe["watch_minutes"] * 60:
@@ -476,8 +485,11 @@ def selftest() -> int:
             # merged by the owner, main green: the ticket closes
             hub.prs[3].update(state="closed", merged=True, merge_commit_sha="f" * 40, merged_by={"login": "max"})
             bad += ["the owner's merge was not recorded"] * (look(job, top) != "merged")
-            hub.runs["f" * 40] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+            hub.runs["f" * 40] = [{"name": "tests", "status": "completed", "conclusion": "success"},
+                                  {"name": "mac", "status": "completed", "conclusion": "cancelled"}]
             bad += ["a green main did not close the ticket"] * (watch(job, top) != "green" or place._read(number)["open"])
+            bad += ["a check that never ran on main (cancelled) was counted among the green ones"] * (
+                not any("1 of main's 2 checks" in c["body"] and "did not run" in c["body"] for c in place._read(number)["comments"]))
             # a question: the job waits, and says so once on the issue
             two = place.file("Let people comment")
             job2 = factory.Job(place, place.tickets()[0], now=lambda: clock[0])
