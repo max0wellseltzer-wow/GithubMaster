@@ -6,7 +6,7 @@ const kits=()=>S.kits??={stack:[],domain:[],rule:[],run:[],start:[]};
 const doms=()=>[...Object.entries(DOMS).map(([id,[n,d,k,p,c]])=>({id,n,d,c,mods:Object.values(P).filter(x=>k.includes(x.k)&&x.st==='live').map(x=>x.n),pick:p.filter(x=>P[x])})),...kits().domain.map(x=>({...x,id:'own:'+x.n,own:x,pick:x.mods}))];
 const domOf=n=>kits().domain.find(d=>d.mods.includes(n));
 /* where a module can stand: the same five symbols everywhere */
-const fitOf=n=>{const p=info(n);return!p?'H':['skill','companion','persona','maestro','clinic'].includes(p.k)?'FTH':p.st==='prog'?'F':P[n]?.st==='prog'?'FH':'H'};
+const fitOf=n=>{const p=info(n);return!p?'H':['skill','library','companion','persona','maestro','clinic'].includes(p.k)?'FTH':p.st==='prog'?'F':P[n]?.st==='prog'?'FH':'H'};
 /* own stackables join the parts of the flow workshop */
 function ownParts(){if(!FL)return;for(const k of Object.keys(FP))if(FP[k].own)delete FP[k];for(const x of kits().rule)FP['my-'+slugOf(x.n)]={id:'my-'+slugOf(x.n),g:'mine',name:x.n,d:x.line,fit:x.fit,line:x.line,own:x};for(const x of kits().start)FP['my-'+slugOf(x.n)]={id:'my-'+slugOf(x.n),g:'mine',name:x.n,d:x.d,fit:'G',line:'',own:x};for(const x of kits().run)FP['my-'+slugOf(x.n)]={id:'my-'+slugOf(x.n),g:'mine',name:x.n,d:runSay(x.set),fit:'R',line:'',own:x}}
 const runSay=s=>[s.steps&&`${s.steps} steps at most`,s.usd&&`$${s.usd} at most`,s.model&&`model ${s.model}`,s.effort&&`${s.effort} effort`].filter(Boolean).join(', ')||'No limits set';
