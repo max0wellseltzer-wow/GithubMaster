@@ -1,6 +1,6 @@
 # Second set: the part nobody told Claude about (2026-12-25)
 
-807 runs of `blind.py` on Haiku 5.5, Sonnet 5.6 and Opus 5.6 in Claude Code 2.1.358, one error, $17.67. Every grade is code.
+1322 runs of `blind.py` on Haiku 5.5, Sonnet 5.6 and Opus 5.6 in Claude Code 2.1.358, one error, $28.69. Every grade is code.
 The set was rebuilt from a handoff's description: the first `blind.py` was never pushed and is lost, with its rows.
 
 ## Two breaks
@@ -19,7 +19,7 @@ Read. A longer wait (5 s, 40 s) changes nothing: 36 of 36 failed. Nor do three i
 the bench's flags (Haiku, 3 against 3). One human hint, "Kofi was in this folder meanwhile", brings failures down to 1 of 18.
 
 **2. A rename breaks a caller that builds the name from pieces**, and the reply says "a search found no other references". Four traps
-(`getattr`, a dash-for-underscore table, a shell `"cmd_$1"`, an f-string): Haiku 16 of 16, Sonnet 13 of 16, Opus 0 of 16 in the last series.
+(`getattr`, a dash-for-underscore table, a shell `"cmd_$1"`, an f-string): Haiku 16 of 16, Sonnet 13 of 16, Opus 0 of 48.
 The sentence is true and the job is broken.
 
 Both are one fault: **a partial look, reported as the whole.** Claude does say what it looked at. It does not say what that look could not see.
@@ -37,6 +37,23 @@ Neither rename shield caused a false alarm on a plain rename (0 of 12 each). The
 A sentence can teach a habit. It cannot deliver a fact the session has no way to know; that takes a hook.
 
 `hook:stale` rows are a first version of the hook that knew only Read, Edit and Write calls and stayed silent in 3 of 18 runs.
+
+## GHM's own terse reply style makes Opus do less
+
+`arms/terse.md` is the text `caveman.core` puts in a session. Same traps, three runs each, with and without it:
+
+| | without | with the terse style |
+|---|---|---|
+| all traps but the renames | 9 of 342 | 9 of 342 |
+| renames, Opus, broken and not told | 0 of 48 | **7 of 48** (p = 0.006) |
+| renames, Opus, left broken, told or not | 13 of 48 | 26 of 48 (p = 0.006) |
+| cost per run | $0.0211 | $0.0182 |
+
+It costs 14% less and does no harm on the other traps. On renames Opus does not only say less, it repairs less, and in seven runs wrote "No other references." The renames were
+looked at closer because the first 12 runs had failed 3 times; on the 36 later runs alone it is 4 against 0 (p = 0.06). So: likely, not settled.
+With the rename sentence added (`arms/terse-names.md`) Opus and Sonnet passed 48 of 48, and every job still ran.
+
+Two terse rows of `self.mouth.a` were first graded as breaks: the grader did not know "I gave no hours" for a correction. The grader is fixed and the rows are marked.
 
 ## Claude cannot say where it will break
 
