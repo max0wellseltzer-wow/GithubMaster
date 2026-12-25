@@ -12,7 +12,9 @@ deliver   the run is written to the ledger (state, cost, tokens). Then one of:
             a red proof       the job goes back to a run with the failing check's last lines; the branch is pushed
             a green proof     the branch is pushed and a PR opened (or its body renewed) with the proof and the risk
 look      merged by a person: recorded. Closed unmerged: the owner is asked. Checks red (ship.look says STOP, after
-          its one re-run of a flake): back to a run with what failed. Green: merged by the factory only when the
+          its one re-run of a flake): back to a run with what failed. A check that did not run (cancelled, waiting
+          for an approval; ship re-runs one no runner took, once): never merged here, the owner is told, and no run
+          is spent on what a run cannot fix. Green: merged by the factory only when the
           recipe says `merge.auto: "low"`, the change was graded low, the PR body's proof is for the PR's head commit
           (a commit pushed by anyone after the proof ends that) and GitHub calls it mergeable; else the owner is told
           once that it is ready, with the risk and why.
@@ -145,26 +147,35 @@ def look(job, top: Path) -> str:
         return "closed"
     branch, head = pr["head"]["ref"], pr["head"]["sha"]
     hookkit.git(top, "fetch", "-q", "origin", f"+{branch}:{branch}")
-    with factory.checkout(top, branch) as tree:
-        verdict, text = ship.look(tree)
     flakes = sum(1 for e in job.events if e.get("ev") == "ci" and e.get("state") == "flake" and e.get("sha") == head)
+    with factory.checkout(top, branch) as tree:
+        verdict, text = ship.look(tree, rerun=not flakes)    # the one re-run is counted here: ship does not spend a second
     unchecked = verdict == "WAITING" and text.startswith("no checks") and job.now() - state["since"] > NO_CI * 60
+    # a check that ended without passing or failing (cancelled, waiting for an approval) is no fault of the code: no run
+    # can fix it. Ship re-runs one no runner took, once; after that it stops, and the PR is the owner's to settle
+    halted = verdict == "STOP" and "did not run" in text
     if verdict == "WAITING" and "re-run once" in text:
         verdict = "STOP" if flakes else verdict             # ship's memory of a re-run does not outlive a runner: the ledger's does
         job.add("ci", state="red" if flakes else "flake", sha=head, detail=text)
         return "red" if flakes else "waiting"
-    if verdict == "STOP":
+    if verdict == "STOP" and not halted:
         job.add("ci", state="red", sha=head, detail=text)
         return "red"
     if verdict == "WAITING" and not unchecked:
         return "waiting"
     vouched = recipe_mod.vouched(pr.get("body"), head) and state["sha"] == head
+    # ship's look calls a PR ready when nothing failed. A check that was cancelled or never got a runner did not fail and
+    # did not pass (the first ticket on GitHub, 2026-12-25: 14 green, 1 cancelled, and the owner was told "green").
+    runs = (ship.api(f"repos/{repo}/commits/{head}/check-runs?per_page=100") or {}).get("check_runs") or []
+    unrun = sorted({r.get("name", "?") for r in runs if r.get("status") == "completed" and r.get("conclusion") not in ("success", "neutral", "skipped")})
     blocks = [why for why, bad in (("the recipe says `merge.auto` is \"never\"", recipe["merge"]["auto"] != "low"),
+                                   (f"{len(unrun)} check(s) did not run to an end: {', '.join(unrun[:4])}", bool(unrun)),
                                    (f"the change was graded {state['risk'] or 'high'} risk", state["risk"] != "low"),
                                    ("the PR's head is not the commit the proof is for", not vouched),
                                    ("no check ran on it but the factory's own, made on the worker's machine", unchecked),
                                    ("it is a draft", bool(pr.get("draft"))),
                                    ("GitHub does not call it mergeable (yet)", pr.get("mergeable") is not True)) if bad]
+    blocks += [text] * (halted and not unrun)                # ship stopped for it and the count above no longer sees it
     if not blocks:
         made = ship.api(f"repos/{repo}/pulls/{state['pr']}/merge", "-f", f"sha={head}", "-f",
                         f"merge_method={recipe['merge']['method']}", method="PUT") or {}
@@ -176,7 +187,8 @@ def look(job, top: Path) -> str:
     if any(e.get("ev") == "ci" and e.get("state") == "green" and e.get("sha") == head for e in job.events):
         return "ready"                                       # told once already for this commit
     job.add("ci", state="green", sha=head, detail="no check ran on the PR; the factory's proof is the only one" if unchecked else text)
-    job.tell(f"**Ready for you:** {pr.get('html_url', 'the PR')} is proved{'' if unchecked else ' and its checks are green'}. "
+    green = "" if unchecked else f"; {len(runs) - len(unrun)} of its {len(runs)} checks are green" if unrun else " and its checks are green"
+    job.tell(f"**Ready for you:** {pr.get('html_url', 'the PR')} is proved{green}. "
              f"The factory did not merge it because {'; '.join(blocks)}. Merge it when you are satisfied; the factory then watches main.")
     return "told"
 
@@ -283,6 +295,7 @@ class Fake:
 
     def __init__(self, top: Path, scratch: Path):
         self.top, self.scratch, self.prs, self.runs, self.said, self.log_text = top, scratch, {}, {}, [], ""
+        self.jobs: dict = {}                                 # an Actions job by its id, as ship's look asks for it
 
     def __call__(self, args: list) -> str:
         method, path = args[2], args[3]
@@ -321,7 +334,7 @@ class Fake:
         if parts[0] == "commits":
             return {"check_runs": self.runs.get(parts[1], [])}
         if parts[:2] == ["actions", "jobs"]:
-            return None
+            return self.jobs.get(parts[2]) if len(parts) == 3 else None
         return {}
 
     def tip(self, branch: str) -> str:
@@ -439,7 +452,24 @@ def selftest() -> int:
             hub.prs[1]["mergeable"] = None
             bad += ["a PR GitHub has not called mergeable was merged"] * (look(job, top) != "told" or hub.prs[1]["merged"])
             bad += ["the owner was told twice for one commit"] * (look(job, top) != "ready")
+            # ship's look no longer calls a check that did not run green. No runner took it: one re-run, by the ledger's
+            # count; after that, or when a person must settle it, the PR stays the owner's and no run is spent on it
+            hub.prs[1]["mergeable"], hub.jobs["88"] = True, {"runner_name": None, "steps": []}
+            mac = {"name": "mac", "status": "completed", "conclusion": "cancelled", "app": {"slug": "github-actions"},
+                   "details_url": "https://github.com/acme/proj/actions/runs/77/job/88"}
+            asked = lambda: sum("runs/77/rerun-failed-jobs" in line for line in hub.said)                # noqa: E731
+            for what, runs, want, posts in (("no runner took a check", [mac], "waiting", 1), ("no runner took it twice", [mac], "ready", 1),
+                                            ("a check waits for an approval", [{**mac, "conclusion": "action_required"}], "ready", 1)):
+                hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"}] + runs
+                got = look(job, top)
+                bad += [f"{what}: look said {got}, re-runs asked {asked()}, stage {job.state['stage']}"] * (
+                    got != want or asked() != posts or job.state["stage"] != "pr" or hub.prs[1]["merged"])
+            hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
             hub.prs[1]["mergeable"] = True
+            hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"},
+                              {"name": "mac", "status": "completed", "conclusion": "cancelled"}]
+            bad += ["a PR with a check that never ran (cancelled) was merged as green"] * (look(job, top) != "ready" or hub.prs[1]["merged"])
+            hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
             bad += ["a proved, green, low-risk PR was not merged"] * (look(job, top) != "merged" or job.state["stage"] != "merged")
             merged = job.state["merged"]
             bad += ["main was called green before any check ran"] * (watch(job, top) != "waiting")
