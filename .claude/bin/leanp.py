@@ -127,6 +127,13 @@ def retry(tail: str, session: str) -> tuple:
     return task, ("--effort", "high", "--resume", session)
 
 
+def resumed_total(usd: float, d: dict | None) -> float:
+    """The bill after a --resume call: its total_cost_usd is the WHOLE session so far, not the call (bench 3,
+    2026-12-18: 14 resumed calls' figures summed $0.092, their tokens priced $0.0151, the last figure $0.0150).
+    Adding it to the earlier figure counted the session twice."""
+    return max(usd, (d or {}).get("total_cost_usd") or 0)
+
+
 def base_env() -> dict:
     """One run nobody pauses: a 5-minute cache write bills 1.25x input, a 1-hour one 2x (ticket 25); a set value wins."""
     return {**os.environ, "CLAUDE_CODE_PROMPT_CACHE_TTL": os.environ.get("CLAUDE_CODE_PROMPT_CACHE_TTL") or "5m"}
@@ -336,7 +343,7 @@ def job(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost: b
         if code:
             again, more = retry(c.stdout + c.stderr, chat.session)
             d2 = once(again, repo, model, tools, more, thinking_on(), stack)
-            usd += (d2 or {}).get("total_cost_usd", 0)
+            usd = resumed_total(usd, d2)
             code = subprocess.run(check, shell=True, cwd=repo).returncode
             said += f"; check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
         else:
@@ -388,7 +395,7 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
         if code and d.get("session_id"):
             again, extra = retry(c.stdout + c.stderr, d["session_id"])
             d2 = once(again, repo, model, tools, (*more, *extra), thinking_on(), stack)
-            usd += (d2 or {}).get("total_cost_usd", 0)
+            usd = resumed_total(usd, d2)
             code = subprocess.run(check, shell=True, cwd=repo).returncode
             said = f"check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
         elif not code:
@@ -417,6 +424,7 @@ def selftest() -> int:
         task, more = retry("1 failed", "sid")
         r = command(task, repo, tools="edit", more=more)
         assert r[-4:] == ["--effort", "high", "--resume", "sid"] and "1 failed" in r[2]   # last, so it wins
+        assert resumed_total(0.002, {"total_cost_usd": 0.003}) == 0.003 and resumed_total(0.002, None) == 0.002
         os.environ["CLAUDE_CODE_DISABLE_THINKING"] = "1"
         assert "CLAUDE_CODE_DISABLE_THINKING" not in thinking_on()                       # the retry thinks
         os.environ.pop("CLAUDE_CODE_DISABLE_THINKING")
