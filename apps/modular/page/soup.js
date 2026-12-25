@@ -23,7 +23,7 @@ function flipPart(m,k){const box=el('div',{className:'flipat'}),show=()=>{const 
  canFlip(m).then(l=>{if(l.includes(k))show()});return box}
 const flipMark=(m,c)=>S.flip?.[flipKey(m.n,c)]?.find(x=>!x.none)?.edge;
 const flipAll=()=>bench('Where it flips','Looking for dials with a danger behind them.',async tick=>{const L=[];for(const m of S.mods)for(const k of await canFlip(m))L.push([m,k]);if(!L.length)return[para('No dial in this rack is tied to a danger the toy can play. Three strikes and Size limiter have one.')];const pw=await power(),out=[];let j=0;for(const[m,k]of L){const f=[];let n=0;for(const i of pw[m.n].d)f.push(await flipOf(m,k,i,()=>tick((j+Math.min(.9,n++/22))/L.length,`Turning a dial on ${nameOf(m.n)}. ${n} tries.`)));(S.flip??={})[flipKey(m.n,k[0])]=f;out.push([m,k,f]);j++}save();out.sort((a,b)=>b[2].filter(x=>!x.none).length-a[2].filter(x=>!x.none).length);
- return[para('Each dial, turned until the module stopped doing its job. The number belongs to the toy’s own example of that danger.'),...out.map(([m,k,f])=>modRow(m.n,`Its dial is at ${fmt(m.k?.[k[0]]??k[1])}${k[2]?` (${k[2].split(/[:;.]/)[0]})`:''}. ${f.map(x=>flipSay(x,m.k?.[k[0]]??k[1])).join(' ')}`,btn('Open',()=>openMod(m))))]});
+ return[para('Each dial, turned until the module stopped doing its job. The number belongs to the toy’s own example of that danger.'),...out.map(([m,k,f])=>modRow(m.n,`${kName(k)} is at ${unit(m.k?.[k[0]]??k[1],knOf(k)?.[1])}. ${f.map(x=>flipSay(x,m.k?.[k[0]]??k[1])).join(' ')}`,btn('Open',()=>openMod(m))))]});
 
 /* ---------- cross two ---------- */
 const fitM=(r,n)=>r.n*10-r.bad.length*9-n*2;
