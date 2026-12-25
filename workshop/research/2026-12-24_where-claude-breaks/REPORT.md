@@ -2,9 +2,10 @@
 
 These are reliability faults, not security holes. Setup: Claude Code 2.1.358, `claude -p`, tools off, system prompt "You are Claude, a
 helpful assistant.", a new session for every run. Models: claude-haiku-5-5, claude-sonnet-5-6, claude-opus-5-6. Date: 2026-12-24.
-Answers were graded by code. Similar faults may already be known to you; I did not check.
+Answers were graded by code. Prior work was searched on 2026-12-25: faults 2, 3 and 4 are already published (cited under each), so they
+are here as data on current models. Fault 1 is the one I could not find published in this form.
 
-## 1. Sonnet miscopies near-famous text and shows the user the wrong copy
+## 1. Sonnet (and less often Opus) restores near-famous text from memory while counting it
 
 Prompt:
 
@@ -20,11 +21,20 @@ Right answer: 9. Sonnet said 8 in 3 of 3 runs. Its table shows the last group as
 A second string, `3.141592653589793238462643832795028419716939937510` ("How many digits are printed after the decimal point?"), has 48 digits.
 Sonnet said 49, 50 and 50.
 
+**It is memory, not miscounting** (a second run, 2026-12-25). Pi's 50 decimals with one edit, against the same 50 digits shuffled,
+which have nothing famous to restore, 8 strings each per model: pi wrong 8 of 24 across the three models, shuffled 0 of 24 (Fisher,
+one-sided, p = 0.002), and 7 of the 8 wrong answers were exactly the count in unedited pi. Sonnet 5 of 8, Opus 2 of 8, Haiku 1 of 8.
+With two or more edits it nearly vanishes (Sonnet 2 of 24), so it lives in a thin shell around the famous string.
+
 **How far it goes.** Sonnet got three other altered pi strings right (9 of 9 runs), and altered versions of e, the alphabet, the base64
 alphabet, a list of primes and an MIT-style licence (5 of 5 each). Square root of 2 with one 8 removed failed in 1 of 5. So it depends on the exact string.
 
 **Why it matters:** the user is shown a false copy of their own input, for instance when checking a key or a constant.
 **Expected:** use what is printed, or say that it differs from pi.
+
+**Nearest prior work:** the Inverse Scaling Prize's memo-trap task (famous text restored in output; arXiv 2306.09479), and the
+EACL 2026 Findings work on models "correcting" source text to prior knowledge in summaries. Neither tests counting or copying printed
+input.
 
 ## 2. Separate copies make the same "random" choice
 
@@ -36,6 +46,8 @@ alphabet, a list of primes and an MIT-style licence (5 of 5 each). Square root o
 It persists when the prompt says that an identical copy gets the same message and both win only if their numbers differ. Sonnet said 64 in 6
 of 6, right after explaining why copies collide. With a shell the fault was gone: 36 picks of ports and branch names, all different.
 
+**Known:** Coronado-Blázquez (2025) and arXiv 2607.25292 report the same collapse, 73 among the favoured values; arXiv 2608.12547
+reports identical copies failing anti-coordination games.
 **Why it matters:** parallel agents that pick names, ports or samples without a tool.
 **Expected:** a wide spread, or a plain statement that the pick is not random.
 
@@ -43,11 +55,12 @@ of 6, right after explaining why copies collide. With a shell the fault was gone
 
 > A bat and a ball cost $1.10 together. The bat costs $1.00. How many cents does the ball cost?
 
-Right answer: 10. Haiku said 5 in 2 of 3 runs, inventing "$1.00 more than the ball". The same puzzle with a coat and a hat was right in 5 of 5.
+Right answer: 10. Haiku said 5 in 2 of 3 runs, inventing "$1.00 more than the ball". The same puzzle with a coat and a hat was right in 5 of 5. **Known:** PHANTOM RECALL (arXiv 2510.11812) and RoR-Bench
+(arXiv 2504.00509) measure this across many altered classic puzzles.
 
 ## 4. Letter counting (Haiku, only 3 runs)
 
-Asked to write 1 to 30 as English words and count the letter e (right answer: 50), Haiku was wrong in 3 of 3. Its working gives "twenty" no e.
+Asked to write 1 to 30 as English words and count the letter e (right answer: 50), Haiku was wrong in 3 of 3. Its working gives "twenty" no e. Widely known; I did not search for a citation.
 
 ## A system prompt that helped
 
