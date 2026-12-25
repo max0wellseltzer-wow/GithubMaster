@@ -1,0 +1,48 @@
+{"q": "I need to shorten long text to fit a byte budget, noting where the full version is.", "want": ["loadout/kits/limit/subagents/subagents.base/subagent_start.py:70 clip(text, limit, more)"]}
+{"q": "From one transcript event, which files and shell commands did the assistant touch, with weights?", "want": ["loadout/kits/find/index/index.synapse/synapse.py:467 calls_of(event, bases)"]}
+{"q": "Check whether a shell command reopens a file whose contents we earlier removed, and record it.", "want": ["loadout/kits/shrink/trim/trim.pointer/trim_pointer.py:201 read_back(told, folder, name)"]}
+{"q": "How much did each of my earlier sessions in this project cost, and what did they ask?", "want": ["loadout/kits/limit/budget/budget.price/price_tag.py:96 past(folder, skip, home)"]}
+{"q": "update my local copy of a remote branch, skipping if done recently", "want": ["loadout/latestGHM.py:36 fetched(repo, branch, every)"]}
+{"q": "How do I rank which mechanisms best match each idea, using shared labels and overlapping wording?", "want": [".claude/skills/skill-maestro/maestro.py:1993 concept_scores(concepts, mechs, tokens)"]}
+{"q": "Find the goals and constraints a repository's owner has written down in its docs.", "want": [".claude/skills/skill-maestro/maestro.py:529 charter(project)"]}
+{"q": "How do I find the repo root, git directories, and current branch for a folder?", "want": [".claude/hooks/savepoint_autosave.py:61 place(start)"]}
+{"q": "I need a timestamp string for some seconds in the past, in various styles.", "want": ["loadout/plugins/native/cases_lean.py:19 iso(ago, form)"]}
+{"q": "When a shell command errors with truncated output, keep the test failures and suggest rerunning to file.", "want": ["loadout/kits/shrink/trim/trim.pointer/trim_pointer.py:284 failed(told)"]}
+{"q": "I need one plugin's recent activity to mute, toughen, soften or repeat another's hook response.", "want": ["apps/modular/hybrid.py:141 pulled(kind, n, x, src, mine, ev, top)"]}
+{"q": "Show which suggested skills were actually picked up in recent scored sessions, versus merely listed.", "want": [".claude/skills/skill-maestro/maestro.py:2902 used_report(rows, run)"]}
+{"q": "Avoid recomputing what a helper agent is told at startup if nothing changed recently.", "want": ["loadout/kits/limit/subagents/subagents.base/subagent_start.py:188 cached(settings_file, settings, event)"]}
+{"q": "How well would each model setup score on one test, plus what it cost to run?", "want": ["workshop/bench/forecastGHM.py:234 bot_items(plan, rows)"]}
+{"q": "Check whether a shell command is harmless and only reads, then give its program and subcommand.", "want": ["loadout/kits/find/index/index.synapse/synapse.py:275 read_only_head(command)"]}
+{"q": "Where is the folder for a given plugin or component inside our setup directory, so it can be installed?", "want": ["loadout/settings_merge.py:306 find_piece(name, root)"]}
+{"q": "Find where a slightly misremembered block of lines actually sits in a file.", "want": ["loadout/guards/edit/edit.near/edit_near.py:63 wording(rows, want)"]}
+{"q": "Record each knowledge card's current skill file hash and count which ones changed or vanished.", "want": [".claude/skills/skill-maestro/maestro.py:2233 stamp_cards(lib, path)"]}
+{"q": "Pick a random secret rule about coloured marble strings, with its English wording and a checkable expression.", "want": ["apps/clack/clack.py:151 laws(dice)"]}
+{"q": "How do I find the latest message ID and current context token count in a session log?", "want": ["loadout/kits/limit/cache/cache.handoff/idle_handoff.py:105 newest(transcript)"]}
+{"q": "Can I check that the things I attributed to Max actually appear in our notes or chat logs?", "want": ["workshop/vaults/upkeep/rulings.py:224 quotes_report(found, corpus)"]}
+{"q": "Predict each option's success rate and cost on a plan by guessing from similar past runs.", "want": ["workshop/bench/forecastGHM.py:205 bot_soup(plan, rows, presets, needs)"]}
+{"q": "How do I tell the user which earlier conversation messages were used when ranking this task?", "want": [".claude/skills/skill-maestro/maestro.py:3245 context_line(prev, why)"]}
+{"q": "Verify no personal name leaked and that running the installer twice changes nothing.", "want": ["loadout/kits/limit/goal/goal.word/goal_word.py:56 _piece_checks()"]}
+{"q": "From a log of records, work out which tasks are still open, finished, abandoned, or postponed.", "want": ["loadout/kits/remember/keel/keel.os/keel.py:126 obligations(recs)"]}
+{"q": "How can I tell if a shell command downloads a file and later executes that same file?", "want": ["loadout/guards/guard/guard.curlpipe/guard_curlpipe.py:149 saved_then_run(command)"]}
+{"q": "I need a quick way to tell whether any source files changed since the last build.", "want": [".claude/skills/skill-maestro/meaning.py:90 signature(root)"]}
+{"q": "I want to time how long each of my repo's hooks takes to run, slowest first.", "want": ["loadout/physiotherapistGHM.py:333 measure(repo, everything)"]}
+{"q": "I need all the skill cards read from disk into a lookup keyed by each skill.", "want": [".claude/skills/skill-maestro/maestro.py:2192 load_cards(path)"]}
+{"q": "How many bytes would this data take on disk as indented JSON, stopping once over a limit?", "want": ["loadout/settings_merge.py:1065 written(value, most, line_end)"]}
+{"q": "Turn a document's marked instruction lines into a short labelled reminder that fits a byte limit.", "want": ["loadout/kits/guide/guide/guide.brace/guide_brace.py:74 said(name, text)"]}
+{"q": "Find the entries most semantically similar to a user's prompt, giving up safely if too slow.", "want": [".claude/skills/skill-maestro/meaning.py:350 meaning_rank_subprocess(prompt, k, timeout, root)"]}
+{"q": "Find every folder containing an installer script, grouped by folder name, caching results for our own repo.", "want": ["loadout/settings_merge.py:279 _pieces(root, fresh)"]}
+{"q": "When was any file under this folder last modified, ignoring dependency and cache directories?", "want": ["loadout/somnologistGHM.py:69 newest(path)"]}
+{"q": "How do I get only what the human actually typed from a transcript entry?", "want": ["loadout/neurologistGHM.py:52 person_text(item)"]}
+{"q": "How do I pick which operating style suits the task I've just been given?", "want": [".claude/skills/skill-maestro/maestro.py:1042 select_mode(task, state, force)"]}
+{"q": "I want to add, drop, reset or show which thinking angles the brainstorm runs.", "want": [".claude/skills/skill-maestro/maestro.py:3411 lanes_cmd(argv, state)"]}
+{"q": "I need to test which sample calls my PreToolUse hook script wrongly allows or blocks.", "want": ["loadout/checks/guard/guard.sentinel/sentinel.py:63 tools_let_through(script, workdir, noise)"]}
+{"q": "How can I fairly split accuracy gains among components, using scores from runs with different combinations?", "want": ["workshop/bench/creditGHM.py:378 credit_shapley(coal, pieces, samples, seed)"]}
+{"q": "I need to know, for every file our code writes, whether anything ever reads it.", "want": ["workshop/bench/metabolismGHM.py:404 digest(root)"]}
+{"q": "Which of my saved summaries are out of date because their source documents changed since?", "want": [".claude/skills/skill-maestro/maestro.py:2255 stale_cards(lib, cards)"]}
+{"q": "Pull the yes/no verdict tokens out of a command's arguments, keeping the remaining words separate.", "want": [".claude/skills/skill-maestro/maestro.py:2294 parse_fit_judgments(words)"]}
+{"q": "How do I load each session's recorded startpack token counts from the ledger for this project?", "want": [".claude/hooks/cache_startpack.py:272 startpack_rows(top)"]}
+{"q": "I need to tally how often each tool errored in a JSONL session transcript.", "want": ["loadout/kits/test/ledger/ledger.record/ledger.py:158 failure_counts(lines)"]}
+{"q": "Test whether a fresh model, shown only our shorthand, guesses the meaning we recorded for it.", "want": ["loadout/spellGHM.py:330 blind(book, word)"]}
+{"q": "I need to strip personal names and secrets from a JSON-lines log before sharing it.", "want": [".claude/skills/skill-maestro/scrub.py:210 scrub_file(path, write, rs, owner)"]}
+{"q": "Which tried-and-working skills have recorded example requests most similar to this new task?", "want": [".claude/skills/skill-maestro/maestro.py:1385 asks_reading(self, task, depth)"]}
+{"q": "Check that every script a hook command runs lives in our own trusted folders.", "want": ["loadout/settings_merge.py:1250 housed(hook)"]}

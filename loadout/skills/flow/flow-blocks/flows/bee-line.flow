@@ -1,0 +1,12 @@
+# bee-line: the small model finds the place and any function that does it already; the big one only does the move.
+set: productive
+goal: (what to build or change, in plain words, with --goal)
+why: most of what a session spends goes on finding the place; a Haiku bot finds it for well under a cent
+when: a small change in a big repo, where does this live, do we have this already, add a function, cheap start
+leaves: the change, with the test that shows it
+then: clean-diff: what was built, made ready to review
+vars:
+budget: steps=6
+bee-seek
+bee-twin
+work
