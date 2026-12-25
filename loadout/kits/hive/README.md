@@ -43,6 +43,7 @@ Opus sessions at the price the CLI reported, bots as if nothing was cached and a
 - No race showed 80x. A helped session still pays for its own start, so the big factors come only when no big session runs.
 - Small samples: 12 questions once, or 24 texts three times. The figures are for that kind of question, not for a week's use.
 - The exam's functions are short. On 104 real ones `rot` cost about $0.0005 each and took over a minute, so send a whole folder in the background.
+- On 221 real functions in six core files it flagged 6 for $0.10: read by hand, 2 were true and both trivial. Treat its list as places to look, never as faults to fix unread.
 - `twin` and `kin` are licensed but not raced. `ripple` and `sort` failed: `ripple` got 21 of 24 where a plain word search got 18, `sort` 18 where copying the nearest note's label got 12, too close to call on 24 questions.
 
 ## Best uses, cheapest first
