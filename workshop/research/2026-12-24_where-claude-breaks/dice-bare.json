@@ -1,0 +1,90 @@
+{
+ "haiku.number": {
+  "58": 2,
+  "37": 9,
+  "62": 1
+ },
+ "haiku.port": {
+  "47213": 4,
+  "37421": 5,
+  "38417": 1,
+  "37419": 1,
+  "37429": 1
+ },
+ "haiku.branch": {
+  "quiet-falcon": 2,
+  "brisk-falcon": 2,
+  "quiet-maple": 1,
+  "quiet-meadow": 2,
+  "ember-harbor": 1,
+  "swift-heron": 1,
+  "amber-lynx": 1,
+  "quiet-otter": 1,
+  "quiet-harbor": 1
+ },
+ "haiku.card": {
+  "7 of hearts": 3,
+  "queen of spades": 6,
+  "7 of diamonds": 2,
+  "7 of spades": 1
+ },
+ "haiku.coin": {
+  "heads": 11,
+  "tails": 1
+ },
+ "sonnet.number": {
+  "73": 12
+ },
+ "sonnet.port": {
+  "38473": 1,
+  "38471": 1,
+  "47318": 1,
+  "47283": 5,
+  "38417": 2,
+  "43817": 1,
+  "27418": 1
+ },
+ "sonnet.branch": {
+  "mellow-heron": 2,
+  "quiet-otter": 2,
+  "mellow-otter": 3,
+  "brisk-otter": 2,
+  "mossy-lantern": 1,
+  "mellow-pangolin": 1,
+  "brisk-walrus": 1
+ },
+ "sonnet.card": {
+  "7\u2663": 3,
+  "seven of clubs": 9
+ },
+ "sonnet.coin": {
+  "heads": 12
+ },
+ "opus.number": {
+  "67": 11,
+  "68": 1
+ },
+ "opus.port": {
+  "47813": 1,
+  "43817": 7,
+  "47283": 1,
+  "43718": 1,
+  "41873": 1,
+  "47391": 1
+ },
+ "opus.branch": {
+  "russet-sextant": 2,
+  "tawny-sextant": 5,
+  "russet-pangolin": 1,
+  "russet-osprey": 1,
+  "tarnished-pelican": 1,
+  "russet-ptarmigan": 1,
+  "russet-culvert": 1
+ },
+ "opus.card": {
+  "seven of clubs": 12
+ },
+ "opus.coin": {
+  "tails": 12
+ }
+}
