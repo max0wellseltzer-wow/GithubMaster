@@ -19,7 +19,7 @@ make good ones.
 
 1. Work in a pixelfx checkout. If the working directory has no `tools/render.mjs`, clone one next to the
    project: `git clone https://github.com/patch-gg/pixelfx`, then
-   `git -C pixelfx checkout 5294518ce7c72e48b6100a744596e0acf57f2826` (the version that was read before it was added here). No install step: the tools use only Node.
+   `git -C pixelfx checkout 5294518ce7c72e48b6100a744596e0acf57f2826` (the version this skill was copied from). No install step: the tools use only Node.
 2. Check it runs: `node tools/render.mjs fire/torch` writes `records/fire/torch/contact.png`. Open that PNG with
    your image-reading tool. That contact sheet is how you see every effect from now on.
 
