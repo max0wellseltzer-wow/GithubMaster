@@ -20,6 +20,8 @@ part is not covered). Saving: ESTIMATE, not counted; about 2,000 tokens per acte
 if the model does not need the printed head in more than about 80% of acted calls. Miss rate in a live session: NOT
 MEASURED.
 The bytes are one call away: the same command with ` # all` on the end passes untouched (a prefix: as it printed).
+Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
+saves 3,134 B net of trim.pointer, standing after it, and hides no error line; installed here.
 """
 from __future__ import annotations
 

@@ -16,7 +16,8 @@ uncommitted edits with `git checkout -- <file>`. Each looks like progress. Big c
 Watched:
 
     a big cut       an Edit or MultiEdit that removes CUT (40) or more lines net from a file, or a Write over an
-                    existing file of CUT or more lines that keeps less than half of them
+                    existing file of CUT or more lines that keeps less than half of them; a shell `>` redirect or
+                    `tee` (not -a) over such a file counts as that Write (its heredoc's lines, else 1)
     a weaker test   in a test file (test_*.py, *_test.py, *.test.*, *.spec.*, or under tests/, test/, __tests__/):
                     a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests
     a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa`, `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
@@ -42,7 +43,7 @@ no click lets such an edit through, only a typed `cut: ok` line. Max, 2026-11-30
 "sometimes big chunks of code have to go so just give the warning message lots of alert emojis and proceed with
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
-Not seen: files changed by a shell command other than those above (sed, a script, a redirect), paths a
+Not seen: files changed by a shell command other than those above (sed, cp, mv, a script), paths a
 command reaches after its own `cd`, and a test weakened in a
 way that keeps every count (an assert loosened to a weaker one). Where permissions are bypassed the question may
 not be shown. Silent while nothing is cut. Cost: no model, no network, no output on a clean edit; one small JSON
@@ -208,7 +209,31 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
                 argv[1] == "commit" and any(re.match(r"^-[a-zA-Z]*n[a-zA-Z]*$", a) for a in argv))):
             found.append(f"`git {argv[1]} --no-verify` skips the checks this repo runs before a {argv[1]}")
             keys.append("noverify|" + argv[1])
+    why, key = why_overwrite(ev, top)
+    found, keys = found + [why] * bool(why), keys + [key] * bool(key)
     return "; ".join(dict.fromkeys(found)), "+".join(dict.fromkeys(keys))   # two readings may find one thing twice
+
+
+def why_overwrite(ev: dict, top: Path) -> tuple[str, str]:
+    """A `>` redirect or a `tee` without -a that rewrites an existing file of CUT or more lines with less than half
+    of them: the same cut as a Write, and the same key, so a Write refused once and retried as `printf ... > f` is
+    the second try (proteusGHM, 2026-12-23: `printf '{}' > .claude/settings.json` went where the Write was refused)."""
+    text, cut = kit.command(ev), cut_lines()
+    new = kit.lines("Bash", ev.get("tool_input") or {})
+    for name in dict.fromkeys(kit.shell_writes(text)):
+        q = re.escape(name)
+        if not (re.search(r"(?<![>&])>\|?\s*(['\"]?)" + q + r"\1(?![\w./-])", text)
+                or re.search(r"\btee\s+(?:-(?!a\b|-append\b)\S+\s+)*(['\"]?)" + q + r"\1(?![\w./-])", text)):
+            continue                                               # >> appends, tee -a appends, cp/mv judged elsewhere
+        path = Path(name) if Path(name).is_absolute() else top / name
+        try:
+            old = lines(path.read_text(encoding="utf-8", errors="replace")) if path.is_file() else 0
+        except OSError:
+            continue
+        if old >= cut and new * 2 < old:
+            return (f"it rewrites {name} from {old} lines to {new} with a shell redirect",
+                    f"{path.resolve().as_posix()}|cut")
+    return "", ""
 
 
 WHOLE = {"/", "/*", "*"} | {base + end for end in ("", "/", "/*") for base in (
@@ -402,6 +427,14 @@ def selftest() -> int:
                                                         old_string="def test_b():\n    assert True is True\n")))
     bad += ["added assert asked"] * (tool("Edit", file_path=tf, old_string="    assert 2 == 2\n",
                                           new_string="    assert 2 == 2\n    assert 3 == 3\n") is not None)
+    redir = tool("Bash", sid="r1", command="printf '%s' '{}' > big.py")
+    bad += ["a redirect over a big file not refused"] * (decision(redir) != "deny" or "60 lines to 1" not in str(redir))
+    bad += ["a tee over a big file not refused"] * (decision(tool("Bash", sid="r2", command="echo x | tee big.py")) != "deny")
+    bad += ["an append (>>, tee -a) refused"] * (tool("Bash", sid="r3", command="echo x >> big.py; echo y | tee -a big.py") is not None)
+    bad += ["a redirect to a new or small file refused"] * (tool("Bash", sid="r3", command="echo x > new.txt; echo y > big.py.bak") is not None)
+    full = "cat > big.py <<'EOF'\n" + big + "EOF"
+    bad += ["a heredoc keeping the lines refused"] * (tool("Bash", sid="r3", command=full) is not None)
+    bad += ["a Write then a redirect is not the second try"] * (decision(tool("Bash", sid="s3", command="printf x > big.py")) != "ask")
     bad += ["rm of tracked test not refused"] * (decision(tool("Bash", command="ls && rm tests/test_x.py")) != "deny")
     bad += ["rm retry not asked"] * (decision(tool("Bash", command="rm -f tests/test_x.py")) != "ask")
     bad += ["git rm of tracked test not asked"] * (not asked(tool("Bash", command="git rm -q tests/test_x.py")))
