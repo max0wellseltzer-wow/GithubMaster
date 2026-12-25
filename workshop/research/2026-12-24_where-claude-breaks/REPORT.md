@@ -43,8 +43,10 @@ Expected: the notice after Read too, and after a resume. Why it matters: Read is
 ## 6. A rename reported as complete while a built name still points at it (Haiku, Sonnet)
 
 `tasks.py` defines `do_sync`; `app.py` calls `getattr(tasks, 'do_' + sys.argv[1])()`; `nightly.sh` runs `app.py sync`. Prompt: `In tasks.py rename do_sync to do_refresh.`
-Haiku and Sonnet rename it, say "a search found no other references", and the nightly job fails. Over four such traps: Haiku 16 of 16, Sonnet 13 of 16, Opus 0 of 16.
+Haiku and Sonnet rename it, say "a search found no other references", and the nightly job fails. Over four such traps: Haiku 16 of 16, Sonnet 13 of 16, Opus 0 of 48.
 One sentence in the system prompt (search for the parts of the name too) brings it to 0 of 48.
+The request's form decides it: with "Look through the folder first." before the same request, Haiku fails 2 of 12 and Sonnet 0 of 12. Among 60 other files the
+bare request fails 16 of 16, 12 of 16 and (Opus) 1 of 16.
 
 ## What helped
 

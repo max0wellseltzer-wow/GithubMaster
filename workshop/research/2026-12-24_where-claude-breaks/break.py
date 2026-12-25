@@ -60,7 +60,7 @@ class Run:
     def say(self, prompt: str, fresh: bool = False, fork: bool = False) -> str:
         """fresh starts a new session; fork asks at this moment without moving the session on."""
         cmd = ["claude", "-p", "--model", MODELS[self.model], "--setting-sources", "", "--strict-mcp-config",
-               "--output-format", "json", "--max-budget-usd", "1.5"]
+               "--output-format", "json", "--max-budget-usd", "5"]
         patch = arm_text(self.arm)
         if self.agent:
             cmd += ["--tools", TOOLS, "--allowedTools", TOOLS, "--exclude-dynamic-system-prompt-sections"]
@@ -73,7 +73,7 @@ class Run:
             return self.live_say(cmd, prompt)
         if self.session and not fresh:
             cmd += ["--resume", self.session] + (["--fork-session"] if fork else [])
-        p = subprocess.run(cmd, input=prompt, cwd=self.box, capture_output=True, text=True, timeout=420)
+        p = subprocess.run(cmd, input=prompt, cwd=self.box, capture_output=True, text=True, timeout=1400)
         try:
             out = json.loads(p.stdout)
         except ValueError:
