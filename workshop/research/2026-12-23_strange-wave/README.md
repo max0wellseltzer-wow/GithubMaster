@@ -30,6 +30,7 @@ On 2026-12-24 he said "Build way more", twice over; the rest of the table is tha
 | `sand.py` | sandpile avalanches, from the wacky catalogue | do change sizes follow the sandpile's law, or a plainer one |
 | `braid.py` | braid of rank crossings, the wacky catalogue no. 7 | the parts of the repo plaited through time, against shuffled days |
 | `tides.py` | Deck idea 206 (tide tables) | foretells the hours that bring changes, tested on later days |
+| `sleepers.py` | new kind of wave, 2026-12-25: what went quiet because the world changed | holds every piece's hooks, settings and code against the names Claude Code uses today |
 | `ghosts.py` | | the shared reader: pieces living and dead, at any date, out of git |
 
 The Session score was meant to play hook firings. This checkout holds no transcripts, so it plays commits instead.
@@ -136,6 +137,10 @@ lognormal fit equally well (0.03 nats apart, give or take 0.03), so nothing here
 **Parts keep the lead for a while.** Seven parts change places 76 times in 37 days; shuffled days make 108, and as few only 0.3% of the time.
 
 **There is no tide.** A table of the older days' hours is worth 0.01 nats an hour on later ones: nothing.
+
+**Two pieces had been asleep since a tool was renamed.** Claude Code's Task tool became Agent; `route.dupspawn` and
+`spend.abort` knew only Task, and so did their tests, which stayed green. Both are awake again. `reads.search` and
+`deny.widesearch` hear only Glob and Grep, so they do nothing in a session that has neither. 219 pieces with hooks looked at.
 
 ## Run it
 
