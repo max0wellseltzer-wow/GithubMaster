@@ -44,6 +44,6 @@ function keyed(b,n){b.dataset.note=n;b.addEventListener('pointerdown',e=>{b.setP
  const up=e=>{noteOff(e.pointerId);document.querySelectorAll('.down').forEach(x=>x.classList.remove('down'))};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);return b}
 const blacks=()=>BLACK.map(([i,n])=>{const b=el('button',{className:'blk','aria-label':'Play a note',tabIndex:-1});b.style.left=`calc(${i*12.5}% - 14px)`;return keyed(b,n)});
 const QW={a:0,s:1,d:2,f:3,g:4,h:5,j:6,k:7},QB={w:4,e:6,t:9,y:11,u:13};
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||!$('sheet').hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(k in QW){noteOn(WHITE[QW[k]],k);const p=document.querySelectorAll('.pad')[QW[k]];p?.classList.add('down');p?.click()}else if(k in QB)noteOn(QB[k],k)});
+addEventListener('keydown',e=>{if(soupIs()||e.metaKey||e.ctrlKey||e.altKey||e.repeat||!$('sheet').hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(k in QW){noteOn(WHITE[QW[k]],k);const p=document.querySelectorAll('.pad')[QW[k]];p?.classList.add('down');p?.click()}else if(k in QB)noteOn(QB[k],k)});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(held.has(k)){noteOff(k);document.querySelectorAll('.down').forEach(x=>x.classList.remove('down'))}});
 addEventListener('blur',()=>{for(const k of [...held.keys()])noteOff(k)});

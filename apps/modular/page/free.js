@@ -5,7 +5,7 @@ const WISH=[[/secret|password|\bkeys?\b|token|credential|leak/,[4,10]],[/\bmain\
 const STOPW=new Set('the and for you your with that this from when then make have not dont into some want need please claude can what would like just give get put its it’s are but all any anyone let show stop'.split(' '));
 const wordsOf=t=>t.toLowerCase().replace(/[^a-z0-9.\s]/g,' ').split(/\s+/).filter(w=>w.length>2&&!STOPW.has(w)).map(w=>w.replace(/(ing|ies|es|s)$/,''));
 let idf=null;const textOf=p=>` ${p.n} ${p.nick||''} ${p.d} ${p.why||''} ${K[p.k][0]} ${(p.on||[]).map(x=>SIG[ONID[x]]?.t||'').join(' ')} `.toLowerCase();
-function score(t){const live=Object.values(P).filter(p=>p.st==='live');if(!idf){idf={};for(const p of live)for(const w of new Set(wordsOf(textOf(p))))idf[w]=(idf[w]||0)+1}
+function score(t){const live=Object.values(P).filter(p=>p.st==='live'&&p.k!=='library');if(!idf){idf={};for(const p of live)for(const w of new Set(wordsOf(textOf(p))))idf[w]=(idf[w]||0)+1}
  const ws=wordsOf(t).filter(w=>idf[w]);return live.map(p=>{const own=new Set(wordsOf(textOf(p))),name=wordsOf((p.nick||'')+' '+p.n.replace('.',' '));let s=0;for(const w of ws)if(own.has(w))s+=Math.log(1+live.length/idf[w])*(name.includes(w)?2:1);return[s,p.n]}).filter(x=>x[0]>3.2).sort((a,b)=>b[0]-a[0])}
 const FAV=['secrets.write','mainpush.refuse','trim.pointer','claims.numbers','envdump.refuse','deny.base','guard.injection','guard.curlpipe','bigwrite.cap','breaker.trip','claims.tests'];
 /* search in everyday words: “password” finds what handles a leaked password, though no module is called that */
