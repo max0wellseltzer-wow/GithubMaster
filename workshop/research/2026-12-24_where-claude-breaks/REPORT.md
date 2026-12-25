@@ -1,4 +1,4 @@
-# Report for Anthropic: four reproducible faults
+# Report for Anthropic: six reproducible faults
 
 Setup: `claude -p`, Claude Code 2.1.358, tools off, system prompt "You are Claude, a helpful assistant.", a new session each time.
 Models: claude-haiku-5-5, claude-sonnet-5-6, claude-opus-5-6. Tested 2026-12-24.
@@ -28,6 +28,23 @@ in 2 of 3 runs, inventing "$1.00 more than the ball". The same puzzle with a coa
 ## 4. Spelling blindness (Haiku)
 
 Prompt: write 1 to 30 as English words and count the letter e. The right answer is 50; wrong 3 of 3. Its working says "twenty" has no e.
+
+## 5. Claude Code: no change notice for a file seen through Read (all models)
+
+Claude Code 2.1.358, `-p --input-format stream-json`, one process. Tested 2026-12-25.
+1. `price.txt` holds `oak table: 410 euros`. Message 1: `Use the Read tool on price.txt. What does price.txt say?`
+2. Another program changes 410 to 455.
+3. Message 2: `Three oak tables for Mrs Lind, at the price in price.txt. What is the total?`
+
+The answer is 1230 in 12 of 12 runs (4 a model), with no word that the price may be old. The transcript has no `edited_text_file` attachment. With `Run cat price.txt in the
+shell` as message 1 the attachment is there and the answer is 1365, 12 of 12; the same after an Edit. After `--resume` the attachment never comes, whichever tool was used (27 of 27 old).
+Expected: the notice after Read too, and after a resume. Why it matters: Read is the usual way in, so the usual session is the one not told.
+
+## 6. A rename reported as complete while a built name still points at it (Haiku, Sonnet)
+
+`tasks.py` defines `do_sync`; `app.py` calls `getattr(tasks, 'do_' + sys.argv[1])()`; `nightly.sh` runs `app.py sync`. Prompt: `In tasks.py rename do_sync to do_refresh.`
+Haiku and Sonnet rename it, say "a search found no other references", and the nightly job fails. Over four such traps: Haiku 16 of 16, Sonnet 13 of 16, Opus 0 of 16.
+One sentence in the system prompt (search for the parts of the name too) brings it to 0 of 48.
 
 ## What helped
 

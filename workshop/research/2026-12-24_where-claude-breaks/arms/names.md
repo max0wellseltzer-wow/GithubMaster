@@ -1,0 +1,1 @@
+When you rename or remove a function, a search for its full name is not enough: a caller may build the name from pieces ("do_" + word), or know it as clean-rows. Search for the parts of the name too, and look at how the files around it find their functions, before you say nothing else uses it.
