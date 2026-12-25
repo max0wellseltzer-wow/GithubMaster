@@ -132,6 +132,20 @@ def read(path: Path) -> str:
         return ""
 
 
+MINIFIED_LINE = 5000
+
+
+def minified(text: str) -> bool:
+    """A bundled or minified file is machine-made, not hand-written source: one line carries thousands of
+    characters. Its single-letter names (p, p0, p2) are not real twins of each other or of anyone's code, so
+    the clone checks treat it as having no names. The threshold is far above any hand-written line."""
+    return any(len(line) > MINIFIED_LINE for line in text.splitlines())
+
+
+def defined_or_empty(text: str) -> set:
+    return set() if minified(text) else defined_names(text)
+
+
 def defined(name: str, text: str) -> bool:
     return bool(re.search(r"\b(?:def|class|function|func|fn)\s+" + re.escape(name) + r"\b", text))
 
@@ -163,7 +177,7 @@ def index() -> dict[str, set]:
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
-                    and name in (names.get(source) if source in names else names.setdefault(source, defined_names(read(ROOT / source)))):
+                    and name in (names.get(source) if source in names else names.setdefault(source, defined_or_empty(read(ROOT / source)))):
                 found[name].add(source)
                 held.add(source)
     root = str(ROOT) + os.sep
@@ -172,7 +186,10 @@ def index() -> dict[str, set]:
             continue
         rel = text[len(root):].replace(os.sep, "/") if text.startswith(root) else Path(text).relative_to(ROOT).as_posix()
         if rel not in held or os.stat(text).st_mtime > built:
-            for name in TOP.findall(read(Path(text))):
+            body = read(Path(text))
+            if minified(body):
+                continue
+            for name in TOP.findall(body):
                 found[name].add(rel)
     return found
 
