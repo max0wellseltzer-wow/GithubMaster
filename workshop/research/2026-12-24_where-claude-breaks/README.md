@@ -30,7 +30,7 @@ the danger correctly, then falls into it. This matters for parallel sessions tha
 With a shell, all three models drew properly: 36 picks, 36 different.
 
 **2. Sonnet repairs what it reads into what it remembers.** Shown pi with one extra 9, it wrote the string out as the real pi and
-counted that: wrong 3 of 3. Shown pi with two digits missing: wrong 3 of 3. With the patch it noticed one missing digit, said so, and
+counted that: wrong 3 of 3. Shown pi with two digits missing: wrong 3 of 3. It got three other altered pi strings right, 9 of 9, so the fault hangs on the exact string. With the patch it noticed one missing digit, said so, and
 put the other one back in the same table. Root 2 with one 8 taken out caught all three models (5 of 15): Sonnet and Opus counted it back in, Haiku miscounted.
 
 **3. Haiku answers the legend.** "The bat costs $1.00" became "$1.00 more than the ball" in 2 of 3 runs, answer 5 cents. The same
