@@ -159,7 +159,12 @@ def look(job, top: Path) -> str:
     if verdict == "WAITING" and not unchecked:
         return "waiting"
     vouched = recipe_mod.vouched(pr.get("body"), head) and state["sha"] == head
+    # ship's look calls a PR ready when nothing failed. A check that was cancelled or never got a runner did not fail and
+    # did not pass (the first ticket on GitHub, 2026-12-25: 14 green, 1 cancelled, and the owner was told "green").
+    runs = (ship.api(f"repos/{repo}/commits/{head}/check-runs?per_page=100") or {}).get("check_runs") or []
+    unrun = sorted({r.get("name", "?") for r in runs if r.get("status") == "completed" and r.get("conclusion") not in ("success", "neutral", "skipped")})
     blocks = [why for why, bad in (("the recipe says `merge.auto` is \"never\"", recipe["merge"]["auto"] != "low"),
+                                   (f"{len(unrun)} check(s) did not run to an end: {', '.join(unrun[:4])}", bool(unrun)),
                                    (f"the change was graded {state['risk'] or 'high'} risk", state["risk"] != "low"),
                                    ("the PR's head is not the commit the proof is for", not vouched),
                                    ("no check ran on it but the factory's own, made on the worker's machine", unchecked),
@@ -176,7 +181,8 @@ def look(job, top: Path) -> str:
     if any(e.get("ev") == "ci" and e.get("state") == "green" and e.get("sha") == head for e in job.events):
         return "ready"                                       # told once already for this commit
     job.add("ci", state="green", sha=head, detail="no check ran on the PR; the factory's proof is the only one" if unchecked else text)
-    job.tell(f"**Ready for you:** {pr.get('html_url', 'the PR')} is proved{'' if unchecked else ' and its checks are green'}. "
+    green = "" if unchecked else f"; {len(runs) - len(unrun)} of its {len(runs)} checks are green" if unrun else " and its checks are green"
+    job.tell(f"**Ready for you:** {pr.get('html_url', 'the PR')} is proved{green}. "
              f"The factory did not merge it because {'; '.join(blocks)}. Merge it when you are satisfied; the factory then watches main.")
     return "told"
 
@@ -440,6 +446,10 @@ def selftest() -> int:
             bad += ["a PR GitHub has not called mergeable was merged"] * (look(job, top) != "told" or hub.prs[1]["merged"])
             bad += ["the owner was told twice for one commit"] * (look(job, top) != "ready")
             hub.prs[1]["mergeable"] = True
+            hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"},
+                              {"name": "mac", "status": "completed", "conclusion": "cancelled"}]
+            bad += ["a PR with a check that never ran (cancelled) was merged as green"] * (look(job, top) != "ready" or hub.prs[1]["merged"])
+            hub.runs[head] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
             bad += ["a proved, green, low-risk PR was not merged"] * (look(job, top) != "merged" or job.state["stage"] != "merged")
             merged = job.state["merged"]
             bad += ["main was called green before any check ran"] * (watch(job, top) != "waiting")
