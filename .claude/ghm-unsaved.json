@@ -1,0 +1,75 @@
+{
+ "69b05a53-c623-49b0-b220-37ea01c757ea": {
+  "pushed": {
+   "C:\\GithubMaster": {
+    "digest": "b7a8c0fc0328668e289822d3f30d903d5896a659",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\assay": {
+    "digest": "00d4acd76a81d6f37a868b4be818302b3273a41b",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\Autotrade": {
+    "digest": "df7ed0faf63878f85ccfa7d2f9a73cf89a4989cf",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\autotrade.2": {
+    "digest": "8bc76a9b18cef18947b6dd988e7486126de9c057",
+    "outcome": "pushed"
+   },
+   "C:\\brain": {
+    "digest": "c58ac2172658caf1696ad51a4cb6ebe99ad08282",
+    "outcome": "pushed"
+   },
+   "C:\\deck": {
+    "digest": "44a8713cc9a6ce125502212389822d2e7510567f",
+    "outcome": "pushed"
+   },
+   "C:\\deck-lab": {
+    "digest": "81e21e1386e093c14ae8b1045fbd9583b1824d57",
+    "outcome": "pushed"
+   },
+   "C:\\deck-learn": {
+    "digest": "ee9c6c64a8bbf456107ba09d18e1ae5ba8754bb4",
+    "outcome": "pushed"
+   },
+   "C:\\ghm-nightshift": {
+    "digest": "5558f2bb7d1f3a2dadea75cc78a4c050d919ee96",
+    "outcome": "pushed"
+   },
+   "C:\\GithubMaster-backup-2026-11-30": {
+    "digest": "dfb98a68b9f9571a2b1d05f163e11757daaa1bcb",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\GithubMaster-old-history": {
+    "digest": "7eef916c72dd946c7e30f2940149c9af01d1fc28",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\longhaul": {
+    "digest": "8cffe6e9eec93d528d58c8b468422eace7fa3461",
+    "outcome": "pushed"
+   },
+   "C:\\SLOPGITREPOS_andOtherpeoplesFormats": {
+    "digest": "f8ee5961add17ef30754aad54e3d22393d574a85",
+    "outcome": "refused (refused)"
+   },
+   "C:\\SLOPOG-archives": {
+    "digest": "1447800985001109428d2510930030fdb42ad0c1",
+    "outcome": "refused (refused)"
+   },
+   "C:\\Autotrade\\tv-forward": {
+    "digest": "9ff3b1f2f668151592cdff3cc3f210b2d81ae677",
+    "outcome": "pushed"
+   },
+   "C:\\Autotrade\\tv-screener": {
+    "digest": "43f021f6168ef0ae9948e550daba597018e358b7",
+    "outcome": "pushed"
+   },
+   "C:\\Autotrade\\tv-tests": {
+    "digest": "f8377bdc0cfbd8ac35972fad39b6db096a28071e",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   }
+  },
+  "said": "[unsaved] GithubMaster: refused (remote: error: GH007: Your push would publish a private email address.), so 177 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 7 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/.claude_startpack.txt.md, .claude/rules/memory/.claude_switchboard.json.md and 31 more ; GithubMaster: claude/eager-archimedes-zy4x7m is 2099 behind origin/master, claude/ecstatic-heisenberg-0d7mby is 782 behind origin/master ; assay: refused (remote: error: GH007: Your push would publish a private email address.), so 4 files uncommitted in assay, branch main 1 commit exist only here ; Autotrade: refused (remote: error: GH007: Your push would publish a private email address.), so branch land/plant-bytecode 1 commit, branch main 6 commits exist only here ; Autotrade: looks secret, not saved: factory/record/record.jsonl, shared/bus.chain.jsonl ; Autotrade: wip/max-a1/inspiration-packet is 1639 behind origin/main ; Autotrade.3: no remote, so branch master 45 commits exist only here ; brain: approve-notes is 43 behind origin/main, claude/modest-heisenberg-yq4im3 is 185 behind origin/main, skill-library-full is 217 behind origin/main ; collate: no remote, so branch master 1 commit exist only here ; deck: claude/happy-keller-9p5hq6 is 284 behind origin/main, claude/project-thread-313ksr is 135 behind origin/main, claude/project-thread-haftfc is 186 behind origin/main and 1 more ; GithubMaster-backup-2026-11-30: refused (remote: error: GH007: Your push would publish a private email address.), so 1 file uncommitted in GithubMaster-backup-2026-11-30, branch claude/handoff-note-resume-7146eb 1 commit, branch claude/migrate-autotrade-brain-d8d6f6 1 commit and 2 more exist only here ; GithubMaster-backup-2026-11-30: claude/gifted-rubin-04a9do is 591 behind origin/master, claude/githubmaster-refactor-932f78 is 376 behind origin/master, claude/install-ghm-fractal-package-1cf313 is 739 behind origin/master and 5 more ; GithubMaster-old-history: refused (remote: error: GH007: Your push would publish a private email address.), so 2 files uncommitted in GithubMaster-old-history, branch claude/awesome-kepler-334a14 87 commits, branch claude/continue-handoff-work-45c794 125 commits and 31 more exist only here ; GithubMaster-old-history: claude/gifted-rubin-04a9do is 1026 behind origin/master, claude/githubmaster-refactor-932f78 is 1026 behind origin/master, claude/install-ghm-fractal-package-1cf313 is 1026 behind origin/master and 5 more ; SLOPOG-archives: refused (refused), so 7378 files uncommitted in SLOPOG-archives exist only here ; outside any repo, changed this session: System Volume Information, actions-runner, pagefile.sys"
+ }
+}

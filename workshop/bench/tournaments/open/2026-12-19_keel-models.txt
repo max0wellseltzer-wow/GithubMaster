@@ -13,10 +13,10 @@ series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-clou
 verdict: none yet. When status says DONE (or CAP REACHED with enough runs for rule 2): a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-19T17:50Z
+status at 2026-12-25T01:27Z
 headroom-exam.toml (sonnet, 5 runs an arm, since 2026-12-19T00:00):
-  keel: 0/5 runs; checks -; cost -
-  bare: 0/5 runs; checks -; cost -
+  keel: 3/5 runs; checks 3/6, 3/6, 3/6; cost $0.97, $0.97, $0.86
+  bare: 2/5 runs; checks 3/6, 3/6; cost $1.09, $1.23
   NO VERDICT YET: under 5 counted runs for keel, bare (rule 2)
 headroom-exam.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
   keel: 0/3 runs; checks -; cost -
