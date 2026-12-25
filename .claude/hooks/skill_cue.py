@@ -17,7 +17,9 @@ prompt  the owner's own words (not a relayed notification) about slowness or a h
         prompt holds -> its short summary and the path of its SKILL.md: 0 bytes at start, one line when it fits.
         Plugin skills are no longer cued at a prompt (cut 2026-12-18, Max: rules to the bone): `--audit` found 0 of
         the cued plugin skills used, and a cloud session often has no Skill tool to invoke them. `cued()` and
-        `--plugins` still say which would fit.
+        `--plugins` still say which would fit. A lasting preference in Max's words (never/always outside a question,
+        from now on, ever again, kept in mind, without me asking) -> save it once as a memory note (taste, once a
+        session; measured on 389 of his prompts: 6 hits, all real preferences).
 bash    a command that timed out (the harness's "Command timed out" or a TimeoutExpired traceback line; not
         source that names them) -> profile-first; a merge or pull that left a CONFLICT -> steward; a git commit that
         made a commit -> staged-secret-scan (scan before the push, not after).
@@ -104,6 +106,15 @@ LIBRARY = re.compile(r"\bskill[- ]librar(y|ies)\b|\blibrarian\b", re.I)
 LIBRARY_LINE = ("skill library: `skill-library/` in the brain repo (cloud /home/user/brain, else attach max0wellseltzer-wow/brain;"
                 " PC C:\\brain). Find one: `python3 <brain>/skill-library/librarian/find.py WORDS` (`--name NAME` for an exact"
                 " name), then read and follow the SKILL.md it prints. Never read the folder whole.")
+# A lasting preference in Max's own words ("from now on", "never assume", "I hate", "keep that in mind", "do it
+# without me asking"): ported from GHM Jr's taste capture (2026-12-23), where noticing taste unasked and saving it once
+# took its eval from 0.00 to 0.67-1.00. Said once per session; the note outlives the session, the prompt does not.
+TASTE = re.compile(r"\bfrom now on\b|\bgoing forward\b|\bever (\w+ )?again\b|\bI (hate|prefer)\b"
+                   r"|\b(never|always)\b(?! mind)(?![^.!\n]*\?)|\bke(e|)pt? (that|this|it) in mind\b"
+                   r"|\bwith ?out me (asking|having to)\b|\bdo not make claude\b|\bmindset\b", re.I)
+TASTE_LINE = ("taste: this reads as a lasting preference. If it holds beyond this task and memory has no note of it "
+              "(`python .claude/hooks/memory.py search WORDS`), save it once in Max's words: "
+              "`python .claude/hooks/memory.py add decisions \"Max pref: <his words>\"`.")
 QUOTED = re.compile(r"```.*?```|`[^`\n]*`|\"[^\"]{40,}\"", re.S)
 LIST_OF = 3
 STATE = "skill_cue.json"
@@ -320,9 +331,14 @@ def from_prompt(text: str) -> list:
 
 def from_bash(command: str, output: str) -> list:
     out = []
-    if TIMED_OUT.search(output):
+    # a line that IS the timeout (TIMED_OUT: Claude Code's own line, a traceback's last line), not a line that mentions
+    # one, and not the output of a command that only reads text: a grep of this very file fired it (2026-12-18, twice)
+    if TIMED_OUT.search(output) and \
+            not re.match(r"\s*(cd \S+ && )?(grep|rg|sed|cat|head|tail|find|git (log|show|diff|grep))\b", command):
         out.append("profile-first")
-    if re.search(r"\bgit (merge|pull|rebase|cherry-pick)\b", command) and "CONFLICT" in output:
+    # the git command runs (at the start of the line or after && ; |), not a script that quotes one (2026-12-18)
+    if re.search(r"(?:^|&&|;|\|)\s*git (?:-C \S+ )?(merge|pull|rebase|cherry-pick)\b", command, re.M) and \
+            re.search(r"(?m)^CONFLICT \(", output):
         out.append("steward")
     if re.search(r"\bgit (-C \S+ )?commit\b", command) and COMMITTED.search(output):
         out.append("staged-secret-scan")
@@ -383,6 +399,8 @@ def reply(ev: dict, mode: str):
     if mode == "prompt":
         if LIBRARY.search(hookkit.asked(ev)) and not said(top, session, "skill-library"):
             lines.append(LIBRARY_LINE)
+        if TASTE.search(QUOTED.sub("", hookkit.asked(ev))) and not said(top, session, "taste"):
+            lines.append(TASTE_LINE)
     return hookkit.context(name, "\n".join(lines)) if lines else None
 
 
@@ -423,6 +441,15 @@ def selftest() -> int:
     for text, want in [("/skill library find me a parser skill", True), ("ask the librarian", True), ("fix the library import", False)]:
         if bool(LIBRARY.search(text)) != want:
             bad.append(f"library cue {text!r}: {not want}")
+    for text, want in [("from now on test before you claim anything", True), ("never assume, ask me first", True),
+                       ("I hate long replies", True), ("keep that in mind for everything we build", True),
+                       ("make sure GHM's defaults include this step and do it without me asking", True),
+                       ("make sure it does it with out me asking thanks", True),
+                       ("prevent such nonsense from EVER occurring again", True),
+                       ("make the button red", False), ("do I have to allow it every time??", False), ("does it always fail on CI?", False),
+                       ("never mind, run the tests", False), ("`always` is a keyword here", False)]:
+        if bool(TASTE.search(QUOTED.sub("", text))) != want:
+            bad.append(f"taste cue {text!r}: {not want}")
     for text, want in plugin_cases:
         if plugins_from_prompt(text) != want:
             bad.append(f"plugin {text!r}: {plugins_from_prompt(text)} != {want}")
@@ -478,8 +505,14 @@ def selftest() -> int:
         bad.append("plugin line does not name plugin:skill")
     if from_bash("python long.py", "Command timed out after 2m 0s") != ["profile-first"]:
         bad.append("bash timeout missed")
+    if from_bash("python x.py", "Traceback ...\nsubprocess.TimeoutExpired: Command 'y' timed out after 5 seconds") != ["profile-first"]:
+        bad.append("a traceback's timeout missed")
+    if from_bash("grep -n timeout skill_cue.py", '480:    if from_bash("python long.py", "Command timed out after 2m 0s")') != []:
+        bad.append("a grep that shows the words 'timed out' fired")
     if from_bash("git merge origin/master", "CONFLICT (content): Merge conflict in a.py") != ["steward"]:
         bad.append("bash conflict missed")
+    if from_bash("python - <<'EOF'\nx = 'git merge origin/master'\nEOF", 'print("CONFLICT (content)")') != []:
+        bad.append("a script that quotes git merge and CONFLICT fired")
     if from_bash("python t.py", "Traceback (most recent call last):\nsubprocess.TimeoutExpired: Command 'x' timed out after 5 seconds") != ["profile-first"]:
         bad.append("a traceback's timeout missed")
     if from_bash("sed -n 1,40p leanp.py", "    except subprocess.TimeoutExpired:\n        p.kill()  # timed out") != []:
