@@ -1,0 +1,41 @@
+# command: ghm do list
+38 chores. `--dry` tries without writing; `then` chains; `undo [N]`; `log`; `help <chore>` shows one
+replace <old> <new> [<file, folder or glob>...] [--word] [--count N]: the exact text <old> becomes <new> everywhere (--word: whole words only; --count N: refused unless there are exactly N)
+insert <file> before|after <text of one line> <new line(s)>: new lines beside the one line that holds a text
+append <file> <line>: a line at a file's end, unless the file holds it already
+drop-lines <text> <file, folder or glob>...: every line that holds a text is taken out
+header <text> <file, folder or glob>...: a first line (a licence, a banner) on each file that lacks it, below a #! line or front matter
+sort-lines <file> [--unique] [--from N] [--to N]: a file's lines, or lines N to N, in order (--unique: each once)
+tidy [<file, folder or glob>...]: blanks at line ends, mixed line ends and the last newline put right (no name: the files you changed)
+resolve ours|theirs|both <file>...: merge-conflict blocks settled one way in the files named (both: ours, then theirs)
+ignore <pattern>...: patterns added to .gitignore, each once; says which files they name are still tracked
+json-set <file> <key.sub.key> <value> [--reformat]: one value in a JSON file; the rest of the file stays letter for letter
+json-drop <file> <key.sub.key> [--reformat]: one key, or one place of a list, out of a JSON file
+json-tidy <file, folder or glob>...: JSON files laid out evenly, no value touched
+json <file> [<key.sub.key>]: one value out of a JSON or TOML file; no key: its shape
+toc <file.md>: a table of contents under the title, made or brought up to date
+tables <file, folder or glob>...: the tables of markdown files lined up
+data <file.csv|tsv|json|jsonl>: what a data file holds: rows, and each column's kind, empty cells, distinct values and range
+rows <file> <column,column|*> [--where <column=value>] [--sort <column>] [--desc] [--top N]: rows of a data file as a table: chosen columns, filtered, sorted
+sum <file> <column> [--by <column>] [--where <column=value>]: count, total, mean, lowest and highest of a column, exact (--by: for each value of another)
+convert <from> <to> [--types] [--over]: a data file as .csv, .tsv, .json, .jsonl or .md (--types: number-like text becomes numbers; --over: replace <to>)
+calc <sum>: arithmetic, exact to 28 digits: `calc 15% of 1,299.90`, `calc (3+4)*2^10`
+days <date> [<date> | +N | -N]: days between two dates, or the date N days on (dates: 2026-12-25 or today)
+hash <file>...: the SHA-256 of files
+encode base64|url|hex|json <text>: a text encoded
+decode base64|url|hex|json <text>: a text decoded
+count <text> [<file, folder or glob>...] [--word]: how often a text occurs, by file
+move <file or folder> <new place>: a file or folder moved or renamed, with the imports, links and paths that point at it
+bump major|minor|patch|<version> [<file>...]: the project's version, in every file at the top that states it; refused when they disagree
+unused [<file, folder or glob>...]: Python imports nothing uses (no name: in the files you changed)
+drop-unused [<file, folder or glob>...]: those imports taken out; an `import x` of a package stays, since importing it may do something
+env [<file, folder or glob>...] [--example <file>]: the environment variables the code reads, and where (--example .env.example: those it lacks are added there, with no value)
+changed [<branch or commit>]: what changed since the last commit, or since a branch: files, lines, and the functions added, changed, removed
+message: a commit message drafted from the staged changes (none staged: from all of them); it says what, you add why
+notes [<tag or commit>]: release notes from the commits since a tag (none given: the newest tag), grouped by kind
+check [<file, folder or glob>...]: files that do not parse (Python, JSON, TOML), conflict marks, a key twice in JSON (no name: the files you changed)
+links [<file, folder or glob>...]: links in markdown files that lead to no file or no heading (no name: every note)
+census [<file, folder or glob>...]: files and lines by kind, and the longest files
+tree [<folder>] [--depth N]: the folders, each with its files counted
+same <file or folder> <file or folder>: whether two files or folders hold the same, and what differs
+[exit 0]

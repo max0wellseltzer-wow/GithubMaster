@@ -1,0 +1,4 @@
+# command: ghm do replcae a b
+HANDS REFUSED: there is no chore 'replcae'; near it: replace
+Nothing was changed.
+[exit 1]

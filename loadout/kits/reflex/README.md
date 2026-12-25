@@ -20,6 +20,7 @@ Glue serves reflexes, but it is not one: put it here and this folder means "ever
 | Piece | What it answers |
 |---|---|
 | `route/route.reflex` | an exact read-only phrase (`status`, `staged`, `unpushed`, `today`, ...; `shortcuts` lists them) with a command's output; the prompt never reaches the model. Table: `.claude/reflexes.json`. Start a prompt with `claude:` to send it to the model anyway. It also stops a prompt once, with a warning, when the session sat idle over 60 minutes on more than 150,000 tokens: the cache has likely expired, so `/compact` or `/clear` first is cheaper |
+| `route/route.hands` | the simple jobs a session does in many turns, each one command done by code: replace, move (with its imports and links), bump, tidy, tables, JSON values, data files, what changed, a commit message. A person types `do: replace old new src` (no model request); a session runs `python .claude/hooks/route_hands.py replace old new src` once; anywhere, `ghm do ...`. It writes, so it checks first, writes all or nothing, and `undo` takes it back. `do: list` shows every chore. |
 
 Install one: `python loadout/kits/reflex/route/<piece>/install.py <repo>`.
 
@@ -30,6 +31,7 @@ The design notes are the neural lace: `workshop/vaults/wayfinder/neural-lace/`.
 
 - `kits/find/route/route.dupspawn`: refuses a Task whose brief was already sent this session. A guard that saves a whole helper run; borderline.
 
-To add a reflex: say what model turn it replaces and how often that turn happens, keep it read-only and exact-match,
+To add a reflex: say what model turn it replaces and how often that turn happens, keep it exact-match,
+read-only or undoable (a new job that writes is a chore of `route.hands`, whose desk checks, writes whole and undoes),
 give it an escape to the model, and prove it fires with a `--selftest`. A copy-paste brief for building more:
 `workshop/research/2026-12-19_zero-token-shortcuts-prompt.md`.

@@ -1,0 +1,3 @@
+# command: ghm do calc 15% of 1,299.90
+15% of 1,299.90 = 194.985
+[exit 0]
