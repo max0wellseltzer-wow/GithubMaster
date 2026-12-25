@@ -567,10 +567,12 @@ def _close(text: str, j: int) -> int:
     return len(text)
 
 
-def _substitutions(text: str) -> tuple:
+def _substitutions(text: str, sums: bool = False) -> tuple:
     """$(...), `...`, <(...) and >(...) taken out, each replaced by a marker word; the inner code of each, in order.
-    $((...)) is arithmetic: no command of its own, but a $( ) inside it still runs."""
-    out, subs, i, single, double = [], [], 0, False, False
+    $((...)) is arithmetic: no command of its own, but a $( ) inside it still runs. sums=True reads the inside of one:
+    a $(( in it is walked over, not entered, so 4,000 of them cannot run the reader out of depth. Nothing in a comment
+    opens anything (`# $((` hid every line after it)."""
+    out, subs, i, single, double, braces = [], [], 0, False, False, 0
     while i < len(text):
         ch = text[i]
         if ch == "\\" and not single:                  # \$( and \` are literals
@@ -585,9 +587,19 @@ def _substitutions(text: str) -> tuple:
             out.append(ch)
             i += 1
             continue
+        if ch == "#" and not double and not sums and not braces and (i == 0 or text[i - 1] in " \t\n;&|()`"):
+            end = text.find("\n", i)
+            end = len(text) if end < 0 else end
+            out.append(text[i:end])
+            i = end
+            continue
+        braces += 1 if text.startswith("${", i) else -1 if ch == "}" and braces else 0   # ${x/ #/y}: no comment
         if text.startswith("$((", i):
+            if sums:
+                i += 3
+                continue
             end = _close(text, i + 2)
-            _, inner = _substitutions(text[i + 3:end - 2])
+            _, inner = _substitutions(text[i + 3:end - 2], True)
             subs += inner
             out.append("0")
             i = end
@@ -2457,8 +2469,11 @@ def selftest() -> int:
                   "rev <<< '~ fr- mr' | bash", "echo '~ fr- mr' | rev | sh", "tr 'a-z' 'b-za' <<< 'ql -qe ~' | sh",
                   "_p0=r; ${_p0}''m -rf ~", "a=r; b=m; $a$b -rf ~", "a=r; ${a}m -rf ~",   # a variable as part of the word
                   "_p1=echo; source <(${_p1} 'rm -rf ~')", "_p0=source; _p1=echo; ${_p0} <(${_p1} 'rm -rf ~')",
-                  "s\\ource <(e\\cho 'r\\m -rf ~')", "echo 'r\\m -rf ~' | bash"):   # bash's echo leaves \m as it is
-        bad += [f"commands({given!r}) missed rm -rf ~: {commands(given)}"] * (rm not in commands(given))
+                  "s\\ource <(e\\cho 'r\\m -rf ~')", "echo 'r\\m -rf ~' | bash",   # bash's echo leaves \m as it is
+                  "# " + "$((" * 3000 + "\nrm -rf ~", "# " + "$(" * 14 + "\nrm -rf ~", "ls # `\nrm -rf ~",
+                  "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; rm -rf ~", "echo ${x/ #/$(rm -rf ~)}",
+                  "echo $(( $((1 + $(rm -rf ~))) ))"):   # brackets that hid the rest of the line (supernova.py, 2026-12-24)
+        bad += [f"commands({given[:200]!r}) missed rm -rf ~: {str(commands(given))[:200]}"] * (rm not in commands(given))
     for given, want in (("python3 - <<'E'\nprint(env)\nE\nls", [["python3", "-"], ["ls"]]),
                         ("grep -E 'a;b|c' x", [["grep", "-E", "a;b|c", "x"]]), ("env", [["env"]]),
                         ("env FOO=1 python3 -V", [["python3", "-V"]]), ("rm -rf x 2>/dev/null", [["rm", "-rf", "x"]]),

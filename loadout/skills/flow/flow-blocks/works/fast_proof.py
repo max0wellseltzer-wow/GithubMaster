@@ -19,6 +19,7 @@ from statistics import median
 
 from workkit import SKILLS, Bench, Job, broken, copy_of, done, flow, git, main, sh, tail
 
+TESTY = re.compile(r"--selftest|\b(?:pytest|unittest|jest|vitest)\b|\btest\b|\btest_|_test\b|cargo test|go test")
 MASK = re.compile(r"\b\d+(?:\.\d+)?\s?(?:ms|s|sec|seconds|us|µs)\b|\d\d:\d\d:\d\d|/tmp/\S+|works-\w+")
 
 
@@ -110,6 +111,8 @@ def race(job: Job) -> None:
     gain, luck = 100 * (1 - median(new) / median(old)), chance(old, new)
     line = f"{median(old):.3f} s to {median(new):.3f} s, {gain:.0f}% less, {n} runs each, turn by turn; by luck {luck:.4f}"
     line += "; another input was asked too, and answered the same" if job.vars.get("also") else "; only this one input was compared (--set also=\"<command>\" tries another)"
+    if TESTY.search(was["command"]):               # a test gutted to `print("ok")` is quick and says the same
+        line += "; it is a test, and the same words do not show that it still tests: `true-tests` before and after does"
     done("faster" if gain >= job.var("gain", 10) and luck < 0.05 else "slower", line)
 
 

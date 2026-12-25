@@ -147,7 +147,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
       "timeout": 1800,
-      "mode": "off",
+      "mode": "on",
       "cap": 0
     },
     {
@@ -507,7 +507,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_laws.py\"",
       "timeout": 1800,
-      "mode": "off",
+      "mode": "on",
       "cap": 0
     },
     {

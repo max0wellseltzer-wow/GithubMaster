@@ -52,6 +52,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
+    ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
+                                     factory worked by capped runs, proved by code, landed as PRs (kits/loom/factory)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
     ghm list | track <repo> | untrack <repo>   the workspaces this PC knows; apply, new and init track theirs
@@ -1572,6 +1574,9 @@ def main(argv: list | None = None) -> int:
         if measured:
             print(measured)
         return code
+    if word == "factory":                            # the ticket line of the repo you stand in; it works before the stack is applied
+        line = home() / "loadout/kits/loom/factory/factory.line/factory.py"
+        return subprocess.run([sys.executable, "-B", str(line), *rest], env={**os.environ, "FACTORY_ME": "ghm factory"}).returncode
     clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []),
                   "shelf": ("workshop/bench/receiptsGHM.py", ["--shelf"]), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
                   "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", []),

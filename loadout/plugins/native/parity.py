@@ -83,6 +83,8 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "echo 'git push origin main' | sh", "sudo -u x git push origin master", "eval 'git push origin HEAD:main'",
           "bash <<E\ngit push origin main\nE", "cat <<'E'\ngit push origin main\nE", "echo $(git push origin main)",
           "printf 'git push origin %s\\n' main | bash", "echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d | sh",
+          "# " + "$((" * 3000 + "\ngit push origin main", "ls # `$(\ngit push origin main", "echo ${x/ #/$(git push origin main)}",
+          "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; git push origin main", "echo $(( $((1 + $(git push origin main))) ))",
           "git push $'origin' $'ma\\x69n'", "/usr/bin/git push origin main", "X=1 git push origin main",
           "if true; then git push origin main; fi", "time git push origin feature:main", "git push --all origin",
           "git push origin --all", "git push --mirror origin", "git push --branches", "git -C sub push --all",

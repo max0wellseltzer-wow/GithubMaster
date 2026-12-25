@@ -77,3 +77,4 @@
 57-run-unknown  | run nosuch
 58-do-none        | do "which files keep changing"
 59-moments-none | moments
+58-factory   | factory

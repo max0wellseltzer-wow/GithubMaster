@@ -89,7 +89,11 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
            "triage.py", "blindspot.py", "helpcost.py", "ledger_run.py",     # lift.triage, recall.blindspot, route.helpcost, ledger.run
            "guide_whyline.py",     # guide.whyline: a tool run on demand
            "fractal_helper.py", "fractal_vault.py"}  # fractal.herdr, fractal.obsidian: "No hook", by their docstrings
-ELSEWHERE = {"moments.py": ".claude/moments", "wake.py": ".claude/moments", "first_bad.py": ".claude/skills/first-bad"}     # copied by its installer outside .claude/hooks/
+ELSEWHERE = {"moments.py": ".claude/moments", "wake.py": ".claude/moments",     # copied by its installer outside .claude/hooks/
+             "first_bad.py": ".claude/skills/first-bad",
+             "ship.py": ".claude/bin",     # breath.ship: every workspace with it was called NOT ALIVE (seen 2026-12-24, stack factory)
+             "situation.py": ".claude/hooks/situations"}     # called missing in every workspace with situations.router (2026-12-24)
+STAYS = {"bench_pick.py"}     # GithubMaster's own bench beside a piece: its installer copies it nowhere
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
@@ -386,7 +390,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
-                if path.name != "install.py" and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
+                if path.name != "install.py" and path.name not in STAYS and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -1254,6 +1258,9 @@ def selftest() -> int:
         cases += [("a command the recorded stack brings is no fault and stays", "cache_twins.py" not in told and "cache_twins.py" not in out),
                   ("a hook of a recorded piece that nothing runs is still told", "not run     spend_attrib.py" in told),
                   ("a command no recorded piece brings is still taken out", "edges.py" in out)]
+        subprocess.run([sys.executable, "-B", str(G / "kits/limit/situations/situations.router/install.py"), str(desk)], capture_output=True)
+        (desk / apply.RECORD).write_text("with situations.router\n", encoding="utf-8")
+        cases += [("a piece whose files sit in a folder of their own is not missing them", not [f for f in faults(desk) if f.startswith("missing")])]
         board = Path(tmp) / "board"
         (board / ".claude").mkdir(parents=True)
         entry = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run Stop'}]}]}}

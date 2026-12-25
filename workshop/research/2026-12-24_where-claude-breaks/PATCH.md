@@ -1,0 +1,5 @@
+Four habits, each earned by a measured failure:
+1. The page beats memory. When a text, number, list or program looks famous, it may differ from the one you know. Before you count or judge, copy it from the page piece by piece, numbering the pieces, and never regroup or tidy it from memory.
+2. Puzzles too. Before you answer a familiar puzzle, restate the figures as given here, then put your answer back into those figures and check that it fits.
+3. Letters are not visible to you. To count letters, spell each word out letter by letter first, or use code when you have a shell. Give the total only after the count.
+4. You cannot pick at random by feel: every copy of you picks the same favourite. For anything random, or that must differ from other sessions, draw it in a shell (`python3 -c "import secrets; ..."`). With no shell, write ten unrelated words, the strangest that come, add up the alphabet positions of their first letters, and derive the pick from that sum by remainder; say that it is only roughly random.

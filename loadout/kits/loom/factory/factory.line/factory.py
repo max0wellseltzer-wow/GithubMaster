@@ -152,7 +152,7 @@ def due(job: dict, now: float, knob: dict) -> tuple:
     if stage in ("queued", "working"):
         if job["tries"] >= knob["attempts"]:
             return "give-up", f"{job['tries']} runs did not finish it" + (f"; last: {job['red']}" if job["red"] else "")
-        return "work", job["red"] or ("the owner answered" if job["notes"] and job["tries"] else "new ticket")
+        return "work", job["red"] or ("the owner answered" if job["notes"] else "new ticket")
     return {"pr": ("look", "PR open"), "merged": ("watch", "merged; main is watched")}.get(stage, ("rest", NEXT.get(stage, "")))
 
 
@@ -390,6 +390,13 @@ class GitHub:
         return made["number"]
 
 
+def spoken(place, ident: int, text: str) -> int:
+    """The owner's words on a job, from a terminal. On GitHub the comment is the signed-in account's and GitHub says
+    what that account is to the repo; in a folder of tickets whoever can write the folder is the owner. (The first
+    real try, 2026-12-24: `say` wrote as the factory's own account there, so an answer was never heard.)"""
+    return place.post(ident, text, by="owner", role="OWNER") if isinstance(place, Folder) else place.post(ident, text)
+
+
 def hub(top: Path, folder: str = ""):
     folder = folder or os.environ.get("FACTORY_HUB", "")
     label = knobs(top)["label"]
@@ -475,7 +482,10 @@ def main(argv: list) -> int:
         folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
     verb, rest = (argv[0] if argv else ""), argv[1:]
     if verb not in ("plan", "tick", "board", "add", "say", "events") or (verb in ("add", "say", "events") and not rest):
-        print(__doc__.split("\n\n")[1])
+        me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"       # `ghm factory` names itself in its usage
+        long, cut = "python .claude/hooks/factory.py", len("python .claude/hooks/factory.py") - len(me)
+        print("\n".join(line.replace(long, me) if long in line else line[cut:] if not line[:cut + 8].strip() else line
+                        for line in __doc__.split("\n\n")[1].splitlines() if "--selftest" not in line or me == long))
         return 0 if verb in ("", "-h", "--help") else 2
     top = Path(hookkit.git(Path.cwd(), "rev-parse", "--show-toplevel").strip() or Path.cwd())
     place = hub(top, folder)
@@ -484,7 +494,7 @@ def main(argv: list) -> int:
         body = rest[rest.index("--body") + 1] if "--body" in rest else ""
         print(f"factory: filed #{place.file(rest[0], body)} ({place.url})")
     elif verb == "say":
-        place.post(int(rest[0]), rest[1])
+        spoken(place, int(rest[0]), rest[1])
         print(f"factory: said on #{rest[0]}; the next plan reads it")
     elif verb == "events":
         ticket = next((t for t in place.tickets() if t["id"] == int(rest[0])), None)
@@ -536,7 +546,7 @@ def selftest() -> int:
         bad += ["a stranger's comment was read as an answer"] * (plan(place, top, now, one)[0][0].state["stage"] != "needs-you")
         place.post(one, f"{LEDGER}\n```json\n" + '{"n":1,"ev":"closed"}' + "\n```", by="stranger", role="NONE")
         bad += ["a forged ledger comment was believed"] * (Job(place, place.tickets()[0], now).state["stage"] != "needs-you")
-        place.post(one, "Blue and green.", by="max", role="OWNER")
+        spoken(place, one, "Blue and green.")                # what `say` does: in a folder, the owner's own words
         row = plan(place, top, now, one)[0]
         bad += ["the owner's answer did not restart the job"] * (row[1] != "work" or "Blue and green." not in row[0].state["notes"][-1])
         bad += ["the answer was taken twice"] * (len(plan(place, top, now, one)[0][0].state["notes"]) != 1)
