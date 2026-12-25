@@ -1,0 +1,4 @@
+source: https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/let-fate-decide/skills/let-fate-decide
+license: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/ ; by Trail of Bits. This copy and its changes stay under the same license
+copied: 2026-12-25
+changed: the description shortened; how the draw works moved to references/ to keep the body under 8 KB; the script runs with python, not uv, and reads its cards as UTF-8 on any PC
