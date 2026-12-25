@@ -652,13 +652,13 @@ def main(argv: list[str]) -> int:
             found, spent = table(names, text, genes)
             out = ["\t".join(names)] * bool(found) + ["\t".join(row) for row in found or []]
     elif job == "rot":
-        found, spent, out = [], 0.0, []
-        for f in said[1:]:
-            items = documented(repo, f)
-            for at in range(0, len(items), 8):
-                got, cost = rot(items[at:at + 8], genes)
-                spent += cost
-                found = None if got is None or found is None else found + got
+        items = [item for f in said[1:] for item in documented(repo, f)]
+        with ThreadPoolExecutor(8) as pool:
+            got = list(pool.map(lambda at: rot(items[at:at + 8], genes), range(0, len(items), 8)))
+        spent, lost = sum(usd for _, usd in got), sum(part is None for part, _ in got)
+        found = None if got and lost == len(got) else [r for part, _ in got for r in part or []]
+        if lost and found is not None:
+            print(f"rot: {lost} of {len(got)} calls failed; up to {8 * lost} functions were not read", file=sys.stderr)
         out = [f"{r['where']}\n  says: {r['doc']}\n  does: {r['code']}" for r in found or []]
     else:
         found, spent = locate(job, repo, said[1:], top, genes)

@@ -4,6 +4,8 @@
     python hive_exam.py sit   <bot> [--part dev|held] [--repo R]   examine a bot of hive-bots.json; `held` writes its licence
     python hive_exam.py race  <seek|sift> [--n 8] [--model opus]   the same held-out questions to a whole session with
                                                             its own tools, to one that may call the bee, and to the bee alone
+    python hive_exam.py race  <table|rot> [--n 24] [--model opus]  one batch job: every held-out text as a file, one session
+                                                            for all of them, three times over
     python hive_exam.py --selftest
 
 The sheet: a target is drawn by chance from the repo, and a bigger model that sees it WITHOUT its docstring, and is told
@@ -29,6 +31,7 @@ import random
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -41,7 +44,8 @@ import hive  # noqa: E402
 AUTHOR = "sonnet"
 NEED, ALARM = 0.7, 0.25
 LABELS = {"facts": "fact", "failures": "failure", "decisions": "decision", "procedures": "procedure", "working": "work in progress"}
-MISS = {"seek": 0.26, "sift": 0.078}      # what Opus paid a question to find out by itself (race, 8 questions each, 2026-12-25)
+# What Opus paid a question to find out by itself (2026-12-25): race on 8 questions each, and a batch of 24 texts three times.
+MISS = {"seek": 0.26, "sift": 0.078, "table": 0.0102, "rot": 0.0093}
 GUESS = 0.26, 0.078                       # jobs not raced: an index question is priced as seek, a one-text one as sift
 ALIEN = ["decode the pixel data of a DICOM medical scan", "work out sales tax for a shopping basket by country",
          "drive a stepper motor over a serial port", "translate subtitles from Korean to Spanish",
@@ -402,6 +406,50 @@ def race(job: str, repo: Path, n: int, model: str) -> int:
     return 0
 
 
+def batch(job: str, repo: Path, n: int, model: str, times: int = 3) -> int:
+    """A whole batch as one session, so the session's start is paid once and not once a text. The files hold no answers."""
+    name, bot = hive.choose(job)
+    if not bot:
+        print(f"REFUSED: no licensed {job} bot to race")
+        return 1
+    sheet = [json.loads(x) for x in (HERE / "sheets" / f"{job}.jsonl").read_text(encoding="utf-8").splitlines()][1::2][:n]
+    files = {f"t{k:02}.{'py' if job == 'rot' else 'txt'}": r for k, r in enumerate(sheet, 1)}
+    tool = f"python -B {repo / '.claude/hooks/hive.py'}"           # the installed copy, so no path leads to the sheets
+    if job == "table":
+        task = ("Each t*.txt here is a message that mentions payments. Write rows.tsv: for each payment that was made one line, tab "
+                "separated: file name, person's name, amount, date, the last three copied exactly as they stand in the message.")
+        how = f'for f in t*.txt; do {tool} table "name,amount,date" $f | tail -n +2 | sed "s/^/$f\\t/"; done > rows.tsv'
+    else:
+        task = ("Each t*.py here is one function. Some docstrings say something their own code clearly does not do. Write rows.tsv: "
+                "the file names of those, one a line. Missing detail does not count.")
+        how = f"{tool} rot t*.py"
+
+    def grade(text: str) -> int:
+        rows = [line.split("\t") for line in text.splitlines() if line.strip()]
+        if job == "rot":
+            return sum((f in {r[0].strip() for r in rows}) == bool(r["lie"]) for f, r in files.items())
+        return sum(sorted(x[1:] for x in rows if x[0] == f) == sorted(r["want"]) for f, r in files.items())
+
+    def run(arm: str) -> tuple[int, float, int]:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as spot:
+            for f, r in files.items():
+                (Path(spot) / f).write_text(r["src"] if job == "rot" else r["q"], encoding="utf-8")
+            hint = f"\nA small model does the reading for you and is usually right; do not read the files yourself: {how}" if arm == "helped" else ""
+            _, cost, turns = session(task + hint, Path(spot), model)
+            return grade(hive.read(Path(spot) / "rows.tsv")), cost, turns
+    own, base = bot["exam"]["cost"] * len(sheet), 0.0
+    print("bot:", name, f"${own:.4f} for the batch, {bot['exam']['right']}/{bot['exam']['of']} right in its exam", flush=True)
+    with ThreadPoolExecutor(times) as pool:
+        for arm in ("alone", "helped"):
+            got = list(pool.map(run, [arm] * times))
+            usd = sum(c for _, c, _ in got) / times + (own if arm == "helped" else 0)
+            base = base or usd
+            print(f"{job} {model} {arm}: right {[h for h, _, _ in got]} of {len(sheet)}, ${usd:.4f} a batch, turns {[t for _, _, t in got]}, "
+                  f"{base / usd:.1f}x", flush=True)
+    print(f"{job} bee, called by a person or a script: {base / own:.0f}x cheaper than {model} alone")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     def opt(name, default):
         return argv[argv.index(name) + 1] if name in argv[:-1] else default
@@ -412,7 +460,8 @@ def main(argv: list[str]) -> int:
     if argv[0] == "write":
         return write(argv[1], repo, int(opt("--n", "48")))
     if argv[0] == "race":
-        return race(argv[1], repo, int(opt("--n", "8")), opt("--model", "opus")) if argv[1] in ("seek", "sift") else 2
+        return race(argv[1], repo, int(opt("--n", "8")), opt("--model", "opus")) if argv[1] in ("seek", "sift") else \
+            batch(argv[1], repo, int(opt("--n", "24")), opt("--model", "opus")) if argv[1] in ("table", "rot") else 2
     file, part = HERE / hive.BOTS, opt("--part", "held")
     have = json.loads(file.read_text(encoding="utf-8"))
     bot = have[argv[1]]
