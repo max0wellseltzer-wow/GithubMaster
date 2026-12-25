@@ -59,6 +59,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm uninstall <repo> [--yes]     GithubMaster's pieces out of a workspace. Without --yes it only shows what it would do
     ghm uninstall --self [--yes]     ... and GithubMaster off this PC, each tracked workspace first
     ghm serve [--port 8765] [--lan]  the dashboard (apps/ui) in a browser or on a phone, with its JSON API
+    ghm workbench [<folder>]         hunt, change and experiment by hand in a git repo, in the browser; no Claude (a clone only)
     ghm shell-integration install|remove   "Make GHM workspace" in Explorer, Finder and the Linux file managers
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
     ghm chain list|run|show|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
@@ -1125,7 +1126,7 @@ def help_text(words: list) -> tuple[str, int]:
 
 
 NATIVE_JSON = {"tune", "fit", "sync"}            # these print their own JSON for --json (CONTRACT.md says so)
-NO_JSON = {"serve": "stays running", "mcp": "stays running and speaks JSON-RPC on stdio already",
+NO_JSON = {"serve": "stays running", "workbench": "stays running", "mcp": "stays running and speaks JSON-RPC on stdio already",
            "console": "is a prompt to stay in", "shell-integration": "changes the PC's file managers; run it without --json"}
 
 
@@ -1540,6 +1541,7 @@ def main(argv: list | None = None) -> int:
     clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []),
                   "shelf": ("workshop/bench/receiptsGHM.py", ["--shelf"]), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
                   "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", []),
+                  "workbench": ("apps/workbench/workbench.py", []),
                   "nightshift": ("cloud-environment/nightshift/nightshift.py", [])}
     if word in clone_only:
         program = home() / clone_only[word][0]
