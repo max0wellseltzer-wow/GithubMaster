@@ -65,7 +65,8 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
   (this one's layout guard) got its work left there, and the folder committed as a file; what the machine ignores
   locally was not ignored in the clone; a later run that changed nothing left its branch unproved; a check that
   flaps bought a paid run (a red check is now run once more, a red proof is run again before any worker, and such
-  a change is graded high risk); and a cancelled check was counted as green.
+  a change is graded high risk); and a cancelled check was counted as green, on the PR and on main after the merge.
+  The owner merged 577; the factory recorded it and watched main.
 - Not proved: a merge by the factory and the revert against the real GitHub, and the workflow on GitHub Actions.
   Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.
