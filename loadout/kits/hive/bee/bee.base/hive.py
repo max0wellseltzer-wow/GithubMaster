@@ -1,5 +1,7 @@
 """hive: small-model workers ("bees") that read a lot so the session reads a little. Haiku points, code speaks.
 
+    python .claude/hooks/hive.py brief  "<the task>"      one card to start from: files, the lines in the first, functions
+                                                          that do it already, notes that bear on it; bots sent together
     python .claude/hooks/hive.py seek   "<what you need, in your own words>"     files, from the whole repo's index
     python .claude/hooks/hive.py twin   "<what the function you are about to write does>"    functions that do it already
     python .claude/hooks/hive.py kin    "<an idea, a problem, a plan>"           saved notes that bear on it
@@ -9,6 +11,8 @@
     python .claude/hooks/hive.py table  "<column,column,...>" <file or ->        the table hidden in a messy text
     python .claude/hooks/hive.py rot    <file.py> [...]                          docstrings their own code contradicts
     python .claude/hooks/hive.py board                                           each bot, its exam, its licence
+    python .claude/hooks/hive.py spent                                           what the bots have cost in this checkout
+    python .claude/hooks/hive.py cue                                             what a session is told at start (install.py --cue)
     python hive.py --selftest
     flags: --repo R   --top N   --size S|M|L   --bot NAME   --cost (what it cost, on stderr)   --trial (no licence needed)
 
@@ -39,6 +43,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -76,7 +81,7 @@ GENES = {              # what every bot is made of; a bot file names only what d
 }
 GATE = threading.BoundedSemaphore(12)      # calls at once from one process: each is a `claude` of about 150 MB
 PACK = 20              # items sort is given in one call
-BOTS = "hive-bots.json"
+BOTS, LEDGER = "hive-bots.json", "hive-spend.jsonl"
 SKIP = re.compile(r"(^|/)(archived|node_modules|graphify-out|fixtures|evals|fleet-out|skeleton|scratch)/|^workshop/research/")
 CODE = {".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".sh", ".go", ".rs", ".java", ".rb", ".c", ".cpp", ".cs"}
 NOTES = re.compile(r"(^|/)(memory|handoffs|notes|decisions|docs|perm handoffs)/.*\.md$")
@@ -126,6 +131,19 @@ BEES = {
                 "detail is not a contradiction. Reply with only a JSON list, [] if none, of objects "
                 '{{"n": function number, "doc": "exact words copied from the docstring", "code": "exact code copied from '
                 'one line that contradicts them"}}, at most {top}.'),
+}
+
+
+HEADS = {"seek": "Files", "twin": "Functions that may do it already", "kin": "Notes to read first"}
+USES = {
+    "seek": '`hive.py seek "<need>"`: which file does this',
+    "twin": '`hive.py twin "<what it does>"`: before writing a function, is there one',
+    "kin": '`hive.py kin "<idea>"`: which saved notes bear on it',
+    "ripple": '`hive.py ripple <file> "<change>"`: what else must change with it',
+    "sift": '`hive.py sift "<question>" <file or ->`: the lines of a long file, log or output that answer; pipe big output in',
+    "sort": '`hive.py sort "<labels>" <file or ->`: label each line of a list',
+    "table": '`hive.py table "<columns>" <file or ->`: the table in a messy text',
+    "rot": '`hive.py rot <file.py>`: docstrings the code contradicts',
 }
 
 
@@ -510,6 +528,74 @@ def board() -> str:
     return "\n".join(out)
 
 
+def book(repo: Path, job: str, name: str, dollars: float) -> None:
+    """One line a call in the checkout's git folder, never committed. A ledger that cannot be written stops nothing."""
+    try:
+        with (kit.home(repo) / LEDGER).open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "job": job, "bot": name, "usd": round(dollars, 6)}) + "\n")
+    except OSError:
+        pass
+
+
+def spent_here(repo: Path) -> str:
+    sums = {}
+    for line in read(kit.home(repo) / LEDGER).splitlines():
+        try:
+            row = json.loads(line)
+            n, usd = sums.get(row["job"], (0, 0.0))
+            sums[row["job"]] = n + 1, usd + float(row["usd"])
+        except (ValueError, KeyError, TypeError):
+            continue
+    if not sums:
+        return "no bot has been sent from this checkout"
+    out = [f"{job:<7} {n:>5} calls  ${usd:.4f}" for job, (n, usd) in sorted(sums.items(), key=lambda kv: -kv[1][1])]
+    return "\n".join(out + [f"all     {sum(n for n, _ in sums.values()):>5} calls  ${sum(u for _, u in sums.values()):.4f} (priced as if nothing was cached)"])
+
+
+def cue() -> str:
+    """The start text: only bots that hold a licence are named, so a session is never sent to one that failed."""
+    able = [job for job in BEES if choose(job)[0]]
+    if not able:
+        return ""
+    lines = ["Haiku bots read for you, for a cent or less a question; they print the repo's own lines and may miss, never invent. "
+             "Before you search or open files: `python .claude/hooks/hive.py brief \"<the task>\"`."]
+    return "\n".join(lines + [f"  {USES[job]}" for job in able if job in USES])
+
+
+def locate(job: str, repo: Path, said: list[str], top: int, genes: dict) -> tuple[list[tuple[str, str]] | None, float]:
+    """The rows an index bot points at, for the command line's words."""
+    rows, text, near = catalogue(repo, BEES[job]["index"]), " ".join(said), []
+    if job == "ripple":
+        rows = [r for r in rows if r[0] != said[0]]
+        near = relatives(repo, rows, said[0])
+        text = f"Changed file: {said[0]} ({about(said[0], read(repo / said[0]))})\nThe change: {' '.join(said[1:]) or 'not said'}"
+    found, spent = point(job, rows, text, top, genes, near, repo)
+    return (None if found is None else [rows[n] for n in found]), spent
+
+
+def brief(repo: Path, task: str, trial: bool = False) -> tuple[str, float]:
+    """The card: each licensed index bot asked together, then sift over the first file for the lines that matter."""
+    crew = {job: choose(job, trial=trial) for job in ("seek", "twin", "kin", "sift")}
+    asked = [job for job in ("seek", "twin", "kin") if crew[job][1]]
+    with ThreadPoolExecutor(3) as pool:
+        got = dict(zip(asked, pool.map(lambda job: locate(job, repo, [task], 3, crew[job][1].get("genes", {})), asked)))
+    out = []
+    for job, (rows, usd) in got.items():
+        book(repo, job, crew[job][0], usd)
+        out.append(HEADS[job] + (":" if rows else ": the call failed" if rows is None else ": none found"))
+        out += [f"  {where}  {flat(what, 110)}" for where, what in rows or []]
+    total = sum(usd for _, usd in got.values())
+    first = (got.get("seek", ([], 0))[0] or [("", "")])[0][0]
+    if first and crew["sift"][1]:
+        text = read(repo / first)
+        spots, usd = sift(task, text, 3, crew["sift"][1].get("genes", {}))
+        book(repo, "sift", crew["sift"][0], usd)
+        total += usd
+        lines = text.splitlines()
+        out += [f"Where in {first}:"] * bool(spots) + [f"  {a}-{b}  {flat(lines[a - 1], 110)}" for a, b in spots or []]
+    return "\n".join(out), total
+
+
 def main(argv: list[str]) -> int:
     opts, said, args = {"repo": ".", "top": "0", "size": "", "bot": ""}, [], list(argv)
     flags = {a for a in args if a in ("--cost", "--trial")}
@@ -523,6 +609,18 @@ def main(argv: list[str]) -> int:
     if said[:1] == ["board"]:
         print(board())
         return 0
+    if said[:1] == ["spent"]:
+        print(spent_here(Path(opts["repo"]).resolve()))
+        return 0
+    if said[:1] == ["cue"]:
+        print(cue(), end="\n" * bool(cue()))
+        return 0
+    if said[:1] == ["brief"] and len(said) > 1:
+        card, usd = brief(Path(opts["repo"]).resolve(), " ".join(said[1:]), "--trial" in flags)
+        if "--cost" in flags:
+            print(f"[hive brief ${usd:.5f}]", file=sys.stderr)
+        print(card or "REFUSED: no bot that a brief needs holds a licence (`hive.py board`)")
+        return 0 if card else 1
     if len(said) < 2 or said[0] not in BEES or not opts["top"].isdigit():
         print(__doc__.split("\n\n")[1])
         return 2
@@ -563,13 +661,9 @@ def main(argv: list[str]) -> int:
                 found = None if got is None or found is None else found + got
         out = [f"{r['where']}\n  says: {r['doc']}\n  does: {r['code']}" for r in found or []]
     else:
-        rows, text, near = catalogue(repo, BEES[job]["index"]), " ".join(said[1:]), []
-        if job == "ripple":
-            rows = [r for r in rows if r[0] != said[1]]
-            near = relatives(repo, rows, said[1])
-            text = f"Changed file: {said[1]} ({about(said[1], read(repo / said[1]))})\nThe change: {' '.join(said[2:]) or 'not said'}"
-        found, spent = point(job, rows, text, top, genes, near, repo)
-        out = [f"{rows[n][0]}  {rows[n][1]}" for n in found or []]
+        found, spent = locate(job, repo, said[1:], top, genes)
+        out = [f"{where}  {what}" for where, what in found or []]
+    book(repo, job, name, spent)
     if "--cost" in flags:
         print(f"[hive {job} {name or 'plain'} ${spent:.5f}]", file=sys.stderr)
     if found is None:
@@ -615,6 +709,7 @@ def selftest() -> int:
     bad += ["two bees share a stamp"] * (len({stamp(j, {}) for j in BEES}) != len(BEES))
     bad += ["a changed gene keeps the licence"] * (stamp("seek", {"sieve": 9}) == stamp("seek", {}))
     bad += ["BM25 does not put the matching text first"] * (bm25(["red fox runs", "blue whale swims", "red car"], "a whale", 2) != [1])
+    bad += ["a job has no line for the start text"] * (set(USES) != set(BEES))
     exam = {"passed": True, "stamp": stamp("seek", {})}
     bad += ["a licence outlived a change of genes"] * (standing({"job": "seek", "genes": {"votes": 3}, "exam": exam}) != "STALE")
     bad += ["a licence is not read"] * (standing({"job": "seek", "exam": exam}) != "LICENSED")
