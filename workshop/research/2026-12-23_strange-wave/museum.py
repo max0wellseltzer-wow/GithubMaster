@@ -19,17 +19,21 @@ import actuary
 import ants
 import antibodies
 import benford
+import braid
 import confess
 import dream
 import foxes
 import ghosts
 import hollows
+import oracle
 import plague
 import planaria
 import quakes
+import sand
 import seasons
 import strata
 import superstition
+import tides
 import tree
 import unsaid
 
@@ -117,6 +121,11 @@ def fifth() -> dict:
             "benford": {**benford.report(), "law": benford.LAW}}
 
 
+def sixth() -> dict:
+    """The sixth wave's rooms: the sandpile, the braid, the tides, the oracle's deck."""
+    return {"sand": sand.report(), "braid": braid.report(), "tides": tides.report(), "oracle": oracle.deck()}
+
+
 def data() -> dict:
     alive, dead = ghosts.pieces(), ghosts.dead()
     vecs, weight = ghosts.vectors(alive)
@@ -141,6 +150,7 @@ def data() -> dict:
         **third(),
         **fourth(),
         **fifth(),
+        **sixth(),
     }
 
 
