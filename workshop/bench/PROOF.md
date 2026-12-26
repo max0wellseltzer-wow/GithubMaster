@@ -31,8 +31,13 @@ Measured on a 4-CPU cloud container, medians, the same container before and afte
 Turned down: a kept bytecode folder (PYTHONPYCACHEPREFIX) for hooks. It hides Python's own standard-library cache, and no
 event got reliably faster. `os.walk` in place of `rglob` in `settings_merge._pieces`: 71 ms against 70 ms.
 
-Open: the switchboard's own start stays cold, because `.claude/settings.json` is Max's. `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" `
-in front of its PreToolUse, PostToolUse and UserPromptSubmit commands would save about 95 ms an event more (`hookd.py bench`).
+Do not put hookrun in front of the switchboard's own command in `.claude/settings.json` (this page advised it for a day, for
+about 95 ms an event). Tried 2026-12-26 with a guard slot that refuses. When the hook server was killed during the call, the
+wrapped board exited 1, which Claude Code does not count as a refusal, so the tool ran unguarded; the plain board denied it.
+On a checkout with no `loadout/hookd`, `sh` exited 2 and every tool call was refused. A slot run warm is safe, because the
+board that waits for it runs plain and turns a guard's failure into a denial.
+
+Open: `ghmGHM.py --selftest` still passes or fails the speed proof by load (5.3 s idle, 8.4 s in verify's re-run, limit 7.7 s).
 Stop hooks (about 750 ms a turn) stay plain: no proof covers them yet.
 
 ## Round 2026-12-24: reads.outline, reads.once and reads.fence retired
