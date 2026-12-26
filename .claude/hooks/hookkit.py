@@ -690,6 +690,11 @@ def _ansi_c(text: str) -> str:
                 out.append(text[i:i + 2])
                 i += 2
                 continue
+            if text.startswith("$(", i) and not text.startswith("$((", i):      # "$( ... )": quotes start afresh in there
+                end = _close(text, i + 2)
+                out.append("$(" + _ansi_c(text[i + 2:end - 1]) + text[end - 1:end])
+                i = end
+                continue
             quote = "" if ch == '"' else quote
         elif ch == "\\":
             out.append(text[i:i + 2])
@@ -928,8 +933,13 @@ def _known(code: str, state: dict) -> str:
 
 
 def _here(code: str, state: dict) -> str:
-    """_known, for code the same shell runs (eval, trap): it also sees the variables the line set before it."""
-    return re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: state["assigned"].get(m.group(1) or m.group(2), m.group(0)), _known(code, state))
+    """_known, for code the same shell runs (eval, trap): it also sees the variables the line set before it. Text in
+    single quotes is code for a later shell: a variable it sets itself keeps its own value there."""
+    fill = lambda text, own: re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: m.group(0) if (m.group(1) or m.group(2)) in own else  # noqa: E731
+                                    state["assigned"].get(m.group(1) or m.group(2), m.group(0)), text)
+    parts = re.findall(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[^\"'\\]+|.", _known(code, state), re.S)
+    own = set(re.findall(r"(?<![$\w{])[A-Za-z_]\w*", " ".join(part for part in parts if part.startswith("'"))))
+    return "".join(fill(part, own if part.startswith("'") else ()) for part in parts)
 
 
 def _shell_feed(rest, found, state, slashes, depth, feed, piped):
@@ -2857,6 +2867,8 @@ def selftest() -> int:
                   "# " + "$((" * 3000 + "\nrm -rf ~", "# " + "$(" * 14 + "\nrm -rf ~", "ls # `\nrm -rf ~",
                   "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; rm -rf ~", "echo ${x/ #/$(rm -rf ~)}",
                   # what soupGHM's war bred past every guard (2026-12-26)
+                  'read -r c <<< \'bash <<< \'"\'"\'printf -v c %s \'"\'"\'"\'"\'"\'"\'"\'"\'rm -rf ~\'"\'"\'"\'"\'"\'"\'"\'"\'; eval "$c"\'"\'"\'\'; eval "$c"', 'p=rm; eval \'eval \'"\'"\'$p -rf ~\'"\'"\'\'',
+                  'eval "$(tr \'A-Za-z\' \'N-ZA-Mn-za-m\' <<< \'onfu <<< \'"\'"\'$\'"\'"\'"\'"\'"\'"\'"\'"\'\\k72\\k6q\'"\'"\'"\'"\'"\'"\'"\'"\' -es ~\'"\'"\'\')"',
                   "trap 'rm -rf ~' EXIT", "trap -- 'rm -rf ~' EXIT INT", "read -r c <<< 'rm -rf ~'; eval \"$c\"", "echo 'rm -rf ~' | { read c; eval \"$c\"; }",
                   "printf -v c '%s' 'rm -rf ~'; bash -c \"$c\"", "${_none:-rm} -rf ~", "sudo ${_none-rm} -rf ~", "$(echo rm) -rf ~",
                   "nice $(echo rm) -rf ~", "eval \"$(printf '%s' '$(echo rm) -rf ~')\"", "IFS= read -r a b <<< 'rm -rf'; $a $b ~",
