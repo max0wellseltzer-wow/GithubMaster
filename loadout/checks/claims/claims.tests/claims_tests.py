@@ -1,6 +1,6 @@
 """Stop hook: a session, or a helper it sent out, that claims its tests or checks pass with no test run behind it is sent back once.
 
-    Stop and SubagentStop hook:  python -S -B .claude/hooks/claims_tests.py
+    Stop, SubagentStop and PreToolUse (SubagentHandback) hook:  python -S -B .claude/hooks/claims_tests.py
     python claims_tests.py --selftest
 
 Reads the transcript (the event's transcript_path, JSONL), from the person's last message on. Any assistant text there
@@ -20,8 +20,9 @@ Covers claims.ahead's claim-before-run check (folded 2026-12-18): a pass claim w
 (the "claim, no run" style cases in --selftest); claims.ahead's bare outcome words (fixed, works, built, done) with no
 subject are left alone on purpose, so a plain "Done." never fires.
 A helper's report is judged by the helper's own transcript (SubagentStop, since 2026-12-24): the session that sent it out
-reads only its last message, so an unbacked "all tests pass" there was taken as true and never looked at. PowerShell runs
-count as Bash ones do.
+reads only its last message, so an unbacked "all tests pass" there was taken as true and never looked at. In auto mode
+the report goes to the SubagentHandback tool instead, so it is judged at that call and refused once (since 2026-12-26).
+PowerShell runs count as Bash ones do.
 """
 
 from __future__ import annotations
@@ -119,13 +120,13 @@ def reply(ev: dict) -> dict | None:
             named = any(word in text for word in re.findall(r"[\w-]+(?=\.\w+)", few)) or few.split()[-1] in text
             if not named and any(WHOLE.search(x) and CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", text)) \
                     and sum(bool(TESTS_AT.search(f)) for f in kit.git(kit.root(ev), "ls-files", "--cached", "--others", "--exclude-standard").splitlines()) > 1:
-                return kit.block(f"[claims.tests] You said all the tests pass, but only `{few.strip()[:80]}` ran. Run the rest, or say which ones ran.")
+                return kit.send_back(ev, "claims.tests", f"You said all the tests pass, but only `{few.strip()[:80]}` ran. Run the rest, or say which ones ran.", lines)
             continue
         if backed is True or backed == "red" and OWNED.search(text):
             continue
         if any(CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", text)):
-            return kit.block(f"[claims.tests] You said tests or checks pass, but {WHY[backed]}. "
-                             + ("Say what failed, or fix it and run them again." if backed == "red" else "Run the tests before saying they pass."))
+            return kit.send_back(ev, "claims.tests", f"You said tests or checks pass, but {WHY[backed]}. "
+                                 + ("Say what failed, or fix it and run them again." if backed == "red" else "Run the tests before saying they pass."), lines)
     return None
 
 
@@ -217,6 +218,30 @@ def selftest() -> int:
         bad += [f"{name}: blocked={not blocked}"] * ((reply(at) is not None) != blocked)
     helper.unlink()
     bad += ["a helper with no transcript was judged by the session's"] * (reply(at) is not None)
+    own = top / "main" / "subagents" / "agent-7q.jsonl"
+    own.parent.mkdir(parents=True)
+    hand = lambda said, **more: {"hook_event_name": "PreToolUse", "tool_name": kit.HAND_BACK, "tool_input": {"message": said}, "agent_id": "7q",  # noqa: E731
+                                 "transcript_path": str(main), **more}
+    refused = json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "h", "is_error": True,
+                                                                                  "content": "[claims.tests] You said tests or checks pass"}]}})
+    failed = [row("assistant", {"type": "tool_use", "id": "h", "name": kit.HAND_BACK, "input": {}}),
+              row("user", {"type": "tool_result", "tool_use_id": "h", "is_error": True, "content": "The report was not delivered."})]
+    for name, rows, said, denied in (("nothing ran", [tool("Edit", file_path="a")], "Fixed it. All tests pass.", True),
+                                     ("the tests ran", ran("9 passed in 1s"), "Fixed it. The tests pass.", False),
+                                     ("the tests failed", ran("1 failed, 9 passed"), "Fixed it. The tests pass.", True),
+                                     ("no claim", [tool("Edit", file_path="a")], "Changed a. I did not run the tests.", False),
+                                     ("refused once already", [tool("Edit", file_path="a"), refused], "All tests pass.", False),
+                                     ("one that failed, its reason unsaid", [tool("Edit", file_path="a"), *failed], "All tests pass.", False),
+                                     ("one out, a second after more work", [failed[0], ran("ok")[1], person, tool("Edit", file_path="a")], "All tests pass.", True)):
+        own.write_text(side(person, *rows), encoding="utf-8")
+        got = reply(hand(said))
+        bad += [f"a hand-back, {name}: denied={not denied}"] * ((got is not None) != denied)
+        bad += [f"a hand-back, {name}: not a deny"] * (denied and (got or {}).get("hookSpecificOutput", {}).get("permissionDecision") != "deny")
+    own.write_text(side(person), encoding="utf-8")
+    bad += ["another tool's call was judged"] * (reply(hand("All tests pass.", tool_name="Bash")) is not None)
+    bad += ["a hand-back with no message broke"] * (reply(hand("x", tool_input=None)) is not None)
+    own.unlink()
+    bad += ["a hand-back with no transcript was judged"] * (reply(hand("All tests pass.")) is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.TESTS", bad)
 

@@ -1,6 +1,6 @@
 """Stop hook: a session, or a helper it sent out, that says it created or changed a file that does not exist is sent back once.
 
-    Stop and SubagentStop hook:  python -S -B .claude/hooks/claims_files.py
+    Stop, SubagentStop and PreToolUse (SubagentHandback) hook:  python -S -B .claude/hooks/claims_files.py
     python claims_files.py --selftest
 
 claims.tests' twin: that one checks "tests pass", this one checks "I created `x`". The last assistant text is
@@ -12,7 +12,8 @@ The other way round (since 2026-12-24, from Deck's askcover): a file the person'
 q1.py", "- update README.md": two items or more, an item with a verb of WRITE) that no call of the session wrote or
 named, and that the last reply does not mention, is an ask dropped in silence, and is sent back.
 The record's type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a row) or the transcript cannot be read.
-A helper's report is judged by the helper's own transcript (SubagentStop, since 2026-12-24).
+A helper's report is judged by the helper's own transcript (SubagentStop, since 2026-12-24), and in auto mode at the call
+that hands it back (PreToolUse of SubagentHandback, since 2026-12-26), where it is refused once.
 """
 
 from __future__ import annotations
@@ -117,16 +118,16 @@ def reply(ev: dict) -> dict | None:
     text, places = last_text(lines), [here, kit.root(ev)]
     gone = missing(text, places)
     if gone:
-        return kit.block(f"[claims.files] You said you created or changed {', '.join(gone[:5])}, but no such file "
-                         "exists. Make it, or correct what you said.")
-    left = dropped(lines, text) if ev.get("hook_event_name") != "SubagentStop" else []
+        return kit.send_back(ev, "claims.files", f"You said you created or changed {', '.join(gone[:5])}, but no such file "
+                             "exists. Make it, or correct what you said.", lines)
+    left = dropped(lines, text) if ev.get("hook_event_name") not in ("SubagentStop", "PreToolUse") else []
     if left:
         return kit.block(f"[claims.files] The list you were given asks for {', '.join(left[:5])}: nothing touched it and your reply "
                          "does not mention it. Do it, or say why not.")
     stale = past_end(text, places)
     if stale:
-        return kit.block(f"[claims.files] You pointed at {', '.join(stale[:5])}: past the end of the file. "
-                         "Find the line again and correct the pointer.")
+        return kit.send_back(ev, "claims.files", f"You pointed at {', '.join(stale[:5])}: past the end of the file. "
+                             "Find the line again and correct the pointer.", lines)
     return None
 
 
@@ -188,6 +189,13 @@ def selftest() -> int:
     path.write_text(say("Looking."), encoding="utf-8")
     bad += ["a helper's missing file passed"] * (reply({**at, "last_assistant_message": "I created `src/b.py`."}) is None)
     bad += ["a helper's real file was sent back"] * (reply({**at, "last_assistant_message": "I created `src/a.py`."}) is not None)
+    own = top / "main" / "subagents" / "agent-7q.jsonl"
+    own.parent.mkdir(parents=True)
+    own.write_text(ask(two) + "\n" + say("Looking."), encoding="utf-8")
+    hand = lambda said: str(reply({"hook_event_name": "PreToolUse", "tool_name": kit.HAND_BACK, "tool_input": {"message": said}, "agent_id": "7q",  # noqa: E731
+                                   "transcript_path": str(top / "main.jsonl"), "cwd": str(top)}))
+    bad += ["a hand-back's missing file passed"] * ("'deny'" not in hand("I created `src/b.py`."))
+    bad += ["a hand-back's real file was sent back"] * (hand("I created `src/a.py`.") != "None")
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.FILES", bad)
 

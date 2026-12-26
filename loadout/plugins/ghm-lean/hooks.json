@@ -289,6 +289,26 @@
       "timeout": 1800
      }
     ]
+   },
+   {
+    "matcher": "SubagentHandback",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.files/claims_files.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "SubagentHandback",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"",
+      "timeout": 1800
+     }
+    ]
    }
   ],
   "SubagentStop": [
