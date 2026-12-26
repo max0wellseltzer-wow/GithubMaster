@@ -316,7 +316,23 @@ def not_run(path: Path, runs: str) -> bool:
     person runs by hand (BY_HAND)."""
     whole = re.compile(r"(?<![\w.])" + re.escape(path.stem) + r"(?![\w])")     # rule_guard.py is not guard.py
     return path.name not in BY_HAND and not whole.search(runs) and not any(
-        whole.search(other.read_text(encoding="utf-8", errors="replace")) for other in path.parent.glob("*.py") if other != path)
+        path.stem in said and whole.search(said) for other, said in scripts_said(path.parent) if other != path)
+
+
+_TEXTS: dict = {}
+
+
+def scripts_said(hooks: Path) -> list:
+    """(file, its text) for every script in a hooks folder, each read once while it stays the same: not_run asks for
+    every hook about every other, and read 57 files 3,301 times at one session start (2.8 s, 2026-12-25)."""
+    out = []
+    for file in hooks.glob("*.py"):
+        st = file.stat()
+        kept = _TEXTS.get(file)
+        if kept is None or kept[0] != (st.st_mtime_ns, st.st_size, st.st_ino):
+            kept = _TEXTS[file] = ((st.st_mtime_ns, st.st_size, st.st_ino), file.read_text(encoding="utf-8", errors="replace"))
+        out.append((file, kept[1]))
+    return out
 
 
 def wired_by(source: Path) -> str:
