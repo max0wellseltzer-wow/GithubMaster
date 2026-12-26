@@ -95,6 +95,9 @@ RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an 
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
 # is not ours. From the walk find_piece made above: a second walk of loadout/ cost ~80 ms a doctor (2026-12-13).
+KIT = "hookkit.py"
+SHIPPED[KIT] = G / "kits" / KIT           # no piece's own file, and most guards import it: emptied, it let most of the 19 dangers `safe`
+# stops get through and the doctor said nothing (vaccineGHM --unplug, 2026-12-26)
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
@@ -385,9 +388,14 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                        f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
+    if hooks.is_dir() and not (hooks / KIT).is_file():
+        users = [path.name for path in sorted(hooks.glob("*.py")) if re.search(r"^\s*(?:import|from) hookkit\b", path.read_text(encoding="utf-8", errors="replace"), re.M)]
+        out += [f"missing     {KIT} (kits, imported by {len(users)} of the hooks here, and none of them works without it)"] if users else []
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
-                if path.name != "install.py" and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
+                if path.name != "install.py" and not path.name.startswith("test_")       # a piece's own test is copied nowhere
+                and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()
+                and not (path.name.endswith("_githook.py") and ((shared(repo) or repo) / "ghm-githooks" / path.name).is_file())]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -857,7 +865,9 @@ def refresh(repo: Path) -> list[str]:
             continue                           # the same, or kept different on purpose (KEPT)
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
         if tracked.returncode != 0:
-            shutil.copyfile(source, path)
+            whole = path.with_name(path.name + ".tmp")     # never half a guard: one cut short lets everything through
+            shutil.copyfile(source, whole)
+            os.replace(whole, path)
             put.append(path.name)
     return put
 
@@ -1142,6 +1152,15 @@ def selftest() -> int:
         cases += [("a carried hook copy that differs is put back from GithubMaster", put == [name]),
                   ("a file GithubMaster does not ship is left alone", (hooks / "kept.py").read_text(encoding="utf-8") == "old"),
                   ("a tracked copy is never changed", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        (hooks / "uses_the_kit.py").write_text("import hookkit\n", encoding="utf-8")
+        (hooks / KIT).write_bytes(SHIPPED[KIT].read_bytes()[:9000])
+        cut, mended = [f for f in faults(repo) if KIT in f], refresh(repo)
+        (hooks / KIT).unlink()
+        gone = [f for f in faults(repo) if f.startswith("missing") and KIT in f]
+        (hooks / "uses_the_kit.py").unlink()
+        cases += [("a shared hookkit.py cut short is told, and put back", len(cut) == 1 and cut[0].startswith("differs") and mended == [KIT]),
+                  ("a hookkit.py that hooks import and is not there is told", len(gone) == 1),
+                  ("no hook imports it: its absence is no fault", not [f for f in faults(repo) if KIT in f])]
         (repo / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
         differs = lambda: [f for f in faults(repo) if f.startswith("differs") and name in f]
         plain_differs = differs()
