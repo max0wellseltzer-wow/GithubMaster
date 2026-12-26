@@ -207,6 +207,7 @@ def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
     ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
+    ours |= {"hybrid"}      # apps/modular/hybrid.py, copied beside flow_guards.py by its install.py: stdlib only
     return [f"{rel(path)} imports {name}" for path in HOOKS for name in summary(path)["imports"]
             if name.split(".")[0] not in sys.stdlib_module_names and name.split(".")[0] not in ours]
 

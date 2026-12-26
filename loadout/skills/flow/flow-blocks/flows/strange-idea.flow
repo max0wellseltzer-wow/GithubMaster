@@ -1,0 +1,8 @@
+# strange-idea: is it there already, what would anyone build, and what else could it be. A step of thinking changes no file.
+# No stop=exists here: inside rebuild-ghm it would end the whole job at the first line that is built already.
+goal: one move that is not the first answer, with a done-test that is red today
+guards: Edit(loadout/*), Edit(workshop/*), Edit(apps/*)
+budget: steps=4
+search-first
+inspire
+fence

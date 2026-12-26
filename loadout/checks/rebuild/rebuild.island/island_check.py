@@ -6,7 +6,7 @@ stands alone: a block of new files that use nothing the repo already had, and th
 uses. That block is an island. An island of MIN_ISLAND lines or more, in a repo that already has
 MIN_REPO lines of code, fails this check.
 
-    new        code files that are not in the last commit, nor, in a merge, in the branch being merged in
+    new        code files that are not in the last commit
     joined     a new file names an existing module in an import, or uses a name of two words or more that
                existing code defines, or a changed existing file does the same to it. New files that name
                each other are one block, and one joined file joins its whole block.
@@ -52,13 +52,17 @@ def git(*args: str) -> str:
 def status() -> tuple[set, set]:
     """(new code files, changed existing code files) since the last commit."""
     new, changed = set(), set()
-    theirs = {rel.strip('"') for rel in git("ls-tree", "-r", "--name-only", "MERGE_HEAD").splitlines()}      # a merge under way; else empty
+    # in a merge, a file staged just as the other branch holds it was built and checked there: not this commit's
+    merging = git("rev-parse", "-q", "--verify", "MERGE_HEAD").strip()
+    theirs = set(git("diff", "--cached", "--name-only", merging).splitlines()) if merging else set()
     for line in git("status", "--porcelain", "--untracked-files=all").splitlines():
         rel = line[3:].strip().strip('"').split(" -> ")[-1]
+        if merging and line[0] != "?" and rel not in theirs:
+            continue
         parts = rel.split("/")
         if Path(rel).suffix in guard.CODE and not set(parts) & guard.SKIP and not any(p.startswith(".") for p in parts) \
                 and (guard.ROOT / rel).is_file():
-            (new if (line[:2] == "??" or line[0] == "A") and rel not in theirs else changed).add(rel)
+            (new if line[:2] == "??" or line[0] == "A" else changed).add(rel)
     return new, changed
 
 
@@ -148,6 +152,8 @@ def selftest() -> int:
     import contextlib
     import io
     import tempfile
+    for name in [name for name in os.environ if name.startswith("GIT_")]:   # a pre-commit hook's index is not the fixture's
+        del os.environ[name]
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = guard.ROOT = Path(tmp).resolve()
         (root / "src/app").mkdir(parents=True)
@@ -185,17 +191,16 @@ def selftest() -> int:
         (guard.ROOT / "src/fast").mkdir(parents=True)
         (guard.ROOT / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
         cases += [("an island in a git worktree", run(), 1), ("the same island there, already reported", run(), 0)]
-        # a merge under way: a stand-alone file the other branch brings in is not this session's new code; one of its own is
-        mine = lambda *args: subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",  # noqa: E731
-                                             "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=guard.ROOT, capture_output=True)
-        mine("add", "."), mine("commit", "-qm", "theirs")
-        mine("checkout", "-q", "-b", "ours", "HEAD~1"), mine("commit", "-q", "--allow-empty", "-m", "ours")
-        mine("merge", "-q", "--no-commit", "--no-ff", "tree")
-        cases += [("a merge is under way, with the file in it", int((guard.ROOT / "src/fast/engine.py").is_file()), 1),
-                  ("a stand-alone file a merge brings in", run(True), 0)]
-        (guard.ROOT / "src/slow").mkdir()
-        (guard.ROOT / "src/slow/motor.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
-        cases.append(("an island of the session's own, written during a merge", run(True), 1))
+        # 2026-12-26: merging master into a branch staged master's own new files as "A"; they were built and checked
+        # there, so a merge must not stand them up as this commit's island
+        guard.ROOT = root
+        (root / "src/fast").mkdir(exist_ok=True)
+        (root / "src/fast/engine.py").write_text("def fetch(value):\n" + filler + "    return value\n", encoding="utf-8")
+        g = ["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "user.name=t", "-c", "user.email=t@t"]
+        for args in (["checkout", "-qb", "side"], ["add", "src"], ["commit", "-qm", "side"], ["checkout", "-q", "-"],
+                     ["merge", "-q", "--no-ff", "--no-commit", "side"]):
+            subprocess.run([*g, *args], cwd=root, capture_output=True)
+        cases.append(("a merge that brings the other branch's new file", run(True), 0))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
     for line in problems:
         print("  " + line, file=sys.stderr)

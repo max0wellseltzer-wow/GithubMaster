@@ -5,6 +5,22 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
+
+`guards:` in a flow block, and the kit `flow.guards` that asks them. Every line below is the hook handed an event as JSON, on Linux.
+
+- `python -B loadout/skills/flow/flow-blocks/flow.py --selftest`: secrets.write refuses a made-up key in the step that brings it and is
+  silent in the next; it comes back with the next round of a loop. `flow_guards.py --selftest` does the same through the installed form.
+- Every piece in `loadout/guards` and `loadout/checks` was installed for good and, in another folder, put on duty for one step; both were
+  asked the same 26 tool calls. 48 pieces: the same calls stopped. The others were refused with a reason (they keep files in the project,
+  have no hook, or need another piece first). doctor.base and layout.project say their start message at the step's first call.
+- A helper that did not build it found 12 things. Worst: a step with only rules (`Edit(src/*)`) was not guarded at all, because every test
+  also named a piece; a run folder cleaned away locked the session; a session that changed folder lost its guards. Fixed, each with a case.
+
+Open: never run in a live Claude Code session, on Windows, or under `flow.py drive`. A program that writes files by itself (python, a
+formatter, `git apply`) is not seen by an `Edit(...)` rule. A run started in a subfolder keeps its `.flow` there. With no guard on duty
+the hook takes about 56 ms at each call. `rebuild-ghm`, the whole job as one flow, was checked and zoomed, never run to its end.
+
 ## Round 2026-12-26 (branch claude/project-thread-8zbsg8): GHM's smallest self
 Max left the choice of task to the session. Start from nothing, add a piece only when an exam fails without it. No model, no paid run.
 
@@ -193,6 +209,8 @@ Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
 Task 7's start cuts, paired (2026-12-18, Max's yes; haiku, 3 runs a side; bench stop now 99.5% of the window):
 - headroom-exam: `--paired lean-deep lean-deep@GHM_START=full`: **WIN for the cut start**, better on 6 of 6
   questions, right 18/18 against 12/18, sign test p = 0.031. Cost a run $0.18-0.19 against $0.14-0.18. The cut stays.
+  Re-read 2026-12-19 after master's merge (all pooled headroom rows, 5 runs a side): still **WIN**, better on 6 of 6,
+  right 24/30 against 18/30, p = 0.031. memory-exam re-read: still **TIE**, 13/18 against 14/18. No restore needed.
   One cut-arm run (2026-12-16) predates exam_told, so it started with the louder doctor list; it still went 6/6.
 - memory-exam: `--paired spark-long spark-long@GHM_START=full`: **TIE**, right 13/18 against 14/18, one question
   parted (copy-cells, 1/3 against 2/3: a note neither start shows, so not the cut). memory.py's cut stays.

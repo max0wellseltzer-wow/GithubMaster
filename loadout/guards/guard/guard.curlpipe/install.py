@@ -2,7 +2,7 @@
 
     python <GithubMaster>/loadout/guards/guard/guard.curlpipe/install.py <repo>
 
-PreToolUse on Bash. Refuses only fetch-and-run; a plain download to a file is allowed. Copies the script and
+PreToolUse on the shell tools (Bash, PowerShell, Monitor). Refuses only fetch-and-run; a plain download to a file is allowed. Copies the script and
 kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 
@@ -15,7 +15,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "guard_curlpipe.py", {"PreToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "guard_curlpipe.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
 
 
 if __name__ == "__main__":

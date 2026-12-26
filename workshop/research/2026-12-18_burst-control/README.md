@@ -260,3 +260,36 @@ Found on the way (memory/facts, 2026-12-18): thinking is 70-85% of output tokens
 headless haiku (CLAUDE_CODE_DISABLE_THINKING, MAX_THINKING_TOKENS=0, --effort low, alwaysThinkingEnabled=false, a
 "do not deliberate" instruction: all within noise). A lone call with no TTL set writes a 1-hour cache it never reads.
 Scripts: `bench/`.
+
+## Results, bench 3 (2026-12-18): a LONG job, and resumed bursts priced right
+
+Task: `bench/long/steps.txt`, 14 messages that grow `todo.py` (a todo list: add, done, remove, priority, order,
+tags, JSON save/load, due dates, search, undo, stats, a command parser, run, render), one hidden check per step
+(`bench/long/hidden.py`, checked against a reference: 14/14). Haiku, a fresh git repo per run, 3 rounds, the four
+arms in parallel each round (`bench/long/arms.py ARM REP`; R and F run cc9cb67c's leanp, which had `@ ` lines).
+
+| Arm | What | Score | $ r1 | $ r2 | $ r3 | Mean |
+|---|---|---|---|---|---|---|
+| A | today's `leanp --job`: one live session | 14/14 x3 | 0.0110 | 0.0142 | 0.0147 | 0.0133 |
+| R | resumed bursts (`@ tools=edit`), each a `claude -p --resume` | 14/14 x3 | 0.0141 | 0.0150 | 0.0113 | 0.0135 (+1%) |
+| F | fresh bursts (`@ tools=edit fresh=yes`): no history, state only in todo.py | 14/14 x3 | 0.0162 | 0.0148 | 0.0144 | 0.0151 (+14%) |
+| O | fresh one-call bursts: `leanp --oneshot "<message>" todo.py` per message | 14/14 x3 | 0.0159 | 0.0166 | 0.0156 | 0.0160 (+21%) |
+
+Read: history outgrowing the start did not make fresh bursts win. A fresh burst re-reads todo.py and re-pays the
+~16k start each time; the live session reads its history from cache at 0.1x. One live session stays the default.
+
+**Correction to bench 1.** A `claude -p --resume` call's `total_cost_usd` is the WHOLE session so far, not the call.
+cc9cb67c's `bursts()` added the figures up, so R's runs printed $0.1005, $0.0920, $0.0753; the last figure ($0.0141,
+$0.0150, $0.0113) is the bill, and pricing each call's tokens (rates fitted on F: write $1.25/M, read $0.10/M, out
+$5/M) gives $0.0142, $0.0151, $0.0114. Bench 1's resumed arms (B, C, D: +66% to +90%) were counted the same way.
+Re-run of bench 1's short job, 3 rounds (`bench/long/recount.py`):
+
+| Arm | Score | Summed (as bench 1 counted) | Bill (last figure) |
+|---|---|---|---|
+| A one live session | 17/17 x3 | - | 0.0021, 0.0034, 0.0034: 0.0030 |
+| B `@ effort=low` resumed | 17/17 x3 | 0.0064, 0.0035, 0.0056: 0.0052 (+73%) | 0.0034, 0.0021, 0.0031: 0.0029 (-3%) |
+| N `@ tools=edit` resumed | 17/17 x3 | 0.0055, 0.0034, 0.0034 | 0.0030, 0.0019, 0.0019: 0.0023 (-23%, noisy) |
+
+So resumed bursts are a tie with one live session on both jobs, not +24-90%; fresh bursts (bench 2, bench 3) do
+cost more (+14% to +27%). No burst mode returns to leanp: a tie buys nothing. The same double count was in leanp's
+own `--check` retry (a `--resume` call): `resumed_total()` now takes the session's figure instead of adding it.
