@@ -3,6 +3,7 @@
     python -B workshop/bench/crownGHM.py status [ARM ...]        every panel: runs, RIGHT, $ a run, for each arm
     python -B workshop/bench/crownGHM.py verdict ARM [--rivals A,B,...]   exit 0 only if ARM is CROWNED
     python -B workshop/bench/crownGHM.py missing ARM [--rivals ...]       the runs still to buy, as commands
+    python -B workshop/bench/crownGHM.py tripled ARM [...]       is quality tripled against bare, at bare's cost or less? By panel
     python -B workshop/bench/crownGHM.py orphans                   row files no panel reads and no write-up cites
     python -B workshop/bench/crownGHM.py --selftest
 
@@ -33,6 +34,11 @@ THE BAR (written before any verdict; change it only in a commit that says why):
                (Bonferroni): alpha = ALPHA / rivals, so more rivals make the bar harder, not easier.
   4. WINS      a panel is WON when ARM is at least level on quality and cheaper. ARM wins more panels than it loses
                against each rival.
+TRIPLED (Max, 2026-11-29: "the quality of responses to be tripled well keeping usage where it is at or lower"; until
+2026-12-26 nothing measured it): RIGHT cannot triple from 68%, so what is counted is what goes wrong. On a panel an arm
+is TRIPLED when it fails a third as often as bare or less, at bare's cost or less; `sure` when the bootstrap's bound
+says so too, `not sure yet` when only the average does. A panel where bare never fails has no room and counts for
+neither. The arm is TRIPLED when every panel with room is, each one surely. Reads rows already paid for.
 Bootstrap: DRAWS resamples of units within each panel (paired by task when both arms ran the same tasks), seed fixed.
 """
 from __future__ import annotations
@@ -59,6 +65,7 @@ USAGE_PANELS = {"ghm:headroom": ("headroom-exam.toml", "haiku"), "ghm:long-cloud
                 "ghm:hard-cloud": ("hard-cloud-exam.toml", "haiku"), "ghm:recall": ("recall-exam.toml", "haiku")}
 HOW = {"ghm": "python3 -B workshop/bench/benchGHM.py --exam . --questions <sheet of {panel}> --model {model} --arm {arm}",
        "ghm:memory": "the three-session exam: workshop/research/2026-12-18_keel/README or RESULTS (heldout/gen.py), arm {arm}",
+       "ghm:resume2": "its two-session forerunner, same folder (heldout/gen.py), arm {arm}",
        "ghm:crucible": "python3 -B workshop/research/2026-12-19_crucible/crucible.py run 1 {arm} --seeds 1-6 --model haiku",
        "ind:swe-verified": "python3 -B workshop/research/2026-12-17_start-layers/swe/swe_arms.py run {arm}; then grade",
        "ind:tbench": "python3 -B workshop/research/2026-12-19_crown/tbench_arms.py run {arm}; then rows"}
@@ -248,6 +255,32 @@ def verdict(arm: str, rivals: list[str], units: list[tuple], draws: int = DRAWS)
     return {"arm": arm, "rivals": rivals, "crowned": not faults, "faults": faults, "missing": missing, "table": table}
 
 
+def tripled(arm: str, units: list[tuple], draws: int = DRAWS) -> tuple[bool, list[str]]:
+    """(whether arm fails a third as often as bare or less at no more cost, surely, on every panel with room; its lines)."""
+    rng, out, held = random.Random(SEED), [], []
+    for p in sorted({u[0] for u in units}):
+        a, b = ([u for u in units if u[0] == p and u[1] == x] for x in (arm, "bare"))
+        if not b:
+            continue
+        slip = lambda us: 1 - statistics.fmean(u[3] for u in us)  # noqa: E731
+        if len(a) < MIN_UNITS or len(b) < MIN_UNITS:
+            out.append(f"  {p:17} NOT ENOUGH RUNS   {arm} {len(a)}, bare {len(b)} (needs {MIN_UNITS} each): {how(p, arm if len(a) < MIN_UNITS else 'bare')}")
+            held.append(False)
+            continue
+        ratio = statistics.fmean(u[4] for u in a) / statistics.fmean(u[4] for u in b)
+        said = f"fails {slip(a):.0%} against bare's {slip(b):.0%}, cost {ratio:.2f}x  n={len(a)}/{len(b)}"
+        if slip(b) <= 0:
+            out.append(f"  {p:17} NO ROOM           {said}")
+            continue
+        boot = [slip([rng.choice(b) for _ in b]) - 3 * slip([rng.choice(a) for _ in a]) for _ in range(draws)]
+        # an arm with no failure resamples to none: the rule of three says how often it may still fail unseen
+        sure = quantile(boot, ALPHA) >= 0 and (slip(a) > 0 or 3 * (3 / len(a)) <= slip(b))
+        met = 3 * slip(a) <= slip(b) and ratio <= 1
+        held.append(met and sure)
+        out.append(f"  {p:17} {'TRIPLED, sure' if met and sure else 'TRIPLED, not sure' if met else 'NOT TRIPLED':17} {said}")
+    return bool(held) and all(held), out
+
+
 def show(v: dict) -> list[str]:
     out = [f"crownGHM verdict: {v['arm']} against {', '.join(v['rivals'])}"]
     for rival, p, n, pts, low, ratio, extra in v["table"]:
@@ -297,12 +330,22 @@ def selftest() -> bool:
     no_ind = verdict("x", ["bare"], [u for u in good if u[0] != "ind:tbench"], draws=300)
     dear = verdict("x", ["bare"], [u if u[1] != "x" else (*u[:4], 2.0) for u in good], draws=300)
     short = verdict("x", ["bare"], good + fake("ghm:recall", "bare", 1.0, 1.0), draws=300)
+    def trip(n, wrong, cost=0.5, bare=20):
+        return [("ghm:recall", "x", "", float(i >= wrong), cost) for i in range(n)] + \
+               [("ghm:recall", "bare", "", float(i >= bare), 1.0) for i in range(40)]
     checks = {"a cheaper, level arm is crowned": v["crowned"],
               "a worse arm is not": not w["crowned"] and any(f.startswith("QUALITY") for f in w["faults"]),
               "no industry panel, no crown": not no_ind["crowned"],
               "a dearer arm is not": not dear["crowned"] and any(f.startswith("COST") for f in dear["faults"]),
               "a panel bare ran but the arm did not is MISSING": not short["crowned"] and
                   any(m[0] == "ghm:recall" for m in short["missing"]),
+              "no failure in 40 runs against half is tripled, and surely": tripled("x", trip(40, 0), draws=200)[0],
+              "no failure in 8 runs is tripled, not surely": not tripled("x", trip(8, 0), draws=200)[0] and
+                  "TRIPLED, not sure" in tripled("x", trip(8, 0), draws=200)[1][0],
+              "half the failures is not a third": "NOT TRIPLED" in tripled("x", trip(40, 10), draws=200)[1][0],
+              "tripled at more cost is not": "NOT TRIPLED" in tripled("x", trip(40, 0, cost=1.5), draws=200)[1][0],
+              "a panel nobody can improve on is no proof": tripled("x", trip(40, 0, bare=0), draws=200)[0] is False,
+              "a panel the arm never ran is told, with its command": "NOT ENOUGH RUNS" in tripled("x", trip(0, 0), draws=200)[1][0],
               "paired by task when tasks are shared": any(t[6] is True for t in v["table"] if t[1] == "ind:tbench")}
     bad = [k for k, ok in checks.items() if not ok]
     print("crownGHM selftest:", "ok" if not bad else "FAIL " + "; ".join(bad))
@@ -326,6 +369,13 @@ def main(argv: list[str]) -> int:
     if argv[0] == "status":
         print("\n".join(status(argv[1:] or ["bare", *RIVALS[1:], "crown", "crown-map"], all_units())))
         return 0
+    if argv[0] == "tripled" and len(argv) > 1:
+        units, all_met = all_units(), True
+        for arm in argv[1:]:
+            met, lines = tripled(arm, units)
+            print("\n".join([arm, *lines, f"  {'TRIPLED' if met else 'NOT TRIPLED YET'}: {arm}"]))
+            all_met &= met
+        return 0 if all_met else 1
     if argv[0] in ("verdict", "missing") and len(argv) > 1:
         arm = argv[1]
         v = verdict(arm, [r for r in rivals if r != arm], all_units())
