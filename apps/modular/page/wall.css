@@ -50,3 +50,4 @@
 .fwall.no-screen #scopebox{display:none!important}
 .fwpost.up{height:76px;flex-direction:column;gap:0;padding:0 6px 6px;text-align:center}.fwpost.up .jack{margin-top:2px}.fwpost.up b{font-size:15px;white-space:nowrap}
 .fwtape.does{border-radius:9px;background:linear-gradient(#ff5a4e,#e22a1f);color:#fff;box-shadow:0 3px 0 #961108,0 5px 8px #0006}.fwtape.does::before{content:"▶";font-size:14px;margin-right:8px;vertical-align:2px}.fwtape.asks{border-radius:18px 18px 18px 3px}
+@media(max-height:480px) and (min-width:560px){body.fwall.no-screen.no-keys:not(.flow) #rackwrap{grid-area:3/1/4/3;margin-bottom:58px}body.fwall.no-screen.no-keys:not(.flow) #bar{grid-area:3/1/4/3;margin:0 8px}}
