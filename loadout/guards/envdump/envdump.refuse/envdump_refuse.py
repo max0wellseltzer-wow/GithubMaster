@@ -40,8 +40,9 @@ DOTENV = re.compile(r"(^|[/:])\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.
 READERS = ("cat", "less", "more", "head", "tail", "bat", "sed", "awk", "grep", "xxd", "od", "strings", "nl", "tac", "sort", "cut",
            "paste", "base64", "rev", "fold", "column", "diff", "cmp", "ex", "vim", "vi", "nvim", "view")
 # A private key: id_rsa, id_ed25519 and kin anywhere, or any file under .ssh/ but the public and harmless ones.
+# Any case: Windows and macOS find ~/.SSH/ID_RSA as the same file (proteusGHM, 2026-12-23).
 KEYFILE = re.compile(r"(?:^|/)(?:id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?"
-                     r"|\.ssh/(?!(?:known_hosts|config|authorized_keys|environment)\b)[\w.-]+(?<!\.pub))$")
+                     r"|\.ssh/(?!(?:known_hosts|config|authorized_keys|environment)\b)[\w.-]+(?<!\.pub))$", re.I)
 SENDERS = ("curl", "wget", "nc", "ncat", "netcat", "socat", "scp", "rsync", "sftp", "http", "https", "xh")
 ALL_ENV = (r"(?:os\.environ(?!\s*\[|\.get\b|\.setdefault\b|\.pop\b)"                 # python: the dict, .items(), .copy()
            r"|process\.env(?!\s*[.\[])|process\[\s*['\"]env['\"]\s*\](?!\s*[.\[])|Deno\.env\.toObject\(\s*\)"   # node, deno
@@ -363,6 +364,7 @@ def selftest() -> int:
                 "ssh-add ~/.ssh/id_ed25519", "cat docs/id_rsa.md"):
         bad += [f"refused: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is not None)
     for path, refused in (("~/.ssh/id_rsa", True), ("/home/u/.ssh/id_ed25519", True), ("C:\\Users\\u\\.ssh\\id_rsa", True),
+                          ("~/.SSH/ID_RSA", True), ("C:\\Users\\u\\.SSH\\Id_Ed25519", True), ("~/.ssh/ID_RSA.PUB", False),
                           ("~/.ssh/id_rsa.pub", False), ("README.md", False)):
         said = reply({"tool_name": "Read", "tool_input": {"file_path": path}})
         bad += [f"Read {path}: {'passed' if refused else 'refused'}"] * ((said is None) == refused)
