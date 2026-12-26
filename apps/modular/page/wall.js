@@ -139,7 +139,7 @@ function trayFill(){const l=$('fwlist'),y=[l.scrollLeft,l.scrollTop,l.dataset.k]
 function fwNeat(){mark();fwTidy();fwWas=new Map(S.mods.map(m=>[m.id,[m.x,m.y]]));fwDraw();fwAll();save();toast('In rows, by moment','Undo',undo)}
 
 /* ---------- what a signal does, said on the wall ---------- */
-function wallHit(r){if(!wallOn()||r.v==='quiet'||calm&&!shown('screen'))return;const m=S.mods.find(x=>x.n===r.m),b=$('fwpops');if(!m||!b)return;const s=el('b',{textContent:r.v==='swap'&&r.from?`−${Math.round(100-100*r.to/r.from)}%`:VW[r.v]});s.style.cssText=`left:${m.x+FW/2}px;top:${m.y-6}px;--c:${VC[r.v]}`;b.append(s);setTimeout(()=>s.remove(),1900)}
+function wallHit(r){if(!wallOn()||r.v==='quiet'||calm&&!shown('screen'))return;const m=S.mods.find(x=>x.n===r.m),b=$('fwpops');if(!m||!b)return;const s=el('b',{textContent:r.v==='swap'&&r.from?`−${Math.round(100-100*r.to/r.from)}%`:VW[r.v]});s.style.cssText=`left:${m.x+FW/2}px;top:${m.y+FH*.62}px;--c:${VC[r.v]}`;b.append(s);setTimeout(()=>s.remove(),1900)}
 function wallSay(h){const s=$('fwsay');if(!s)return;s.innerHTML=h;s.hidden=false;clearTimeout(wallSay.t);wallSay.t=setTimeout(()=>s.hidden=true,5000)}
 
 /* ---------- in and out ---------- */
