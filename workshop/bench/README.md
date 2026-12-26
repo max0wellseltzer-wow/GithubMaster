@@ -17,6 +17,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `mutantsGHM.py` | does a selftest fail when the piece is wrong? Plants one small bug at a time and lists those no selftest sees; `--changed`: only in the lines you changed |
 | `pocketmacGHM.py` | what would only break on a Mac, found on Linux: `changed` runs the selftests you touched in a Linux dressed as a Mac |
 | `firesGHM.py` | many red runs on GitHub, how many causes? Biggest first, what waits for a machine, and `--mine BRANCH`: is this red mine or was it burning already |
+| `dietGHM.py` | the ceiling nothing may pass: what a day costs a session in hook starts and bytes told to Claude, the default preset moment by moment and every piece alone, against `diet/ledger.json`; `check` names the piece that grew, `wire` counts what Claude Code really sends. The gate runs it |
 | `speedGHM.py` | the speed proof: each selftest and hook against its seconds budget in `speed/budget.json`, normalized by a calibration loop; fails only far past budget (over 2x and over 2 s) and names the offender. `update` rewrites the budget |
 | `vaccineGHM.py --unplug [<stack>\|--all]` | pull the plug: each hook file of a stack emptied in turn, which dangers (the vaccine's and `crime.py`'s acted-out mistakes) then get through, and does the doctor see it |
 | `duelGHM.py [<stack>] [--fuzz N] [--seed N]` | a saboteur against the doctor: every change it can work out that disarms a guard and leaves the workspace looking healthy, made in a throwaway workspace; which ones `ghm doctor` does not name (about 5 minutes) |
