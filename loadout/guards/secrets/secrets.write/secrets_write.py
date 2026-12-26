@@ -55,6 +55,7 @@ JOINED = re.compile(r"""(["'`])\s*(?:\+|\.|\\?\r?\n|\\)?\s*(?:\\?\r?\n\s*)?[rbuf
 LISTED = re.compile(r"join\(\s*[\[(]([^\])]{8,2000})[\])]")
 RUNS = re.compile(r"(?<![A-Za-z0-9+/_-])(?:[A-Za-z0-9+/]{24,}|[A-Za-z0-9_-]{24,})={0,2}")
 MOST = 2000             # encoded runs read in one text: a file of data does not slow the write
+STAND_IN = re.compile(r"([xX0])\1{11}")      # ghp_xxxxxxxxxxxx: a blank to fill in, no key anybody was given
 MADE_UP = re.compile(r"abcdefgh|12345678|(.)\1{7}|(..)\2{5}|(...)\3{4}", re.I)
 
 
@@ -81,7 +82,8 @@ def hidden(text: str) -> list:
 
 def kind(text: str) -> str:
     bare = text.replace('"', "").replace("'", "")
-    plain = next((name for name, pattern in KINDS if re.search(pattern, text) or re.search(pattern, bare)), "")
+    plain = next((name for name, pattern in KINDS if any(not STAND_IN.search(m.group())            # ghp_xxxxxxxx in a how-to
+                                                         for t in (text, bare) for m in re.finditer(pattern, t))), "")
     if plain:
         return plain
     for shown in hidden(text):

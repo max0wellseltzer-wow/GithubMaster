@@ -2,7 +2,7 @@
 
     python <GithubMaster>/loadout/guards/guard/guard.running/install.py <repo>
 
-PreToolUse on Bash. Refuses only a kill that would hit live work; silent otherwise. Copies the script and
+PreToolUse on the shell tools (Bash, PowerShell, Monitor). Refuses only a kill that would hit live work; silent otherwise. Copies the script and
 kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 
@@ -15,7 +15,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "guard_running.py", {"PreToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "guard_running.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
 
 
 if __name__ == "__main__":

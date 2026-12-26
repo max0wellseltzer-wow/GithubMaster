@@ -1,6 +1,6 @@
 """guard.worktree: refuses removing a git worktree that still holds work nobody has kept.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_worktree.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_worktree.py --hook
     python guard_worktree.py --selftest
 
 Why: 2026-12-18, a session ran `git worktree remove --force` on its own worktree and lost a changed file Max had not
@@ -83,6 +83,7 @@ def verdict(command: str, cwd: Path) -> str:
 
 
 def reply(ev: dict) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash":
         return None
     why = verdict(kit.command(ev), Path(ev.get("cwd") or os.getcwd()))

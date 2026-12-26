@@ -1,6 +1,6 @@
 """guard.emptybody: refuses sending a pull request, issue or comment body from a file that is missing or empty.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_emptybody.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_emptybody.py --hook
     python guard_emptybody.py --selftest
 
 Why: 2026-12-18, a session's script failed and left its body file empty; the next call sent it with
@@ -37,7 +37,7 @@ def body_files(words: list[str]) -> list[str]:
     for flag, value in pairs:
         if "=" in flag and flag.startswith("--"):
             flag, value = flag.split("=", 1)
-        if prog == "gh" and flag == "--body" and not value.strip():
+        if prog == "gh" and flag == "--body" and not value.strip() and words[2:3] != ["create"]:     # a new one has no text to lose
             out.append("--body: it is empty")
         if flag in FIELD_FLAGS and value.split("=", 1)[0] in BODY_KEYS:
             key, given = value.split("=", 1) if "=" in value else (value, "")
@@ -52,6 +52,14 @@ def body_files(words: list[str]) -> list[str]:
         elif prog == "gh" and flag == "-F" and words[1:2] != ["api"]:
             out.append(f"-F {value}")
     return out
+
+
+def typed_in(command: str, name: str) -> bool:
+    """The same line writes the file from text that is in the line (a heredoc, echo or printf), so it is there and not
+    empty when it is sent. A file another program is to write is still checked: that program may fail."""
+    aim = r"['\"]?" + re.escape(name) + r"['\"]?(?![\w./-])"
+    return bool(re.search(r"\b(?:cat|tee)\b[^\n;|&]*" + aim, command) and any(b.strip() for b in kit.heredocs(command)[1])
+                or re.search(r"\b(?:echo|printf)\s+(?!['\"]{2}|>)[^\n;|&]*\w[^\n;|&]*>\s*" + aim, command))
 
 
 def empty_body(command: str, cwd: Path) -> str:
@@ -71,6 +79,8 @@ def empty_body(command: str, cwd: Path) -> str:
             name = item.rsplit("@", 1)[-1] if "@" in item else item.split(" ", 1)[1]
             if name in ("-", ""):
                 continue
+            if typed_in(command, name):
+                continue
             path = cwd / os.path.expanduser(name)
             if not path.is_file():
                 return f"{item}: {name} is not there"
@@ -80,6 +90,7 @@ def empty_body(command: str, cwd: Path) -> str:
 
 
 def reply(ev: dict) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash":
         return None
     why = empty_body(kit.command(ev), Path(ev.get("cwd") or os.getcwd()))
@@ -107,6 +118,9 @@ def selftest() -> int:
                    "gh api repos/o/r/pulls/1 --input -", "gh pr create --body-file full.md", "git status",
                    "curl -s https://example.com -d @full.md", "gh api repos/o/r/pulls/1 -F title=@gone.md"]
         refused += kit.disguised("gh pr edit 1 --body-file gone.md") + kit.disguised("curl -X PATCH https://api.github.com/x -d @blank.md")
+        allowed += ["cat > new.md <<'E'\nreal text\nE\ngh pr create --body-file new.md", "echo 'real text' > new.md && gh pr edit 1 -F new.md",
+                    "gh issue create -t x -b ''", "gh issue create -t x --body ''"]
+        refused += ["cat > new.md <<'E'\n\nE\ngh pr edit 1 --body-file new.md", "echo '' > new.md; gh pr edit 1 --body-file new.md"]
         allowed += ["gh pr edit 1 --body \"$(cat full.md)\"", "gh pr edit 1 --body \"$TEXT\"", "echo gh pr edit 1 --body-file gone.md",
                     "gh pr edit 1 --body \"$(cat <<'EOF'\nreal text\nEOF\n)\"", "gh api x --input - <<'E'\n{}\nE", *kit.disguised("gh pr edit 1 --body-file full.md")]
         bad += [f"not refused: {line}" for line in refused if not empty_body(line, top)]

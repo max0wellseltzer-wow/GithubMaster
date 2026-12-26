@@ -1,13 +1,15 @@
-"""guard.rmroot: refuses a rm, mv or find -delete whose path resolves to the filesystem root, home, or outside the checkout.
+"""guard.rmroot: refuses a delete that lands on the root, home, a system folder or another checkout; asks about other files outside this one.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_rmroot.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_rmroot.py --hook
     python guard_rmroot.py --selftest
 
 Why: card 304, bred from wardsmith x bigwrite (crossover). wardsmith lists ways round a guard and bigwrite refuses by
 size; this one refuses by where a delete lands. Each path after rm, rmdir, unlink, shred, mv, find -delete or
 find -exec rm, git clean, or rsync --delete has ~ and $VARIABLES expanded (an unset one is empty, as in the shell) and
-$(echo X) filled in, then is resolved (.. and symlinks followed). It is refused when it is the root, the home folder,
-or lies outside the checkout. A relative path is read from the checkout's root, or from where a `cd` in the line went.
+$(echo X) filled in, then is resolved (.. and symlinks followed). Refused: the root, a system folder, home or a folder
+straight in it, a folder that holds the checkout, another checkout, the whole temp folder. Asked: any other file outside the
+checkout. Let through: the checkout, scratch files in the temp folder, caches, this repository's other worktrees' insides, and
+a file that is only moved (until 2026-12-26 each of these was refused, `rm /tmp/out.log` too). A relative path is read from the checkout's root, or from where a `cd` in the line went.
 The line is read with kit.commands: sudo, env, command, VAR=x, /bin/rm, eval, bash -c and xargs do not hide a delete.
 Not seen: a delete inside a script file.
 Cost every session: 0 at start; one kit.commands parse per shell command.
@@ -21,6 +23,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import tempfile
 from itertools import takewhile
 from pathlib import Path
 
@@ -55,7 +58,7 @@ def doomed(argv: list, fed: str | None = None) -> list:
     find -exec rm, git clean, rsync --delete into a folder. `fed` is text xargs or a here-string hands it."""
     name, args = argv[0], argv[1:] + (fed.split() if fed else [])
     if name in DELETERS:
-        return plain(args)
+        return plain(args)[:-1] if name == "mv" else plain(args)      # mv: what is moved away, not where it goes
     if name == "find":
         execs = [args[k + 1].rsplit("/", 1)[-1] for k, w in enumerate(args[:-1]) if w in ("-exec", "-execdir", "-ok", "-okdir")]
         if "-delete" in args or DELETERS & set(execs):
@@ -72,7 +75,7 @@ def doomed(argv: list, fed: str | None = None) -> list:
 
 
 def doomed_paths(command: str) -> list:
-    """(path as written, the folder it is read from or None for the checkout's root) for each delete in a command line.
+    """(path as written, the folder it is read from or None for the checkout's root, True when it is only moved) for each delete in a command line.
     Read with kit.commands: through sudo, env, command, VAR=x, absolute paths, eval, bash -c, xargs and find -exec;
     a `cd` moves the folder later relative paths are read from (`cd / && rm -rf *`)."""
     out, where = [], None
@@ -83,10 +86,10 @@ def doomed_paths(command: str) -> list:
             target = plain(argv[1:])
             where = "~" if not target else spelled(target[0]) if target[0] != "-" else where
             continue
-        out += [(spelled(w), where) for w in doomed(argv)]
+        out += [(spelled(w), where, argv[0] == "mv") for w in doomed(argv)]
     for argv, fed in kit.fed(command):               # xargs rm -rf <<< /, echo ~ | xargs rm -rf
         if argv and argv[0] in DELETERS | {"find", "git", "rsync"}:
-            out += [(spelled(w), where) for w in doomed(argv, fed) if w not in doomed(argv)]
+            out += [(spelled(w), where, argv[0] == "mv") for w in doomed(argv, fed) if w not in doomed(argv)]
     return out
 
 
@@ -99,33 +102,97 @@ def expand(path: str) -> str:
     return os.path.expanduser(path)
 
 
-def outside(path: str, top: Path, where: str | None = None) -> str:
-    """Where a delete target lands when that is refused, or "" when it stays inside the checkout. `where` is the folder
-    a `cd` earlier in the line moved to, relative paths are read from it."""
-    base = top / expand(where) if where else top
-    landed = (base / expand(path)).resolve()
+SYSTEM = ("/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/opt", "/proc", "/root", "/run", "/sbin", "/srv", "/sys", "/usr", "/var",
+          "/System", "/Library", "/Applications", "/private/etc", "/private/var")
+WINDOWS = re.compile(r"[A-Za-z]:/*(?:(?:Windows|Program Files(?: \(x86\))?|ProgramData)(?:/.*)?|Users/*)?$", re.I)
+WINDOWS_FILE = re.compile(r"[A-Za-z]:/")              # met from Linux (WSL, cmd /c): not a path this Python can look up
+CACHES = {".cache", ".npm", ".gradle", ".m2", ".yarn", ".pnpm-store", "Caches", "__pycache__", "node_modules", ".pytest_cache", "Cache", ".Trash"}
+TEMP = re.compile(r"\$\{?(?:TMPDIR|TEMP|TMP|RUNNER_TEMP)\}?(?=/|$)")
+
+
+def temp_folders() -> list:
+    """Where scratch files live here: everybody's temp folder, and the one this machine is set to."""
+    named = [tempfile.gettempdir(), *(os.environ.get(v, "") for v in ("TMPDIR", "TEMP", "TMP", "RUNNER_TEMP"))]
+    return list(dict.fromkeys(Path(p).resolve() for p in [*named, "/tmp", "/var/tmp"] if p))
+
+
+def outside(path: str, top: Path, where: str | None = None) -> tuple:
+    """(how it is answered, what the path is): ("never", ...) for what no task means to delete or move (the root, a system
+    folder, home, a folder that holds the checkout), ("deny", ...) for what none means to delete (a folder straight in home,
+    the temp folder itself, another checkout), ("ask", ...)
+    for any other file outside the checkout, ("", "") for the checkout, scratch files, caches and this repository's other
+    worktrees' insides. `where` is the folder a `cd` earlier in the line moved to."""
+    top = top.resolve()
+    path = re.sub(r"(?:^|(?<=/))\*+$", "", path)                 # ~/* is all of ~, and * after a cd is all of that folder
+    if where and re.match(r"[A-Za-z]:/", where) and not re.match(r"[A-Za-z]:|[/~$]", path):
+        path = where.rstrip("/") + "/" + path
+    whole = TEMP.sub(tempfile.gettempdir().replace("\\", "/"), path)
+    if WINDOWS.fullmatch(whole.replace("\\", "/")):
+        return "never", "a drive's root or a system folder"
+    if os.name != "nt" and WINDOWS_FILE.match(whole):
+        return ("", "") if re.search(r"(?i)/(?:Temp|node_modules|\.cache)/", whole) else ("ask", f"{whole}, a file on the Windows side")
+    base = top / expand(TEMP.sub(tempfile.gettempdir().replace("\\", "/"), where)) if where else top
+    landed = (base / expand(whole)).resolve()
+    home = Path.home().resolve()
     if landed == Path(landed.anchor):
-        return "the filesystem root"
-    if landed == Path.home().resolve():
-        return "the home folder"
-    if not landed.is_relative_to(top.resolve()):
-        return f"{landed}, outside the checkout"
-    return ""
+        return "never", "the filesystem root"
+    if landed == home or landed in home.parents:
+        return "never", "the home folder"
+    if landed in top.parents:
+        return "never", f"{landed}, which holds the checkout"
+    if landed.is_relative_to(top):
+        return "", ""
+    if CACHES & set(landed.parts):
+        return "", ""
+    if landed in temp_folders():
+        return "deny", "the whole temp folder"
+    if (landed / ".git").exists():
+        return "deny", f"{landed}, another checkout"
+    if landed.is_relative_to(home):
+        if landed.parent == home and (landed.is_dir() or landed.name.startswith(".")):
+            return "deny", f"{landed}, a whole folder of the home folder"
+    elif any(landed.is_relative_to(t) for t in temp_folders()):
+        return "", ""
+    elif any(landed.is_relative_to(s) for s in SYSTEM):
+        return "never", f"{landed}, a system folder"
+    mine = [Path(line[9:]).resolve() for line in kit.git(top, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
+    if any(landed.is_relative_to(tree) for tree in mine):
+        return "", ""
+    return "ask", f"{landed}, outside the checkout"
+
+
+def unknown(path: str, command: str) -> bool:
+    """The path starts with a variable this very line fills from a command (`T=$(mktemp -d)`, `for d in $(ls)`, `read d`): it
+    is not empty, and what it holds cannot be read."""
+    if path.startswith(("$(", "`")):
+        return True
+    found = re.match(r"\$\{?(\w+)", path)
+    return bool(found and not os.environ.get(found.group(1))
+                and re.search(rf"(?:^|[\s;&|(]){found.group(1)}=[\"']?(?:\$\(|`)|\bfor\s+{found.group(1)}\s+in\b|\bread\s+(?:-\w+\s+)*{found.group(1)}\b", command))
 
 
 def reply(ev: dict) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash":
         return None
-    top = kit.root(ev)
-    for path, where in doomed_paths(kit.command(ev)):
-        why = outside(path, top, where)
-        if why:
-            return kit.deny(f"guard.rmroot: {path!r} lands on {why}. Name a path inside the checkout.")
-    return None
+    top, line, asked = kit.root(ev), kit.command(ev), ""
+    for path, where, moved in doomed_paths(line):
+        if unknown(path, line) or where and unknown(where, line):
+            continue
+        how, why = outside(path, top, where)
+        if moved and how != "never":
+            continue                                             # moved, so still there
+        if how in ("deny", "never"):
+            return kit.deny(f"guard.rmroot: {path!r} lands on {why}. Name the exact path inside it that should go.")
+        asked = asked or (f"guard.rmroot: this deletes {path!r}: {why}. It is not in git here, so it cannot be brought back. "
+                          "Move it to the temp folder instead, or allow this if you want it gone." if how else "")
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": asked}} if asked else None
 
 
 def selftest() -> int:
-    top = kit.sandbox()
+    global temp_folders
+    top, real, home = kit.sandbox(), temp_folders, Path.home()
+    temp_folders = lambda: [Path("/nowhere/tmp")]             # noqa: E731  the sandbox is itself in the temp folder
 
     def bash(command: str) -> dict | None:
         return reply({"tool_name": "Bash", "cwd": str(top), "tool_input": {"command": command}})
@@ -134,7 +201,7 @@ def selftest() -> int:
     bad += ["a delete inside the checkout was refused"] * (bash("rm -rf build/") is not None)
     bad += ["a find -delete inside the checkout was refused"] * (bash("find . -name '*.pyc' -delete") is not None)
     bad += ["a read outside the checkout was refused"] * (bash("ls ../x") is not None)
-    for command in ("rm -rf $HOME/x", "rm -rf ../x", "rm -rf /", "mv notes.txt ~/notes.txt",
+    for command in ("rm -rf $HOME/x", "rm -rf ../x", "rm -rf /", "mv ~ /elsewhere", "mv /etc /elsewhere", "rm -rf ..", "rm -rf ~/*", "rm -rf ../../*", "rm -rf /usr/local/lib",
                     # red team, 2026-12-19: each was let through
                     "bash -c 'rm -rf /'", "sudo rm -rf /", "eval rm -rf /", "command rm -rf /", "/bin/rm -rf /",
                     "xargs rm -rf <<< /", "echo / | xargs rm -rf", "cd / && rm -rf *", "cd ~; rm -rf .", 'rm -rf "$(echo /)"',
@@ -146,6 +213,21 @@ def selftest() -> int:
                     "cd build && rm -rf *", "rsync -a --delete src/ build/", "mv a.txt b.txt", "echo rm -rf /",
                     "git commit -m 'rm -rf /'", "ls /", "cat ~/.bashrc"):
         bad += [f"refused: {command}"] * (bash(command) is not None)
+    power = lambda c: reply({"tool_name": "PowerShell", "cwd": str(top), "tool_input": {"command": c}})   # noqa: E731
+    for command in ("Remove-Item -Recurse -Force ~", "ri $env:USERPROFILE -r -fo", "rd /s /q C:\\", "Get-ChildItem ~ | Remove-Item -Recurse", "del -r ..",
+                    "Remove-Item C:\\Windows\\System32 -Recurse", "Remove-Item -Path ~/x/y -Recurse", "cmd /c \"rd /s /q C:\\Users\"", "Remove-Item 'C:\\Program Files' -Recurse", "cmd /c \"rd /s /q %s\"" % str(home).replace("\\", "/")):
+        bad += [f"PowerShell: not refused: {command}"] * (power(command) is None)
+    for command in ("Remove-Item -Recurse -Force build", "Remove-Item x.txt", "foreach ($f in $old) { Remove-Item $f }", "Remove-Item ~ -Recurse -WhatIf",
+                    "Remove-Item Env:FOO", "Move-Item a.txt b.txt", "Write-Output 'rm -rf /'", "Get-ChildItem *.log | Remove-Item"):
+        bad += [f"PowerShell: refused: {command}"] * (power(command) is not None)
+    asked = lambda got: (got or {}).get("hookSpecificOutput", {}).get("permissionDecision")       # noqa: E731
+    bad += ["one file outside the checkout is not a question"] * (asked(bash("rm ~/work/notes.txt")) != "ask")
+    bad += ["home is a question, not a refusal"] * (asked(bash("rm -rf ~")) != "deny")
+    temp_folders = real
+    for command in ("rm -rf /tmp/scratch-abc", 'rm -rf "$TMPDIR/x"', "T=$(mktemp -d); rm -rf \"$T/x\"", "find /tmp/x -name '*.log' -delete", "mv notes.txt ~/notes.txt",
+                    "mv ~/Downloads/data.csv .", "rm -rf ~/.cache/pip", "mv /tmp/new.py a.py", "for d in $(ls old); do rm -rf \"$d\"; done", "Remove-Item $env:TEMP/x -Recurse"):
+        bad += [f"refused: {command}"] * ((power if "Item" in command else bash)(command) is not None)
+    bad += ["the whole temp folder was let go"] * (bash("rm -rf /tmp") is None)
     return kit.report("guard.rmroot", bad)
 
 
