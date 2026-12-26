@@ -161,7 +161,11 @@ def notices(piece: Path) -> dict[str, str] | None:
         if not set(hooks) & set(ON):
             return None
         git("config", "--unset", "core.hooksPath"), git("add", "-A"), git("commit", "-q", "-m", "tools")
-        heard = {name: play(name, base, hooks, env) for name in scenes(base)}
+        return told({name: play(name, base, hooks, env) for name in scenes(base)})
+
+
+def told(heard: dict[str, str]) -> dict[str, str]:
+    """Of what was said at each scene, the scenes where a line was said that no innocent scene hears."""
     lines = lambda text: {re.sub(r"\d+", "#", line) for line in text.splitlines()}     # a clock or a count is no notice  # noqa: E731
     dull = {line for name, text in heard.items() if name.startswith("innocent") for line in lines(text)}
     return {name: text for name, text in heard.items() if not name.startswith("innocent") and lines(text) - dull}
