@@ -197,8 +197,12 @@ class Subprocess:
 
     def run(self, cmd, **kw):
         name = self.name(cmd)
+        if name and any(os.path.basename(str(c)) == os.path.basename(__file__) for c in cmd):     # its own test uses strace, and a
+            self.memory.ran.append((name, 0.0)); name = None                                       # traced process can trace nothing
         if name is None: return self.real.run(cmd, **kw)
-        return self.proven(name, [str(c) for c in cmd], kw.get("cwd"), kw.get("env"), kw.get("timeout") or 900)
+        done = self.proven(name, [str(c) for c in cmd], kw.get("cwd"), kw.get("env"), kw.get("timeout") or 900)
+        if any(kw.get(k) for k in ("text", "universal_newlines", "encoding", "errors")): return done
+        return self.real.CompletedProcess(done.args, done.returncode, done.stdout.encode("utf-8", "replace"), done.stderr.encode("utf-8", "replace"))    # asked for bytes
 
     def proven(self, name, cmd, cwd, env, timeout):
         m = self.memory
@@ -371,7 +375,7 @@ class Notices(unittest.TestCase):
     def go(self, code):
         """Runs the test through a new memory, as a new gate would; True if it really ran."""
         self.put("t.py", code) if not (self.repo / "t.py").exists() or (self.repo / "t.py").read_text() != code else None
-        m = Memory(self.repo); s = Subprocess(subprocess, m, lambda: ("/nonexistent",)); self.last = s.run([sys.executable, "-B", str(self.repo / "t.py"), "--selftest"], cwd=str(self.repo)); self.m = m; return bool(m.ran)
+        m = Memory(self.repo); s = Subprocess(subprocess, m, lambda: ("/nonexistent",)); self.last = s.run([sys.executable, "-B", str(self.repo / "t.py"), "--selftest"], cwd=str(self.repo), text=True); self.m = m; return bool(m.ran)
 
     def learned(self, code): self.assertTrue(self.go(code)); self.assertFalse(self.go(code), self.m.unsure)
 
@@ -416,24 +420,31 @@ class Notices(unittest.TestCase):
     def test_quick_leaves_a_long_test_and_says_so_but_never_one_beside_the_edit(self):
         (self.repo / "piece").mkdir(); self.put("piece/part.py", "1"); self.put("piece/t.py", "open('lib/a.txt'); open('piece/part.py')"); old = QUICK; globals()["QUICK"] = -1
         def quick():
-            m = Memory(self.repo); m.quick = True; Subprocess(subprocess, m, lambda: ("/nonexistent",)).run([sys.executable, "-B", str(self.repo / "piece/t.py"), "--selftest"], cwd=str(self.repo)); return len(m.ran), len(m.left), len(m.kept)
+            m = Memory(self.repo); m.quick = True; Subprocess(subprocess, m, lambda: ("/nonexistent",)).run([sys.executable, "-B", str(self.repo / "piece/t.py"), "--selftest"], cwd=str(self.repo), text=True); return len(m.ran), len(m.left), len(m.kept)
         try:
             self.assertEqual(quick(), (1, 0, 0)); self.assertEqual(quick(), (0, 0, 1)); self.put("lib/a.txt", "z"); self.assertEqual(quick(), (0, 1, 0)); self.assertEqual(quick(), (0, 1, 0))
             self.put("piece/part.py", "2"); self.assertEqual(quick(), (1, 0, 0)); self.assertEqual(quick(), (0, 0, 1))
         finally: globals()["QUICK"] = old
     def test_the_gate_and_its_verdict(self):
         (self.repo / "workshop/bench").mkdir(parents=True); (self.repo / "loadout").mkdir()
-        self.put("workshop/bench/benchGHM.py", "import subprocess, sys\nfrom pathlib import Path\nROOT = Path(__file__).resolve().parents[2]\ndef own_selftest(): return (ROOT / 'other.txt').read_text() != 'bad'\ndef selftests():\n    return [(f, subprocess.run([sys.executable, '-B', str(ROOT / f), '--selftest'], cwd=ROOT, capture_output=True, text=True).returncode == 0) for f in ('loadout/x.py', 'loadout/y.py')] + [('own', own_selftest())]\n")
+        self.put("workshop/bench/benchGHM.py", "import subprocess, sys\nfrom pathlib import Path\nROOT = Path(__file__).resolve().parents[2]\ndef own_selftest(): return (ROOT / 'other.txt').read_text() != 'bad'\ndef selftests():\n    return [(f, subprocess.run([sys.executable, '-B', str(ROOT / f), '--selftest'], cwd=ROOT, capture_output=True, text=True).returncode == 0) for f in ('loadout/x.py', 'loadout/y.py')] + [('own', own_selftest()), ('bytes', b'' == subprocess.run([sys.executable, '-B', str(ROOT / 'loadout/y.py'), '--selftest', 'bytes'], cwd=ROOT, capture_output=True).stdout)]\n")
         self.put("loadout/x.py", "assert open('lib/a.txt').read() != 'bad'"); self.put("loadout/y.py", "open('lib/deep/b.txt')")
         def ask(*words):
             done = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), *words, str(self.repo)], capture_output=True, text=True); return done.returncode, done.stdout.strip().splitlines()
-        first, again = ask("--quick"), ask("--quick"); self.assertEqual((first[0], again[0]), (0, 0), first); self.assertIn("ALL OK (3 tests): 3 ran, 0 already", first[1][-1]); self.assertIn("ALL OK (3 tests): 0 ran, 3 already", again[1][-1])
-        self.put("lib/a.txt", "bad"); code, said = ask("--now"); self.assertEqual((code, said[0]), (1, "FAILED  loadout/x.py")); self.assertIn("FAILED (1 of 3): 1 ran, 2 already", said[-1]); self.put("lib/a.txt", "a"); self.assertIn("1 ran, 2 already", ask("--now")[1][-1])
-        self.put("other.txt", "bad"); self.assertEqual(ask("--now")[1][0], "FAILED  own"); self.put("other.txt", "o"); self.assertIn("3 ran", ask("--all")[1][-1])
+        first, again = ask("--quick"), ask("--quick"); self.assertEqual((first[0], again[0]), (0, 0), first); self.assertIn("ALL OK (4 tests): 4 ran, 0 already", first[1][-1]); self.assertIn("ALL OK (4 tests): 0 ran, 4 already", again[1][-1])
+        self.put("lib/a.txt", "bad"); code, said = ask("--now"); self.assertEqual((code, said[0]), (1, "FAILED  loadout/x.py")); self.assertIn("FAILED (1 of 4): 1 ran, 3 already", said[-1]); self.put("lib/a.txt", "a"); self.assertIn("1 ran, 3 already", ask("--now")[1][-1])
+        self.put("other.txt", "bad"); self.assertEqual(ask("--now")[1][0], "FAILED  own"); self.put("other.txt", "o"); self.assertIn("4 ran", ask("--all")[1][-1])
         self.assertIn("1 tests depend on lib/a.txt", ask("--touch", "lib/a.txt")[1][0]); self.assertIn("loadout/x.py", ask("--touch", "lib/a.txt")[1][1]); self.assertEqual(ask("--why", "nosuch")[1], ["No test of that name has been remembered."])
         self.put("lib/deep/b.txt", "z"); self.assertIn("lib/deep/b.txt", ask("--why", "loadout/y.py")[1][-1]); self.assertEqual(ask()[0], 2)
         f = next((Path(self.t.name) / ".cache/ghm/proven").rglob("*.json")); long = [p for p in f.parent.glob("*.json") if "loadout/y.py" in json.loads(p.read_text())["name"]][0]; rec = json.loads(long.read_text()); rec["took"] = 99; long.write_text(json.dumps(rec))
         code, said = ask("--quick"); self.assertEqual(code, 3); self.assertIn("NOT RUN", said[0]); self.assertIn("NOTHING FAILED SO FAR, 1 long", said[-1]); self.assertEqual(ask("--now")[0], 0)
+    def test_the_real_bench_still_takes_its_answers(self):
+        here = Path(__file__).resolve().parent                              # nothing is run: every test is answered as if it had passed
+        code = ("import sys, subprocess; from pathlib import Path; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import provenGHM as p\n"
+                "p.traced = lambda argv, cwd, env=None, timeout=0: (subprocess.CompletedProcess(argv, 0, '', ''), {}, 'not run'); p.__file__ = 'nobody.py'\n"
+                "o = p.gate(Path(sys.argv[1]).parents[1], True, True); print(o['ok'], o['ran'] >= o['tests'] > 100, o['failed'][:3])")
+        if (here / "benchGHM.py").is_file():
+            done = subprocess.run([sys.executable, "-B", "-c", code, str(here)], capture_output=True, text=True); self.assertEqual(done.stdout.strip().splitlines()[-1:], ["True True []"], done.stderr[-1500:])
     def test_a_name_too_long_to_exist(self):
         self.learned("import os; os.path.exists('x' * 9000)")
     def test_a_week_is_the_limit(self):
