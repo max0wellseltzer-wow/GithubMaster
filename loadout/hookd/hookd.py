@@ -11,7 +11,7 @@ interpreter (warmrun._child: the same exit codes, cwd and stdio as a plain run) 
              the file's bytes are the same); a module in the script's own folder that shadows a warm one is dropped
     exits    idle GHM_HOOKD_IDLE seconds (600; 120 if never used), when a watched file changes (hookd, hookc.py,
              warmrun, the python binary, .claude/settings*.json, every script and module it compiled: mtime and size),
-             or when CLAUDE_PID is gone. GHM_HOOKD=0 turns the clients off. Windows keeps plain python (hookrun).
+             or when CLAUDE_PID or the workspace is gone. GHM_HOOKD=0 turns the clients off. Windows keeps plain python (hookrun).
 
     python -B loadout/hookd/hookd.py build        build hookc from hookc.c (needs cc; else hookc.py is used)
     python -B loadout/hookd/hookd.py status       the servers running for this user, with what each served
@@ -40,6 +40,7 @@ WARM = ("argparse", "json", "re", "shutil", "subprocess", "tempfile", "textwrap"
         "string", "random", "time", "io")
 NEVER = {"__main__", "antigravity", "this", "idlelib", "tkinter", "turtle", "turtledemo", "readline", "rlcompleter",
          "curses", "webbrowser"}
+TICK = 5                    # seconds between an idle server's looks at whether it is still wanted
 MAX_SERVERS = 4             # one per environment; more means an environment that changes every call: stay cold
 
 
@@ -351,6 +352,30 @@ class Server:
             pass
         return False
 
+    @staticmethod
+    def homeless() -> bool:
+        """Is the workspace this server was started for deleted? A bench's worktree leaves one behind at every run."""
+        return not os.path.exists(__file__) or not os.path.isdir(os.environ.get("CLAUDE_PROJECT_DIR") or HERE)
+
+    @staticmethod
+    def clear_dead(place: str) -> None:
+        """Remove the sockets of servers that were killed: a live one holds its .lock, so a lock to be had is a dead one's."""
+        import fcntl
+        for name in os.listdir(place):
+            if not name.endswith(".sock"):
+                continue
+            try:
+                lock = os.open(os.path.join(place, name[:-5] + ".lock"), os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
+            except OSError:
+                continue
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                os.unlink(os.path.join(place, name))
+            except OSError:
+                pass
+            finally:
+                os.close(lock)
+
     def run(self) -> int:
         import fcntl
         import selectors
@@ -364,6 +389,7 @@ class Server:
             return 1
         if not private(place):
             return 1
+        self.clear_dead(place)
         if sum(name.endswith(".sock") for name in os.listdir(place)) >= MAX_SERVERS:
             return 0
         self.lock = os.open(self.path[:-5] + ".lock", os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
@@ -401,16 +427,18 @@ class Server:
         self.selector = selectors.DefaultSelector()
         self.selector.register(self.listener, selectors.EVENT_READ, "listener")
         self.selector.register(self.wake_r, selectors.EVENT_READ, "wake")
-        last = time.monotonic()
+        last = looked = time.monotonic()
         while not (self.draining and not self.running):
             idle = float(os.environ.get("GHM_HOOKD_IDLE") or (600 if self.served else 120))
             left = last + idle - time.monotonic()
             if not self.running and left <= 0:
                 self.drain()
                 continue
-            events = self.selector.select(None if self.running else min(max(left, 0), 30))
-            if not events and not self.running and self.claude_gone():
-                self.drain()
+            events = self.selector.select(None if self.running else min(max(left, 0), TICK))
+            if not self.running and time.monotonic() - looked >= TICK:     # by the clock: a poll is no reason to stay
+                looked = time.monotonic()
+                if self.claude_gone() or self.homeless():
+                    self.drain()
             for key, _ in events:
                 if key.data == "listener" and not self.draining:
                     try:
@@ -668,6 +696,32 @@ def selftest(hooks: bool = True) -> int:
             bad += ["hookrun did not start a server"] * (how == "warm" and not started)
             for path, _ in started:
                 ask(path, "GHMSTOP")
+        # sockets of killed servers fill no place: four of them kept every later hook cold, and each such hook started a
+        # server that found no room and died (2026-12-25: 526 ms a PreToolUse against 377 ms with the server off)
+        import socket
+        full = dict(env, TMPDIR=os.path.join(top, "full"))
+        os.makedirs(folder(full), 0o700)
+        for number in range(MAX_SERVERS):
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as dead:
+                dead.bind(os.path.join(folder(full), f"SB-{number:016x}.sock"))
+        home = os.path.join(top, "home")
+        os.makedirs(home)
+        full["CLAUDE_PROJECT_DIR"] = home
+        subprocess.run([*fronts["py"], python, "-S", "-B", x], cwd=work, capture_output=True, input=b"", env=full)
+        for _ in range(250):
+            if servers(full):
+                break
+            time.sleep(0.02)
+        bad += ["dead sockets kept a new server out"] * (not servers(full))
+        # a server whose workspace was deleted (a bench's worktree) goes at its next look, not after its idle time
+        os.rmdir(home)
+        for _ in range(int((TICK + 5) / 0.1)):
+            if not servers(full):
+                break
+            time.sleep(0.1)
+        bad += ["a server outlived its deleted workspace"] * bool(servers(full))
+        for path, _ in servers(full):
+            ask(path, "GHMSTOP")
     if hooks and not bad:
         bad += wired_hooks()
     for item in bad:
