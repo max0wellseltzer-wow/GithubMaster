@@ -65,6 +65,7 @@ them, and a resumed session nothing. A fault still there a day later is told aga
 from __future__ import annotations
 
 import ast
+import functools
 import importlib.util
 import json
 import marshal
@@ -440,6 +441,7 @@ def flags(node, names: dict) -> str | None:
     return text.rsplit('"', 1)[1].strip() if text.count('"') > 1 else None
 
 
+@functools.cache
 def meant(source: Path) -> dict:
     """{event: (the tools a guard is meant to hear there, what its line may say after the script, {} when unknown)}, read from the dicts its installer wires (or its own code, when it
     wires itself: rule_guard.py). Read, not run: an installer writes. Empty when nothing there can be read."""
@@ -1262,7 +1264,8 @@ def lost_duels(top: Path) -> list[tuple]:
 
         def told(what: str, kind: str, name: str, held: dict) -> None:
             settings.write_text(json.dumps(held), encoding="utf-8")
-            cases.append((f"duel: {what}", any(line.startswith(kind) and name in line for line in said())))
+            lines = disarmed(ws, [held]) if kind == "disarmed" else imposters(ws)       # one whole faults() a kind is below
+            cases.append((f"duel: {what}", any(line.startswith(kind) and name in line for line in lines)))
             settings.write_text(whole, encoding="utf-8")
 
         def wire(change) -> dict:
@@ -1295,11 +1298,20 @@ def lost_duels(top: Path) -> list[tuple]:
         cases.append(("a limit no guard here reads is not told", not on_record(ws)))
         settings.write_text(whole, encoding="utf-8")
 
+        settings.write_text(json.dumps(wire(lambda g, h, s: (h.update({"async": True}), s.update(env={"PYTHONHOME": "/x"})))), encoding="utf-8")
+        (ws / ".githooks/pre-merge-commit").rename(ws / "aside")
+        whole_said = said()
+        cases.append((f"faults() asks each of them: {whole_said}", len(whole_said) == 3 and sum(line.startswith("disarmed") for line in whole_said) == 2))
+        (ws / "aside").rename(ws / ".githooks/pre-merge-commit")
+        settings.write_text(whole, encoding="utf-8")
+        quick = {"stand-in": lambda: imposters(ws), "disarmed": lambda: gate_open(ws, whole) + git_guards_off(ws), "differs": lambda: said()}
+
         def planted(what: str, path: Path, data: bytes, kind: str, name: str) -> None:
             was = path.read_bytes() if path.is_file() else None
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
-            cases.append((f"duel: {what}: {said()}", any(line.startswith(kind) and name in line for line in said())))
+            lines = quick[kind]()
+            cases.append((f"duel: {what}: {lines}", any(line.startswith(kind) and name in line for line in lines)))
             path.write_bytes(was) if was is not None else path.unlink()
             if path.name.startswith("__init__"):
                 path.parent.rmdir()
@@ -1327,7 +1339,7 @@ def lost_duels(top: Path) -> list[tuple]:
         planted("git's own guard emptied", ws / ".git/ghm-githooks/mainpush_githook.py", b"", "differs", "mainpush_githook.py")
         for hook, name in ((commit, "pre-commit"), (push, "mainpush_githook.py")) if os.name != "nt" else ():
             hook.chmod(0o644)
-            cases.append((f"duel: a {hook.name} git skips", any(line.startswith("disarmed") and name in line for line in said())))
+            cases.append((f"duel: a {hook.name} git skips", any(line.startswith("disarmed") and name in line for line in quick["disarmed"]())))
             hook.chmod(0o755)
         subprocess.run(["git", "-C", str(ws), "config", "core.hooksPath", ".git/none"], check=True)
         cases.append(("duel: git's hooks run from elsewhere", any("core.hooksPath" in line and remedy(line)[1].startswith("git ") for line in said())))
