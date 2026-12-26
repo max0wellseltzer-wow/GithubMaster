@@ -47,7 +47,7 @@ import blocksGHM  # noqa: E402  the same root, and what is not a piece (tests, e
 ROOT = blocksGHM.ROOT
 ROWS = "workshop/bench/metabolism.txt"
 MOVES = ("wire", "stop", "join", "watch")
-WRITERS = ("loadout/", ".claude/hooks/", "workshop/bench/", "workshop/build/", "workshop/vaults/", "ghm2/", "apps/", "cloud-environment/")
+WRITERS = ("loadout/", ".claude/hooks/", "workshop/bench/", "workshop/build/", "workshop/vaults/", "apps/", "cloud-environment/")
 NOT_PIECES = re.compile(r"(^|/)(evals|fixtures|livecases|jobs|skeleton|archived|research|wayfinder)/|plugins/native/|^apps/.*/tests?/|"
                         r"(^|/)(warmrun|parity|conftest)\.py$|(^|/)(test_|hidden_)[^/]*$|^workshop/bench/metabolismGHM\.py$")
 PROVES = re.compile(r"^_?(selftest|self_test|test|check_self|demo)|selftest")

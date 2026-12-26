@@ -275,9 +275,7 @@ def upkeep(event: dict, since: float) -> list[str]:
     newest = max((f for d in HANDOFFS if (ROOT / d).is_dir() for f in (ROOT / d).rglob("*.md")),
                  key=lambda f: f.stat().st_mtime, default=None)
     if newest and newest.stat().st_mtime >= since:
-        out.append(f"  handoff: written ({newest.relative_to(ROOT).as_posix()})")
-    else:
-        out.append("  handoff: none written in this session")
+        out.append(f"  handoff: written ({newest.relative_to(ROOT).as_posix()})")      # none is no fault: a handoff is pasted
     return ["Upkeep at the end:"] + out
 
 
@@ -466,7 +464,7 @@ def selftest() -> int:
             end({"session_id": "upk00001", "hook_event_name": "SessionEnd", "transcript_path": str(record)})
         took = time.time() - began
         kept = max((home() / FOLDER).glob("*_upk00001.md")).read_text(encoding="utf-8")
-        if "strays: stray: notes.txt" not in kept or "handoff: none written" not in kept:
+        if "strays: stray: notes.txt" not in kept or "handoff:" in kept:
             problems.append("the SessionEnd upkeep did not reach the stub")
         if "idle cards: did not finish" not in kept or took > UPKEEP_CAP + 4:
             problems.append(f"a hung upkeep script was not cut off ({took:.1f} s)")

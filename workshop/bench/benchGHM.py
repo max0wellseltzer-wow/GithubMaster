@@ -520,7 +520,11 @@ FOLDED_INTO = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check th
 
 def carried(repo: Path, lost: set) -> set:
     """The lost entries, less start hooks folded on purpose: into .claude/briefs.json by briefs.base (moved there, run
-    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed)."""
+    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed); and less
+    deny rules moved to settings.local.json (tools.ultra), which Claude Code holds a session to just the same."""
+    own = repo / ".claude" / "settings.local.json"
+    here = json.loads(own.read_text(encoding="utf-8")).get("permissions", {}).get("deny", []) if own.is_file() else []
+    lost = lost - {"deny:" + rule for rule in here}
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
     now = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
@@ -534,7 +538,7 @@ def carried(repo: Path, lost: set) -> set:
 
 def carried_selftest() -> bool:
     """graph_fresh's start hook is carried once graph_map is a wired start hook (FOLDED_INTO); any other lost hook,
-    and graph_fresh's own with no graph_map, stay lost."""
+    and graph_fresh's own with no graph_map, stay lost. A deny rule is carried only where settings.local.json has it."""
     def entry(command: str) -> str:
         return "hook:SessionStart:" + json.dumps({"hooks": [{"command": command, "type": "command"}]}, sort_keys=True)
     fresh, other = entry('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'), entry("python other.py")
@@ -545,7 +549,9 @@ def carried_selftest() -> bool:
         (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionStart": [{"hooks": [{"command": "graph_map.py"}]}]}}', encoding="utf-8")
         for name in ("graph_map.py", "graph_fresh.py"):
             (repo / ".claude" / "hooks" / name).write_text("", encoding="utf-8")
-        return bare and carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
+        gone = carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
+        (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}}', encoding="utf-8")
+        return bare and gone and carried(repo, {"deny:x", "deny:y"}) == {"deny:y"}
 
 
 def folded_selftest() -> bool:
@@ -1027,6 +1033,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
                                    ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
                                    ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
+                                   ("smallestGHM", "bench smallest set (smallestGHM)"),
                                    ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
                                    ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
                                    ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),

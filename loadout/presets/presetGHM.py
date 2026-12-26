@@ -394,6 +394,23 @@ def heal_local(folder: Path) -> str:
     return "; ".join(said)
 
 
+def trust_own(folder: Path) -> bool:
+    """Git refuses a repository whose folder another user owns ("dubious ownership"), even one this setup just made. In
+    a thread of a claude.ai project the start folder is user `claude`'s and the setup runs as root: on 2026-12-26 the
+    preset stopped there after `git init`, so no GHM hook could load in any such thread. This one path is added to
+    git's safe.directory, and only when its .git is this user's own and hides every path, as the init below leaves it:
+    a repository somebody else made is never trusted. True when it was added."""
+    git, asks = folder / ".git", ["git", "-C", str(folder), "rev-parse", "--git-common-dir"]
+    try:
+        ours = git.is_dir() and git.stat().st_uid == os.getuid() and "*" in (git / "info" / "exclude").read_text(encoding="utf-8").split("\n")
+    except (OSError, AttributeError):                    # no .git to read, or Windows, where git names no uid
+        return False
+    said = subprocess.run(asks, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    if not ours or "dubious ownership" not in said.stderr:
+        return False
+    return not subprocess.run(["git", "config", "--global", "--add", "safe.directory", folder.as_posix()], capture_output=True).returncode
+
+
 def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) -> list[str]:
     """The preset for a repo whose own files must not change (GithubMaster itself, whose settings are protected; a
     cloud session's fresh clone). It is applied to an empty stage; then only what git never sees is carried over:
@@ -413,6 +430,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         (repo / ".git" / "info").mkdir(exist_ok=True)    # an init.templateDir without info/ leaves none (2026-12-04)
         with open(repo / ".git" / "info" / "exclude", "a", encoding="utf-8") as exclude:
             exclude.write("*\n")
+        trust_own(repo)
         common = subprocess.run(["git", "-C", str(repo), "rev-parse", "--git-common-dir"], capture_output=True, text=True)
     if common.returncode:
         raise SystemExit(f"{repo} is not a git repository, nor a folder of repos: nothing was changed")
@@ -760,6 +778,24 @@ def selftest() -> int:
     bad += [f"a folder of repos did not take the preset with git seeing nothing: {outer!r} {inner!r}"] * (
         outer != "" or inner != "A  .claude/preset.md\nA  tracked.txt" or not json.loads((tmp / ".claude" / "settings.local.json").read_text(
             encoding="utf-8")).get("hooks"))
+    if hasattr(os, "getuid") and os.getuid() == 0:         # only root can hand a folder to another user, as the cloud host does
+        held, os.environ["GIT_CONFIG_GLOBAL"] = os.environ.get("GIT_CONFIG_GLOBAL"), str(tmp / "gitconfig")
+        apart = Path(tempfile.mkdtemp())                   # tmp is a repo itself by now
+        try:
+            theirs, foreign = apart / "theirs", apart / "foreign"
+            for folder in (theirs / "one", foreign):
+                subprocess.run(["git", "init", "-q", "--template=", str(folder)], check=True)
+            for folder in (theirs, foreign):
+                os.chown(folder, 12345, 12345)
+            apply_local("one", theirs, root)
+            bad += ["a start folder another user owns did not take the preset"] * (not (theirs / ".claude" / "settings.local.json").is_file())
+            bad += ["a repository this setup did not make was trusted"] * trust_own(foreign)
+        except SystemExit as error:
+            bad.append(f"a start folder another user owns refused the preset: {error}")
+        finally:
+            shutil.rmtree(apart, ignore_errors=True)
+            os.environ.pop("GIT_CONFIG_GLOBAL")
+            os.environ.update({"GIT_CONFIG_GLOBAL": held} if held is not None else {})
     home = tmp / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"enabledPlugins": {"on@m": true, "off@m": true}}', encoding="utf-8")

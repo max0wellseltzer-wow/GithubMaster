@@ -283,14 +283,15 @@ _PIECES: dict = {}
 def _pieces(root: Path, fresh: bool = False) -> dict:
     """Every piece under root by name, from one walk of the tree. find_piece walked the tree once per name: the bench
     names 307 pieces at import, and each walk took ~35 ms, so `import benchGHM` cost 7-11 s, paid again by every
-    process that imports it (2026-12-04). Only the real loadout/ is kept between calls; a selftest's temp root is not."""
+    process that imports it (2026-12-04). A real loadout/ is kept between calls, another checkout's too (the doctor of
+    one examining another walked it 571 times, 60 s of 78, 2026-12-25); a selftest's temp root is not."""
     key = Path(root).resolve()
     if fresh or key not in _PIECES:
         found: dict = {}
         for path in sorted(Path(root).rglob("install.py")):
             if "__pycache__" not in path.parts:
                 found.setdefault(path.parent.name, []).append(path.parent)
-        if key != LOADOUT:
+        if key != LOADOUT and not (key / "settings_merge.py").is_file():
             return found
         _PIECES[key] = found
     return _PIECES[key]

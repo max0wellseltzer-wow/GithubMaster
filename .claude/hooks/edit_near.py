@@ -1,6 +1,6 @@
-"""edit.near: an Edit whose old text is not in the file, but nearly is, is answered with the file's own text.
+"""edit.near: an Edit whose old text is not in the file, but nearly is, is answered with the file's own text; so is a sed -i that matches nothing.
 
-    PreToolUse hook (Edit|MultiEdit):  python -S -B .claude/hooks/edit_near.py --hook
+    PreToolUse hook (Edit|MultiEdit|Bash):  python -S -B .claude/hooks/edit_near.py --hook
     python edit_near.py --near <file> < old_text      the text it would hand back
     python edit_near.py --selftest
 
@@ -15,11 +15,17 @@ Anything else (no close block, two that are as close, a file over MAX_LINES, mor
 passes, and Claude Code's own error stands. An Edit whose old text is in the file always passes. So the worst case is
 the failure there would have been anyway. Curly quotes pass too: Claude Code matches those by itself.
 
+A `sed -i s/old/new/` whose old text is in none of the files it names changes nothing and says nothing: exit 0, no output,
+and the session goes on as if it had. It is refused too (sed_misses), with the nearest line when one is near. Only when it
+is sure: one plain `s` command that starts the line, with no regular expression in it beyond `.`, `^` and `$`, on files that
+are there now. Anything else passes.
+
 Why: Deck's `editfix` brace rewrote the Edit (updatedInput); in a real session on Max's PC, 2026-12-09, Claude
 Code ignored that and the Edit failed, so this refuses with the exact text instead. On
 2026-12-24 Claude Code 2.1.358 failed both plain cases tried (a two-space slip, spaces for tabs). The `wording` half is
 new here. Built 2026-12-24 (workshop/research/2026-12-24_deck-ideas/edits.md has the measurement).
-Cost: 0 bytes at start; one python -S run per Edit; tokens only in place of a failed Edit. Standard library only.
+The sed half is from the crime scene wave of 2026-12-26: acted out, no piece noticed it.
+Cost: 0 bytes at start; one python -S run per Edit or command; tokens only in place of a failed Edit. Standard library only.
 """
 
 from __future__ import annotations
@@ -137,7 +143,49 @@ def near(text: str, old: str, new: str) -> str:
             + "\n".join(real))
 
 
+def sed_misses(command: str, cwd: Path) -> str:
+    """What to say of a line that opens with a sed -i whose text is in none of its files; "" when that is not sure."""
+    if not re.match(r"\s*(?:cd\s+(?:[^\s;&|'\"]+|'[^']*'|\"[^\"]*\")\s*&&\s*)?sed\s", command) or re.search(r"\$[\w({]|`", command):      # a variable: its text is not known here
+        return ""
+    ran = kit.commands(command)
+    if ran and ran[0][:1] == ["cd"] and len(ran[0]) == 2:
+        cwd, ran = cwd / ran[0][1], ran[1:]
+    argv = ran[0] if ran else []
+    flags = [w for w in argv[1:] if w.startswith("-")]
+    plain = [w for w in argv[1:] if w and not w.startswith("-")]
+    if argv[:1] != ["sed"] or len(plain) < 2 or not any(re.fullmatch(r"-i\S*|--in-place\S*", f) for f in flags) \
+            or any(not re.fullmatch(r"-i\S*|--in-place\S*|-e|-E|-r", f) for f in flags):
+        return ""
+    script, names = plain[0], plain[1:]
+    cut = re.fullmatch(r"s([/|#,@])((?:(?!\1)[^\\\n]|\\.)+)\1((?:(?!\1)[^\\\n]|\\.)*)\1([gI0-9]*)", script)
+    if not cut or "I" in cut.group(4):
+        return ""
+    old = re.sub(r"\\([./|#,@&-])", lambda m: "\0" if m.group(1) == "." else m.group(1), cut.group(2))     # \0: a dot meant as a dot
+    if re.search(r"[\\*\[\]+?(){}|]", old):
+        return ""
+    want = "".join({"\0": r"\.", ".": ".", "^": "^", "$": "$"}.get(ch, re.escape(ch)) for ch in old)
+    texts = []
+    for name in names:
+        try:
+            if (cwd / name).stat().st_size > 5_000_000:
+                return ""
+            texts.append((cwd / name).read_text(encoding="utf-8", errors="replace"))
+        except (OSError, ValueError):
+            return ""
+    if any(re.search(want, text, re.M) for text in texts):
+        return ""
+    word, best = old.replace("\0", ".").strip("^$ "), ""
+    lines = [(line, name) for name, text in zip(names, texts) for line in text.split("\n")[:MAX_LINES] if line.strip()]
+    if len(word) > 5:
+        near_ = [(line, name) for line, name in lines if bare(word).lower() in bare(line).lower()]
+        best = f" Nearest, in {near_[0][1]}: {near_[0][0].strip()[:200]}" if near_ else ""
+    return f"this sed changes nothing: `{word[:80]}` is not in {', '.join(names[:3])}. sed would say so with silence and exit 0.{best}"
+
+
 def reply(ev: dict) -> dict | None:
+    if ev.get("tool_name") == "Bash" and ev.get("hook_event_name") == "PreToolUse":
+        said = sed_misses(kit.command(ev), Path(str(ev.get("cwd") or ".")))
+        return kit.deny(f"[edit.near] {said}") if said else None
     tool, inp = ev.get("tool_name"), ev.get("tool_input")
     if ev.get("hook_event_name") != "PreToolUse" or tool not in ("Edit", "MultiEdit") or not isinstance(inp, dict):
         return None
@@ -194,6 +242,16 @@ def selftest() -> int:
     tabs.write_text("func f() {\n\tif a {\n\t\treturn 1\n\t}\n}\n", encoding="utf-8")
     said = edit("    if a {\n        return 1\n    }", "    if a {\n        return 2\n    }", tabs)
     bad += [f"tabs not given back: {said!r}"] * (not lands(said, tabs) or not said.endswith("\tif a {\n\t\treturn 2\n\t}"))
+    sed = lambda command: (reply({"hook_event_name": "PreToolUse", "cwd": str(top), "tool_name": "Bash", "tool_input": {"command": command}})  # noqa: E731
+                           or {}).get("hookSpecificOutput", {}).get("permissionDecisionReason", "")
+    for command, word in (("sed -i 's/zzz/yyy/' a.py", "zzz"), ("sed -i -e 's|Return Total|x|g' a.py t.go && pytest", "return total"),
+                          (f"cd '{top}' && sed -i 's/heigth/h/' a.py", "heigth"), ("sed -i '' 's/^def f$/x/' a.py", "def f"), ("sed -i 's/a\\.b/x/' a.py", "a.b")):
+        bad += [f"a sed that matches nothing passed: {command}: {sed(command)!r}"] * (word not in sed(command))
+    for command in ("sed -i 's/total/sum/g' a.py", "sed -i 's/tot.l/sum/' a.py", "sed -i 's/to[tT]al/x/' a.py", "sed -i 's/zz*/y/' a.py", "sed 's/zzz/y/' a.py",
+                    "sed -n -i 's/zzz/y/p' a.py", "sed -i 's/zzz/y/' gone.py", "cp a.py b.py; sed -i 's/zzz/y/' b.py", "sed -i '/zzz/d' a.py",
+                    "sed -i 's/ZZZ/y/I' a.py", "sed -i 's/^class A:$/class B:/' a.py", "sed -i 's/zzz/y/' a.py t.go *.md", "echo sed -i 's/zzz/y/' a.py",
+                    "sed -i \"s/$OLD/$NEW/\" a.py", "sed -i 's/zzz/a/;s/total/b/' a.py"):
+        bad += [f"a sed it cannot be sure of was refused: {command}: {sed(command)}"] * bool(sed(command))
     crlf = top / "c.py"
     crlf.write_bytes(b"def f():\r\n    return 1\r\n")
     bad += ["a CRLF file's own text was refused"] * bool(edit("def f():\n    return 1", "x", crlf))

@@ -20,6 +20,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 
 | You want | Run |
 |---|---|
+| to say it in your own words: the command or the piece for it, nothing run | `ghm "it keeps forgetting what we decided"` |
 | how this folder stands, and the one command to run next | `ghm` (a program: `ghm api here`) |
 | a folder set up with no question asked | `ghm go [<folder>]` |
 | what the doctor found, repaired | `ghm fix [<folder>]` |
@@ -122,7 +123,8 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
-A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
+A handoff is one block the session prints and Max pastes into the next one; it needs no file and no commit (`/handoff`).
+A note worth keeping as a record goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
 `cache.handoff` writes there, and `packet.state` names the newest dated note at session start.
 Max's rulings on how to work here are in `loadout/practices/README.md`.
@@ -200,7 +202,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
 | `faculties/` | a lasting power of Claude's, called by name (`faculties/<faculty>/faculty.json`): several flows and hives, its own memory in the project it works on, judged from outside, changed by its scores. Draft; `faculties/README.md` has the five tests and the first, the thinker |
-| `hookd/` | not a kind of piece: the warm hook server. A hook command with `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front runs in a forked child of one warm python per session, with the same output and exit code (`hookd.py --selftest`, `bench`) |
+| `hookd/` | not a kind of piece: the warm hook server. A hook command with `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front runs in a forked child of one warm python per session, with the same output and exit code (`hookd.py --selftest`, `bench`). A switchboard slot of PreToolUse, PostToolUse or UserPromptSubmit runs warm with no wrapper written |
 
 ### The kit groups
 
@@ -244,7 +246,7 @@ lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each t
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
 | work across several folders | `lean-long` | -28% against bare (wide task, sonnet, 4 runs v 3, all right; wide-exam 9447a9c52134, 2026-11-28); `lead-helpers` +0% against bare there (wide task, sonnet; ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| the default (Max, 2026-12-18): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `keel` | a context/data system: the owner's words, edits, checks and obligations kept as data by hooks; a budgeted register at session boundaries, a conflict check on overriding prompts, a Stop gate on open obligations; slim tools. Three-session exam, 8 paired rounds (haiku): 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029; GHM proof: `soupGHM.py proven keel`. See `workshop/research/2026-12-18_keel/RESULTS.md` |
+| the default (Max, 2026-12-18): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `keel` | a context/data system: the owner's words, edits, checks and obligations kept as data by hooks; a budgeted register at session boundaries, a conflict check on overriding prompts, a Stop gate on open obligations; slim tools, with Workflow and Agent open only while ultra code is on. Three-session exam, 8 paired rounds (haiku): 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029; GHM proof: `soupGHM.py proven keel`. See `workshop/research/2026-12-18_keel/RESULTS.md` |
 | the default for some hours on 2026-12-18 | `bone-ledger` | lean-bone plus the ledger start layer only, in `loadout/presets/experiments/layers/`. GHM proof: headroom-exam haiku 6/6 RIGHT at 0.53x bare. Three-session exam paired with bone-layers: same checks (7, 9, 7), 0.76x its cost; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
 | bred from bone-ledger, not the default (bench 2026-12-19: PROVEN, 6 runs, 0.414x bare, +11.9 RIGHT points against bone-ledger's +28.6) | `forge-max` | bone-ledger plus compact.indra, memory.recipes, stop.decider, packet.handbrief and the meta piece flow.mod; in `loadout/presets/experiments/drafts/` |
 | the default for some hours on 2026-12-18; a repo map and red/green proof on top of the ledger | `bone-layers` | lean-bone plus three start layers (atlas, ledger, proof). Held-out three-session exam (haiku, 3 runs, code-graded): 9/9 every run at 512k tokens a task, bare 9/9 at 1,097k, soup-champion 9/9 at 1,108k, lean-bone 9, 9, 7, x-apex 7, 7, 7. SWE-bench Verified (10 instances, sonnet, 1 run): 3/10 against bare 5/10, inside the pre-registered noise band; GHM bench (`soupGHM.py proven bone-layers`): headroom-exam haiku, 6/6 RIGHT at 0.61x bare; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |

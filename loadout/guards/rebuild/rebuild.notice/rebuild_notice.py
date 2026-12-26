@@ -52,11 +52,12 @@ def unseen(folder: Path) -> tuple[list[dict], int]:
     except (OSError, ValueError):
         shown = 0
     entries = []
-    for line in lines[min(shown, len(lines)):]:
+    for line in lines[shown if shown <= len(lines) else 0:]:     # a shorter ledger was started again: none of it was shown
         try:
-            entries.append(json.loads(line))
+            entry = json.loads(line)
         except ValueError:
             continue
+        entries += [entry] * isinstance(entry, dict)
     return entries, len(lines)
 
 
@@ -65,7 +66,6 @@ def hold() -> int:
     entries, total = unseen(folder) if folder else ([], 0)
     if not entries:
         return 0
-    (folder / "notice-shown").write_text(str(total), encoding="utf-8")
     counted: dict[tuple, int] = {}
     for entry in entries:                        # a check that failed eight times in a row is one line, counted
         key = (str(entry.get("by")), str(entry.get("what")))
@@ -78,6 +78,7 @@ def hold() -> int:
         out.append(f"  (+{len(rows) - MOST} earlier)")
     out.append("Your message was not sent. Send it again to continue; this list will not be shown twice.")
     print("\n".join(out), file=sys.stderr)
+    (folder / "notice-shown").write_text(str(total), encoding="utf-8")     # after the print: a crash above loses no refusal
     return 2
 
 
@@ -127,6 +128,9 @@ def selftest() -> int:
                 problems.append("the list did not count the repeat or name the refusal")
             if hold() != 0:
                 problems.append("the same list held a second message")
+            (home() / "notice-ledger.jsonl").write_text('"not a refusal"\n' + line + "\n", encoding="utf-8")
+            if hold() != 2:
+                problems.append("a ledger started again, with a line that is no refusal, was not shown")
             write = lambda rel: {"tool_name": "Write", "tool_input": {"file_path": str(ROOT / rel), "content": "x"}}
             (ROOT / "src").rename(ROOT / "later")
             try:

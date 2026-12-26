@@ -167,6 +167,8 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
     alone (alone() in a real run); one that is within budget then is a note, not a failure."""
     rule = budget.get("rule", RULE)
     offenders, new = judge(budget, measured, factor, rule)
+    beside: dict = {}
+    pool_factor = factor
     if offenders and again:
         still, alone_factor = again(budget, offenders)
         kept = {(kind, name) for kind, name, _, _ in still}
@@ -174,16 +176,20 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
             if (kind, name) not in kept:
                 print(f"note: {kind[:-1]} {name} took {took:.1f} s beside the others ({took / allowed:.1f}x budget) and "
                       f"is within budget alone (machine {alone_factor:.2f}x): load-sensitive, not slower")
-        offenders = [o for o in offenders if (o[0], o[1]) in kept]
+        # the verdict is the run alone, so its numbers are the ones shown: ghmGHM's selftest failed on 8 s alone and
+        # was printed as the pool's 83 s, 8.8x (2026-12-25), a slowdown ten times the real one
+        beside = {(kind, name): took for kind, name, took, _ in offenders}
+        offenders, factor = still, alone_factor
     for kind, name, took, allowed in offenders:
         print(f"SLOW  {kind[:-1]} {name}: {took:.1f} s, budget {allowed / factor:.1f} s x machine {factor:.2f} = "
-              f"{allowed:.1f} s ({took / allowed:.1f}x)")
+              f"{allowed:.1f} s ({took / allowed:.1f}x)"
+              + (f"; timed alone, {beside[kind, name]:.1f} s beside the others" if (kind, name) in beside else ""))
     if new:
         print(f"note: {len(new)} with no budget yet (`speedGHM.py update` gives them one): "
               + ", ".join(name for _, name in new[:5]) + (" ..." if len(new) > 5 else ""))
     if note:
         print(f"note: {note}")
-    counts = f"{len(measured.get('selftests', {}))} selftests, {len(measured.get('hooks', {}))} hooks; machine {factor:.2f}x"
+    counts = f"{len(measured.get('selftests', {}))} selftests, {len(measured.get('hooks', {}))} hooks; machine {pool_factor:.2f}x"
     if offenders:
         print(f"SPEED FAILED: {', '.join(name for _, name, _, _ in offenders)} "
               f"(over {rule['times']:g}x budget and {rule['seconds']:g} s; {counts})")
@@ -324,7 +330,8 @@ def selftest() -> bool:
             code = report(loaded, {"selftests": {names["loaded_piece.py"]: 9.0, names["slow_piece.py"]: 9.0}}, 1.0, again=alone)
         said = out.getvalue()
         if code != 1 or "load-sensitive" not in said or f"SPEED FAILED: {names['slow_piece.py']} " not in said \
-                or f"SLOW  selftest {names['loaded_piece.py']}" in said:
+                or f"SLOW  selftest {names['loaded_piece.py']}" in said \
+                or "slow_piece.py: 9.0 s" in said or "timed alone, 9.0 s beside the others" not in said:
             print("FAIL re-timed alone, the loaded piece should be a note and the slow one still fail:\n" + said)
             ok = False
     cases = [   # (budget, took, factor, an offender?)

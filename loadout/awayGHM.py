@@ -81,10 +81,14 @@ def tail(text: str, key: str) -> str:
 
 def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000, max_minutes: float = 120.0,
         plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time,
-        branch: str = "", base: str = "") -> dict:
+        branch: str = "", base: str = "", sweep: str = "") -> dict:
     """`branch` and `base` are for a caller that runs one job more than once (the factory, kits/loom/factory): the run
     is cut from `base` (a ref of the repo; the job's own branch on a later run) onto `branch`, and comes back as that
-    branch. Without them: away/<date>-<slug>, cut from master."""
+    branch. Without them: away/<date>-<slug>, cut from master.
+    `sweep` is a commit message: files the run left uncommitted are committed under it, by code, before the branch
+    comes back. A workspace whose rules ask before `git commit` (GHM's keel preset does) gives a headless run nobody
+    to ask, so its work stayed in the clone (measured 2026-12-24: the factory's first real run wrote the change,
+    passed the tests and came back with 0 commits). Ignored files stay out. Without it: left files are only named."""
     repo = repo.resolve()
     claude = claude or shlex.split(os.environ.get("AWAY_CLAUDE", "claude"))
     shut = load(G / "kits/remember/shutdown/shutdown.stub/shutdown_stub.py", "away_shutdown_stub")
@@ -103,7 +107,7 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
         tree = tree.with_name(f"{branch.split('/', 1)[-1]}.{again}")
     result = {"branch": branch, "worktree": tree, "state": "failed", "why": "", "text": "", "cost": 0.0, "tokens": 0,
               "max_usd": max_usd, "fetched": False}
-    held = ""
+    held, heads = "", set()
     try:
         held = plan_check(plan_stop)
         if held:
@@ -118,12 +122,28 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
             if code or git(tree, "remote")[1]:
                 result["why"] = f"could not make the isolated clone: {out}"
             else:
+                heads = set(git(tree, "for-each-ref", "--format=%(refname:short)", "refs/heads")[1].split())
+                try:     # what this machine alone ignores is not cloned, and a check then reads scratch folders as code
+                    mine = (repo / git(repo, "rev-parse", "--git-common-dir")[1] / "info" / "exclude").read_text(encoding="utf-8")
+                    (tree / ".git" / "info").mkdir(exist_ok=True)
+                    with (tree / ".git" / "info" / "exclude").open("a", encoding="utf-8") as ignored:
+                        ignored.write("\n" + mine)
+                except OSError:
+                    pass
                 drive(task, tree, result, max_usd, max_tokens, max_minutes, plan_stop, claude, plan_check, now)
     except Exception as error:  # a crash of this script still ends in a stub
         result.update(state="failed", why=f"crashed: {type(error).__name__}: {error}")
     finally:
         try:
             if not held and (tree / ".git").exists():
+                who = [part for key, fallback in (("user.name", "ghm away"), ("user.email", "ghm-away@users.noreply.github.com"))
+                       for part in ("-c", f"{key}={git(repo, 'config', key)[1].strip() or fallback}")]
+                torn = gather(tree, branch, master_before, heads, sweep, who)
+                if torn:
+                    result["why"] = f"{result.get('why') or ''} ({torn})".strip()
+                if sweep and git(tree, "status", "--porcelain")[1].strip():
+                    git(tree, "add", "--all")
+                    git(tree, *who, "-c", "commit.gpgsign=false", "commit", "-q", "-m", sweep)
                 result["commits"] = git(tree, "log", f"{master_before}..{branch}", "--format=%h %s")[1].splitlines()
                 result["left"] = git(tree, "status", "--porcelain")[1].splitlines()
                 if result["commits"]:
@@ -137,6 +157,38 @@ def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000
             result["why"] += f" (and the wrap-up crashed: {error})"
         write_stub(repo, shut, result, base)
     return result
+
+
+def gather(tree: Path, branch: str, start: str, heads: set, sweep: str, who: list) -> str:
+    """Bring home what a run did elsewhere in its clone. A repo's own rules can send a run into a second working
+    folder on a branch of its own (GithubMaster's layout guard does: no session edits a main folder), and the run may
+    not merge, so its work stayed there and the clone's own status showed the folder as a file to commit (measured
+    2026-12-24, the factory's first ticket on GitHub). Each such folder is kept out of the clone's status; with
+    `sweep`, files left in one are committed there; and when the run's own branch got nothing and exactly one branch
+    made during the run grew from the start, the run's branch is moved onto it. Two such branches are not chosen
+    between: the words returned say so."""
+    for block in git(tree, "worktree", "list", "--porcelain")[1].split("\n\n"):
+        fields = dict(line.split(" ", 1) for line in block.splitlines() if " " in line)
+        folder = Path(fields.get("worktree") or tree)
+        if folder.resolve() == tree.resolve() or not folder.is_dir() or "branch" not in fields:
+            continue
+        if sweep and git(folder, "status", "--porcelain")[1].strip():
+            git(folder, "add", "--all")
+            git(folder, *who, "-c", "commit.gpgsign=false", "commit", "-q", "-m", sweep)
+        if tree.resolve() in folder.resolve().parents:
+            with (tree / ".git" / "info" / "exclude").open("a", encoding="utf-8") as ignored:
+                ignored.write(f"\n/{folder.resolve().relative_to(tree.resolve()).as_posix()}/\n")
+    if not heads or git(tree, "rev-parse", branch)[1] != start:
+        return ""
+    grown = [name for name in git(tree, "for-each-ref", "--format=%(refname:short)", "refs/heads")[1].split()
+             if name not in heads and name != branch and git(tree, "rev-parse", name)[1] != start
+             and git(tree, "merge-base", "--is-ancestor", start, name)[0] == 0]
+    if len(grown) > 1:
+        return f"the run left commits on {len(grown)} branches of its clone ({', '.join(sorted(grown))}) and none on its own: none was chosen"
+    if grown:
+        on_it = git(tree, "branch", "--show-current")[1] == branch
+        git(tree, *(["merge", "-q", "--ff-only", grown[0]] if on_it else ["branch", "-f", branch, grown[0]]))
+    return ""
 
 
 def drive(task, tree, result, max_usd, max_tokens, max_minutes, plan_stop, claude, plan_check, now) -> None:
@@ -260,9 +312,18 @@ mode = os.environ["FAKE_MODE"]
 def say(**e): print(json.dumps(e), flush=True)
 def asst(i, n, text="working"):
     say(type="assistant", message={"id": f"m{i}", "model": "claude-sonnet-5-5", "content": [{"type": "text", "text": text}], "usage": {"input_tokens": 10, "output_tokens": n}})
-open("work.txt", "a").write("x\n")
-subprocess.run(["git", "add", "work.txt"]); subprocess.run(["git", "-c", "user.name=f", "-c", "user.email=f@f", "commit", "-qm", "fake work"])
-if mode == "ok":
+who = ["git", "-c", "user.name=f", "-c", "user.email=f@f"]
+if mode == "aside":      # a repo whose rules send a run into a second working folder, on a branch of its own
+    subprocess.run(["git", "worktree", "add", "-q", ".claude/worktrees/side", "-b", "side"])
+    open(".claude/worktrees/side/side.txt", "w").write("s\n")
+    subprocess.run([*who, "add", "side.txt"], cwd=".claude/worktrees/side"); subprocess.run([*who, "commit", "-qm", "fake side work"], cwd=".claude/worktrees/side")
+    open(".claude/worktrees/side/late.txt", "w").write("l\n")
+else:
+    open("work.txt", "a").write("x\n")
+    subprocess.run(["git", "add", "work.txt"]); subprocess.run([*who, "commit", "-qm", "fake work"])
+if mode == "loose":
+    open("loose.txt", "w").write("y\n")
+if mode in ("ok", "loose", "aside"):
     asst(1, 100, "did it\nNext: write the tests\nNeeds Max: pick the name")
     say(type="result", subtype="success", is_error=False, total_cost_usd=0.05, result="did it\nNext: write the tests\nNeeds Max: pick the name")
 elif mode == "hog":
@@ -311,6 +372,8 @@ def selftest() -> int:
             git(tmp, "init", "-q", "--bare", str(remote))
             git(repo, "remote", "add", "origin", str(remote))
             before = git(repo, "rev-parse", "master")[1]
+            (repo / ".git" / "info").mkdir(exist_ok=True)
+            (repo / ".git" / "info" / "exclude").write_text("only-on-this-machine/\n", encoding="utf-8")
             os.environ["FAKE_MODE"] = mode
             r = run("Fix the flaky test", repo, claude=[sys.executable, str(fake)], plan_check=plan, **caps)
             stubs = sorted((repo / ".git" / shut.FOLDER).glob("*_*.md"))
@@ -324,6 +387,8 @@ def selftest() -> int:
             bad.append(f"ok run: {r['state']} {r.get('commits')}")
         if not same or r["master_moved"]:
             bad.append("master moved")
+        if "only-on-this-machine/" not in (Path(r["worktree"]) / ".git" / "info" / "exclude").read_text(encoding="utf-8"):
+            bad.append("what the repo ignores on this machine alone (.git/info/exclude) is not ignored in the run's clone")
         if not all(k in text for k in ("Done: 1 commit", "Next: write the tests", "Needs Max:", "pick the name")):
             bad.append("stub lacks the three parts: " + text)
         os.environ["CLAUDE_PROJECT_DIR"] = ""
@@ -349,6 +414,19 @@ def selftest() -> int:
             bad.append(f"a git push reached the real repo or its remote, or the clone kept a remote: {pushed!r}")
         if not r.get("fetched") or git(repo, "rev-parse", "--verify", "-q", r["branch"])[0]:
             bad.append("the branch was not fetched back into the real repo")
+        r, repo, text, same = trial("loose")
+        if len(r["commits"]) != 1 or not any("loose.txt" in line for line in r["left"]):
+            bad.append(f"a file the run left uncommitted was not reported: {r['commits']} {r['left']}")
+        r, repo, text, same = trial("loose", sweep="swept: what the run left")
+        if len(r["commits"]) != 2 or r["left"] or "loose.txt" not in git(repo, "ls-tree", "-r", "--name-only", r["branch"])[1] or not same:
+            bad.append(f"sweep did not commit what the run left: {r['commits']} {r['left']}")
+        r, repo, text, same = trial("aside", sweep="swept: what the run left")
+        files = git(repo, "ls-tree", "-r", "--name-only", r["branch"])[1].split()
+        if len(r["commits"]) != 2 or sorted(files) != ["late.txt", "side.txt"] or r["left"] or not r.get("fetched") or not same:
+            bad.append(f"work a run did in a second folder of its clone, on another branch, did not come home: {r['commits']} {files} {r['left']}")
+        r, repo, text, same = trial("aside")
+        if len(r["commits"]) != 1 or "side.txt" not in git(repo, "ls-tree", "-r", "--name-only", r["branch"])[1]:
+            bad.append(f"a commit a run made on another branch of its clone did not come home: {r['commits']}")
         r, repo, text, same = trial("plan", plan_stop=0.9)
         if r["state"] != "capped" or "seven_day" not in r["why"]:
             bad.append(f"plan stop did not stop the run: {r['state']} {r['why']}")

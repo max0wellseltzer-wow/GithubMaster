@@ -207,6 +207,7 @@ def stdlib() -> list:
     """A hook runs as `python -S`, without installed packages: it may import only the standard library and its neighbours."""
     ours = {p.stem for p in CODE} | {"session_guard"}       # guard.py under the name it is installed as
     ours |= {"focus"}       # written beside the recall hooks by recall.focus/install.py from longrun's page: stdlib only (tiktoken is tried, not needed)
+    ours |= {"hybrid"}      # apps/modular/hybrid.py, copied beside flow_guards.py by its install.py: stdlib only
     return [f"{rel(path)} imports {name}" for path in HOOKS for name in summary(path)["imports"]
             if name.split(".")[0] not in sys.stdlib_module_names and name.split(".")[0] not in ours]
 
@@ -836,6 +837,14 @@ def retired() -> list:
     for _, folders, names in os.walk(GM):
         folders[:] = [name for name in folders if name not in (".git", "graphify-out", "worktrees", "__pycache__")]
         live.update(folders, names)
+    # only a name some page writes can be a fault: find those first. Every name git ever saw go (thousands) was searched
+    # for in all the code (10 MB), 6 s of every session start's 13 (2026-12-25)
+    said = [(page, span, set(re.split(r"[/\s]", span)))
+            for page, text in pages().items() for span in sorted(set(re.findall(r"`([^`\n]+)`", text)))]
+    gone &= set().union(*(words for _, _, words in said))
+    gone = {name for name in gone - live if len(name) > 4 and re.search(r"[._-]", name)}
+    if not gone:
+        return []
     code = []                               # what the code itself still writes (a hook's installed name), docstrings aside
     for path in CODE:
         lines = TEXT[path].splitlines()
@@ -843,10 +852,9 @@ def retired() -> list:
             lines[first - 1:last] = [""] * (last - first + 1)
         code += lines
     code = "\n".join(code)
-    dead = {name for name in gone - live if len(name) > 4 and re.search(r"[._-]", name) and name not in code}
+    dead = {name for name in gone if name not in code}
     return [f"{page} writes `{span}`: {name} was renamed or removed"
-            for page, text in pages().items() for span in sorted(set(re.findall(r"`([^`\n]+)`", text)))
-            for name in sorted(dead & set(re.split(r"[/\s]", span)))]
+            for page, span, words in said for name in sorted(dead & words)]
 
 
 def asked_gaps(text: str | None = None) -> list:

@@ -17,12 +17,34 @@ std::string path_of(const Json& ev) { return ev["tool_input"]["file_path"].text(
 }  // namespace
 
 // ---- guards/mainpush/mainpush.refuse ----------------------------------------------------------------------
+// Each function is the one of that name in mainpush_refuse.py. Text its regexes read is code points (Cps).
 namespace {
+using py::Cps;
+using Argv = std::vector<std::string>;
+const size_t ALL = std::string::npos;
+
 bool begins(const std::string& s, const char* with) { return s.rfind(with, 0) == 0; }
+bool ends(const std::string& s, const std::string& with) { return s.size() >= with.size() && s.compare(s.size() - with.size(), ALL, with) == 0; }
+bool one_of(const std::string& s, std::initializer_list<const char*> all) {
+    return std::any_of(all.begin(), all.end(), [&](const char* w) { return s == w; });
+}
+
+int32_t chr(const Cps& t, size_t i) { return i < t.size() ? t[i] : -1; }
+bool wordy(const Cps& t, size_t i) { return i < t.size() && py::word(t[i]); }     // \w at i; false before 0 and at the end
+bool lit(const Cps& t, size_t i, const char* s) {
+    for (; *s; ++s, ++i) if (chr(t, i) != *s) return false;
+    return true;
+}
 
 std::string unplussed(const std::string& s) {          // s.lstrip("+")
     size_t at = s.find_first_not_of('+');
-    return at == std::string::npos ? "" : s.substr(at);
+    return at == ALL ? "" : s.substr(at);
+}
+
+std::string base_name(std::string w) {                 // w.replace("\\", "/").rsplit("/", 1)[-1]
+    std::replace(w.begin(), w.end(), '\\', '/');
+    size_t k = w.rfind('/');
+    return k == ALL ? w : w.substr(k + 1);
 }
 
 Json ask(const std::string& text) {
@@ -34,6 +56,252 @@ Json ask(const std::string& text) {
     out.set("hookSpecificOutput", h);
     return out;
 }
+
+std::string longname(const std::string& flag) {        // --mir is --mirror: git takes any unambiguous prefix
+    static const char* const LONG[] = {
+        "all", "atomic", "branches", "delete", "dry-run", "exec", "follow-tags", "force", "force-if-includes", "force-with-lease",
+        "ipv4", "ipv6", "mirror", "no-verify", "porcelain", "progress", "prune", "push-option", "quiet", "receive-pack",
+        "recurse-submodules", "repo", "set-upstream", "signed", "tags", "thin", "verbose", "verify"};
+    size_t eq = flag.find('=');
+    std::string name = flag.substr(2, eq == ALL ? ALL : eq - 2), fit;
+    int fitting = 0;
+    for (const char* o : LONG) {
+        if (name == o) return flag;
+        if (begins(o, name.c_str())) { ++fitting; fit = o; }
+    }
+    return "--" + (fitting == 1 ? fit : name) + (eq == ALL ? "" : flag.substr(eq));
+}
+
+struct GitWords { Argv words; size_t verb = 0; std::string where; Argv config; };
+
+bool gitwords(Argv w, GitWords& got) {                 // false: not git
+    while (!w.empty() && w[0] == "rtk") w.erase(w.begin(), w.begin() + (w.size() > 1 && w[1] == "proxy" ? 2 : 1));
+    if (w.empty()) return false;
+    std::string name = base_name(w[0]);
+    if (name.size() > 4 && py::lower(name.substr(name.size() - 4)) == ".exe") name.resize(name.size() - 4);
+    if (name != "git") return false;
+    size_t i = 1;
+    while (i < w.size() && begins(w[i], "-")) {
+        bool next = i + 1 < w.size();
+        if (w[i] == "-C" && next) got.where = w[i + 1];
+        std::string given = w[i] == "-c" && next ? w[i + 1] : begins(w[i], "-c") ? w[i].substr(2) : "";
+        if (!given.empty()) got.config.push_back(py::lower(given));    // git -c remote.origin.push=HEAD:main push
+        i += one_of(w[i], {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix"}) ? 2 : 1;
+    }
+    got.words = std::move(w);
+    got.verb = i;
+    return true;
+}
+
+Argv config_set(const Argv& w) {                       // the words after `git config` that are no flags
+    GitWords g;
+    Argv rest;
+    if (!gitwords(w, g) || g.verb >= g.words.size() || g.words[g.verb] != "config") return rest;
+    for (size_t k = g.verb + 1; k < g.words.size(); ++k) if (!begins(g.words[k], "-")) rest.push_back(g.words[k]);
+    return rest.size() > 1 ? rest : Argv();
+}
+
+std::string pushconfig(const Argv& w) {
+    Argv rest = config_set(w);
+    std::string key = rest.empty() ? "" : py::lower(rest[0]);
+    return key.size() >= 12 && begins(key, "remote.") && ends(key, ".push") && key.find('\n') == ALL ? rest[1] : "";
+}
+
+const char* const EVERY = "(every branch)";
+struct Push { std::string where; Argv specs, config; bool forced = false, deleted = false; };
+
+bool pushes(const Argv& words, Push& got) {
+    GitWords g;
+    if (!gitwords(words, g) || g.verb >= g.words.size() || !one_of(g.words[g.verb], {"push", "send-pack"})) return false;
+    Argv args;
+    bool repo = false, every = false;
+    for (size_t j = g.verb + 1; j < g.words.size(); ++j) {
+        std::string f = g.words[j];
+        bool next = j + 1 < g.words.size();
+        if (!begins(f, "-") || f.size() < 2) { args.push_back(f); continue; }
+        if (begins(f, "--")) {
+            if (f.size() > 2) f = longname(f);
+            if (next && one_of(f, {"--exec", "--push-option", "--receive-pack", "--repo"})) ++j;   // takes the next word
+            repo = repo || begins(f, "--repo");
+            got.forced = got.forced || begins(f, "--force") || begins(f, "--mirror");
+            got.deleted = got.deleted || f == "--delete";
+            every = every || one_of(f, {"--all", "--branches", "--mirror"});
+        } else {                                       // -fu, -d: letters of short flags
+            got.forced = got.forced || f.find('f') != ALL;
+            got.deleted = got.deleted || f.find('d') != ALL;
+            if (f == "-o" && next) ++j;
+        }
+    }
+    if (!repo && !args.empty()) args.erase(args.begin());              // the remote; with --repo every word is a refspec
+    for (const std::string& a : args) {
+        got.forced = got.forced || begins(a, "+");
+        got.deleted = got.deleted || begins(unplussed(a), ":");        // git push origin :feature deletes it
+    }
+    for (const std::string& c : g.config) {
+        every = every || c == "push.default=matching";
+        if (begins(c, "remote.") && c.find(".push=") != ALL) args.push_back(c.substr(c.find('=') + 1));
+    }
+    if (every) args.push_back(EVERY);                  // every local branch, main among them
+    got.where = g.where, got.specs = args, got.config = g.config;
+    return true;
+}
+
+std::string target(const std::string& spec) {
+    std::string t = unplussed(spec);
+    size_t colon = t.rfind(':');
+    if (colon != ALL) t = t.substr(colon + 1);
+    size_t cut = begins(t, "refs/heads/") ? 11 : begins(t, "heads/") ? 6 : 0;
+    return t.substr(cut);
+}
+bool trunk(const std::string& name) { return name == "main" || name == "master"; }
+
+bool spelled(std::string spec, std::string& out) {     // false: what it names cannot be read
+    for (size_t i = 0; i < spec.size(); ++i) {         // $(git branch --show-current) is HEAD
+        bool tick = spec[i] == '`';
+        if (!tick && spec.compare(i, 2, "$(") != 0) continue;
+        size_t from_ = i + (tick ? 1 : 2), end = spec.find(tick ? '`' : ')', from_);
+        if (end == ALL) continue;
+        if (one_of(kit::join(py::split(spec.substr(from_, end - from_))),
+                   {"git branch --show-current", "git rev-parse --abbrev-ref HEAD", "git symbolic-ref --short HEAD"}))
+            spec.replace(i, end + 1 - i, "HEAD"), i += 3;
+    }
+    if (spec.find("$(") != ALL || spec.find('`') != ALL) return false;
+    Cps t = py::decode(spec);
+    out.clear();
+    for (size_t i = 0; i < t.size();) {                // \$\{(\w+)\}|\$(\w+)
+        size_t a = i + 1 + (chr(t, i + 1) == '{'), b = a;
+        while (wordy(t, b)) ++b;
+        bool closed = a == i + 1 || chr(t, b) == '}';
+        if (t[i] != '$' || b == a || !closed) { kit::Reader::utf8(out, unsigned(t[i++])); continue; }
+        std::string name = py::encode(Cps(t.begin() + a, t.begin() + b));
+        std::string value = kit::getenv_or(name.c_str(), name == "HOME" ? kit::getenv_or("USERPROFILE", "") : "");
+        if (value.empty()) return false;
+        out += value;
+        i = b + (a - i - 1);
+    }
+    return out.find('$') == ALL && out.find('\0') == ALL;
+}
+
+bool names_trunk(const Push& p) {                      // a refspec of it, as far as it can be read, is main or master
+    std::string s;
+    return std::any_of(p.specs.begin(), p.specs.end(), [&](const std::string& spec) { return spelled(spec, s) && trunk(target(s)); });
+}
+bool any_names_trunk(const std::string& code) {
+    for (const Argv& w : kit::commands(code)) { Push p; if (pushes(w, p) && names_trunk(p)) return true; }
+    return false;
+}
+
+bool spelled_out(Cps t) {                              // SPELLED: git push ... main in code, its brackets and quotes blank
+    for (int32_t& c : t) if (c > 0 && c < 128 && std::strchr("[]'\",()", c)) c = ' ';
+    for (size_t g = 0; g + 3 < t.size(); ++g) {
+        if (!lit(t, g, "git") || (g && wordy(t, g - 1))) continue;
+        size_t i = g + (lit(t, g + 3, ".exe") ? 7 : 3), start = i;
+        auto blank = [&] { size_t was = i; while (i < t.size() && py::space(t[i])) ++i; return i > was; };
+        if (!blank()) continue;
+        while (chr(t, i) == '-' && i + 1 < t.size() && !py::space(t[i + 1])) {
+            while (i < t.size() && !py::space(t[i])) ++i;
+            if (!blank()) break;
+        }
+        if (i == start || !lit(t, i, "push") || wordy(t, i + 4)) continue;
+        for (i += 4; i < t.size() && !std::strchr(";|&\n", t[i] < 128 && t[i] ? t[i] : 'x'); ++i) {
+            if (t[i] != ' ' && t[i] != '\t' && t[i] != ':' && t[i] != '/') continue;
+            size_t e = lit(t, i + 1, "main") ? i + 5 : lit(t, i + 1, "master") ? i + 7 : 0;
+            if (e && !wordy(t, e) && chr(t, e) != '.' && chr(t, e) != '/' && chr(t, e) != '-') return true;
+        }
+    }
+    return false;
+}
+
+bool interpreter(std::string name) {                   // CODE: python3.12, node, perl.exe...
+    name = py::lower(name);
+    if (ends(name, ".exe") && !begins(name, "python") && !begins(name, "pypy")) name.resize(name.size() - 4);
+    if (one_of(name, {"node", "nodejs", "deno", "bun", "perl", "ruby", "php"})) return true;
+    Cps rest = py::decode(begins(name, "python") ? name.substr(6) : begins(name, "pypy") ? name.substr(4) : "x");
+    size_t i = 0;
+    while (i < rest.size() && (py::digit(rest[i]) || rest[i] == '.')) ++i;
+    return i == rest.size() || (i && rest[i - 1] == '.' && lit(rest, i, "exe") && i + 3 == rest.size());
+}
+
+bool sh_line(const std::string& first) {               // #! and \b(?:ba|z|da)?sh\b
+    Cps t = py::decode(first);
+    for (size_t i = 0; begins(first, "#!") && i < t.size(); ++i)
+        for (const char* s : {"sh", "bash", "zsh", "dash"})
+            if (lit(t, i, s) && !(i && wordy(t, i - 1)) && !wordy(t, i + std::strlen(s))) return true;
+    return false;
+}
+
+bool in_script(const Argv& words, const fs::path& top) {               // ran_code() and in_script()
+    std::string name = base_name(words[0]), file, code;
+    enum { None, Shell, Code, File } kind = None;
+    auto script = [&] { for (size_t i = 1; i < words.size(); ++i) if (!begins(words[i], "-")) return words[i]; return std::string(); };
+    if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
+        for (size_t i = 1; i < words.size(); ++i) {    // -\w*c: the code is an argument, kit::commands reads it
+            Cps t = py::decode(words[i]);
+            if (t.size() > 1 && t[0] == '-' && t.back() == 'c' && std::all_of(t.begin() + 1, t.end(), py::word)) return false;
+        }
+        file = script(), kind = Shell;
+    } else if (interpreter(name)) {
+        kind = Code;
+        for (size_t i = 1; i + 1 < words.size() && code.empty(); ++i)
+            if (one_of(words[i], {"-c", "-e", "--eval", "-r"})) { code = words[i + 1]; if (code.empty()) return false; }
+        if (code.empty()) file = script();
+    } else if (words[0].find('/') != ALL) {
+        file = words[0], kind = File;
+    }
+    if (!file.empty()) {
+        std::error_code e;
+        if (file.find('\0') != ALL) return false;
+        fs::path path = top / fs::path(kit::fs_bytes(file));
+        if (!fs::is_regular_file(path, e) || fs::file_size(path, e) > 200000 || e) return false;
+        bool ok = false;
+        code = kit::read_file(path, &ok);
+        if (!ok) return false;
+        std::string lines;                             // read_text(): \r\n and \r are \n
+        for (size_t i = 0; i < code.size(); ++i) {
+            if (code[i] != '\r') lines += code[i];
+            else if (i + 1 >= code.size() || code[i + 1] != '\n') lines += '\n';
+        }
+        code = lines;
+        if (kind == File) {
+            std::string first = code.substr(0, code.find('\n'));
+            kind = sh_line(first) || ends(file, ".sh") ? Shell : begins(first, "#!") ? Code : None;
+        }
+    }
+    if (code.find("push") == ALL) return false;
+    return kind == Code ? spelled_out(py::decode(code)) : kind == Shell && any_names_trunk(code);
+}
+
+bool api_write(const Argv& w) {                        // gh api that moves refs/heads/main on the server
+    std::string name = w.empty() ? "" : base_name(w[0]);
+    if (ends(name, ".exe")) name.resize(name.size() - 4);
+    if (name != "gh" || w.size() < 2 || w[1] != "api") return false;
+    bool found = false, said = false, field = false;
+    std::string way;
+    for (size_t i = 2; i < w.size(); ++i) {
+        std::string at = w[i].substr(0, w[i].find('?'));
+        at.resize(at.find_last_not_of('/') + 1);
+        found = found || ends(at, "git/refs/heads/main") || ends(at, "git/refs/heads/master");
+        field = field || begins(w[i], "-f") || begins(w[i], "-F") || begins(w[i], "--field") || begins(w[i], "--raw-field") || begins(w[i], "--input");
+    }
+    if (!found) return false;
+    for (size_t i = 0; i < w.size(); ++i) {
+        bool next = i + 1 < w.size();
+        if ((w[i] == "-X" || w[i] == "--method") && next) way = w[i + 1];
+        else if (begins(w[i], "-X")) way = w[i].substr(2);
+        else if (begins(w[i], "--method=")) way = w[i].substr(9);
+        else if (w[i] == "--method") throw 0;          // the Python hook fails here: no answer
+        else continue;
+        said = true;
+    }
+    size_t a = way.find_first_not_of('='), b = way.find_last_not_of('=');
+    return said ? a == ALL || py::lower(way.substr(a, b - a + 1)) != "get" : field;
+}
+
+bool alias_push(const Argv& w) {                       // git config alias.x "push origin main"
+    Argv rest = config_set(w);
+    if (rest.empty() || !begins(py::lower(rest[0]), "alias.")) return false;
+    return any_names_trunk(begins(rest[1], "!") ? rest[1].substr(1) : "git " + rest[1]);
+}
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
@@ -42,55 +310,55 @@ GHM_HOOK(mainpush_refuse) {
 #else
     const bool slashes = false;
 #endif
-    const char* const EVERY = "(every branch)";
-    fs::path top;
-    bool found_top = false, forced_seen = false, deleted_seen = false;
-    for (const std::vector<std::string>& w : kit::commands(kit::command(ev), slashes)) {   // through ( ), eval, bash -c, | bash...
-        if (w.empty() || w[0] != "git") continue;
-        size_t i = 1;
-        std::string where;
-        while (i < w.size() && begins(w[i], "-")) {
-            if (w[i] == "-C" && i + 1 < w.size()) where = w[i + 1];
-            i += w[i] == "-C" || w[i] == "-c" || w[i] == "--git-dir" || w[i] == "--work-tree" ? 2 : 1;
+    fs::path found_top;
+    auto top = [&]() -> const fs::path& { if (found_top.empty()) found_top = kit::root(ev); return found_top; };
+    auto refuse = [&](const char* why) { top(); return kit::deny(std::string("[mainpush.refuse] ") + why); };
+    std::string line = kit::command(ev), cwd = ev["cwd"].text();
+    if (line.find_first_not_of(" \n") == ALL) return Json();
+    for (const Argv& words : kit::typed(line))
+        if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
+            return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
+    bool forced_seen = false, deleted_seen = false, unread_seen = false;
+    for (const Argv& w : kit::commands(line, slashes)) {   // through ( ), eval, bash -c, | bash...
+        Push got;
+        if (!pushes(w, got)) {
+            if (api_write(w)) return refuse("Writing refs/heads/main or master through gh api is a push to it. Push a branch and open a pull request.");
+            if (alias_push(w)) return refuse("An alias that pushes to main or master is refused: using it would land there.");
+            if (trunk(target(pushconfig(w))))
+                return refuse("Setting a remote's push refspec to main or master is refused: the next `git push` would land there.");
+            continue;
         }
-        if (i >= w.size() || w[i] != "push") continue;
-        std::vector<std::string> flags, args;
-        for (size_t j = i + 1; j < w.size(); ++j) (begins(w[j], "-") ? flags : args).push_back(w[j]);
-        bool forced = false, deleted = false, every = false;
-        for (const std::string& f : flags) {
-            bool letters = !begins(f, "--");            // -fu, -d: letters of short flags
-            forced = forced || begins(f, "--force") || begins(f, "--mirror") || (letters && f.find('f') != std::string::npos);
-            deleted = deleted || f == "--delete" || (letters && f.find('d') != std::string::npos);
-            every = every || f == "--all" || f == "--branches" || f == "--mirror";
-        }
-        std::vector<std::string> specs(args.begin() + (args.empty() ? 0 : 1), args.end());   // after the remote
-        for (const std::string& a : specs) {
-            forced = forced || begins(a, "+");
-            deleted = deleted || begins(unplussed(a), ":");     // git push origin :feature deletes it
-        }
-        if (every) specs.push_back(EVERY);              // every local branch, main among them
-        if (!found_top) { top = kit::root(ev); found_top = true; }
-        fs::path dir = where.empty() ? top : top / where;
+        fs::path dir = got.where.empty() ? top() : top() / got.where;
         auto branch = [&] { return py::strip(kit::git(dir, "rev-parse --abbrev-ref HEAD")); };
-        std::vector<std::string> names;
-        for (const std::string& spec : specs) {
-            if (spec == EVERY) {
-                for (auto& n : py::split(kit::git(dir, "branch --format=" + kit::arg("%(refname:short)")))) names.push_back(n);
-                continue;
-            }
-            std::string t = unplussed(spec);
-            size_t colon = t.rfind(':');
-            if (colon != std::string::npos) t = t.substr(colon + 1);
-            if (begins(t, "refs/heads/")) t = t.substr(11);
-            names.push_back(t == "HEAD" ? branch() : t);
+        auto local = [&] { return py::split(kit::git(dir, "branch --format=" + kit::arg("%(refname:short)"))); };
+        Argv names;
+        for (const std::string& spec : got.specs) {
+            std::string s;
+            if (!spelled(spec, s)) { unread_seen = true; continue; }
+            std::string t = target(s);
+            if (s == EVERY) { for (auto& n : local()) names.push_back(n); }
+            else if (t.find('*') != ALL) { for (auto& n : local()) if (kit::fits(n, t)) names.push_back(n); }
+            else names.push_back(t == "HEAD" || t == "@" ? branch() : t);
         }
-        if (names.empty()) names.push_back(branch());
-        for (auto& n : names)
-            if (n == "main" || n == "master")
-                return kit::deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.");
-        forced_seen = forced_seen || forced;
-        deleted_seen = deleted_seen || deleted;
+        if (names.empty()) {                           // bare_lands(): git's own push.default, a -c wins
+            std::string way, here = branch();
+            bool set = false;
+            for (const std::string& c : got.config) if (begins(c, "push.default=")) way = c.substr(13), set = true;
+            if (!set) way = py::lower(py::strip(kit::git(dir, "config --get push.default")));
+            if (way == "matching") names = local();
+            else if (way == "upstream" || way == "tracking") {
+                std::string to = target(py::strip(kit::git(dir, "config --get " + kit::arg("branch." + here + ".merge"))));
+                names.push_back(to.empty() ? here : to);
+            } else names.push_back(here);
+        }
+        if (std::any_of(names.begin(), names.end(), trunk))
+            return refuse("Pushing to main or master is refused. Push a branch and open a pull request.");
+        forced_seen = forced_seen || got.forced;
+        deleted_seen = deleted_seen || got.deleted;
     }
+    if (unread_seen)
+        return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "
+                   "so it cannot tell whether it lands on main. Write the branch name out, or confirm.");
     if (deleted_seen)
         return ask("[mainpush.refuse] This push deletes a branch on the remote (--delete, -d or :branch). Its commits "
                    "may exist nowhere else. Confirm this is wanted.");
@@ -101,17 +369,16 @@ GHM_HOOK(mainpush_refuse) {
 
 // ---- guards/bigwrite/bigwrite.cap -------------------------------------------------------------------------
 GHM_HOOK(bigwrite_cap) {
-    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, edits[].new_string
+    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, new_source, edits[].new_string
     if (!ask.is_obj()) return Json();
     std::string body;
-    if (ask["content"].is_str()) body += ask["content"].str;
-    if (ask["new_string"].is_str()) body += ask["new_string"].str;
+    for (const char* k : {"content", "new_string", "new_source"}) if (ask[k].is_str()) body += ask[k].str;
     for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
     size_t size = kit::encoded(body).size();         // encode("utf-8", "replace"): a lone surrogate is one "?"
     std::string why = size > 1000000 ? "over 1,000,000 bytes"
                     : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
     if (why.empty()) return Json();
-    fs::path top = kit::root(ev), path = path_of(ev);
+    fs::path top = kit::root(ev), path = path_of(ev).empty() ? ask["notebook_path"].text() : path_of(ev);
     bool inside = false;
     std::string rel = kit::rel_to(path.is_absolute() ? path : top / path, top, &inside);
     std::string first = rel.substr(0, rel.find('/'));
@@ -121,15 +388,10 @@ GHM_HOOK(bigwrite_cap) {
 }
 
 // ---- guards/secrets/secrets.write -------------------------------------------------------------------------
-// KINDS of secrets_write.py, each as "does it match at t[i]", read by hand and not with std::regex: that one calls
-// itself once per repeated character (a 40,000 character token ended the program, so the write went through), and
-// it has no \s, \b or (?i:) as Python has them. Text is code points; every repeat is counted only as far as needed.
+// KINDS of secrets_write.py, each as "how long is its match at t[i]" (0: none), read by hand and not with std::regex:
+// that one calls itself once per repeated character (a 40,000 character token ended the program, so the write went
+// through), and it has no \s, \b or (?i:) as Python has them. Text is code points.
 namespace {
-using py::Cps;
-const size_t ALL = std::string::npos;
-
-int32_t chr(const Cps& t, size_t i) { return i < t.size() ? t[i] : -1; }
-
 bool of(int32_t c, const char* kinds) {                // a class: A is A-Z, a is a-z, 0 is 0-9, the rest are themselves
     for (; *kinds; ++kinds) {
         char k = *kinds;
@@ -139,7 +401,7 @@ bool of(int32_t c, const char* kinds) {                // a class: A is A-Z, a i
     return false;
 }
 
-size_t run(const Cps& t, size_t i, const char* kinds, size_t most) {       // how many of t[i:] are of these kinds
+size_t run(const Cps& t, size_t i, const char* kinds, size_t most = ALL) {     // how many of t[i:] are of these kinds
     size_t n = 0;
     while (n < most && i + n < t.size() && of(t[i + n], kinds)) ++n;
     return n;
@@ -151,19 +413,23 @@ size_t run_not(const Cps& t, size_t i, const char* stops) {                // [^
     return n;
 }
 
-bool lit(const Cps& t, size_t i, const char* s) {
-    for (; *s; ++s, ++i) if (chr(t, i) != *s) return false;
-    return true;
+size_t run_word(const Cps& t, size_t i) { size_t n = 0; while (wordy(t, i + n)) ++n; return n; }       // \w*
+
+// prefix, then at least `least` of `kinds` (at most `most`): the shape of most keys
+size_t key(const Cps& t, size_t i, const char* prefix, const char* kinds, size_t least, size_t most = ALL) {
+    if (!lit(t, i, prefix)) return 0;
+    size_t p = std::strlen(prefix), n = run(t, i + p, kinds, most);
+    return n >= least ? p + n : 0;
 }
 
-bool url_password(const Cps& t, size_t s) {            // scheme://user:pw@, unless pw is a placeholder
-    if (!of(chr(t, s), "a") || (s && py::word(t[s - 1]))) return false;                  // \b[a-z]
+size_t url_password(const Cps& t, size_t s) {          // scheme://user:pw@, unless pw is a placeholder
+    if (!of(chr(t, s), "a") || (s && py::word(t[s - 1]))) return 0;                      // \b[a-z]
     size_t r = run(t, s + 1, "a0+.-", 16);
-    if (r < 1 || r > 15 || !lit(t, s + 1 + r, "://")) return false;
+    if (r < 1 || r > 15 || !lit(t, s + 1 + r, "://")) return 0;
     size_t user = s + r + 4, ulen = run_not(t, user, ":/@'\""), pw = user + ulen + 1;
-    if (!ulen || chr(t, user + ulen) != ':') return false;
+    if (!ulen || chr(t, user + ulen) != ':') return 0;
     size_t plen = run_not(t, pw, ":/@'\"$<{%");
-    if (plen < 4 || chr(t, pw + plen) != '@') return false;
+    if (plen < 4 || chr(t, pw + plen) != '@') return 0;
     Cps low;                                           // the password as re.IGNORECASE compares it
     bool caps = true, xs = true, stars = true;
     for (size_t k = pw; k < pw + plen; ++k) {
@@ -172,45 +438,215 @@ bool url_password(const Cps& t, size_t s) {            // scheme://user:pw@, unl
         xs = xs && low.back() == 'x';
         stars = stars && t[k] == '*';
     }
-    if (caps || xs || stars) return false;             // an ALL_CAPS placeholder, xxxx, ****
-    if (plen == ulen && std::equal(t.begin() + user, t.begin() + user + ulen, t.begin() + pw)) return false;
+    if (caps || xs || stars) return 0;                 // an ALL_CAPS placeholder, xxxx, ****
+    if (plen == ulen && std::equal(t.begin() + user, t.begin() + user + ulen, t.begin() + pw)) return 0;
     for (const char* w : {"pass", "password", "secret", "changeme", "hunter2"})
-        if (low.size() == std::strlen(w) && lit(low, 0, w)) return false;
+        if (low.size() == std::strlen(w) && lit(low, 0, w)) return 0;
     for (size_t k = 0; k < low.size(); ++k)
-        for (const char* w : {"example", "dummy", "fake", "test"}) if (lit(low, k, w)) return false;
-    return true;
+        for (const char* w : {"example", "dummy", "fake", "test"}) if (lit(low, k, w)) return 0;
+    return pw + plen + 1 - s;
+}
+
+size_t aws_secret(const Cps& t, size_t s) {            // (?i:aws_?secret_?(?:access_?)?key)\W{1,4}, 40 of the key's kinds
+    size_t i = s;
+    auto word = [&](const char* w) {                   // the word in any case
+        size_t k = i;
+        for (; *w; ++w, ++k) if (k >= t.size() || py::fold(t[k]) != *w) return false;
+        i = k;
+        return true;
+    };
+    auto bar = [&] { if (chr(t, i) == '_') ++i; };
+    if (!word("aws")) return 0;
+    bar();
+    if (!word("secret")) return 0;
+    bar();
+    if (word("access")) bar();
+    if (!word("key")) return 0;
+    size_t gap = 0;
+    while (gap < 4 && i + gap < t.size() && !py::word(t[i + gap])) ++gap;
+    for (; gap; --gap) {
+        size_t at = i + gap;
+        if (run(t, at, "Aa0/+", 41) != 40) continue;
+        bool example = false;                          // AWS's own documented example passes
+        for (size_t k = at; k + 7 <= at + 40; ++k) example = example || lit(t, k, "EXAMPLE");
+        if (!example) return at + 40 - s;
+    }
+    return 0;
+}
+
+using At = size_t (*)(const Cps&, size_t);
+const std::pair<const char*, At> KINDS[] = {
+    {"private key", [](const Cps& t, size_t i) -> size_t {            // -----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----
+        if (lit(t, i, "PuTTY-User-Key-File-")) return py::digit(chr(t, i + 20)) && chr(t, i + 21) == ':' ? 22 : 0;
+        if (!lit(t, i, "-----BEGIN ")) return 0;
+        size_t n = run(t, i + 11, "A "), end = i + 11 + n;
+        bool pem = (n >= 11 && lit(t, end - 11, "PRIVATE KEY-----")) || (n >= 17 && lit(t, end - 17, "PRIVATE KEY BLOCK-----"));
+        return pem ? n + 16 : 0; }},
+    {"AWS access key", [](const Cps& t, size_t i) -> size_t {         // AWS's own documented example keys pass
+        bool example = run(t, i + 4, "A0", 9) == 9 && lit(t, i + 13, "EXAMPLE");
+        return example ? 0 : key(t, i, "AKIA", "A0", 16, 16) + key(t, i, "ASIA", "A0", 16, 16); }},
+    {"AWS secret key", aws_secret},
+    {"GitHub token", [](const Cps& t, size_t i) -> size_t {
+        if (lit(t, i, "gh") && of(chr(t, i + 2), "pousr") && chr(t, i + 3) == '_') {
+            size_t n = run(t, i + 4, "Aa0");
+            return n >= 20 ? n + 4 : 0;
+        }
+        if (size_t n = key(t, i, "github_pat_", "Aa0_", 20)) return n;
+        if (size_t n = key(t, i, "glpat-", "Aa0_-", 20)) return n;
+        return i && wordy(t, i - 1) ? 0 : key(t, i, "npm_", "Aa0", 36, 36); }},
+    {"Slack token", [](const Cps& t, size_t i) -> size_t {
+        if (lit(t, i, "xapp-"))
+            return !(i && wordy(t, i - 1)) && py::digit(chr(t, i + 5)) && chr(t, i + 6) == '-' && run(t, i + 7, "Aa0-", 10) == 10
+                ? 7 + run(t, i + 7, "Aa0-") : 0;
+        if (lit(t, i, "xox") && of(chr(t, i + 3), "bprs") + (chr(t, i + 3) == 'a') && chr(t, i + 4) == '-') {
+            size_t n = run(t, i + 5, "Aa0-");
+            return n >= 10 ? n + 5 : 0;
+        }
+        if (!lit(t, i, "hooks.slack.com/services/T")) return 0;
+        size_t a = run_word(t, i + 26), b = i + 26 + a;
+        if (!a || !lit(t, b, "/B")) return 0;
+        size_t c = run_word(t, b + 2), d = b + 2 + c;
+        size_t n = c && chr(t, d) == '/' ? run_word(t, d + 1) : 0;
+        return n >= 20 ? d + 1 + n - i : 0; }},
+    {"Anthropic key", [](const Cps& t, size_t i) { return key(t, i, "sk-ant-", "Aa0_-", 10); }},
+    {"OpenAI-style key", [](const Cps& t, size_t i) -> size_t {
+        if (size_t n = key(t, i, "sk-", "Aa0", 32)) return n;
+        if (i && of(t[i - 1], "Aa0")) return 0;
+        return key(t, i, "sk-proj-", "Aa0_-", 20) + key(t, i, "sk-svcacct-", "Aa0_-", 20) + key(t, i, "sk-admin-", "Aa0_-", 20); }},
+    {"Google API key", [](const Cps& t, size_t i) { return key(t, i, "AIza", "Aa0_-", 35, 35); }},
+    {"Stripe live key", [](const Cps& t, size_t i) { return key(t, i, "sk_live_", "Aa0", 24) + key(t, i, "rk_live_", "Aa0", 24); }},
+    {"JSON web token", [](const Cps& t, size_t i) -> size_t {         // header.payload.signature
+        if (i && wordy(t, i - 1)) return 0;
+        size_t a = key(t, i, "eyJ", "Aa0_-", 10);
+        size_t b = a && chr(t, i + a) == '.' ? key(t, i + a + 1, "eyJ", "Aa0_-", 10) : 0, dot = i + a + 1 + b;
+        size_t c = b && chr(t, dot) == '.' ? run(t, dot + 1, "Aa0_-") : 0;
+        return c >= 16 ? dot + 1 + c - i : 0; }},
+    {"password in a URL", url_password}};
+
+bool made_up(const Cps& t, size_t from_, size_t end) {   // MADE_UP: abcdefgh|12345678|(.)\1{7}|(..)\2{5}|(...)\3{4}
+    Cps low;
+    for (size_t k = from_; k < end; ++k) low.push_back(py::fold(t[k]));
+    for (size_t i = 0; i < low.size(); ++i) {
+        if (lit(low, i, "abcdefgh") || lit(low, i, "12345678")) return true;
+        for (size_t k = 1; k <= 3; ++k) {
+            size_t span = k == 1 ? 8 : k == 2 ? 12 : 15, n = 0;
+            while (i + n < low.size() && n < span && (n < k ? low[i + n] != '\n' : low[i + n] == low[i + n - k])) ++n;
+            if (n == span) return true;
+        }
+    }
+    return false;
+}
+
+bool stand_in(const Cps& t, size_t from_, size_t end) {  // STAND_IN: ([xX0])\1{11}
+    for (size_t i = from_, n = 0; i < end; ++i) {
+        n = !of(t[i], "xX") && t[i] != '0' ? 0 : n && t[i] == t[i - 1] ? n + 1 : 1;
+        if (n == 12) return true;
+    }
+    return false;
+}
+
+int hex_digit(int32_t c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
+
+std::vector<Cps> hidden(const Cps& t) {                // string pieces joined, \x escapes read, base64 and hex runs decoded
+    std::vector<Cps> out;
+    auto quote = [](int32_t c) { return c == '"' || c == '\'' || c == '`'; };
+    Cps joined;
+    bool any = false;
+    for (size_t i = 0; i < t.size();) {                // JOINED: between two quotes only space, one + . or \, a \ at a
+        size_t end = 0, marks = 0, letters = 0;        // line's end, then up to two letters of a string's prefix
+        bool ok = quote(t[i]);
+        for (size_t k = i + 1; ok && k < t.size(); ++k) {
+            int32_t c = t[k];
+            if (quote(c)) { end = k + 1; break; }
+            if (of(c, "rbufRBUF")) ok = ++letters <= 2;
+            else if (letters) ok = false;
+            else if (c == '+' || c == '.' || c == '\\')
+                ok = ++marks == 1 || (marks == 2 && c == '\\' && chr(t, k + 1 + (chr(t, k + 1) == '\r')) == '\n');
+            else ok = py::space(c);
+        }
+        if (end) { any = true; i = end; }
+        else joined.push_back(t[i++]);
+    }
+    if (any) out.push_back(joined);
+    for (size_t i = 0; i < t.size(); ++i) {            // LISTED: join\(\s*[\[(]([^\])]{8,2000})[\])]
+        if (!lit(t, i, "join(")) continue;
+        size_t a = i + 5;
+        while (a < t.size() && py::space(t[a])) ++a;
+        if (chr(t, a) != '[' && chr(t, a) != '(') continue;
+        size_t b = ++a;
+        while (b < t.size() && b - a <= 2000 && t[b] != ']' && t[b] != ')') ++b;
+        if (b >= t.size() || b - a < 8 || b - a > 2000) continue;
+        Cps bare;
+        for (size_t k = a; k < b; ++k) if (!quote(t[k]) && t[k] != ',' && !py::space(t[k])) bare.push_back(t[k]);
+        out.push_back(bare);
+        i = b;
+    }
+    Cps read;
+    bool escapes = false;
+    for (size_t i = 0; i < t.size(); ++i) {
+        bool x = lit(t, i, "\\x");
+        escapes = escapes || x;
+        if (x && hex_digit(chr(t, i + 2)) >= 0 && hex_digit(chr(t, i + 3)) >= 0) {
+            read.push_back(hex_digit(t[i + 2]) * 16 + hex_digit(t[i + 3]));
+            i += 3;
+        } else read.push_back(t[i]);
+    }
+    if (escapes) out.push_back(read);
+    int runs = 0;
+    for (size_t i = 0; i < t.size();) {                // RUNS, the first MOST of them
+        size_t n = i && of(t[i - 1], "Aa0+/_-") ? 0 : run(t, i, "Aa0+/");
+        if (n < 24 && !(i && of(t[i - 1], "Aa0+/_-"))) n = run(t, i, "Aa0_-");
+        if (n < 24) { ++i; continue; }
+        if (++runs > 2000) break;
+        bool hexed = n % 2 == 0;
+        Cps bytes;
+        for (size_t k = 0; hexed && k < n; k += 2) {
+            int a = hex_digit(t[i + k]), b = hex_digit(t[i + k + 1]);
+            hexed = a >= 0 && b >= 0;
+            bytes.push_back(a * 16 + b);
+        }
+        if (hexed) out.push_back(bytes);
+        if (n % 4 != 1) {                              // b64decode raises on one character left over
+            Cps plain;
+            uint32_t held = 0;
+            int bits = 0;
+            for (size_t k = i; k < i + n; ++k) {
+                int32_t c = t[k];
+                int v = c >= 'A' && c <= 'Z' ? c - 'A' : c >= 'a' && c <= 'z' ? c - 'a' + 26 : c >= '0' && c <= '9' ? c - '0' + 52
+                      : c == '+' || c == '-' ? 62 : 63;
+                held = (held << 6 | uint32_t(v)) & 0xFFFFFF;
+                bits += 6;
+                if (bits >= 8) { bits -= 8; plain.push_back(int32_t(held >> bits & 0xFF)); }
+            }
+            out.push_back(plain);
+        }
+        i += n;
+        i += run(t, i, "=", 2);
+    }
+    return out;
 }
 
 const char* secret_kind(const Cps& text) {
-    using At = bool (*)(const Cps&, size_t);
-    static const std::pair<const char*, At> kinds[] = {
-        {"private key", [](const Cps& t, size_t i) {   // -----BEGIN [A-Z ]*PRIVATE KEY-----
-            if (!lit(t, i, "-----BEGIN ")) return false;
-            size_t n = run(t, i + 11, "A ", ALL);
-            return n >= 11 && lit(t, i + n, "PRIVATE KEY-----"); }},
-        {"AWS access key", [](const Cps& t, size_t i) {            // AWS's own documented example keys pass
-            return lit(t, i, "AKIA") && run(t, i + 4, "A0", 16) == 16 &&
-                   !(run(t, i + 4, "A0", 9) == 9 && lit(t, i + 13, "EXAMPLE")); }},
-        {"GitHub token", [](const Cps& t, size_t i) {
-            return ((lit(t, i, "ghp_") || lit(t, i, "gho_")) && run(t, i + 4, "Aa0", 20) == 20) ||
-                   (lit(t, i, "github_pat_") && run(t, i + 11, "Aa0_", 20) == 20); }},
-        {"Slack token", [](const Cps& t, size_t i) {
-            int32_t c = chr(t, i + 3);                 // xox[baprs]-
-            return lit(t, i, "xox") && (c == 'b' || c == 'a' || c == 'p' || c == 'r' || c == 's') &&
-                   chr(t, i + 4) == '-' && run(t, i + 5, "Aa0-", 10) == 10; }},
-        {"Anthropic key", [](const Cps& t, size_t i) { return lit(t, i, "sk-ant-") && run(t, i + 7, "Aa0_-", 10) == 10; }},
-        {"OpenAI-style key", [](const Cps& t, size_t i) { return lit(t, i, "sk-") && run(t, i + 3, "Aa0", 32) == 32; }},
-        {"Google API key", [](const Cps& t, size_t i) { return lit(t, i, "AIza") && run(t, i + 4, "Aa0_-", 35) == 35; }},
-        {"Stripe live key", [](const Cps& t, size_t i) {
-            return (lit(t, i, "sk_live_") || lit(t, i, "rk_live_")) && run(t, i + 8, "Aa0", 24) == 24; }},
-        {"password in a URL", url_password}};
     Cps bare;                                          // a key a shell joins from quotes: AKIA"ABC"DEF
     for (int32_t c : text) if (c != '"' && c != '\'') bare.push_back(c);
-    for (auto& [name, at] : kinds) {
-        for (size_t i = 0; i < text.size(); ++i) if (at(text, i)) return name;
-        if (bare.size() == text.size()) continue;
-        for (size_t i = 0; i < bare.size(); ++i) if (at(bare, i)) return name;
-    }
+    for (auto& [name, at] : KINDS)
+        for (const Cps* t : std::initializer_list<const Cps*>{&text, &bare}) {
+            if (t == &bare && bare.size() == text.size()) continue;
+            for (size_t i = 0; i < t->size();) {       // re.finditer: the next match starts after this one
+                size_t n = at(*t, i);
+                if (n && !stand_in(*t, i, i + n)) return name;
+                i += n ? n : 1;
+            }
+        }
+    for (const Cps& shown : hidden(text))
+        for (auto& [name, at] : KINDS) {
+            if (at == url_password) continue;
+            for (size_t i = 0; i < shown.size();) {
+                size_t n = at(shown, i);
+                if (n && !made_up(shown, i, i + n)) return name;
+                i += n ? n : 1;
+            }
+        }
     return nullptr;
 }
 }  // namespace
@@ -514,13 +950,24 @@ GHM_HOOK(loop_cycle) {
 namespace {
 struct Raised {};                                      // an error reply() does not catch: the hook answers nothing
 
-std::string blur(const std::string& error) {                  // sha256 of re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()), 16 hex
+std::string blur(const std::string& error) {                  // sha256 of error.lower() with what differs from run to run as #, 16 hex
     py::Cps t = py::decode(py::lower(error));
     auto hex = [](int32_t c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); };
+    auto hexes = [&](size_t at, size_t most) { size_t n = 0; while (n < most && at + n < t.size() && hex(t[at + n])) ++n; return n; };
+    auto group = [&](size_t at, size_t n) { return at < t.size() && t[at] == '-' && hexes(at + 1, n) == n; };
+    auto temp = [&](size_t at) { return at < t.size() && (py::word(t[at]) || t[at] == '.' || t[at] == '-'); };
     std::string out;
     for (size_t i = 0; i < t.size();) {
-        size_t j = i;
-        if (t[i] == '0' && i + 2 < t.size() && t[i + 1] == 'x' && hex(t[i + 2])) { j = i + 2; while (j < t.size() && hex(t[j])) ++j; }
+        size_t j = i, n = i && py::word(t[i - 1]) ? 0 : hexes(i, t.size());
+        bool id = n >= 6 && !(i + n < t.size() && py::word(t[i + n])) &&             // a hash, or a UUID's first group
+                  std::any_of(t.begin() + i, t.begin() + i + n, [](int32_t c) { return c >= '0' && c <= '9'; });
+        if (t[i] == '/' && i + 5 < t.size() && t[i + 1] == 't' && t[i + 2] == 'm' && t[i + 3] == 'p' && t[i + 4] == '/' && temp(i + 5)) {
+            for (j = i + 5; temp(j);) ++j;             // /tmp/<name>
+        } else if (id) {
+            j = i + n;
+            for (int k = 0; k < 3 && group(j, 4); ++k) j += 5;
+            if (group(j, 12)) j += 13;
+        } else if (t[i] == '0' && i + 2 < t.size() && t[i + 1] == 'x' && hex(t[i + 2])) { j = i + 2; while (j < t.size() && hex(t[j])) ++j; }
         else while (j < t.size() && py::digit(t[j])) ++j;
         if (j > i) { out += '#'; i = j; }
         else kit::Reader::utf8(out, unsigned(t[i++]));

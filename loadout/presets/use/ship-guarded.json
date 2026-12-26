@@ -1,7 +1,7 @@
 {
   "name": "ship-guarded",
   "start_bytes": 2500,
-  "for": "Changing code that must land clean: every guard and the gate, with cards used to find the place and the duplicates.",
+  "for": "Changing code that must land clean: every guard and the gate, with cards used to find the place and the duplicates. One known repo at a time: its layout guard refuses new top-level files in a workspace it does not know, and on multi-project work it was right 2 times in 8 (race of 2026-12-06).",
   "pieces": [
     "layout.project",
     "gate.base",

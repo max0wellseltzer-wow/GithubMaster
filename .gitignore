@@ -14,6 +14,9 @@ scratch/
 .claude/fresh-start.said
 .claude/error-atlas.jsonl
 
+# skill-maestro's own state on this machine: it backs up settings.json there
+.claude/skills/skill-maestro/state/
+
 # generated maps: written by workshop/bench/benchGHM.py (--map: under a second; the checkup writes it first), never
 # committed. Committed, they conflicted at every merge of parallel branches (session cards 2026-11-27_zrRFsAQT,
 # 2026-11-27_remYmZy1). workshop/bench/STACKS.md stays committed: it is the bench's own run (--stacks, 7 min), and

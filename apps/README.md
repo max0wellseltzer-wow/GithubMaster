@@ -11,6 +11,8 @@ GithubMaster's work itself, so each one stays thin. Install `ghm` first (`instal
 | `ui/` | the dashboard: workspaces' health, buttons that run chains of commands, stack builder, usage charts, programs. A web app that installs on a phone (PWA) | a browser, a phone on the same Wi-Fi, and inside the desktop app | `ghm serve` (add `--lan` for a phone) |
 | `desktop/` | the desktop app (Tauri): tray icon, a notice when a workspace breaks or a session spends too much, scheduled doctor, keys in the system keychain, auto-update | Windows, macOS, Linux | `cd apps/desktop`, `npm install`, `npm run dev` |
 | `vscode/` | the VS Code extension: status bar, workspace tree, doctor on save, init wizard, usage view | VS Code, every system | `cd apps/vscode`, `npm ci`, `npm test`, `npx @vscode/vsce package` |
+| `workbench/` | hunt for problems, change a part in a safe copy and test it, run experiments, on GithubMaster or any git repo; uses no Claude | a browser on this PC | `ghm workbench`, or double-click `apps/workbench/Workbench.cmd` |
+| `modular/` | the pieces as a modular synth to play with, and `rack.py`, which runs a rack built there on real work | a browser (the page), any terminal with Python (`rack.py`) | `python3 apps/modular/rack.py --help` |
 | `clack/` | a marble run for thoughts, for Claude to play; it does not run `ghm` and does no work | Claude Code, every system | `python -B apps/clack/clack.py` |
 | `README.md` | this page | | |
 

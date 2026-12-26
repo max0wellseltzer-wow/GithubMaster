@@ -34,7 +34,7 @@ import hookkit as kit  # noqa: E402
 
 TRUNKS = ("main", "master")
 SHELLS = ("bash", "sh", "zsh", "dash")
-TAKES = ("-C", "-c", "--git-dir", "--work-tree")      # git options that take a value
+TAKES = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix")      # git options that take a value
 # git push's long options: git takes any unambiguous prefix (`--mir` is --mirror, `--al` is --all, `--dele` is --delete)
 LONG = ("all", "atomic", "branches", "delete", "dry-run", "exec", "follow-tags", "force", "force-if-includes",
         "force-with-lease", "ipv4", "ipv6", "mirror", "no-verify", "porcelain", "progress", "prune", "push-option",
@@ -86,7 +86,6 @@ def pushes(words: list) -> tuple | None:
             flags.append(w)
             if w[2:] in VALUED and j + 1 < len(words):              # --repo origin main: main is a refspec, origin its remote
                 j += 1
-                args += [words[j]] * (w == "--repo")
         elif w.startswith("-") and len(w) > 1:
             flags.append(w)
             j += 1 * (w == "-o" and j + 1 < len(words))              # -o <push option>
@@ -136,9 +135,10 @@ def typed(command: str) -> list:
     try:
         for word in lex:
             if word and set(word) <= set("();<>|&"):
-                out, cur = out + [cur], []
+                out.append(cur)
+                cur = []
             else:
-                cur = cur + [word]
+                cur.append(word)
     except ValueError:
         pass
     out.append(cur)
@@ -283,7 +283,7 @@ def selftest() -> int:
                 "(git push origin main)", "nice git push origin main", "echo 'git push origin main' | sh",
                 # option prefixes, the remote given as --repo, a glob refspec, @, git.exe, rtk, -c / config refspecs, send-pack
                 "git push --mir origin", "git push --al origin", "git push --bra origin", "git push --repo=origin main",
-                "git push --repo origin main", "git push origin 'refs/heads/*:refs/heads/*'", "git push origin @",
+                "git push --repo origin main", "git push --repo origin", "git --namespace n push origin main", "git push origin 'refs/heads/*:refs/heads/*'", "git push origin @",
                 "git.exe push origin main", '"C:\\Program Files\\Git\\bin\\git.exe" push origin main', "rtk git push origin main",
                 "git -c remote.origin.push=HEAD:main push origin", "git -c remote.origin.push=feat:refs/heads/main push",
                 "git -c push.default=matching push", "git config remote.origin.push HEAD:main",
@@ -327,7 +327,7 @@ def selftest() -> int:
                 "echo git push origin main", "git push origin feat:other", "ls",
                 "git push --repo=origin feat", "git push -o ci.skip origin feat", "git push --push-option ci.skip origin feat",
                 "git push origin 'refs/heads/feat*:refs/heads/feat*'", "git -c remote.origin.push=HEAD:feat push origin",
-                "git -c push.default=current push", "git config remote.origin.push HEAD:feat", "git config user.name main",
+                "git -c push.default=current push", "git config remote.origin.push HEAD:feat", "git config user.name main", "git push --repo origin", "git push --repo origin feat",
                 "git config --get remote.origin.push", "git.exe push origin feat", "rtk git push origin feat",
                 "git push --set-upstream origin feat", "git push --tags origin", "git commit -m 'git push origin main'",
                 "git push -u origin $(git branch --show-current)", "git push origin \"$(git rev-parse --abbrev-ref HEAD)\"",

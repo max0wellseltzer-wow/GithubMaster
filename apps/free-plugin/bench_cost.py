@@ -55,7 +55,7 @@ def run_chat(name: str, arm: str, model: str) -> dict:
             text = ("ghm " + msg) if arm == "ghm" and i == 0 else msg
             data = bd.claude_json(text, session, model, cwd, plugin, LAZY if arm == "lazy" else "")
             session, u = data["session_id"], data.get("usage", {})
-            cost += data.get("total_cost_usd", 0.0)
+            cost += data["added_usd"]
             fresh += u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0)
             tin += u.get("input_tokens", 0) + u.get("cache_creation_input_tokens", 0) + u.get("cache_read_input_tokens", 0)
             tout += u.get("output_tokens", 0)

@@ -1,0 +1,11 @@
+# command: ghm factory
+    ghm factory plan [--json FILE]        look at every job once: take in the owner's comments, stop
+                                         loops, look at PRs and merges, and name the jobs due a run
+                                         (--json: {"work": [N...]} for other jobs to run, marked picked)
+    ghm factory tick [--issue N]          plan, then do the due runs here (needs factory.work + .land)
+    ghm factory board [--md]              every job on one screen: stage, tries, spend, what is next
+    ghm factory add "<title>" [--body T]  file a ticket (the issue is opened with the label on it)
+    ghm factory say N "<text>"            answer or steer job N from a terminal (a comment as you)
+    ghm factory events N                  job N's ledger, one JSON line an event
+    (--hub DIR or FACTORY_HUB=DIR: tickets as files in DIR, no GitHub: to try it, and what the selftests use)
+[exit 0]

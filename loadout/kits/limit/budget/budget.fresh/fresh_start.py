@@ -65,8 +65,8 @@ def verdict(ctx: list, handoff: int = 3000, reread: int = 15000, cw: float = CW5
     if rent < buy:
         return False, ""
     return True, (f"FRESH START MAY PAY: context {ctx[-1]:,} tokens; a fresh session with a handoff would start near "
-                  f"{fresh:,}. Only with many turns still to come (replays: -7% to +16% cost): write the handoff, "
-                  f"then start a new session.")
+                  f"{fresh:,}. Only with many turns still to come (replays: -7% to +16% cost): ask for a "
+                  f"handoff block and paste it into a new session.")
 
 
 def main(told: dict, env: dict) -> str | None:

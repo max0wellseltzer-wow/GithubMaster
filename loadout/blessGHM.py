@@ -53,6 +53,11 @@ def envs(repo: Path) -> dict:
     return shared(repo).get("env", {})
 
 
+def number(value, default: int) -> int:
+    """A setting's number; one that is not a number counts as the default, as Claude Code reads it."""
+    return int(value) if str(value).strip().isdigit() else default
+
+
 def drop_env(repo: Path, name: str) -> None:
     s = shared(repo)
     if name in s.get("env", {}):
@@ -130,8 +135,8 @@ BLESSINGS = [
      lambda r: "CLAUDE_CODE_SESSION_KIND" not in envs(r), lambda r: drop_env(r, "CLAUDE_CODE_SESSION_KIND")),
     ("caps.kept", "KEPT-OFF", "read and shell output caps are not lowered below lean-long's (8000 / 12000)",
      f"{R22}: lower caps -5% alone and, stacked with tool-result clearing and trim, the long session worse (-65% vs -72%)",
-     lambda r: int(envs(r).get("BASH_MAX_OUTPUT_LENGTH", "12000")) >= 12000
-     and int(envs(r).get("CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS", "8000")) >= 8000, None),
+     lambda r: number(envs(r).get("BASH_MAX_OUTPUT_LENGTH"), 12000) >= 12000
+     and number(envs(r).get("CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS"), 8000) >= 8000, None),
     ("hooks.twins", "HEALTH", "no hook runs twice from two settings layers under two paths",
      "dupes.hooks, 2026-11-27: 6 twins in GithubMaster's settings.local.json, ~507 tokens every start, rtk guard twice a call",
      lambda r: not dupes_hooks.twins(r), lambda r: dupes_hooks.fix(r)),

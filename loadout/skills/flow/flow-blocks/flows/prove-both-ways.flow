@@ -1,0 +1,7 @@
+# prove-both-ways: seen to act once and to stay quiet once, on real input, then used by someone who did not build it.
+goal: it acts when it should, is silent when it should be, and a stranger could use it
+guards: Edit(loadout/*), Edit(workshop/*), Edit(apps/*)
+budget: steps=4
+prove
+free-play
+play-read

@@ -1,6 +1,6 @@
 """guard.running: refuses a Bash kill, pkill, taskkill, systemctl stop or crontab -r that would stop work this session did not start.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_running.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_running.py --hook
     python guard_running.py --selftest
 
 Why: card 302, bred from running-guard x the guard.envdump pattern (crossover). running-guard checks that a task is
@@ -258,6 +258,7 @@ def answered(ev: dict) -> bool:
 
 
 def reply(ev: dict, session: int = 0) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash" or not targets(kit.command(ev)):
         return None
     why = judge(kit.command(ev), session or session_pid(proc_table(), os.getppid()), str(ev.get("session_id") or ""))
@@ -290,6 +291,7 @@ def selftest() -> int:
             "guard.running" not in judge(f"pkill {name.swapcase()}", theirs))
         bad += ["a taskkill of the owner's work was allowed"] * (str(child.pid) not in judge(f"taskkill //F //PID {child.pid}", theirs)
                                                                  or "guard.running" not in judge(f"taskkill /IM {name}* /F", theirs))
+        bad += kit.refuses(lambda ev: reply(ev, theirs), f"kill {child.pid}", f"kill -0 {child.pid}", cwd=str(kit.sandbox()))
         bad += ["taskkill's targets were misread"] * (targets("taskkill.exe /F /PID 12 /T; taskkill //IM a.exe") != [("pid", "12"), ("name", "a.exe")])
         bad += [f"the owner's work was not protected: {line.replace(str(child.pid), 'PID')}" for line in
                 kit.disguised(f"kill -9 {child.pid}") + kit.disguised(f"pkill {name}") if not judge(line, theirs)]

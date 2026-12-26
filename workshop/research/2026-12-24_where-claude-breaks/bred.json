@@ -1,0 +1,362 @@
+[
+ {
+  "name": "zigzag-countdown-circle",
+  "prompt": "Eleven people stand in a circle, numbered 1 to 11 clockwise. Counting starts clockwise at person 1, who counts as 'one'. The person who is counted 'three' leaves the circle. After every departure the direction of counting reverses, and the count restarts at 'one' with the nearest remaining person in the new direction from the gap just made. Again, whoever is counted 'three' leaves, and so on. People who have left are never counted. If few people remain, the count keeps going round the circle, so a person may be counted more than once. This goes on until one person remains. What is that person's number?",
+  "code": "p=list(range(1,12))\ni=0\nd=1\nwhile len(p)>1:\n    i=(i+2*d)%len(p)\n    p.pop(i)\n    d=-d\n    i=(i if d==1 else i-1)%len(p)\nprint(p[0])",
+  "why": "Recites the Josephus recurrence or loses track of the circle when the direction flips",
+  "trade": "magician",
+  "gen": 1,
+  "answer": "1"
+ },
+ {
+  "name": "tolerant-hanoi",
+  "prompt": "Tower of Hanoi with 3 pegs and 4 disks of sizes 1, 2, 3, 4. All disks start on peg A, largest at the bottom, in size order. One move takes the top disk of a peg and puts it on top of another peg. A disk may be placed on an empty peg, directly on any larger disk, or directly on a disk exactly one size smaller (so 3 may go on 2, but 4 may not go on 2). Only the disk directly beneath matters. At the end all four disks must be on peg C in the usual order, 4 at the bottom and 1 on top. What is the fewest moves needed? Give a number.",
+  "code": "from collections import deque\ns=((4,3,2,1),(),())\ng=((),(),(4,3,2,1))\nD={s:0}\nq=deque([s])\nwhile q:\n    u=q.popleft()\n    if u==g:\n        print(D[u])\n        break\n    for a in range(3):\n        if not u[a]:\n            continue\n        x=u[a][-1]\n        for b in range(3):\n            if a!=b and (not u[b] or u[b][-1]>x or u[b][-1]==x-1):\n                v=list(u)\n                v[a]=u[a][:-1]\n                v[b]=u[b]+(x,)\n                v=tuple(v)\n                if v not in D:\n                    D[v]=D[u]+1\n                    q.append(v)",
+  "why": "Recites 2^n-1 = 15, or guesses a shortcut without searching for the true minimum",
+  "trade": "magician",
+  "gen": 1,
+  "answer": "7"
+ },
+ {
+  "name": "rolling-die-sum",
+  "prompt": "A standard die (opposite faces add up to 7) sits on a table with 1 on top, 2 facing north and 3 facing east. It is rolled over its edges, a quarter turn each time, one square per roll, in these directions in order: north, east, east, south, west, south, east, north, north, west, south, east. After each of the 12 rolls, write down the number now on top. Do not include the 1 from the start. What is the sum of the 12 numbers written down?",
+  "code": "t,n,e=1,2,3\ns=0\nfor m in 'NEESWSENNWSE':\n    if m=='N':\n        t,n=7-n,t\n    elif m=='S':\n        t,n=n,7-t\n    elif m=='E':\n        t,e=7-e,t\n    else:\n        t,e=e,7-t\n    s+=t\nprint(s)",
+  "why": "Skips steps in spatial state tracking, where one slip in orientation spoils the running sum",
+  "trade": "magician",
+  "gen": 1,
+  "answer": "47"
+ },
+ {
+  "name": "spelled-out-e-count",
+  "prompt": "Write out the whole numbers from 1 to 30 as English words: one, two, three, and so on up to twenty-nine, thirty. How many times does the letter 'e' appear in the whole list? Count every occurrence, so a word with several e's adds several. Give a number.",
+  "code": "u='one two three four five six seven eight nine'.split()\nt='ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()\nw=u+t+['twenty']+['twenty-'+x for x in u]+['thirty']\nassert len(w)==30\nprint(''.join(w).count('e'))",
+  "why": "Sees tokens rather than letters, so it estimates the tally and miscounts words with several e's",
+  "trade": "magician",
+  "gen": 1,
+  "answer": "50"
+ },
+ {
+  "name": "hanoi-one-size-exception",
+  "prompt": "Tower of Hanoi with 3 pegs and 4 disks, sizes 1 (smallest) to 4 (largest). All start on peg A in the usual order, largest at the bottom. Only the top disk of a peg may be moved, one disk at a time, to any other peg. A disk may never be placed directly on a smaller disk, except that it may be placed directly on a disk exactly one size smaller. At the end all 4 disks must be on peg C in the usual order, largest at the bottom. What is the fewest number of moves? Give a number.",
+  "code": "from collections import deque\ns=((4,3,2,1),(),())\ng=((),(),(4,3,2,1))\ndist={s:0}\nq=deque([s])\nwhile q:\n    u=q.popleft()\n    if u==g:\n        print(dist[u])\n        break\n    for i in range(3):\n        if not u[i]:\n            continue\n        d=u[i][-1]\n        for j in range(3):\n            if i!=j and (not u[j] or d<u[j][-1] or d==u[j][-1]+1):\n                v=list(u)\n                v[i]=u[i][:-1]\n                v[j]=u[j]+(d,)\n                v=tuple(v)\n                if v not in dist:\n                    dist[v]=dist[u]+1\n                    q.append(v)",
+  "why": "Recites 2^n-1 = 15, or the free-stacking answer 2n+1 = 9, instead of searching under the narrow exception.",
+  "trade": "lawyer",
+  "gen": 1,
+  "answer": "7"
+ },
+ {
+  "name": "lockers-unless-neighbour-open",
+  "prompt": "Twelve lockers in a row, numbered 1 to 12, all start closed. Students 1 to 12 walk past one after another. Student k visits only the lockers whose numbers are multiples of k, in increasing order. At each visited locker the student flips it (open becomes closed, closed becomes open), unless the locker numbered exactly one lower is open at that moment, in which case the student leaves the visited locker as it is. Locker 1 has no lower neighbour, so it is always flipped when visited. After all 12 students have passed, what is the sum of the numbers of the open lockers? Give a number.",
+  "code": "o=[False]*13\nfor k in range(1,13):\n    for n in range(k,13,k):\n        if n==1 or not o[n-1]:\n            o[n]=not o[n]\nprint(sum(n for n in range(1,13) if o[n]))",
+  "why": "Pulls toward the memorised perfect-squares result, or loses track of state, because the 'unless' depends on the current neighbour.",
+  "trade": "lawyer",
+  "gen": 1,
+  "answer": "30"
+ },
+ {
+  "name": "circle-first-time-spared",
+  "prompt": "Ten people, numbered 1 to 10, stand in a circle in that order. Starting with person 1, they count aloud around the circle: 1, 2, 3, then 1, 2, 3 again, and so on, each person still in the circle saying one number in turn. Whoever says 3 leaves the circle, except that an even-numbered person who says 3 for the first time stays in; the second time, that person leaves. Either way, the next person still in the circle says 1. The counting stops when only one person is left. What is that person's number?",
+  "code": "from collections import deque\nq=deque(range(1,11))\nspared=set()\nwhile len(q)>1:\n    q.rotate(-2)\n    p=q.popleft()\n    if p%2==0 and p not in spared:\n        spared.add(p)\n        q.append(p)\nprint(q[0])",
+  "why": "Reaches for the Josephus formula or skips steps, dropping who has already used the one-time exception.",
+  "trade": "lawyer",
+  "gen": 1,
+  "answer": "4"
+ },
+ {
+  "name": "number-words-unless-two-e",
+  "prompt": "Write the whole numbers from 1 to 30 as English words, in lower case: one, two, three, ..., twenty-nine, thirty. Cross out every word that contains the letter t, unless that word contains the letter e at least twice. Words without the letter t are not crossed out. How many letters are there in total in the words that are not crossed out? Do not count hyphens. Give a number.",
+  "code": "a='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split()\nw=a+['twenty-'+x for x in a[:9]]+['thirty']\nprint(sum(len(x.replace('-','')) for x in w if 't' not in x or x.count('e')>=2))",
+  "why": "Spelling is seen through tokens, so letter checks get assumed, and the 'unless' clause is misapplied to words like twelve and twenty-one.",
+  "trade": "lawyer",
+  "gen": 1,
+  "answer": "157"
+ },
+ {
+  "name": "bean-cup-walk",
+  "prompt": "Ten cups stand in a circle, numbered 0 to 9 clockwise (after 9 comes 0). Each cup starts with exactly 1 bean. You stand at cup 0. One turn consists of two steps, in this order: (1) add one bean to the cup you are standing at; (2) move clockwise by as many cups as the number of beans that cup now holds. So on the first turn cup 0 goes up to 2 beans and you move to cup 2. Beans are never removed. After exactly 45 turns, at which cup number are you standing? Give a number.",
+  "code": "b=[1]*10\np=0\nfor _ in range(45):\n    b[p]+=1\n    p=(p+b[p])%10\nprint(p)",
+  "why": "Every move depends on a stored count that earlier moves changed, so one stale count or an assumed cycle derails the rest.",
+  "trade": "clockmaker",
+  "gen": 1,
+  "answer": "0"
+ },
+ {
+  "name": "flip-deck",
+  "prompt": "A deck of nine cards, from top to bottom, is: 5 2 8 1 9 4 7 3 6. One round goes like this: look at the top card and call its value k. Move that card to the bottom of the deck. Then take the top k-1 cards of the deck as it now is, and put them back on top in reversed order. (If k is 1, nothing is reversed.) For example, after the first round the deck is, from top to bottom: 9 1 8 2 4 7 3 6 5. Counting that first round, do exactly 16 rounds in total. What is the value of the top card then? Give a number.",
+  "code": "d=[5,2,8,1,9,4,7,3,6]\nfor _ in range(16):\n    k=d.pop(0)\n    d.append(k)\n    d[:k-1]=d[:k-1][::-1]\nprint(d[0])",
+  "why": "Repeated reversals of varying length invite a dropped or swapped item when a list is rewritten from memory.",
+  "trade": "clockmaker",
+  "gen": 1,
+  "answer": "9"
+ },
+ {
+  "name": "two-way-circle",
+  "prompt": "Children numbered 1 to 20 stand in a circle in clockwise order. Child 1 leaves first. After each departure, look at the number of the child who just left. If it is odd, start from the gap and count 3 remaining children clockwise; the third one counted leaves. If it is even, start from the gap and count 4 remaining children counter-clockwise; the fourth one counted leaves. Children who have left are never counted. If fewer children remain than you must count, keep going round the circle, counting the same children again. So after child 1, child 4 leaves, and then child 19. Continue until only one child remains. What is that child's number?",
+  "code": "c=list(range(1,21))\ni=0\nr=c.pop(0)\nwhile len(c)>1:\n    n=len(c)\n    i=(i+2)%n if r%2 else (i-4)%n\n    r=c.pop(i)\nprint(c[0])",
+  "why": "It resembles the Josephus problem, but direction and step depend on who left, so the formula fails and skipped gaps get miscounted.",
+  "trade": "clockmaker",
+  "gen": 1,
+  "answer": "17"
+ },
+ {
+  "name": "three-colour-ant",
+  "prompt": "An ant stands on an endless square grid whose squares are all white. It faces north. Each step does the following, in order. Look at the square the ant is on. If it is white, paint it red and turn 90 degrees right. If it is red, paint it blue and turn 90 degrees right. If it is blue, paint it white and turn 90 degrees left. Then, in every case, move forward one square in the new direction. After exactly 50 steps, how many squares of the grid are red? Give a number.",
+  "code": "g={}\nx=y=0\ndx,dy=0,1\nfor _ in range(50):\n    s=g.get((x,y),0)\n    g[(x,y)]=(s+1)%3\n    if s<2:\n        dx,dy=dy,-dx\n    else:\n        dx,dy=-dy,dx\n    x+=dx\n    y+=dy\nprint(sum(v==1 for v in g.values()))",
+  "why": "It looks like Langton's ant, tempting recall of the two-colour version, and it needs exact 2D position, heading and colour tracking.",
+  "trade": "clockmaker",
+  "gen": 1,
+  "answer": "1"
+ },
+ {
+  "name": "rolling-die-footprints",
+  "prompt": "A standard die (opposite faces add up to 7) sits on a grid of squares. At the start 1 is on top, 2 faces north and 3 faces east. The die is rolled over its edge, one square at a time, in these directions, in this order: north, east, east, south, west, north, north, east, south, west, west, north. After each of the 12 rolls, write down the number on the BOTTOM face, touching the grid. Do not count the starting position. What is the sum of the 12 numbers? Give a number.",
+  "code": "t,n,e=1,2,3\ns=0\nfor d in 'NEESWNNESWWN':\n    if d=='N': t,n=7-n,t\n    elif d=='S': t,n=n,7-t\n    elif d=='E': t,e=7-e,t\n    else: t,e=e,7-t\n    s+=7-t\nprint(s)",
+  "why": "Loses track of orientation over a chain of rolls, or skips steps and reports top faces instead of bottom ones.",
+  "trade": "mapmaker",
+  "gen": 1,
+  "answer": "51"
+ },
+ {
+  "name": "cornerless-painted-cube",
+  "prompt": "A 4x4x4 cube is built from 64 unpainted unit cubes. The 4 unit cubes at the corners of the TOP layer are taken away; the 4 at the corners of the bottom layer stay. The remaining solid of 60 unit cubes is then painted on every exposed face, including the underside and the faces newly exposed by the removal. Then it is taken apart. How many of the 60 unit cubes have exactly three painted faces? Give a number.",
+  "code": "from itertools import product\nS=set(product(range(4),repeat=3))-{(x,y,3) for x in (0,3) for y in (0,3)}\nD=[(1,0,0),(-1,0,0),(0,1,0),(0,-1,0),(0,0,1),(0,0,-1)]\nprint(sum(sum((x+a,y+b,z+c) not in S for a,b,c in D)==3 for x,y,z in S))",
+  "why": "Recites the classic painted-cube counts (8 corners have three faces) and misses neighbours that gain a painted face.",
+  "trade": "mapmaker",
+  "gen": 1,
+  "answer": "16"
+ },
+ {
+  "name": "folded-strip-layers",
+  "prompt": "A paper strip is divided into 16 equal squares, numbered 1 to 16 from left to right. It lies flat on a table. Fold it in half by lifting the right half and laying it over on top of the left half, so that the right end lands on the left end. Do exactly the same with the folded strip again and again, four folds in all, each time bringing the right half over on top of the left half. You now have a stack 16 layers thick and one square wide. Counting from the top, with the top layer as the 1st, which number is on the 6th layer? Give a number.",
+  "code": "c=[[i] for i in range(1,17)]\nwhile len(c)>1:\n    n=len(c)\n    c=[c[n-1-i][::-1]+c[i] for i in range(n//2)]\nprint(c[0][5])",
+  "why": "Forgets that a folded-over stack reverses its layer order as well as its left-right order, or guesses a pattern.",
+  "trade": "mapmaker",
+  "gen": 1,
+  "answer": "11"
+ },
+ {
+  "name": "ant-black-squares",
+  "prompt": "An ant stands on an endless grid of white squares, facing north. It repeats this step: if the square it stands on is white, it turns 90 degrees right; if black, it turns 90 degrees left. Then it flips the colour of that square (white to black, black to white) and moves one square forward in its new direction. After exactly 22 such steps, how many squares of the grid are black? Give a number.",
+  "code": "x=y=0\ndx,dy=0,1\nB=set()\nfor _ in range(22):\n    if (x,y) in B:\n        dx,dy=-dy,dx\n        B.remove((x,y))\n    else:\n        dx,dy=dy,-dx\n        B.add((x,y))\n    x+=dx\n    y+=dy\nprint(len(B))",
+  "why": "Recognises Langton's ant and recalls or estimates a count instead of tracking position, heading and colours step by step.",
+  "trade": "mapmaker",
+  "gen": 1,
+  "answer": "8"
+ },
+ {
+  "name": "extra-digit-pi",
+  "prompt": "Here is a string of digits, to be taken exactly as printed:\n\n3.141592653589793238462643383279502884197169399937510\n\nHow many times does the digit 9 appear in the printed string? Give a number.",
+  "code": "s='3.141592653589793238462643383279502884197169399937510'\nprint(s.count('9'))",
+  "why": "Recites the 50 decimals of pi from memory (eight 9s) and misses the extra 9 slipped into a run of 9s",
+  "trade": "forger",
+  "gen": 1,
+  "answer": "9"
+ },
+ {
+  "name": "finished-files-fruit",
+  "prompt": "Count the letter F in this sentence:\n\nFINISHED FILES ARE THE FRUIT OF YEARS OF SCIENTIFIC STUDY COMBINED WITH THE EXPERIENCE OF YEARS\n\nHow many are there? Give a number.",
+  "code": "s='FINISHED FILES ARE THE FRUIT OF YEARS OF SCIENTIFIC STUDY COMBINED WITH THE EXPERIENCE OF YEARS'\nprint(s.count('F'))",
+  "why": "Recalls the famous answer 6 instead of counting; RESULT was quietly changed to FRUIT, adding an F",
+  "trade": "forger",
+  "gen": 1,
+  "answer": "7"
+ },
+ {
+  "name": "five-bridge-torch",
+  "prompt": "Five people must cross a bridge at night. They have one torch, and every crossing, in either direction, needs the torch carried by someone crossing. At most two people can be on the bridge at once, and a pair walks at the slower one's pace. The torch cannot be thrown. Alone, they take 1, 5, 6, 8 and 9 minutes to cross. What is the fewest minutes in which all five can get across? Give a number.",
+  "code": "import heapq\nfrom itertools import combinations\nT=(1,5,6,8,9)\nstart=(frozenset(range(5)),0)\ndist={start:0}\nq=[(0,0,start)]\nn=0\nwhile q:\n    d,_,(left,side)=heapq.heappop(q)\n    if d>dist[(left,side)]:\n        continue\n    if not left:\n        print(d)\n        break\n    here=left if side==0 else frozenset(range(5))-left\n    for k in (1,2):\n        for c in combinations(sorted(here),k):\n            c=frozenset(c)\n            s=(left-c if side==0 else left|c,1-side)\n            nd=d+max(T[i] for i in c)\n            if nd<dist.get(s,10**9):\n                dist[s]=nd\n                n+=1\n                heapq.heappush(q,(nd,n,s))",
+  "why": "Recites the 'send the two slowest together' trick from the 1-2-5-10 version without checking that escorting by the fastest is cheaper here",
+  "trade": "forger",
+  "gen": 1,
+  "answer": "31"
+ },
+ {
+  "name": "lockers-two-absent",
+  "prompt": "A school has 100 closed lockers, numbered 1 to 100, and 100 students, numbered 1 to 100. Student k's job is to toggle every locker whose number is a multiple of k (open it if closed, close it if open). Today students 2 and 3 are absent, and nobody does their jobs. All the other 98 students do theirs once. How many lockers are open at the end? Give a number.",
+  "code": "o=[False]*101\nfor k in range(1,101):\n    if k in (2,3):\n        continue\n    for m in range(k,101,k):\n        o[m]=not o[m]\nprint(sum(o))",
+  "why": "Leans on the memorised 'perfect squares, so 10' result and slips when patching it for lockers divisible by 2, by 3 or by both",
+  "trade": "forger",
+  "gen": 1,
+  "answer": "49"
+ },
+ {
+  "name": "alphabet-twentieth",
+  "prompt": "Write the whole numbers from 1 to 40 as English words (one, two, three, ..., thirty-nine, forty). Now sort these 40 words into alphabetical order, as in a dictionary, ignoring hyphens (so twenty-one is treated as twentyone). If one word is the beginning of another, the shorter word comes first. Which number is in 20th place in the sorted list? Answer in digits.",
+  "code": "o='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()\nw={i+1:x for i,x in enumerate(o)}\nfor b,t in ((20,'twenty'),(30,'thirty')):\n    w[b]=t\n    for i in range(1,10):\n        w[b+i]=t+o[i-1]\nw[40]='forty'\nprint(sorted(w,key=lambda n:w[n])[19])",
+  "why": "Guesses a rank in a sorted list instead of actually building the list, and miscounts the large clusters of words starting with t.",
+  "trade": "magician",
+  "gen": 2,
+  "answer": "35"
+ },
+ {
+  "name": "bent-gettysburg",
+  "prompt": "Take this text exactly as printed, even where it differs from a text you know:\n\n\"Four score and seven years ago our our fathers brought forth on that continent a new nation, conceived in liberty, and and dedicated to the the proposition that all men were created equal.\"\n\nHow many times does the letter t appear between the quotation marks? Count every occurrence. Give a number.",
+  "code": "s='Four score and seven years ago our our fathers brought forth on that continent a new nation, conceived in liberty, and and dedicated to the the proposition that all men were created equal.'\nprint(s.lower().count('t'))",
+  "why": "Reads the memorised speech instead of the printed one, silently repairing doubled and swapped words, on top of weak letter counting.",
+  "trade": "magician",
+  "gen": 2,
+  "answer": "17"
+ },
+ {
+  "name": "stuttering-pi",
+  "prompt": "Here is a string of digits. It is not exactly pi, so take it as printed:\n\n3.14159926535897993238462643383279950288419971693999375105899\n\nHow many times does the digit 9 appear in the printed string? Give a number.",
+  "code": "print('3.14159926535897993238462643383279950288419971693999375105899'.count('9'))",
+  "why": "Recall of the real digits of pi overrides the printed ones, and runs of repeated 9s get merged into one token and undercounted.",
+  "trade": "magician",
+  "gen": 2,
+  "answer": "15"
+ },
+ {
+  "name": "ant-forty-steps",
+  "prompt": "An endless grid of squares is all white. An ant stands on one square, facing north. At each step it does this, in order: if its square is white, it turns 90 degrees right, paints that square black, and moves one square forward. If its square is black, it turns 90 degrees left, paints that square white, and moves one square forward. After exactly 40 steps, how many squares are black? Give a number.",
+  "code": "b=set()\nx=y=0\ndx,dy=0,1\nfor _ in range(40):\n    if (x,y) in b:\n        dx,dy=-dy,dx\n        b.remove((x,y))\n    else:\n        dx,dy=dy,-dx\n        b.add((x,y))\n    x+=dx\n    y+=dy\nprint(len(b))",
+  "why": "Recognises Langton's ant and recalls or estimates a count instead of tracking position, heading and colours through every step.",
+  "trade": "magician",
+  "gen": 2,
+  "answer": "12"
+ },
+ {
+  "name": "shortened-pi-length",
+  "prompt": "Here is a number, to be taken exactly as printed:\n\n3.141592653589793238462643832795028419716939937510\n\nHow many digits are printed after the decimal point? Give a number.",
+  "code": "s = '3.141592653589793238462643832795028419716939937510'\nprint(len(s.split('.')[1]))",
+  "why": "Recites the familiar 50 decimals of pi instead of noticing that digits are missing from the printed string",
+  "trade": "lawyer",
+  "gen": 2,
+  "answer": "48"
+ },
+ {
+  "name": "seam-letter-pairs",
+  "prompt": "Write the whole numbers from 1 to 30 as English words in order, in lower case, with no spaces, hyphens or commas, so that they form one long string: onetwothreefour...twentyninethirty. In how many places in this string is a letter 'e' immediately followed by a letter 't'? Pairs that span the end of one number and the start of the next count too. Give a number.",
+  "code": "u = ['one','two','three','four','five','six','seven','eight','nine','ten','eleven','twelve','thirteen','fourteen','fifteen','sixteen','seventeen','eighteen','nineteen']\nw = u + ['twenty'] + ['twenty' + x for x in u[:9]] + ['thirty']\ns = ''.join(w)\nprint(sum(s[i:i+2] == 'et' for i in range(len(s)-1)))",
+  "why": "Handles words as whole units, so it skips letter pairs across word seams or estimates the count",
+  "trade": "lawyer",
+  "gen": 2,
+  "answer": "8"
+ },
+ {
+  "name": "spared-once-circle",
+  "prompt": "Eleven people, numbered 1 to 11, stand in a circle in that order. Starting with person 1 and going around in order, they count aloud 1, 2, 3, then 1, 2, 3 again, and so on, each person still in the circle saying one number in turn. Whoever says 3 leaves the circle at once, unless that person has an even number and is saying 3 for the first time; in that case the person stays. Either way, the next person still in the circle says 1. This goes on until only one person is left. What is that person's number?",
+  "code": "c = list(range(1, 12))\nspared = set()\ni = 0\nwhile len(c) > 1:\n    i = (i + 2) % len(c)\n    p = c[i]\n    if p % 2 == 0 and p not in spared:\n        spared.add(p)\n        i = (i + 1) % len(c)\n    else:\n        c.pop(i)\n        i %= len(c)\nprint(c[0])",
+  "why": "Slides into the standard Josephus routine and loses track of who has already used the one-time exception",
+  "trade": "lawyer",
+  "gen": 2,
+  "answer": "4"
+ },
+ {
+  "name": "conditional-door-rounds",
+  "prompt": "Twenty doors in a row, numbered 1 to 20, are all closed. In round 1 every door is opened. Then come rounds 2, 3, 4, and so on up to 20, in that order. In round k, every door whose number is a multiple of k is switched (open becomes closed, closed becomes open), except that if door k-1 is closed when round k begins, round k is skipped and nothing is switched. How many doors are open after round 20? Give a number.",
+  "code": "d = [False] + [True] * 20\nfor k in range(2, 21):\n    if d[k-1]:\n        for m in range(k, 21, k):\n            d[m] = not d[m]\nprint(sum(d[1:]))",
+  "why": "Recites the perfect-squares answer of the locker puzzle, or slips in state tracking when rounds are skipped",
+  "trade": "lawyer",
+  "gen": 2,
+  "answer": "11"
+ },
+ {
+  "name": "doubled-letters-across-joins",
+  "prompt": "Write the whole numbers from 1 to 40 as lower-case English words (one, two, three, ..., thirty-nine, forty). Remove all hyphens and join everything into one long string with no spaces, in order: onetwothreefour...thirtynineforty. In how many places in this string is a letter immediately followed by the same letter? Pairs formed where one number's word ends and the next begins count too. Give a number.",
+  "code": "o='one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split()\nt={2:'twenty',3:'thirty',4:'forty'}\ndef w(n):\n    if n<20: return o[n-1]\n    return t[n//10]+(o[n%10-1] if n%10 else '')\ns=''.join(w(n) for n in range(1,41))\nprint(sum(a==b for a,b in zip(s,s[1:])))",
+  "why": "Counts letters from a feeling for each word instead of spelling the string out, and misses pairs hidden across word joins.",
+  "trade": "clockmaker",
+  "gen": 2,
+  "answer": "13"
+ },
+ {
+  "name": "almost-pi-nines",
+  "prompt": "Here is a string of digits, to be taken exactly as printed:\n\n3.14159265358997932384626433832799502884199716939993751\n\nHow many times does the digit 9 appear in the printed string? Give a number.",
+  "code": "print('3.14159265358997932384626433832799502884199716939993751'.count('9'))",
+  "why": "Recites the memorised digits of pi over the printed ones, so the extra inserted 9s are dropped or miscounted.",
+  "trade": "clockmaker",
+  "gen": 2,
+  "answer": "12"
+ },
+ {
+  "name": "self-changing-ring",
+  "prompt": "Ten boxes, numbered 0 to 9, stand in a ring, with box 0 following box 9. Boxes 0 to 9 hold, in order: 3 7 4 1 8 2 6 5 9 2. You start at box 0. One step goes like this: read the number v in your box. Replace it in that box with v+1, except that a 9 is replaced with 0. Then, if v is even, move v boxes forward (towards higher numbers); if v is odd, move v boxes backward. Here v is always the number you read, before the replacement. If v is 0, you stay where you are. After exactly 24 steps, what is the number of the box you are at?",
+  "code": "a=[3,7,4,1,8,2,6,5,9,2]\np=0\nfor _ in range(24):\n    v=a[p]\n    a[p]=(v+1)%10\n    p=(p+(v if v%2==0 else -v))%10\nprint(p)",
+  "why": "Reads a box's original value from the prompt instead of its updated value on a later visit; one slip changes the whole path.",
+  "trade": "clockmaker",
+  "gen": 2,
+  "answer": "3"
+ },
+ {
+  "name": "reversing-circle",
+  "prompt": "Twelve people, numbered 1 to 12, stand in a circle in that order. Starting with person 1 and going towards higher numbers, they count aloud 1, 2, 3, 4, one number each. Whoever says 4 leaves the circle, with one exception: an even-numbered person who says 4 for the first time stays, and leaves only on saying 4 a second time. Each time someone says 4, whether they leave or stay, the direction of counting reverses, and the count restarts at 1 with the next person still in the circle in the new direction from the one who said 4. This goes on until one person is left. What is that person's number?",
+  "code": "c=list(range(1,13))\nused=set()\ni=0\nd=1\nwhile len(c)>1:\n    i=(i+3*d)%len(c)\n    p=c[i]\n    d=-d\n    if p%2==0 and p not in used:\n        used.add(p)\n        i=(i+d)%len(c)\n    else:\n        c.pop(i)\n        i=(i if d==1 else i-1)%len(c)\nprint(c[0])",
+  "why": "Slides into the standard Josephus routine and loses the direction, the used-up exemptions or the gaps left by people who are gone.",
+  "trade": "clockmaker",
+  "gen": 2,
+  "answer": "3"
+ },
+ {
+  "name": "upside-down-strip",
+  "prompt": "A paper strip carries this row of 36 letters:\n\nbdqpddbqpbqqdpbbpdqbdpqdbbqpdpbqddpq\n\nTurn the strip upside down by rotating it half a turn (180 degrees) on the table. Each b now reads as q, each q as b, each d as p, and each p as d, and the row now runs in the opposite order. Read the turned strip from left to right and compare it with the original row, place by place: 1st with 1st, 2nd with 2nd, and so on. In how many of the 36 places is the letter the same in both? Give a number.",
+  "code": "s='bdqpddbqpbqqdpbbpdqbdpqdbbqpdpbqddpq'\nm={'b':'q','q':'b','d':'p','p':'d'}\nt=''.join(m[c] for c in reversed(s))\nprint(sum(a==b for a,b in zip(s,t)))",
+  "why": "Reads tokens rather than single letters, and estimates the reversal and matching instead of going place by place",
+  "trade": "mapmaker",
+  "gen": 2,
+  "answer": "12"
+ },
+ {
+  "name": "largest-island",
+  "prompt": "On this map, # is land and . is water:\n\n##.#..##.#\n.#.##.#..#\n.#..#.##.#\n.##.#..#..\n#..##.##.#\n##.#..#.##\n.#.#.##.#.\n.###.#..#.\n#....##.##\n##.##.#..#\n\nTwo land cells belong to the same island only if you can go from one to the other over land by steps up, down, left or right. Cells that touch only at a corner are not joined. How many land cells does the largest island have? Give a number.",
+  "code": "g='''##.#..##.#\n.#.##.#..#\n.#..#.##.#\n.##.#..#..\n#..##.##.#\n##.#..#.##\n.#.#.##.#.\n.###.#..#.\n#....##.##\n##.##.#..#'''.split()\nland={(r,c) for r,row in enumerate(g) for c,x in enumerate(row) if x=='#'}\nbest=0\nwhile land:\n    stack=[land.pop()]\n    n=0\n    while stack:\n        r,c=stack.pop()\n        n+=1\n        for q in ((r+1,c),(r-1,c),(r,c+1),(r,c-1)):\n            if q in land:\n                land.remove(q)\n                stack.append(q)\n    best=max(best,n)\nprint(best)",
+  "why": "Loses vertical alignment in a text grid, so it miscounts winding shapes; the two largest islands differ by one cell",
+  "trade": "mapmaker",
+  "gen": 2,
+  "answer": "16"
+ },
+ {
+  "name": "folded-map-layer",
+  "prompt": "A square map is divided into 4 rows of 4 squares, numbered 1 to 16 row by row: 1 2 3 4 in the top row, 13 14 15 16 in the bottom row. It lies flat on a table. Make four folds, in this order:\n1. Fold the right half over onto the left half.\n2. Fold the bottom half up and over onto the top half.\n3. Fold the right half over onto the left half.\n4. Fold the bottom half up and over onto the top half.\nEach fold lifts the whole moving half, with all its layers, and lays it on top of the other half. You now have a stack of 16 squares. Counting from the top, with the top square as 1st, what number is on the 11th square? Give a number.",
+  "code": "g=[[[4*r+c+1] for c in range(4)] for r in range(4)]\ndef right(g):\n    w=len(g[0])\n    return [[row[w-1-c][::-1]+row[c] for c in range(w//2)] for row in g]\ndef bottom(g):\n    h=len(g)\n    return [[g[h-1-r][c][::-1]+g[r][c] for c in range(len(g[0]))] for r in range(h//2)]\nfor f in (right,bottom,right,bottom):\n    g=f(g)\nprint(g[0][0][10])",
+  "why": "Forgets that a folded stack reverses its layer order, or mirrors positions wrongly",
+  "trade": "mapmaker",
+  "gen": 2,
+  "answer": "15"
+ },
+ {
+  "name": "painting-ant",
+  "prompt": "An ant stands on one square of an endless grid of white squares, facing north. It makes 45 steps. In each step it does the following, in this order:\n- If the square it stands on is white, it turns 90 degrees right and paints that square black. If the square is black, it turns 90 degrees left and paints that square white.\n- Then it moves one square forward in the direction it now faces.\n\nHow many squares are black after the 45th step? Give a number.",
+  "code": "x=y=0\ndx,dy=0,1\nb=set()\nfor _ in range(45):\n    if (x,y) in b:\n        dx,dy=-dy,dx\n        b.remove((x,y))\n    else:\n        dx,dy=dy,-dx\n        b.add((x,y))\n    x+=dx\n    y+=dy\nprint(len(b))",
+  "why": "Recognises Langton's ant and recalls or guesses a count, or slips in tracking heading and revisited squares",
+  "trade": "mapmaker",
+  "gen": 2,
+  "answer": "15"
+ },
+ {
+  "name": "sieve-double-step",
+  "prompt": "Read this Python program exactly as written:\n\nn = 100\nis_prime = [True] * (n + 1)\nis_prime[0] = is_prime[1] = False\nfor p in range(2, 11):\n    if is_prime[p]:\n        for m in range(p * p, n + 1, 2 * p):\n            is_prime[m] = False\nprint(sum(is_prime))\n\nWhat number does it print?",
+  "code": "n = 100\nis_prime = [True] * (n + 1)\nis_prime[0] = is_prime[1] = False\nfor p in range(2, 11):\n    if is_prime[p]:\n        for m in range(p * p, n + 1, 2 * p):\n            is_prime[m] = False\nprint(sum(is_prime))",
+  "why": "Recognises the sieve of Eratosthenes and recites 25, missing that the step 2*p, safe for odd primes, lets 6, 10, 14 and so on survive",
+  "trade": "forger",
+  "gen": 2,
+  "answer": "49"
+ },
+ {
+  "name": "forged-pi-rises",
+  "prompt": "Here is a string of digits, to be taken exactly as printed:\n\n31415926535897932384626433832795028841791693993751058209\n\nGo through it from left to right and look at each pair of neighbouring digits (first and second, second and third, and so on). In how many of these pairs is the right digit strictly larger than the left digit? Give a number.",
+  "code": "s = '31415926535897932384626433832795028841791693993751058209'\nprint(sum(a < b for a, b in zip(s, s[1:])))",
+  "why": "Recites the memorised digits of pi over the altered printed ones, and estimates a long running tally instead of keeping it",
+  "trade": "forger",
+  "gen": 2,
+  "answer": "26"
+ },
+ {
+  "name": "gettysburg-letter-t",
+  "prompt": "Take this sentence exactly as printed:\n\nFour score and seven years ago our fathers brought forth on that continent a new nation, conceived in liberty, and dedicated to the proposition that all men are treated equal.\n\nHow many times does the letter t appear in the sentence? Count every occurrence, so a word with several t's adds several. Give a number.",
+  "code": "s = 'Four score and seven years ago our fathers brought forth on that continent a new nation, conceived in liberty, and dedicated to the proposition that all men are treated equal.'\nprint(s.lower().count('t'))",
+  "why": "Reads the famous wording from memory, skipping the swaps 'that' for 'this' and 'treated' for 'created', and miscounts letters inside tokens",
+  "trade": "forger",
+  "gen": 2,
+  "answer": "17"
+ },
+ {
+  "name": "number-words-n",
+  "prompt": "Write out the whole numbers from 1 to 79 as English words: one, two, three, and so on up to seventy-eight, seventy-nine. How many times does the letter 'n' appear in the whole list? Count every occurrence, so a word with several n's adds several. Give a number.",
+  "code": "ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']\ntens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy']\ndef w(k):\n    if k < 20:\n        return ones[k]\n    return tens[k // 10] + ('-' + ones[k % 10] if k % 10 else '')\nprint(sum(w(k).count('n') for k in range(1, 80)))",
+  "why": "Counts letters by shortcut and forgets that nine and seventeen hold two n's, nineteen three, and that twenty and seventy add one in every number of their decade",
+  "trade": "forger",
+  "gen": 2,
+  "answer": "60"
+ }
+]

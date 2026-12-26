@@ -54,6 +54,7 @@ settings, by more than one measure.
 - [REPAY under compaction](26-repay-under-compaction.md): a task that compacts 5-9 times; compact.indra saves 19%; the read ledger costs (its recall feeds the next compaction).
 - [One open session](36-one-open-session.md): `chain_exam.py --live` runs a test as one open session, not a `--resume` per turn (which re-fired start hooks every turn); the 11-29 reply-style rerun gives the same verdict: lean-long stands.
 - [Eight tasks](36-eight-tasks.md): the bench sees savings over about 15% only (--power); --keys and a preflight stop broken keys; budget.plan tells every session the week's usage; tickets.py gives the next free number; a long cloud session ran with no GithubMaster settings, 29% of its bill was waking after an hour.
+- [20-skills-on-long-sessions](20-skills-on-long-sessions.md): All named skills and dozens more were tested on the long task: none beat lean-long, so step 6 had no winner to add and nothing waits on Max
 
 ## Not yet specified
 

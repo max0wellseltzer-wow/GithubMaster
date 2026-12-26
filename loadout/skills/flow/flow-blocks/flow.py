@@ -13,6 +13,7 @@
     python flow.py done [--exit E] [--note TEXT] record the current block and move on
     python flow.py drive FLOW --model haiku [--max-usd N] [--goal TEXT] [--allow 'RULE;RULE'] [--resume]   run each block headless
                                                  with claude -p (the flow's own commands are allowed; --allow adds more; --resume goes on with a stopped run)
+    python flow.py zoom [FLOW] [DEPTH]           a flow as one block (0), its parts (1), their parts (2)...; no FLOW: the run that is on
     python flow.py works                         the proven workflows by set: what starts each, what it leaves, its skills
     python flow.py pick "<plain words>"          the flow for it, or none: no model is asked (works/shared.py)
     python flow.py lessons | learn "<text>"      what earlier runs of any flow learned here / one more line
@@ -32,6 +33,11 @@ check: the run stays where it is, never a silent pass. A command may freeze file
 changed one turns every gate red. So does a .json or a sealed/ file that a check wrote and somebody edited since, and a
 block whose text is not the one the run started with. `works NAME ...` in a command is works/NAME.py beside this file;
 one that ends without its EXIT line has crashed, and that is BROKEN too.
+
+A step may bring its own guards, and they go when it ends: `guards: secrets.write, Edit(src/*)` in a block or at the head of
+a flow, `guards="..."` on a step, `loop` or `use` line. A guard is one of GithubMaster's pieces, or a rule in the form of a
+permission rule: what may not be done. The kit flow.guards is the hook that asks them (works/duty.py puts them on). A run
+that names guards is refused where that hook does not answer; `run --unguarded` goes without, and says so at every step.
 
 One flow's result starts the next. A check that found work of its own kind leaves {dir}/next.json (a proved bug names
 red-lock and the bug), and when the run ends well that flow starts by itself, at most LINKS in a chain, never the same
@@ -61,8 +67,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KINDS = {"think", "do", "check", "decide", "play", "carry"}
-FIELDS = {"name", "kind", "does", "in", "out", "exits", "cost", "run", "gate", "skill"}
-HEADS = "goal|budget|set|why|when|leaves|skills|needs|vars|then"     # a flow's own header lines
+FIELDS = {"name", "kind", "does", "in", "out", "exits", "cost", "run", "gate", "skill", "guards"}
+HEADS = "goal|guards|budget|set|why|when|leaves|skills|needs|vars|then"     # a flow's own header lines
 SETS = ("productive", "fascinating", "joining")
 WORKS, TRIES, SECONDS, LINKS = HERE / "works", 3, 1800, 3
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -82,6 +88,11 @@ def found(repo: Path, what: str) -> dict:
     return hits
 
 
+def guard_list(text: str) -> list[str]:
+    """`secrets.write, Bash(git push, x)` as names and rules: a comma inside brackets is part of the rule."""
+    return list(dict.fromkeys(x.strip() for x in re.split(r",(?![^()]*\))", text) if x.strip()))
+
+
 def block(repo: Path, name: str) -> dict | None:
     path = found(repo, "blocks").get(name)
     if not path:
@@ -95,6 +106,7 @@ def block(repo: Path, name: str) -> dict | None:
             fields[key.strip()] = value.strip()
     for key in ("in", "out", "exits", "skill"):
         fields[key] = [x.strip() for x in fields.get(key, "").split(",") if x.strip()]
+    fields["guards"] = guard_list(fields.get("guards", ""))
     fields.update(body=text[head.end():].strip() if head else text.strip(), path=path, file=path.stem)
     return fields
 
@@ -116,6 +128,7 @@ def block_faults(b: dict) -> list[str]:
         words = split(line)
         if words[:1] == ["works"] and not (WORKS / f"{(words + ['?'])[1]}.py").is_file():
             bad.append(f"block {name}: no works/{(words + ['?'])[1]}.py")
+    bad += [f"block {name}: {why}" for why in duty().faults(b["guards"])] if b["guards"] else []
     extra = set(b) - FIELDS - {"body", "path", "file"}
     bad += [f"block {name}: unknown header lines {sorted(extra)}"] * bool(extra)
     return bad
@@ -130,7 +143,8 @@ def split(text: str, windows: bool | None = None) -> list:
 
 
 def parse(repo: Path, name: str, seen: tuple = ()) -> tuple[dict, list, list]:
-    """(header, steps, faults). A step is ("block", name, args, where) or ("loop", {max, until, body, where})."""
+    """(header, steps, faults). A step is ("block", name, args, where, post) or ("loop", {max, until, body, where, post}).
+    Its post is {"in": the flows it stands in, "guards": what those flows, its loops and its own line put on duty}."""
     path = found(repo, "flows").get(name)
     if name in seen:
         return {}, [], ["use cycle: " + " -> ".join(seen + (name,))]
@@ -156,22 +170,35 @@ def parse(repo: Path, name: str, seen: tuple = ()) -> tuple[dict, list, list]:
             bad.append(f"{where}: {why}")
             continue
         if words[0] == "use":
-            if len(words) != 2:
-                bad.append(f"{where}: use takes one flow name")
+            if len(words) < 2 or any(not w.startswith("guards=") for w in words[2:]):
+                bad.append(f"{where}: use takes one flow name, and guards= if it needs more")
                 continue
             _, more, why = parse(repo, words[1], seen + (name,))
             bad += [f"{where}: {w}" for w in why]
+            post_all(more, [g for w in words[2:] for g in guard_list(w[7:])], f"{words[1]}:{number}")
             steps.extend(more)
         elif words[0] == "loop":
             opts = dict(w.split("=", 1) for w in words[1:] if "=" in w)
-            loop = {"max": opts.get("max", ""), "until": opts.get("until", ""), "else": opts.get("else", ""), "body": [], "where": where}
+            loop = {"max": opts.get("max", ""), "until": opts.get("until", ""), "else": opts.get("else", ""), "body": [], "where": where,
+                    "post": {"in": [], "guards": guard_list(opts.get("guards", ""))}}
             steps.append(("loop", loop))
             stack.append((indent, loop["body"]))
         else:
             args = dict(w.split("=", 1) for w in words[1:] if "=" in w)
             bad += [f"{where}: argument {w!r} is not key=value" for w in words[1:] if "=" not in w]
-            steps.append(("block", words[0], args, where))
+            steps.append(("block", words[0], args, where, {"in": [], "guards": guard_list(args.pop("guards", ""))}))
+    post_all(root, guard_list(head.get("guards", "")))
     return head, root, bad
+
+
+def post_all(steps: list, guards: list, inside: str = "") -> None:
+    """These guards, and the flow they are in, for every step here; a loop's own guards go to the steps in it."""
+    for step in steps:
+        post = step[4] if step[0] == "block" else step[1]["post"]
+        post["guards"] = list(dict.fromkeys(guards + post["guards"]))
+        post["in"] = [inside] * bool(inside) + post["in"]
+        if step[0] == "loop":
+            post_all(step[1]["body"], post["guards"], inside)
 
 
 def names_in(steps: list) -> set:
@@ -203,6 +230,7 @@ def faults(repo: Path, name: str) -> list[str]:
     def walk(steps: list) -> None:
         for step in steps:
             if step[0] == "block":
+                bad.extend(f"{step[3]}: {why}" for why in (duty().faults(step[4]["guards"]) if step[4]["guards"] else []))
                 b = block(repo, step[1])
                 bad.extend(block_faults(b) if b else [f"{step[3]}: no block named {step[1]}"])
                 stops = [e for e in step[2].get("stop", "").split("|") if e]
@@ -233,17 +261,18 @@ def faults(repo: Path, name: str) -> list[str]:
     return list(dict.fromkeys(bad))
 
 
-def flatten(steps: list, prog: list | None = None) -> list:
+def flatten(repo: Path, steps: list, prog: list | None = None) -> list:
     prog = [] if prog is None else prog
     for step in steps:
         if step[0] == "block":
-            prog.append({"op": "block", "name": step[1], "args": step[2]})
+            own = (block(repo, step[1]) or {}).get("guards", [])
+            prog.append({"op": "block", "name": step[1], "args": step[2], "in": step[4]["in"], "guards": list(dict.fromkeys(step[4]["guards"] + own))})
             continue
         start = len(prog)
-        prog.append({"op": "loop", "max": int(step[1]["max"]), "until": step[1]["until"], "else": step[1]["else"]})
-        flatten(step[1]["body"], prog)
+        prog.append({"op": "loop", "max": int(step[1]["max"]), "until": step[1]["until"], "else": step[1]["else"], "in": step[1]["post"]["in"]})
+        flatten(repo, step[1]["body"], prog)
         prog[start]["end"] = len(prog)
-        prog.append({"op": "end", "start": start})
+        prog.append({"op": "end", "start": start, "in": step[1]["post"]["in"]})
     return prog
 
 
@@ -256,6 +285,61 @@ def price(repo: Path, steps: list) -> int:
         else:
             turns += int(step[1]["max"]) * price(repo, step[1]["body"])
     return turns
+
+
+def zoomed(repo: Path, name: str, goal: str, prog: list, depth: int, here: int = -1) -> str:
+    """The flow from `depth` flows deep. 0: all of it is one block. Each number more opens the flows of one level more.
+    What a whole opened flow has on duty is said once, at its name; a step names only what it adds."""
+    def common(ops: list) -> list:
+        return [g for g in ops[0]["guards"] if all(g in op["guards"] for op in ops)] if ops else []
+
+    held = {}
+
+    def folded(label: str, ops: list, at: range) -> str:
+        blocks = [op for op in ops if op["op"] == "block"]
+        inner = {tuple(op["in"][:n]) for op in ops for n in range(1, len(op["in"]) + 1)} - {tuple(ops[0]["in"][:n]) for n in range(depth + 1)}
+        said = [g for g in dict.fromkeys(g for op in blocks for g in op.get("guards", [])) if g not in held[tuple(ops[0]["in"][:depth - 1])]] if depth else \
+            list(dict.fromkeys(g for op in blocks for g in op.get("guards", [])))
+        again = any(op["op"] == "loop" for op in ops)
+        return (f"[{label}] {len(blocks)} step{'s' * (len(blocks) != 1)}" + ", some in rounds" * again + f", {len(inner)} flow{'s' * (len(inner) != 1)} inside" * bool(inner)
+                + (f", brings {', '.join(said)}" if len(said) < 5 else f", brings {len(said)} guards") * bool(said) + "   <- the run is here" * (here in at))
+
+    if depth < 1:
+        return folded(name, prog, range(len(prog))) + f"\n  {goal}" * bool(goal)
+    every = common([op for op in prog if op["op"] == "block" and "guards" in op])
+    out, i, ends, opened = [f"{name}" + f"  (on duty throughout: {', '.join(every)})" * bool(every)] + [f"  {goal}"] * bool(goal), 0, [], []
+    held[()] = every
+    while i < len(prog):
+        op = prog[i]
+        path = op.get("in", [])
+        opened = opened[:next((n for n, (a, b) in enumerate(zip(opened, path)) if a != b), min(len(opened), len(path)))]
+        while len(opened) < min(len(path), depth):                 # a flow begins: folded at this depth, or opened
+            opened = path[:len(opened) + 1]
+            j = next((k for k in range(i, len(prog)) if prog[k].get("in", [])[:len(opened)] != opened), len(prog))
+            pad, label = "  " * (len(opened) + len(ends)), opened[-1].partition(":")[0]
+            if len(opened) == depth:
+                out.append(pad + folded(label, prog[i:j], range(i, j)))
+                break
+            held[tuple(opened)] = common([x for x in prog[i:j] if x["op"] == "block"])
+            more = [g for g in held[tuple(opened)] if g not in held[tuple(opened[:-1])]]
+            out.append(f"{pad}{label}:" + f"  (on duty throughout: {', '.join(more)})" * bool(more))
+        if len(opened) == depth:
+            i, opened = j, opened[:-1]
+            continue
+        pad = "  " * (len(opened) + len(ends) + 1)
+        if op["op"] == "loop":
+            out.append(f"{pad}up to {op['max']} times, until {op['until']}:")
+            ends.append(op["end"])
+        elif op["op"] == "end":
+            ends.pop()
+        else:
+            more = [g for g in op.get("guards", []) if g not in held[tuple(opened)]]
+            does = (block(repo, op["name"]) or {}).get("does", "")
+            does = "; ".join(f"{k}: {v}" for k, v in op["args"].items()) or does        # what this step is told says more than what its block does
+            does = does if len(does) < 100 else does[:97].rsplit(" ", 1)[0] + " ..."
+            out.append(f"{pad}{op['name']}: {does}" + f"  [on duty: {', '.join(more)}]" * bool(more) + "   <- the run is here" * (i == here))
+        i += 1
+    return "\n".join(out)
 
 
 # ---- runs -------------------------------------------------------------------------------------------------
@@ -284,6 +368,8 @@ def save(repo: Path, state: dict) -> None:
     log = Path(repo) / ".flow" / state["id"] / "log.jsonl"
     state["tip"] = sha([x for x in read(log).split("\n") if x.strip()][-1]) if log.is_file() else ""
     (Path(repo) / ".flow" / state["id"] / "state.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
+    if "posts" in state:
+        duty().post(repo, state)
 
 
 def log_add(repo: Path, state: dict, line: dict) -> None:
@@ -306,7 +392,7 @@ def frozen(repo: Path, state: dict) -> list[str]:
     keep, now = Path(".flow") / state["id"] / "frozen", seals(path.parent)
     return [f"FROZEN CHANGED: {name}" + f" (as it was: {(keep / name).as_posix()})" * (Path(repo) / keep / name).is_file() for name, was in held.items()
             if (sha((Path(repo) / name).read_bytes()) if (Path(repo) / name).is_file() else "gone") != was
-            ] + [f"SEAL BROKEN: {(path.parent / name).relative_to(repo).as_posix()} was written by a check and changed since"
+            ] + [f"SEAL BROKEN: {(path.parent / name).relative_to(repo).as_posix()} was written by the runner or a check, and changed since"
                  f" (as it was: {(keep / 'run' / name).as_posix()})" for name, was in state.get("seals", {}).items() if now.get(name) != was]
 
 
@@ -322,8 +408,9 @@ def quoted(text: str) -> str:
 
 
 def seals(folder: Path) -> dict:
-    """The run folder's own evidence, by hash: every .json in it and all of sealed/ (state.json is the runner's)."""
-    return {p.relative_to(folder).as_posix(): sha(p.read_bytes()) for p in [*folder.glob("*.json"), *folder.glob("sealed/**/*")] if p.is_file() and p.name != "state.json"}
+    """The run folder's own evidence, by hash: every .json in it, all of sealed/ and the guards (state.json is the runner's)."""
+    return {p.relative_to(folder).as_posix(): sha(p.read_bytes()) for p in [*folder.glob("*.json"), *folder.glob("sealed/**/*"), *folder.glob("guards/**/*")]
+            if p.is_file() and p.name != "state.json" and p.suffix != ".pyc"}
 
 
 def seal(folder: Path, state: dict, before: dict) -> None:
@@ -409,25 +496,37 @@ def given(head: dict, sets: dict) -> dict:
     return values
 
 
-def start(repo: Path, name: str, goal: str, dry: bool = False, sets: dict | None = None) -> dict:
+def start(repo: Path, name: str, goal: str, dry: bool = False, sets: dict | None = None, guards: str = "live") -> dict:
+    """`guards`: live (the session that starts the run is the one they watch), any (whoever works here: drive) or off."""
     bad = faults(repo, name)
     if bad:
         raise SystemExit("REFUSED: the flow does not pass check:\n" + "\n".join(bad))
     head, steps, _ = parse(repo, name)
-    stamp = time.strftime("%Y%m%d-%H%M%S") + "-" + name
+    stamp, prog = time.strftime("%Y%m%d-%H%M%S") + "-" + name, flatten(repo, steps)
     state = {"id": stamp, "flow": name, "goal": goal or head.get("goal", ""), "budget": budget(head),
-             "vars": {} if dry else given(head, sets or {}), "tries": 0, "prog": flatten(steps), "pc": 0, "rounds": {}, "steps": 0, "usd": 0.0, "status": "running", "session": "",
-             "blocks": {n: block_sha(repo, n) for n in {op["name"] for op in flatten(steps) if op["op"] == "block"}}}
+             "vars": {} if dry else given(head, sets or {}), "tries": 0, "prog": prog, "pc": 0, "rounds": {}, "steps": 0, "usd": 0.0, "status": "running", "session": "",
+             "blocks": {n: block_sha(repo, n) for n in {op["name"] for op in prog if op["op"] == "block"}}}
     if dry:
         state["id"] = "(dry run: nothing written)"
         state["pc"] = next(i for i, op in enumerate(state["prog"]) if op["op"] == "block")
         state["rounds"] = {str(i): 1 for i, op in enumerate(state["prog"][:state["pc"]]) if op["op"] == "loop"}
         return state
+    names = list(dict.fromkeys(g for op in prog for g in op.get("guards", [])))
+    deaf = duty().deaf(repo, guards == "live") if names and guards != "off" else ""
+    if deaf:
+        raise SystemExit(f"REFUSED: this flow puts guards on duty ({', '.join(names)}), and {deaf}\nWithout them: the same command with --unguarded.")
     folder, n = runs(repo), 1
     while (folder / state["id"]).exists():
         n += 1
         state["id"] = f"{stamp}-{n}"
     (folder / state["id"]).mkdir()
+    if names and guards != "off":
+        try:
+            state.update(duty().staged(folder / state["id"], names), anyone=guards == "any")
+        except SystemExit:                         # a guard that cannot stand: no run is left behind
+            shutil.rmtree(folder / state["id"], ignore_errors=True)
+            raise
+        state["seals"] = seals(folder / state["id"])
     (folder / "current").write_text(state["id"], encoding="utf-8")
     settle(repo, state)
     save(repo, state)
@@ -524,6 +623,8 @@ def close(repo: Path, state: dict, exit: str, note: str, usd: float = 0.0) -> st
     if not b.get("gate"):
         record(repo, state, exit, note, usd)
         return ""
+    if "posts" in state:
+        duty().seen(repo)                          # who asked, before the gate takes its time
     if exit:
         raise SystemExit(f"REFUSED: {b['file']}'s exit is picked by its gate, not by --exit")
     got = execute(repo, state, b, b["gate"])
@@ -556,11 +657,21 @@ def instructions(repo: Path, state: dict) -> str:
     top = f"== step {state['steps'] + 1}: {op['name']} ({b['kind']})" + (f"  round {now}/{most}" if most else "")
     top += "".join(f"  {k}={v}" for k, v in op["args"].items())
     top += f"  skills: {', '.join(b['skill'])}" * bool(b["skill"])
+    if op.get("guards"):
+        top += (f"\non duty until this step is done: {', '.join(op['guards'])}" if "posts" in state or state["id"].startswith("(") else
+                f"\nNOT GUARDED (run --unguarded): this step wants {', '.join(op['guards'])}")
     known = told(repo, state, op["name"]) if b.get("gate") and state.get("vars") is not None and not state["id"].startswith("(") else ""
     if known:
         save(repo, state)
     end = f"--exit <{'|'.join(b['exits'])}> " if b["exits"] and not b.get("gate") else ""
     return f"{top}\n{known}{body}\n-- when finished: {ME} done --run {state['id']} {end}--note \"<one line: what happened>\""
+
+
+def duty():
+    """works/duty.py: a step's own guards; loaded only when a flow names one."""
+    sys.path[:0] = [p for p in (WORKS.as_posix(), HERE.as_posix()) if p not in sys.path]
+    import duty as module
+    return module
 
 
 def shared():
@@ -639,9 +750,9 @@ def onward(repo: Path, state: dict) -> str:
     return "".join(f"\nnext, if you want it: {name} ({why}): {ME} then{' ' + name if len(rows) > 1 else ''}" for name, _, why in rows) + "\n"
 
 
-def begin(repo: Path, name: str, goal: str, sets: dict, trail: list | None = None, alone: bool = False) -> str:
+def begin(repo: Path, name: str, goal: str, sets: dict, trail: list | None = None, alone: bool = False, guards: str = "live") -> str:
     """Start a run and say its first step."""
-    state = start(repo, name, goal, sets=sets)
+    state = start(repo, name, goal, sets=sets, guards=guards)
     state.update(trail=trail or [], alone=alone)
     first = told(repo, state)
     text = f"run {state['id']} started in {(Path(repo) / '.flow' / state['id']).as_posix()}\n\n{first}{advance(repo, state)}"
@@ -756,7 +867,7 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
             raise SystemExit(f"REFUSED: run {state['id']} is done already")
         state["status"] = "running"
     else:
-        state = start(repo, name, goal)
+        state = start(repo, name, goal, guards="any")
         seat = one_driver(repo, state)
     cap = max_usd or float(state["budget"].get("usd", 0))
     if not cap:
@@ -879,7 +990,7 @@ def main(argv: list, repo: Path | None = None) -> int:
             raise SystemExit(f"REFUSED: --set {bare[0]}: write it as --set {bare[0]}=<value>")
         sets = dict(w.split("=", 1) for f, w in zip(rest, rest[1:]) if f == "--set" and "=" in w)
         if "--dry" not in rest:
-            print(begin(repo, rest[0], opt(rest, "--goal"), sets, alone="--alone" in rest), end="")
+            print(begin(repo, rest[0], opt(rest, "--goal"), sets, alone="--alone" in rest, guards="off" if "--unguarded" in rest else "live"), end="")
             return 0
         state = start(repo, rest[0], opt(rest, "--goal"), True, sets)
         head, steps, _ = parse(repo, rest[0])
@@ -888,7 +999,9 @@ def main(argv: list, repo: Path | None = None) -> int:
             for s in steps:
                 if s[0] == "block":
                     b = block(repo, s[1])
-                    print(f"{pad}{s[1]} ({b['kind']}, {'the runner' if b.get('run') else b.get('cost', '1') + 't'})" + " gated" * bool(b.get("gate")) + "".join(f" {k}={v}" for k, v in s[2].items()))
+                    on = list(dict.fromkeys(s[4]["guards"] + b["guards"]))
+                    print(f"{pad}{s[1]} ({b['kind']}, {'the runner' if b.get('run') else b.get('cost', '1') + 't'})" + " gated" * bool(b.get("gate")) + "".join(f" {k}={v}" for k, v in s[2].items())
+                          + f"  [on duty: {', '.join(on)}]" * bool(on))
                 else:
                     print(f"{pad}loop max={s[1]['max']} until {s[1]['until']}")
                     plan(s[1]["body"], pad + "  ")
@@ -903,6 +1016,8 @@ def main(argv: list, repo: Path | None = None) -> int:
             state.update(status="running", carded=False)   # what broke is mended: the same step once more, and a new card
             state["vars"].update(dict(w.split("=", 1) for f, w in zip(rest, rest[1:]) if f == "--set" and "=" in w))
         print(advance(repo, state), end="")
+        if state["status"] == "running" and "posts" in state:
+            save(repo, state)                          # the session that asks for the step is the one its guards watch
         print(instructions(repo, state))
         print(ending(repo, state), end="")
         return 0
@@ -920,6 +1035,19 @@ def main(argv: list, repo: Path | None = None) -> int:
         log_add(repo, state, {"block": state["prog"][state["pc"]]["name"], "exit": "stopped", "note": why})
         state["status"] = f"stopped by hand: {why}"
         print(ending(repo, state))
+        return 0
+    if command == "zoom":
+        deep = next((int(w) for w in rest if w.isdigit()), 1)
+        names = [w for w in rest if not w.isdigit() and not w.startswith("--") and w != opt(rest, "--run")]
+        state = {} if names else load(repo, opt(rest, "--run"))
+        bad = faults(repo, names[0]) if names else []
+        if bad:
+            raise SystemExit("\n".join(bad))
+        head, steps, _ = parse(repo, names[0]) if names else ({"goal": state["goal"]}, [], [])
+        prog = state["prog"] if state else flatten(repo, steps)
+        if state and (state["status"] != "running" or "posts" not in state and any(op.get("guards") for op in prog)):
+            print(f"run {state['id']}: {state['status']}" + ", NOT GUARDED (run --unguarded)" * ("posts" not in state))
+        print(zoomed(repo, state.get("flow") or names[0], head.get("goal", ""), prog, deep, state["pc"] if state and state["status"] == "running" else -1))
         return 0
     if command == "then":
         print(follow(repo, (rest or [""])[0]), end="")
@@ -1096,6 +1224,59 @@ def gates_selftest(repo: Path, own: Path, call) -> list[str]:
     return bad
 
 
+def guards_selftest() -> list[str]:
+    """A guard refuses in the step that brings it and is silent in the next one; and a flow zooms from one block to its steps."""
+    hook, bad = duty().flow_guards, []
+    top = hook.kit.sandbox()
+    own = top / ".claude" / "flow" / "flows"
+    own.mkdir(parents=True)
+    line = {"hooks": [{"type": "command", "command": "python flow_guards.py --hook"}]}
+    (top / ".claude" / "settings.json").write_text(json.dumps({"hooks": {e: [line] for e in hook.EVENTS}}), encoding="utf-8")
+    (own / "inner.flow").write_text("goal: in\nguards: Edit(b, c/*)\nwork guards=\"secrets.write\"\nsave-gate\n", encoding="utf-8")
+    (own / "outer.flow").write_text("goal: out\nguards: WebFetch\nloop max=2 until=save-gate:pass guards=\"Bash(ls)\"\n  use inner\nhandoff\n", encoding="utf-8")
+    (own / "odd.flow").write_text("work guards=no.such\nuse inner twice\n", encoding="utf-8")
+
+    def call(*argv: str) -> str:
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            try:
+                main(list(argv), top)
+            except SystemExit as stop:
+                print(stop)
+        return out.getvalue()
+
+    def says(text: str) -> bool:
+        got = hook.reply({"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": "s", "tool_name": "Write", "tool_input": {"file_path": str(top / "k.py"), "content": text}})
+        return bool(got and got["v"] == "stop")
+    key = 'AWS_KEY = "AKIA' + 'Q3EGRZ7TPLM4XWVB"\n'          # made up
+    inside = os.environ.pop("CLAUDECODE", None)
+    try:
+        call("run", "outer")
+        on = load(top)["prog"][1]["guards"]
+        bad += [f"a step does not hold what its flow, its loop and its line put on: {on}"] * (on != ["WebFetch", "Bash(ls)", "Edit(b, c/*)", "secrets.write"])
+        bad += ["a guard on duty lets its danger by, or stops what is fine"] * (not says(key) or says("x = 1\n"))
+        bad += ["zoom does not say where the run is"] * ("[inner] 2 steps, brings Bash(ls), Edit(b, c/*), secrets.write   <- the run is here" not in call("zoom"))
+        call("done")
+        bad += ["a guard outlives its step"] * says(key)
+        call("done", "--exit", "fail")
+        bad += ["a guard does not come back with its step in the next round"] * (not says(key))
+        call("run", "outer", "--unguarded")
+        bad += ["a run without its guards does not say so"] * ("NOT GUARDED" not in call("next"))
+        (own / "rules.flow").write_text("goal: r\nwork guards=\"Edit(k.py)\"\n", encoding="utf-8")
+        call("run", "rules")
+        bad += ["a step that brings only rules is not guarded"] * (not says("x = 1\n"))
+        call("stop", "--note", "x")
+    finally:
+        if inside is not None:
+            os.environ["CLAUDECODE"] = inside
+    bad += ["zoomed out, a flow is not one block"] * (not call("zoom", "outer", "0").startswith("[outer] 3 steps, some in rounds, 1 flow inside, brings"))
+    bad += ["zoom shows another flow for a name that is not there"] * ("no flow named nosuch" not in call("zoom", "nosuch"))
+    bad += ["zoomed in, a step is missing"] * any(f"{n}: " not in call("zoom", "outer", "2") for n in ("work", "save-gate", "handoff"))
+    out = call("check", "odd")
+    bad += [f"check missed a fault in a guard: {out}"] * ("no.such is no piece" not in out or "use takes one flow name" not in out)
+    shutil.rmtree(top, ignore_errors=True)
+    return bad
+
+
 def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp(prefix="flow test "))
 
@@ -1169,6 +1350,7 @@ def selftest() -> int:
     call("run", "t", "--goal", "shadow")
     bad += ["the owner's block does not shadow the library's"] * ("OWN shadow" not in call("next")[1])
     bad += gates_selftest(repo, own, call)
+    bad += guards_selftest()
     index = read(HERE / "flow-blocks.base" / "SKILL.md") + read(HERE / "LIBRARY.md")
     bad += [f"block {n} is not in the index of flow-blocks SKILL.md or LIBRARY.md" for n in found(HERE, "blocks") if f"`{n}`" not in index]
     shutil.rmtree(repo, ignore_errors=True)

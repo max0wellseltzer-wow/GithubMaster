@@ -1,0 +1,11 @@
+# rebuild-ghm: the job of 2026-12-26 whole, GHM built back out of its own toy, as one flow. `flow.py zoom rebuild-ghm 0` is one
+# block; 1, 2 and 3 open it. Its guards are Max's standing rules for the job: merging is his, his lists are his, no handoff file.
+goal: every line of the ledger is closed by its own command, or waits on Max with one question
+guards: guard.frozen, Edit(config/checks.txt), Edit(config/twins-allowed.txt), Edit(handoffs/*), Bash(gh api*pulls/*/merge*), Bash(gh pr merge:*)
+then: rebuild-ghm: nothing in the job is a finish line, so it can start again on what it found
+budget: steps=400
+use wake-in-toy
+loop max=24 until=pick-next:none
+  pick-next guards="Edit(loadout/*), Edit(workshop/*), Edit(apps/*)"
+  use grow-one
+use finale

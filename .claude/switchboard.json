@@ -111,7 +111,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
       "timeout": 1800,
-      "mode": "off",
+      "mode": "on",
       "cap": 0
     },
     {
@@ -147,7 +147,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/memory_cloud.py\"",
       "timeout": 1800,
-      "mode": "off",
+      "mode": "on",
       "cap": 0
     },
     {
@@ -507,7 +507,7 @@
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_laws.py\"",
       "timeout": 1800,
-      "mode": "off",
+      "mode": "on",
       "cap": 0
     },
     {
@@ -624,6 +624,25 @@
       "matcher": "Bash|PowerShell",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/limit/goal/goal.drift/goal_drift.py\" --hook",
       "timeout": 30,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PreToolUse:secrets_write",
+      "event": "PreToolUse",
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/secrets/secrets.write/secrets_write.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0,
+      "guard": true
+    },
+    {
+      "id": "SessionEnd:state_packet",
+      "event": "SessionEnd",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\"",
+      "timeout": 1800,
       "mode": "on",
       "cap": 0
     }

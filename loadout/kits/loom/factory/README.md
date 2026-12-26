@@ -28,14 +28,16 @@ on the issue and the label `factory:working` is added.
 | `/factory stop` | stops the job |
 | `/factory retry` | gives it its runs again |
 | `/factory take` | hands the branch to you; `/factory back` returns it |
-| `python .claude/hooks/factory.py board` | every job on one screen: stage, runs, dollars, what is next |
+| `ghm factory board` | every job on one screen: stage, runs, dollars, what is next |
+| `ghm factory add "<title>"` | files a ticket from a terminal; `ghm factory say N "<text>"` answers job N |
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
 proved at the PR's exact commit, green, small, and outside every high-risk path. Everything else waits for you.
-After a merge it watches the default branch; a red one is reverted by a pull request.
+After a merge it watches the default branch; a red one is reverted by a pull request. A check that did not run there
+(cancelled, never given a runner) is not green: you are told which, and the ticket stays open.
 
-Try it with no GitHub at all: `python .claude/hooks/factory.py --hub <an empty folder> add "a title"`, then the
-same command with `tick` in place of `add "a title"`.
+Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"`, then the same command with
+`tick` in place of `add "a title"`. `ghm factory` alone prints every word it knows.
 
 ## What each part is
 
@@ -50,8 +52,24 @@ same command with `tick` in place of `add "a title"`.
 
 ## Not proved yet, and not built
 
-- No real ticket has gone through it on GitHub: the proof so far is each piece's `--selftest`, with a stand-in
-  worker and a stand-in GitHub.
+- Proved with the real worker (2026-12-24, a small Python repo, tickets in a folder, a local origin): a vague ticket
+  was asked about in 3 s for $0.00 and, after the owner's answer, done in 27 s for $0.23; a clear ticket was done in
+  16 s for $0.15. Both came back proved, graded low and pushed. That try found four faults, all fixed: a workspace
+  that asks before `git commit` left the work uncommitted (code now commits what a run leaves), `say` did not speak
+  as the owner in a folder, the workflow file changed with the recipe's minutes, and the doctor called `ship.py`
+  missing.
+- Proved on the real GitHub (2026-12-25, this repo, issue 576 to pull request 577, run from a terminal with
+  `ghm factory tick`): the issue, its ledger comment and stage labels, two questions put to the owner and answered
+  on the issue, the branch pushed, the PR opened with its proof, the look at the PR's checks and the "Ready for you"
+  comment. $1.84 for a one-sentence change, because that ticket found six more faults, all fixed: the run started
+  from this machine's old local trunk and not origin's; a repo whose rules send a run into a second working folder
+  (this one's layout guard) got its work left there, and the folder committed as a file; what the machine ignores
+  locally was not ignored in the clone; a later run that changed nothing left its branch unproved; a check that
+  flaps bought a paid run (a red check is now run once more, a red proof is run again before any worker, and such
+  a change is graded high risk); and a cancelled check was counted as green, on the PR and on main after the merge.
+  The owner merged 577; the factory recorded it and watched main.
+- Not proved: a merge by the factory and the revert against the real GitHub, and the workflow on GitHub Actions.
+  Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.
 - The checks run on the machine the worker ran on. The landing job trusts that result only for the job's own
   branch and the exact commit, and grades the risk again itself. Your CI is the proof that machine cannot touch:

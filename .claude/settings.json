@@ -330,7 +330,7 @@
   },
   "enabledPlugins": {
     "caveman@caveman": false,
-    "tokeneconomizer@tokeneconomizer": true,
+    "tokeneconomizer@tokeneconomizer": false,
     "token-optimizer@alexgreensh-token-optimizer": true,
     "vercel@claude-plugins-official": false,
     "expo@claude-plugins-official": false,

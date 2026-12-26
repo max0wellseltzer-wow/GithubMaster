@@ -29,8 +29,10 @@ def write(repo: Path) -> int:
     if not db:
         return 0
     rows = db.execute("select id, text from cards where kind='dir' and id not like '%/%/' and id not like '.%'").fetchall()
-    size = lambda text: float(re.search(r"  ([\d.]+)(k?) files", text.split("\n")[0]).groups()[0]) * \
-        (1000 if "k files" in text.split("\n")[0] else 1)                      # noqa: E731
+    def size(text: str) -> float:                    # a card whose first line gives no count sorts last
+        found = re.search(r"  ([\d.]+)(k?) files", text.split("\n")[0])
+        return float(found[1]) * (1000 if found[2] else 1) if found else 0
+
     rows = sorted(rows, key=lambda row: -size(row[1]))[:LIMIT]
     out = repo / OUT
     shutil.rmtree(out, ignore_errors=True)
