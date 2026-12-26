@@ -7,7 +7,7 @@ Why: a card that nobody has touched for a month is either done or forgotten, and
 (card 278, grafted from sleep.cards and graveyard-open-item-idle-days: the skill counts idle days of open items,
 this counts them for cards). It asks git for each tracked .md file under a folder named --dir (default "cards")
 with `git log -1 --format=%ct -- <path>`, and prints those older than --days, oldest first, as "<days> <path>".
-Silent: prints nothing when every card has a commit inside the window. Writes nothing; no model, no network.
+Silent: prints nothing when every card has a commit inside the window; a shallow clone too short to tell says so. Writes nothing; no model, no network.
 Cost every session: 0 at start; on demand only (SessionEnd may run it, which this file does not wire).
 Measured: not measured.
 """
@@ -74,6 +74,17 @@ def stale(top: Path, days: int, folder: str = "cards", now: float | None = None)
     return sorted(found, reverse=True)
 
 
+def cut_off(top: Path, days: int, folder: str = "cards", now: float | None = None) -> str:
+    """One line when a shallow clone's history begins inside the window: every card then looks as new as its first
+    commit here, so an empty list would mean nothing. "" in a whole clone, and where there are no cards."""
+    if git_text(top, "rev-parse", "--is-shallow-repository").strip() != "true" or not card_paths(top, folder):
+        return ""
+    times = [int(t) for t in git_text(top, "log", "--format=%ct").split() if t.isdigit()]
+    since = ((time.time() if now is None else now) - min(times, default=0)) / DAY
+    return "" if since >= days else (f"not known: this clone holds only the last {len(times)} commit{'s' * (len(times) != 1)} "
+                                     "(`git fetch --unshallow` brings the rest)")
+
+
 def selftest() -> int:
     os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # a throwaway repo takes no config of the machine
     import tempfile
@@ -113,6 +124,10 @@ def selftest() -> int:
     paths = card_paths(top, "cards")
     walk = last_commit_times(top, paths)
     bad += [f"one walk {walk} is not each card's own `git log -1`"] * any(walk.get(p, 0) != last_commit_time(top, p) for p in paths)
+    bad += ["a whole history was called cut off"] * bool(cut_off(top, 30))
+    short = Path(tempfile.mkdtemp()) / "short"
+    subprocess.run(["git", "clone", "-q", "--depth", "1", top.as_uri(), str(short)], check=True, capture_output=True)
+    bad += ["a one-commit clone, where every card looks new, said nothing"] * ("1 commit" not in cut_off(short, 30))
     for item in bad:
         print("  " + item)
     print("NAP.STALE FAILED" if bad else "NAP.STALE OK")
@@ -126,5 +141,8 @@ if __name__ == "__main__":
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--dir", default="cards")
     opts = parser.parse_args()
-    for idle, path in stale(Path.cwd(), opts.days, opts.dir):
+    found = stale(Path.cwd(), opts.days, opts.dir)
+    for idle, path in found:
         print(f"{idle} {path}")
+    if not found and cut_off(Path.cwd(), opts.days, opts.dir):
+        print(cut_off(Path.cwd(), opts.days, opts.dir))

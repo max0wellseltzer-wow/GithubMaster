@@ -3,9 +3,8 @@
 // for step, with Python's shlex, unicode_escape, % formatting, b64decode and fnmatch read as CPython 3.13 has them.
 // Text is code points (Python's str), so an index here is an index there. Written by hand.
 //
-// Not as Python: \N{NAME} in an echo or $'...' is left as written (no table of names), str.isdigit() is \d, a
-// printf %r takes most characters past Latin-1 as printable, and $((...)) nested past LEVELS is not read, about
-// where Python's own limit raises. base64 with text after its padding is read as Python 3.13.18 does (the padding
+// Not as Python: \N{NAME} in an echo or $'...' is left as written (no table of names), str.isdigit() is \d, and
+// printf %r takes most characters past Latin-1 as printable. base64 with text after its padding is read as Python 3.13.18 does (the padding
 // counts only at the end); Pythons before that fix stop at the first complete padding.
 
 #include "hookkit.hpp"
@@ -23,7 +22,7 @@ struct Unreadable {};                                  // Python's RecursionErro
 
 const Str OPS = U";&|()<>\n";
 const Str OPAQUE = U"<code that cannot be read here>";
-const int DEPTH = 12, LEVELS = 900;
+const int DEPTH = 12;
 const std::vector<Str> KEYWORDS = {U"{", U"}", U"!", U"then", U"do", U"else", U"elif", U"if", U"while", U"until",
                                    U"done", U"fi", U"coproc", U"esac"};
 const std::vector<Str> SHELLS = {U"bash", U"sh", U"zsh", U"dash", U"ksh", U"ash", U"mksh", U"rbash", U"fish", U"tcsh",
@@ -129,8 +128,10 @@ Str no_ifs(const Str& t) {                             // re.sub(r"\$\{IFS\}|\$I
 
 // ---- shlex -------------------------------------------------------------------------------------------------
 // shlex.shlex(text, posix=True) with whitespace_split on: read_token's states, one token a turn. Python raises
-// ValueError on an open quote or a last backslash: false here.
-bool lex(const Str& text, const Str& punctuation, const Str& whitespace, bool comments, std::vector<Tok>& out) {
+// ValueError on an open quote or a last backslash: false here, with the tokens before it in out. With `letters`,
+// whitespace_split is off: a character that is none of them (nor punctuation, a quote, a backslash) is a token alone.
+bool lex(const Str& text, const Str& punctuation, const Str& whitespace, bool comments, std::vector<Tok>& out,
+         const Str* letters = nullptr) {
     out.clear();
     std::vector<char32_t> pushed;
     size_t at = 0;
@@ -153,6 +154,7 @@ bool lex(const Str& text, const Str& punctuation, const Str& whitespace, bool co
                 else if (c == U'\\') { escaped_from = U'a'; state = c; }
                 else if (in(punctuation, c)) { token = c; state = U'c'; }
                 else if (c == U'\'' || c == U'"') state = c;
+                else if (letters && !in(*letters, c)) { token = c; break; }
                 else { token = c; state = U'a'; }
             } else if (state == U'\'' || state == U'"') {
                 quoted = true;
@@ -174,7 +176,7 @@ bool lex(const Str& text, const Str& punctuation, const Str& whitespace, bool co
                     else { pushed.push_back(c); state = U' '; break; }
                 } else if (c == U'\'' || c == U'"') state = c;
                 else if (c == U'\\') { escaped_from = U'a'; state = c; }
-                else if (!in(punctuation, c)) token += c;
+                else if (letters ? in(*letters, c) : !in(punctuation, c)) token += c;
                 else { pushed.push_back(c); state = U' '; if (!token.empty() || quoted) break; continue; }
             }
         }
@@ -456,20 +458,29 @@ Str marker(char kind, size_t n) {                      // the word that stands f
     return out + U'\0';
 }
 
-Str substitutions(const Str& text, Words& subs, int level = 0) {   // _substitutions
-    if (level > LEVELS) throw Unreadable();
+Str substitutions(const Str& text, Words& subs, bool sums = false) {   // _substitutions
     Str out;
     size_t i = 0;
     bool single = false, dbl = false;
+    size_t braces = 0;
     while (i < text.size()) {
         char32_t ch = text[i];
         if (ch == U'\\' && !single) { out += slice(text, i, i + 2); i += 2; continue; }   // \$( and \` are literals
         if (ch == U'\'' && !dbl) single = !single;
         else if (ch == U'"' && !single) dbl = !dbl;
         if (single) { out += ch; ++i; continue; }
+        if (ch == U'#' && !dbl && !sums && !braces && (i == 0 || Str(U" \t\n;&|()`").find(text[i - 1]) != Str::npos)) {
+            size_t end = std::min(text.find(U'\n', i), text.size());   // a comment opens nothing
+            out += slice(text, i, end);
+            i = end;
+            continue;
+        }
+        if (starts(text, i, U"${")) ++braces;          // ${x/ #/y}: no comment
+        else if (ch == U'}' && braces) --braces;
         if (starts(text, i, U"$((")) {
+            if (sums) { i += 3; continue; }            // walked over, not entered
             size_t end = close(text, i + 2);
-            substitutions(slice(text, i + 3, end - 2), subs, level + 1);
+            substitutions(slice(text, i + 3, end - 2), subs, true);
             out += U'0';
             i = end;
             continue;
@@ -1022,9 +1033,85 @@ Printed run(const Str& command, bool slashes, int depth, const Printed& given, s
     return printed;
 }
 
+// ---- the line as typed (mainpush.refuse) ------------------------------------------------------------------
+Str code_of(Str text) {                                // code_of: a heredoc fed to cat or tee is taken out, code stays
+    static const std::vector<Str> WRAPS = {U"sudo", U"env", U"nohup", U"time", U"command", U"exec", U"nice", U"timeout", U"xargs", U"doas"};
+    static const std::vector<Str> RUNNERS = {U"python", U"python3", U"py", U"node", U"deno", U"bun", U"ruby", U"perl", U"php", U"bash",
+                                             U"sh", U"zsh", U"dash", U"pwsh", U"ssh"};
+    auto words_at = [&](const Str& t, size_t k) { size_t e = k; while (e < t.size() && word(t[e])) ++e; return e; };
+    for (size_t at = 0;;) {
+        size_t i = text.find(U"<<", at), a = 0, b = 0, end = 0;          // <<-?\s*['"]?(\w+)['"]?
+        for (; i != Str::npos; i = text.find(U"<<", i + 1)) {
+            a = i + 2;
+            if (a < text.size() && text[a] == U'-') ++a;
+            while (a < text.size() && space(text[a])) ++a;
+            if (a < text.size() && in(U"'\"", text[a])) ++a;
+            b = words_at(text, a);
+            if (b > a) break;
+        }
+        if (i == Str::npos) return text;
+        end = b + (b < text.size() && in(U"'\"", text[b]) ? 1 : 0);
+        Str mark = text.substr(a, b - a), head = text.substr(0, end), last = text.substr(0, i);
+        size_t from = last.rfind(U'\n');
+        if (from != Str::npos) last = last.substr(from + 1);
+        size_t piece = 0;                              // re.split(r"&&|\|\||[;|(]", last)[-1]
+        for (size_t k = 0; k < last.size(); ++k) {
+            if (starts(last, k, U"&&")) piece = ++k + 1;
+            else if (in(U";|(", last[k])) piece = k + 1;
+        }
+        Words simple = split(last.substr(piece)), rest = split(text.substr(end), U'\n');
+        size_t s = 0;
+        for (; s < simple.size(); ++s) {
+            size_t w = words_at(simple[s], 0);
+            if (!in(WRAPS, simple[s]) && simple[s][0] != U'-' && !(w && w < simple[s].size() && simple[s][w] == U'=')) break;
+        }
+        bool runs = s < simple.size() && in(RUNNERS, base(simple[s]));
+        const Str& first = rest[0];                    // \|\s*(?:\S+/)?(\w+): cat <<'E' | python3, the body is code
+        for (size_t bar = first.find(U'|'); bar != Str::npos; bar = first.find(U'|', bar + 1)) {
+            size_t k = bar + 1, stop;
+            while (k < first.size() && space(first[k])) ++k;
+            for (stop = k; stop < first.size() && !space(first[stop]);) ++stop;
+            size_t name = k;
+            for (size_t c = stop; c-- > k + 1;) if (first[c] == U'/' && words_at(first, c + 1) > c + 1) { name = c + 1; break; }
+            size_t e = words_at(first, name);
+            if (e == name) continue;
+            runs = runs || in(RUNNERS, first.substr(name, e - name));
+            break;
+        }
+        size_t closes = 1;
+        while (closes < rest.size() && strip(rest[closes]) != mark) ++closes;
+        Str kept = head + first + U"\n";
+        if (runs) kept += join(Words(rest.begin() + 1, rest.begin() + closes), U"\n") + U"\n";
+        at = kept.size();
+        text = kept + join(rest, U"\n", closes);
+    }
+}
 }  // namespace
 
 namespace kit {
+
+std::vector<std::vector<std::string>> typed(const std::string& command) {
+    static const std::vector<Str> BEFORE = {U"sudo", U"env", U"command", U"exec", U"nohup", U"time", U"nice", U"then", U"do", U"else", U"!"};
+    static const Str LETTERS = [] {
+        Str s = U"_~-./*?=";
+        for (char32_t c = 0; c < 256; ++c) if (c < 128 ? std::isalnum(int(c)) != 0 : c >= 0xC0 && c != 0xD7 && c != 0xF7) s += c;
+        return s;
+    }();
+    std::vector<Tok> toks;
+    lex(replaced(code_of(to_str(command)), U"\n", U" ; "), U"();<>|&", U" \t\r\n", false, toks, &LETTERS);
+    std::vector<std::vector<std::string>> out(1);
+    bool leading = true;                               // sudo, VAR=x and the like before the program
+    for (auto& t : toks) {
+        if (t.op) { if (!out.back().empty()) out.emplace_back(); leading = true; continue; }
+        if (leading && (assign(t.text) || in(BEFORE, t.text))) continue;
+        leading = false;
+        out.back().push_back(to_utf8(t.text));
+    }
+    if (out.back().empty()) out.pop_back();
+    return out;
+}
+
+bool fits(const std::string& name, const std::string& pattern) { return glob_fits(to_str(pattern), 0, to_str(name), 0); }
 
 const char* const OPAQUE = "<code that cannot be read here>";
 

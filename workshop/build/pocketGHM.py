@@ -31,6 +31,7 @@ DROP_DIRS = ("workshop/archived/", "workshop/lab/", "workshop/vaults/", "worksho
 DROP_FILES = ("CONSTITUTION.md", "conftest.py", "pyproject.toml", ".mcp.json", ".graphifyignore", ".ignore",
               "CLAUDE.md", "README.md", "workshop/maps/DEEPER.md", "workshop/build/pocketGHM.py",
               "workshop/build/recipes/bench-arms.md", "workshop/build/recipes/bet-then-settle.md",
+              "workshop/build/recipes/merge-master-in.md",       # merges this repo's generated bench pages
               "workshop/build/forge/cards/2026-12-02_all-work-pushed.md")
 SKIP = "(pocket: no bench here; skip this step)"
 RECIPES = "workshop/build/recipes/"
@@ -38,8 +39,9 @@ PATCHES = {   # file: [(old text, new text)]; every old text must be found
     RECIPES + "contest.md": [("Run rounds with the bench (recipe bench-arms.md).", "Run rounds (no bench in the pocket: compare by hand).")],
     RECIPES + "vary-a-preset.md": [("Bench both on the same sheet and model (recipe bench-arms.md).", "Compare both on the same task and model (no bench in the pocket).")],
     RECIPES + "wayfinder-map.md": [("bench arms, the result pre-registered first (recipe: bench-arms.md)", "compared arms, the result written down first")],
-    RECIPES + "merge-master-in.md": [("   | `workshop/bench/STACKS.md` | `python -B workshop/bench/benchGHM.py --stacks --only <stack>...` (only the rows this branch touched) |\n", "")],
-    RECIPES + "README.md": [("| prove something saves usage | `bench-arms.md` |\n", ""), ("| change a piece after a bench result, honestly | `bet-then-settle.md` |\n", "")],
+    RECIPES + "README.md": [("| prove something saves usage | `bench-arms.md` |\n", ""), ("| change a piece after a bench result, honestly | `bet-then-settle.md` |\n", ""),
+                            ("| bring master into a branch whose pull request conflicts | `merge-master-in.md` |\n", "")],
+    RECIPES + "fleet-sweep.md": [("(`recipes/merge-master-in.md`; skill `fleet/stale-branch-update`)", "(skill `fleet/stale-branch-update`)")],
     RECIPES + "find-before-build.md": [("4. Every stack and its proof: `workshop/bench/STACKS.md`. Every preset", "4. Every stack: `loadout/stacks/`. Every preset")],
     RECIPES + "reach-every-piece.md": [("4. A stack changed: `python -B workshop/bench/benchGHM.py --stacks`, then the gate.", "4. A stack changed: `python -B loadout/applyGHM.py <tmp folder> <stack> --plan` must still list its pieces.")],
     "loadout/stacks/README.md": [("Bench cost of each stack: `workshop/bench/STACKS.md`.", "Stack list: this folder. No bench numbers in the pocket.")],
@@ -114,7 +116,7 @@ def check(folder: Path) -> list[str]:
     bad += ["makeGHM.py does not run"] * (made.returncode != 0)
     for path in sorted(folder.rglob("*.md")) + [folder / "workshop" / "build" / "makeGHM.py"]:
         text = path.read_text(encoding="utf-8", errors="ignore")
-        for word in ("DEEPER.md", "bench-arms.md", "bet-then-settle.md", "workshop/bench/STACKS.md"):
+        for word in ("DEEPER.md", "bench-arms.md", "bet-then-settle.md", "merge-master-in.md", "workshop/bench/STACKS.md"):
             if word in text and path.name != "PIECES.md":
                 bad.append(f"{path.relative_to(folder).as_posix()} names {word}, which is not in the pocket")
     return bad

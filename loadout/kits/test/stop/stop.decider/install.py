@@ -3,7 +3,8 @@
     python <GithubMaster>/loadout/kits/test/stop/stop.decider/install.py <repo>
     python install.py --selftest
 
-Copies stop_decider.py to .claude/hooks/ and adds it as a PostToolUse hook on Bash and PowerShell; stop_decider.py's docstring
+Copies stop_decider.py to .claude/hooks/ and adds it as a PostToolUse and PostToolUseFailure hook on Bash and PowerShell (a
+failing command arrives only as the second); stop_decider.py's docstring
 says which commands count as checks and what counts as a pass. Why: TOLL (ticket 25): every turn after the work is
 done re-reads the whole context; ticket 13's idea #8 ("stop.decider: turns after the tests first pass") and the
 soup's Kill reactors (brain's primordial soup: falsify, then stop). nearest: trim.quiet (a passing check printed as
@@ -30,7 +31,8 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "stop_decider.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "stop_decider.py", dest)
-    settings_merge.merge(repo, {"PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}]})
+    settings_merge.merge(repo, {event: [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}]
+                                for event in ("PostToolUse", "PostToolUseFailure")})
     settings_merge.ignore(repo, [".claude/ledger/"], "stop.decider")
 
 
@@ -41,8 +43,9 @@ def selftest() -> int:
     bad, repo = [], Path(tempfile.mkdtemp())
     install(repo)
     install(repo)
-    groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["PostToolUse"]
-    bad += ["installed twice, the hook is there twice"] * (len(groups) != 1)
+    wired = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+    bad += ["not wired once each to PostToolUse and PostToolUseFailure"] * (
+        [len(wired.get(event, [])) for event in ("PostToolUse", "PostToolUseFailure")] != [1, 1])
     said = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "stop_decider.py")], capture_output=True,
                           text=True, encoding="utf-8", input=json.dumps({"session_id": "s", "tool_input": {"command": "pytest -q"},
                                                                          "tool_response": {"stdout": "5 passed"}})).stdout

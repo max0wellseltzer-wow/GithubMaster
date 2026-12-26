@@ -85,22 +85,25 @@ def ended(folder: Path, session: str) -> None:
                        env={**os.environ, **env, "CLAUDE_PROJECT_DIR": str(folder)}, timeout=120)
 
 
-def arm(folder: Path, session: str, label: str, step: str, pieces: list[str], codes: dict, model: str, tools: str) -> str:
+def arm(folder: Path, session: str, label: str, step: str, pieces: list[str], codes: dict, model: str, tools: str,
+        read_usd: float) -> str:
+    """read_usd: what the reading cost. A resumed or forked call's total_cost_usd holds all that came before it."""
     shutil.rmtree(folder / ".claude", ignore_errors=True)
     for piece in pieces:
         subprocess.run([sys.executable, "-B", piece, str(folder)], check=True, capture_output=True)
     ended(folder, session)
-    spent, held = [], ""
+    spent, held, before = [], "", read_usd if step != "clear" else 0.0
     if step == "compact":
         compacted = claude(folder, "/compact", model, "--resume", session, "--fork-session")
-        spent.append(compacted.get("total_cost_usd", 0))
+        spent.append(max(0.0, compacted.get("total_cost_usd", 0) - before))
+        before += spent[0]
         session = compacted.get("session_id", session)
         log = next(Path.home().glob(f".claude/projects/*/{session}.jsonl"), None)
         size = re.findall(r'"preTokens":\s*(\d+)', log.read_text(encoding="utf-8", errors="replace"))[-1:] if log else []
         held = f" | compacted at {int(size[0]):,} tokens" if size else ""
     again = {"none": ["--resume", session, "--fork-session"], "compact": ["--resume", session]}.get(step, [])
     asked = claude(folder, ASK + (MAY if tools else ""), model, "--tools", tools, *again)   # the reading is never added to
-    spent.append(asked.get("total_cost_usd", 0))
+    spent.append(max(0.0, asked.get("total_cost_usd", 0) - before))
     said = str(asked.get("result", ""))
     right, unknown, wrong = score(said, codes)
     kept = " ".join(str(n) for n, code in codes.items() if score(said, {n: code})[0]) or "none"
@@ -141,9 +144,10 @@ def selftest() -> int:
                      encoding="utf-8")
     calls, real = [], globals()["claude"]
     globals()["claude"] = lambda where, prompt, model, *more: calls.append((prompt, more)) or {
-        "session_id": "forked" if prompt == "/compact" else "asked", "result": answer, "total_cost_usd": 0.01}
+        "session_id": "forked" if prompt == "/compact" else "asked", "result": answer,
+        "total_cost_usd": {"/compact": 0.05}.get(prompt, 0.06 if "forked" in more else 0.045 if more[2:] else 0.01)}
     try:
-        lines = {step: arm(folder, "read1", step, step, [str(piece)], codes, "haiku", "") for step in ("none", "compact", "clear")}
+        lines = {step: arm(folder, "read1", step, step, [str(piece)], codes, "haiku", "", 0.04) for step in ("none", "compact", "clear")}
     finally:
         globals()["claude"] = real
     seen = (folder / "seen").read_text(encoding="utf-8") if (folder / "seen").is_file() else ""
@@ -153,6 +157,9 @@ def selftest() -> int:
     bad += [f"the arms asked {calls}, not a fork, a compacted fork, and a fresh session"] * (calls != want)
     bad += [f"an arm's line is not scored 2 right, 1 unknown, 1 wrong: {lines}"] * any(
         "right 2 of 4, unknown 1, wrong 1" not in line for line in lines.values())
+    bills = {step: line.split("after reading ")[1] for step, line in lines.items()}     # the reading cost $0.04 of each fork
+    bad += [f"the arms' bills hold the reading, or a call twice: {bills}"] * (bills != {
+        "none": "$0.0050 (0.0050)", "compact": "$0.0200 (0.0100 + 0.0100)", "clear": "$0.0100 (0.0100)"})
     for item in bad:
         print("  " + item)
     print("RECALL PROBE FAILED" if bad else "RECALL PROBE OK (4 real files planted by seed; scored; three arms run with their hooks' env)")
@@ -186,4 +193,5 @@ if __name__ == "__main__":
         step, *pieces = rest.split("+")
         if step not in ("none", "compact", "clear"):
             ap.error(f"step {step!r}: none, compact or clear")
-        print(arm(a.out, first["session_id"], label, step, pieces, codes, a.model, "Read" if a.may_read else ""), flush=True)
+        print(arm(a.out, first["session_id"], label, step, pieces, codes, a.model, "Read" if a.may_read else "",
+                  first.get("total_cost_usd", 0)), flush=True)

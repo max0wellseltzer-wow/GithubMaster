@@ -1,4 +1,4 @@
-"""dream.py: GHM's subconscious. The pieces it deleted dream at the ones it kept, through a censor.
+"""dream.py: which deleted piece is worth bringing back? The dead dream at the living, through a censor.
 
 From Max's notes, "a partitioned subconscious": what the AI knows and does not know about itself, passing censored,
 dreamlike messages. Here the split is real. Waking GHM is what HEAD holds; the sleeper is every piece git still

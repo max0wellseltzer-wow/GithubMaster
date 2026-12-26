@@ -1,4 +1,4 @@
-"""verifyGHM: changed GithubMaster? One command for the five proofs a change must pass, run side by side.
+"""verifyGHM: changed GithubMaster? One command for the eight proofs a change must pass, run side by side.
 
     gate     config/checks.txt, as the pre-commit hook runs it (check_gate.py --run)
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
@@ -10,6 +10,8 @@
              skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
+    strain   workshop/bench/strainGHM.py: no piece this branch changed is asleep (a tool's old name) or breaks on a huge
+             input. Run last and alone: it times hooks
 
     python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
     python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
@@ -39,6 +41,7 @@ PROOFS = (
     ("speed", [sys.executable, "-B", "workshop/bench/speedGHM.py", "check"]),   # main() adds --since and --done
     ("start", [sys.executable, "-B", "workshop/bench/benchGHM.py", "--startgate", "--budgeted"]),
     ("blocks", [sys.executable, "-B", "workshop/bench/blocksGHM.py", "check"]),
+    ("strain", [sys.executable, "-B", "workshop/bench/strainGHM.py"]),      # last: main() runs it after the others
 )
 TAIL = 15   # lines of a failed proof's output shown
 NEXT = {    # what to do when a proof fails
@@ -54,6 +57,8 @@ NEXT = {    # what to do when a proof fails
              "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
+    "strain": "ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
+              "(strainGHM.py <piece>) and make it answer within ten seconds",
 }
 
 
@@ -88,7 +93,8 @@ def main() -> int:
                 if name == "gate":
                     done.touch()
         with ThreadPoolExecutor(len(PROOFS)) as pool:
-            results = list(pool.map(one, PROOFS))
+            results = list(pool.map(one, PROOFS[:-1]))
+        results.append(run(PROOFS[-1][1]))
     proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
                "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
               for (name, _), (code, lines) in zip(PROOFS, results)]

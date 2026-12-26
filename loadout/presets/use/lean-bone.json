@@ -1,7 +1,7 @@
 {
   "name": "lean-bone",
   "start_bytes": 2200,
-  "for": "lean-long (which now holds tools.core) with the Skeleton output style on top: the built-in coding instructions swapped for five rules, so sessions take fewer turns (workshop/research/2026-11-25_stack-experiments). No subagents (tools.core --no-agents). Measured against the old lean-long (before tools.core): haiku recall -51% (15/15 right), sonnet edit -41% (2/2 passed). Re-measured 2026-11-28 against today's lean-long (run.py go): haiku recall -56% (15 runs each, 15/15 right), sonnet rent edit -62% (4 runs each, 4/4 right, every run under every lean-long run).",
+  "for": "lean-long (which now holds tools.core) with the Skeleton output style on top: the built-in coding instructions swapped for five rules, so sessions take fewer turns (workshop/research/2026-11-25_stack-experiments). No subagents (tools.core --no-agents). Measured against the old lean-long (before tools.core): haiku recall -51% (15/15 right), sonnet edit -41% (2/2 passed). Re-measured 2026-11-28 against today's lean-long (run.py go): haiku recall -56% (15 runs each, 15/15 right), sonnet rent edit -62% (4 runs each, 4/4 right, every run under every lean-long run). The pick for long, multi-session and multi-project work on Opus (Max, 2026-12-06: \"I need the best preset for long context intensive multisession projects and multi project sessions\", then \"that works, implement it\").",
   "pieces": [
     "deny.base",
     "tools.lean",
@@ -35,6 +35,9 @@
     "awaySummaryEnabled": false,
     "skillListingBudgetFraction": 0.03,
     "skillListingMaxDescChars": 250
+  },
+  "measured": {
+    "race 2026-12-06": "Opus, medium effort, 10 arms, 2 rounds of 4 exams (wide-resume, long-cloud, compact, and twin: one session over two projects), about $176: lean-bone 8/8 right at $1.97 a right answer, first of the ten; lean-skeleton 8/8 $2.05, lean-long 8/8 $2.08, bare 8/8 $2.46 (lean-bone 1.25x cheaper), x-apex 4/8, ship-guarded 2/8. Two runs a cell: the first three tie within noise; what holds is their lead over bare and 8/8 right. Tables: max0wellseltzer-wow/ember, docs/04-presets.md; its rows are not in workshop/bench/usage.d"
   },
   "judged": {
     "skillListingMaxDescChars": "each skill's description in the listing cut to 250 characters (Claude Code default 1,536). Measured (haiku, one-turn start, GithubMaster): 2026-11-27, 87 skills: 36,296 -> 24,913 tokens; 2026-11-30 rebuilt master, 67 skills: 13,237 -> 11,836. 150 and 80 saved nothing more. skillOverrides does not reach account-synced plugin skills",

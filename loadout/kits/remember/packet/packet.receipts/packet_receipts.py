@@ -1,10 +1,10 @@
 """Packet receipts: before a new session trusts packet.state's packet, every line of it is made again from its source.
 
-    Stop and SessionStart hook:  python -S -B .claude/hooks/packet_receipts.py
+    Stop, SessionEnd and SessionStart hook:  python -S -B .claude/hooks/packet_receipts.py
     python packet_receipts.py check [repo]       the verdict on the packet saved now, as a start would give it
     python packet_receipts.py --selftest
 
-At Stop it notes which transcript the packet is made from (ghm-packet.receipt, beside the packet in the git folder).
+At Stop, and at SessionEnd (a reply stopped by hand has no Stop), it notes which transcript the packet is made from (ghm-packet.receipt, beside the packet in the git folder).
 At SessionStart, whenever packet.state gives the packet, it runs state_packet's own maker again on that transcript
 and the repo as they are, in the packet's own layout, and every saved line that the maker does not give again is
 refused, with the source that shows the truth (SOURCE). The header line is checked too (only its time may differ),
@@ -34,12 +34,14 @@ SOURCE = {"L0": "git branch --show-current; git log -1", "Now": "the transcript"
           "Open": "git status --short", "Files": "the transcript's edits", "Do not redo": "git log --since=<session start>",
           "task, as last typed": "the transcript", "last said": "the transcript", "edited this session": "the transcript",
           "git": "git branch --show-current; git log -1", "uncommitted": "git status --short", "diff": "git diff --shortstat",
+          "said just before it": "the transcript", "typed before that": "the transcript", "  -": "the transcript, or ghm-packet-carried.json in the git folder",
+          "commits since the session began, newest first": "git log --since=<session start>",
           "last test run": "scratch/out/last-test.txt", "plan, open": "docs/60-plans/ACTIVE.md", "Go on from here": "fixed text",
           "# State packet": "state_packet's fixed header", "# Handbrief": "state_packet's fixed header"}
 
 
 def source(line: str) -> str:
-    return next((name for name in SOURCE if line.startswith(name + ":") or line.startswith(name + " (")), "")
+    return next((name for name in SOURCE if line.startswith((name + ":", name + " (", name + ",")) or name == "  -" and line.startswith("  - ")), "")
 
 
 def lines(text: str) -> list[str]:
@@ -76,7 +78,7 @@ def reply(told: dict) -> dict | None:
     if saved is None:
         return None
     note = saved.with_name("ghm-packet.receipt")
-    if told.get("hook_event_name") == "Stop":
+    if told.get("hook_event_name") == "Stop" or (told.get("hook_event_name") == "SessionEnd" and state_packet.transcript(told.get("transcript_path"))[0]):
         note.write_text(json.dumps({"transcript": told.get("transcript_path")}), encoding="utf-8")
         return None
     if not note.is_file() or state_packet.reply(told) is None:     # checked only when packet.state gives the packet

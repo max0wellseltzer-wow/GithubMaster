@@ -1,1 +1,0 @@
-{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"python3 -S -B \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check_gate.py"}]}]}}

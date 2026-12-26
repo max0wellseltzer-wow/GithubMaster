@@ -1,9 +1,10 @@
-"""Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, every prompt says to wrap up.
+"""Install timebox_minutes.py: `timebox: <minutes>` limits a session's time; after it, Claude is told to wrap up.
 
     python <GithubMaster>/loadout/kits/limit/timebox/timebox.minutes/install.py <repo>
     python install.py --selftest
 
-Adds timebox_minutes.py as a UserPromptSubmit hook. Silent unless a timebox was started. Safe to run again.
+Adds timebox_minutes.py as a UserPromptSubmit and a PostToolUse hook (a session that works alone hears it too: one
+small file read a tool call). Silent unless a timebox was started. Safe to run again.
 """
 
 import sys
@@ -15,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "timebox_minutes.py", {"UserPromptSubmit": ""})
+    settings_merge.kit(HERE, repo, "timebox_minutes.py", {"UserPromptSubmit": "", "PostToolUse": ""})
 
 
 
@@ -30,7 +31,7 @@ def selftest() -> int:
         assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'timebox_minutes.py'], list(hooks.iterdir())
         assert (hooks / "timebox_minutes.py").read_bytes() == (HERE / "timebox_minutes.py").read_bytes()
         cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-        assert sorted(cfg["hooks"]) == ['UserPromptSubmit'], cfg["hooks"]
+        assert sorted(cfg["hooks"]) == ['PostToolUse', 'UserPromptSubmit'], cfg["hooks"]
         assert all("timebox_minutes.py" in json.dumps(cfg["hooks"][e]) for e in cfg["hooks"]), cfg["hooks"]
         snap = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
         install(repo)                                   # safe to run again: nothing changes

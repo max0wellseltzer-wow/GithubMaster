@@ -21,6 +21,7 @@ import settings_merge  # noqa: E402
 
 def install(repo: Path) -> None:
     settings_merge.place(HERE, Path(repo), "cache_hookbytes.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", Path(repo), "hookkit.py")
 
 
 def selftest() -> int:
