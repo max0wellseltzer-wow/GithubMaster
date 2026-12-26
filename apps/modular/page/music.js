@@ -35,7 +35,7 @@ function music(){if(!mTimer){mStep=0;mNext=0;mTimer=setInterval(musicTick,30)}}
 function taste(m){audio();if(!ac||!S.vol||playing)return;const len=15/S.tempo;let t=ac.currentTime+.03;for(let i=0;i<16;i++)band(m,m.nth||0,i,t+i*len*.8,.8)}
 
 /* ---------- the keyboard: white keys play a note and send their signal, black keys only play ---------- */
-const WHITE=[3,5,7,8,10,12,14,15],BLACK=[[1,4],[2,6],[4,9],[5,11],[6,13]],held=new Map();
+const WHITE=[3,5,7,8,10,12,14,15,17,19,20,22],BLACK=[[1,4],[2,6],[4,9],[5,11],[6,13]],held=new Map();
 function noteOn(n,id){audio();noteOff(id);if(!ac||!S.vol)return;const t=ac.currentTime,a=ac.createGain(),f=ac.createBiquadFilter();f.type='lowpass';f.Q.value=9;f.frequency.setValueAtTime(500,t);f.frequency.linearRampToValueAtTime(3600,t+.05);f.frequency.exponentialRampToValueAtTime(900,t+.7);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.24,t+.008);a.gain.exponentialRampToValueAtTime(.13,t+.5);
  const o=[['sawtooth',1],['sawtooth',1.007],['square',.5]].map(([w,d])=>{const x=ac.createOscillator();x.type=w;x.frequency.value=hz(n)*d;x.connect(f);x.start(t);return x});f.connect(a);a.connect(filt);held.set(id,{a,o})}
 function noteOff(id){const h=held.get(id);if(!h)return;held.delete(id);const t=ac.currentTime;h.a.gain.cancelScheduledValues(t);h.a.gain.setTargetAtTime(0,t,.09);h.o.forEach(x=>x.stop(t+.7))}

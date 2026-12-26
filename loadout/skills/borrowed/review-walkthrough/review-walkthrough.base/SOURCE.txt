@@ -1,0 +1,4 @@
+source: https://github.com/trailofbits/skills/tree/c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5/plugins/review-walkthrough/skills/review-walkthrough
+license: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/ ; by Trail of Bits. This copy and its changes stay under the same license
+copied: 2026-12-25
+changed: header fields; the script runs with python, not uv; functions renamed (diff_lines to gutter_lines, read_text to read_patch_text) so no name exists twice here

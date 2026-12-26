@@ -120,6 +120,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm quarantine <ws> [--keep <dir>] -- <command>` | the command run in a copy of `<ws>`, HOME a throwaway copy of ~/.claude's settings, CLAUDE.md, skills, agents, hooks; ends `QUARANTINED` or `LEAKED`, exit 1 | runs any command |
 | `ghm rhythm [<ws>] [--days 30]` | commits and session tokens per 3-hour band, the cheapest and dearest | reads this PC's transcripts and the git history |
 | `ghm away ... --max-usd auto [--turns N] [--model M] [--price]` | the cap is the lawbook's 95% top of cost~turns; `--price` prints it and runs nothing | clone only; spends money like `ghm away` |
+| `ghm workbench [<folder>]` | a page in the browser to hunt for problems in a git repo, change a part in a safe copy and test it, and run experiments, with no Claude usage; `ghm workbench dig <folder> --minutes 60` hunts with no page, `ghm workbench forget <folder>` takes its copies away | clone only; stays running (a server for this PC only) |
 | `ghm mcp` | the GHM MCP server over stdio: ghm_here (state and the next command, the call to start with), ghm_status, ghm_doctor, ghm_plan, ghm_usage, ghm_pulse, ghm_find_piece, and the read-only door ghm_tool | stays running |
 
 Where GHM keeps its own data: `~/.githubmaster` (`$GHM_DATA` moves it). Where it lives: `ghm where` (`$GHM_HOME` moves it).

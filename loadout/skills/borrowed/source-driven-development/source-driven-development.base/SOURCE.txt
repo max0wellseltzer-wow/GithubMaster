@@ -1,0 +1,4 @@
+source: https://github.com/addyosmani/agent-skills/tree/702dac3bb2282d8c88c003acb15070e21331cd08/skills/source-driven-development
+license: MIT, text in LICENSE beside this file
+copied: 2026-12-25
+changed: the description shortened; red flags moved to references/ to keep the body under 8 KB; a pointer to a skill that is not here dropped

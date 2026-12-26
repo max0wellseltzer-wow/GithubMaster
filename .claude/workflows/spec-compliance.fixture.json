@@ -1,0 +1,78 @@
+{
+ "args": {
+  "path": ".",
+  "spec": "CONTRACT.md",
+  "limit": 2
+ },
+ "stubs": {
+  "discover": {
+   "documents": [
+    {
+     "path": "CONTRACT.md",
+     "describes": "the commands",
+     "unreadable": ""
+    }
+   ],
+   "codePaths": [
+    "loadout"
+   ],
+   "language": "python"
+  },
+  "CONTRACT.md": {
+   "requirements": [
+    {
+     "id": "REQ-01",
+     "quote": "exit 0 when alive",
+     "location": "row",
+     "kind": "invariant",
+     "force": "mandatory"
+    },
+    {
+     "id": "REQ-02",
+     "quote": "exit 0 when alive",
+     "location": "row",
+     "kind": "invariant",
+     "force": "mandatory"
+    }
+   ]
+  },
+  "undocumented-behavior": {
+   "behaviors": []
+  },
+  "REQ-": {
+   "requirementId": "REQ-01",
+   "verdict": "partial",
+   "confidence": "high",
+   "searched": [
+    {
+     "where": "exit",
+     "result": "3 hits"
+    }
+   ],
+   "reasoning": "one path misses it",
+   "analysisFile": "spec-compliance/requirements/01.md"
+  },
+  "refute:": {
+   "refuted": false,
+   "reasoning": "holds"
+  },
+  "report": {
+   "reportFile": "spec-compliance/REPORT.md",
+   "divergences": [
+    {
+     "requirementId": "REQ-01",
+     "severity": "high",
+     "title": "one path"
+    }
+   ],
+   "documentProblems": []
+  }
+ },
+ "returns": [
+  "report",
+  "divergences",
+  "notChecked",
+  "unverified",
+  "undocumentedBehavior"
+ ]
+}
