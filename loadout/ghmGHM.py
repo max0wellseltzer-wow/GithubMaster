@@ -1653,7 +1653,8 @@ def selftest() -> int:
     import io
 
     problems, real = [], DATA
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    from concurrent.futures import ThreadPoolExecutor
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, ThreadPoolExecutor(1) as beside:
         DATA = Path(tmp) / "data"
         os.environ["GHM_HOME"] = str(Path(tmp) / "another-pc" / "GithubMaster")
         os.environ["GHM_OWNER"] = "Zed"
@@ -1663,6 +1664,14 @@ def selftest() -> int:
             os.environ.pop("GHM_HOME", None)
             if home() != SOURCE:
                 problems.append(f"a clone is not its own home: {home()}")
+            # the preset-only workspace (below) shares nothing with the others, so its child processes run beside the rest:
+            # in turn they were 2 s of 8, and the speed proof passed or failed by the machine's load (2026-12-26)
+            only = Path(tmp) / "preset-only"
+            only.mkdir()
+            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+            settled = dict(os.environ)           # as it is now: a later case changes PATH for a while
+            applied = beside.submit(subprocess.run, [sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only",
+                                    str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
             if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):
                 problems.append("api stacks did not list lean with its pieces")
             if not any(row["name"] == "git" for row in api("programs", [])):
@@ -1787,11 +1796,7 @@ def selftest() -> int:
                 problems.append(f"ghm fix on an alive workspace did not say NOTHING TO FIX: {again.getvalue()!r}")
             # a workspace with a preset and no stack: `ghm apply` has nothing to apply, so fix applies the recorded
             # preset again, and its plan names that command (until 2026-12-18 it fixed only the doctor's own repairs)
-            only = Path(tmp) / "preset-only"
-            only.mkdir()
-            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
-            subprocess.run([sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only", str(only)],
-                           capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+            applied.result()
             gone = only / ".claude" / "hooks" / "shutdown_stub.py"
             gone.unlink(missing_ok=True)
             with contextlib.redirect_stdout(io.StringIO()) as planned:
@@ -1806,11 +1811,8 @@ def selftest() -> int:
             gone.unlink(missing_ok=True)
             start = lambda: subprocess.run([sys.executable, "-B", str(tool("doctorGHM.py")), "--start", str(only)],  # noqa: E731
                                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
-            first, second = start(), start()
-            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
-                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
-                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
+                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
+            started = beside.submit(lambda: (start(), start()))        # judged at the end
             rows = tuned({"sources": {"result:Bash": {"tokens": 900, "rent": 9000}, "hook_success:Stop": {"tokens": 5, "rent": 50},
                                       "hook_success:PreToolUse:Bash": {"tokens": 40, "rent": 400}}},
                          {"board": {"slots": [{"id": "PreToolUse:a", "event": "PreToolUse"}, {"id": "PreToolUse:b", "event": "PreToolUse", "mode": "quiet"},
@@ -1890,6 +1892,10 @@ def selftest() -> int:
             if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
                     or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
+            first, second = started.result()
+            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
+                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
+                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)
