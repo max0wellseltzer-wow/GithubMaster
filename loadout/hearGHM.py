@@ -334,7 +334,7 @@ def by_itself() -> str:
         return ""
     each = ", ".join(f"{name} {n}" for name, n in Counter(row[1] for row in rows).most_common())
     failed = sum(row[5] != "ok" for row in rows)
-    return (f"by itself today: {len(rows)} call{"s" * (len(rows) > 1)} ({each})" + f", {failed} failed" * bool(failed)
+    return (f"by itself today: {len(rows)} call" + "s" * (len(rows) > 1) + f" ({each})" + f", {failed} failed" * bool(failed)
             + f", ${sum(float(row[4]) for row in rows):.4f} at API prices")
 
 
