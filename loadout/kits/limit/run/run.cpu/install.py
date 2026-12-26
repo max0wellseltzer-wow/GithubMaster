@@ -17,7 +17,8 @@ sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
 EVENTS = {"PreToolUse": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit|Agent|Task", "PostToolBatch": "",
-          "UserPromptSubmit": "", "Notification": "permission_prompt|elicitation_dialog", "Stop": "", "StopFailure": "", "SessionEnd": ""}
+          "UserPromptSubmit": "", "Notification": "permission_prompt|elicitation_dialog", "SubagentStop": "",
+          "Stop": "", "StopFailure": "", "SessionEnd": ""}
 
 
 def install(repo: Path) -> None:

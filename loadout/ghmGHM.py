@@ -26,7 +26,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm context trial start SLOT..|read|stop SLOT..   does a hook earn its place? half the ordinary sessions run without
                                      it, by a coin, and `read` says what it saves or costs; no paid run (switchboard.trial)
-    ghm cpu [map [<repo>]|wait|tell|place|halt|go]   the sessions on this machine as programs on one CPU: who holds which file,
+    ghm cpu [score|map [<repo>]|wait|tell|place|halt|go]   the sessions on this machine as programs on one CPU: who holds which file,
                                      who waits for the cores, an interrupt to a running one (kits/limit/run/run.cpu)
     ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch and what the
                                      bench measured it is worth; proposes off only what the bench calls SIMPLIFY; changes nothing

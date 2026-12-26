@@ -1,6 +1,6 @@
 # command: ghm cpu map {ws}
 scheduler, bus lock   off      files and git shared by sessions                 run.cpu
-cores, thermal limit  off      heavy commands, memory, helpers                  run.cpu
+cores, ports, devices off      heavy commands, memory, config/cpu.txt           run.cpu
 interrupts, halt      off      tell a running session, stop them all            run.cpu
 boot                  settings settings, environment and rules of a workspace   presets
 registers             off      the few lines a session starts with              keel.os
@@ -13,7 +13,7 @@ output bus            off      long command output                              
 instruction set       settings which tools a session has                        tools.core
 microcode             settings skills                                           skills.shelf
 I/O ports             off      MCP servers and connectors                       tools.mcpgate
-worker cores          off      helper agents                                    subagents.base
+threads               off      helper agents (their files: run.cpu)             subagents.base
 clock speed           off      model and effort for a job                       situations.router
 protection rings      settings permissions                                      deny.base
 watchdog              off      going in circles, failing the same way           loop.cycle

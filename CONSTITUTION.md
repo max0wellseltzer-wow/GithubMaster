@@ -189,11 +189,13 @@ advantage".)
 
 ### 18. Use the folder that is there.
 
-Nothing gets a new folder until the ones that exist were looked at, and complexity is added only where it cannot be
+Nothing gets a new folder, command, setting or dependency until the ones that exist were looked at, and complexity is added only where it cannot be
 avoided. A folder that fits well enough is the right one. (Max, 2026-12-26: "You do not get to make new folders before
 checking if a fitting enough folder already exists, that needs to be a hook or locked into GHM as a principal".)
 
 - refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_folder`: a new folder, by a write or by mkdir, is refused once with the existing folders that fit it best; only sent again is it made.
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_names`: so is a new command or environment variable that shares a telling word with one that exists.
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_packages`: so is a package no manifest listed.
 - promised: that the session looked inside them before it sent it again is its word; no code reads that.
 
 ## Amending

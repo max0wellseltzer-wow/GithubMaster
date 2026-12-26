@@ -1,5 +1,6 @@
 """Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has,
-and no new folder before the ones that exist were looked at.
+and no new folder,
+command, setting or dependency before the ones that exist were looked at.
 
     python <GithubMaster>/loadout/guards/dupes/dupes.graph/install.py <repo>
     python install.py --selftest

@@ -12,8 +12,11 @@ a line in config/twins-allowed.txt, which sessions cannot write.
     asks once about a new folder (Max, 2026-12-26: "You do not get to make new folders before checking if a fitting
     enough folder already exists"), made by a write or by mkdir: refused with the existing folders that fit it best;
     sent again, it is made.
-    and, when a new code file is allowed, tells the session which existing files share its words, so it
-    reads them before it writes the same thing under new names. A hint, not a refusal.
+    asks once, the same way, about a new command or environment variable that shares words with one the repo has, and a
+    package a manifest did not list (npm, cargo, uv... `add`, or an edit of the manifest): refused with what exists.
+    and, when a new file is allowed, tells the session which existing files share its words, so it reads them before it
+    writes the same thing under new names. A hint, not a refusal: a refused file would have to be written out twice.
+    All of it is this script comparing names: no model is asked, and with nothing to show it says nothing.
   twin_workspace(folder)   for a start: a new workspace that is a version of the folder beside it
                            (autotrade.2 beside Autotrade). Only Max's line in MACHINE_ALLOWED lets one through.
   --selftest
@@ -24,7 +27,8 @@ are checks: checks/dupes/dupes.clones and checks/rebuild/rebuild.island. They im
 What exists is read from graphify's graph (every language it parses) and checked against the file itself,
 plus a fresh scan of every code file the graph does not know or that changed since it was built. What no
 piece here can prove, stated: that new code with new names does a job existing code already does. The
-hint, the island check and the session-start map (graphify.base+map) are what stand against that.
+hint, the island check and the session-start map (graphify.base+map) are what stand against that. Nor does it read a file
+written by the shell (`cat > x.py`), or see that two commands or variables with no word in common do the same.
 """
 
 from __future__ import annotations
@@ -54,6 +58,12 @@ REDO = VERSION + r"|rebuild|rewrite|redo|remake|reborn"       # a folder is also
 FOLDER_TAIL = re.compile(r"(?:[_\-. ]?(?:" + REDO + r"))+$", re.I)
 FOLDER_LEAD = re.compile(r"^(?:(?:" + REDO + r"|my)[_\-. ])+", re.I)
 MAKES = re.compile(r"\b(?:mkdir|md|new-item)\b", re.I)
+COMMAND = re.compile(r"""(?:add_parser|\.command)\(\s*["']([a-z][\w-]*)|\b(?:word|command|cmd|verb) == ["']([a-z][\w-]*)["']"""
+                     r"""|["']([a-z][\w-]*)["']:\s*["'][\w/.-]+\.(?:py|js|ts|sh)["']""")
+SETTING = re.compile(r"""(?:environ(?:\.get\(|\.setdefault\(|\[)|getenv\()\s*["']([A-Za-z_]\w*)|process\.env\.([A-Za-z_]\w*)""")
+ADDS = re.compile(r"\s*(?:(?:npm|pnpm|yarn|bun)\s+(?:install|i|add)|(?:cargo|uv|poetry|pdm)\s+add|go\s+get)\s+(.+)")
+MANIFEST = re.compile(r"package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Cargo\.toml|go\.mod")
+LONG = 3000              # characters: a longer text is not asked for a second time
 NOISE = {"get", "set", "the", "and", "for", "run", "main", "init", "test", "tests", "new", "make", "util", "utils",
          "check", "git", "selftest", "install"}
 
@@ -185,7 +195,7 @@ def index() -> dict[str, set]:
 def nearest(stem: str, names: list, known: dict, skip: str = "") -> list[tuple]:
     """Up to three existing files that share two or more words with a new file's name and the names it
     defines: (file, the shared words, its names that hold them). Words, not meaning: a pointer, no verdict."""
-    want = {w for name in [stem, *names] for w in sequence(name) if len(w) > 2 and w not in NOISE}
+    want = {w for name in [stem, *names] for w in sequence(name) if len(w) > 2 and w not in NOISE and not w.isdigit()}
     theirs = defaultdict(set)
     for name, files in known.items():
         for file in files:
@@ -273,11 +283,9 @@ def fitting(folder: Path, stem: str = "") -> list:
     return [made.as_posix() for made in sorted(ranked, key=lambda f: (-ranked[f], len(f.parts), f))][:5]
 
 
-def ask_folder(folder: Path, session: str, stem: str = "") -> int:
-    """0 when the folder may be made: the owner listed it, or this session was shown what exists and still wants it."""
-    if set(folder.parts) & SKIP or any(part.startswith(".") for part in folder.parts) or allowed(folder.name, folder.as_posix()):
-        return 0
-    kept, key = (home() or Path(os.devnull)) / "dupes-folders.json", f"{session} {folder.as_posix()}"
+def ask_once(key: str, session: str, text: str) -> int:
+    """2, with the text, the first time this session asks for the thing; 0 from then on."""
+    kept, key = (home() or Path(os.devnull)) / "dupes-asked.json", f"{session} {key}"
     try:
         asked = json.loads(kept.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -290,19 +298,134 @@ def ask_folder(folder: Path, session: str, stem: str = "") -> int:
         kept.write_text(json.dumps([*asked, key][-200:]), encoding="utf-8")
     except OSError:
         return 0                                             # nowhere to remember the question: never ask for ever
+    print(f"REFUSED once (dupes.graph): {text} If none fits, send this again: it goes through, and your reply tells {OWNER} "
+          "why none fitted.", file=sys.stderr)
+    return 2
+
+
+def ask_folder(folder: Path, session: str, stem: str = "") -> int:
+    """0 when the folder may be made: the owner listed it, or this session was shown what exists and still wants it."""
+    if set(folder.parts) & SKIP or any(part.startswith(".") for part in folder.parts) or allowed(folder.name, folder.as_posix()):
+        return 0
     fits = fitting(folder, stem)
     there = f"{folder.parent.as_posix()}/" if folder.parent != Path(".") else "the top of the repo"
-    print(f"REFUSED once (dupes.graph): `{folder.as_posix()}/` would be a new folder. Use one that exists if it fits well enough: "
-          + ("; ".join(f"`{f}/`" for f in fits) if fits else "there is none beside it")
-          + f"; or {there} itself. Look inside the likely one first. If none fits, send this again: it is "
-          f"made, and your reply tells {OWNER} why none fitted.", file=sys.stderr)
-    return 2
+    return ask_once(folder.as_posix(), session, f"`{folder.as_posix()}/` would be a new folder. Use one that exists if it fits well "
+                    "enough: " + ("; ".join(f"`{f}/`" for f in fits) if fits else "there is none beside it")
+                    + f"; or {there} itself. Look inside the likely one first.")
+
+
+def package(said: str) -> str:
+    """The bare name in `Requests[socks]>=2`, `react@18` or `@types/node@20`."""
+    found = re.match(r"\s*(@?[A-Za-z0-9][\w./-]*)", said)
+    return found.group(1).lower().replace("_", "-") if found else ""
+
+
+def packages(name: str, text: str) -> set:
+    """The packages a manifest lists; none when it cannot be read."""
+    out = set()
+
+    def gather(table: dict, inside: bool = False) -> None:
+        for key, value in table.items():
+            here = inside or key.lower().endswith(("dependencies", "dependency-groups"))
+            if isinstance(value, dict) and not (here and {"version", "path", "git", "workspace"} & set(value)):
+                gather(value, here)
+            elif here:
+                out.update(package(v) for v in value if isinstance(v, str)) if isinstance(value, list) else out.add(package(key))
+    try:
+        if name.endswith(".json"):
+            gather(json.loads(text))
+        elif name.endswith(".toml"):
+            import tomllib
+            gather(tomllib.loads(text))
+        else:
+            mod = name == "go.mod"
+            out = {package(row.removeprefix("require ")) for row in text.splitlines()
+                   if (re.match(r"(?:\s+|require )[\w.-]+/\S+ v", row) if mod else re.match(r"[A-Za-z0-9]", row))}
+    except (ValueError, AttributeError, ImportError):
+        return set()
+    return out - {"", "python"}
+
+
+def ask_packages(new: set, have: set, session: str) -> int:
+    new = {name for name in new - have if not allowed(name)}
+    if not new:
+        return 0
+    return ask_once("package " + " ".join(sorted(new)), session, f"{', '.join(f'`{n}`' for n in sorted(new))} would be a new dependency. "
+                    "Use the language's own library, " + (f"or one that is already here ({', '.join(sorted(have)[:40])}), " if have else "")
+                    + "if it does the job well enough.")
+
+
+def shell_packages(event: dict) -> int:
+    """`npm install x`, `cargo add x`...: each names packages for the manifest of the folder it runs in."""
+    line, at = str((event.get("tool_input") or {}).get("command") or ""), Path(event.get("cwd") or ROOT)
+    new = set()
+    for part in re.split(r"&&|\|\||[;\n|]", line):
+        if (moved := re.fullmatch(r"\s*cd\s+([^\s$`]+)\s*", part)):
+            at = at / moved.group(1).strip("\"'")
+        found = ADDS.match(part)
+        said = found.group(1).split() if found else []
+        if not {"-g", "--global"} & set(said):
+            new |= {package(w.strip("\"'")) for w in said if re.match(r"[\"']?@?[A-Za-z0-9]", w) and "://" not in w} - {""}
+    at = Path(os.path.abspath(at))
+    if not new or (at != ROOT and ROOT not in at.parents):
+        return 0
+    have = set()
+    for folder in (at, *at.parents):
+        for path in folder.iterdir() if folder.is_dir() else []:
+            if MANIFEST.fullmatch(path.name):
+                have |= packages(path.name, read(path))
+        if have or folder == ROOT:
+            break
+    return ask_packages(new, have, str(event.get("session_id")))
+
+
+def ask_names(text: str, here: str, rel: Path, session: str) -> int:
+    """New commands and environment variables in `text` beside the ones the repo has that share a telling word (a variable:
+    two): one that at most five of them hold, so a prefix they all carry says nothing. One question for all of them; a text
+    long enough to cost more to send again than the question is worth gets it as a hint."""
+    asks = []
+    for kind, shape, least in (("command", COMMAND, 1), ("environment variable", SETTING, 2)):
+        found = lambda body: {"".join(m) for m in shape.findall(body)}      # noqa: B023,E731
+        new = {name for name in found(text) - found(here) if not allowed(name)}
+        if not new:
+            continue
+        known = defaultdict(set)
+        for path in live_paths():
+            if os.path.splitext(path)[1] in CODE:
+                for name in found(read(Path(path))):
+                    known[name].add(os.path.relpath(path, ROOT).replace(os.sep, "/"))
+        told = lambda name: {w for w in words(name.lower()) if len(w) > 2 and w not in NOISE | {"file", "path"}}      # noqa: E731
+        held = defaultdict(set)
+        for name in known:
+            for word in told(name):
+                held[word].add(name)
+        for name in sorted(new - set(known)):
+            rare = {word for word in told(name) if len(held[word]) <= 5}
+            near = sorted({other for word in rare for other in held[word] if len(rare & told(other)) >= least})[:3]
+            if near:
+                asks.append(f"{kind} `{name}`, beside " + ", ".join(f"`{n}` ({sorted(known[n])[0]})" for n in near))
+    if not asks:
+        return 0
+    said = f"new here: {'; '.join(asks[:6])}. Use or extend what exists if it fits well enough."
+    if len(text) > LONG:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": f"dupes.graph: in {rel.as_posix()}, {said}"}}))
+        return 1                                             # allowed, and the one hint this write gets
+    return ask_once("names " + " ".join(sorted(a.split("`")[1] for a in asks)), session, said)
+
+
+def hint(rel: Path, close: list) -> int:
+    if close:
+        listed = "; ".join(f"{file} ({', '.join(some)})" for file, _, some in close)
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
+              f"dupes.graph: {rel.as_posix()} is a new file, and these existing files share its words: {listed}. "
+              "If one of them already does this job, use or extend it instead of writing it again."}}))
+    return 0
 
 
 def before_write(event: dict) -> int:
     tool, given = event.get("tool_input") or {}, event.get("tool_name")
     if given in ("Bash", "PowerShell"):
-        return max((ask_folder(f, str(event.get("session_id"))) for f in made_folders(event)), default=0)
+        return max((ask_folder(f, str(event.get("session_id"))) for f in made_folders(event)), default=0) or shell_packages(event)
     target = Path(tool.get("file_path") or "")
     if given not in ("Write", "Edit", "MultiEdit") or not tool.get("file_path"):
         return 0
@@ -329,15 +452,27 @@ def before_write(event: dict) -> int:
             shuffled = len(words(stem)) > 1 and words(stem) == words(other.stem)
             if versioned or shuffled:
                 return refuse(f"`{rel.as_posix()}`: this file", f"`{other.relative_to(ROOT).as_posix()}`", stem)
-    if target.suffix not in CODE:
-        return 0
     text = given == "Write" and tool.get("content") or "\n".join(
         [tool.get("new_string") or ""] + [edit.get("new_string") or "" for edit in tool.get("edits") or []])
     here = "" if creating else read(target)
+    if MANIFEST.fullmatch(target.name):
+        after = text if given == "Write" else here
+        for edit in [tool, *(tool.get("edits") or [])] if given != "Write" else []:
+            if edit.get("old_string"):
+                after = after.replace(edit["old_string"], edit.get("new_string") or "", -1 if edit.get("replace_all") else 1)
+        have = packages(target.name, here)
+        return ask_packages(packages(target.name, after), have, str(event.get("session_id"))) if have or not here else 0
+    if target.suffix not in CODE:
+        same = defaultdict(set)
+        for path in live_paths() if creating else []:
+            if path.endswith(target.suffix or os.sep):
+                same[Path(path).stem].add(os.path.relpath(path, ROOT).replace(os.sep, "/"))
+        return hint(rel, nearest(stem, [], same, rel.as_posix()))
     new = [name for name in dict.fromkeys(TOP.findall(text or ""))
            if not defined(name, here) and not name.startswith("__") and not name.startswith("test_") and not allowed(name)]
-    if not new and not creating:
-        return 0
+    named = ask_names(text or "", here, rel, str(event.get("session_id")))
+    if named == 2 or not new and not creating:
+        return 2 if named == 2 else 0
     known = index()
     by_words = defaultdict(set)
     for name in known:
@@ -354,13 +489,7 @@ def before_write(event: dict) -> int:
         twin = reordered(name, by_words[words(name)])
         if twin:
             return refuse(f"`{name}`: the same words as `{twin[0]}`, which", f"`{sorted(known[twin[0]])[0]}`", name)
-    close = nearest(stem, new, known, rel.as_posix()) if creating else []
-    if close:
-        listed = "; ".join(f"{file} ({', '.join(some)})" for file, _, some in close)
-        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext":
-              f"dupes.graph: {rel.as_posix()} is a new file, and these existing files share its words: {listed}. "
-              "If one of them already does this job, use or extend it instead of writing it again."}}))
-    return 0
+    return hint(rel, nearest(stem, new, known, rel.as_posix()) if creating and not named else [])
 
 
 def selftest() -> int:
@@ -411,9 +540,37 @@ def selftest() -> int:
                   "a/settings_merge.py" in write("b/helper.py", "def merge_all_settings(x):\n    return x\n")[1], True),
                  ("no hint for a new file that shares nothing",
                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
+        env = "import os\nx = os.environ.get('{}')\n"
+        (ROOT / "a/tool.py").write_text(env.format("APP_CACHE_FOLDER") + "sub.add_parser('export-rows')\n", encoding="utf-8")
+        (ROOT / "package.json").write_text('{"dependencies": {"react": "18"}}', encoding="utf-8")
+        cases += [("a variable near one that exists", code("b/v.py", env.format("APP_CACHE_DIR")), 2),
+                  ("sent again", code("b/v.py", env.format("APP_CACHE_DIR")), 0),
+                  ("the variable that exists", code("b/v.py", env.format("APP_CACHE_FOLDER")), 0),
+                  ("a variable like no other", code("b/v.py", env.format("TIMEZONE")), 0),
+                  ("a command near one that exists", code("b/v.py", "sub.add_parser('export-table')\n"), 2),
+                  ("two new names are one question", [code("b/v.py", "sub.add_parser('export-all')\nsub.add_parser('export-one')\n") for _ in "12"], [2, 0]),
+                  ("a long text is told, not refused", (lambda got: (got[0], "export-rows" in got[1]))(
+                      write("b/v.py", "sub.add_parser('export-long')\n" + "# x\n" * 1000)), (0, True)),
+                  ("a command like no other", code("b/v.py", "sub.add_parser('login')\n"), 0),
+                  ("a new package from the shell", shell("npm install --save left-pad@1")[0], 2),
+                  ("and what is there is named", "react" in shell("npm i lodash", "s3")[1], True),
+                  ("the package again", shell("npm install left-pad")[0], 0),
+                  ("a package that is there", shell("npm install react@19")[0], 0),
+                  ("the lock file's install", shell("npm install")[0], 0),
+                  ("a tool for the whole PC", shell("npm install -g vercel")[0], 0),
+                  ("a new package in the manifest", code("package.json", '{"dependencies": {"react": "18", "vue": "3"}}'), 2),
+                  ("a manifest edit that adds none", code("package.json", '{"dependencies": {"react": "19"}, "name": "x"}'), 0),
+                  ("every manifest is read", [sorted(packages(n, t)) for n, t in (
+                      ("requirements.txt", "# c\nRequests[socks]>=2\n-r other.txt\n"), ("go.mod", "module x\nrequire (\n\tgithub.com/a/b v1.2\n)\n"),
+                      ("Cargo.toml", "[dependencies]\nserde = {version = '1'}\n"), ("pyproject.toml", "[project]\nname='x'\ndependencies=['httpx>=1']\n"),
+                      ("package.json", "{broken"))], [["requests"], ["github.com/a/b"], ["serde"], ["httpx"], []])]
+        for made in ("package.json", "a/tool.py"):
+            (ROOT / made).unlink()
         (ROOT / "reports/weekly").mkdir(parents=True)
         (ROOT / "reports/weekly/sales_report.md").write_text("x", encoding="utf-8")
         first = shell("mkdir -p report-files/2026")
+        cases += [("a new document hears of the one like it", "sales_report.md" in write("sales_report_notes.md", "x")[1], True),
+                  ("a new document like no other", write("ideas.md", "x")[1], "")]
         cases += [("a new folder is asked about", first[0], 2), ("naming the one that fits", "`reports/`" in first[1], True),
                   ("sent again, it is made", shell("mkdir -p report-files/2026")[0], 0),
                   ("another session is asked too", shell("mkdir report-files", "s2")[0], 2),
