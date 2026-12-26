@@ -1,0 +1,260 @@
+{"stamp": "a9845dd049eb", "job": "cron", "n": 2, "ok": true, "cost": 0.0003097, "got": ["*/5 10-21 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 5, "ok": true, "cost": 0.0002512, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 3, "ok": true, "cost": 0.0002477, "got": ["0 12 18 * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 4, "ok": true, "cost": 0.0002491, "got": ["45 5,17 * * *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 3, "ok": true, "cost": 0.0003676, "got": ["0 12 18 * *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 5, "ok": true, "cost": 0.0003844, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 4, "ok": true, "cost": 0.0003797, "got": ["45 5,17 * * *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 2, "ok": true, "cost": 0.0003707, "got": ["*/5 10-21 * * *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 5, "ok": true, "cost": 0.0002603, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 2, "ok": true, "cost": 0.0003399, "got": ["*/5 10-21 * * *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 3, "ok": true, "cost": 0.0002568, "got": ["0 12 18 * *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 4, "ok": true, "cost": 0.0002585, "got": ["45 5,17 * * *"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 2, "ok": true, "cost": 0.0005758, "got": ["*/5 10-21 * * *"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 3, "ok": false, "cost": 0.0006503, "got": ["0 12 18 * * (runs: 2027-01-18 12:00, 2027-02-18 12:00, 2027-03-18 12:00, 2027-04-18 12:00, 2027-05-18 12:00)"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 5, "ok": false, "cost": 0.0007053, "got": ["Cron: 0 0 1 1,4,7,10 *. First five runs: 2027-01-01 00:00, 2027-04-01 00:00, 2027-07-01 00:00, 2027-10-01 00:00, 2028-01-01 00:00."]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 4, "ok": true, "cost": 0.0008596, "got": ["45 5,17 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 4, "ok": true, "cost": 0.0002532, "got": ["45 5,17 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 3, "ok": true, "cost": 0.0002516, "got": ["0 12 18 * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 5, "ok": true, "cost": 0.0002553, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 2, "ok": true, "cost": 0.0003232, "got": ["*/5 10-21 * * *"]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 2, "ok": true, "cost": 0.0003648, "got": [156.99]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 3, "ok": true, "cost": 0.000343, "got": [137.3]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 4, "ok": true, "cost": 0.0003311, "got": [271.92]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 5, "ok": true, "cost": 0.0003267, "got": [216.3]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 2, "ok": true, "cost": 0.0005175, "got": [156.99]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 4, "ok": true, "cost": 0.0004531, "got": [271.92]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 3, "ok": true, "cost": 0.0005349, "got": [137.3]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 5, "ok": true, "cost": 0.0005351, "got": [216.3]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 3, "ok": true, "cost": 0.0003393, "got": [137.3]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 2, "ok": true, "cost": 0.0003327, "got": [156.99]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 4, "ok": true, "cost": 0.0003283, "got": [271.92]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 5, "ok": true, "cost": 0.0003496, "got": [216.3]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 3, "ok": true, "cost": 0.0004281, "got": [137.3]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 2, "ok": false, "cost": 0.0002781, "got": []}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 2, "ok": true, "cost": 0.0005063, "got": [156.99]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 4, "ok": true, "cost": 0.0004611, "got": [271.92]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 3, "ok": true, "cost": 0.0004338, "got": [137.3]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 5, "ok": true, "cost": 0.0004284, "got": [216.3]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 4, "ok": true, "cost": 0.0004197, "got": [271.92]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 5, "ok": true, "cost": 0.0004002, "got": [216.3]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 2, "ok": true, "cost": 0.0003407, "got": [156.99]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 4, "ok": true, "cost": 0.0003193, "got": [271.92]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 3, "ok": true, "cost": 0.0003273, "got": [137.3]}
+{"stamp": "60b142a80221", "job": "cron", "n": 2, "ok": true, "cost": 0.0002482, "got": ["*/5 10-21 * * *"]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 5, "ok": true, "cost": 0.0003414, "got": [216.3]}
+{"stamp": "60b142a80221", "job": "cron", "n": 3, "ok": true, "cost": 0.0002439, "got": ["0 12 18 * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 4, "ok": true, "cost": 0.0002454, "got": ["45 5,17 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 5, "ok": true, "cost": 0.0002476, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 7, "ok": true, "cost": 0.0002476, "got": ["0 * * 12 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 9, "ok": true, "cost": 0.0002476, "got": ["30 2 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 6, "ok": true, "cost": 0.0002531, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 6, "ok": true, "cost": 0.0003442, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 8, "ok": true, "cost": 0.0003773, "got": ["5 23 * * 1-5"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 7, "ok": true, "cost": 0.0003696, "got": ["0 * * 12 *"]}
+{"stamp": "c089471030fd", "job": "cron", "n": 9, "ok": true, "cost": 0.0003566, "got": ["30 2 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 8, "ok": true, "cost": 0.0002488, "got": ["5 23 * * 1-5"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 9, "ok": true, "cost": 0.0002568, "got": ["30 2 * * 6"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 7, "ok": true, "cost": 0.0002568, "got": ["0 * * 12 *"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 6, "ok": true, "cost": 0.0002624, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "f183ba4814fb", "job": "cron", "n": 8, "ok": true, "cost": 0.0002581, "got": ["5 23 * * 1-5"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 7, "ok": true, "cost": 0.0006367, "got": ["0 * * 12 *"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 8, "ok": true, "cost": 0.0008337, "got": ["5 23 * * 1-5"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 6, "ok": true, "cost": 0.0009614, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "2fdcaee5487a", "job": "cron", "n": 9, "ok": false, "cost": 0.0008649, "got": ["Next five runs: 2027-01-02, 2027-01-09, 2027-01-16, 2027-01-23, 2027-01-30 (all Saturday 02:30). Cron: 30 2 * * 6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 6, "ok": true, "cost": 0.0002571, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 8, "ok": true, "cost": 0.0002531, "got": ["5 23 * * 1-5"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 9, "ok": true, "cost": 0.0002517, "got": ["30 2 * * 6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 7, "ok": true, "cost": 0.0002513, "got": ["0 * * 12 *"]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 6, "ok": true, "cost": 0.0003622, "got": [230.66]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 7, "ok": true, "cost": 0.0003443, "got": [140.44]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 8, "ok": true, "cost": 0.0003302, "got": [216.19]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 9, "ok": true, "cost": 0.0003302, "got": [269.79]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 6, "ok": true, "cost": 0.0005252, "got": [230.66]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 7, "ok": true, "cost": 0.0005446, "got": [140.44]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 9, "ok": true, "cost": 0.000532, "got": [269.79]}
+{"stamp": "b738fc91e129", "job": "sum", "n": 8, "ok": true, "cost": 0.0005136, "got": [216.19]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 6, "ok": true, "cost": 0.0003616, "got": [230.66]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 8, "ok": true, "cost": 0.0003692, "got": [216.19]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 7, "ok": true, "cost": 0.000394, "got": [140.44]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 9, "ok": true, "cost": 0.0003327, "got": [269.79]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 7, "ok": true, "cost": 0.0005753, "got": [140.44]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 6, "ok": true, "cost": 0.0005264, "got": [230.66]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 8, "ok": true, "cost": 0.0005219, "got": [216.19]}
+{"stamp": "8003d952dc6b", "job": "sum", "n": 9, "ok": true, "cost": 0.0005204, "got": [269.79]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 6, "ok": true, "cost": 0.0003879, "got": [230.66]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 9, "ok": false, "cost": 0.0002806, "got": [-112.34]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 7, "ok": true, "cost": 0.0003838, "got": [140.44]}
+{"stamp": "3feb6a649088", "job": "sum", "n": 8, "ok": true, "cost": 0.0003911, "got": [216.19]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 7, "ok": true, "cost": 0.0003396, "got": [140.44]}
+{"stamp": "60b142a80221", "job": "cron", "n": 6, "ok": true, "cost": 0.0002496, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 8, "ok": true, "cost": 0.0003411, "got": [216.19]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 9, "ok": true, "cost": 0.0003237, "got": [269.79]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 6, "ok": true, "cost": 0.0003743, "got": [230.66]}
+{"stamp": "60b142a80221", "job": "cron", "n": 8, "ok": true, "cost": 0.0002451, "got": ["5 23 * * 1-5"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 7, "ok": false, "cost": 0.0002437, "got": ["0 * *12 *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 9, "ok": true, "cost": 0.0002439, "got": ["30 2 * * 6"]}
+{"stamp": "54f14e125979", "job": "sum", "n": 4, "ok": true, "cost": 0.0003841, "got": [271.92]}
+{"stamp": "54f14e125979", "job": "sum", "n": 5, "ok": true, "cost": 0.0004506, "got": [216.3]}
+{"stamp": "54f14e125979", "job": "sum", "n": 3, "ok": true, "cost": 0.0004538, "got": [137.3]}
+{"stamp": "2caed933a519", "job": "sum", "n": 2, "ok": true, "cost": 0.0004214, "got": [156.99]}
+{"stamp": "54f14e125979", "job": "sum", "n": 2, "ok": true, "cost": 0.0004651, "got": [156.99]}
+{"stamp": "2caed933a519", "job": "sum", "n": 5, "ok": true, "cost": 0.0004109, "got": [216.3]}
+{"stamp": "2caed933a519", "job": "sum", "n": 3, "ok": true, "cost": 0.0004164, "got": [137.3]}
+{"stamp": "2caed933a519", "job": "sum", "n": 4, "ok": true, "cost": 0.0004927, "got": [271.92]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 2, "ok": true, "cost": 0.0004024, "got": [156.99]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 4, "ok": true, "cost": 0.0004186, "got": [271.92]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 2, "ok": true, "cost": 0.0003991, "got": [156.99]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 3, "ok": true, "cost": 0.0004052, "got": [137.3]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 4, "ok": true, "cost": 0.0004338, "got": [271.92]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 5, "ok": true, "cost": 0.0004176, "got": [216.3]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 3, "ok": true, "cost": 0.0003959, "got": [137.3]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 5, "ok": true, "cost": 0.0003766, "got": [216.3]}
+{"stamp": "81b35807508f", "job": "sum", "n": 5, "ok": true, "cost": 0.0004609, "got": [216.3]}
+{"stamp": "81b35807508f", "job": "sum", "n": 3, "ok": true, "cost": 0.0004673, "got": [137.3]}
+{"stamp": "81b35807508f", "job": "sum", "n": 4, "ok": true, "cost": 0.0004133, "got": [271.92]}
+{"stamp": "81b35807508f", "job": "sum", "n": 2, "ok": true, "cost": 0.0004347, "got": [156.99]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 2, "ok": false, "cost": 0.0002658, "got": ["5,10,15,20,25,30,35,40,45,50,55 10-21 * * *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 3, "ok": true, "cost": 0.0002524, "got": ["0 12 18 * *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 4, "ok": true, "cost": 0.0002542, "got": ["45 5,17 * * *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 5, "ok": true, "cost": 0.0002562, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 4, "ok": true, "cost": 0.0002507, "got": ["45 5,17 * * *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 4, "ok": true, "cost": 0.0007432, "got": ["45 5,17 * * *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 3, "ok": true, "cost": 0.0007382, "got": ["0 12 18 * *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 2, "ok": true, "cost": 0.0009725, "got": ["*/5 10-21 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 2, "ok": true, "cost": 0.0003031, "got": ["*/5 10-21 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 3, "ok": true, "cost": 0.0002488, "got": ["0 12 18 * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 5, "ok": true, "cost": 0.0002526, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 5, "ok": true, "cost": 0.0007492, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 3, "ok": true, "cost": 0.0002463, "got": ["0 12 18 * *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 2, "ok": true, "cost": 0.0003601, "got": ["*/5 10-21 * * *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 5, "ok": true, "cost": 0.0002496, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 4, "ok": true, "cost": 0.0002479, "got": ["45 5,17 * * *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 5, "ok": true, "cost": 0.0003196, "got": ["0 0 1 1,4,7,10 *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 4, "ok": true, "cost": 0.0002477, "got": ["45 5,17 * * *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 3, "ok": true, "cost": 0.0002462, "got": ["0 12 18 * *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 2, "ok": true, "cost": 0.0005659, "got": ["*/5 10-21 * * *"]}
+{"stamp": "2caed933a519", "job": "sum", "n": 9, "ok": true, "cost": 0.000498, "got": [269.79]}
+{"stamp": "2caed933a519", "job": "sum", "n": 8, "ok": true, "cost": 0.0003994, "got": [216.19]}
+{"stamp": "54f14e125979", "job": "sum", "n": 9, "ok": true, "cost": 0.0004831, "got": [269.79]}
+{"stamp": "54f14e125979", "job": "sum", "n": 6, "ok": true, "cost": 0.0005042, "got": [230.66]}
+{"stamp": "2caed933a519", "job": "sum", "n": 6, "ok": true, "cost": 0.0004197, "got": [230.66]}
+{"stamp": "54f14e125979", "job": "sum", "n": 7, "ok": true, "cost": 0.0004834, "got": [140.44]}
+{"stamp": "54f14e125979", "job": "sum", "n": 8, "ok": true, "cost": 0.0005582, "got": [216.19]}
+{"stamp": "2caed933a519", "job": "sum", "n": 7, "ok": true, "cost": 0.0004999, "got": [140.44]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 6, "ok": true, "cost": 0.0003642, "got": [230.66]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 8, "ok": true, "cost": 0.0004278, "got": [216.19]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 8, "ok": true, "cost": 0.0003923, "got": [216.19]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 9, "ok": true, "cost": 0.0004368, "got": [269.79]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 7, "ok": true, "cost": 0.0003614, "got": [140.44]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 9, "ok": true, "cost": 0.0004011, "got": [269.79]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 6, "ok": true, "cost": 0.0004344, "got": [230.66]}
+{"stamp": "fd5c2df5080c", "job": "sum", "n": 7, "ok": true, "cost": 0.0003912, "got": [140.44]}
+{"stamp": "81b35807508f", "job": "sum", "n": 8, "ok": true, "cost": 0.0004557, "got": [216.19]}
+{"stamp": "81b35807508f", "job": "sum", "n": 9, "ok": true, "cost": 0.0004917, "got": [269.79]}
+{"stamp": "81b35807508f", "job": "sum", "n": 7, "ok": true, "cost": 0.0004762, "got": [140.44]}
+{"stamp": "81b35807508f", "job": "sum", "n": 6, "ok": true, "cost": 0.0004558, "got": [230.66]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 7, "ok": true, "cost": 0.0002527, "got": ["0 * * 12 *"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 6, "ok": true, "cost": 0.0002579, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 8, "ok": true, "cost": 0.0002541, "got": ["5 23 * * 1-5"]}
+{"stamp": "f9b85f3366f6", "job": "cron", "n": 9, "ok": true, "cost": 0.0002527, "got": ["30 2 * * 6"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 6, "ok": true, "cost": 0.0008365, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 9, "ok": true, "cost": 0.0007391, "got": ["30 2 * * 6"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 9, "ok": true, "cost": 0.0002491, "got": ["30 2 * * 6"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 8, "ok": true, "cost": 0.0007426, "got": ["5 23 * * 1-5"]}
+{"stamp": "bbff84a27263", "job": "cron", "n": 7, "ok": true, "cost": 0.0007389, "got": ["0 * * 12 *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 8, "ok": true, "cost": 0.0002502, "got": ["5 23 * * 1-5"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 6, "ok": true, "cost": 0.0002543, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 7, "ok": true, "cost": 0.000249, "got": ["0 * * 12 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 6, "ok": true, "cost": 0.0003733, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 9, "ok": true, "cost": 0.0002461, "got": ["30 2 * * 6"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 9, "ok": true, "cost": 0.0002461, "got": ["30 2 * * 6"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 7, "ok": true, "cost": 0.0002463, "got": ["0 * * 12 *"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 8, "ok": true, "cost": 0.0002476, "got": ["5 23 * * 1-5"]}
+{"stamp": "5f3903ad4004", "job": "cron", "n": 6, "ok": true, "cost": 0.0003456, "got": ["0 0,6,12,18 * * 0,6"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 7, "ok": true, "cost": 0.0002465, "got": ["0 * * 12 *"]}
+{"stamp": "344d5926640b", "job": "cron", "n": 8, "ok": true, "cost": 0.0002473, "got": ["5 23 * * 1-5"]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 17, "ok": true, "cost": 0.0003521, "got": [90.11]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 10, "ok": true, "cost": 0.0003573, "got": [167.98]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 15, "ok": true, "cost": 0.0003215, "got": [169.6]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 14, "ok": true, "cost": 0.0003251, "got": [201.54]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 11, "ok": true, "cost": 0.0003393, "got": [252.18]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 16, "ok": true, "cost": 0.0003557, "got": [163.49]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 12, "ok": true, "cost": 0.0003263, "got": [102.21]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 13, "ok": true, "cost": 0.0003248, "got": [130.2]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 11, "ok": true, "cost": 0.0003347, "got": [252.18]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 18, "ok": true, "cost": 0.0003636, "got": [195.12]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 19, "ok": true, "cost": 0.0003287, "got": [100.6]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 10, "ok": true, "cost": 0.0003214, "got": [167.98]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 21, "ok": true, "cost": 0.0003197, "got": [159.54]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 12, "ok": true, "cost": 0.0003521, "got": [102.21]}
+{"stamp": "66ac377d9bcf", "job": "sum", "n": 20, "ok": true, "cost": 0.0003393, "got": [273.98]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 13, "ok": true, "cost": 0.0003349, "got": [130.2]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 16, "ok": true, "cost": 0.0004016, "got": [163.49]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 17, "ok": true, "cost": 0.0003639, "got": [90.11]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 14, "ok": true, "cost": 0.0003438, "got": [201.54]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 19, "ok": true, "cost": 0.0004191, "got": [100.6]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 15, "ok": true, "cost": 0.0003316, "got": [169.6]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 21, "ok": true, "cost": 0.0003509, "got": [159.54]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 18, "ok": true, "cost": 0.0003712, "got": [195.12]}
+{"stamp": "2463a7bcf2cc", "job": "sum", "n": 20, "ok": true, "cost": 0.0003534, "got": [273.98]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 16, "ok": true, "cost": 0.0003674, "got": [163.49]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 11, "ok": true, "cost": 0.0003552, "got": [252.18]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 14, "ok": true, "cost": 0.000404, "got": [201.54]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 12, "ok": true, "cost": 0.0003823, "got": [102.21]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 17, "ok": true, "cost": 0.0003548, "got": [90.11]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 13, "ok": true, "cost": 0.0004104, "got": [130.2]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 15, "ok": true, "cost": 0.0004123, "got": [169.6]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 10, "ok": true, "cost": 0.0004334, "got": [167.98]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 21, "ok": true, "cost": 0.00039, "got": [159.54]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 18, "ok": true, "cost": 0.0003823, "got": [195.12]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 11, "ok": true, "cost": 0.0003437, "got": [252.18]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 12, "ok": true, "cost": 0.0003291, "got": [102.21]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 20, "ok": true, "cost": 0.0003631, "got": [273.98]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 13, "ok": true, "cost": 0.0003676, "got": [130.2]}
+{"stamp": "95e817bc1489", "job": "sum", "n": 19, "ok": true, "cost": 0.0004072, "got": [100.6]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 10, "ok": true, "cost": 0.0003497, "got": [167.98]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 19, "ok": true, "cost": 0.0003354, "got": [100.6]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 18, "ok": true, "cost": 0.0003525, "got": [195.12]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 14, "ok": true, "cost": 0.0003268, "got": [201.54]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 16, "ok": true, "cost": 0.0003292, "got": [163.49]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 20, "ok": true, "cost": 0.0003463, "got": [273.98]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 17, "ok": true, "cost": 0.0003736, "got": [90.11]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 15, "ok": true, "cost": 0.0003123, "got": [169.6]}
+{"stamp": "5a0ff8949ea7", "job": "sum", "n": 21, "ok": true, "cost": 0.0003186, "got": [159.54]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 17, "ok": true, "cost": 0.0003342, "got": ["*/5 1-12 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 10, "ok": true, "cost": 0.0002618, "got": ["0,5,10,15,20,25,30,35,40,45,50,55 2-13 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 14, "ok": true, "cost": 0.0002478, "got": ["45 * * 12 *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 15, "ok": true, "cost": 0.000249, "got": ["0 14 * * 1-5"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 12, "ok": true, "cost": 0.0002491, "got": ["0 3,15 * * *"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 16, "ok": true, "cost": 0.0002477, "got": ["5 7 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 13, "ok": true, "cost": 0.0002609, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 11, "ok": true, "cost": 0.0002473, "got": ["0 12 26 * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 16, "ok": true, "cost": 0.000249, "got": ["5 7 * * 6"]}
+{"stamp": "a9845dd049eb", "job": "cron", "n": 18, "ok": true, "cost": 0.0002491, "got": ["30 7,19 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 11, "ok": true, "cost": 0.000249, "got": ["0 12 26 * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 13, "ok": true, "cost": 0.0002622, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 12, "ok": true, "cost": 0.0002506, "got": ["0 3,15 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 10, "ok": true, "cost": 0.0002529, "got": ["*/5 2-13 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 15, "ok": true, "cost": 0.0002502, "got": ["0 14 * * 1-5"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 14, "ok": true, "cost": 0.0002492, "got": ["45 * * 12 *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 13, "ok": true, "cost": 0.0002648, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 14, "ok": true, "cost": 0.0002517, "got": ["45 * * 12 *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 18, "ok": true, "cost": 0.0002507, "got": ["30 7,19 * * *"]}
+{"stamp": "73b36444514f", "job": "cron", "n": 17, "ok": true, "cost": 0.0002532, "got": ["*/5 1-12 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 11, "ok": true, "cost": 0.0002516, "got": ["0 12 26 * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 15, "ok": true, "cost": 0.0002529, "got": ["0 14 * * 1-5"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 10, "ok": false, "cost": 0.0002649, "got": ["5,10,15,20,25,30,35,40,45,50,55 2-13 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 12, "ok": true, "cost": 0.0002532, "got": ["0 3,15 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 14, "ok": true, "cost": 0.0002441, "got": ["45 * * 12 *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 10, "ok": true, "cost": 0.0002581, "got": ["0,5,10,15,20,25,30,35,40,45,50,55 2-13 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 16, "ok": true, "cost": 0.0002517, "got": ["5 7 * * 6"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 13, "ok": true, "cost": 0.0002573, "got": ["0 0,2,4,6,8,10,12,14,16,18,20,22 * * 0,6"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 11, "ok": true, "cost": 0.0002439, "got": ["0 12 26 * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 17, "ok": false, "cost": 0.0002648, "got": ["5,10,15,20,25,30,35,40,45,50,55 1-12 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 12, "ok": true, "cost": 0.0002454, "got": ["0 3,15 * * *"]}
+{"stamp": "ed849a4017a5", "job": "cron", "n": 18, "ok": true, "cost": 0.0002533, "got": ["30 7,19 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 16, "ok": true, "cost": 0.0002441, "got": ["5 7 * * 6"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 18, "ok": true, "cost": 0.0002454, "got": ["30 7,19 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 17, "ok": true, "cost": 0.0003457, "got": ["*/5 1-12 * * *"]}
+{"stamp": "60b142a80221", "job": "cron", "n": 15, "ok": true, "cost": 0.0002452, "got": ["0 14 * * 1-5"]}
