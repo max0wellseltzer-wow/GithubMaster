@@ -4,7 +4,7 @@
     python -B install.py --selftest      the hook's own selftest
 
 Card 063 (test/lift; F8: a review found 20 faults in one new piece, 10 confirmed). Builds the core only: the hook
-makes the packet (the ask and `git diff HEAD`, 12,000 characters at most; second-read.md in the git folder) and tells
+makes the packet (the ask and the session's whole diff, 12,000 characters at most; second-read.md in the git folder) and tells
 the session, once, to have ONE haiku subagent read only that file and answer in at most five lines. It calls no model
 itself, so the haiku call and its cost (card 042) belong to the session. Nearest neighbour: lift.changed and gate.base run
 code on the diff; this sends a reader. Cost every session: 0 at start; a diff of 10 or more changed lines costs one haiku

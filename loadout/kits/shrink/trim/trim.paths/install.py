@@ -1,9 +1,9 @@
-"""Every path under the session's working folder shown relative to it, in shell, Glob and Grep output.
+"""Every path under the session's working folder shown relative to it, in shell output.
 
     python <GithubMaster>/loadout/kits/shrink/trim/trim.paths/install.py <repo>
     python install.py --selftest
 
-Copies trim_paths.py to .claude/hooks/ and adds one PostToolUse hook on Bash, PowerShell, Glob and Grep. It changes
+Copies trim_paths.py to .claude/hooks/ and adds one PostToolUse hook on Bash and PowerShell. It changes
 what the session reads, never what runs. No tokens unless it acts, then fewer. Stacks on anything, rtk.base and
 trim.pointer included. Safe to run again.
 """
@@ -21,7 +21,7 @@ HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/trim_paths.py"'
 def install(repo: Path) -> None:
     settings_merge.place(HERE, repo, "trim_paths.py")
     settings_merge.merge(Path(repo).resolve(), {
-        "PostToolUse": [{"matcher": "Bash|PowerShell|Glob|Grep", "hooks": [{"type": "command", "command": HOOK}]}],
+        "PostToolUse": [{"matcher": "Bash|PowerShell", "hooks": [{"type": "command", "command": HOOK}]}],
     })
 
 

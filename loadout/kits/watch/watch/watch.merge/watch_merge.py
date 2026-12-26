@@ -7,7 +7,8 @@ A PR that is ready waits until someone notices; a PR that is not ready gets merg
   1. committed      `git status --porcelain` is empty
   2. pushed         HEAD is the upstream commit
   3. PR open        an open PR has this branch as head (the `gh` CLI, 15 seconds per call at most)
-  4. no conflicts   GitHub calls it mergeable (unknown while GitHub is still computing: wait)
+  4. no conflicts   GitHub calls it mergeable (unknown while GitHub is still computing: wait), and does not block the
+                    merge: a missing review, changes asked for, a branch behind its base or another rule is named
   5. CI             every check run on HEAD passed or is neutral. A skipped one is never counted as passed: on a
                     draft, or when all were skipped, the full check has not run. Runs GitHub never started for
                     billing ("spending limit", "payments have failed") do not block: CI did not run, it is said so.
@@ -201,6 +202,23 @@ def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
     return NO, f"CI: {len(failed)} of {len(runs)} jobs failed, first: {failed[0].get('name')}: Claude fixes it"
 
 
+def held_back(owner: str, repo: str, pr: dict) -> tuple:
+    """(mark, line) for a PR without conflicts whose merge button GitHub still blocks: what it waits for."""
+    if pr.get("mergeable_state") == "behind":
+        return NO, "GitHub blocks the merge: the branch is behind its base: Claude updates it and pushes"
+    got = asked(["api", f"repos/{owner}/{repo}/pulls/{pr.get('number')}/reviews?per_page=100"])
+    last = {}                                      # each reviewer's newest verdict; a comment is none
+    for r in got if isinstance(got, list) else []:
+        if isinstance(r, dict) and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+            last[str((r.get("user") or {}).get("login"))] = r["state"]
+    against = [who for who, state in last.items() if state == "CHANGES_REQUESTED"]
+    if against:
+        return NO, f"GitHub blocks the merge: {', '.join(against)} asked for changes: Claude makes them, then they review again"
+    if "APPROVED" not in last.values():
+        return WAIT, "GitHub blocks the merge: no approving review yet, or a required check has not reported: ask a reviewer"
+    return WAIT, "GitHub blocks the merge: a rule of the base branch is not met (one more review, a required check): the PR page names it"
+
+
 def check(top, ev: dict) -> tuple:
     """(rows, pr): rows are (mark, line) for the checklist; pr is the open PR's dict or None."""
     rows, pr = [], None
@@ -217,6 +235,8 @@ def check(top, ev: dict) -> tuple:
             rows.append((OK, f"PR open: #{pr.get('number')}" + (" (a draft)" if pr.get("draft") else "")))
             rows.append({True: (OK, "no conflicts"), False: (NO, "no conflicts: there are: tell Claude \"fix conflicts\"")}
                         .get(pr.get("mergeable"), (WAIT, "no conflicts: GitHub is still checking: ask again in a minute")))
+            if pr.get("mergeable") and pr.get("mergeable_state") in ("blocked", "behind"):
+                rows.append(held_back(owner, repo, pr))
             rows.append(ci(owner, repo, head, top, pr) if head == pushed else (WAIT, "CI: waits for the push"))
     else:
         rows.append((NO, "PR open: no github.com origin or no branch"))
@@ -329,7 +349,7 @@ def selftest() -> int:
     kit.git(top, "config", "remote.origin.url", "https://github.com/acme/app.git")
     head = kit.git(top, "rev-parse", "HEAD").strip()
     answers = {}
-    gh = lambda args: next((v for k, v in answers.items() if k in args[-1]), "")  # noqa: E731
+    gh = lambda args: answers[max((k for k in answers if k in args[-1]), key=len)] if any(k in args[-1] for k in answers) else ""  # noqa: E731  the closest name answers
     pr = {"number": 12, "html_url": "https://github.com/acme/app/pull/12", "mergeable": True, "draft": True}
     green = {"status": "completed", "conclusion": "success"}
     skip = {"status": "completed", "conclusion": "skipped"}
@@ -446,6 +466,22 @@ def selftest() -> int:
     bad += ["unknown mergeable told ready"] * (reply(ev) is not None)
     answers["pulls/12"] = json.dumps(dict(pr, mergeable=False))
     bad += ["conflicts not named"] * ("fix conflicts" not in said(ask))
+    # GitHub blocks the button although nothing conflicts and CI is green: a review is missing, or a rule holds it
+    answers["pulls/12"] = json.dumps(dict(pr, draft=False, mergeable_state="blocked"))
+    kit.save(top, STATE, {})
+    bad += ["a blocked PR told ready"] * (reply(ev) is not None)
+    answers["12/reviews"] = json.dumps([{"state": "COMMENTED", "user": {"login": "ana"}}])
+    got = said(ask)
+    bad += [f"a missing review not named: {got}"] * ("NOT YET" not in got or "no approving review yet" not in got)
+    answers["12/reviews"] = json.dumps([{"state": "APPROVED", "user": {"login": "ana"}}, {"state": "CHANGES_REQUESTED", "user": {"login": "bo"}}])
+    bad += [f"asked-for changes not named: {said(ask)}"] * ("bo asked for changes" not in said(ask))
+    answers["12/reviews"] = json.dumps([{"state": "CHANGES_REQUESTED", "user": {"login": "bo"}}, {"state": "APPROVED", "user": {"login": "bo"}}])
+    bad += [f"a rule that holds an approved PR not said: {said(ask)}"] * ("NOT YET" not in said(ask) or "a rule of the base branch" not in said(ask))
+    answers["pulls/12"] = json.dumps(dict(pr, draft=False, mergeable_state="behind"))
+    bad += [f"a branch behind its base told ready: {said(ask)}"] * ("NOT YET" not in said(ask) or "behind" not in said(ask))
+    for state in ("clean", "unstable", "has_hooks", "draft"):       # the button works, or the steps say "Ready for review" first
+        answers["pulls/12"] = json.dumps(dict(pr, mergeable_state=state))
+        bad += [f"mergeable_state {state} told not ready: {said(ask)}"] * ("YES, merge PR #12" not in said(ask))
     answers["pulls/12"] = json.dumps(pr)
     (top / "dirty.txt").write_text("x", encoding="utf-8")
     bad += ["dirty tree told ready"] * (reply(ev) is not None)

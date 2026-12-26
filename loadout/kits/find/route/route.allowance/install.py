@@ -98,7 +98,7 @@ def selftest() -> int:
     bad += ["the allowance was not given at SubagentStart"] * (
         not said or json.loads(said)["hookSpecificOutput"]["additionalContext"] != want)
     bad += ["the allowance does not name its numbers and headings"] * any(
-        part not in want for part in ("12 lines", "25 tool calls", "RESULT", "FILES", "OPEN"))
+        part not in want for part in ("where your brief does not ask", "12 lines", "25 tool calls", "RESULT", "FILES", "OPEN"))
     eight = run(json.dumps({"hook_event_name": "SubagentStart"}), settings.get("env", {}))
     bad += ["the chosen number did not reach the allowance"] * ("at most 8 lines" not in eight)
     # 2026-12-04: "²" cannot go in an env dict where the file-system encoding is ASCII (LC_ALL=C); the child sets it itself

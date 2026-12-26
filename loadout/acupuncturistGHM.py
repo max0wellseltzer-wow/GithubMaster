@@ -129,11 +129,12 @@ def load(repo: Path) -> dict:
     for page in sorted((repo / ".claude" / "rules").glob("**/*.md")):
         if not re.match(rb"\A(\xef\xbb\xbf)?---\r?\n(.*?\n)?paths:", page.read_bytes()[:4000], re.S):
             rules += page.stat().st_size
-    # benchGHM's own count (one copy, 2026-12-14): only skills the model is listed (no disable-model-invocation,
-    # not user-invocable-only), and a folded description in full. Imported, not run: no session, no hooks.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "workshop" / "bench"))
-    import benchGHM
-    skills = sum(benchGHM.skill_bytes(head) for head in benchGHM.model_skills(repo).values())
+    # settings_merge's count, which benchGHM asks too (one copy): only skills the model is listed (no
+    # disable-model-invocation, not user-invocable-only), and a folded description in full. Not from benchGHM:
+    # reading its 6,000 lines cost a session start 2 seconds in a checkout that keeps no compiled copy (2026-12-24)
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import settings_merge
+    skills = sum(settings_merge.skill_bytes(head) for head in settings_merge.model_skills(repo).values())
     return {"claude.md": claude, "rules": rules, "skills": skills}
 
 
