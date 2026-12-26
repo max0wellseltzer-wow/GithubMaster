@@ -489,7 +489,7 @@ def start(event: dict | None = None) -> int:
     found = [note for note in notes() if not note["replaced"]]
     full = os.environ.get("GHM_START") == "full"       # the bench's other arm: the start as it was before task 7
     cap, per_type, body_chars = (2_000, 3, 400) if full else (CAP, PER_TYPE, BODY)
-    out = ["MEMORY: learned something that outlives this session? `python .claude/hooks/memory.py add <type> \"<title>\" "
+    out = ["MEMORY: a lasting lesson? `python .claude/hooks/memory.py add <type> \"<title>\" "
            "--body ...` (types: " + ", ".join(types()) + "; --replaces, never edit" + ("; --when cmd:RE|file:GLOB|prompt:RE says it then" if cue_file() else "") + "). `list` all, `search <words>` a path."]
     if full:
         found = [note for note in found if note["asked"]] + [note for note in found if not note["asked"]]

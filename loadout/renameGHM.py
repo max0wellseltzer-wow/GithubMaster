@@ -10,9 +10,11 @@ place is printed, sorted by what can be done about it.
     same word   the same letters in a file the graph does not tie to it: left alone unless --all
     <owner>'s   a file sessions are denied (the settings' deny rules, config/do-not-edit.txt): never touched
     generated   a page a program writes: never touched, run the program again
+    may build it  a line that could put the name together at run time ("do_" + word), or spells it another way
+                (clean-rows for clean_rows): never touched, look at each one, it breaks without an error today
     elsewhere   --also: another repo that names it. Never touched from here; that repo's own session does it
 --do renames a tracked file of that name (git mv) and rewrites the linked places, whole words only.
-It cannot see a name a program builds at run time (f"{thing}.py"). Run doctorGHM afterwards.
+It cannot see every name a program builds at run time (f"{thing}.py", or a name taken from a table). Run doctorGHM afterwards.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True     # it loads other tools, and must leave no cache among the code, even when run without -B
@@ -33,7 +36,7 @@ THEIRS = settings_merge.owner() + "'s"      # the label on what is the owner's a
 
 
 def git(repo: Path, *args: str) -> list[str]:
-    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    done = subprocess.run(["git", "-c", "color.ui=false", "-c", "color.grep=false", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return done.stdout.splitlines()
 
 
@@ -77,6 +80,26 @@ def places(repo: Path, old: str) -> dict[str, list]:
     return out
 
 
+def built(repo: Path, old: str) -> list[str]:
+    """Lines where a program may build the name from pieces, or that spell it with the other separator. A search for the
+    name finds none of them, and Claude breaks them in silence (workshop/research/2026-12-24_where-claude-breaks)."""
+    parts = re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z0-9]+", old)
+    if len(parts) < 2 or re.search(r"[./\\\s]", old):
+        return []
+    camel = parts[0].lower() + "".join(x.capitalize() for x in parts[1:])
+    ways = {"-".join(parts).lower(), "_".join(parts).lower(), camel, camel[0].upper() + camel[1:]} - {old}
+    cuts = [m.end() for m in re.finditer(r"[-_]", old)] or [m.start() for m in re.finditer(r"(?<=[a-z0-9])[A-Z]", old)]
+    head = [re.escape(old[:n]) + r"[\"'`{$%]" for n in cuts]                       # "do_" + word, f"do_{word}", "do_$1"
+    tail = [r"[\"'`}]" + re.escape(old[n - (old[n - 1] in "-_"):]) + r"(?![\w-])" for n in cuts]       # word + "_sync"
+    whole = [rf"(?<![\w-]){re.escape(w)}(?![\w-])" for w in sorted(ways)]
+    rx = "|".join(whole + [r"(?<![\w-])" + h for h in head] + tail)
+    pages = git(repo, "grep", "-n", "-I", "-P", "--untracked", "-e", "|".join(whole), "--", "*.md")       # prose quotes pieces of names all day
+    # the name itself is found by the search above and is no built one; a line can hold both, so only it is taken out, not the line
+    itself, builds = re.compile(r"(?<!\w)" + re.escape(old) + r"(?!\w)"), re.compile(rx)
+    return [hit for hit in git(repo, "grep", "-n", "-I", "-P", "--untracked", "-e", rx, "--", ".", ":!*.md") + pages
+            if not hit.startswith("graphify-out/") and builds.search(itself.sub(" ", hit.split(":", 2)[2]))]
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -96,6 +119,8 @@ def main() -> int:
     for other in a.also:
         hits = git(other.resolve(), "grep", "-n", "-I", "-w", "-F", "--untracked", "-e", a.old)
         print(f"elsewhere, in {other} ({len(hits)})" + "".join(f"\n    {hit[:150]}" for hit in hits))
+    maybe = built(repo, a.old)
+    print(f"may build it ({len(maybe)})" + "".join(f"\n    {hit[:150]}" for hit in maybe))
     if not a.do:
         print("Nothing was changed. --do changes the linked places" + ("." if not found["same word"] else "; --all the same-word ones too."))
         return 0
@@ -119,9 +144,32 @@ def main() -> int:
         subprocess.run(["git", "-C", str(repo), "mv", name, str(Path(name).with_name(a.new))], check=True)
     left = len(found[THEIRS]) + len(found["generated"]) + (0 if a.all else len(found["same word"]))
     print(f"CHANGED {len(found['linked']) + (len(found['same word']) if a.all else 0)} places, moved {len(moved)} files; "
-          f"{left} places still say {a.old} (listed above). Now run doctorGHM.")
+          f"{left} places still say {a.old} (listed above). Now run doctorGHM."
+          + (f" LOOK at the {len(maybe)} lines that may build the old name: --do never changes them." if maybe else ""))
     return 0
 
 
+def selftest() -> int:
+    """Four ways to build a name are seen; near misses are not."""
+    seen = {"do_sync": ["getattr(tasks, 'do_' + word)", 'f"do_{word}"', "run(job + '_sync')", 'x = do_sync(); getattr(m, "do_" + name)'],
+            "clean_rows": ['ACTIONS["clean-rows"]', "cleanRows()", '{"clean_rows": "clean-rows"}'],
+            "cmd_deploy": ['"cmd_$1" "$@"'], "onPay": ["events['on' + kind]"]}
+    unseen = {"do_sync": ["todo_list = 'do it'", "redo_syncs()", "do_clean()", "async def go()", "do_sync(); x = 'do_sync'", 'f"{do_sync}_done"'], "sync": ["'s' + 'ync'"], "clean_rows": ["clean the rows"]}
+    bad = []
+    with tempfile.TemporaryDirectory() as box:
+        repo = Path(box)
+        git(repo, "init", "-q")
+        for want, table in ((1, seen), (0, unseen)):
+            for old, lines in table.items():
+                for line in lines:
+                    (repo / "f.txt").write_text(line + "\n", encoding="utf-8")
+                    if len(built(repo, old)) != want:
+                        bad.append(f"{old}: {'not seen' if want else 'false alarm'}: {line}")
+    print("\n".join(bad) or "RENAME OK")
+    return bool(bad)
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
     sys.exit(main())

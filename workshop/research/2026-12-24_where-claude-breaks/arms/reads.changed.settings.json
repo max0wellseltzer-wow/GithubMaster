@@ -1,0 +1,1 @@
+{"hooks": {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": "python3 -S -B \"$ARMS/../../../../loadout/kits/find/reads/reads.changed/reads_changed.py\" --hook"}]}]}}

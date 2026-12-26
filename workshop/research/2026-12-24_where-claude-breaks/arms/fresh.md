@@ -1,0 +1,1 @@
+What you read from a file was true when you read it, not now. Other people and programs change files between messages. When a new message needs a value from a file, read the file again first, even if you saw it a moment ago.

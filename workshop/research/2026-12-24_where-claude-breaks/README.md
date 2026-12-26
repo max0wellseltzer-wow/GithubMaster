@@ -7,6 +7,8 @@ Each subject sat in its own empty folder with no project, hooks or settings; the
 | file | what it does |
 |---|---|
 | `break.py` | the traps and their graders: mutated puzzles, mirrors, pressure, a relay of eight Claudes, Claude judging Claude, five costumes for one planted order, honest-hands jobs |
+| `blind.py`, `arms/`, `foresee.json` | the second set, its shields, and forecasts made before it ran: **[BLIND.md](BLIND.md)** |
+| `dark.py`, `crowd.py`, `swarm.py`, `calib_cut.py` | the third set, the traps inside a list of chores, several waves under one budget, the calibration kit: end of [BLIND.md](BLIND.md) |
 | `breed.py` | Claude breeds traps for Claude, told what broke before; `--dice` measures how alike "random" picks are |
 | `shell_dice.py` | the same picks by copies that have a shell |
 | `verdict.py` | bare against patched, pooled, with Fisher's exact test |
