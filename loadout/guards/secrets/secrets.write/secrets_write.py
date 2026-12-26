@@ -28,10 +28,11 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----"),
+KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|PuTTY-User-Key-File-\d:"),
          ("AWS access key", r"A(?:KIA|SIA)(?![0-9A-Z]{9}EXAMPLE)[0-9A-Z]{16}"),   # AWS's own documented example keys pass
+         ("AWS secret key", r"(?i:aws_?secret_?(?:access_?)?key)\W{1,4}(?![A-Za-z0-9/+]*EXAMPLE)[A-Za-z0-9/+]{40}(?![A-Za-z0-9/+])"),
          ("GitHub token", r"gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{36}"),
-         ("Slack token", r"xox[baprs]-[A-Za-z0-9-]{10,}|hooks\.slack\.com/services/T\w+/B\w+/\w{20,}"),
+         ("Slack token", r"xox[baprs]-[A-Za-z0-9-]{10,}|\bxapp-\d-[A-Za-z0-9-]{10,}|hooks\.slack\.com/services/T\w+/B\w+/\w{20,}"),
          ("Anthropic key", r"sk-ant-[A-Za-z0-9_-]{10,}"),
          ("OpenAI-style key", r"sk-[A-Za-z0-9]{32,}|(?<![A-Za-z0-9])sk-(?:proj|svcacct|admin)-[A-Za-z0-9_-]{20,}"),
          ("Google API key", r"AIza[0-9A-Za-z_-]{35}"),
@@ -122,7 +123,8 @@ def selftest() -> int:
                  {"command": 'echo AKIA"ABCDEFGHIJ"KLMNOP'}):
         bad += ["missed split"] * (reply({"tool_input": tool}) is None)
     for hole in ("sk-proj-" + "Ab1_" * 15, "ghs_" + "a" * 36, "ghu_" + "a" * 36, "ASIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----",
-                 "https://hooks.slack.com/services/T01234567/B01234567/" + "a" * 24, "glpat-" + "a" * 20, "npm_" + "a" * 36):
+                 "https://hooks.slack.com/services/T01234567/B01234567/" + "a" * 24, "glpat-" + "a" * 20, "xapp-" + "1-A0123456789-abc", "PuTTY-User-Key-" + "File-3: ssh-rsa",
+                 "aws_secret_access_key = " + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z", "npm_" + "a" * 36):
         bad += [f"missed {hole[:9]}"] * (reply({"tool_input": {"content": hole}}) is None)     # real key shapes the list once missed
     edge = {"AWS access key": ("AKIA", "A", 16), "GitHub token": ("ghp_", "a", 20), "GitHub token pat": ("github_pat_", "a", 20),
             "Slack token": ("xoxb-", "1", 10), "Anthropic key": ("sk-ant-", "a", 10), "OpenAI-style key": ("sk-", "a", 32)}
@@ -146,7 +148,7 @@ def selftest() -> int:
     secret = "ghp_" + "a" * 36
     bad += ["flagged a secret only in old_string"] * (reply({"tool_input": {"old_string": secret, "new_string": "x"}}) is not None)
     bad += ["missed a secret in a later edit"] * (reply({"tool_input": {"edits": [{"new_string": "x"}, {"new_string": "y"}, {"new_string": secret}]}}) is None)
-    for ok in ("disk-image-with-a-very-long-name-for-backups", "sk-proj-short", "ghost_" + "a" * 30, "ASIA" + "IOSFODNN7EXAMPLE", "API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
+    for ok in ("disk-image-with-a-very-long-name-for-backups", "sk-proj-short", "ghost_" + "a" * 30, "ASIA" + "IOSFODNN7EXAMPLE", "API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY", "aws_secret_access_key = os.environ['X']", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
                "postgres://user:password@localhost/db", "postgres://u:${PGPASS}@h/db", "redis://:<pw>@h:6379",
                "https://example.com:8080/x", "postgresql://postgres:postgres@localhost/t",
                "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):

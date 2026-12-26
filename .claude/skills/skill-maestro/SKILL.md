@@ -135,10 +135,10 @@ writing. `--full` prints every section; `--brief` filters it to the working line
 - `maestro.py hindsight build` labels every past prompt with the skills reached for after it (OBSERVED or INFERRED);
   `hindsight reach` measures the whisper in the real transcripts; `hindsight probes --since DATE` writes the test side
   of a walk-forward split.
-- `evals/scenarios.py` runs the Maestro five ways on a throwaway library (nothing indexed, indexed, meaning off, an
+- `evals/scenarios.py` runs the Maestro eight ways on a throwaway library (nothing indexed, indexed, meaning off, an
   Anthropic skill, a library no session ever loaded).
 - `maestro.py findable <skill>` tells a skill author what makes it findable; hints, never gates.
-- `listing.py check` (and its quiet SessionStart run) keeps every skill `name-only` except the core in
+- `listing.py apply` (and its quiet SessionStart run) keeps every skill `name-only` except the core in
   `listing_core.txt` and prints UNTRUSTED PROJECT SKILLS IN SCOPE for a cloned repository's skills.
 
 ## The meaning reading
@@ -175,7 +175,7 @@ held-out 58 words 11 -> meaning 23; walk-forward 81 words 13 -> 19.
 ## Where everything else lives
 
 - `references/PROTOCOL.md`: the Conductor's Protocol, the method in two pages, usable without the tool.
-- `references/FAIRNESS.md`, `LEARNING_LIMITS_2026-10-22.md`, `O1_RERANK_2026-10-22.md`: the fairness switches and the
+- `references/FAIRNESS.md`, `references/LEARNING_LIMITS_2026-10-22.md`, `references/O1_RERANK_2026-10-22.md`: the fairness switches and the
   accuracy numbers, including the ones that did not improve.
 - `CHANGELOG.md`: one line per version. The full histories (v4 to v19, with every measurement), the surveys and the
   research notes are in the extras package.

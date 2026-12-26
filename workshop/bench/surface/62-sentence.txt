@@ -1,0 +1,16 @@
+# command: ghm update the docs
+heard: update the docs
+  ghm update   (can change files)
+      GHM itself made current, then every tracked workspace brought up to date
+  ghm surface . propose|add <name> -- <command>|update <name>   (can change files)
+      golden commands proposed, added or updated
+  ghm apply .   (can change files)
+      the plan, then each piece installed, the floor pieces last (--without <name> leaves one out)
+pieces that do it by themselves once installed:
+  docs.commands   docs command check: a command written in a .md file is checked when the file is written.
+  cache.stub   Moves the long sections of a start file into docs/ and leaves a one-line pointer in their place.
+  coupling.git   Install coupling_git.py: editing a file names the files that usually change with it in git history.
+to install the first: ghm apply . --with "docs.commands"
+next: ghm help update
+REFUSED: `ghm update the docs` reads like a sentence, and no such folder is here: nothing was run. The command itself: ghm help update
+[exit 1]
