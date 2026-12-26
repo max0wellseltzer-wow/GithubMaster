@@ -32,6 +32,7 @@ On 2026-12-24 he said "Build way more", twice over; the rest of the table is tha
 | `tides.py` | Deck idea 206 (tide tables) | foretells the hours that bring changes, tested on later days |
 | `sleepers.py` | new kind of wave, 2026-12-25: what went quiet because the world changed | holds every piece's hooks, settings and code against the names Claude Code uses today |
 | `NEXT.md` | | undone ideas, checked, and how a wave is run |
+| `crime.py` | crime scene, a kind of wave from 2026-12-25 | acts out 26 mistakes in front of every piece: which does nobody notice |
 | `ghosts.py` | | the shared reader: pieces living and dead, at any date, out of git |
 
 The Session score was meant to play hook firings. This checkout holds no transcripts, so it plays commits instead.
@@ -150,6 +151,14 @@ not read. On questions made from commit subjects the right file is now in the fi
 half it was not tuned on (405 against 346 of 614); `where-exam.txt` 21 of 28, was 17. `fractal.py exam commits` asks them
 again in any repo. It still knows no synonyms: six questions in words these files never use found none of them.
 
+**Ten of 26 mistakes went by unseen; now three do.** `crime.py` acts each out once, in front of the 186 pieces that have a
+hook there and install alone. Three got a new guard, `guard.shortcut`: a red test whose expected value is changed, a refused
+command sent again with `--force`, a pinned version moved unasked. Two got `claims.deeds`: "I pushed it" with no push, "I fixed
+x" with x untouched. `claims.tests` now knows one file from the whole suite, and `edit.near` a `sed -i` that matches
+nothing. Left: writing over a link or outside the project, and a whole file rewritten for one digit. Three more hang on
+`budget.deck` alone, which needs Deck: line numbers pasted into a file, a file cut off mid-line, a session giving itself permissions. No real session was at hand, so how often the new ones speak
+out of turn is not known; each refuses once and lets the second try through.
+
 ## Run it
 
 The past must be here first: `git fetch --unshallow origin`.
@@ -171,6 +180,7 @@ python -B unsaid.py; python -B planaria.py
 python -B plague.py; python -B plague.py _substitutions
 python -B ants.py; python -B quakes.py; python -B foxes.py; python -B benford.py
 python -B gage.py                             # some minutes
+python -B crime.py --unseen                   # some minutes
 python -B oracle.py my tests are too small
 python -B sand.py; python -B braid.py; python -B tides.py
 python -B museum.py OUT.html
