@@ -208,7 +208,27 @@ def main() -> int:
             hold("a branch not kept here was let in", refused(repo.bring_in, "main"))
             repo.bring_in(kept["result"]["branch"])
             hold("the kept change did not arrive, or its line ends changed", b"MORE = 1\r\n" in (root / "src/till.py").read_bytes() and b"\n" in (root / "src/price.py").read_bytes())
+            hold("a brought in change cannot be taken back", repo.kept()[0]["back"])
+            repo.take_back(kept["result"]["branch"])
+            hold("taking it back left something", git(root, "rev-parse", "HEAD").strip() == first and not git(root, "status", "--porcelain").strip() and refused(repo.take_back, kept["result"]["branch"]))
+            bench.write("src/till.py", repo.before("src/till.py", kept["result"]["branch"], root))
+            bench.write("src/price.py", repo.before("src/price.py", kept["result"]["branch"], root))
+            repo.bring_in(kept["result"]["branch"])
+            hold("edits already in the project still count as edits", repo.open()["changed"] == [])
         repo.open()
+        was_env = {k: os.environ.get(k) for k in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM")}
+        os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_SYSTEM=os.devnull)         # a PC where git was never told a name
+        try:
+            for key in ("user.name", "user.email"):
+                git(root, "config", "--unset", key)
+            bench.write("notes.txt", "y\n")
+            hold("Keep without a name did not ask for one", "who you are" in refused(repo.keep, "a note") and repo.changed() == ["notes.txt"])
+            hold("a wrong email was taken", refused(repo.sign_as, "Sam", "sam"))
+            repo.sign_as("Sam", "sam@example.invalid")
+            hold("Keep failed once git had a name", repo.keep("a note")["files"] == ["notes.txt"])
+        finally:
+            for key, value in was_env.items():
+                os.environ.pop(key, None) if value is None else os.environ.update({key: value})
         bench.write("src/price.py", "broken(")
         bench.throw_away()
         hold("a thrown away edit is still there", not repo.changed())

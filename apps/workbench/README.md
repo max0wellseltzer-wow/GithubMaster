@@ -16,7 +16,7 @@ For a night: `python apps/workbench/workbench.py dig <folder> --minutes 480`. Wh
 ## Your files are safe
 
 Every edit, test and experiment happens in a copy in `~/.githubmaster/workbench/`. **Keep** saves your edits as a commit on a new branch.
-**Bring in** merges that branch into your project, and only when you press it. Nothing is ever pushed.
+**Bring in** merges that branch into your project, and only when you press it; **Take it back** undoes that. Nothing is ever pushed.
 `workbench.py forget <folder>` takes the copies away again.
 
 A test runs with a spare home folder and without any variable that looks like a key or password. It is still a real program on your

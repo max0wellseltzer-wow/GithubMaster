@@ -87,9 +87,11 @@ const keepBox = guard(async () => {
   const files = S.repo.changed
   const { text } = files.length ? await api('diff') : { text: '' }
   const says = el('input', { placeholder: 'What did you change? For example: stop the guard missing old keys', 'aria-label': 'What you changed' })
-  const spot = el('div')
+  const spot = el('div'), who = S.repo.who, unsigned = !who.name || !who.email
+  const name = el('input', { value: who.name, 'aria-label': 'Your name', placeholder: 'Your name' }), email = el('input', { type: 'email', value: who.email, 'aria-label': 'Your email', placeholder: 'you@example.com' })
   const keep = guard(async () => {
     try {
+      if (unsigned) S.repo.who = await api('sign_as', { name: name.value, email: email.value })
       const got = await job('keep', { message: says.value }, now => spot.replaceChildren(progress(now, true)))
       take(await api('state')); S.part = null; if (S.path) await showPart(S.path)
       keepBox(); note('Kept on the branch ' + got.branch)
@@ -99,11 +101,12 @@ const keepBox = guard(async () => {
   box('Your changes',
     files.length ? el('div', {}, el('pre', { style: 'max-height:40vh' }, lines), el('h2', { style: 'margin-top:14px' }, 'Keep them'),
       el('p', { class: 'soft' }, 'They are saved on a new branch in your repo. Your own files do not change until you bring the branch in.'),
-      el('form', { onsubmit: e => { e.preventDefault(); keep() } }, says, el('div', { class: 'row', style: 'margin:10px 0' }, el('button', { class: 'main' }, 'Keep'),
+      el('form', { onsubmit: e => { e.preventDefault(); keep() } }, unsigned ? el('div', { class: 'pin', style: 'margin:0 0 10px' }, el('p', {}, 'Git writes a name and an email on every change it keeps, and it does not know yours yet. They are set for this project only. If you push it later, whoever can see the project can see them.'), el('div', { style: 'display:grid;gap:7px' }, name, email)) : '', says, el('div', { class: 'row', style: 'margin:10px 0' }, el('button', { class: 'main' }, 'Keep'),
         btn('Throw them all away', guard(async () => { if (!confirm('Throw away every edit in the draft?')) return; take(await api('throw_away')); S.part = null; S.pin = null; $('box').close(); if (S.path && S.byPath[S.path]) await showPart(S.path); else { S.path = ''; draw() } })))), spot)
       : el('p', {}, 'Nothing new to keep.'),
     S.repo.kept.length ? el('div', { style: 'margin-top:16px' }, el('h2', {}, 'Kept so far'), S.repo.kept.map(k => el('div', { class: 'row', style: 'padding:6px 0' }, el('span', { class: 'grow' }, k.message, el('span', { class: 'soft small' }, '  ' + k.branch)),
-      btn(`Bring into ${S.repo.branch}`, guard(async () => { if (!confirm(`Merge ${k.branch} into ${S.repo.branch} in ${S.repo.root}?\n\nThis changes your own files. Nothing is pushed.`)) return; const g = await api('bring_in', { branch: k.branch }); take(await api('state')); note(`It is in ${g.into || 'your project'} now. To take it back, run in that folder: ${g.undo}`, 60000) }))))) : '')
+      k.back ? btn('Take it back', guard(async () => { if (!confirm(`Take ${k.message} out of ${S.repo.branch} again?\n\nYour project goes back to how it was before you brought it in. The kept branch stays.`)) return; await api('take_back', { branch: k.branch }); take(await api('state')); keepBox(); note('Your project is as it was before.') }))
+        : btn(`Bring into ${S.repo.branch}`, guard(async () => { if (!confirm(`Merge ${k.branch} into ${S.repo.branch} in ${S.repo.root}?\n\nThis changes your own files. Nothing is pushed.`)) return; const g = await api('bring_in', { branch: k.branch }); take(await api('state')); keepBox(); note(`It is in ${g.into || 'your project'} now.`) }))))) : '')
 })
 
 /* ---------- hunt ---------- */
@@ -179,7 +182,7 @@ function drawList() {
     rows.length > 200 ? el('p', { class: 'soft small', style: 'padding:8px 10px' }, `${rows.length - 200} more. Type to narrow it down.`) : rows.length ? '' : el('p', { class: 'soft', style: 'padding:8px 10px' }, 'No part fits.'))
 }
 async function saveNow() {
-  if (!S.part || !area || area.value === S.saved) return true
+  if (!S.part || !area?.isConnected || area.value === S.saved) return true
   const path = S.path, text = area.value
   try { setChanged((await api('write', { path, text })).changed); if (S.path === path) { S.saved = text; S.part.text = text } drawSaved(); return true } catch (e) { note(e.message, 12000); return false }
 }
