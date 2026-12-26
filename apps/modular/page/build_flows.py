@@ -1,8 +1,8 @@
-"""Everything in GHM that can stack on a workflow, as one file for the toy: flows.json."""
-import json, re, subprocess, collections, pathlib
-G=pathlib.Path('/home/claude/githubmaster');FB=G/'loadout/skills/flow/flow-blocks'
+"""Everything in GHM that can stack on a workflow, as one file for the toy: flows.json. build_page.py runs it: build_flows.py OUT"""
+import json, re, subprocess, collections, pathlib, sys
+G=pathlib.Path(__file__).resolve().parents[3];OUT=pathlib.Path(sys.argv[1]);FB=G/'loadout/skills/flow/flow-blocks'
 rd=lambda p:p.read_text(encoding='utf-8')
-rows=json.load(open('/home/claude/modular/pieces.json'))
+rows=json.loads(rd(OUT/'pieces.json'))
 files=[f for f in subprocess.check_output(['git','ls-files'],cwd=G,text=True).splitlines() if 'archived' not in f]
 by={}
 for f in files:
@@ -66,5 +66,5 @@ for n,k,j,d,st,nick,*_ in rows:
   if st=='prog':add(n,'program',nick or n,d,'F',f'Run the `{n}` program here (it is one of '+('GithubMaster’s tools' if k not in('brain','deck','assay','autotrade') else 'the owner’s own '+k+' tools')+') and note what it says.','' if k not in('brain','deck','assay','autotrade') else 'Private, so it has to be on the computer that runs the flow')
 NO=[('compact','Squeezing a long session','Only you or Claude Code can start it. What stacks instead: “Fresh mind”, which gives one step an empty memory.'),('second-run','Two flows in one folder at once','A folder keeps track of one run, and the next would take its place. What stacks instead: “In its own copy”, a second folder with its own run.'),('two-defaults','Two presets side by side','Where they differ, one has to win. What works instead: load one, add the other’s modules, and save that as your own.'),('setup','GHM’s setup commands','init, setup, update and uninstall change your whole computer, not a project. They stay in your hands.'),('gmail','Gmail, Calendar and Drive in the rack','You turn these on in Claude itself, under its connectors, so no project file can hold them. What stacks instead: the same connector on one step of a flow. Thirteen others, GitHub and Slack among them, are rack modules.'),('model-swap','A new model halfway','flow.py picks one model for a run. What stacks instead: “Cheap helper”, which hands one step to a smaller one.'),('rewind','Going back in time','Only you can rewind a session. What stacks instead: “Save point”, which makes a step undoable.')]
 out={'py':rd(FB/'flow.py'),'blocks':{p.stem:rd(p) for p in sorted((FB/'blocks').glob('*.md'))},'flows':{p.stem:rd(p) for p in sorted((FB/'flows').glob('*.flow'))},'parts':P,'no':NO}
-json.dump(out,open('/home/claude/modular/flows.json','w'),ensure_ascii=False,indent=0)
+(OUT/'flows.json').write_text(json.dumps(out,ensure_ascii=False,indent=0),encoding='utf-8')
 print(collections.Counter(p[1] for p in P),len(json.dumps(out)))

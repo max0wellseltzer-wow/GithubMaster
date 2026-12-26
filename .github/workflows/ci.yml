@@ -77,6 +77,8 @@ jobs:
       - name: the selftests again with Windows newlines (one Linux run finds what only Windows showed)
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: python -B workshop/bench/benchGHM.py --selftests --crlf
+      - name: the workbench does what a person does with it (hunt, change, experiment, keep)
+        run: python -B apps/workbench/workbench.py --selftest
       - name: nothing exists twice
         run: python -S -B loadout/checks/dupes/dupes.clones/dupes_check.py --all
       - name: GithubMaster's checkup

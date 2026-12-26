@@ -7,7 +7,7 @@ const EGGS=[['sl','The wrong train','A classic typing mistake'],['cow','Cow','Sh
  ['fast','Smoking','More speed'],['slow','Slow jam','Less speed'],['silent','Silent disco','Play with no volume'],['d42','Deep thought','A dial set just so'],['triple','Hat trick','Three refusals in a row'],
  ['bouncer','Bouncer','Keep a hundred things out'],['peace','War and Peace','Trim three million letters'],['bender','Bender','Bend ten signals'],['night','Night owl','Be here when you should be asleep'],['holiday','Late December','Come back on the right day'],['psst','Psst','Leave it alone for a while']].map(([id,t,h])=>({id,t,h}));
 let ovl=null,tint=null,pokes=[],flips=[],streak=0,idleAt=performance.now(),bends=0;
-function found(id,say){S.eggs??={};const e=EGGS.find(x=>x.id===id),isNew=!S.eggs[id];if(isNew){S.eggs[id]=1;save();const n=Object.keys(S.eggs).length;toast(`Secret ${n} of ${EGGS.length}: ${e.t}`,'Book',book)}if(say)read(say);return isNew}
+function found(id,say){S.eggs??={};const e=EGGS.find(x=>x.id===id),isNew=!S.eggs[id];if(isNew){S.eggs[id]=1;save();const n=Object.keys(S.eggs).length;if(!job?.liar)toast(`Secret ${n} of ${EGGS.length}: ${e.t}`,'Book',book)}if(say)read(say);return isNew}
 const show=(secs,f)=>{fx=null;glimpse(secs);ovl={t:0,secs,f}};
 /* a typed picture is drawn whole, however low the screen is */
 const art1=(s,c,o={})=>{const L=s.split('\n'),n=Math.max(...L.map(l=>l.length)),z=Math.min(o.max||15,(Hd-10)/(L.length*1.12),(Wd-16)/(n*.61));return type(s,(o.x??(Wd-n*z*.61)/2)+(o.dx||0),(Hd-L.length*z*1.12)/2+z+(o.dy||0),c,z)};

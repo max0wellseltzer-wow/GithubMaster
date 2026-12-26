@@ -1,6 +1,7 @@
-# Recipe: a handoff that outlives the session
+# Recipe: a handoff note kept as a record
 
-**Use it:** work will continue in another session, or the session may be cut off.
+**Use it:** only when Max asks for a note to keep. To pass work to the next session, use `/handoff`: it prints one
+block to paste, with no file and no commit.
 **Why:** a cloud container is deleted; Windows Temp is cleaned. The `perm handoffs` vault is the one handoff folder.
 A handoff carries what a session knew, not its settings: settings live in the preset (first-whole-preset/REPEAT.md).
 
@@ -16,7 +17,7 @@ A handoff carries what a session knew, not its settings: settings live in the pr
    Read first (three at most); Where the work stands (each line marked seen live / measured / simulated / read /
    not checked); What landed and how each was proven; What was wrong and how it was caught; Forks; Closed: do not
    reopen unless; Open gates; Rent; Honest ledger; First commands; Deliberately not done; Only Max can do; Traps.
-3. Commit and push it. A note in an unpushed worktree is lost with the container.
+3. Commit and push it, since it is a record. The next session never depends on it.
 
 ## Real example
 

@@ -5,8 +5,8 @@ For every command hook it checks, statically:
     (absent, or the Microsoft Store stub in WindowsApps), and a missing interpreter on a hook marked
     `onFailure: block` is called out: it would block every matching tool call;
   * script arguments (*.py, *.ps1, *.sh, *.js) exist after $CLAUDE_PROJECT_DIR is expanded;
-  * the matcher is a valid regex in the `A|B` form - `Write,Edit,MultiEdit` (commas) matches no tool;
-  * matcher words are known tool names (or mcp__...); unknown hook event names.
+  * the matcher is a valid regex in the `A|B` form; commas (`Write,Edit`) match no tool on an older Claude Code;
+  * matcher words are known tool names (or mcp__...), and not a name the tool has lost; unknown hook event names.
 Then (unless --no-run) it RUNS each runnable hook, one process at a time, with synthetic events on stdin:
   * built-in benign events per tool in the matcher (Bash `echo hello`, a Write/Edit/MultiEdit/Read on a temp file),
     which must exit 0;
@@ -34,8 +34,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-KNOWN_EVENTS = {"PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Stop", "SubagentStop",
-                "SubagentStart", "Notification", "SessionStart", "SessionEnd", "PreCompact", "PermissionRequest"}
+# Both lists: code.claude.com/docs/en/hooks and /tools-reference, read 2026-12-25.
+KNOWN_EVENTS = {"SessionStart", "Setup", "UserPromptSubmit", "UserPromptExpansion", "PreSkillShellCommand", "PreToolUse",
+                "PermissionRequest", "PermissionDenied", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "Notification",
+                "MessageDisplay", "SubagentStart", "SubagentStop", "TaskCreated", "TaskCompleted", "Stop", "StopFailure",
+                "Interrupt", "TeammateIdle", "InstructionsLoaded", "ConfigChange", "CwdChanged", "DirectoryAdded",
+                "FileChanged", "WorktreeCreate", "WorktreeRemove", "PreCompact", "PostCompact", "PreModelSwitch",
+                "PostModelSwitch", "Elicitation", "ElicitationResult", "SessionEnd"}
+RENAMED = {"Task": "Agent"}        # old tool name: today's (Claude Code 2.1.63); a hook is told today's
 KNOWN_TOOLS = {"Bash", "Write", "Edit", "MultiEdit", "Read", "Glob", "Grep", "NotebookEdit", "WebFetch",
                "WebSearch", "Task", "Agent", "TodoWrite", "PowerShell", "Skill", "ExitPlanMode", "Monitor", "SendMessage",
                "ToolSearch", "TaskStop", "AskUserQuestion", "ListAgents"}
@@ -79,9 +85,10 @@ def check_matcher(m) -> tuple[list[tuple[str, str]], list[str]]:
     if not isinstance(m, str):
         return [("FAIL", f"matcher {m!r} is not a string")], []
     if "," in re.sub(r"\{\d*,\d*\}", "", m):
-        out.append(("FAIL", f"matcher {m!r} uses commas: it is a regex, so it matches no tool; write "
-                            f"{'|'.join(x.strip() for x in m.split(','))!r}"))
-        return out, []
+        parts = [x.strip() for x in re.split(r"[,|]", m)]
+        out.append(("WARN", f"matcher {m!r} uses commas: today's Claude Code reads them as a list, an older one as a regex that "
+                            f"matches no tool; {'|'.join(parts)!r} works on both"))
+        m = "|".join(parts)
     try:
         re.compile(m)
     except re.error as exc:
@@ -90,6 +97,8 @@ def check_matcher(m) -> tuple[list[tuple[str, str]], list[str]]:
     for w in words:
         if w not in KNOWN_TOOLS and not w.startswith("mcp__"):
             out.append(("WARN", f"matcher word {w!r} is not a known tool name (case matters)"))
+        if RENAMED.get(w, w) not in words:
+            out.append(("WARN", f"matcher word {w!r} is an old name: the tool is {RENAMED[w]!r} now; name both"))
     return out, [w for w in words if w in KNOWN_TOOLS]
 
 
@@ -287,7 +296,9 @@ def selftest() -> bool:
                   "event": {"tool_name": "Read", "tool_input": {"file_path": "{TMP}/f.txt"}}}]
         f = preflight(s, cases=cases)
         text = "\n".join(f"{a} {b}" for a, b in f)
-        ok["comma matcher is FAIL"] = any(a == "FAIL" and "uses commas" in b for a, b in f)
+        ok["comma matcher is WARN"] = any(a == "WARN" and "uses commas" in b for a, b in f)
+        ok["an old tool name is WARN, beside today's it is not"] = (
+            any("old name" in b for _, b in check_matcher("Task")[0]) and not check_matcher("Agent|Task")[0])
         ok["missing interpreter with onFailure block is FAIL naming the block"] = any(
             a == "FAIL" and "not on PATH" in b and "EVERY matching tool call" in b for a, b in f)
         ok["missing script is FAIL"] = any(a == "FAIL" and "gone.py" in b and "does not exist" in b for a, b in f)
