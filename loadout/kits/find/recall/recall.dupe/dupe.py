@@ -13,7 +13,8 @@ paired when its normalized compression distance (zlib, both under 30 KB) is 0.35
 Carries the different-numbers-for-one-key check (--keys) from recall.contradict (folded 2026-12-18).
 Carries unreachable notes from recall.orphan and dead links from recall.stale (folded 2026-12-18).
 --links: the root is --root FILE, else memory/MEMORY.md or memory/index.md or index.md under the repo; a note in the
-root's folder that no walk from the root reaches is listed "orphan"; with no root it says so and lists no orphans. A
+root's folder that no walk from the root reaches is listed "orphan" (CLAUDE.md and AGENTS.md, which are read without a
+link, are not; nor is anything in a folder whose name starts with a dot); with no root it says so and lists no orphans. A
 markdown link to a .md file that is not on disk, or a wikilink to no note's stem, is listed "dead" (http links skipped).
 Read only. Cost every session: 0 at start; it runs when someone runs it. Measured: not measured.
 """
@@ -26,6 +27,7 @@ import tempfile
 import zlib
 from pathlib import Path
 
+LOADED = {"CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"}      # read at start by themselves: no link leads there
 SIZE, SAME = 5, 0.6
 NEAR, NCD, WINDOW = 0.2, 0.35, 30000   # a renamed twin: shingles 0.2+ and compression distance 0.35 or less
 
@@ -40,7 +42,8 @@ SKIP = {".git", ".claude", "node_modules", "archive", ".venv"}
 
 
 def dupe_files(root: Path) -> list[Path]:
-    return sorted((p for p in root.rglob("*.md") if not SKIP & set(p.relative_to(root).parts)),
+    return sorted((p for p in root.rglob("*.md") if not SKIP & set(p.relative_to(root).parts)
+                   and not any(part.startswith(".") for part in p.relative_to(root).parts[:-1])),
                   key=lambda p: p.as_posix())             # one order everywhere: Windows sorts paths without case
 
 
@@ -114,6 +117,13 @@ def selftest() -> int:
     bad += ["--links: the dead link was not the only one"] * (got["dead"] != [("memory/a.md", "gone.md")])
     bad += ["--links: a named root was ignored"] * (dupe_links(root4, "memory/a.md")["orphans"] != ["memory/MEMORY.md", "memory/c.md"])
     (root4 / "memory" / "MEMORY.md").unlink()
+    (root4 / "index.md").write_text("[a](memory/a.md)\n", encoding="utf-8")
+    (root4 / ".pytest_cache").mkdir()
+    for name in (".pytest_cache/README.md", "CLAUDE.md"):
+        (root4 / name).write_text("nobody links me either\n", encoding="utf-8")
+    bad += [f"--links: a tool's cache or CLAUDE.md was called an orphan: {dupe_links(root4)['orphans']}"] * any(
+        "pytest" in name or "CLAUDE" in name for name in dupe_links(root4)["orphans"])
+    (root4 / "index.md").unlink()
     got = dupe_links(root4)
     bad += ["--links: a missing root flagged notes, or did not say so"] * (got["orphans"] or not got["noroot"])
     for item in bad:
@@ -172,7 +182,7 @@ def dupe_links(root: Path, top: str = "") -> dict:
                     seen.add(hit)
                     todo.append(hit)
     # sorted as text: Windows orders paths without case, so MEMORY.md came after c.md there
-    orphans = sorted(n.relative_to(root).as_posix() for n in notes if n not in seen and start.parent in (n.parent, *n.parents))
+    orphans = sorted(n.relative_to(root).as_posix() for n in notes if n not in seen and n.name not in LOADED and start.parent in (n.parent, *n.parents))
     return {"orphans": orphans, "dead": dead, "noroot": False}
 
 

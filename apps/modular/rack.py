@@ -27,8 +27,8 @@ import engine  # hits, read, rule_hit, size: Claude Code's rules for what a hook
 LOADOUT = HERE.parent.parent / "loadout"
 MOMENT = {"SessionStart": 0, "UserPromptSubmit": 1, "PreModelSwitch": 1, "PreToolUse": 2, "SubagentStart": 2, "PostToolUse": 3,
           "PostToolUseFailure": 3, "Stop": 4, "SubagentStop": 4, "PreCompact": 4, "SessionEnd": 4}
-KINDS = "fuse relay smallest agree backup excuse dub short turns shift size night wake off rest strikes trust echo dose once".split()
-CABLES = "wake off rest strikes trust echo".split()
+KINDS = "fuse relay smallest agree backup excuse dub short turns shift size night wake off rest strikes trust echo dose once cop key hold seesaw combo purse either nag eyes through".split()
+CABLES = "wake off rest strikes trust echo key".split()
 SHOW = 6000
 
 
@@ -103,8 +103,9 @@ def lay_in(path, ws, seen, depth):
     return last
 
 
-def place(m, ws):
-    """One module in the workspace with its changed code and dials: (its hooks, its permission rules, what went wrong)."""
+def place(m, ws, had=None):
+    """One module in the workspace with its changed code and dials: (its hooks, its permission rules, what went wrong).
+    `had` remembers what each installer wired: a module can be in two hybrids of one rack, and is installed once."""
     old_hooks, old_deny = wired(ws)
     if m.get("own"):
         own = m["own"]; f = ws / ".claude/hooks" / pathlib.PurePath(own["f"]).name
@@ -122,6 +123,7 @@ def place(m, ws):
         if why: return [], [], why
         now, now_deny = wired(ws)
         hooks, deny = [h for h in now if h not in old_hooks], [d for d in now_deny if d not in old_deny]
+        if had is not None: hooks, deny = had.setdefault(m["n"], (hooks, deny))
     for path, text in (m.get("src") or {}).items():
         f = (ws / path).resolve()
         if ws in f.parents and f.exists(): f.write_text(text, encoding="utf-8")
@@ -148,6 +150,21 @@ def hybrid_file(name, h, a, b, ws):
     (hooks / f"hybrid_{short}.py").write_text(f'"""Made in GHM modular."""\nimport hybrid\n\nKIND = "{h["kind"]}"\nN = {h.get("n", 0)}\nA = {side(h["a"], a)}\nB = {side(h["b"], b)}\n\n'
         f'if __name__ == "__main__":\n    hybrid.main(KIND, N, A, B, "{short}")\n', encoding="utf-8")
     return [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hybrid_{short}.py"'] for e in dict.fromkeys(x[0] for x in a + b)]
+
+
+def whole(m, ws, had):
+    """A module in the project, parents first when it is a hybrid, whose parents can be hybrids too: (hooks, deny rules, what went wrong)."""
+    h = m.get("hybrid")
+    if not h: return place(m, ws, had)
+    (a, deny_a, why), (b, deny_b, why_b) = whole(h["a"], ws, had), whole(h["b"], ws, had)
+    if why or why_b: return [], [], why or why_b
+    off = m.get("off") or []
+    return [x for x in hybrid_file(m["n"], h, a, b, ws) if MOMENT.get(x[0]) not in off], [] if 2 in off else deny_a + deny_b, ""
+
+
+def made_from(m):
+    """The modules a rack entry is made of: itself, or everything a hybrid was mixed from."""
+    return [x for side in "ab" for x in made_from(m["hybrid"][side])] if m.get("hybrid") else [m]
 
 
 def cabled(rack, mods, ws):
@@ -194,16 +211,12 @@ def bring_skill(name, ws):
 
 def wire(rack, ws):
     """Every module of the rack in ws, with its dials, edits, hybrids and cables: (what each one runs, what went wrong)."""
-    mods, notes = [], []
+    mods, notes, had = [], [], {}
     for m in rack["mods"]:
-        name, h = m["n"], m.get("hybrid")
+        name = m["n"]
         if m.get("skill"):
             why = bring_skill(name, ws); notes.append({"m": name, "note": "skill not installed: " + why if why else "skill installed"}); continue
-        if h:
-            (a, deny_a, why), (b, deny_b, why_b) = place(h["a"], ws), place(h["b"], ws)
-            why, off = why or why_b, m.get("off") or []
-            hooks, deny = ([], []) if why else ([x for x in hybrid_file(name, h, a, b, ws) if MOMENT.get(x[0]) not in off], [] if 2 in off else deny_a + deny_b)
-        else: hooks, deny, why = place(m, ws)
+        hooks, deny, why = whole(m, ws, had)
         if why: notes.append({"m": name, "note": "not installed: " + why[:200]}); continue
         mods.append({"name": name, "hooks": hooks, "deny": deny})
     cabled(rack, mods, ws); stepped(rack, mods, ws)
@@ -228,7 +241,7 @@ def build(rack, ws):
 def rack_preset(rack, name, old, has_piece):
     """The rack as a preset: its pieces in rack order, on top of the old default's limits that still make sense."""
     options = {p.split()[0].rsplit("/", 1)[-1]: p for p in old["pieces"]}
-    named = [x for m in rack["mods"] for x in ([m["hybrid"]["a"], m["hybrid"]["b"]] if m.get("hybrid") else [m])]
+    named = [x for m in rack["mods"] for x in made_from(m)]
     pieces = list(dict.fromkeys(options.get(m["n"], m["n"]) for m in named if not m.get("own") and not m.get("skill") and has_piece(m["n"])))
     names = {p.split()[0].rsplit("/", 1)[-1] for p in pieces}
     kept = {k: v for k, v in old.get("settings", {}).items()
@@ -331,8 +344,8 @@ if __name__ == "__main__":
 def own_part(rack):
     """What the player added to plain GithubMaster: files that differ, and the hooks and rules to add or drop. The rack is
     installed twice in empty projects, once plain and once as built, and compared."""
-    names = [x["n"] for m in rack["mods"] for x in ([m["hybrid"]["a"], m["hybrid"]["b"]] if m.get("hybrid") else [m]) if not x.get("own") and installer(x["n"]) and not x.get("skill") and not (x.get("say") and any(a.startswith("/ghm/") for a in x["say"]["args"]))]
-    old = [x["n"] for m in rack["mods"] for x in ([m["hybrid"]["a"], m["hybrid"]["b"]] if m.get("hybrid") else [m]) if not x.get("own") and not x.get("skill") and not installer(x["n"]) and retired(x["n"])]
+    names = [x["n"] for m in rack["mods"] for x in made_from(m) if not x.get("own") and installer(x["n"]) and not x.get("skill") and not (x.get("say") and any(a.startswith("/ghm/") for a in x["say"]["args"]))]
+    old = [x["n"] for m in rack["mods"] for x in made_from(m) if not x.get("own") and not x.get("skill") and not installer(x["n"]) and retired(x["n"])]
     with tempfile.TemporaryDirectory() as t:
         plain, mine = pathlib.Path(t).resolve() / "plain", pathlib.Path(t).resolve() / "mine"
         for ws in (plain, mine): subprocess.run(["git", "init", "-q", str(ws)], check=True)

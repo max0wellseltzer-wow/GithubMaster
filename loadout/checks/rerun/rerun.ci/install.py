@@ -1,4 +1,4 @@
-"""rerun.ci: reads a CI failure log, reruns each failed test once here, and labels it REAL or FLAKY before anyone fixes it.
+"""rerun.ci: reads a CI failure log, reruns each failed test once here, and labels it REAL or PASSES here before anyone fixes it.
 
 Why: idea #49 (2026-12-18): a red CI run on a PR was met with a fix before anyone asked whether the failure repeats.
 tests.flaky answers that for a local test run when it fails; this answers it for a CI log (`gh run view <id>

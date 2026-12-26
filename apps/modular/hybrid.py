@@ -12,6 +12,8 @@ A module folded into a flowblock works only while GithubMaster's flow runner is 
 
     import hybrid; hybrid.during(X, "slug", ["my-block"], ["Read(.env*)"])           the blocks it is in, and its permission rules
 
+A parent can be a hybrid itself: its hook is then its own hybrid_<name>.py, so mixes of mixes need nothing special here.
+
 Launching a hook, reading its answer, softening, hardening and cutting are GithubMaster's own flow.mod (flow_mod.py).
 At a moment only one parent hears, a kind that is about sharing a moment lets that parent work as it always did.
 A hybrid that fails says nothing, as flow.mod does.
@@ -59,6 +61,30 @@ def note(name, text):
 def stop_with(name, text):
     js = {"decision": "block", "reason": text} if name != "PreToolUse" else kit.deny(text)
     return {"v": "stop", "code": 0, "out": json.dumps(js), "err": "", "words": text, "js": js}
+
+
+def wall(name, text):
+    """A stop where the moment allows one, else a note."""
+    return note(name, text) if name == "SessionStart" else stop_with(name, text)
+
+
+def in_view(ev):
+    """The words of any moment: what was typed, what a command or file says, what came back, what Claude answered."""
+    given, back = ev.get("tool_input") or {}, ev.get("tool_response")
+    if isinstance(back, dict): back = back.get("stdout") or back.get("content") or (back.get("file") or {}).get("content") or ""
+    text = back if ev["hook_event_name"] == "PostToolUse" else ev.get("prompt") or ev.get("last_assistant_message") or given.get("command") or given.get("content") or given.get("new_string")
+    return text if isinstance(text, str) else json.dumps(text) if text else ""
+
+
+def borrowed(side, ev, top):
+    """What a guard would stop in a moment it never hears: the moment's words, shown to it as a command and as a file."""
+    text = in_view(ev)
+    if not text.strip(): return ""
+    base = {k: v for k, v in ev.items() if k not in ("tool_response", "prompt", "last_assistant_message", "source")}
+    for tool, given in (("Bash", {"command": text, "description": ""}), ("Write", {"file_path": str(Path(top) / "seen.txt"), "content": text})):
+        r = ask(side, {**base, "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": given}, top)
+        if r["v"] == "stop": return r["words"] or "stopped"
+    return ""
 
 
 def ask(side, ev, top):
@@ -121,6 +147,47 @@ def mix(kind, n, A, B, ev, st, top):
         if r["v"] != "say": return r
         fresh = [l for l in r["words"].splitlines() if l not in st["said"]]; st["said"] += fresh
         return note(name, "\n".join(fresh))
+    if kind == "cop":
+        def turn(r, who):
+            if r["v"] != "stop": return r
+            st[who] += 1
+            return reshape(name, r, {"soften": True}) if st[who] == 1 else r
+        return join(name, turn(a(), "a"), turn(b(), "b"))
+    if kind == "key":
+        x, y, had = a(), b(), st.get("key", 0)
+        if y["v"]: st["key"] = 1
+        if x["v"] == "stop" and had: st["key"] = int(bool(y["v"])); return y
+        return join(name, x, y)
+    if kind == "hold":
+        x, y = a(), b()
+        if x["v"] == "say": st["held"] = list(dict.fromkeys(st.get("held", []) + x["words"].splitlines()))[-20:]; x = QUIET
+        if not y["v"] or y["v"] == "stop" or not st.get("held"): return join(name, x, y)          # a wall is all that is heard: keep them
+        kept = "\n".join(st.pop("held")); return join(name, x, y, note(name, f"[kept until now, from {A['name']}] {kept}"))
+    if kind == "seesaw":
+        r = b() if st["n"] % 2 else a(); st["n"] += bool(r["v"]); return r
+    if kind == "combo":
+        x, y, armed = a(), b(), st.get("armed", 0)
+        st["armed"] = n if x["v"] else max(0, armed - 1)
+        if not (armed and y["v"]): return QUIET
+        st["armed"] = 0; return wall(name, f"First {A['name']}, then {B['name']}: {y['words'] or 'both reacted, one after the other'}")
+    if kind == "purse":
+        r = join(name, a(), b())
+        if r["v"] != "say": return r
+        st["n"] += 1; return r if st["n"] <= n else QUIET
+    if kind == "nag":
+        x, y = a(), b()
+        if y["v"]: st["nag"] = ""
+        elif x["words"]: st["nag"], st["left"] = x["words"][:2000], n
+        elif st.get("nag"):
+            st["left"] -= 1
+            if st["left"] <= 0: st["left"] = n; return note(name, f"[still open, from {A['name']}] {st['nag']}")
+        return join(name, x, y)
+    if kind == "eyes":
+        x, y = a(), b()
+        if a_here or y["v"] == "stop": return join(name, x, y)
+        saw = borrowed(A, ev, top)
+        if not saw: return y
+        return stop_with(name, saw) if name == "PreToolUse" else join(name, y, note(name, f"[{A['name']} looked here too] {saw}"))
     # sharing a moment
     if not (a_here and b_here): return a() if a_here else b()
     if kind == "turns": st["n"] += 1; return a() if st["n"] % 2 else b()
@@ -130,7 +197,11 @@ def mix(kind, n, A, B, ev, st, top):
     if kind == "relay":
         y = b({**ev, "tool_response": new_output(x)} if x["v"] == "swap" else ev)
         return y if y["v"] == "swap" else join(name, x, y)
+    if kind == "through" and x["v"] == "rewrite":
+        y = b({**ev, "tool_input": {**(ev.get("tool_input") or {}), **x["js"]["hookSpecificOutput"]["updatedInput"]}})
+        return y if y["v"] == "stop" else join(name, x, y)
     y = b()
+    if kind == "either": return QUIET if x["v"] and y["v"] else x if x["v"] else y
     if kind == "agree": return join(name, x, y) if x["v"] and y["v"] else QUIET
     if kind == "excuse": return QUIET if x["v"] == "stop" and y["v"] else x
     if kind == "dub": return stop_with(name, y["words"]) if x["v"] == "stop" and y["words"] else x
@@ -145,6 +216,9 @@ def pulled(kind, n, x, src, mine, ev, top):
     if kind == "off": return QUIET if count else x
     if kind == "strikes": return reshape(name, x, {"harden": True}) if count >= n else x
     if kind == "trust": return x if count else reshape(name, x, {"soften": True})
+    if kind == "key":
+        if x["v"] != "stop" or count <= mine.get("used", 0): return x
+        mine["used"] = count; return QUIET
     if count == mine.get("heard", 0): return QUIET if kind == "rest" and mine.get("rest", 0) > 0 else x
     if kind == "rest": mine["rest"] = n + 1; return QUIET
     if kind == "echo" and src.get("words"): return join(name, x, note(name, f"[again, from {src['name']}] {src['words']}"))

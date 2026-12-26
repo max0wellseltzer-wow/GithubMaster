@@ -1,9 +1,10 @@
-"""compact.lossdiff: after a compaction, names what the summary dropped from the transcript tail (card 243).
+"""compact.lossdiff: after a compaction, names what the summary dropped from the talk (card 243).
 
     python -B <GithubMaster>/loadout/kits/remember/compact/compact.lossdiff/install.py <repo>
 
-Copies compact_lossdiff.py and hookkit.py to .claude/hooks/ and adds a PreCompact hook and a SessionStart hook for the
-compact source. The script's own --selftest is the proof. Safe to run again.
+Copies compact_lossdiff.py and hookkit.py to .claude/hooks/ and adds it as a PreCompact, PostCompact,
+UserPromptSubmit and PostToolUse hook (the first two look, the last two are the first moments Claude can hear it).
+The script's own --selftest is the proof. Safe to run again.
 """
 
 import sys
@@ -15,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "compact_lossdiff.py", {"PreCompact": "", "SessionStart": "compact"}, "--hook")
+    settings_merge.kit(HERE, repo, "compact_lossdiff.py", {"PreCompact": "", "PostCompact": "", "UserPromptSubmit": "", "PostToolUse": ""}, "--hook")
 
 
 if __name__ == "__main__":

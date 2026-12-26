@@ -1,7 +1,11 @@
 """route.focus: At prompt time, names the files that sessions which began like this prompt went to, as a short facts-only card, and stays silent when the table has nothing.
 
-    UserPromptSubmit hook:  python -S -B .claude/hooks/route_focus.py --hook
+    UserPromptSubmit, SessionStart (startup) hook:  python -S -B .claude/hooks/route_focus.py --hook
     python route_focus.py --selftest
+
+Where the table comes from. At a session's start this hook sets `synapse.py learn` going in the background and says
+nothing: at most once in LEARN_EVERY seconds, from the newest transcripts of this checkout up to MAX_LEARN bytes, and
+never where there are none. Until 2026-12-24 nothing ran `learn`, so an installed hook had no table and never spoke.
 
 What it answers. On UserPromptSubmit it asks index.synapse's table (synapse.json in the git common folder, learned from this
 machine's past transcripts) which files sessions went to after prompts that began like this one. When
@@ -123,6 +127,8 @@ ASK = 6                      # targets asked of the table: 3 files, with room fo
 MAX_CWD = 4000               # characters of the event's folder: a longer one is no place (no system holds a path past 4,096)
 MAX_TABLE = 4_194_304         # bytes of the table that are read; a bigger one is silence (see the module docstring)
 MAX_COMMONDIR = 4096         # bytes of the git folder's `commondir` file that are read
+LEARN_EVERY = 12 * 3600      # seconds a table stands before a session's start has it learned again
+MAX_LEARN = 50_000_000       # bytes of transcripts one learn at a start may read, the newest files first
 MAX_NAME = 300               # characters of a file name that may be written into a card
 START = "[lace] Sessions here that began like this prompt used: "
 
@@ -265,7 +271,39 @@ def focus(ev: dict, now: float):
     return kit.context(event, made[0])
 
 
+def to_learn(ev: dict, now: float) -> tuple | None:
+    """(the checkout, the transcripts to learn from) when the table is missing or old, else None."""
+    if ev.get("hook_event_name") != "SessionStart" or ev.get("source") not in (None, "startup"):
+        return None
+    top = kit.root(ev)
+    if not kit.served(top):
+        return None
+    try:
+        home = kit.own_home(top)
+        store = common_of(home, top) / synapse.STORE
+        if home == Path(top) / ".claude" or (store.is_file() and now - store.stat().st_mtime < LEARN_EVERY):
+            return None                                      # no git (learn needs it), or learned a while ago
+        found = sorted(((f.stat().st_mtime, f.stat().st_size, f) for f in synapse.transcripts_in([synapse.transcripts_folder(Path(top).resolve())])), reverse=True)
+    except OSError:
+        return None
+    files, total = [], 0
+    for _, size, path in found:
+        if total + size > MAX_LEARN or len(files) == 500:
+            break
+        files.append(path)
+        total += size
+    return (top, files) if files else None
+
+
 def reply(ev: dict) -> dict | None:
+    if ev.get("hook_event_name") == "SessionStart":
+        due = to_learn(ev, time.time())
+        if due:
+            import subprocess
+            apart = {"creationflags": 0x00000208} if os.name == "nt" else {"start_new_session": True}     # detached: the session never waits for it
+            subprocess.Popen([sys.executable, "-I", "-B", synapse.__file__, "learn", *map(str, due[1])], cwd=str(due[0]), stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **apart)
+        return None
     return focus(ev, time.time())
 
 
@@ -810,6 +848,35 @@ def selftest() -> int:
         os.environ.pop("CLAUDE_PROJECT_DIR", None)
     got = said(focus({**ev("fix the invoice total"), "cwd": str(other)}, NOW))
     bad += [f"the case above tested nothing: with no project named, the other repository's table gives {got!r}"] * ("billing.py" not in got)
+    # the table is made by the hook itself: a start with transcripts and no table (or an old one) learns, any other does not
+    fresh, person = kit.sandbox().resolve(), Path(tempfile.mkdtemp()).resolve()
+    (fresh / "billing.py").write_text("x = 1\n", encoding="utf-8")
+    was = {k: os.environ.get(k) for k in ("HOME", "USERPROFILE")}
+    os.environ.update(HOME=str(person), USERPROFILE=str(person))
+    try:
+        begin = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(fresh), "session_id": "S1"}
+        bad += ["a start with no transcripts would learn"] * (to_learn(begin, NOW) is not None)
+        folder = synapse.transcripts_folder(fresh)
+        folder.mkdir(parents=True)
+        for n, prompt in enumerate(invoice):
+            row = [{"type": "user", "timestamp": f"2026-12-0{n + 1}T10:00:00Z", "sessionId": f"p{n}", "cwd": str(fresh), "message": {"role": "user", "content": prompt}},
+                   {"type": "assistant", "timestamp": f"2026-12-0{n + 1}T10:00:09Z", "sessionId": f"p{n}", "cwd": str(fresh), "message": {"role": "assistant", "content": [
+                       {"type": "tool_use", "id": f"t{n}", "name": "Edit", "input": {"file_path": str(fresh / "billing.py")}}]}}]
+            (folder / f"p{n}.jsonl").write_text("\n".join(map(json.dumps, row)) + "\n", encoding="utf-8")
+        bad += ["a resumed session would learn"] * (to_learn({**begin, "source": "resume"}, NOW) is not None)
+        bad += ["the start said something"] * (reply(begin) is not None)
+        table = fresh / ".git" / synapse.STORE
+        for _ in range(200):
+            if table.is_file():
+                break
+            time.sleep(0.05)
+        got = said(focus({**ev("fix the invoice total"), "cwd": str(fresh)}, NOW))
+        bad += [f"after one start with five transcripts the card is {got!r}"] * ("billing.py (edited 5 of 5 times)" not in got)
+        bad += ["a table learned just now would be learned again"] * (to_learn(begin, time.time()) is not None)
+        bad += ["a table of yesterday would not be learned again"] * (to_learn(begin, time.time() + 2 * LEARN_EVERY) is None)
+    finally:
+        for name, value in was.items():
+            os.environ.pop(name, None) if value is None else os.environ.update({name: value})
     for item in notrun:
         print(f"route.focus: NOT RUN here: {item}", file=sys.stderr)
     bad += ["this selftest's folders are not swept when it ends (kit.scratch)"] * (not kit._ROOT or tempfile.gettempdir() != str(kit._ROOT[0]))

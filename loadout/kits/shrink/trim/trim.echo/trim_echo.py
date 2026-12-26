@@ -7,7 +7,9 @@
 An echo costs a session the same bytes twice, and both copies are written to the prompt cache and read back on every
 later turn. (1) A command whose output is the command's own text: a heredoc written and then printed
 (`cat > f <<EOF ... EOF; cat f`), an `echo` of a long string, a `tee`. When at least SHARE of the output's non-empty
-lines are lines of the command itself, the session is told so in one line. (2) A file the session just wrote with
+lines are lines of the command itself, one after the other as they stand there (a sorted or a filtered copy is news),
+the session is told so in one line, and every line that is not the command's own is printed under it: a script that is
+written, printed and run in one command says something new at its end. (2) A file the session just wrote with
 the Write tool, printed through the shell unchanged (`cat f`, `type f`): the hook keeps the hash of each Write's
 content, per session and helper, and an output with the same text (ends of lines and the last newline aside) is
 answered with one line naming the file. A file edited since, another text, an output under MIN bytes, an image, an
@@ -67,16 +69,21 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     if size < MIN:
         return None
     lines = [line.strip() for line in text.splitlines() if line.strip()]
-    sent = {line.strip() for line in command.splitlines()}
+    typed = [line.strip() for line in command.splitlines() if line.strip()]
+    sent, fresh = set(typed), []
+    known = [line for line in lines if line in sent]
     file = (seen.get("written") or {}).get(sha(text))
     if file and file[0] == agent:
         why = f"the content you wrote to {file[1]} with Write in this context, unchanged"
-    elif lines and sum(line in sent for line in lines) >= SHARE * len(lines):
+    elif lines and len(known) >= SHARE * len(lines) and any(typed[k:k + len(known)] == known for k in range(len(typed))):
         why = "lines of the command you just sent"
+        fresh = [line for line in text.splitlines() if line.strip() and line.strip() not in sent]
     else:
         return None
-    note = (f"[trim.echo: these {len(lines)} lines ({size} bytes) are {why}: nothing new. "
-            f"If you need them shown, run the command again with ` # all` at its end.]")
+    news = f"what is new is below ({len(fresh)})" if fresh else "nothing new"
+    note = (f"[trim.echo: {len(known)} of these {len(lines)} lines ({size} bytes) are {why}: {news}. " if fresh else
+            f"[trim.echo: these {len(lines)} lines ({size} bytes) are {why}: {news}. ")
+    note += "If you need them shown, run the command again with ` # all` at its end.]" + "".join("\n" + line for line in fresh)
     stderr = out.get("stderr") or ""
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                    "updatedToolOutput": {**out, "stdout": note, "stderr": stderr}}}
@@ -109,6 +116,15 @@ def selftest() -> int:
     bad += ["an interrupted command was cut"] * (shell(body, "cat /r/c.txt", interrupted=True) is not None)
     reply({"hook_event_name": "PreCompact", "session_id": "s1"}, home)
     bad += ["PreCompact did not forget"] * (shell(body, "cat /r/c.txt") is not None)
+    said = lambda got: got["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if got else ""    # noqa: E731
+    mixed = said(shell(body + "ERROR: 3 rows lost in part 7\n", f"cat > a.sh <<'EOF'\n{body}EOF\ncat a.sh; sh a.sh"))
+    bad += ["a line the command did not hold was dropped"] * ("ERROR: 3 rows lost in part 7" not in mixed or "line 7 of" in mixed)
+    bad += ["an echo with something new in it was called nothing new"] * ("nothing new" in mixed)
+    order = "".join(sorted((f"{n * 37 % 100:02} is a line of the list\n" for n in range(40))))
+    typed = "".join(f"{n * 37 % 100:02} is a line of the list\n" for n in range(40))
+    bad += ["lines printed in another order were called an echo"] * (shell(order, f"cat > l <<'EOF'\n{typed}EOF\nsort l") is not None)
+    some = "".join(line for k, line in enumerate(typed.splitlines(True)) if k != 20)
+    bad += ["a filtered copy was called an echo"] * (shell(some, f"cat > l <<'EOF'\n{typed}EOF\ngrep -v x l") is not None)
     for item in bad:
         print("  " + item)
     print("TRIM ECHO FAILED" if bad else "TRIM ECHO OK")

@@ -6,7 +6,8 @@
 Says "[coupling] a.py usually changes with b.py (7/9 commits)" for up to 3 files that changed in the same
 commit as the edited one in at least 3 commits and at least half of its commits. Commits touching more than 30
 files are ignored. Once per file per session. The commit table is kept in the git folder (coupling-git.json) and
-rebuilt when HEAD changes. Silent when there is no history, no partner, or the file was already named.
+rebuilt when HEAD changes. Silent when there is no history, no partner, the partner was
+edited already in this session, or the file was already named.
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ def reply(ev: dict) -> dict | None:
     mine.append(path)
     kit.save(top, SEEN, dict(list(seen.items())[-20:]))
     total, best = partners(table(top, head), path)
+    best = [(n, f) for n, f in best if f not in mine]      # edited already in this session: not forgotten
     if not best:
         return None
     return kit.context("PostToolUse", "\n".join(
@@ -82,6 +84,10 @@ def selftest() -> int:
     bad += ["second pair not named"] * ("c.py (3/4" not in text)
     bad += ["named twice in one session"] * (reply(ev) is not None)
     bad += ["silent for new session failed"] * (reply({**ev, "session_id": "s2"}) is None)
+    done = {**ev, "session_id": "s5"}              # b.py was edited first: nothing forgotten there, c.py still is
+    reply({**done, "tool_input": {"file_path": str(top / "b.py")}})
+    text = (reply(done) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
+    bad += [f"a partner this session already edited was named: {text}"] * ("with b.py" in text or "with c.py" not in text)
     bad += ["spoke for a file without history"] * (reply({**ev, "session_id": "s3", "tool_input": {
         "file_path": str(top / "README.md")}}) is not None)
     # the limits: 3 shared commits name a partner, 2 do not; half of the file's commits, not under; at most 3 named

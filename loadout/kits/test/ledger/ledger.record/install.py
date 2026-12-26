@@ -100,7 +100,9 @@ def selftest() -> int:
     usage = repo / "usage.txt"
     usage.write_text('{"t": "2026-01-05T00:00:00", "arm": "bare", "model": "m", "sheet": "s.toml abc", "q": "q1", '
                      '"verdict": "WRONG", "cost_list_usd": 0.5}\n', encoding="utf-8")
-    run("from-usage", "usage.txt")
+    (repo / "log.d").mkdir()
+    (repo / "log.d" / "1.txt").write_text(usage.read_text(encoding="utf-8"), encoding="utf-8")
+    bad += ["the bench's log as a folder, one file a row, was not read"] * ("1 rows added" not in run("from-usage", "log.txt").stdout)
     bad += ["a bench usage row was not taken, or taken twice"] * (
         "0 rows added" not in run("from-usage", "usage.txt").stdout or "[s.toml@abc:q1@cloud|m|bare] runs 1; right 0" not in run("show").stdout)
     for item in bad:

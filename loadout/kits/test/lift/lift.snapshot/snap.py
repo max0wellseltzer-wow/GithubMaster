@@ -1,7 +1,8 @@
 """snap: saves which tests pass, then shows what stopped passing or went missing since the save.
 
     python snap.py save            runs the tests and keeps pass/fail per node in the git folder
-    python snap.py diff            runs the tests now; prints newly failing and newly missing nodes; exit 1 if any
+    python snap.py diff            runs the tests now; prints newly failing and newly missing nodes; exit 1 if any,
+                                   2 when nothing was saved
     python snap.py --selftest
 
 Card 295 (test/lift; bred from lift.marks x falsifier-view, grafting: marks tags a point, the child stores the passing
@@ -24,7 +25,7 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 RUNNER = [sys.executable, "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider"]
-RESULT = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) (\S+)", re.M)
+RESULT = re.compile(r"^(PASSED|FAILED|ERROR|SKIPPED|XFAIL|XPASS) (\S+?\[.*?\](?= - |$)|.+?)(?: - .*)?$", re.M)    # up to ' - ' or the line's end
 STATE = "lift-snap.json"
 
 
@@ -73,6 +74,21 @@ def selftest() -> int:
                 code = main(argv)
             ok = out.getvalue() == says if argv[:1] in (["save"], ["diff"]) else says in out.getvalue()
             bad += [f"main {argv} exit {code} printed {out.getvalue()!r}"] * (code != want or not ok)
+        # 2026-12-24: with nothing saved, diff was silent and exit 0; two names cut at a space were stored as one
+        (repo / "res.txt").write_text("PASSED t/a.py::p[big mail]\nPASSED t/a.py::p[big bill]\nPASSED t/a.py::p[a - b]\n", encoding="utf-8")
+        main(["save"])
+        (repo / "res.txt").write_text("FAILED t/a.py::p[big mail] - assert 1 == 2\nPASSED t/a.py::p[big bill]\nPASSED t/a.py::p[a - b]\n", encoding="utf-8")
+        for argv, says in ((["diff"], "FAILING t/a.py::p[big mail]\n"), (["save"], "saved 3 nodes\n")):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                main(argv)
+            bad += [f"names with a space, {argv}: {out.getvalue()!r}"] * (out.getvalue() != says)
+        os.chdir(kit.sandbox())
+        Path("res.txt").write_text("PASSED t/a.py::a\n", encoding="utf-8")
+        for argv, res in ((["diff"], "PASSED t/a.py::a\n"), (["save"], "")):
+            Path("res.txt").write_text(res, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = main(argv)
+            bad += [f"nothing to compare or keep, {argv}: exit {code}, {out.getvalue()!r}"] * (code != 2 or "nothing saved" not in out.getvalue())
     finally:
         RUNNER[:] = saved
         os.chdir(here)
@@ -82,11 +98,19 @@ def selftest() -> int:
 def main(argv: list) -> int:
     top = kit.root({"cwd": str(Path.cwd())})
     if argv[:1] == ["save"]:
-        kit.save(top, STATE, results(top))
+        nodes = results(top)
+        if not nodes:
+            print("pytest named no test here: nothing saved")
+            return 2
+        kit.save(top, STATE, nodes)
         print(f"saved {len(kit.load(top, STATE, {}))} nodes")
         return 0
     if argv[:1] == ["diff"]:
-        failing, missing = compare(kit.load(top, STATE, {}), results(top))
+        saved = kit.load(top, STATE, {})
+        if not saved:
+            print("nothing saved to compare with: run `snap.py save` while the tests still pass")
+            return 2
+        failing, missing = compare(saved, results(top))
         for node in failing:
             print("FAILING " + node)
         for node in missing:

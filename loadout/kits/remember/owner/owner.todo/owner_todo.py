@@ -3,10 +3,12 @@
     Stop, UserPromptSubmit, SessionStart hook:  python -S -B .claude/hooks/owner_todo.py
     python owner_todo.py --selftest
 
-A session marks what only the owner can do with a line holding "👉" then "YOU" ("👉 **YOU:** merge #109"). At
+A session marks what only the owner can do with a line holding "👉" then "YOU" ("👉 **YOU:** merge #109"), or says it in
+a heading of its own that ends in a colon ("Next steps for you:", "What only you can do:", "You still need to:"; PLAIN).
+Nothing this piece installs asks for the mark, and until 2026-12-24 a plain reply was not kept. At
 each Stop this hook reads the session's last reply (the event's last_assistant_message, else the transcript's
 last 512 KB) and keeps every such item: its line and the lines after it, up to a blank line, cut at 400
-characters, once per text. The owner never has to ask "do I have to do something?":
+characters, once: the same thing asked again in other words (same_ask) is the same item. The owner never has to ask "do I have to do something?":
   - at session start, the open items (oldest first, at most 5) are shown once per session;
   - a prompt like "what do I do", "what's left for me", "my todo" or "todo?" gets the open list, numbered;
   - "done 3", "done 1,2" or "done all" ticks items off and says so in one line.
@@ -29,6 +31,11 @@ import hookkit as kit  # noqa: E402
 
 TAIL, STATE, CUT, SHOWN = 512 * 1024, "owner-todo.json", 400, 5
 MARK = re.compile(r"👉\W*YOU\b")
+PLAIN = re.compile(r"^[\s#>*_-]*(?:(?:the |your )?(?:next|remaining|open|last) (?:steps?|things?|actions?|to-?dos?) (?:left )?for you|(?:things )?left for you(?: to do)?"
+                   r"|(?:what|things|the (?:one|only) thing) (?:only )?you(?: still)? (?:can|need to|have to|must) do|only you can do(?: this| these)?|you(?:'ll| will)?(?: still)? (?:need|have) to(?: do)?"
+                   r"|(?:for you|your part|your turn|over to you|i need (?:this |these )?from you|what i need from you))"
+                   r"(?: (?:now|next|before [\w ]{1,30}|by hand))?(?: \([^)\n]{1,40}\))?[*_]*:", re.I)
+ACTS = {"merge", "review", "approve", "close", "delete", "add", "create", "install", "run", "sign", "pay", "publish", "revoke", "rotate", "set", "turn"}
 ASKS = re.compile(r"\b(what do i (do|need to do|have to do)|what'?s left for me|my to-?dos?|owner to-?dos?)\b|"
                   r"^\s*to-?dos?\s*\??\s*$", re.I)
 DONE = re.compile(r"^\s*done\s+(all|\d+(?:\s*,\s*\d+)*)\s*\.?\s*$", re.I)
@@ -59,15 +66,30 @@ def last_reply(ev: dict) -> str:
     return "\n\n".join(reversed(texts))
 
 
+def same_ask(a: str, b: str) -> bool:
+    """Two items ask for one thing: the same #numbers and links with one act in common (merge #109, please merge PR
+    #109), or, with none, seven words of ten alike."""
+    words = lambda t: set(re.findall(r"[#\w./-]*\w", MARK.sub(" ", t).lower()))  # noqa: E731
+    named = lambda t: set(re.findall(r"#\d+|https?://\S*[\w/]", t))  # noqa: E731
+    one, two = words(a), words(b)
+    if named(a) or named(b):
+        return named(a) == named(b) and (one & ACTS) == (two & ACTS)
+    return len(one & two) >= 0.7 * len(one | two)
+
+
 def items_in(text: str) -> list:
-    """Each "👉 YOU" line with the lines after it, up to a blank line, cut at CUT characters."""
-    found, lines = [], text.splitlines()
+    """Each "👉 YOU" line or PLAIN heading with the lines after it, up to a blank line (a heading alone on its line
+    takes the paragraph below it), cut at CUT characters. Code blocks are not read."""
+    found, lines = [], re.sub(r"```.*?(?:```|\Z)", "", text, flags=re.S).splitlines()
     for i, line in enumerate(lines):
-        if not MARK.search(line):
+        if not (MARK.search(line) or PLAIN.match(line)):
             continue
         block = [line.strip()]
-        for after in lines[i + 1:]:
-            if not after.strip() or MARK.search(after):
+        rest = lines[i + 1:]
+        if line.strip(" *_").endswith(":") and rest[:1] and not rest[0].strip():
+            rest = rest[1:]
+        for after in rest:
+            if not after.strip() or MARK.search(after) or PLAIN.match(after):
                 break
             block.append(after.strip())
         item = " ".join(block)
@@ -85,9 +107,12 @@ def reply(ev: dict) -> dict | None:
     items = state.setdefault("items", [])
     open_items = [i for i in items if not i.get("done")]
     if name == "Stop":
-        known = {i.get("text") for i in items}
-        new = [t for t in items_in(last_reply(ev)) if t not in known]
-        for text in dict.fromkeys(new):
+        known, new = [str(i.get("text")) for i in items], []
+        for text in items_in(last_reply(ev)):
+            if not any(text == old for old in known) and not any(same_ask(text, str(i.get("text"))) for i in open_items) \
+                    and not any(same_ask(text, t) for t in new):
+                new.append(text)
+        for text in new:
             items.append({"n": max([i.get("n", 0) for i in items] + [0]) + 1, "text": text,
                           "date": time.strftime("%Y-%m-%d %H:%M"), "done": False})
         if new:
@@ -146,6 +171,19 @@ def selftest() -> int:
     stop(last_assistant_message="done.\n👉 YOU: " + "x" * 500)
     long = kit.load(top, STATE)["items"][-1]["text"]
     bad += ["a long item not cut at 400"] * (len(long) != CUT or not long.endswith("…"))
+    kit.save(top, STATE, {**kit.load(top, STATE), "items": kit.load(top, STATE)["items"][:3]})
+    count = lambda: len(kit.load(top, STATE)["items"])  # noqa: E731
+    for again in ("👉 YOU: please merge PR #109 when it is green", "👉 YOU: make the 4 repos"):
+        stop(last_assistant_message=again)
+        bad += [f"the same ask in other words was kept as a new item: {again!r}"] * (count() != 3)
+    apart = kit.sandbox()
+    tell = lambda said: (reply({"cwd": str(apart), "hook_event_name": "Stop", "last_assistant_message": said}), [i["text"] for i in kit.load(apart, STATE).get("items", [])])[1]  # noqa: E731
+    for quiet in ("Done. All tests pass.", "The parser needs to: read, check, write.", "If you need to undo it, run git revert.",
+                  "Here is a summary for you to read.", "```\nNext steps for you: x\n```", "What you need to know: it was a cache bug."):
+        bad += [f"an ordinary reply was kept: {quiet!r}"] * (tell(quiet) != [])
+    bad += ["a plain 'next steps for you' was not kept"] * (tell("Done.\n\nNext steps for you: merge #109 and add the key") != ["Next steps for you: merge #109 and add the key"])
+    bad += ["a heading's list below a blank line was not kept"] * (
+        tell("Pushed.\n\n**What only you can do:**\n\n1. Rotate the token\n2. Turn on Pages\n\nThe rest is done.")[1:] != ["**What only you can do:** 1. Rotate the token 2. Turn on Pages"])
     start = lambda sid: reply({**ev, "hook_event_name": "SessionStart", "session_id": sid})  # noqa: E731
     got = str(start("s2"))
     bad += ["session start did not show the open items"] * ("waiting on the owner" not in got or "merge #109" not in got)

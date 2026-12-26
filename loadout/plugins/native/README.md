@@ -10,7 +10,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 |---|---|
 | `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()` and `split()` (tables in `guide.cpp`) |
 | `ghm.cpp` | `main`: `ghm <name> [args] < event.json` runs one hook; `ghm --list` prints the names it holds |
-| `guard.cpp` | ghm-guard's hooks but envdump_refuse (it reads Python code with Python's `ast`) |
+| `guard.cpp` | ghm-guard's hooks but envdump_refuse and dry_switch (they read Python code with Python's `ast`) |
 | `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function, and `typed`, mainpush_refuse's reading of the line as typed; mainpush_refuse reads with it |
 | `find.cpp` | ghm-find's hooks |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |

@@ -2,7 +2,7 @@
 
 Card 074, bred from the EVO harness 3(b) (every genome is counted). Why: a winner of 40 arms is not a winner of 2.
 Adds tries.py: reads every `run` row of ledger.record's file, none left out, and prints per task the arms, the runs and
-the cheapest RIGHT arm with "best of N". Cost every session: 0 at start, no hook wired.
+the arm that was right most surely (then the cheapest) with "best of N". Cost every session: 0 at start, no hook wired.
 Measured: not measured.
 
     python -B install.py <repo>          adds; safe to run twice
