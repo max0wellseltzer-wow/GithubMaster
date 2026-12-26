@@ -24,14 +24,14 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
-from idle_handoff import repo_facts, rows, session_facts  # noqa: E402
+from idle_handoff import number, repo_facts, rows, session_facts  # noqa: E402
 
 try:
     from hookkit import ask
 except ImportError:                                   # an install older than hookkit.ask: facts only
     ask = lambda *a, **k: None  # noqa: E731
 
-CAP = int(os.environ.get("GHM_CARD_CAP", "24000"))    # characters of prompts + replies sent to the model
+CAP = number("GHM_CARD_CAP", 24000)    # characters of prompts + replies sent to the model
 PR = re.compile(r"github\.com/([\w.-]+)/([\w.-]+)/pull/(\d+)")
 SECTIONS = ("Done", "Left undone", "Ideas worth keeping", "Lessons")
 SYSTEM = ("You write one session's card from what its person asked and what it replied. Facts only from the text; "

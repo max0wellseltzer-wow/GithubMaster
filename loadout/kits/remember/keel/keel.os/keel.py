@@ -42,7 +42,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(1, str(Path(__file__).resolve().parents[3]))      # loadout/kits, when run from the piece's own folder
 import hookkit  # noqa: E402
 
-ASK_BUDGET = int(os.environ.get("KEEL_ASK_CHARS", "9000"))      # earlier owner words shown at a start, in characters
+
+def number(name: str, usual: int) -> int:
+    """A limit from the environment; words in its place keep the usual one (a hook that ends in a traceback guards nothing)."""
+    try:
+        return int(os.environ.get(name) or usual)
+    except ValueError:
+        return usual
+
+
+ASK_BUDGET = number("KEEL_ASK_CHARS", 9000)                      # earlier owner words shown at a start, in characters
 ASK_CAP = 1500                                                   # an old ask past the budget is cut here, with a pointer
 MAX_BLOCKS = 3
 CHECK = re.compile(r"\b(pytest|unittest|tox|nox|npm (run )?test|yarn test|pnpm test|go test|cargo test|make (test|check)"

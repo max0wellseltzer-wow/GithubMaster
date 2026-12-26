@@ -156,7 +156,7 @@ def typed_pages() -> list[dict]:
         words = row["command"].split()
         if words[:1] != ["ghm"] or "--json" in words[:3] or words[1:2] == ["api"] or "bogus" in row["command"] or "REFUSED" in row.get("you get", "")[:12]:
             continue
-        verb = words[1] if len(words) > 1 and re.fullmatch(r"[a-z][\w-]*", words[1]) else ""
+        verb = (re.match(r"[a-z][\w-]*|", words[1])[0] if len(words) > 1 else "")     # `ghm setup`, ...: the comma is no part of it
         gist = re.split(r"(?<=[^.])\. |; ", (row.get("you get") or "").replace("`", ""))[0]
         phrases = [(phrase, what) for phrase, said, what in chainGHM.PHRASES if said[:1] == (verb,)]
         out.append({"kind": "command", "name": f"ghm {verb}".strip(), "run": row["command"],
@@ -485,7 +485,7 @@ def selftest() -> int:
                any_push and "mainpush.refuse" in push and "to install the first: python" in push),
               ("a piece is never the next step: it writes", "next: " not in push or "install" not in push.split("next: ")[1])]
     spent, _ = answer(["what did I spend"], here)
-    cases += [("a question a command answers ends in that command", spent.endswith("next: ghm usage .\n"))]
+    cases += [("a question a command answers ends in that command", spent.endswith("next: ghm usage\n"))]
     leaked, _ = answer(["it leaked my api key"], here)
     cases += [("a command that only shares a word is not the next step when a piece fits far better", "next:" not in leaked and "secrets." in leaked)]
     typo, close = answer(["doctr"], here)
@@ -508,6 +508,13 @@ def selftest() -> int:
               ("`none` is an answer: nothing is claimed", not found_for(vague, lambda _: "none")["pieces"] and not found_for(vague, lambda _: "none")["commands"])]
     sure = "stop claude from pushing to main"
     cases += [("a clear question never reaches it", not unsure(sure) and found_for(sure, lambda _: "ghm doctor")["by"] == "words")]
+    offered = choices("stop claude from pushing to main")
+    cases += [("the second reader is shown every command and the pieces nearest by words",
+               "mainpush.refuse" in offered and 1 < sum(entry["kind"] == "piece" for entry in offered.values()) <= CHOICES
+               and {entry["name"] for entry in entries if entry["kind"] == "command"} <= set(offered))]
+    cases += [("the share of a question an answer covers is a share", all(share <= 1 for _, share, _ in ranked(sure)))]
+    setup_line, _ = answer(["put ghm on this pc for the first time"], here)
+    cases += [("no next step names a command that is not one", "ghm help ghm" not in setup_line)]
     kept = os.environ.get("GHM_DATA")
     with tempfile.TemporaryDirectory() as tmp, open(os.devnull, "w") as quiet:
         os.environ["GHM_DATA"], out, sys.stdout = tmp, sys.stdout, quiet

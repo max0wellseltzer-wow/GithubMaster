@@ -63,6 +63,8 @@ FOR_TYPE = {"lean-reader": {"cards", "memory"}, "Explore": {"cards"}, "apex-read
             "claude-code-guide": set(), "statusline-setup": set()}
 MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
              "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
+UNHEARD = {"doctorGHM.py", "readyGHM.py"}      # all they print is MAIN_ONLY: run only to be thrown away, the doctor held each
+# helper's start for 11 s in GithubMaster itself (2026-12-26)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 
@@ -153,7 +155,7 @@ def heard(settings: dict, event: dict) -> list[tuple[str, str, str]]:
     for row in start_commands(settings):
         command = str(row.get("command") or "").strip()
         key = sub_key(command)
-        if not matches(row) or not command or not key or "subagent_start.py" in command or key in ran:
+        if not matches(row) or not command or not key or "subagent_start.py" in command or key in ran or key[0] in UNHEARD:
             continue                              # a hook registered twice (two copies of one script) runs once
         ran.add(key)
         jobs.append((command, key))

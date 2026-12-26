@@ -287,6 +287,9 @@ def stage(unit: Path, root: Path) -> list[Path]:
     A unit outside loadout/ (the selftest's own fixture) is copied alone, with settings_merge."""
     if unit.resolve().is_relative_to(LOADOUT.resolve()):
         shutil.copytree(LOADOUT, root, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
+        for beside in ("CONTRACT.md", "README.md"):       # `ghm`, the tool everything goes through, reads its own contract:
+            if (LOADOUT.parent / beside).is_file():       # its selftest failed in every copy, so it was never examined (2026-12-26)
+                shutil.copy2(LOADOUT.parent / beside, root.parent / beside)
         return [root / rel_of(unit)]
     shutil.copy2(LOADOUT / "settings_merge.py", root / "settings_merge.py")
     dest = root / rel_of(unit)

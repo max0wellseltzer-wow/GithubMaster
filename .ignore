@@ -5,3 +5,6 @@ workshop/archived/
 workshop/research/2026-12-14_primordial-soup/*.json
 workshop/research/2026-12-14_primordial-soup/*.log
 workshop/research/2026-12-14_primordial-soup/nursery/
+# One line each, 0.2 and 1.2 MB, written by code: one matching word in them fills a whole search result (2026-12-26).
+apps/modular/page/scenes.json
+loadout/kits/limit/situations/situations.router/model.json

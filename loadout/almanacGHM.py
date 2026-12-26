@@ -226,6 +226,9 @@ def main() -> int:
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if not Path(a.repo).is_dir():             # "no commits yet" was said of a folder that is not there
+        print(f"REFUSED: {a.repo} is not a folder")
+        return 1
     today = datetime.date.fromisoformat(a.today) if a.today else None
     r = almanac(Path(a.repo), today)
     print(json.dumps(r, indent=1) if a.json else "\n".join(lines(r)))

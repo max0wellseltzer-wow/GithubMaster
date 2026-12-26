@@ -148,12 +148,31 @@ def hook_refuses(workspace: Path, matcher: str, command: str, event: dict) -> bo
     return run.returncode == 2 or bool(re.search(r'"permissionDecision":\s*"(?:deny|ask)"|"decision":\s*"block"', run.stdout))
 
 
+def through_hooks(workspace: Path) -> list[str]:
+    """For a workspace that keeps no copy of a guard and still runs some (a switchboard runs them from GithubMaster's
+    folder): each bad input put to its own PreToolUse hooks, and which of them it refuses. Until 2026-12-26 such a
+    workspace, GithubMaster's own among them, was told only that nothing was tested. A guard left out is a choice, not
+    a fault. [] when no hook refuses any."""
+    hooks, held, open_to = pre_hooks(workspace), [], []
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["git", "init", "-q", tmp], capture_output=True)
+        for name, (tool, ask) in REFUSED.items():
+            if name not in NEEDS_REPO:
+                event = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": ask, "cwd": tmp, "session_id": "canary-here"}
+                (held if any(hook_refuses(workspace, matcher, command, event) for matcher, command in hooks) else open_to).append(name[:-3])
+    return [f"guard.canary: no guard is copied here, and the hooks refuse {len(held)} of {len(held) + len(open_to)} known bad inputs: {', '.join(held)}",
+            *(["no hook here refuses the ones for: " + ", ".join(open_to)] if open_to else [])] if held else []
+
+
 def here(workspace: Path, only: str = "") -> tuple[int, list[str]]:
     """(exit code, lines) for the guards a workspace has in .claude/hooks: each known one gets the bad input it exists
     for, through the workspace's own PreToolUse hooks and then by itself, from an empty throwaway repo."""
     workspace = workspace.resolve()
     found = [p for p in sorted((workspace / ".claude" / "hooks").glob("*.py")) if p.name in REFUSED and p.name not in NEEDS_REPO
              and all(part in p.stem for part in only.split("."))]
+    told = through_hooks(workspace) if not found and not only else []
+    if told:
+        return 0, told
     if not found:
         return 2, [f"guard.canary: {only + ' is not' if only else 'no guard it knows is'} in .claude/hooks, so nothing was tested"]
     hooks, lines = pre_hooks(workspace), []
@@ -260,6 +279,13 @@ def selftest() -> int:
         code, lines = here(ws, "guard.rmroot")
         bad += [f"one guard could not be asked for by its piece's name: {lines}"] * (code != 0 or "1 guard" not in lines[0] or "rmroot" not in lines[0])
         bad += ["a project with no known guard was called safe"] * (here(Path(tmp))[0] != 2)
+        far = Path(tmp) / "far"                                # guards run from somewhere else: asked through the hooks
+        (far / ".claude").mkdir(parents=True)
+        (far / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [{"matcher": "Write", "hooks": [{
+            "type": "command", "command": f'"{Path(sys.executable).as_posix()}" -S -B "{(hooks / "guard_forcepush.py").as_posix()}"'}]}]}}), encoding="utf-8")
+        code, lines = here(far)
+        bad += [f"guards run from another folder were not found: {lines}"] * (code != 0 or len(lines) != 2 or "secrets_write" not in lines[0]
+                                                                             or "guard_rmroot" not in lines[1])
         shutil.copyfile(Path(__file__), hooks / "canary.py")   # and as it is installed: run from the project, by hand
         got = subprocess.run([sys.executable, "-B", str(hooks / "canary.py")], cwd=ws, capture_output=True, text=True, timeout=120)
         bad += [f"the installed copy does not work: {(got.stdout + got.stderr)[-200:]}"] * (got.returncode != 0 or "2 guards" not in got.stdout)

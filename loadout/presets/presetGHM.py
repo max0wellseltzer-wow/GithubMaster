@@ -79,6 +79,16 @@ def presets() -> dict:
     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
 
 
+def preset_named(name: str) -> dict:
+    """One preset, or a refusal that names the ones it is close to (`ghm preset show keeel` was a KeyError's traceback)."""
+    import difflib
+    found = presets()
+    if name in found:
+        return found[name]
+    near = difflib.get_close_matches(name.lower(), found, n=3, cutoff=0.6)
+    raise SystemExit(f"REFUSED: there is no preset named {name!r}." + (f" Did you mean {' or '.join(near)}?" if near else "") + " All: ghm preset list")
+
+
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
     """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
     `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
@@ -876,19 +886,20 @@ if __name__ == "__main__":
         for name, preset in presets().items():
             print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
     elif args[:1] == ["show"] and len(args) == 2:
-        preset = presets()[args[1]]
+        preset = preset_named(args[1])
         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
               + "".join(f"\njudged     {key}: {why}" for key, why in preset.get("judged", {}).items())
               + "".join("\n" + line for line in outside(preset)))
     elif args[:1] == ["apply"] and len(args) == 4 and args[3] == "--local":
         sys.stdout.reconfigure(encoding="utf-8")
+        preset_named(args[1])
         print("\n".join(apply_local(args[1], Path(args[2]))))
     elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))
         import readyGHM as ready
-        gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
+        gaps = ready.missing([piece.split()[0] for piece in preset_named(args[1])["pieces"]])
         if gaps and args[3:]:
             print("\n".join(ready.install(gaps)))
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])

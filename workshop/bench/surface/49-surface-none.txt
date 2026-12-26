@@ -1,4 +1,4 @@
 # command: ghm surface {ws} check
 
-SURFACE HOLDS: 0 pinned commands print what they did
+NOTHING PINNED: no command is held here yet; `ghm surface <ws> propose` finds some
 [exit 0]

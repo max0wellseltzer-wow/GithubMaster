@@ -16,7 +16,7 @@ say | ghm new | start a new project from scratch, empty folder
 say | ghm usage | how much did I spend, tokens burned, money cost, bill, expensive sessions, this week, chat cost so much, how many tokens yesterday
 say | ghm pulse | where did my tokens go, last session was expensive, waste, why did today cost so much, expensive chat
 say | ghm fleet | many pull requests, sessions stepping on each other, merge conflicts between branches, overlapping work
-say | ghm context | what fills the context window, hooks too chatty, switch a hook on or off, turn a hook off, context window full, too much text when a session begins
+say | ghm context | what fills the context window, raise the limits, a higher cap for a hook, hooks too chatty, switch a hook on or off, turn a hook off, context window full, too much text when a session begins
 say | ghm clinic | full checkup, find every problem, deep health check, slow hooks, stale branches, old branches, context is full, find where it breaks
 say | ghm chain | buttons, routine, run several steps in order, macro
 say | ghm compile | make a button, turn a sentence into a routine
@@ -285,6 +285,114 @@ say | json.skeleton | huge json
 say | trim.jsonkeys | big api response
 say | trim.same | same output printed twice
 say | trim.diff | read a changed file again
+say | acupuncturist.base | where is my flow blocked, what is slowing this folder down, something keeps getting in the way
+say | assay.flip | would this test notice a bug, check that a test can fail
+say | assay.order | tests pass in one order and fail in another
+say | chain.start | run my buttons at every start, do my routine when a session opens
+say | claims.blocked | says it is locked out, claims it has no access, says it is not allowed when nothing stopped it
+say | claims.deeds | says it pushed but did not push, lied about committing
+say | conflict.markers | merge conflict left in a file, arrows and equals signs in my code
+say | doctor.base | tell me at the start when something is broken, warn me when the setup stops working
+say | dupes.hooks | same hook installed twice, hooks run double
+say | guard.canary | do my guards really stop anything, test the protection
+say | guard.sentinel | guard blocks normal work, false alarms, refuses things it should allow
+say | law.edge | remind it of the constitution, breaks our own rules when editing
+say | nap.links | broken links in my notes, dead links in markdown
+say | nap.outside | what changed while I was away from the keyboard, files edited behind its back
+say | nap.stale | old notes nobody updated, notes out of date
+say | pharmacist.base | python packages out of order at start, dependency problems told at start
+say | rebuild.judge | did it rebuild something we already have, could this change be simpler
+say | sweep.hookfiles | hook files cluttering git status, state files showing up as untracked
+say | guard.emptybody | empty pull request description, posted an empty comment on github
+say | guard.frozen | it edits the check that judges it, cheats the grader
+say | guard.grades | marks its own homework, writes its own grade
+say | guard.shortcut | changed the test to make it pass, fakes a fix, forces it through, cheats to go green
+say | herdr.verbs | keep herdr sessions in their lane, helpers started through hc
+say | mainpush.githook | the same wall for a person typing git, a hook git itself runs
+say | rebuild.notice | tell me when something was refused, ask me before a new package
+say | entropy.zlib | which files are generated or minified, files not worth reading whole
+say | firstlook.refs | look at my reference images first, design from examples
+say | fractal.herdr | give one folder to a helper, hand off a part of the repo
+say | fractal.rules | folder notes at the right moment, describe a folder on arrival
+say | graphify.cloud | code graph in a cloud session, graph tools missing on linux
+say | index.cold | search skips old dead folders, too many hits from old code
+say | index.count | how many tokens is this text, count tokens exactly
+say | index.synapse | learn which files go with which words, guess the files from my prompt
+say | reads.search | searches the same thing twice, repeats a grep
+say | recall.absent | it already looked and found nothing, stop looking for things that are not there
+say | recall.blindspot | what does my memory not cover, gaps in the notes
+say | recall.cited | which notes were actually used, do my notes get read
+say | recall.diffnote | what is new in memory since last time
+say | recall.dupe | same note written twice, duplicate memories
+say | recall.edges | put the important parts first and last
+say | recall.pinned | keep my most important notes through a compaction, never lose this line
+say | recall.situate | find the right section of a long document
+say | recall.sugram | find a note by its idea when I forgot what we called it
+say | recall.symbolcheck | note names a function that no longer exists, memory out of date with the code
+say | route.allowance | helpers write too much back, subagent replies too long
+say | route.card | keep what a helper learned
+say | route.helpcost | what did that helper cost, price of a subagent
+say | flow.guards | guards only while a step runs
+say | breath.preflight | is this already done, did somebody do this before, check before starting work
+say | budget.deck | connect this repo to deck
+say | budget.tide+hold | stop me before an expensive message after a break
+say | cache.freeze | settings edited in the middle of a session, broke the cache
+say | cache.hookbytes | how much text do hooks add, size of what hooks inject
+say | cache.lint | why does the prompt cache miss, start text changes every time
+say | cache.probe | is the cache working, how much was read from cache
+say | cache.startpack | sessions start slowly, too many start hooks
+say | cache.stub | CLAUDE.md is too long, shrink my claude file
+say | cache.twins | same paragraph twice in my instructions
+say | cache.unused | which instructions does nobody follow, useless lines in CLAUDE.md
+say | deny.tools | take away tools it never uses
+say | deny.widesearch | search returned hundreds of results, grep floods the chat
+say | goal.word | start a mode with one word, deep work mode, review mode
+say | run.cpu | many sessions slow my computer, sessions fight over the same file, computer freezes, take turns
+say | skills.skeleton | shorter built in instructions, leaner output style
+say | spend.abort | limit how often a tool runs, runaway tool calls
+say | spend.attrib | which folder eats my tokens
+say | subagents.lean | helpers cost too much to start, cheap small helpers
+say | switchboard.base | one switch for every hook, turn single hooks on and off
+say | tools.cloudcut | cloud session starts too big
+say | factory.actions | run tickets on github actions, label an issue and have it built
+say | factory.land | open the pull request and merge it when green, land finished work
+say | factory.recipe | which checks must a ticket pass, what counts as high risk
+say | factory.work | let a ticket be built by itself, do an issue without me
+say | moments.base | have every tool ready without paying for it, tools that wake when needed
+say | route.reflex | answer simple questions without the model, git status without tokens
+say | antigram.base | made this same mistake before, learn from what went wrong
+say | compact.drop | forget old output when summarizing, keep junk out of the summary
+say | compact.haiku | haiku session gets too long, haiku price jump
+say | compact.indra | better summary when the chat gets too long, keep decisions and reasons
+say | memory.clock | when did we believe that, was this true back then
+say | memory.commitclock | stamp facts with a commit
+say | memory.indra | memory file contradicts itself, two values for one fact
+say | prompts.log | what did I ask, my last prompts, it lost what I typed after clear
+say | sleep.cards | questions that come up again and again, what do I ask most
+say | sleep.rent | which pieces are not worth keeping, propose what to remove at night
+say | unsaved.push+ask | make it push before it stops, work only on this computer
+say | trim.ansi | color codes and progress bars in the output
+say | trim.blob | base64 and minified junk in the output
+say | trim.echo | output repeats the command back
+say | trim.generated | reads a lock file whole, package-lock wastes tokens
+say | trim.paths | long paths repeated in every line
+say | trim.predict | say only whether the output was as expected
+say | trim.rare | output nearly the same as before, show only the difference
+say | trim.shell | prints whole files with cat
+say | deep.check | test the tests before finishing, are my tests any good
+say | ledger.drift | results from an older version of a file, stale measurements
+say | ledger.grades | how sure is this result, one run is not proof
+say | ledger.warm | unfair comparison because of a cold cache
+say | lift.antigram | command that failed before is about to run again
+say | lift.delta | how is this new piece different from the one we have
+say | lift.mockcount | tests mock everything, too many mocks
+say | lift.numbers | made up numbers, where does that number come from
+say | lift.spark | five good habits in every session
+say | lift.triage | which failures are new, sort old failures from new ones
+say | tests.near | which tests cover this file
+say | tests.prefetch | tests are already failing when I start, start with the broken test
+say | watch.state | which branch am I on, uncommitted files told at start
+say | watch.swallowed | hooks fail silently, hidden errors in hooks
 
 # The exam (hearGHM.py --exam):   set | the words | right answers, `;` between them (`none`: nothing here is for it)
 # `tune`, `fresh`: a session's own questions; `say` lines and hearGHM.SAME are fitted to both.
