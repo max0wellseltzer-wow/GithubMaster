@@ -16,7 +16,9 @@ push, a shell script the command runs (`./x.sh`, `bash x.sh`, `. x.sh`: refused 
 node, perl or ruby code given with -c or -e, or in a file, that spells the push out, and `gh api` writing refs/heads/main.
 The line is read in order: after `git checkout main`, `git switch main` or `git branch -M main`, a later `git push`,
 `git push origin HEAD` or `@` of the same line is judged from there, and after `git checkout -b feat` from feat; so are
-`git config push.default upstream` and `git branch -u origin/main`, and `cd` into another checkout. A push with --dry-run or -n sends nothing and passes.
+`git config push.default upstream` and `git branch -u origin/main`, and `cd` into another checkout. A step is trusted only when a
+failure stops the line before the push (&& all the way): `git checkout -b feat; git push` stays on main when feat is there already,
+so it is judged from both branches. A push with --dry-run or -n sends nothing and passes.
 Not seen: a push in a compiled program, or in a script that a script runs; a script the same line writes and
 then runs; `git config alias.up push && git up origin main`; a worktree the same line adds and pushes from.
 """
@@ -200,11 +202,46 @@ def alias_push(words: list) -> bool:
 
 
 def dry(words: list) -> bool:
-    """`git push --dry-run` (or -n) sends nothing."""
+    """`git push --dry-run` (or -n) sends nothing. The value of -o and its like is not an option, and --no-dry-run undoes it."""
     got = gitwords(words)
-    rest = got[0][got[1] + 1:] if got else []
-    return any(longname(w) == "--dry-run" if w.startswith("--") and len(w) > 2 else re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", w) and "o" not in w
-               for w in rest)
+    rest, said = got[0][got[1] + 1:] if got else [], False
+    for i, w in enumerate(rest):
+        if w == "--" or w.startswith("--no-d"):
+            return False
+        if i and (rest[i - 1] in ("-o", "--push-option", "--receive-pack", "--exec", "--repo")):
+            continue
+        said |= longname(w) == "--dry-run" if w.startswith("--") else bool(re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", w)) and "o" not in w
+    return said
+
+
+def bare(line: str) -> str | None:
+    """The line with what stands in quotes replaced by q, None when a quote never closes."""
+    out, quote, i = [], "", 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            i += c == "\\" and quote == '"'
+            quote = "" if c == quote else quote
+        elif c in "'\"":
+            quote = c
+            out.append("q")
+        else:
+            out.append(c)
+        i += 1
+    return None if quote else "".join(out)
+
+
+def sure(line: str, steps: int) -> bool:
+    """Do the line's steps all have to work before its last push runs? Only when nothing but && stands before that push, and
+    every step is in plain sight (not in the quotes of an eval or a bash -c)."""
+    text = bare(line.replace("\\\n", " "))
+    if text is None or "push" not in text:
+        return False
+    text = text[:text.rindex("push")]
+    for quiet in ("2>&1", "&>/dev/null", "2>/dev/null"):
+        text = text.replace(quiet, " ")
+    text = text.replace("&&", " ")
+    return not set(text) & set(";|&\n\r(){}`$!#\\") and sum(w in ("checkout", "switch", "branch", "config") for w in text.split()) >= steps
 
 
 def settings(words: list, now) -> list:
@@ -245,7 +282,7 @@ def stands(words: list, where: Path, now) -> str | None:
             return rest[i + 1]
         if w.startswith(("--orphan=", "--create=", "--force-create=")):
             return w.split("=", 1)[1]
-    if len(names) != 1:
+    if len(names) != 1 or "-p" in rest or "--patch" in rest:                 # `checkout -p main` takes pieces of files
         return None
     name = names[0]
     if name == "-":
@@ -298,7 +335,8 @@ def ask(text: str) -> dict:
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     forced_seen, deleted_seen, unread_seen = False, False, False
-    on: dict = {}                             # directory -> the branch the words before these stepped onto
+    line, steps = kit.command(ev), 0
+    on: dict = {}                             # directory -> the branches it may stand on: where it began, then each step
     told: dict = {}                           # directory -> the push settings they made
 
     here, spots = Path(str(ev.get("cwd") or top)), {}                     # here: where `cd` has taken the line
@@ -308,22 +346,23 @@ def reply(ev: dict) -> dict | None:
             spots[at] = Path(kit.git(at, "rev-parse", "--show-toplevel").strip() or os.path.abspath(at))
         return spots[at]
 
-    def branch(at: Path) -> str:
-        return on and on.get(spot(at)) or kit.git(at, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    def branches(at: Path) -> list:
+        return on and on.get(spot(at)) or [kit.git(at, "rev-parse", "--abbrev-ref", "HEAD").strip()]
 
-    if any(in_script(words, Path(str(ev.get("cwd") or top))) for words in typed(kit.command(ev))):
+    if any(in_script(words, Path(str(ev.get("cwd") or top))) for words in typed(line)):
         return kit.deny("[mainpush.refuse] The script or code this runs pushes to main or master. Push a branch and open a pull request.")
-    for words in kit.commands(kit.command(ev), slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
+    for words in kit.commands(line, slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
         if words[:1] == ["cd"] and len(words) == 2 and (here / words[1]).is_dir():      # `cd -`, `cd $X`, a folder made by the line: not followed
             here = here / words[1]
         got = pushes(words)
         if got is None:
             if git := gitwords(words):
                 at = here / git[2]
-                if said := settings(words, lambda: branch(at)):  # noqa: B023
+                if said := settings(words, lambda: branches(at)[-1]):  # noqa: B023
                     told[spot(at)] = told.get(spot(at), []) + said
-                if step := stands(words, at, lambda: branch(at)):  # noqa: B023
-                    on[spot(at)] = step
+                if step := stands(words, at, lambda: branches(at)[-1]):  # noqa: B023
+                    on[spot(at)] = [*branches(at), step]
+                steps += bool(said) + bool(step)
             if api_write(words):
                 return kit.deny("[mainpush.refuse] Writing refs/heads/main or master through gh api is a push to it. Push a branch and open a pull request.")
             if alias_push(words):
@@ -338,9 +377,16 @@ def reply(ev: dict) -> dict | None:
         specs = [s for s in map(spelled, specs) if s is not None]
         at = here / where
         local = lambda: kit.git(at, "branch", "--format=%(refname:short)").split()  # noqa: E731
+        held = not steps or sure(line, steps)                              # else a step may have failed, and the push still runs
+        stood, set_ = branches(at)[-1:] if held else branches(at), told.get(spot(at), []) if told else []
         names = [n for s in specs for n in (local() if s == "(every branch)" else
                                             [b for b in local() if fnmatch.fnmatchcase(b, target(s))] if pattern(s) else
-                                            [branch(at) if target(s) in ("HEAD", "@") else target(s)])] or bare_lands(at, (told.get(spot(at), []) if told else []) + gitwords(words)[3], branch(at))
+                                            stood if target(s) in ("HEAD", "@") else [target(s)])]
+        names = names or [n for b in stood for way in ([set_] if held or not set_ else [set_, []])
+                          for n in bare_lands(at, way + gitwords(words)[3], b)]
+        if not held and any(n in TRUNKS for n in names):
+            return kit.deny("[mainpush.refuse] If a git step before this push fails, the push lands on main or master. Join them with && "
+                            "or name the branch: git push -u origin <branch>.")
         if any(n in TRUNKS for n in names):
             return kit.deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.")
         forced_seen |= forced
@@ -442,6 +488,18 @@ def selftest() -> int:
                 "git branch -u origin/main && git push", "git push --dry-run origin main", "git push -n origin feat:main", "git push --dry --force origin feat",
                 "git -C other checkout main && git push", "git fetch && git rebase origin/main && git push"):
         bad += [f"refused: {cmd}"] * asks(cmd)
+    # a step that fails leaves the push on main (2026-12-26: `checkout -b feat` with feat there already)
+    kit.git(top, "checkout", "-q", "main")
+    for cmd in ("git checkout -b feat; git push", "git checkout -b feat\ngit push", "git checkout nosuch; git push origin HEAD", "git switch feat || true; git push",
+                "git checkout -b feat 2>/dev/null; git push", "git checkout feat || git push", "git checkout feat | cat && git push",
+                "bash -c 'git checkout feat; git push'", "eval 'git checkout feat; true' && git push", "! git checkout -b feat && git push",
+                "git checkout -p feat && git push", "git push -o --dry-run origin main", "git push --dry-run --no-dry-run origin main",
+                "git push origin feat; git checkout feat; git push"):
+        bad += [f"passed on main: {cmd}"] * (not asks(cmd))
+    for cmd in ("git checkout -b new && git push", "git checkout feat 2>&1 && git push -u origin HEAD 2>&1 | tail -3", "git switch -c new && git commit -m 'a; b' && git push",
+                "git checkout -b new \\\n  && git push", "git checkout -b new; git push -u origin new", "git push -o ci.skip --dry-run origin main"):
+        bad += [f"refused on main: {cmd}"] * asks(cmd)
+    kit.git(top, "checkout", "-q", "feat")
     other = top / "other"                       # a second checkout, on main; the line may cd between the two
     other.mkdir()
     (top / "sub").mkdir()
