@@ -558,7 +558,7 @@
       "hooks": {
         "PreToolUse": [
           {
-            "matcher": "Bash",
+            "matcher": "Bash|PowerShell|Monitor",
             "hooks": [
               {
                 "type": "command",
@@ -568,7 +568,7 @@
             ]
           },
           {
-            "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+            "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor",
             "hooks": [
               {
                 "type": "command",
@@ -578,7 +578,7 @@
             ]
           },
           {
-            "matcher": "Bash|Read",
+            "matcher": "Bash|PowerShell|Monitor|Read|Grep",
             "hooks": [
               {
                 "type": "command",
@@ -588,7 +588,7 @@
             ]
           },
           {
-            "matcher": "Write|Edit|MultiEdit",
+            "matcher": "Write|Edit|MultiEdit|NotebookEdit",
             "hooks": [
               {
                 "type": "command",
