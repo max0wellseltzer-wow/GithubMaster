@@ -1,6 +1,7 @@
 """mite.base: copies mite.py, its bots and what they call to <repo>/.claude/hooks/: Haiku bots with one small job each.
 
     python -B install.py <repo>          safe to run twice. Nothing is wired: a bot runs when a session or a person calls it
+mite_breed.py (the tournament) and mite_sheets.py (writes the questions from GithubMaster's own code) stay here.
 Then there: python .claude/hooks/mite.py jobs
 The scripts' own selftests are the proof: python -B mite.py --selftest, mite_jobs.py --selftest, mite_breed.py --selftest
 """

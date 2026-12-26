@@ -12,8 +12,8 @@ import sys
 
 import mite_jobs as jobs
 
-ROOT = next((p for p in jobs.HERE.parents if (p / "workshop").is_dir()), jobs.HERE)
-sys.path.insert(0, str(ROOT / "workshop" / "bench"))
+CLONE = next((p for p in jobs.HERE.parents if (p / "workshop").is_dir()), jobs.HERE)
+sys.path.insert(0, str(CLONE / "workshop" / "bench"))
 
 FUNCTIONS = [  # (source, calls that show every branch)
     ("def clamp(n, low, high):\n    if n < low:\n        return low\n    if n > high:\n        return high\n    return n", ["clamp(1, 2, 5)", "clamp(2, 2, 5)", "clamp(6, 2, 5)", "clamp(4, 2, 5)"]),
@@ -125,8 +125,8 @@ def real_bugs(src: str, calls: list[str], rng: random.Random) -> list[str]:
 
 
 def modules(rng: random.Random) -> list[str]:
-    names = subprocess.run(["git", "ls-files", "loadout/*.py", "workshop/bench/*.py", "workshop/build/*.py"], cwd=ROOT, capture_output=True, text=True).stdout.split()
-    texts = [(ROOT / f).read_text(encoding="utf-8") for f in names if "/evals/" not in f and "/hive/" not in f]
+    names = subprocess.run(["git", "ls-files", "loadout/*.py", "workshop/bench/*.py", "workshop/build/*.py"], cwd=CLONE, capture_output=True, text=True).stdout.split()
+    texts = [(CLONE / f).read_text(encoding="utf-8") for f in names if "/evals/" not in f and "/hive/" not in f]
     texts = [t for t in texts if 50 <= t.count("\n") <= 190 and "\ndef selftest(" in t and ".parents[" not in t and "\r" not in t]
     rng.shuffle(texts)
     return texts
@@ -137,14 +137,14 @@ def m_mend(rng, n):
     for text in modules(rng):
         if len(out) == n:
             break
-        if not jobs.selftest_passes(text):
+        if not jobs.check_green(text):
             continue
         at = text.count("\n", 0, text.index("\ndef selftest(")) + 2
         options = [s for s in sites(text) if text.count("\n", 0, s[0]) + 1 < at]
         rng.shuffle(options)
         for s in options[:8]:
             bad = swap(text, s)
-            if "\n" in text[s[0]:s[1]] or jobs.selftest_passes(bad) or jobs.selftest_passes(bad):
+            if "\n" in text[s[0]:s[1]] or jobs.check_green(bad) or jobs.check_green(bad):
                 continue
             line = text.count("\n", 0, s[0]) + 1
             was = text.split("\n")[line - 1]
@@ -209,11 +209,11 @@ def m_name(rng, n):
 
 
 def m_subject(rng, n):
-    log = subprocess.run(["git", "log", "--no-merges", "-n", "900", "--format=%h\t%s"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
+    log = subprocess.run(["git", "log", "--no-merges", "-n", "900", "--format=%h\t%s"], cwd=CLONE, capture_output=True, text=True, encoding="utf-8").stdout.splitlines()
     rows, good = [x.split("\t", 1) for x in log], []
     rng.shuffle(rows)
     for sha, subject in rows:
-        diff = subprocess.run(["git", "show", "--format=", "-U1", sha], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+        diff = subprocess.run(["git", "show", "--format=", "-U1", sha], cwd=CLONE, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
         if 300 < len(diff) < 5000 and 20 < len(subject) < 110:
             good.append((diff, subject))
         if len(good) == n + 6:

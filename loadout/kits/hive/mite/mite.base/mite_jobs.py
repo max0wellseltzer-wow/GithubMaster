@@ -106,7 +106,7 @@ def results(sources: list[str], calls: list[str]) -> list[list[str]] | None:
         return None
 
 
-def selftest_passes(text: str) -> bool:
+def check_green(text: str) -> bool:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         path = Path(tmp) / "mod.py"
         path.write_text(text, encoding="utf-8")
@@ -140,7 +140,7 @@ INSERT INTO tasks VALUES(1,'fix login',1,'done',3.5,'2025-05-02'),(2,'new logo',
 (5,'fix search',2,'done',5,'2025-06-01'),(6,'dark mode',3,'open',6,NULL),(7,'rate limit',2,'done',1.5,'2025-06-15'),(8,'fix menu',NULL,'open',NULL,NULL),(9,'backup job',5,'done',4,'2025-04-30');"""
 
 
-def rows_of(query: str) -> list | None:
+def table_from(query: str) -> list | None:
     if not re.match(r"\s*(select|with)\b", query, re.I):
         return None
     db = sqlite3.connect(":memory:")
@@ -177,7 +177,7 @@ def g_mend(got, key, q):
     if text[:1] not in " \t":                                 # a line whose indent was dropped means the same line
         text = re.match(r"\s*", old)[0] + text
     lines[line - 1] = text
-    return selftest_passes("\n".join(lines))
+    return check_green("\n".join(lines))
 
 
 def g_prove(got, key, q):
@@ -241,8 +241,8 @@ GRADE = {
     "cron": lambda got, key, q: len(got) == 1 and cron_set(got[0]) == cron_set(key),
     "sum": lambda got, key, q: len(got) == 1 and abs(float(got[0]) - key) < 0.005,
     "when": lambda got, key, q: got == [key], "jsonfix": lambda got, key, q: got == [key],
-    "sql": lambda got, key, q: len(got) == 1 and rows_of(got[0]) is not None
-    and (rows_of(got[0]) == rows_of(key["sql"]) if key["ordered"] else sorted(map(repr, rows_of(got[0]))) == sorted(map(repr, rows_of(key["sql"])))),
+    "sql": lambda got, key, q: len(got) == 1 and table_from(got[0]) is not None
+    and (table_from(got[0]) == table_from(key["sql"]) if key["ordered"] else sorted(map(repr, table_from(got[0]))) == sorted(map(repr, table_from(key["sql"])))),
     "weave": lambda got, key, q: [s.rstrip() for s in got] == key,
     "typo": lambda got, key, q: sorted(map(tuple, got)) == sorted(map(tuple, key)),
     **{j: same_set for j in ("name", "subject", "secret", "risk", "cause", "clash", "asks", "proof")},

@@ -46,14 +46,14 @@ def passes(name: str, text: str) -> bool:
         return runs(path, "--selftest")
 
 
-def selftest_of(text: str) -> str:
+def check_in(text: str) -> str:
     return next((ast.get_source_segment(text, n) or "" for n in ast.parse(text).body
                  if isinstance(n, ast.FunctionDef) and n.name == "selftest"), "")
 
 
 def without_selftest(text: str) -> str:
-    """The same lines, the selftest's body emptied by a one-line stub, so line numbers above it stay."""
-    return text.replace(selftest_of(text), "def selftest() -> int:\n    return 0")
+    """The same lines, the selftest's body emptied by a one-line stub, so only the lines below it move."""
+    return text.replace(check_in(text), "def selftest() -> int:\n    return 0")
 
 
 def caught(name: str, text: str, rng: random.Random, most: int, inside: tuple | None = None) -> list[str]:
@@ -116,8 +116,9 @@ def make(out: Path, keys: Path, n: int, seed: int) -> None:
                 continue
             bad, line = bugs[0]
             clean = job == "spot" and num % 3 == 0
+            cut = text.count("\n") - without_selftest(text).count("\n")         # a bug below the selftest moves up with it
             shown = bad if job == "fix" else without_selftest(text if clean else bad)
-            key.update(real=text, bad=bad, line=0 if clean else line)
+            key.update(real=text, bad=bad, line=0 if clean else line - cut * (line > text.count("\n", 0, text.index(check_in(text))) + 1))
         folder = out / f"{job}-{num:02d}"
         folder.mkdir(parents=True)
         (folder / "mod.py").write_text(shown, encoding="utf-8")
@@ -137,7 +138,7 @@ def grade_one(folder: Path, key: dict) -> tuple[bool, str]:
         diff = [d for d in difflib.unified_diff(key["bad"].splitlines(), now.splitlines(), lineterm="", n=0)
                 if d[:1] in "+-" and d[:3] not in ("+++", "---")]
         try:
-            same = selftest_of(now) == selftest_of(key["real"])
+            same = check_in(now) == check_in(key["real"])
         except SyntaxError:
             return False, "does not parse"
         ok = passes("mod.py", now)
