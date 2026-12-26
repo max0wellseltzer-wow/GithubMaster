@@ -1324,11 +1324,11 @@ def bench_worth(pieces: set, holders: dict, margin: float = WORTH_MARGIN) -> dic
     its `<preset>`: SIMPLIFY (no worse without it), KEEP, MORE RUNS. It reads rows the bench already has (no run, no
     token): ~3 s for every arm on 2026-12-18 (retireGHM simplify --all: 3.4 s CPU, 14 arms), where rent() and odds(),
     which judge cost alone, took 30 s. `holders` is {piece: [presets naming it]}, for the arm a piece never had.
-    No bench (a package without workshop/bench/usage.txt): every piece UNMEASURED, and `needs` says so."""
+    No bench (a package without workshop/bench/usage.d): every piece UNMEASURED, and `needs` says so."""
     bench = home() / "workshop" / "bench"
     out = {piece: {"verdict": "UNMEASURED", "arms": [], "needs": ""} for piece in pieces if piece}
     rows = []
-    if out and (bench / "retireGHM.py").is_file() and (bench / "usage.txt").is_file():
+    if out and (bench / "retireGHM.py").is_file() and ((bench / "usage.d").is_dir() or (bench / "usage.txt").is_file()):
         import importlib.util
         sys.path.insert(0, str(bench))
         spec = importlib.util.spec_from_file_location("retire_for_tune", bench / "retireGHM.py")
@@ -1891,6 +1891,8 @@ def selftest() -> int:
             unmeasured = bench_worth({"no.such.piece"}, {"no.such.piece": []})["no.such.piece"]
             if unmeasured["verdict"] != "UNMEASURED" or not unmeasured["needs"]:
                 problems.append(f"tune's bench_worth called a piece with no leave-one-out arm measured, or said nothing it needs: {unmeasured}")
+            if (home() / "workshop" / "bench" / "usage.d").is_dir() and not any(worth["arms"] for worth in bench_worth({p.parent.name for p in (home() / "loadout" / "kits").rglob("install.py")}, {}).values()):
+                problems.append("tune's bench_worth found no leave-one-out arm in the bench's own rows: it does not read them")
             mine = repo / "notes.md"
             mine.write_text("the owner's own file\n", encoding="utf-8")
             files = lambda: sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)  # noqa: E731
