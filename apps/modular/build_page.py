@@ -7,6 +7,8 @@
 Every live piece is installed into an empty folder by its own install.py, and what it put there (its hook scripts, its
 settings, the numbers in its source) becomes a module on the rack. The page's own files are copied beside it.
 
+OUT holds three pages that share those files: index.html (the workshop), soup.html and games.html. See toys.py.
+
 --pyodide DIR  a folder with the unpacked npm package `pyodide` (version below). Without it, `npm pack` fetches it.
 
 Not in here, because it is not in this repo: a personal skill library, and the pieces of private repos. The page works without
@@ -15,6 +17,8 @@ Standard library only.
 """
 import argparse, ast, collections, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, zipfile
 from concurrent.futures import ThreadPoolExecutor
+
+import toys
 
 HERE = pathlib.Path(__file__).resolve().parent
 GHM = HERE.parent.parent
@@ -290,7 +294,9 @@ def main():
     if out.exists() and any(out.iterdir()):
         sys.exit(f"{out} is not empty. Give a new folder")
     out.mkdir(parents=True, exist_ok=True)
-    for f in [*PAGE.glob("*.js"), *PAGE.glob("*.html"), PAGE / "power.json", PAGE / "map.json", PAGE / "scenes.json", PAGE / "lame.LICENSE.txt"]:
+    for name, text in toys.pages((PAGE / "index.html").read_text(encoding="utf-8")).items():
+        (out / name).write_text(text, encoding="utf-8")
+    for f in [*PAGE.glob("*.js"), *PAGE.glob("*.css"), PAGE / "power.json", PAGE / "map.json", PAGE / "scenes.json", PAGE / "lame.LICENSE.txt"]:
         shutil.copy(f, out)
     for f, to in (("engine.py", "engine.txt"), ("hybrid.py", "hybrid.txt"), ("stand/toy_say.py", "toy_say.txt")):
         shutil.copy(HERE / f, out / to)
