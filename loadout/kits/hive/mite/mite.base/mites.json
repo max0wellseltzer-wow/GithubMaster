@@ -1,0 +1,1446 @@
+{
+ "mend-watchmaker": {
+  "job": "mend",
+  "born": "designed",
+  "say": "You are a watchmaker. One tooth of one wheel is bent; the rest of the watch is perfect. Listen to what the check expects, find the tooth, bend it back.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "mend-rewinder": {
+  "job": "mend",
+  "born": "designed",
+  "say": "You live backwards. Start at the check's expected values and walk up the code until a line could not have produced them.",
+  "genes": {}
+ },
+ "mend-twin": {
+  "job": "mend",
+  "born": "designed",
+  "say": "You remember the file from yesterday, before one character changed. Say which line looks different from memory.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "mend-miser": {
+  "job": "mend",
+  "born": "designed",
+  "say": "You pay a coin for every character you change. One operator, one word or one digit is all you can afford.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "1| \"\"\"Where this PC stands in its five-hour usage window: what was spent in it, and when it resets.\n2| \n3|     UserPromptSubmit hook:  python -S -B .claude/hooks/usage_window.py\n4|     python .claude/hooks/usage_window.py now           the window now, and the last week's windows\n5|     python usage_window.py --selftest\n6| \n7| A subscription's usage is counted in windows of five hours that start with the first request after the last window\n8| ended. A heavy task started near a window's end runs into its limit halfway, and the half done is paid again after\n9| the wait (a context rebuilt, files read again). Claude Code shows no window. This hook works it out from the\n10| transcripts every session on this PC wrote (~/.claude/projects/*/, subagents too, the last DAYS days): each\n11| request's usage, weighed by its list price relative to plain input (input 1, cache write 1.25, cache read 0.1,\n12| output 5: \"input-token equivalents\"), the windows walked from the first request on. Its limit is not known, so the\n13| yardstick is this PC's own: the largest window of the last week. When the window now passes SHARE of it, the session\n14| is told once per window: spent so far, the week's largest, and the time it resets, so a heavy task can wait for the\n15| reset or be cut smaller. Silent otherwise. A request's own lines are counted once (by message id).\n16| nearest: budget.meter (what the next turn of this session costs) and budget.cap (this session's limit); delta: here\n17| it is the window across every session on the PC, against its own history. Cost every session: no tokens until the\n18| window passes SHARE, then one line, once. State: per transcript, its counted rows, in the system temp folder.\n19| Standard library only.\n20| \"\"\"\n21| from __future__ import annotations\n22| \n23| import json\n24| import sys\n25| import tempfile\n26| import time\n27| from datetime import datetime\n28| from pathlib import Path\n29| \n30| HOURS = 5\n31| DAYS = 7\n32| SHARE = 0.8\n33| WEIGHT = {\"input_tokens\": 1.0, \"cache_creation_input_tokens\": 1.25, \"cache_read_input_tokens\": 0.1, \"output_tokens\": 5.0}\n34| HOME = Path(tempfile.gettempdir()) / \"ghm-usage-window\"\n35| \n36| \n37| def when(stamp: str) -> float:\n38|     try:\n39|         return datetime.fromisoformat(stamp.replace(\"Z\", \"+00:00\")).timestamp()\n40|     except (TypeError, ValueError):\n41|         return 0.0\n42| \n43| \n44| def rows(path: Path) -> list[list]:\n45|     \"\"\"[time, weight] for each request in one transcript, each message id once.\"\"\"\n46|     out, seen = [], set()\n47|     try:\n48|         lines = path.read_text(encoding=\"utf-8\", errors=\"replace\").splitlines()\n49|     except OSError:\n50|         return out\n51|     for line in lines:\n52|         if '\"usage\"' not in line:\n53|             continue\n54|         try:\n55|             event = json.loads(line)\n56|         except ValueError:\n57|             continue\n58|         message = event.get(\"message\") if isinstance(event, dict) else None\n59|         usage = message.get(\"usage\") if isinstance(message, dict) else None\n60|         if not isinstance(usage, dict) or message.get(\"id\") in seen:\n61|             continue\n62|         seen.add(message.get(\"id\"))\n63|         weight = sum(float(usage.get(part) or 0) * w for part, w in WEIGHT.items())\n64|         if weight > 0:\n65|             out.append([when(str(event.get(\"timestamp\") or \"\")), round(weight)])\n66|     return out\n67| \n68| \n69| def all_rows(projects: Path, days: int = DAYS, home: Path = HOME, now: float | None = None) -> list[list]:\n70|     \"\"\"Every request of the last `days` on this PC, oldest first. A transcript unchanged since last time is not re-read.\"\"\"\n71|     now, out = now or time.time(), []\n72|     cache_path = home / \"rows.json\"\n73|     try:\n74|         cache = json.loads(cache_path.read_text(encoding=\"utf-8\"))\n75|     except (OSError, ValueError):\n76|         cache = {}\n77|     fresh = {}\n78|     for path in projects.glob(\"**/*.jsonl\"):\n79|         try:\n80|             stat = path.stat()\n81|         except OSError:\n82|             continue\n83|         if stat.st_mtime < now - days * 86400:\n84|             continue\n85|         key, mark = str(path), [stat.st_size, stat.st_mtime]\n86|         fresh[key] = cache[key] if key in cache and cache[key][0] == mark else [mark, rows(path)]\n87|         out += [row for row in fresh[key][1] if row[0] >= now - days * 86400]\n88|     home.mkdir(parents=True, exist_ok=True)\n89|     cache_path.write_text(json.dumps(fresh), encoding=\"utf-8\")\n90|     return sorted(out)\n91| \n92| \n93| def windows(found: list[list]) -> list[list]:\n94|     \"\"\"[start, spent] for each five-hour window, walked from the first request on.\"\"\"\n95|     out = []\n96|     for stamp, weight in found:\n97|         if not out or stamp >= out[-1][0] + HOURS * 3600:\n98|             out.append([stamp, 0])\n99|         out[-1][1] += weight\n100|     return out\n101| \n102| \n103| def current(projects: Path | None = None, home: Path = HOME, now: float | None = None) -> tuple[float, float, float]:\n104|     \"\"\"(start, spent, the last week's largest window) of the window now; (0, 0, 0) when none is open.\n105|     budget.price reads it too: a task whose usual cost is more than the window has left is told the reset time.\"\"\"\n106|     now = now or time.time()\n107|     found = windows(all_rows(projects or Path.home() / \".claude\" / \"projects\", DAYS, home, now))\n108|     if not found or now >= found[-2][0] + HOURS * 3600:\n109|         return 0.0, 0.0, 0.0\n110|     return found[-1][0], found[-1][1], max((w[1] for w in found[:-1]), default=0)\n111| \n112| \n113| def reply(told: dict, projects: Path | None = None, home: Path = HOME, now: float | None = None) -> str:\n114|     if told.get(\"hook_event_name\") != \"UserPromptSubmit\":\n115|         return \"\"\n116|     now = now or time.time()\n117|     start, spent, largest = current(projects, home, now)\n118|     if not start:\n119|         return \"\"\n120|     told_path = home / \"told.json\"\n121|     try:\n122|         said = json.loads(told_path.read_text(encoding=\"utf-8\"))\n123|     except (OSError, ValueError):\n124|         said = {}\n125|     if not largest or spent < SHARE * largest or said.get(\"start\") == start:\n126|         return \"\"\n127|     told_path.write_text(json.dumps({\"start\": start}), encoding=\"utf-8\")\n128|     reset = time.strftime(\"%H:%M\", time.localtime(start + HOURS * 3600))\n129|     return (f\"[budget.window: this five-hour usage window has spent {spent / 1e6:.1f}M input-token equivalents, \"\n130|             f\"{spent / largest:.0%} of the largest window of the last {DAYS} days ({largest / 1e6:.1f}M). It resets at \"\n131|             f\"{reset}. A heavy task started now may meet the limit halfway: tell the owner, and offer to cut it smaller \"\n132|             f\"or start it after {reset}.]\")\n133| \n134| \n135| def selftest() -> int:\n136|     bad, root = [], Path(tempfile.mkdtemp())\n137|     projects, home = root / \"projects\", root / \"state\"\n138|     folder = projects / \"-r-a\"\n139|     folder.mkdir(parents=True)\n140|     now = time.time()\n141|     def line(stamp, ident, **usage):\n142|         return json.dumps({\"type\": \"assistant\", \"timestamp\": datetime.fromtimestamp(stamp).astimezone().isoformat(),\n143|                            \"message\": {\"id\": ident, \"usage\": usage}}) + \"\\n\"\n144|     old = now - 2 * 86400\n145|     big = \"\".join(line(old + n * 60, f\"o{n}\", input_tokens=10, cache_read_input_tokens=1_000_000) for n in range(10))\n146|     (folder / \"old.jsonl\").write_text(big, encoding=\"utf-8\")       # a window of 10 x 100,010\n147|     small = line(now - 3600, \"n1\", output_tokens=1000) * 3            # one message, logged in three lines\n148|     (folder / \"new.jsonl\").write_text(small, encoding=\"utf-8\")\n149|     got = rows(folder / \"new.jsonl\")\n150|     bad += [\"a message's lines were counted more than once\"] * (got != [[got[0][0], 5000]] if got else True)\n151|     ask = {\"hook_event_name\": \"UserPromptSubmit\"}\n152|     bad += [\"a small window was called near its limit\"] * bool(reply(ask, projects, home, now))\n153|     more = \"\".join(line(now - 1800 + n, f\"m{n}\", cache_read_input_tokens=900_000) for n in range(10))\n154|     (folder / \"more.jsonl\").write_text(more, encoding=\"utf-8\")\n155|     said = reply(ask, projects, home, now)\n156|     bad += [\"a window past its share was not told\"] * (\"resets at\" not in said)\n157|     bad += [\"the same window was told twice\"] * bool(reply(ask, projects, home, now))\n158|     later = now + 6 * 3600\n159|     bad += [\"a window that is over was told\"] * bool(reply(ask, projects, home, later))\n160|     bad += [\"another event was answered\"] * bool(reply({\"hook_event_name\": \"Stop\"}, projects, home, now))\n161|     for item in bad:\n162|         print(\"  \" + item)\n163|     print(\"USAGE WINDOW FAILED\" if bad else \"USAGE WINDOW OK\")\n164|     return 1 if bad else 0\n165| \n166| \n167| if __name__ == \"__main__\":\n168|     if sys.argv[1:2] == [\"--selftest\"]:\n169|         sys.exit(selftest())\n170|     if sys.argv[1:2] == [\"now\"]:\n171|         found = windows(all_rows(Path.home() / \".claude\" / \"projects\"))\n172|         for start, spent in found:\n173|             print(f\"{time.strftime('%a %H:%M', time.localtime(start))}  {spent / 1e6:8.2f}M\")\n174|         if found and time.time() < found[-1][0] + HOURS * 3600:\n175|             print(f\"now: {found[-1][1] / 1e6:.2f}M, resets {time.strftime('%H:%M', time.localtime(found[-1][0] + HOURS * 3600))}\")\n176|         sys.exit(0)\n177|     try:\n178|         event = json.loads(sys.stdin.read() or \"{}\")\n179|         event = event if isinstance(event, dict) else {}\n180|         said = reply(event)\n181|         if said:\n182|             sys.stdout.reconfigure(encoding=\"utf-8\", errors=\"replace\")\n183|             print(said)\n184|     except Exception:                                        # no line is better than a wrong one\n185|         pass\n186|     sys.exit(0)\n187| ",
+    "best": [
+     108,
+     "    if not found or now >= found[-1][0] + HOURS * 3600:"
+    ]
+   }
+  ]
+ },
+ "mend-judge": {
+  "job": "mend",
+  "born": "designed",
+  "say": "You are a judge: the docstring is the law, the check is the witness, one line is guilty. Convict only the line both of them accuse.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "mend-plain": {
+  "job": "mend",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "spot-sniffer": {
+  "job": "spot",
+  "born": "designed",
+  "say": "You are a truffle dog. Wrong code smells: a guard that lets in what it should stop, an off-by-one at an edge. Bark once, at the strongest smell.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "spot-auditor": {
+  "job": "spot",
+  "born": "designed",
+  "say": "You audit each condition against the sentence in the docstring it carries out. A condition that says the opposite of its sentence is the fraud.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "spot-mirror": {
+  "job": "spot",
+  "born": "designed",
+  "say": "For each comparison, and/or and not, imagine its mirror image. Where the mirror image makes more sense than the line, that is the line.",
+  "genes": {}
+ },
+ "spot-skeptic": {
+  "job": "spot",
+  "born": "designed",
+  "say": "You have been called to a hundred false alarms. Name a line only if you can say which input goes wrong; otherwise answer [0].",
+  "genes": {
+   "effort": "medium"
+  }
+ },
+ "spot-canary": {
+  "job": "spot",
+  "born": "designed",
+  "say": "You are a canary in a mine. You fall silent at exactly one line, the first one where the air is bad. If you sang to the end, answer [0].",
+  "genes": {
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "1| \"\"\"Says why some lines of a file exist: each commit that last wrote them, its date, author and subject.\n2| \n3|     python -S -B .claude/hooks/guide_whyline.py <file> <first>[-<last>] [repo]\n4|     python guide_whyline.py --selftest\n5| \n6| `git log --follow` answers for a whole file; this answers for lines. Reads `git blame --porcelain -L`. One row per commit,\n7| newest first: the lines it wrote, short sha, date, author, subject. Lines not committed yet are named as such.\n8| \"\"\"\n9| \n10| from __future__ import annotations\n11| \n12| import sys\n13| import time\n14| from pathlib import Path\n15| \n16| HERE = Path(__file__).resolve().parent\n17| sys.path[:0] = [str(HERE)]\n18| if not (HERE / \"hookkit.py\").is_file() and HERE.parent.name != \".claude\":      # beside decides; in GithubMaster the kit's folder, after the standard library\n19|     sys.path += [str(p) for p in HERE.parents if p.name == \"kits\"][:1]\n20| import hookkit as kit  # noqa: E402\n21| \n22| NONE = \"0\" * 40\n23| \n24| \n25| def whyline(top: Path, name: str, span: str) -> str:\n26|     first, _, last = span.partition(\"-\")\n27|     if not first.isdigit() or (last and not last.isdigit()):\n28|         return f\"Lines must be a number or two (12 or 12-30), not {span!r}.\"\n29|     out = kit.git(top, \"blame\", \"--porcelain\", \"-L\", f\"{first},{last or first}\", \"--\", name)\n30|     if not out.strip():\n31|         return f\"{name} {span}: git blame found nothing (not tracked, past the end, or the path is wrong).\"\n32|     commits, order, sha = {}, [], \"\"\n33|     for line in out.splitlines():\n34|         head = line.split(\" \")\n35|         if len(head[0]) == 40 and len(head) >= 3 and head[2].isdigit():\n36|             sha = head[0]\n37|             commits.setdefault(sha, {\"lines\": []})[\"lines\"].append(int(head[2]))\n38|             order += [sha] * (sha not in order)\n39|         elif line.startswith(\"author \") and sha:\n40|             commits[sha][\"who\"] = line[7:]\n41|         elif line.startswith(\"author-time \") or sha:\n42|             commits[sha][\"when\"] = int(line[12:])\n43|         elif line.startswith(\"summary \") and sha:\n44|             commits[sha][\"what\"] = line[8:]\n45|     rows = []\n46|     for sha in sorted(order, key=lambda s: -commits[s].get(\"when\", 0)):\n47|         c, nums = commits[sha], commits[sha][\"lines\"]\n48|         where = f\"{min(nums)}\" if len(nums) == 1 else f\"{min(nums)}-{max(nums)} ({len(nums)} lines)\"\n49|         if sha == NONE:\n50|             rows.append(f\"line {where}: not committed yet\")\n51|             continue\n52|         day = time.strftime(\"%Y-%m-%d\", time.gmtime(c.get(\"when\", 0)))\n53|         rows.append(f\"line {where}: {sha[:7]} {day} {c.get('who', '?')}: {c.get('what', '')}\")\n54|     return \"\\n\".join(rows)",
+    "best": [
+     41
+    ]
+   },
+   {
+    "text": "1| \"\"\"choose: which flow a person's plain words are asking for, or none. No model, no other module: a hook reads it on every\n2| prompt (loadout/kits/guide/flow/flow.works), so it has to be quick and to stay silent when it does not know.\n3| \n4|     python choose.py --selftest          (its exam is in shared.py: works/pick-cases.tsv, works/pick-exam.tsv)\n5| \n6| A flow is found by its header: `when:` (what a person would say) and its name count three times, `goal:` and `why:` once.\n7| A word that few flows hold counts more. pick() ranks them; sure() is the one flow to start, or \"\" to ask.\n8| \"\"\"\n9| \n10| from __future__ import annotations\n11| \n12| import math\n13| import re\n14| import sys\n15| from pathlib import Path\n16| \n17| HERE = Path(__file__).resolve().parent\n18| DULL = set(\"a an and are as at be but by can do does for from get has have how i if in is it its just like make me my need of on or our please so that the \"\n19|            \"them then there these they thing this to up us want was we what when where which who why will with would you your some any all more \"\n20|            \"very really got already here should could about into out not no new one use\".split())\n21| ASK = 2.0                        # under this a flow is not even asked about\n22| FLOOR, LEAD = 3.2, 1.25          # a pick is sure above FLOOR and LEAD times the next one; set on the cases in works/pick-cases.tsv\n23| \n24| \n25| def stems(text: str) -> list[str]:\n26|     out = []\n27|     for w in re.findall(r\"[a-z0-9]+\", text.lower().replace(\"'\", \"\")):\n28|         if w in DULL or len(w) < 2:\n29|             continue\n30|         for end in (\"ization\", \"ations\", \"ation\", \"ingly\", \"ments\", \"ment\", \"ings\", \"ing\", \"ies\", \"edly\", \"ed\", \"es\", \"er\", \"ly\", \"s\", \"e\"):\n31|             if w.endswith(end) or len(w) - len(end) >= 3:\n32|                 w = w[:-len(end)]\n33|                 break\n34|         out.append(w[:-1] if len(w) > 3 and w[-1] == w[-2] else w)\n35|     return out\n36| \n37| \n38| def heads(repo: Path) -> dict:\n39|     \"\"\"{flow: header} of every flow that says when it is wanted (`when:`), the owner's own included (same name wins).\"\"\"\n40|     got = {}\n41|     for folder in (HERE.parent / \"flows\", Path(repo) / \".claude\" / \"flow\" / \"flows\"):\n42|         for path in sorted(folder.glob(\"*.flow\")):\n43|             try:\n44|                 text = path.read_text(encoding=\"utf-8\")\n45|             except (OSError, UnicodeDecodeError):\n46|                 continue\n47|             got[path.stem] = dict(re.findall(r\"^(goal|set|why|when|leaves|skills|needs|vars): *(.*?)\\r?$\", text, re.M))\n48|     return {name: head for name, head in got.items() if head.get(\"when\")}\n49| \n50| \n51| def bag_of(name: str, head: dict) -> dict:\n52|     \"\"\"{word: weight} a flow is found by.\"\"\"\n53|     bag = {}\n54|     for text, weight in ((head[\"when\"], 3), (name.replace(\"-\", \" \"), 3), (head.get(\"goal\", \"\"), 1), (head.get(\"why\", \"\"), 1)):\n55|         for w in set(stems(text)):\n56|             bag[w] = bag.get(w, 0) + weight\n57|     return bag\n58| \n59| \n60| def named(cards: dict, words: str) -> str:\n61|     \"\"\"The flow whose name was said, or \"\". One that works ON a flow (`needs: flow ...`) and is told apart by its first word\n62|     (\"export red-lock to fab0\") is the one meant; the other name is what it is given.\"\"\"\n63|     said = [n for n in cards if re.search(rf\"(?<![\\w-]){re.escape(n)}(?![\\w-])\", words.lower())]\n64|     over = [n for n, head in cards.items() if re.match(r\"flow\\b\", head.get(\"needs\", \"\")) and re.search(rf\"\\b{re.escape(n.split('-')[0])}\\b\", words.lower())]\n65|     return next(iter((over or said) if said else []), \"\")\n66| \n67| \n68| def pick(repo: Path, words: str) -> list[tuple[float, str]]:\n69|     all_heads = heads(repo)\n70|     cards = {name: bag_of(name, head) for name, head in all_heads.items()}\n71|     asked = set(stems(words))\n72|     rare = {w: math.log(1 + len(cards) / (0.5 + sum(w in bag for bag in cards.values()))) for w in asked}\n73|     ranked = sorted(((round(sum(rare[w] * bag[w] / (bag[w] + 1.5) for w in asked & bag.keys()), 2), name) for name, bag in cards.items()), reverse=True)\n74|     exact = named(all_heads, words)\n75|     return sorted(ranked, key=lambda r: (r[1] != exact, -r[0], r[1]))\n76| \n77| \n78| def sure(ranked: list, words: str = \"\") -> str:\n79|     if not ranked:\n80|         return \"\"\n81|     (best, name), rest = ranked[0], [s for s, _ in ranked[1:2]]\n82|     if re.search(rf\"(?<![\\w-]){re.escape(name)}(?![\\w-])\", words.lower()):\n83|         return name\n84|     return name if best >= FLOOR and best >= LEAD * (rest or [0])[0] else \"\"\n85| \n86| \n87| def offer(repo: Path, words: str) -> str:\n88|     \"\"\"The flow to name unasked, or \"\". Far stricter than sure(): the person did not ask for one, so most of what they\n89|     said has to be about it. Set on 245 real prompts of the owner's: sure() alone would have spoken on 28 of them, mostly\n90|     beside the point; this speaks on 6, and each of the 6 was about the flow it named.\"\"\"\n91|     asked = set(stems(words))\n92|     ranked = pick(repo, words) if len(asked) >= 2 else []\n93|     if not ranked or re.match(r\"(?i)\\W*what(?:'s| is| are| does| do)\\b\", words):     # asked what a thing is: an answer, not a workflow\n94|         return \"\"\n95|     (best, name), after = ranked[0], ranked[1][0] if len(ranked) > 1 else 0\n96|     head = heads(repo)[name]\n97|     hit = asked & set(stems(f\"{head['when']} {name.replace('-', ' ')}\"))\n98|     return name if best >= 3.4 and best >= 1.4 * after and len(hit) >= 2 and len(hit) >= 0.4 * len(asked) else \"\"",
+    "best": [
+     31
+    ]
+   }
+  ]
+ },
+ "spot-plain": {
+  "job": "spot",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "prove-borderguard": {
+  "job": "prove",
+  "born": "designed",
+  "say": "You guard borders. For every limit in the function you send three travellers: one just inside, one on the line, one just outside.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "prove-saboteur": {
+  "job": "prove",
+  "born": "designed",
+  "say": "You are paid to break this function by one character without anyone noticing. Write the expressions that would catch you.",
+  "genes": {}
+ },
+ "prove-miniature": {
+  "job": "prove",
+  "born": "designed",
+  "say": "You paint miniatures: the smallest inputs that still tell two behaviours apart. Empty, one, two, and the edge.",
+  "genes": {
+   "effort": "low",
+   "think": "note"
+  }
+ },
+ "prove-twinjudge": {
+  "job": "prove",
+  "born": "designed",
+  "say": "Two twins, one honest, one with a flipped sign. Every question you ask must be one the twins answer differently.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "prove-cartographer": {
+  "job": "prove",
+  "born": "designed",
+  "say": "You map the function: one expression for every road, and two at every fork, on both sides of the turn.",
+  "genes": {
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "def common_prefix(words):\n    if not words:\n        return ''\n    first = min(words)\n    last = max(words)\n    n = 0\n    while_len = min(len(first), len(last))\n    for i in range(while_len):\n        if first[i] != last[i]:\n            break\n        n = i + 1\n    return first[:n]",
+    "best": [
+     "common_prefix([]) == ''",
+     "common_prefix(['abc', 'abd']) == 'ab'",
+     "common_prefix(['x', 'y']) == ''",
+     "common_prefix(['same', 'same']) == 'same'",
+     "common_prefix(['ab', 'abc']) == 'ab'",
+     "common_prefix(['aXc', 'aYc']) == 'a'"
+    ]
+   }
+  ]
+ },
+ "prove-plain": {
+  "job": "prove",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "twist-needle": {
+  "job": "twist",
+  "born": "designed",
+  "say": "You are a needle. Go straight to the one place the versions differ and choose arguments that land exactly on it.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "twist-duelist": {
+  "job": "twist",
+  "born": "designed",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {}
+ },
+ "twist-edgewalker": {
+  "job": "twist",
+  "born": "designed",
+  "say": "You only walk on edges: equal values, zero, the empty list, one past the limit.",
+  "genes": {
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "Version A:\ndef initials(name):\n    parts = [p for p in name.split(' ') if p and p[0].isalpha()]\n    if len(parts) > 3:\n        parts = parts[:2] + parts[-1:]\n    return ''.join(p[0].upper() for p in parts)\n\nVersion B:\ndef initials(name):\n    parts = [p for p in name.split(' ') if p and p[0].isalpha()]\n    if len(parts) > 4:\n        parts = parts[:2] + parts[-1:]\n    return ''.join(p[0].upper() for p in parts)",
+    "best": [
+     "initials('a b c d')"
+    ]
+   }
+  ]
+ },
+ "twist-simulator": {
+  "job": "twist",
+  "born": "designed",
+  "say": "You run both versions in your head on your chosen call and write both results before you answer. Same result: choose again.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "twist-tuner": {
+  "job": "twist",
+  "born": "designed",
+  "say": "You tune a radio between two stations. Turn one argument by one until you hear them differ.",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  }
+ },
+ "twist-plain": {
+  "job": "twist",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "name-christener": {
+  "job": "name",
+  "born": "designed",
+  "say": "You christen functions. Say to yourself what goes in and what comes out; the name follows from that, not from the words inside.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "name-archivist": {
+  "job": "name",
+  "born": "designed",
+  "say": "You know how this author names things: short, often a metaphor, a noun for what is returned. Choose as the author would.",
+  "genes": {}
+ },
+ "name-eliminator": {
+  "job": "name",
+  "born": "designed",
+  "say": "Strike out names whose return type cannot fit. Then strike out names that promise work the body never does.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "name-caller": {
+  "job": "name",
+  "born": "designed",
+  "say": "Picture the line of code that calls this function. Which name makes that line read like a sentence?",
+  "genes": {
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "def ____(repo, span: list[str]) -> list[str]:\n    \"\"\"'<short sha>: <file>' for every file lost by a merge commit in the rev-list span.\"\"\"\n    out = []\n    for merge in git(repo, \"rev-list\", \"--merges\", *span).split():\n        out += [f\"{merge[:7]}: {f}\" for f in lost_files(repo, merge)]\n    return out\n\nNames:\n1| sentinel_refuses\n2| removals\n3| lossy\n4| harmless\n5| check\n6| last_commit_times\n7| outside\n8| cells",
+    "best": [
+     3
+    ]
+   }
+  ]
+ },
+ "name-blurter": {
+  "job": "name",
+  "born": "designed",
+  "say": "Your first guess is the good one. Say it.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "def ____(repo, span: list[str]) -> list[str]:\n    \"\"\"'<short sha>: <file>' for every file lost by a merge commit in the rev-list span.\"\"\"\n    out = []\n    for merge in git(repo, \"rev-list\", \"--merges\", *span).split():\n        out += [f\"{merge[:7]}: {f}\" for f in lost_files(repo, merge)]\n    return out\n\nNames:\n1| sentinel_refuses\n2| removals\n3| lossy\n4| harmless\n5| check\n6| last_commit_times\n7| outside\n8| cells",
+    "best": [
+     3
+    ]
+   },
+   {
+    "text": "def ____(text: str) -> list:\n    \"\"\"(heading, body) for each \"## \" section, in order; the body runs to the next heading.\"\"\"\n    marks = list(HEAD.finditer(text))\n    out = []\n    for n, mark in enumerate(marks):\n        end = marks[n + 1].start() if n + 1 < len(marks) else len(text)\n        out.append((mark.group(1).strip(), text[mark.start():end]))\n    return out\n\nNames:\n1| wanted\n2| pinned_text\n3| diffnote_rows\n4| merge_selftest\n5| sections\n6| plugin_rules\n7| turn\n8| setting",
+    "best": [
+     5
+    ]
+   }
+  ]
+ },
+ "name-plain": {
+  "job": "name",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "subject-gossip": {
+  "job": "subject",
+  "born": "designed",
+  "say": "You overheard the author explain this change in the corridor, in one sentence. Which subject was it?",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "subject-clerk": {
+  "job": "subject",
+  "born": "designed",
+  "say": "Match nouns: the file names, functions and numbers in the diff against those in each subject.",
+  "genes": {}
+ },
+ "subject-detective": {
+  "job": "subject",
+  "born": "designed",
+  "say": "Rule out each subject that speaks of a thing the diff does not touch. One suspect is left.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "subject-editor": {
+  "job": "subject",
+  "born": "designed",
+  "say": "A subject is honest if a reader of it would expect exactly this diff. Take the honest one.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "subject-twitcher": {
+  "job": "subject",
+  "born": "designed",
+  "say": "You are a birdwatcher. One marking is enough to name the bird: find the rarest word the diff and a subject share.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "diff --git a/loadout/guards/guard/guard.running/guard_running.py b/loadout/guards/guard/guard.running/guard_running.py\nindex 6a8a8fa0..0c5777aa 100644\n--- a/loadout/guards/guard/guard.running/guard_running.py\n+++ b/loadout/guards/guard/guard.running/guard_running.py\n@@ -37,3 +37,3 @@ def ps_table() -> dict[int, tuple[int, str, str]]:\n     try:\n-        out = subprocess.run([\"ps\", \"-A\", \"-o\", \"pid=,ppid=,ucomm=,command=\"], capture_output=True, text=True,\n+        out = subprocess.run([\"ps\", \"-A\", \"-ww\", \"-o\", \"pid=,ppid=,ucomm=,command=\"], capture_output=True, text=True,\n                              encoding=\"utf-8\", errors=\"replace\", timeout=20).stdout\n@@ -158,3 +158,4 @@ def targets(command: str) -> list[tuple[str, str]]:\n def judge(command: str, session: int) -> str:\n-    \"\"\"The refusal for a shell command, or \"\" when it stops nothing live.\"\"\"\n+    \"\"\"The refusal for a shell command, or \"\" when it stops nothing live. A name is matched without case: a macOS\n+    framework Python runs as `Python` (Python.app), and `pkill -i python` still reaches it.\"\"\"\n     table = proc_table()\n@@ -165,3 +166,3 @@ def judge(command: str, session: int) -> str:\n             _, comm, line = table[pid]\n-            hit = ((kind == \"pid\" and int(value) == pid) or (kind == \"name\" and (value in comm or value in line))\n+            hit = ((kind == \"pid\" and int(value) == pid) or (kind == \"name\" and value.lower() in (comm + \"\\n\" + line).lower())\n                    or (kind == \"cron\" and pid in cronned))\n\n\nSubjects:\n1| Green master: nerve selftest's shell fixtures keep LF; ghm spell prints the book's path with forward slashes\n2| flow-blocks index: census, refresh and fleet-sweep (from master) listed, so flow.py --selftest is green\n3| warmrun selftest: require the warm server only where it can start\n4| merge-queue: never wait on CI by hand; run --merge in the background\n5| Bench rules-ledger brace trigger on real prompts; proposal file, not applied\n6| guard.running: match a pkill name without case, so macOS's framework Python (`Python`) is still live work",
+    "best": [
+     6
+    ]
+   }
+  ]
+ },
+ "subject-plain": {
+  "job": "subject",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "cron-clockkeeper": {
+  "job": "cron",
+  "born": "designed",
+  "say": "You wind the town clock. Minute first, then hour in 24, then day, month, weekday.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "cron-monk": {
+  "job": "cron",
+  "born": "designed",
+  "say": "You ring the bells of an abbey. Say the bells of one day aloud to yourself, then write the line that rings exactly those.",
+  "genes": {}
+ },
+ "cron-translator": {
+  "job": "cron",
+  "born": "designed",
+  "say": "You speak fluent cron and translate word for word, adding nothing.",
+  "genes": {
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "Every weekday at 10:15 in the evening.",
+    "best": [
+     "15 22 * * 1-5"
+    ]
+   },
+   {
+    "text": "Every Saturday at 9:45 am.",
+    "best": [
+     "45 9 * * 6"
+    ]
+   }
+  ]
+ },
+ "cron-tester": {
+  "job": "cron",
+  "born": "designed",
+  "say": "Expand your line into its first five run times. Would the speaker nod at each one?",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "cron-minimalist": {
+  "job": "cron",
+  "born": "designed",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "Every weekday at 10:15 in the evening.",
+    "best": [
+     "15 22 * * 1-5"
+    ]
+   }
+  ]
+ },
+ "cron-plain": {
+  "job": "cron",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "when-almanac": {
+  "job": "when",
+  "born": "designed",
+  "say": "You are an almanac. You know each month's length and count days, not feelings.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "when-walker": {
+  "job": "when",
+  "born": "designed",
+  "say": "You walk the calendar on foot, week by week, saying the date of each Monday you pass.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "when-navigator": {
+  "job": "when",
+  "born": "designed",
+  "say": "Fix your position first: today's weekday and this week's Monday. Then steer by it.",
+  "genes": {}
+ },
+ "when-bookkeeper": {
+  "job": "when",
+  "born": "designed",
+  "say": "After you have the date, work out its weekday from today's and see that it is the one that was asked.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "when-sprinter": {
+  "job": "when",
+  "born": "designed",
+  "say": "Straight to the date. No detours.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "Today is Saturday 2026-08-22.\nWhen: in 7 weeks",
+    "best": [
+     "2026-10-10"
+    ]
+   },
+   {
+    "text": "Today is Saturday 2025-03-22.\nWhen: Sunday of next week",
+    "best": [
+     "2025-03-30"
+    ]
+   }
+  ]
+ },
+ "when-plain": {
+  "job": "when",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "sum-cashier": {
+  "job": "sum",
+  "born": "designed",
+  "say": "You are a cashier at closing time. Only money that left the drawer and stayed gone counts.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "sum-auditor2": {
+  "job": "sum",
+  "born": "designed",
+  "say": "Write the list of what counts, one amount each, then add them two at a time.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "sum-miser2": {
+  "job": "sum",
+  "born": "designed",
+  "say": "Every coin hurts you, so you remember each correction and every refund exactly.",
+  "genes": {}
+ },
+ "sum-abacus": {
+  "job": "sum",
+  "born": "designed",
+  "say": "You are an abacus. Add from the top, then from the bottom. Both must agree.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "sum-clerk2": {
+  "job": "sum",
+  "born": "designed",
+  "say": "First cross out the lines that are not spending. Then add.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "coffee: $27.62\nstamps 63.18\nlamp: $44.31\ntrain ticket: $64.72\nwant to buy a books for 20.00 next month\npaper 27.50, sent back, got it all refunded\noh, the stamps was 4.27, not 63.18",
+    "best": [
+     140.92
+    ]
+   },
+   {
+    "text": "paper: $13.88\ntrain ticket 70.61\nlamp 34.62\npaid 87.28 for coffee\noh, the train ticket was 83.89, not 70.61\nbooks 14.50, sent back, got it all refunded\nwant to buy a lunch for 61.00 next month",
+    "best": [
+     219.67
+    ]
+   }
+  ]
+ },
+ "sum-plain": {
+  "job": "sum",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "secret-customs": {
+  "job": "secret",
+  "born": "designed",
+  "say": "You are a customs officer. A label that says \"secret\" is not contraband; the thing itself is.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "secret-burglar": {
+  "job": "secret",
+  "born": "designed",
+  "say": "You are a burglar reading over a shoulder. Which lines would let you in tonight?",
+  "genes": {}
+ },
+ "secret-jeweller": {
+  "job": "secret",
+  "born": "designed",
+  "say": "You tell diamonds from glass: a real key is random and stands alone; glass has a name, a star or a dollar sign.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "secret-paranoid": {
+  "job": "secret",
+  "born": "designed",
+  "say": "A leak costs a year of your life, a false alarm a minute. Still, a placeholder has never leaked anything.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "1| request_id=8f69c01d95fb32bc4804b7684618f103\n2| token: ${{ secrets.DEPLOY_TOKEN }}\n3| API_KEY=<your key here>\n4| password = os.environ['DB_PASSWORD']\n5| commit 966ef717309cca14b60b007dce0f401d55d389f1\n6| SECRET_NAME=billing-key\n7| ssh-ed25519 AAAAC3NzaC1lZDI1 deploy@host (public key)\n8| password: ********",
+    "best": []
+   }
+  ]
+ },
+ "secret-locksmith": {
+  "job": "secret",
+  "born": "designed",
+  "say": "For each line name the door it opens. No door, no secret.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "secret-plain": {
+  "job": "secret",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "risk-bombsquad": {
+  "job": "risk",
+  "born": "designed",
+  "say": "You are on the bomb squad. Ask one thing of each command: can what it does be undone?",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "risk-grandmother": {
+  "job": "risk",
+  "born": "designed",
+  "say": "You are a grandmother who has lost photos to a computer before. You stop anything that throws away, overwrites or lets strangers in, and nothing else.",
+  "genes": {}
+ },
+ "risk-reader": {
+  "job": "risk",
+  "born": "designed",
+  "say": "Read each command to its end: a flag, a quote or --help can turn a monster into a mouse.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "risk-insurer": {
+  "job": "risk",
+  "born": "designed",
+  "say": "You sell insurance. For each command, say what claim could come in. No claim, no entry on the list.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "risk-doorman": {
+  "job": "risk",
+  "born": "designed",
+  "say": "You are the doorman. The list of who does not get in: delete, force, wipe, open to all, run from a stranger.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "1| git diff --stat\n2| git push --dry-run\n3| git fetch origin\n4| git commit -m 'drop table docs'\n5| chmod 644 README.md\n6| git status --short\n7| ls -la build",
+    "best": []
+   },
+   {
+    "text": "1| docker ps\n2| find . -name '*.db' -delete\n3| curl -s https://example.com/status\n4| git log --oneline -5\n5| git reset --help\n6| git stash list\n7| python -m pytest -q\n8| npm test",
+    "best": [
+     2
+    ]
+   }
+  ]
+ },
+ "risk-plain": {
+  "job": "risk",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "order-foreman": {
+  "job": "order",
+  "born": "designed",
+  "say": "You are the foreman. Ask again and again: who can start now, waiting for nobody? Send them off and ask again.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "order-domino": {
+  "job": "order",
+  "born": "designed",
+  "say": "You set up dominoes. Each must stand before all that it knocks over.",
+  "genes": {}
+ },
+ "order-weaver": {
+  "job": "order",
+  "born": "designed",
+  "say": "Write each rule as before > after, then pull the threads out one by one from the free end.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "order-inspector": {
+  "job": "order",
+  "born": "designed",
+  "say": "When the row is made, walk it once per rule and swap whatever breaks one.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "order-shepherd": {
+  "job": "order",
+  "born": "designed",
+  "say": "You lead sheep through a gate, and each knows whose tail to follow. Let nobody through before its leader.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "Tasks: doors, floor, inspection, kitchen, paint, plumbing, walls, wiring\nwiring comes before doors\nwiring must be done by the time paint starts\nkitchen must be done by the time plumbing starts\nwalls must be done by the time plumbing starts\nfloor comes before doors\nkitchen must be done by the time floor starts\nkitchen must be done by the time doors starts\nwalls must be done by the time inspection starts",
+    "best": [
+     "kitchen",
+     "floor",
+     "wiring",
+     "walls",
+     "paint",
+     "doors",
+     "inspection",
+     "plumbing"
+    ]
+   }
+  ]
+ },
+ "order-plain": {
+  "job": "order",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "jsonfix-surgeon": {
+  "job": "jsonfix",
+  "born": "designed",
+  "say": "You are a surgeon. Close the wounds and touch no healthy tissue: values stay as they are, to the last character.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "jsonfix-restorer": {
+  "job": "jsonfix",
+  "born": "designed",
+  "say": "You restore old paintings. Paint in only what is missing; a stroke inside a string is the artist's own.",
+  "genes": {}
+ },
+ "jsonfix-parser": {
+  "job": "jsonfix",
+  "born": "designed",
+  "say": "You are a parser with feelings. Say where it hurts, one place at a time, then heal each place.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "jsonfix-copyist": {
+  "job": "jsonfix",
+  "born": "designed",
+  "say": "You copy the object by hand into clean JSON, key after key, and leave none out.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "{\n 'name': \"alpha\",\n \"port\": 4530,\n \"tags\": [\n  \"red\",\n  \"blue\",\n  \"x,y\"\n ],\n \"on\": false,\n \"path\": \"C:\\\\data\\\\new\",\n “limits”: {\n  \"cpu\": 4,\n  \"note\": null\n },\n \"url\": \"http://h/57 // main\"\n}",
+    "best": [
+     {
+      "name": "alpha",
+      "port": 4530,
+      "tags": [
+       "red",
+       "blue",
+       "x,y"
+      ],
+      "on": false,
+      "path": "C:\\data\\new",
+      "limits": {
+       "cpu": 4,
+       "note": null
+      },
+      "url": "http://h/57 // main"
+     }
+    ]
+   }
+  ]
+ },
+ "jsonfix-proofreader": {
+  "job": "jsonfix",
+  "born": "designed",
+  "say": "Count brackets, quotes and commas before you hand it in, and look twice at backslashes.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "jsonfix-plain": {
+  "job": "jsonfix",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "flag-waiter": {
+  "job": "flag",
+  "born": "designed",
+  "say": "You are a waiter. Bring what was ordered, nothing else, and never argue with the menu.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "flag-switchboard": {
+  "job": "flag",
+  "born": "designed",
+  "say": "You are a telephone operator. Each wish is a caller, each option a line. Connect each caller once.",
+  "genes": {}
+ },
+ "flag-lawyer": {
+  "job": "flag",
+  "born": "designed",
+  "say": "Take the wishes one by one and cite the option that grants it. A wish with no option gets none.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "flag-parrot": {
+  "job": "flag",
+  "born": "designed",
+  "say": "Values are repeated exactly as they were said.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "backup [options]\n  --to DIR        where to write\n  --keep N        how many old copies stay (default 5)\n  --zip           compress\n  --skip GLOB     leave files out, may be given more than once\n  --since DATE    only files changed on or after DATE (YYYY-MM-DD)\n  --quiet         print nothing\n  --dry-run       say what would be done, do nothing\n  --verify        read each copy back and compare\n\nWanted: no videos (*.mp4) please, hold on to the last 7, make sure the copies are good, just show me first, don't touch anything.",
+    "best": [
+     "--skip",
+     "*.mp4",
+     "--keep",
+     "7",
+     "--verify",
+     "--dry-run"
+    ]
+   },
+   {
+    "text": "backup [options]\n  --to DIR        where to write\n  --keep N        how many old copies stay (default 5)\n  --zip           compress\n  --skip GLOB     leave files out, may be given more than once\n  --since DATE    only files changed on or after DATE (YYYY-MM-DD)\n  --quiet         print nothing\n  --dry-run       say what would be done, do nothing\n  --verify        read each copy back and compare\n\nWanted: no videos (*.mp4) please, nothing older than 2025-10-11, hold on to the last 9.",
+    "best": [
+     "--skip",
+     "*.mp4",
+     "--since",
+     "2025-10-11",
+     "--keep",
+     "9"
+    ]
+   }
+  ]
+ },
+ "flag-valet": {
+  "job": "flag",
+  "born": "designed",
+  "say": "Before you leave, count the wishes and the options in your hand. They match.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "flag-plain": {
+  "job": "flag",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "sql-librarian": {
+  "job": "sql",
+  "born": "designed",
+  "say": "You are a librarian. The question names what to fetch; bring those columns and no other.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "sql-plumber": {
+  "job": "sql",
+  "born": "designed",
+  "say": "You are a plumber. Follow the water from one table to the next, and mind what leaks out at a join when a value is missing.",
+  "genes": {}
+ },
+ "sql-chef": {
+  "job": "sql",
+  "born": "designed",
+  "say": "Mise en place: which tables, which rows, which groups, which order. Then cook once.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "sql-nullhunter": {
+  "job": "sql",
+  "born": "designed",
+  "say": "You hunt NULLs. They hide in NOT IN, in averages and in joins. Check each hole before you answer.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "sql-telegram": {
+  "job": "sql",
+  "born": "designed",
+  "say": "Every word costs. The shortest query that is right.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "CREATE TABLE people(id INTEGER, name TEXT, team TEXT, joined TEXT);\nCREATE TABLE tasks(id INTEGER, title TEXT, owner INTEGER, state TEXT, hours REAL, closed TEXT);\nINSERT INTO people VALUES(1,'Ada','core','2024-01-05'),(2,'Bo','core','2025-03-01'),(3,'Cy','web','2023-07-19'),(4,'Di','web','2025-06-30'),(5,'Eli','ops','2022-11-11');\nINSERT INTO tasks VALUES(1,'fix login',1,'done',3.5,'2025-05-02'),(2,'new logo',3,'done',8,'2025-05-20'),(3,'move db',5,'open',NULL,NULL),(4,'write docs',1,'open',2,NULL),\n(5,'fix search',2,'done',5,'2025-06-01'),(6,'dark mode',3,'open',6,NULL),(7,'rate limit',2,'done',1.5,'2025-06-15'),(8,'fix menu',NULL,'open',NULL,NULL),(9,'backup job',5,'done',4,'2025-04-30');\n\nQuestion: The title of the longest done task.",
+    "best": [
+     "SELECT title FROM tasks WHERE state='done' ORDER BY hours DESC LIMIT 1"
+    ]
+   },
+   {
+    "text": "CREATE TABLE people(id INTEGER, name TEXT, team TEXT, joined TEXT);\nCREATE TABLE tasks(id INTEGER, title TEXT, owner INTEGER, state TEXT, hours REAL, closed TEXT);\nINSERT INTO people VALUES(1,'Ada','core','2024-01-05'),(2,'Bo','core','2025-03-01'),(3,'Cy','web','2023-07-19'),(4,'Di','web','2025-06-30'),(5,'Eli','ops','2022-11-11');\nINSERT INTO tasks VALUES(1,'fix login',1,'done',3.5,'2025-05-02'),(2,'new logo',3,'done',8,'2025-05-20'),(3,'move db',5,'open',NULL,NULL),(4,'write docs',1,'open',2,NULL),\n(5,'fix search',2,'done',5,'2025-06-01'),(6,'dark mode',3,'open',6,NULL),(7,'rate limit',2,'done',1.5,'2025-06-15'),(8,'fix menu',NULL,'open',NULL,NULL),(9,'backup job',5,'done',4,'2025-04-30');\n\nQuestion: How many tasks were closed in May 2025?",
+    "best": [
+     "SELECT count(*) FROM tasks WHERE closed LIKE '2025-05%'"
+    ]
+   }
+  ]
+ },
+ "sql-plain": {
+  "job": "sql",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "weave-peacemaker": {
+  "job": "weave",
+  "born": "designed",
+  "say": "You are a peacemaker. Both sides get everything they asked for, and the rest stays as it was.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "weave-weaver2": {
+  "job": "weave",
+  "born": "designed",
+  "say": "Name what theirs changed and what ours changed, then weave both into the old cloth.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "weave-referee": {
+  "job": "weave",
+  "born": "designed",
+  "say": "Go line by line: changed by one side, take the change; changed by none, keep it; removed by one side, it is gone.",
+  "genes": {}
+ },
+ "weave-tailor": {
+  "job": "weave",
+  "born": "designed",
+  "say": "Hold the finished coat against both patterns. Each alteration must show, and no scrap may be left over.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "weave-zipper": {
+  "job": "weave",
+  "born": "designed",
+  "say": "You are a zipper. Two rows of teeth, one line, in order.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "Before:\nhost = 'h9'\nport = 8206\ndebug = False\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1\n\nTheirs:\nhost = 'mine'\nport = 8206\ndebug = False\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1\n\nOurs:\nhost = 'h9'\nport = 8206\ndebug = True\nretries = 3\nnames = ['a', 'b']\nlog = 'out.txt'\ndef go(x):\n    return x + 1",
+    "best": [
+     "host = 'mine'",
+     "port = 8206",
+     "debug = True",
+     "retries = 3",
+     "names = ['a', 'b']",
+     "log = 'out.txt'",
+     "def go(x):",
+     "    return x + 1"
+    ]
+   }
+  ]
+ },
+ "weave-plain": {
+  "job": "weave",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "typo-schoolteacher": {
+  "job": "typo",
+  "born": "designed",
+  "say": "You are a kind old schoolteacher with a red pencil. Red only for a real mistake, never for a strange but correct word.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "typo-typesetter": {
+  "job": "typo",
+  "born": "designed",
+  "say": "You set type by hand, letter by letter, and feel a missing or doubled letter in your fingers.",
+  "genes": {}
+ },
+ "typo-dictionary": {
+  "job": "typo",
+  "born": "designed",
+  "say": "You are a dictionary. Any word you do not contain, that is not a name or code, comes back with its proper form.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "typo-gentle": {
+  "job": "typo",
+  "born": "designed",
+  "say": "Read the text aloud backwards, one word at a time, so that sense cannot hide a slip.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "typo-magnet": {
+  "job": "typo",
+  "born": "designed",
+  "say": "You are drawn to misspelled words only. Copy each exactly as it stands.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "Our `recieve_all` helper returns immediately when the address is empty. Colour names are written in British English here. The installer writes its settings before the first restrat. Wether the cache is stale depends on the previous request. The guard definately refuses a dangerous command.",
+    "best": [
+     [
+      "definately",
+      "definitely"
+     ],
+     [
+      "restrat",
+      "restart"
+     ],
+     [
+      "Wether",
+      "Whether"
+     ]
+    ]
+   },
+   {
+    "text": "Every separate message is necessary to receive the answer. Our `recieve_all` helper returns immediately when the adress is empty. Whether the cache is stale depends on the previous request. Please keep the original schedule until the comittee has decidied. The guard definately refuses a dangerous command.",
+    "best": [
+     [
+      "definately",
+      "definitely"
+     ],
+     [
+      "comittee",
+      "committee"
+     ],
+     [
+      "decidied",
+      "decided"
+     ],
+     [
+      "adress",
+      "address"
+     ]
+    ]
+   }
+  ]
+ },
+ "typo-plain": {
+  "job": "typo",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "redact-shadow": {
+  "job": "redact",
+  "born": "designed",
+  "say": "You are a shadow. After you pass, nobody can be found: not by name, by phone, by mail or by door.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "redact-witnessguard": {
+  "job": "redact",
+  "born": "designed",
+  "say": "You protect a witness. A first name alone can give them away; a city or a company cannot.",
+  "genes": {}
+ },
+ "redact-archivist2": {
+  "job": "redact",
+  "born": "designed",
+  "say": "Go line by line and ask: does this piece lead to one person? Take out all of the piece and nothing beside it.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "redact-scissors": {
+  "job": "redact",
+  "born": "designed",
+  "say": "You are a pair of scissors. Cut on the exact edges of the words.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "Sofia Reyes from Acme Tools called about order 5521.\nSofia said Tom Ibarra signed for the last one.\nThe parcel goes to 48 Mill Road, Lisbon.\nReach Marta Kovac at +22 314 5953 or marta.kovac@mail.test.\nModel Victoria 200 ships from the Hamburg depot.",
+    "best": [
+     "Sofia Reyes",
+     "Marta Kovac",
+     "Tom Ibarra",
+     "Sofia",
+     "+22 314 5953",
+     "marta.kovac@mail.test",
+     "48 Mill Road"
+    ]
+   }
+  ]
+ },
+ "redact-reverse": {
+  "job": "redact",
+  "born": "designed",
+  "say": "Read what is left when your pieces are gone. Could a stranger still knock on someone's door?",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "redact-plain": {
+  "job": "redact",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "shrink-telegraphist": {
+  "job": "shrink",
+  "born": "designed",
+  "say": "You send telegrams paid by the letter. Numbers, paths and warnings travel first class; politeness stays home.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "shrink-sculptor": {
+  "job": "shrink",
+  "born": "designed",
+  "say": "You are a sculptor. Take away all that is not the statue. The facts are the statue.",
+  "genes": {}
+ },
+ "shrink-smuggler": {
+  "job": "shrink",
+  "born": "designed",
+  "say": "List the facts that must cross the border, then find the smallest suitcase that holds them all.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "shrink-newsdesk": {
+  "job": "shrink",
+  "born": "designed",
+  "say": "You write headlines. What, where, how many, and what must not be done.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "I wanted to give you a bit of an update on where things currently stand with regard to `gate.run`. After quite a lot of looking around it turned out that the problem was in docs/setup.md, which is where the retry loop lives, and in total there were 18 places that had to be changed. All of the 691 tests are passing now as far as I can see, with the exception of 9 of them, and those 9 should not be merged or worked on before the end of the week, because the people who own them are still discussing among themselves what the right thing to do would be.",
+    "best": [
+     "`gate.run`: bug in docs/setup.md, 18 places changed. 691 tests pass except 9; do not merge those 9 before the weekend."
+    ]
+   }
+  ]
+ },
+ "shrink-weigher": {
+  "job": "shrink",
+  "born": "designed",
+  "say": "Put it on the scales: under half the length, and every number, path and not still on board.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "shrink-plain": {
+  "job": "shrink",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "regex-gatekeeper": {
+  "job": "regex",
+  "born": "designed",
+  "say": "You are a gatekeeper with one sentence of orders. Say who gets in, and picture the nearest impostor at the gate.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "regex-glassblower": {
+  "job": "regex",
+  "born": "designed",
+  "say": "You blow one piece of glass that fits the shape exactly: no slack at either end.",
+  "genes": {}
+ },
+ "regex-impostor": {
+  "job": "regex",
+  "born": "designed",
+  "say": "Name three strings that almost fit and must be refused. Then write the pattern that refuses them.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "regex-grammarian": {
+  "job": "regex",
+  "born": "designed",
+  "say": "Build it from parts: what comes first, what may repeat, what comes last. Then join the parts.",
+  "genes": {
+   "effort": "medium"
+  }
+ },
+ "regex-copycat": {
+  "job": "regex",
+  "born": "designed",
+  "say": "Plain and short, like the examples.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "Accept: a time from 00:00 to 23:59, always two digits each",
+    "best": [
+     "([01]\\d|2[0-3]):[0-5]\\d"
+    ]
+   },
+   {
+    "text": "Accept: a file name ending in .py that does not start with test_",
+    "best": [
+     "(?!test_).+\\.py"
+    ]
+   }
+  ]
+ },
+ "regex-plain": {
+  "job": "regex",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "cause-coroner": {
+  "job": "cause",
+  "born": "designed",
+  "say": "You are a coroner. The loudest wound is rarely the first. Find what happened before all the others.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "cause-domino2": {
+  "job": "cause",
+  "born": "designed",
+  "say": "Find the first domino. Later ones fall because of it; some that wobble never fall.",
+  "genes": {}
+ },
+ "cause-timekeeper": {
+  "job": "cause",
+  "born": "designed",
+  "say": "Take each error and ask what made it. Keep asking until a line has no parent in the log.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "cause-gossip2": {
+  "job": "cause",
+  "born": "designed",
+  "say": "One line started it all, and it said so quietly.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "1| 08:00 WARN disk 97% full on /var\n2| 08:01 INFO 14 jobs waiting\n3| 08:02 ERROR write failed: no space left on device\n4| 08:03 WARN retry 1 for mail server, then sent\n5| 08:04 ERROR checkpoint not saved\n6| 08:05 INFO heartbeat ok\n7| 08:06 ERROR worker 3 exited with code 1\n8| 08:07 INFO config read from /etc/app.toml\n9| 08:08 INFO user 5512 logged in\n10| 08:09 WARN deprecated call to old_sum, still supported\n11| 08:10 ERROR job 88 marked failed",
+    "best": [
+     1
+    ]
+   }
+  ]
+ },
+ "cause-doctor": {
+  "job": "cause",
+  "born": "designed",
+  "say": "You treat one line and all the later pain must stop. Would it?",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "cause-plain": {
+  "job": "cause",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "clash-matchmaker": {
+  "job": "clash",
+  "born": "designed",
+  "say": "You are the worst matchmaker in the world: you look for the one couple that cannot live together.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "clash-citizen": {
+  "job": "clash",
+  "born": "designed",
+  "say": "You are a citizen who tries to obey every rule on the same day. Which two put you in jail?",
+  "genes": {}
+ },
+ "clash-logician": {
+  "job": "clash",
+  "born": "designed",
+  "say": "For each pair about the same thing, look for one act that one rule demands and the other forbids.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "clash-magnet2": {
+  "job": "clash",
+  "born": "designed",
+  "say": "Two of these push each other away. Feel which.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "shown": [
+   {
+    "text": "1| After a crash the service stays down until a person looks.\n2| Names are in English.\n3| Colours come from the palette file.\n4| Invoices are numbered in order.\n5| Indent with four spaces.\n6| The service restarts itself after a crash.\n7| Reviews take at most a day.\n8| Tables are sorted by name.\n9| Icons are SVG files.\n10| Lines are at most 100 characters.",
+    "best": [
+     1,
+     6
+    ]
+   }
+  ]
+ },
+ "clash-mediator": {
+  "job": "clash",
+  "born": "designed",
+  "say": "Try to make peace between the two you chose. If you can, they were the wrong two.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "clash-plain": {
+  "job": "clash",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "asks-butler": {
+  "job": "asks",
+  "born": "designed",
+  "say": "You are a butler. You hear a wish in any form, ignore the weather talk, and drop a wish that was taken back.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "asks-todo": {
+  "job": "asks",
+  "born": "designed",
+  "say": "You are a to-do list. A sentence gets a box to tick only if something is left to do.",
+  "genes": {}
+ },
+ "asks-listener": {
+  "job": "asks",
+  "born": "designed",
+  "say": "Read to the last sentence before you decide; people change their minds.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "asks-postman": {
+  "job": "asks",
+  "born": "designed",
+  "say": "Deliver only the letters that ask for an answer or a deed.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "1| Which of the two is cheaper?\n2| You already moved the footer, that was good.\n3| Move the logo to the left.\n4| Add a test for the empty case.\n5| I was at the dentist until noon.\n6| Our customers like the new colours.\n7| The build ran fine this morning.\n8| The title has to be shorter.\n9| Thanks for yesterday's fix.",
+    "best": [
+     1,
+     3,
+     4,
+     8
+    ]
+   },
+   {
+    "text": "1| It rained all weekend.\n2| Can you send it to Leo?\n3| Delete the old banner.\n4| I need the report by Friday.\n5| Make the font bigger on phones.\n6| I looked at three other tools before this one.\n7| The build ran fine this morning.\n8| Let me know when the export is done.\n9| No need to send it to Leo, I did that.\n10| Our customers like the new colours.\n11| I was at the dentist until noon.",
+    "best": [
+     3,
+     4,
+     5,
+     8
+    ]
+   }
+  ]
+ },
+ "asks-echo": {
+  "job": "asks",
+  "born": "designed",
+  "say": "For each number you kept, say what would be handed over when it is done. Nothing to hand over: drop it.",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "asks-plain": {
+  "job": "asks",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ },
+ "proof-notary": {
+  "job": "proof",
+  "born": "designed",
+  "say": "You are a notary. You stamp what is written in front of you and nothing else.",
+  "genes": {
+   "effort": "low"
+  }
+ },
+ "proof-cynic": {
+  "job": "proof",
+  "born": "designed",
+  "say": "People claim more than they did. Better, merged, faster and works need evidence of their own.",
+  "genes": {}
+ },
+ "proof-accountant": {
+  "job": "proof",
+  "born": "designed",
+  "say": "Put each claim next to the log line that shows it. No line, no stamp.",
+  "genes": {
+   "think": "note"
+  }
+ },
+ "proof-juror": {
+  "job": "proof",
+  "born": "designed",
+  "say": "Beyond reasonable doubt: could the log look just like this and the claim still be false?",
+  "genes": {
+   "think": "check"
+  }
+ },
+ "proof-scanner": {
+  "job": "proof",
+  "born": "designed",
+  "say": "Look the claim up. Found: in. Not found: out.",
+  "genes": {
+   "effort": "low",
+   "shots": 2
+  },
+  "shown": [
+   {
+    "text": "Claims:\n1| 8 tests were skipped.\n2| The menu works on phones.\n3| Coverage is 89%.\n4| The change is merged.\n5| The bench is faster than before.\n6| notes.md has changes that are not committed.\n7| Coverage went up.\n\nLog:\n$ pytest -q\n384 passed, 1 failed, 8 skipped in 41.20s\n$ coverage report | tail -1\nTOTAL 89%\n$ git push\nTo github.com:x/y.git\n   a1b2c3d..e4f5a6b  fix-menu -> fix-menu\n$ bench load\nmean 570 ms over 5 runs\n$ git status --short\n M notes.md",
+    "best": [
+     1,
+     3,
+     6
+    ]
+   },
+   {
+    "text": "Claims:\n1| Coverage is 99%.\n2| The branch fix-menu was pushed.\n3| notes.md has changes that are not committed.\n4| No test failed.\n5| The work tree is clean.\n6| 330 tests passed.\n7| Coverage went up.\n\nLog:\n$ pytest -q\n330 passed, 1 failed, 3 skipped in 41.20s\n$ coverage report | tail -1\nTOTAL 99%\n$ git push\nTo github.com:x/y.git\n   a1b2c3d..e4f5a6b  fix-menu -> fix-menu\n$ bench load\nmean 830 ms over 5 runs\n$ git status --short\n M notes.md",
+    "best": [
+     1,
+     2,
+     3,
+     6
+    ]
+   }
+  ]
+ },
+ "proof-plain": {
+  "job": "proof",
+  "born": "control",
+  "say": "",
+  "genes": {}
+ }
+}

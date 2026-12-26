@@ -29,6 +29,22 @@ To breed for another repo: `install.py <repo> --lab`, then there `hive_exam.py w
 Race only in a clean clone: a session that can read `sheets/` finds the answers there.
 `race seek|sift` asks one question a session; `race table|rot` gives one session the whole batch.
 
+## `mite/`: one small job, one character
+
+Bees read much. A mite gets one short text and does one thing to it: 24 jobs, such as `mend` (the one wrong line of a file),
+`cron`, `secret`, `order`, `regex`, `redact`. Each job has ten bots and a control: five characters designed by hand
+(`founders.txt`), five bred from the best of them by the hive's crossing rule, and the plain task with no character.
+
+Install: `python loadout/kits/hive/mite/mite.base/install.py <repo>`. Nothing is wired. `mite.py jobs` prints the jobs, what
+each reads and which bot does it; `mite.py cron -` reads the text from stdin; `mite.py board` prints every score.
+
+| File in `mite/mite.base/` | What it does |
+|---|---|
+| `mite.py` | the genes, the prompt, the command |
+| `mite_jobs.py` | the 24 tasks and their graders; `mite_sheets.py` writes the questions from this repo and from generators |
+| `mite_breed.py` | the tournament: practice, breeding, the held-out final. `run` costs money and stops at `--cap` |
+| `mites.json` | every bot with its exam, the failures too. Written by `mite_breed.py crown`, never by hand |
+
 ## What it saves (measured 2026-12-25, GHM's own code, Opus as the big model)
 
 Opus sessions at the price the CLI reported, bots as if nothing was cached and added to the helped session's bill. "Alone" is the bot called by a person, a script or a flow; "helper" is a whole Opus session told to use it.
