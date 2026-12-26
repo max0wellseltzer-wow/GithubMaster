@@ -36,7 +36,7 @@ function benchIn(J){const s=J.s,w=J.w||{command:'Claude wants to run',write:'Cla
 function benchDraw(live){const J=B1;$('bench').hidden=!benchOn()||!J;storyDraw();if($('bench').hidden)return;if(FO&&!live)return followDraw();if(live&&FO)followEnd();if(bRows&&veiled())return veil(live);const[w,t]=benchIn(J),E=bRows&&benchEnd(J,bRows),a=$('bIn'),b=$('bOut');
  a.replaceChildren(el('small',{textContent:w}),marks(el('pre',{}),t));
  if(!E){b.className='bp';b.replaceChildren(el('small',{textContent:'What comes out'}),el('b',{textContent:'…'}))}
- else{const who=E.stop||E.sw,L=[];if(E.notes?.length)for(const r of E.notes.slice(0,2))L.push(el('p',{className:'bn'},el('i',{textContent:'+ '+nameOf(r.m)+': '}),clean(r.text)));
+ else{const who=E.stop||E.sw,L=[];if(E.notes?.length)for(const r of E.notes.slice(0,4))L.push(el('p',{className:'bn'},el('i',{textContent:'+ '+nameOf(r.m)+': '}),clean(r.text)));
   if(E.sw?.from){const p=el('span',{className:'bbar'},el('i',{style:`width:${clamp(100*E.sw.to/E.sw.from,2,100)}%`}));p.title='How much of it is left';L.unshift(p)}
   b.className='bp '+(E.ok?'ok':'bad');b.replaceChildren(el('small',{textContent:!GHM?'What comes out, with GHM switched off':who?`What comes out, after ${nameOf(who.m)}`:'What comes out'}),el('b',{textContent:E.big}),...L,...(E.sub?[el('p',{textContent:E.sub})]:[]),...(bWas&&bWas!==E.big?[el('p',{className:'bw',textContent:'Before: '+bWas})]:[]));
   if(!E.ok&&GHM&&!J.id&&!storyOn())fixFor(J).then(n=>{if(n&&B1===J&&b.classList.contains('bad')&&!b.querySelector('.fix'))b.children[1].after(btn('Plug in '+nameOf(n),()=>{audio();add(n)},'go fix'))});
@@ -44,7 +44,7 @@ function benchDraw(live){const J=B1;$('bench').hidden=!benchOn()||!J;storyDraw()
  benchGauge(E);benchLeds();benchPath();if(E){sourSet(J,E);storyTick(E)}}
 /* the module that ends this trouble: measured beforehand on GHM's real code, the most to the point first */
 let pwT;async function fixFor(J){if(J.i==null)return;const pw=await(pwT??=power()).catch(()=>({})),l=Object.keys(pw).filter(n=>P[n]?.st==='live'&&!['claude','autotrade','loom'].includes(P[n].k)&&pw[n].d.includes(J.i)),at=n=>START.includes(n)?0:1+pw[n].b*9+pw[n].d.length-(P[n].k==='guards'?2:0);
- return l.some(n=>S.mods.some(m=>m.n===n&&!m.off?.length))?null:l.filter(n=>!S.mods.some(m=>m.n===n)).sort((a,b)=>at(a)-at(b))[0]}
+ return l.some(n=>S.mods.some(m=>m.n===n&&!m.off?.length))?null:l.filter(n=>!S.mods.some(m=>kinOf(m.n).includes(n))).sort((a,b)=>at(a)-at(b))[0]}
 /* the knob's own travel, with the job's size marked on it */
 function benchGauge(E){const J=B1,k=bKnob,g=$('bWhy');g.replaceChildren();if(!k||!J.id||J.id!==k.id||!E)return g.hidden=true;g.hidden=false;hum(E,J,k);const sc=scale(k.kk[1],knTop(k.kk)),v=J.v,at=x=>clamp(sc.from(x),0,1)*100,r=bRows.find(x=>x.m===k.n&&(isBad(x.v)||x.v==='swap'));
  const bar=el('div',{className:'bg'},el('i',{className:'bv',style:`width:${at(v)}%`}),el('i',{className:'bq',style:`left:${at(J.q)}%`}));

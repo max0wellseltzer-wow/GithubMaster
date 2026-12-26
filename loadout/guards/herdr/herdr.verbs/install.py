@@ -30,6 +30,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks" / "herdr_guard.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "herdr_guard.py", dest)
+    settings_merge.place(G / "kits", repo, "hookkit.py")
     settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash|PowerShell",
                                                 "hooks": [{"type": "command", "command": HOOK}]}]},
                          deny=["Edit(.claude/hooks/herdr_guard.py)"])
@@ -38,7 +39,7 @@ def install(repo: Path) -> None:
 def selftest() -> int:
     import json
     import tempfile
-    want = ['.claude/hooks/herdr_guard.py', '.claude/settings.json']
+    want = ['.claude/hooks/herdr_guard.py', '.claude/hooks/hookkit.py', '.claude/settings.json']
     with tempfile.TemporaryDirectory() as t:
         repo = Path(t)
         def tree() -> dict:
