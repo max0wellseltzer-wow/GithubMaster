@@ -1616,7 +1616,7 @@
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Bash",
+      "matcher": "Bash|PowerShell|Monitor",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_running.py\" --hook"
      }
     ]
@@ -3248,6 +3248,145 @@
     "which TODOs were added lately",
     "list the FIXMEs"
    ]
+  },
+  {
+   "piece": "maps.task",
+   "from": "maps.base",
+   "kind": "auto",
+   "moment": "the owner's request names something in this repo, or its words are clearly about some of its files or one of GithubMaster's tools",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "SessionStart",
+     "matcher": "startup|clear|resume"
+    }
+   ],
+   "does": "hands over the file and line of each name, who uses it, and the files that answer to the words; a session's start only brings the map up to date, without a word",
+   "timeout": 4,
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "maps.lost",
+   "from": "maps.base",
+   "kind": "auto",
+   "moment": "a search finds nothing, or a fourth search in a row without an edit",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Grep|Glob"
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash",
+     "when": {
+      "command": "\\b(grep|rg|find|fd)\\b"
+     }
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash",
+     "when": {
+      "command": "\\b(grep|rg|find|fd)\\b"
+     }
+    }
+   ],
+   "does": "gives the name one slip away and where it is, or the files the words point to that the search did not show",
+   "timeout": 4,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Grep|Glob|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "maps.build",
+   "from": "maps.base",
+   "kind": "auto",
+   "moment": "before a new code file is written",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write"
+    }
+   ],
+   "does": "names what already defines the same thing or does the same job; refuses once a file that copies a function of this repo, body and all",
+   "timeout": 4,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Edit|MultiEdit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "maps.touch",
+   "from": "maps.base",
+   "kind": "auto",
+   "moment": "before an edit of a file five others use, or of a definition's own line",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|MultiEdit"
+    }
+   ],
+   "does": "names the files that use it and its tests, once",
+   "timeout": 4,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Edit|MultiEdit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "maps.back",
+   "from": "maps.base",
+   "kind": "auto",
+   "moment": "a compaction in a session that was changing files",
+   "on": [
+    {
+     "event": "SessionStart",
+     "matcher": "compact"
+    }
+   ],
+   "does": "gives back the files it was changing, what each is and how many use it",
+   "timeout": 4,
+   "hooks": {
+    "SessionStart": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/maps.py\" --hook \"$GHM/loadout\""
+     }
+    ]
+   }
   }
  ],
  "files": {
@@ -3316,6 +3455,7 @@
   ".claude/hooks/lift_second.py": "kits/test/lift/lift.second/lift_second.py",
   ".claude/hooks/lift_tests.py": "kits/test/lift/lift.tests/lift_tests.py",
   ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
+  ".claude/hooks/maps.py": "kits/find/maps/maps.base/maps.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
   ".claude/hooks/nap_outside.py": "checks/nap/nap.outside/nap_outside.py",

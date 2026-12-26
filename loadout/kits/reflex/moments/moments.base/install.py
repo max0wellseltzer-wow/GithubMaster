@@ -10,7 +10,8 @@ packed away, the piece tests of that day found 160 worth having; nobody had turn
 name in a stack to know about (workshop/research/2026-12-24_pieces-at-their-moment/README.md).
 What it adds: moments.py, its table and the pieces' scripts in <repo>/.claude/moments/ (two tools in .claude/bin/), and one
 hook an event that runs moments.py. rows.jsonl says when each piece wakes and is edited by hand; moments.json adds what
-the installers wire and copy, made by build. A piece's own rules, settings and start text are not brought: only its script.
+the installers wire and copy, made by build. `from` names the piece whose installer a row uses, where one piece wakes at
+several moments that are each switched on their own. A piece's own rules, settings and start text are not brought: only its script.
 nearest: switchboard.base (switches for hooks a workspace already has); delta: hooks it does not have, asleep.
 Cost every session: 0 bytes at start; one process an event, more only for the rows that match. Safe to run again.
 Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
@@ -78,7 +79,7 @@ def build() -> dict:
     """The table the hook reads: each row with its piece's hooks, and where each script comes from in GithubMaster."""
     awake = [row for row in rows() if row["kind"] != "leave"]
     with ThreadPoolExecutor(4) as pool:
-        made = list(pool.map(installed, [row["piece"] for row in awake]))
+        made = list(pool.map(installed, [row.get("from", row["piece"]) for row in awake]))
     sources: dict = {}
     for path in G.rglob("*"):
         if path.is_file() and "__pycache__" not in path.parts:
