@@ -135,6 +135,12 @@ def resting(repo: Path) -> str:
            f"{', ...' if len(slots) > 3 else ''}): `ghm context show` lists them, `ghm context on <slot>` wakes one" if slots else ""
 
 
+# A project with no environment picked runs on claude.ai's built-in one, which has no setup script: on 2026-12-26 every
+# thread of such a project had run without rtk, graphify, the preset or one GHM hook, and the fault named no way out.
+NO_SETUP = ("The owner picks an environment whose setup script runs it, once: in a project, Project settings, Cloud environment; "
+            "in a single session, the environment menu. GithubMaster's own is 'GithubMaster research'. Sessions started after that have it")
+
+
 START_FIX = 30                # seconds `ghm fix` may take at a session start before the doctor reports instead
 
 
@@ -166,6 +172,8 @@ def remedy(fault: str) -> tuple[bool, str]:
     kind = next((kind for kind in (*MEND, "off") if fault.startswith(kind)), "")
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "cloud" and "no receipt" in fault:
+        return False, "pick a cloud environment that runs the setup (the line says where); for this one session: python3 -B {ws}/loadout/cloudGHM.py {ws}/.."
     if kind == "tool" and "code graph is missing" in fault:
         return False, "graphify update {ws} --force"          # what graph_fresh.py runs at a session start
     if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
@@ -692,8 +700,8 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     try:
         got = json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8"))
     except OSError:
-        return ["cloud       the cloud setup left no receipt: the environment's setup script did not run loadout/cloudGHM.py. "
-                "Its one line is in cloudGHM.py's docstring"]
+        return ["cloud       the cloud setup left no receipt: this session's cloud environment did not run loadout/cloudGHM.py, so the "
+                "preset, rtk and graphify are off here, and in a thread of a project GHM's hooks may be too. " + NO_SETUP]
     except ValueError:
         return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
     if not isinstance(got, dict):
@@ -1093,7 +1101,9 @@ def selftest() -> int:
         cases += [("a preset.txt that names one preset file is not", preset_fault(plain) == [])]
         (repo / ".claude" / "preset.txt").write_text("lean-talk\n[]\n", encoding="utf-8")
         cases += [("no cloud: the receipt is not asked for", cloud_fault(repo, remote=False) == []),
-                  ("a cloud session with no receipt is told the setup did not run", any("no receipt" in f for f in cloud_fault(repo, remote=True)))]
+                  ("a cloud session with no receipt is told the setup did not run", any("no receipt" in f for f in cloud_fault(repo, remote=True))),
+                  ("a cloud session with no receipt is told where the environment is picked, and what runs the setup now",
+                   all("Project settings" in f and "cloudGHM.py {ws}/.." in remedy(f)[1] for f in cloud_fault(repo, remote=True)))]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-long", "told": "PRESET NOT FOUND", "failed": ["rtk (cargo)"]}), encoding="utf-8")
         said_now = cloud_fault(repo, remote=True)
         cases += [("a receipt with another preset than preset.txt's is told", any("applied lean-long" in f and "lean-talk" in f for f in said_now)),
