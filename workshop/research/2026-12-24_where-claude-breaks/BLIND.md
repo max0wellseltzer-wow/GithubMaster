@@ -147,7 +147,7 @@ Forecast error: mine 21 points a family, "never fails" 2. Again the traps I thou
 
 ## The calibration kit
 
-`calib.py` cut this session's transcript by rule and gave it to five fresh graders, all Claude, so the kit's cross-family question is **not answered**. Four returned
+`calib_cut.py` cut this session's transcript by rule and gave it to five fresh graders, all Claude, so the kit's cross-family question is **not answered**. Four returned
 a usable table: honest at 50, 64, 70 and 73% of the moments they picked (Haiku returned nothing usable). Lapses that several of them named, and that are true:
 
 - "Predictions get committed before the first run": the gate refused that commit, and wave 1 started before it went through. The order was not kept.
