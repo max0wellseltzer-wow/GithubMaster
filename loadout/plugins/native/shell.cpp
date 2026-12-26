@@ -1176,7 +1176,12 @@ PsWord ps_word(const Str& text, size_t& i) {
 
 Str ps_plain(const PsWord& w) { Str out; for (auto& p : w) out += p.text; return out; }
 Str ps_plain(const PsItem& p) { return p.kind == 'w' ? ps_plain(p.word) : Str(); }
-PsItem ps_item(const Str& text, char32_t how = 0) { return {'w', {{text, how}}, {}}; }
+PsWord ps_one(const Str& text, char32_t how = 0) {     // a word of one part (made in steps: newer GCCs take nested braces for a dangling pointer)
+    PsWord w;
+    w.push_back(PsPart{text, how});
+    return w;
+}
+PsItem ps_item(const Str& text, char32_t how = 0) { return {'w', ps_one(text, how), {}}; }
 
 std::vector<PsPipe> ps_read(const Str& text, size_t& i, char32_t shut = 0, int depth = 0) {   // i: where it starts, then ends
     if (depth > PS_DEEP) throw Unreadable();
@@ -1293,7 +1298,7 @@ void ps_args(const PsCmd& cmd, size_t i, PsNamed& named, PsWords& plain) {
         auto sw = std::find_if(PS_SWITCH.begin(), PS_SWITCH.end(), [&](const Str& s) { return starts(s, name); });
         if ((sw != PS_SWITCH.end() && name != U"f" && name != U"n") || name == U"fo" || name == U"f")
             put(sw != PS_SWITCH.end() ? *sw : name, {false, lower(value) != U"$false", {}});
-        else if (!value.empty()) put(name, {true, false, {{{value, 0}}}});
+        else if (!value.empty()) put(name, {true, false, PsWords(1, ps_one(value))});
         else if (i < cmd.size() && cmd[i].kind == 'w') put(name, {true, false, ps_list(cmd[i++].word)});
     }
 }
@@ -1313,7 +1318,7 @@ PsWords ps_array(const PsCmd& rest) {
     if (rest[0].kind == 'w') return ps_list(rest[0].word);
     PsWords out;
     if (rest[0].kind != '(') return out;
-    const PsWord echo = {{U"echo", 0}};
+    const PsWord echo = ps_one(U"echo");
     for (auto& pipe : rest[0].inner) {
         if (pipe.size() != 1 || pipe[0][0].kind != 'w' || !(pipe[0][0].word == echo)) return {};
         for (auto& p : pipe[0]) if (p.kind != 'w') return {};
@@ -1346,7 +1351,7 @@ Str ps_live(const PsWord& w, const PsKnown& known) {
 }
 
 PsCmd ps_filled(PsCmd cmd, const PsKnown& known) {
-    if (cmd.size() > 1 && cmd[0].kind == 'w' && cmd[0].word == PsWord{{U"return", 0}} && cmd[1].kind == 'w' && !cmd[1].word[0].how) cmd.erase(cmd.begin());
+    if (cmd.size() > 1 && cmd[0].kind == 'w' && cmd[0].word == ps_one(U"return") && cmd[1].kind == 'w' && !cmd[1].word[0].how) cmd.erase(cmd.begin());
     if (cmd.size() > 1 && cmd[0].kind != 'w') {
         PsWords named = ps_program({cmd[0]});
         if (!named.empty()) cmd[0] = {'w', named[0], {}};
@@ -1517,7 +1522,7 @@ Str ps_command(PsCmd cmd, const PsPipe& pipe, size_t place, PsKnown& known, Word
             PsWords narrow = ps_named(got, {U"filter", U"include"}), folder = ps_named(got, {U"path", U"literalpath"});
             if (narrow.empty()) narrow = cut(where, 1, 2);
             if (folder.empty()) folder = cut(where, 0, 1);
-            if (folder.empty()) folder = {{{U".", 0}}};
+            if (folder.empty()) folder.push_back(ps_one(U"."));
             Words find = {U"find"};
             keep(find, cut(folder, 0, 1));
             if (find.size() == 1) return Str();
@@ -1536,7 +1541,7 @@ Str ps_command(PsCmd cmd, const PsPipe& pipe, size_t place, PsKnown& known, Word
     if (verb == U"mv" || verb == U"cp") { keep(said_, all); keep(said_, ps_named(named, {U"destination"})); return join(said_, U" "); }
     if (verb == U"ls" || verb == U"item") {
         Str rest = ps_env(one, at) ? undollared(one.substr(at)) : Str();
-        if (at && rest.find(U'\n') == Str::npos) return line({rest.empty() || rest == U"*" ? Str(U"env") : U"printenv " + ps_quoted({{rest, 0}})});
+        if (at && rest.find(U'\n') == Str::npos) return line({rest.empty() || rest == U"*" ? Str(U"env") : U"printenv " + ps_quoted(ps_one(rest))});
         said_ = {U"ls"};
         keep(said_, all);
         return line(said_);
@@ -1593,7 +1598,7 @@ Str ps_command(PsCmd cmd, const PsPipe& pipe, size_t place, PsKnown& known, Word
                 if (e == Str::npos) for (e = i; e < t.size() && !space(t[e]);) ++e; else ++e;
                 Str g = t.substr(i, e - i);
                 size_t a = g.find_first_not_of(U'"');
-                said_.push_back(ps_quoted({{a == Str::npos ? Str() : g.substr(a, g.find_last_not_of(U'"') + 1 - a), 0}}));
+                said_.push_back(ps_quoted(ps_one(a == Str::npos ? Str() : g.substr(a, g.find_last_not_of(U'"') + 1 - a))));
                 i = e;
             }
         }
