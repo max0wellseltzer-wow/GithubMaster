@@ -199,7 +199,7 @@ def selftest() -> int:
     sonnet = {"model": "claude-sonnet-5-5", "input": 1000, "output": 500, "cache_read": 10000, "cache_write_5m": 2000, "cache_write_1h": 0}
     usd = sum(bill.cost(table, sonnet).values())
     bad += [f"a Sonnet 5.5 request costs ${usd:.6f}, not $0.0130 by hand"] * (abs(usd - 0.013) > 1e-9)
-    bad += ["a name that starts like a table row was priced as that row"] * (bill.price_of(table, "claude-opus-5-6") is not None)
+    bad += ["a name that starts like a table row was priced as that row"] * (bill.price_of(table, "claude-opus-5-60") is not None)
     bad += ["a dated name was not priced under its own row"] * (bill.price_of(table, "claude-sonnet-5-5-20261001") is None)
     # Haiku 5.5 over 100,000 prompt tokens: a 150,000 read takes the tier, 150,000 x $0.05 + 1,000 x $2.50 = $0.0100;
     # at 90,000 the standard row applies, 90,000 x $0.01 + 1,000 x $0.50 = $0.0014.

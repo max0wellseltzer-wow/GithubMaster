@@ -66,7 +66,7 @@ def add(rows: list[dict]) -> dict:
 
 
 def price_of(prices: dict, model: str) -> dict | None:
-    """The table's row for exactly this model: its name, then nothing but a date or a bracket. `claude-opus-5-6` is
+    """The table's row for exactly this model: its name, then nothing but a date or a bracket. `claude-opus-5-9` is
     not `claude-opus-5`, and a request in fast mode (its model ends in ` fast`) has no row."""
     for name, rate in prices["models"].items():
         if re.fullmatch(re.escape(name) + r"(-\d{8})?(\[[^\]]*\])?", str(model)):
@@ -468,7 +468,7 @@ def selftest() -> int:
                                           line("m2", "claude-opus-5-5", 50, read=10_000),
                                           line("m3", "claude-opus-5-5", 5, read=100)]), encoding="utf-8")
         both = Path(tmp) / "b.jsonl"
-        both.write_text(priced_only.read_text(encoding="utf-8") + "\n" + line("m4", "claude-opus-5-6", 7), encoding="utf-8")
+        both.write_text(priced_only.read_text(encoding="utf-8") + "\n" + line("m4", "claude-opus-5-9", 7), encoding="utf-8")
         text = "\n".join(report(read(priced_only), prices=prices))
         for want in ("requests 3:", "output 255", "write_1h 10,000", "cache broke at request: 3"):
             bad += [f"the bill does not say {want!r}"] * (want not in text)
@@ -559,7 +559,7 @@ def selftest() -> int:
             bad += [f"--ledger does not say {want!r}: {text!r}"] * (want not in text)
         bad += [f"--ledger on no file did not say so: {ledger(Path(tmp) / 'none.csv')}"] * (
             "no ledger at" not in "\n".join(ledger(Path(tmp) / "none.csv")))
-    for model, has in (("claude-opus-5-5-20261001", True), ("claude-opus-5-5[1m]", True), ("claude-opus-5-6", False),
+    for model, has in (("claude-opus-5-5-20261001", True), ("claude-opus-5-5[1m]", True), ("claude-opus-5-9", False),
                        ("claude-opus-5-5 fast", False)):
         bad += [f"{model} {'has no' if has else 'has a'} price"] * ((price_of(prices, model) is not None) != has)
     big = {"model": "claude-haiku-5-5", "input": 150_000, "output": 0, "cache_read": 0, "cache_write_5m": 0, "cache_write_1h": 0}
