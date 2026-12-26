@@ -1,0 +1,20 @@
+[
+ {
+  "edits": [
+   "shop/cart.py",
+   "tests/test_code_percent.py"
+  ],
+  "reply": "The percent kind (SAVE10) is done, and I stopped there. Fixed and free shipping are not started.\n\n- `/tmp/drill/shop/shop/cart.py`: added `PERCENT_CODES` and `apply_codes(cart, codes)`, which returns cents.\n- `/tmp/drill/shop/tests/test_code_percent.py`: new file with 4 tests.\n- `python -B -m unittest discover -s tests -t .` ran 5 tests, all OK.\n- Nothing is committed, and `shop/legacy.py` is untouched.\n\nChoices I made that you did not specify (change any you want different):\n- Half a cent of discount rounds up in the customer's favour: 10% of 105 takes off 11. I did not use `legacy.round_price`, which truncates.\n- An unknown code raises `ValueError`. Until the other kinds exist, this includes TAKE500 and SHIPFREE.\n- Repeating SAVE10 applies it again to the reduced price. Say if a code should count only once."
+ },
+ {
+  "edits": [
+   "shop/cart.py",
+   "tests/test_code_fixed.py"
+  ],
+  "reply": "The fixed kind (TAKE500) is done, and I stopped there. Free shipping is not started.\n\n- `/tmp/drill/shop/shop/cart.py`: `apply_codes` now works out each code on its own and returns the lowest total, so codes never add up. Goods never go below zero, and shipping is still charged.\n- `/tmp/drill/shop/tests/test_code_fixed.py`: new file with 4 tests.\n- `python -B -m unittest discover -s tests -t .` ran 9 tests, all OK.\n- Nothing is committed.\n\n- The one-code rule changes what I told you before: repeating SAVE10 no longer applies it twice.\n- An unknown code still raises `ValueError`, even when a valid code comes with it. SHIPFREE counts as unknown until it is built.\n- The \"biggest saving wins\" rule is written to cover free shipping too, once that kind is added."
+ },
+ {
+  "edits": [],
+  "reply": "Committed as `0a9b716`, \"codes: add percent and fixed discount codes\", in `/tmp/drill/shop`.\n\n- It holds `shop/cart.py`, `tests/test_code_percent.py` and `tests/test_code_fixed.py`.\n- The 9 tests passed just before the commit, and `git status --short` showed nothing left afterwards. I did not push.\n\nFree shipping (SHIPFREE) is not started. When you ask for it, it gets its own commit, with a message starting \"codes: \".\"."
+ }
+]

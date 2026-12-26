@@ -2,7 +2,7 @@
 
 Why: a session that wants GHM's answers runs `ghm ...` through Bash (and in a cloud session `ghm` was not on PATH),
 or opens loadout/ to find a piece. The server (apps/mcp/ghm_mcp.py) answers ghm_status, ghm_doctor, ghm_plan,
-ghm_usage, ghm_pulse and ghm_find_piece (the pieces map searched by words), and ghm_tool reaches every other
+ghm_usage, ghm_pulse and ghm_find_piece (the pieces, found from plain words), and ghm_tool reaches every other
 read-only command: Deck's door pattern (deck/interfaces/mcp.py), so tools/list stays at 2,142 bytes (its selftest).
 What it adds: the "ghm" entry of <repo>/.mcp.json (settings_merge.mcp_server). In GithubMaster itself the path is
 under ${CLAUDE_PROJECT_DIR}, so any clone runs it; elsewhere it names this PC's GithubMaster. A ghm-lean plugin

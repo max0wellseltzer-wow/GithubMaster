@@ -3,7 +3,7 @@
 Saved settings, profile files and memory say what was open once; this reads the live window list (read-only, user32
 calls only, nothing is clicked or sent). One TOP line per visible top-level window of the program, then one line per
 child window that has a title:
-  TOP min=False max=True [MetaQuotes::MetaTrader::5.00] 1609367 - AMPGlobalUSA-Demo: Demo Account
+  TOP min=False max=True [MetaQuotes::MetaTrader::5.00] 0000000 - Broker-Demo: Demo Account
     child vis=True min=False max=False [Afx:ControlBar:...] Navigator
 and a count line. min=True on a TOP line means the window is minimized to the taskbar. Exit 2 if the program has no
 visible window (or is not running).
@@ -103,7 +103,7 @@ def fmt(rows: list[dict]) -> list[str]:
 
 # The shape MT5 had on 2026-10-26 (session 22b0013f) when the steps said "close the 16 charts": side panels only.
 MT5_10_26 = [{"top": True, "vis": True, "min": False, "max": True, "cls": "MetaQuotes::MetaTrader::5.00",
-              "title": "1609367 - AMPGlobalUSA-Demo"}] + [
+              "title": "0000000 - Broker-Demo"}] + [
     {"top": False, "vis": t != "Data Window", "min": False, "max": False, "cls": "Afx:ControlBar", "title": t}
     for t in ("Data Window", "Navigator", "Market Watch", "Toolbox")]
 
@@ -133,6 +133,9 @@ def main(argv) -> int:
         return 2
     if argv[0] == "--selftest":
         return 0 if _selftest() else 1
+    if os.name != "nt":
+        print("live_windows reads Windows' own window list: it runs on Windows only")
+        return 2
     rows = windows(argv[0])
     for line in fmt(rows):
         print(line)

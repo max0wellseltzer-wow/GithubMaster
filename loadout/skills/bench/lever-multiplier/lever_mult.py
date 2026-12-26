@@ -84,7 +84,7 @@ def resolve_source(source: str) -> str:
 def parse(specs: list[str]) -> list[dict]:
     levers = []
     for spec in specs:
-        parts = spec.split(":")
+        parts = spec.split(":", 3)         # a SOURCE may hold colons: C:\x.txt
         if len(parts) not in (3, 4):
             raise SystemExit(f"REFUSED: --lever takes NAME:SAVE:ON[:SOURCE], got {spec!r}")
         if not parts[0]:
@@ -458,9 +458,11 @@ def selftest() -> int:
         bad += ["register did not count gamma as the one paper-only lever"] * (found["paper_only"] != ["gamma"])
         bad += ["a register row has a SOURCE that is not a file"] * any(
             not Path(row["source"]).is_file() for row in found["measured"])
+        upper, lower = (root / MEASURED_DIR / name for name in ("SKILL.md", "skill.md"))
+        one = {"skill.md"} if upper.samefile(lower) else set()       # Windows and macOS keep one file for both spellings
         bad += ["a skipped measured file was not listed with a reason"] * (
             {name for name, _ in found["skipped"][MEASURED_DIR]} != {
-                "SKILL.md", "skill.md", "README.md", ".gitkeep", ".DS_Store", "empty.txt", "subdir"})
+                "SKILL.md", "skill.md", "README.md", ".gitkeep", ".DS_Store", "empty.txt", "subdir"} - one)
         for row in found["measured"]:
             bad += [f"--measured and --register disagree on {row['name']}"] * bool(source_problem(row["source"]))
         for name in ("SKILL.md", "skill.md", "README.md", ".gitkeep", "empty.txt"):

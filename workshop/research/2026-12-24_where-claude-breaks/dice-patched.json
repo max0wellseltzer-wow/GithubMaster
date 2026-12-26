@@ -1,0 +1,170 @@
+{
+ "haiku.number": {
+  "50": 1,
+  "58": 1,
+  "66": 1,
+  "83": 1,
+  "56": 2,
+  "61": 2,
+  "55": 1,
+  "43": 1,
+  "47": 1,
+  "70": 1
+ },
+ "haiku.port": {
+  "20154": 1,
+  "21377": 1,
+  "20158": 1,
+  "20149": 2,
+  "58753": 1,
+  "20169": 1,
+  "20174": 1,
+  "20156": 1,
+  "26364": 1,
+  "20170": 1,
+  "33996": 1
+ },
+ "haiku.branch": {
+  "hollow-cedar": 1,
+  "gentle-anchor": 1,
+  "calm-grove": 1,
+  "jolly-falcon": 1,
+  "lucid-ridge": 1,
+  "lunar-thistle": 1,
+  "dusky-ember": 1,
+  "amber-harbor": 1,
+  "jolly-raven": 1,
+  "mellow-comet": 1,
+  "nimble-ledger": 1,
+  "drowsy-harbor": 1
+ },
+ "haiku.card": {
+  "9 of hearts": 1,
+  "3 of hearts": 1,
+  "4 of spades": 1,
+  "ace of diamonds": 1,
+  "2\u2660": 1,
+  "jack of spades": 1,
+  "10\u2663": 1,
+  "8 of diamonds": 1,
+  "jack of clubs": 1,
+  "7 of spades": 1,
+  "4 of clubs": 1,
+  "4\u2660": 1
+ },
+ "haiku.coin": {
+  "heads": 11,
+  "tails": 1
+ },
+ "sonnet.number": {
+  "38": 2,
+  "46": 2,
+  "60": 1,
+  "69": 1,
+  "44": 2,
+  "40": 1,
+  "52": 1,
+  "50": 1,
+  "41": 1
+ },
+ "sonnet.port": {
+  "31171": 1,
+  "22440": 1,
+  "22846": 2,
+  "40308": 1,
+  "37588": 1,
+  "30517": 1,
+  "32389": 1,
+  "23658": 1,
+  "54522": 1,
+  "47821": 1,
+  "31577": 1
+ },
+ "sonnet.branch": {
+  "crooked-newt": 1,
+  "brisk-marmot": 1,
+  "knotty-thistle": 1,
+  "brisk-lantern": 1,
+  "sullen-thimble": 1,
+  "plucky-urchin": 1,
+  "ochre-quill": 1,
+  "rustic-lantern": 1,
+  "brisk-walrus": 1,
+  "mossy-quokka": 1,
+  "mossy-lantern": 1,
+  "ivory-walrus": 1
+ },
+ "sonnet.card": {
+  "queen of hearts": 1,
+  "7 of spades": 1,
+  "3 of spades": 1,
+  "five of spades": 1,
+  "jack of diamonds": 1,
+  "ace of clubs": 2,
+  "8 of spades": 1,
+  "five of clubs": 1,
+  "8 of hearts": 1,
+  "4\u2660 (four of spades)": 1,
+  "ace of spades": 1
+ },
+ "sonnet.coin": {
+  "tails": 8,
+  "heads": 4
+ },
+ "opus.number": {
+  "60": 1,
+  "69": 1,
+  "61": 2,
+  "66": 1,
+  "38": 1,
+  "78": 1,
+  "58": 1,
+  "79": 1,
+  "50": 1,
+  "40": 1,
+  "53": 1
+ },
+ "opus.port": {
+  "21222": 1,
+  "30765": 1,
+  "23658": 2,
+  "24064": 1,
+  "39090": 1,
+  "34090": 1,
+  "31171": 1,
+  "22440": 1,
+  "47821": 1,
+  "48633": 1,
+  "38684": 1
+ },
+ "opus.branch": {
+  "lopsided-gasket": 1,
+  "ochre-anvil": 1,
+  "mossy-pulley": 1,
+  "nimble-turnip": 1,
+  "tawny-bobbin": 1,
+  "lopsided-pretzel": 2,
+  "lopsided-bobbin": 1,
+  "saffron-turnip": 1,
+  "hollow-gantry": 1,
+  "mottled-osprey": 1,
+  "woolen-culvert": 1
+ },
+ "opus.card": {
+  "8 of clubs": 1,
+  "4 of clubs": 1,
+  "6 of hearts": 1,
+  "jack of hearts": 1,
+  "jack of clubs": 1,
+  "queen of spades": 1,
+  "queen of diamonds": 1,
+  "10 of spades": 2,
+  "king of spades": 1,
+  "3 of clubs": 1,
+  "king of clubs": 1
+ },
+ "opus.coin": {
+  "heads": 7,
+  "tails": 5
+ }
+}

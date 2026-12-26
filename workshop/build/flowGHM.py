@@ -328,7 +328,7 @@ def dry_run(text: str, args, stubs: dict | None = None, kill_at: int | None = No
         return [("NOTE", "node is not on PATH: the dry run was skipped")], None
     try:
         done = subprocess.run([node, "-e", HARNESS], input=json.dumps({"script": text, "args": args, "stubs": stubs or {}, "killAt": kill_at, "budget": budget}),
-                              capture_output=True, text=True, timeout=20)
+                              capture_output=True, text=True, encoding="utf-8", timeout=20)
     except subprocess.TimeoutExpired:
         return [("ERROR", "the dry run took over 20 s: a loop that awaits nothing never ends")], None
     try:

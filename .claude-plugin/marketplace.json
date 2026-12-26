@@ -27,7 +27,7 @@
       "name": "ghm-free",
       "source": "./apps/free-plugin",
       "version": "3.3.0",
-      "description": "GithubMaster Jr, for free Claude accounts only. Does nothing until a chat starts with 'ghm'; then it keeps your taste, design details and every version, and hands the work to a fresh chat every 8 messages (measured in Claude Code: a 24-turn project cost 61% less, every fact kept). 1 skill, 39 playbooks opened only on request.",
+      "description": "GithubMaster Jr, for free Claude accounts only. Does nothing until a chat starts with 'ghm'; then it keeps your taste, design details and every version, and hands the work to a fresh chat every 8 messages (measured in Claude Code: a 24-turn project used 31% fewer tokens, every fact kept). 1 skill, 39 playbooks opened only on request.",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },
@@ -147,6 +147,38 @@
               {
                 "type": "command",
                 "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/docs_commands.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/docs/docs.commands/docs_commands.py\"",
+                "timeout": 1800
+              }
+            ]
+          }
+        ],
+        "PostToolUseFailure": [
+          {
+            "matcher": "Bash|PowerShell",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_pointer.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.pointer/trim_pointer.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Read",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "Bash",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.flaky/tests_flaky.py\"",
                 "timeout": 1800
               }
             ]
@@ -274,6 +306,17 @@
             ]
           }
         ],
+        "SessionEnd": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/packet/packet.state/state_packet.py\"",
+                "timeout": 1800
+              }
+            ]
+          }
+        ],
         "PreCompact": [
           {
             "hooks": [
@@ -308,23 +351,21 @@
             ]
           }
         ],
-        "PostToolUseFailure": [
+        "SubagentStop": [
           {
-            "matcher": "Read",
             "hooks": [
               {
                 "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.files/claims_files.py\"",
                 "timeout": 1800
               }
             ]
           },
           {
-            "matcher": "Bash",
             "hooks": [
               {
                 "type": "command",
-                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.flaky/tests_flaky.py\"",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"",
                 "timeout": 1800
               }
             ]

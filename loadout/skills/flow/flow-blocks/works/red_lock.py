@@ -183,7 +183,7 @@ def selftest() -> int:
     b.expect("a check that fails for its own typo", case, "refused", "symptom")
     b.job.save("CASE.json", {**red, "shows": "Error"})
     b.expect("a typo whose symptom was written loosely", case, "refused", "the check itself")
-    b.write({"check.py": "import time, app\nassert 0, 'half(7) is 3 ' + 'ab'[time.time_ns() // 100 % 2] * 9 + str(time.time_ns())[-3:].translate({48+i: 97+i for i in range(10)})\n"})
+    b.write({"check.py": "import time, app\nassert 0, 'half(7) is 3 ' + 'ab'[time.time_ns() // 1000 % 2] * 9 + str(time.time_ns() // 1000)[-3:].translate({48+i: 97+i for i in range(10)})\n"})
     b.job.save("CASE.json", red)
     b.expect("a check that fails two ways", case, "refused", "two ways")
     b.write({"check.py": CHECK})

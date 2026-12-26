@@ -104,5 +104,5 @@ Ubuntu 24.04, Node 22, Rust 1.97:
 - Windows and macOS builds, installers, signing, notarization, and the tray on each of them.
 - The updater end to end (needs the real keys and a published `latest.json`).
 - The Linux tray under GNOME without the AppIndicator extension (the tray is not shown there).
-- Real `ghmGHM.py`: it did not exist when this was built, so the app was tested against a stand-in that returns the contract JSON.
+- Real `loadout/ghmGHM.py`: it exists now, but the app was built and tested against a stand-in that returns the contract JSON.
 - Tray menu clicks (Open dashboard, Run doctor on all, Quit), the nightly bench, start at login, and the keychain on a real desktop with Secret Service.

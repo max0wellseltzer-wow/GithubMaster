@@ -1,5 +1,5 @@
-"""Stop hook: after a green run, reruns the changed test files with their node ids reversed and names the ones that
-fail only reversed.
+"""Stop hook: runs the changed test files in order and then with their node ids reversed, and names the tests that
+pass in order and fail reversed.
 
     Stop hook:  python -S -B .claude/hooks/assay_order.py --hook
     python assay_order.py --selftest
@@ -7,17 +7,21 @@ fail only reversed.
 Why: a suite that passes in one order can hide tests that share state and only pass because an earlier one ran
 first (card 286, conjugated from tests.autotest and five-bin-test-triage: autotest runs in one order; this runs the
 changed tests in a second, reversed order). It acts only when the last run was green (no .pytest_cache lastfailed
-entries) and the working tree has changed test_*.py files. It collects their node ids with pytest --collect-only,
-reruns them reversed with `-p no:randomly` and `-p no:cacheprovider` (so nothing is cached), and blocks the Stop with
-the failing node ids. Each run is capped at 20 s; a timeout stays silent. A session whose Stop follows a Stop hook
-already running (stop_hook_active) is left alone, so it cannot loop.
-Silent: no output when the suite passes both ways, when there is no changed test file, or when fewer than two nodes.
-Cost every session: one extra pytest run at Stop, capped at 20 s; 0 bytes when the orders agree.
+entries) and the working tree has changed or new test_*.py files. It collects their node ids with pytest
+--collect-only, runs them in that order and then reversed with `-p no:randomly` and `-p no:cacheprovider` (so nothing
+is cached), and blocks the Stop with the node ids that fail only reversed: a test that fails in order too is an
+ordinary failure, not this hook's. Each run is capped at 20 s; a timeout stays silent. A session whose Stop follows a
+Stop hook already running (stop_hook_active) is left alone, so it cannot loop.
+Silent: when the suite passes both ways, when there is no changed test file, when fewer than two nodes, and for test
+files it has judged before as they stand (assay-order.json in the git folder).
+Cost every session: at a Stop after a test file changed, one collection and two pytest runs, 20 s each at most; 0
+bytes when the orders agree.
 Measured: not measured.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -27,16 +31,16 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-CAP_SECONDS = 20
+CAP_SECONDS, STATE = 20, "assay-order.json"
 PYTEST = [sys.executable, "-m", "pytest", "-p", "no:randomly", "-p", "no:cacheprovider"]
 
 
 def changed_tests(top: Path) -> list:
     """Changed or new test_*.py files in the working tree, from git status."""
     files = []
-    for line in kit.git(top, "status", "--porcelain").splitlines():
-        path = line[3:].strip().strip('"')
-        if Path(path).name.startswith("test_") and path.endswith(".py"):
+    for line in kit.git(top, "status", "--porcelain", "-uall").splitlines():      # -uall: a new folder's files too
+        path = line[3:].split(" -> ")[-1].strip().strip('"')
+        if Path(path).name.startswith("test_") and path.endswith(".py") and (top / path).is_file():
             files.append(path)
     return files
 
@@ -51,14 +55,14 @@ def node_ids(top: Path, files: list) -> list:
     return [line.strip() for line in done.stdout.splitlines() if "::" in line and " " not in line.strip()]
 
 
-def reversed_failures(top: Path, nodes: list) -> list | None:
-    """Node ids that fail when run in reverse order; None when the run timed out."""
+def failures(top: Path, nodes: list) -> list | None:
+    """Node ids that fail when run in this order; None when the run timed out."""
     try:
-        done = subprocess.run(PYTEST + ["-q", "-rf", *reversed(nodes)], cwd=str(top), capture_output=True,
+        done = subprocess.run(PYTEST + ["-q", "-rfE", *nodes], cwd=str(top), capture_output=True,
                               text=True, timeout=CAP_SECONDS)
     except subprocess.TimeoutExpired:
         return None
-    return [line.split(" ")[1] for line in done.stdout.splitlines() if line.startswith("FAILED ")]
+    return [line.split(" ")[1] for line in done.stdout.splitlines() if line.startswith(("FAILED ", "ERROR "))]
 
 
 def last_run_green(top: Path) -> bool:
@@ -79,13 +83,20 @@ def reply(ev: dict) -> dict | None:
     files = changed_tests(top)
     if not files:
         return None
+    mark = hashlib.sha256(b"\0".join(f.encode() + (top / f).read_bytes() for f in sorted(files))).hexdigest()
+    if kit.load(top, STATE).get("judged") == mark:
+        return None
+    kit.save(top, STATE, {"judged": mark})
     nodes = node_ids(top, files)
     if len(nodes) < 2:
         return None
-    failed = reversed_failures(top, nodes)
+    failed = failures(top, nodes[::-1])
+    before = failures(top, nodes) if failed else None
+    failed = [n for n in failed if n not in before] if failed and before is not None else []
     if not failed:
         return None
-    return kit.block("fails only when run in reverse order: " + ", ".join(failed))
+    return kit.block("fails only when run in reverse order: " + ", ".join(failed)
+                     + ". An earlier test leaves something behind that they need: give each its own setup.")
 
 
 def selftest() -> int:
@@ -109,7 +120,23 @@ def selftest() -> int:
     (cache / "lastfailed").write_text('{"test_red.py::test_red": true}', encoding="utf-8")
     bad += ["a red last run was re-judged"] * (reply(ev) is not None)
     (cache / "lastfailed").write_text("{}", encoding="utf-8")
+    (top / "test_red.py").write_text("STATE = []\n\ndef test_x():\n    STATE.append(1)\n\ndef test_y():\n    assert STATE\n", encoding="utf-8")
     bad += ["a green last run was not judged"] * (reply(ev) is None)
+    # 2026-12-24: a test that fails in any order was called an order fault, and a new folder's tests were never seen
+    kit.git(top, "add", "-A")
+    kit.git(top, "commit", "-qm", "t")
+    (cache / "lastfailed").unlink()
+    (top / "test_red.py").write_text("def test_red():\n    assert False\n\ndef test_ok():\n    pass\n", encoding="utf-8")
+    bad += ["a test that fails in any order was called an order fault"] * (reply(ev) is not None)
+    (top / "test_red.py").unlink()
+    bad += ["spoke about a deleted test file"] * (reply(ev) is not None)
+    (top / "fresh" / "tests").mkdir(parents=True)
+    late = top / "fresh" / "tests" / "test_late.py"
+    late.write_text("STATE = []\n\ndef test_one():\n    STATE.append(1)\n\ndef test_two():\n    assert STATE == [1]\n", encoding="utf-8")
+    bad += ["an order fault in a new folder was missed"] * ("test_two" not in str(reply(ev)))
+    bad += ["the same files were judged again"] * (reply(ev) is not None)
+    late.write_text(late.read_text(encoding="utf-8") + "\ndef test_three():\n    pass\n", encoding="utf-8")
+    bad += ["changed files were not judged again"] * (reply(ev) is None)
     return kit.report("assay.order", bad)
 
 

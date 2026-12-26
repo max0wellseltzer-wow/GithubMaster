@@ -12,8 +12,8 @@ is written; a later run adds paths and keeps the ones there. recall.situate and 
 file and change only how sections are ranked. Why: longrun measured a ~1.1k-token context per question holding
 the key 33 of 36 times against 33 of 36 for the whole 88.6k-token memory (its page, not measured here).
 
-Cost every session: nothing at start. Each prompt of 3 or more searchable words runs one script and adds at most
-the budget, 1,350 tokens by focus.py's own count (2 characters a token, an overcount on this repo's text: 1.87
+Cost every session: nothing at start. Each prompt of 3 or more searchable words runs one script and, only where a passage
+shares two telling words with it (recall_focus.py's worth()), adds at most the budget, 1,350 tokens by focus.py's own count (2 characters a token, an overcount on this repo's text: 1.87
 to 3.23 bytes a token by index.count) plus up to 150 for correction lines: at most 1,500 tokens, after the prompt.
 Quality floor (the card, written before the test): on a blind set, at most 1 answer below the whole memory in 36.
 Kill test: 2 or more below.
@@ -142,6 +142,7 @@ def selftest() -> int:
     except OSError:                             # no symlinks here (Windows without the right)
         pass
     bad += ["a slash command or a two-word prompt was given passages"] * bool(ask("/clear the doctor") or ask("doctor GHM"))
+    bad += quiet()
     bad += threaded(repo, ["which tool says whether the pieces installed in a workspace are present, current and running?",
                            "how is a preset applied to a workspace, and what if a piece is missing?",
                            "what does a guard refuse and when does a check give its verdict?",
@@ -150,6 +151,38 @@ def selftest() -> int:
         print("  " + item)
     print("RECALL FOCUS FAILED" if bad else f"RECALL FOCUS OK (the answering passage given in {len(given)} characters)")
     return 1 if bad else 0
+
+
+def quiet() -> list[str]:
+    """On a memory the size of a real one (120 notes about work): an ordinary work prompt gets nothing, a question gets
+    the passages that answer it and no others, and a passage given is not given again a prompt later."""
+    import subprocess
+    import tempfile
+    repo, bad = Path(tempfile.mkdtemp()), []
+    subprocess.run(["git", "init", "-q", str(repo)], capture_output=True)
+    (repo / "memory").mkdir()
+    for n in range(120):
+        (repo / "memory" / f"n{n:03}.md").write_text(
+            f"# Handoff {n}\n\nWe fix the failing test, commit, push and open a pull request; the build was slow, so review the change to module{n}.\n\n"
+            f"## Next step\n\nRun the tests, update the readme and make the store field{n} pass the check.\n", encoding="utf-8")
+    (repo / "memory" / "limits.md").write_text("# Payroll service\n\n## Limits\n\nThe payroll token lives 45 minutes.\n", encoding="utf-8")
+    install(repo)
+
+    def ask(prompt: str, sid: str = "s1") -> str:
+        done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude/hooks/recall_focus.py")], cwd=repo, capture_output=True, encoding="utf-8",
+                              input=json.dumps({"cwd": str(repo), "session_id": sid, "prompt": prompt}), env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo)})
+        return json.loads(done.stdout)["hookSpecificOutput"]["additionalContext"] if done.stdout.strip() else ""
+
+    for prompt in ("fix the failing test", "thanks, open a pull request", "add a field to the store and test it", "why is the build so slow",
+                   "review my change and update the readme", "run the tests and tell me what fails"):
+        bad += [f"an ordinary work prompt was given passages: {prompt}"] * bool(ask(prompt))
+    given = ask("how long does the payroll token live?")
+    bad += [f"the answering passage was not given: {given!r}"] * ("45 minutes" not in given)
+    bad += [f"passages that do not match were packed in beside it: {len(given)} characters"] * ("Handoff" in given)
+    bad += ["the same passage was given twice in a row"] * bool(ask("how long does the payroll token live?"))
+    bad += ["another session was not given it"] * ("45 minutes" not in ask("how long does the payroll token live?", "s2"))
+    dirty = subprocess.run(["git", "-C", str(repo), "status", "--short", "-uall"], capture_output=True, text=True).stdout
+    return bad + [f"what was given is kept in the work tree: {dirty!r}"] * ("recall-focus" in dirty)
 
 
 def threaded(repo: Path, prompts: list[str], rounds: int = 20) -> list[str]:

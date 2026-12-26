@@ -42,6 +42,20 @@ SECRET = re.compile(r"(^|/)(\.env(\..*)?|.*\.(pem|key|p12|pfx)|id_[a-z0-9]+|cred
 BUSY = ("MERGE_HEAD", "REBASE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 BURST = 2           # seconds a push waits, so a burst of edits goes up in one (the selftest waits less)
+# In Python, not bash: on Windows the name bash finds System32's Linux launcher first, so no save was ever pushed there and
+# nothing said so (2026-12-26, the first time this selftest pushed on Windows)
+PUSHER = """import os, subprocess, sys, time
+lock, branch, burst = sys.argv[1:]
+time.sleep(float(burst))
+try:
+    os.remove(lock)
+except OSError:
+    pass
+for wait in (1, 2, 4, 8):
+    if not subprocess.run(["git", "push", "-q", "-u", "origin", f"refs/heads/{branch}:refs/heads/{branch}"]).returncode:
+        break
+    time.sleep(wait)
+"""
 TRAILER = "\n\nCo-Authored-By: Claude <noreply@anthropic.com>"
 
 
@@ -168,11 +182,10 @@ def background_push(top: str, branch: str, gitdir: str) -> None:
     open(lock, "w").close()
     # the lock goes before the push begins: a save made while one is under way needs a pusher of its own. Held to the end,
     # it kept that commit here until the next edit, and a session's last edit has none (2026-12-24)
-    script = (f"sleep {BURST}; rm -f '{lock}'; for i in 1 2 4 8; do git push -q -u origin 'refs/heads/{branch}:refs/heads/{branch}' "
-              f"&& break; sleep $i; done")
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    subprocess.Popen(["bash", "-c", script], cwd=top, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True, env=env)
+    subprocess.Popen([sys.executable, "-S", "-B", "-c", PUSHER, lock, branch, str(BURST)], cwd=top, stdin=subprocess.DEVNULL,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, env=env,
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def reply(ev: dict) -> dict | None:

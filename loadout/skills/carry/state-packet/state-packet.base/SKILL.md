@@ -15,8 +15,8 @@ as a new session would be given it.
    ```bash
    python -S -B {{GHM}}/loadout/kits/remember/packet/packet.state/state_packet.py now .
    ```
-2. Read it. The packet has the task as typed, what the last reply said, the edited files, the branch, git status,
-   the diff size, and the last test run.
+2. Read it. The packet has the task as typed, every earlier message (a rule typed there still holds), what the last
+   reply said, the edited files, the session's commits, the branch, git status, the diff size, and the last test run.
 3. If it prints nothing, there is no packet yet: the packet hook writes one at the end of each reply, once it is installed. Say so.
 4. Use the packet as the start of the work, and check any line that matters with git before acting on it.
 5. Give the report in this shape:

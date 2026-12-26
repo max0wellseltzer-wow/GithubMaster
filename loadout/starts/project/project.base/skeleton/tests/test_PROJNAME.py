@@ -14,6 +14,8 @@ def check(name, got, want):
 
 
 check("a value is OK", m.status(3), "OK")
+for falsy in (0, "", False):
+    check(f"{falsy!r} is a value", m.status(falsy), "OK")
 check("no value is a status, not a guess", m.status(None), "NO VALUE")
 
 for f in FAILS:

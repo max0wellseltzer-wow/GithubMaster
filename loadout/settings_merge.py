@@ -279,14 +279,15 @@ _PIECES: dict = {}
 def _pieces(root: Path, fresh: bool = False) -> dict:
     """Every piece under root by name, from one walk of the tree. find_piece walked the tree once per name: the bench
     names 307 pieces at import, and each walk took ~35 ms, so `import benchGHM` cost 7-11 s, paid again by every
-    process that imports it (2026-12-04). Only the real loadout/ is kept between calls; a selftest's temp root is not."""
+    process that imports it (2026-12-04). A real loadout/ is kept between calls, another checkout's too (the doctor of
+    one examining another walked it 571 times, 60 s of 78, 2026-12-25); a selftest's temp root is not."""
     key = Path(root).resolve()
     if fresh or key not in _PIECES:
         found: dict = {}
         for path in sorted(Path(root).rglob("install.py")):
             if "__pycache__" not in path.parts:
                 found.setdefault(path.parent.name, []).append(path.parent)
-        if key != LOADOUT:
+        if key != LOADOUT and not (key / "settings_merge.py").is_file():
             return found
         _PIECES[key] = found
     return _PIECES[key]
@@ -397,6 +398,42 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     for name in names:
         swap_in(dest / name, (Path(piece) / name).read_bytes())
     return dest / names[0]
+
+
+def model_skills(repo: Path) -> dict[str, str]:
+    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
+    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
+    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
+    try:
+        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
+    except (OSError, ValueError, AttributeError):
+        overrides = {}
+    seen = {}
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        lines = head.group(1).splitlines() if head else []
+        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
+        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
+            continue
+        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
+            continue
+        seen[page.parent.name] = "\n".join(lines)
+    return seen
+
+
+def skill_bytes(head: str) -> int:
+    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
+    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
+    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
+    plus one byte for the space or newline that joins it."""
+    total, on = 0, False
+    for line in head.splitlines():
+        if line[:1] in (" ", "\t") or (on and not line.strip()):
+            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
+            continue
+        on = line.startswith(("name:", "description:"))
+        total += len(line.encode()) if on else 0
+    return total
 
 
 def rewire(repo: Path, line: str, hooks: dict) -> int:

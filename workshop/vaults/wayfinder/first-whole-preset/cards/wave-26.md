@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: finds 9 of 10 planted open questions.
 - dies if: open questions are already in the summary text.
 
-### 252 `compact.numbers`
+### 252 compact numbers
 - bred: `compact.probe` x `compaction-loss-diff`, mediant (probe asks if facts survive; the diff lists what was lost; this checks only figures)
 - asks: did every number and path survive the compaction?
 - runs: SessionStart (`compact`) compares numbers, paths and hashes seen before with the summary; prints the missing, max 10.

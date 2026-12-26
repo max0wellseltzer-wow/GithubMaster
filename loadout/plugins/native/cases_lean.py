@@ -154,6 +154,14 @@ def predict_events(t: Path) -> list:
         ("pytest -q # expect: 42 passed", ok.replace("\n", "\r\n")), ("pytest -q # expect: 42 passed", ok + "a\u2028b\x0cc"),
         ("pytest -q # expect: straße", ok + "STRASSE straße\n"), ("pytest -q # expect: İstanbul", ok + "İSTANBUL\n"),
         ("pytest -q # expect: café 😀", ok + "CAFÉ 😀\n"), ("pytest -q # expect: " + "long piece " * 30, ok + "long piece " * 30),
+        ("pytest # expect: 42 passed", DOTS + "142 passed"), ("make # expect: ok", ok + "RESULT: NOT OK\n"),
+        ("make # expect: ok", ok + "part 1 ok\nNOT OK\n"), ("make # expect: ok", ok + "a: Ok\nerror: token expired\n"),
+        ("make # expect: passed", DOTS + "3 tests skipped, 0 passed\n"), ("make # expect: passed", DOTS + "0 tests passed\n"),
+        ("make # expect: version 3.1", ok + "version 3.11\n"), ("make # expect: 3.1", ok + "version 3.1.4\n"),
+        ("make # expect: 42 passed", DOTS + "1,042 passed\n"), ("make # expect: success", ok + "success: false\n"),
+        ("make # expect: success", ok + '{"success" : "no",\n'), ("make # expect: success", ok + "success = 1\n"),
+        ("make # expect: passed;; 42;; in", ok), ("make # expect: ok", ok + "not one, ok\n"), ("make # expect: ok", ok + "it is not at all ok\n"),
+        ("make # expect: ok", ok + "é ok\néok\n"), ("make # expect: '';; passed", ok), ("make # expect: 42 passed;; 9 skipped", DOTS + "42 passed, 9 skipped\n" + "x" * 300),
         ("ls\u3000# expect: 42 passed", ok), ("ls # expect:\u00a042 passed\u3000", ok),
     ]:
         out.append(bash_out(command, stdout))
