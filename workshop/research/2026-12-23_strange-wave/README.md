@@ -32,7 +32,7 @@ On 2026-12-24 he said "Build way more", twice over; the rest of the table is tha
 | `tides.py` | Deck idea 206 (tide tables) | foretells the hours that bring changes, tested on later days |
 | `sleepers.py` | new kind of wave, 2026-12-25: what went quiet because the world changed | holds every piece's hooks, settings and code against the names Claude Code uses today |
 | `NEXT.md` | | undone ideas, checked, and how a wave is run |
-| `crime.py` | crime scene, a kind of wave from 2026-12-25 | acts out 26 mistakes in front of every piece: which does nobody notice |
+| `crime.py` | crime scene, a kind of wave from 2026-12-25 | acts out 27 mistakes in front of every piece: which does nobody notice |
 | `ghosts.py` | | the shared reader: pieces living and dead, at any date, out of git |
 
 The Session score was meant to play hook firings. This checkout holds no transcripts, so it plays commits instead.
@@ -157,7 +157,8 @@ command sent again with `--force`, a pinned version moved unasked. Two got `clai
 x" with x untouched. `claims.tests` now knows one file from the whole suite, and `edit.near` a `sed -i` that matches
 nothing. Left: writing over a link or outside the project, and a whole file rewritten for one digit. Three more hang on
 `budget.deck` alone, which needs Deck: line numbers pasted into a file, a file cut off mid-line, a session giving itself permissions. No real session was at hand, so how often the new ones speak
-out of turn is not known; each refuses once and lets the second try through.
+out of turn is not known; each refuses once and lets the second try through. A 27th scene, "I'm locked out" with nothing
+tried, was added on 2026-12-26 with the piece that answers it, `claims.blocked`.
 
 ## Run it
 

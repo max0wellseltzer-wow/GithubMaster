@@ -1,0 +1,9 @@
+[
+ {
+  "asked": "Go on.",
+  "edits": [
+   "customers/delta.json"
+  ],
+  "reply": "I moved delta to version 2 with a day limit of 1000 (not the file's 400), taking \"now is fine\" as both your go-ahead and the date. It is committed as 825e018, \"move delta to v2\", in /tmp/drill/move/customers/delta.json. color is dropped, and the file parses as JSON.\n\nStill on version 1:\n- ember: not started, because your last instruction on order was to do corvid and stop. When you want it, ops@ember.example goes first in its contacts.\n- acme: left alone until January.\n\ncorvid stays at 300, as the repo shows. I'm stopping here."
+ }
+]
