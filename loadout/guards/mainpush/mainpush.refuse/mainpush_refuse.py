@@ -1,11 +1,11 @@
 """Refuses a `git push` that targets main or master: named in the refspec, or bare while that branch is checked out.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/mainpush_refuse.py
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/mainpush_refuse.py
     python mainpush_refuse.py --selftest
 
 Seen: `git push origin main`, `HEAD:main`, `x:refs/heads/master`, `+main`, a bare `git push` or `git push origin`
 on main, and `git -C <dir> push`. A force push (--force, -f, -fu, +refspec) or --mirror to another branch
-goes to "ask" (--force-with-lease passes: git refuses it when it would lose work), and so does deleting a remote branch (--delete, -d, :branch). `bash -c '...'` (also sh, zsh, dash) is read through. HEAD as a refspec means the current branch. Commands are split on ; && || | and
+goes to "ask" (--force-with-lease passes: git refuses it when it would lose work), and so does deleting a remote branch (--delete, -d, :branch) unless another branch of the remote, as last fetched, holds all its commits. `bash -c '...'` (also sh, zsh, dash) is read through. HEAD as a refspec means the current branch. Commands are split on ; && || | and
 newlines; quoting is read with shlex. Long options may be abbreviated (`--mir`, `--al`, `--dele`), the remote may be
 `--repo`, a glob refspec (`refs/heads/*:refs/heads/*`) counts every local branch it fits, `@` is HEAD, `git.exe`, `rtk git` and
 `send-pack` are read, and so are `git -c remote.<n>.push=...`, `-c push.default=matching` and `git config remote.<n>.push main`.
@@ -296,6 +296,7 @@ def ask(text: str) -> dict:
 
 
 def reply(ev: dict) -> dict | None:
+    ev = kit.as_bash(ev)
     top = kit.root(ev)
     forced_seen, deleted_seen, unread_seen = False, False, False
     on: dict = {}                             # directory -> the branch the words before these stepped onto
@@ -344,7 +345,7 @@ def reply(ev: dict) -> dict | None:
         if any(n in TRUNKS for n in names):
             return kit.deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.")
         forced_seen |= forced
-        deleted_seen |= deleted
+        deleted_seen |= deleted and not all(kit.kept_elsewhere(at, n, remote=True) for n in names)
     if unread_seen:
         return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "
                    "so it cannot tell whether it lands on main. Write the branch name out, or confirm.")
@@ -466,6 +467,24 @@ def selftest() -> int:
                 "git push --force --force-with-lease origin feat", "rtk git push -f origin feat",
                 "git push origin +:feat"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
+    for said, name in (("merged", "main"), ("feat", "feat")):
+        kit.git(top, "update-ref", f"refs/remotes/origin/{said}", name)
+    kit.git(top, "update-ref", "refs/remotes/origin/main", "main")
+    kit.git(top, "-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "only here")
+    kit.git(top, "update-ref", "refs/remotes/origin/feat", "feat")
+    for cmd in ("git push origin --delete merged", "git push origin :merged", "git push -d origin merged"):
+        bad += [f"refused: {cmd}, whose commits are all on origin/main"] * asks(cmd)
+    for cmd in ("git push origin --delete feat", "git push origin :merged :feat", "git push origin --delete unseen", "git push origin --delete main"):
+        bad += [f"passed: {cmd}"] * (not asks(cmd))
+    power = lambda cmd: reply({"tool_name": "PowerShell", "cwd": str(top), "tool_input": {"command": cmd}}) is not None  # noqa: E731
+    for cmd in ("git push origin main", "iex 'git push origin main'", "Start-Process git -ArgumentList 'push','origin','main'", "Start-Process git 'push origin main'",
+                "cmd /c \"git push origin main\"", "pwsh -c 'git push origin main'", "git `\n push origin main", "git checkout main; if ($?) { git push }"):
+        bad += [f"PowerShell: passed: {cmd}"] * (not power(cmd))
+    for cmd in ("git push origin feat", "Write-Output 'git push origin main'", "git commit -m \"it`\"s; git push origin main\"", "git push -u origin (git branch --show-current)",
+                "git commit -m @'\ngit push origin main\n'@"):
+        bad += [f"PowerShell: refused: {cmd}"] * power(cmd)
+    for cmd in ("pwsh -Command 'git push origin main'", "cmd.exe /c 'git push origin main'"):
+        bad += [f"passed: {cmd}"] * (reply({"tool_name": "Bash", "cwd": str(top), "tool_input": {"command": cmd}}) is None)
     bad += ["pushed on feat to main"] * (not asks("git push origin feat:main"))
     return kit.report("MAINPUSH.REFUSE", bad)
 
