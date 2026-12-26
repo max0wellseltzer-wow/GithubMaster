@@ -24,8 +24,10 @@ import watch_mood  # noqa: E402  SIGNS, SHOUT: how the owner sounds when stuck
 
 STOP = set(("a an the and or of to in on for it is be that this with as by at from i you we my me our all any "
             "so if not no do don are was can just like").split())
-SOURCES = ("loadout/practices/README.md", "workshop/vaults/perm handoffs", "workshop/vaults/wayfinder")
+SOURCES = ("loadout/practices/README.md", "workshop/vaults/perm handoffs", "workshop/vaults/wayfinder",
+           "handoffs", "workshop/vaults/must-do")     # the last two since 2026-12-26: 12 notes of Max's words were read by nothing
 QUOTE = re.compile(r'"([^"\n]{20,400})"')
+TYPED = re.compile(r'^\d+\. "([^"\n]{401,})')        # one item of a handoff's "Everything Max typed", too long for QUOTE
 WISH = re.compile(r"\b(i want|i wish|i need|needs? to|if (?:there|their) is a way|make sure|i would like|i'?d like|"
                   r"would be (?:cool|nice|great)|let'?s|we need)\b", re.I)
 SOFT_WISH = re.compile(r"\b(must|should|have to)\b", re.I)      # a wish only when someone says it of themselves
@@ -109,19 +111,24 @@ def well(root: Path = GM, pieces: dict | None = None, ledger: list | None = None
     wishes: list[dict] = []
     for path in files:
         for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
-            for q in QUOTE.findall(line):
-                if q.rstrip().endswith("?") or not (WISH.search(q) or (SOFT_WISH.search(q) and FIRST_PERSON.search(q))):
+            long = TYPED.match(line)
+            for q in QUOTE.findall(line) if not long else [x.strip() for x in re.split(r"(?<=[.!?])\s+", long.group(1))
+                                                           if 20 <= len(x.strip()) <= 400 and FIRST_PERSON.search(x)]:
+                if q.rstrip().endswith("?") or q.startswith(")") or not (WISH.search(q) or (SOFT_WISH.search(q) and FIRST_PERSON.search(q))):
                     continue
                 where = {"file": str(path.relative_to(root)), "line": n, "date": _said_on(path)}
                 twin = next((w for w in wishes if echo(w["text"], q)), None)
                 if twin is None:
-                    wishes.append({"text": q, "said": [where]})
-                elif all(s["file"] != where["file"] for s in twin["said"]):
+                    wishes.append({"text": q, "said": [where], "texts": [q]})
+                    continue
+                twin["texts"].append(q)
+                if all(s["file"] != where["file"] for s in twin["said"]):
                     twin["said"].append(where)
     answers = answerers() if pieces is None else pieces
     mapped = lookGHM.asked() if mapped is None else mapped
     for w in wishes:
-        ask = next((a for a in mapped if " ".join(a["quote"].split()) == " ".join(w["text"].split())), None)
+        said = {" ".join(t.split()) for t in w.pop("texts")}         # an echo that came first must not hide the mapped words
+        ask = next((a for a in mapped if " ".join(a["quote"].split()) in said), None)
         if ask:
             w.update(mapped=True, kind=ask["kind"], answered=ask["answered"], answered_by="; ".join(ask["by"]), gap=ask["gap"],
                      where=ask.get("where", []))
@@ -213,6 +220,13 @@ def selftest() -> int:
         bad += ["well merged a different quote that shares only a few words"] * any(
             s["file"].endswith("_c.md") for s in got[0]["said"])
         bad += ["well kept a quote that wishes nothing"] * any("sky" in w["text"] for w in got)
+        (root / "handoffs").mkdir()
+        (root / "handoffs" / "2026-12-18_d.md").write_text('1. "' + "Some long story about the day. " * 14 +
+                                                           'I want a tool that sorts my mail by colour. The end."\n')
+        long = [w["text"] for w in well(root, pieces={}, ledger=[], mapped=[]) if w["said"][0]["file"].startswith("handoffs")]
+        bad += [f"a wish inside a long typed message in handoffs/ was not drawn alone: {long}"] * (
+            long != ["I want a tool that sorts my mail by colour."])
+        (root / "handoffs" / "2026-12-18_d.md").unlink()
         forged = well(root, pieces={}, ledger=[{"slug": "s", "ramble": "make sure we never lose saved work"}], mapped=[])
         bad += ["a forged wish still ranks first"] * (forged[0]["forged"] == "s")
         (hand / "2026-11-25_c.md").write_text('"is this even a wish we should keep?"\n')
