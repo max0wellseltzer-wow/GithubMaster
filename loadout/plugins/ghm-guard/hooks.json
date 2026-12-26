@@ -191,15 +191,6 @@
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/dry_switch.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/limit/dry/dry.switch/dry_switch.py\"",
-      "timeout": 90
-     }
-    ]
-   },
-   {
-    "hooks": [
-     {
-      "type": "command",
       "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_point.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/savepoint/savepoint.prompt/save_point.py\"",
       "timeout": 90
      }
