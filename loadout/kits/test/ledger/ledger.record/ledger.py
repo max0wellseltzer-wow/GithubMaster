@@ -10,7 +10,8 @@
 The file (config/ledger.md unless --file) is indra's codebook form. L2 is the log: one row a run or a decision,
 only ever appended. L0 and L1 are rewritten from L2 at every write, so L1 holds one current line an arm on a task
 and model, and a changed decision keeps the old one as `was ... until DATE because WHY`. Two writers at once
-lose no row: a lock file is held for each write. Files are read as UTF-8, with or without a byte order mark; a
+lose no row: a lock file is held for each write, and a run added by hand is stamped to the microsecond (to the second, a
+loop of three equal runs kept one: 2026-12-24). A bench row read twice is still kept once. Files are read as UTF-8, with or without a byte order mark; a
 file that is not UTF-8 is refused by name and nothing is written. A bench row is taken only when its t, arm and q
 are plain one-line text (no `|`, no `#` in q) and its cost a finite number; any other row is skipped and counted,
 never guessed at, so two runs never share a key. A row of a two-phase question has `#<phase>` after its task.
@@ -20,6 +21,7 @@ rather than a PostToolUse hook: this kit writes no hook, and the transcript alre
 """
 from __future__ import annotations
 
+import datetime
 import json
 import math
 import os
@@ -38,6 +40,16 @@ def read(path: Path) -> str:
         return path.read_text(encoding="utf-8-sig") if path.is_file() else ""
     except UnicodeDecodeError:
         raise SystemExit(f"REFUSED: {path} is not UTF-8 text; save it as UTF-8 and run again. Nothing was written.")
+
+
+def has_rows(usage: Path | None) -> bool:
+    return bool(usage) and (usage.is_file() or usage.with_suffix(".d").is_dir())
+
+
+def usage_text(usage: Path) -> str:
+    """A bench log's rows. The bench keeps `usage.txt` as the folder `usage.d/`, one file a row, since 2026-12-18; either
+    name, or the single file, will do."""
+    return read(usage) if usage.is_file() else "\n".join(read(row) for row in sorted(usage.with_suffix(".d").glob("*.txt")))
 
 
 def money(usd) -> float | None:
@@ -80,8 +92,10 @@ def render(rows: list[list[str]]) -> str:
             + "\n".join(lines) + f"\n\n{L2}\n" + "\n".join("|".join(row) for row in rows) + "\n")
 
 
-def write(path: Path, new: list[list[str]]) -> int:
-    """Append rows under a lock; a row already in the log (same date, kind, task, model, arm, value) is not added twice."""
+def write(path: Path, new: list[list[str]], stamped: bool = False) -> int:
+    """Append rows under a lock; a row already in the log (same date, kind, task, model, arm, value) is not added twice.
+    `stamped`: the date is this program's own clock, so an equal row is another run (Windows' clock stands still for up
+    to 16 ms: 7 of 9 runs kept, CI 2026-12-24), and the new one is dated a microsecond later."""
     lock = path.with_suffix(".lock")
     path.parent.mkdir(parents=True, exist_ok=True)
     for _ in range(600):
@@ -102,6 +116,8 @@ def write(path: Path, new: list[list[str]]) -> int:
         have = {tuple(row[:6]) for row in rows}
         fresh = []
         for row in new:                                   # a row given twice in one batch is kept once too
+            while stamped and tuple(row[:6]) in have:
+                row = [(datetime.datetime.fromisoformat(row[0]) + datetime.timedelta(microseconds=1)).isoformat(timespec="microseconds"), *row[1:]]
             if tuple(row[:6]) not in have:
                 have.add(tuple(row[:6]))
                 fresh.append(row)
@@ -129,7 +145,7 @@ def read_usage(usage: Path) -> tuple[list[list[str]], int]:
     sheet's label and the machine, because rows of another sheet label or another machine are another round and
     are never pooled; and the phase, because two phases of one question are two measurements."""
     out, skipped = [], 0
-    for line in filter(str.strip, read(usage).splitlines()):
+    for line in filter(str.strip, usage_text(usage).splitlines()):
         try:
             r = json.loads(line)
         except ValueError:                      # a line cut short is no row
@@ -190,7 +206,7 @@ def main(argv: list[str]) -> int:
     for name in ("task", "model", "arm", "verdict", "usd", "transcript", "row", "decided", "because", "date"):
         ap.add_argument("--" + name, default="")
     a = ap.parse_args(argv)
-    now = a.date or time.strftime("%Y-%m-%dT%H:%M:%S")
+    now = a.date or datetime.datetime.now().isoformat(timespec="microseconds" if a.verb == "add" else "seconds")
     if a.verb == "selftest":
         return selftest()
     if a.verb == "show":
@@ -203,7 +219,7 @@ def main(argv: list[str]) -> int:
         print("\n".join(f"{n} failed {tool}" for tool, n in sorted(got.items(), key=lambda x: (-x[1], x[0]))) or "no failed tool calls")
         return 0
     if a.verb == "from-usage":
-        if not (a.usage and a.usage.is_file()):
+        if not has_rows(a.usage):
             ap.error("from-usage needs the usage file")
         rows, skipped = read_usage(a.usage)
         print(f"ledger: {write(a.file, rows)} rows added, {skipped} malformed skipped")
@@ -224,7 +240,8 @@ def main(argv: list[str]) -> int:
         if last and last[-1][5] != clean(a.decided) and not a.because:
             raise SystemExit(f"REFUSED: this arm was decided '{last[-1][5]}'. A changed decision needs --because.")
         row = [now, "decided", *key, clean(a.decided), "", "", clean(a.because) or "first decision"]
-    print(f"ledger: {write(a.file, [row])} row added")
+    added = write(a.file, [row], stamped=a.verb == "add" and not a.date)
+    print(f"ledger: {added} row added")
     return 0
 
 
@@ -307,6 +324,14 @@ def selftest() -> int:
     bad += [f"add: {added.returncode} {added.stdout!r}"] * (added.returncode != 0 or added.stdout.strip() != "ledger: 1 row added")
     seen = cli("show")
     bad += [f"show after an add: {seen.stdout[-80:]!r}"] * (seen.returncode != 0 or "t|m|a" not in seen.stdout.replace(" ", ""))
+    nine = [subprocess.Popen([*me, "add", "--task", "loop", "--model", "m", "--arm", "a", "--verdict", "RIGHT", "--usd", f"0.{n + 1}",
+                                "--file", str(work / "loop.md")], stdout=subprocess.PIPE, stderr=subprocess.PIPE) for n in range(9)]
+    told = [p.communicate(timeout=60)[0].decode() for p in nine]
+    kept = len(log_rows(work / "loop.md"))
+    bad += [f"9 equal runs added in the same second: {kept} kept, {sum('1 row' in t for t in told)} said to be"] * (kept != 9 or any("1 row" not in t for t in told))
+    still = [["2026-01-01T00:00:00.999999", "run", "t", "m", "a", "RIGHT", "", "", ""]]
+    bad += ["two runs in one tick of the clock were one"] * (sum(write(work / "tick.md", still, stamped=True) for _ in range(3)) != 3
+                                                             or len(log_rows(work / "tick.md")) != 3)
     calls = [{"message": {"role": "assistant", "content": [{"type": "tool_use", "id": "a", "name": "Bash"},
                                                           {"type": "tool_use", "id": "b", "name": "Edit"}, {"type": "tool_use", "id": "c", "name": "Bash"}]}},
              {"message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "a", "is_error": True},

@@ -1,4 +1,4 @@
-"""Install the number-claim check (claims_numbers.py): a figure in the last reply that no output ever showed is sent back once.
+"""Install the number-claim check (claims_numbers.py): a result in the last reply that no output yields is sent back once.
 
     python <GithubMaster>/loadout/checks/claims/claims.numbers/install.py <repo>
     python install.py --selftest
@@ -6,7 +6,7 @@
 Copies claims_numbers.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop hook. claims.tests' and
 claims.files' sibling. Why: one session recomputed another's figures and refuted 41 of 186 (session card
 2026-12-04_DxZa9Wnu). No model: a number is backed when any tool result, helper report, notice or word of the
-person's showed it. Calibrated 2026-12-13 on a real session (36 replies): 32 measured-looking figures, 2 sent
+person's showed it, or when it is a rounding, a sum, a share or a count of shown ones; proposals are not judged. Calibrated 2026-12-13 (exact match only) on a real session (36 replies): 32 measured-looking figures, 2 sent
 back, one of them a real slip (a count worked out by hand, said before any output showed it). One process per
 stop, reading the transcript once; no tokens unless it blocks, and then once. Stacks on anything. Safe to run again.
 """

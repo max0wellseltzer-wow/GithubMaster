@@ -5,7 +5,8 @@ uses, because when you're actually repeating your audience's language back to th
 their pains, their dream outcomes, their doubts. Research read once in a plan is gone two sessions later. This keeps
 it in a file, word for word, and measures whether the copy says it back.
 What it adds: decide_voice.py and hookkit.py in .claude/hooks/; a UserPromptSubmit hook; docs/voice.md allowed as new.
-Cost every session: 0 bytes at start; ~100 bytes on a `voice:` prompt, silent otherwise. Measured: not measured.
+Cost every session: 0 bytes at start; ~100 bytes on a `voice:` prompt, ~250 once a session on a prompt that asks for
+copy when docs/voice.md holds something, silent otherwise. Measured: not measured.
 
     python -B install.py <repo>          copies decide_voice.py and hookkit.py to .claude/hooks/, wires the hook
 """

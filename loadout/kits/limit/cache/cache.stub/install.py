@@ -1,8 +1,8 @@
 """cache.stub: Moves the long sections of a start file into docs/ and leaves a one-line pointer in their place.
 
 Card 160, bred from cache.startfile x reads.outline (graft). Why: a start file's long section costs every session its
-bytes whether or not the section is needed; a pointer costs about 80 bytes. Evidence: none yet; the card's dies-if is
-the test. Cost every session: saves the moved sections' bytes at start, a pointer costs about 80 bytes each; nothing
+bytes whether or not the section is needed; a pointer costs about 100 bytes. Evidence: none yet; the card's dies-if is
+the test. Cost every session: saves the moved sections' bytes at start, a pointer costs about 100 bytes each; nothing
 runs at start. Dry run unless --apply. Core only: level-2 headings only. Measured: not measured.
 
     python -B install.py <repo>             copies cache_stub.py to .claude/hooks/
