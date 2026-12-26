@@ -836,6 +836,40 @@ def drop(*tops: Path) -> None:
             shutil.rmtree(d, ignore_errors=True)
 
 
+# hooks whose reply() keeps no state: every event their own selftest gives them is given to the port too, as the repo
+# stands at that moment. So a rule added to the Python file with its selftest case fails here until the port has it.
+STATELESS = ("mainpush_refuse", "secrets_write")
+
+
+def own_cases(exe: Path, stem: str, script: str) -> list:
+    """The mismatches over the events of the Python script's own selftest."""
+    import contextlib
+    import importlib.util
+    import io
+    spec = importlib.util.spec_from_file_location(stem, LOADOUT / script)
+    hook = importlib.util.module_from_spec(spec)
+    held = list(sys.path)
+    spec.loader.exec_module(hook)
+    reply, bad, count = hook.reply, [], [0]
+
+    def both(ev: dict):
+        said = reply(ev)
+        env = {**os.environ, "PYTHONUTF8": "1"}
+        native = subprocess.run([str(exe), stem], input=json.dumps(ev).encode(), capture_output=True, env=env).stdout.decode("utf-8", "replace")
+        count[0] += 1
+        if (said or None) != as_json(native):
+            bad.append(f"{stem} (its own selftest): {json.dumps(ev)[:140]}\n    python: {json.dumps(said)[:200]}\n    native: {native[:200]}")
+        return said
+
+    hook.reply = both
+    with contextlib.redirect_stdout(io.StringIO()):
+        failed = hook.selftest()
+    sys.path[:] = held
+    bad += [f"{stem}: its Python selftest failed"] * bool(failed) + [f"{stem}: its selftest gave no events"] * (not count[0])
+    print(f"{'ok ' if not bad else 'BAD'} {stem + ' (its own selftest)':24} {count[0]:3} events, {len(bad)} mismatches")
+    return bad
+
+
 def main() -> int:
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
     only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else None
@@ -876,7 +910,10 @@ def main() -> int:
         print(f"{'ok ' if not misses else 'BAD'} {name:24} {said:3} events, {spoke:2} answered, "
               f"{len(state(cc_top)):2} state items, {misses} mismatches")
         drop(py_top, cc_top)
-    bad +=[f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
+    for stem in STATELESS:
+        if (not only or stem in only) and (LOADOUT / cases[stem][0]).is_file():
+            bad += own_cases(exe.resolve(), stem, cases[stem][0])
+    bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")
