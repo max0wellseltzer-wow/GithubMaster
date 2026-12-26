@@ -2,3 +2,6 @@
 # Kept here, not in the sheets, so each sheet's label (the hash of its text) and its rounds stay the same.
 # Move it only after --refs passes on every sheet here at the new commit.
 * = 13fd8793d733b496cf348e3427dd51148459895f
+# headroom-exam.toml: 13fd8793 plus one line in loadout/usageGHM.py (rows_for's undated sort key), so it can be
+# graded on Windows west of UTC, where fromtimestamp(0).astimezone() raises OSError 22 (Max's PC, 2026-12-25).
+headroom-exam.toml = 5aff2b1637cf856e31d625630993d8fac287d701

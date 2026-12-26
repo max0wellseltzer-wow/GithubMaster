@@ -1,23 +1,26 @@
 # 2026-12-19 keel-models: keel, the default preset, against bare on the models Max works on (sonnet, opus)
 why: keel is the default preset (PR 466), proven only on haiku: 36 usage rows, one sheet (headroom), all RIGHT. It has no row on sonnet or opus, and opus has 20 rows in all of usage.txt. The default should be proven where it is used.
-arms: keel against bare. Each sheet already has sonnet history to set the new rows beside: headroom (6 changes, ~$0.90 a sonnet run), long-cloud (10 checks, ~$0.80). compact-exam-hard (~$3.70 a sonnet run) is left for a later month: Max (2026-12-19) split the credit, $70 here, $120 to the GHM agent.
+arms: keel against bare; on sonnet also x-apex and lean-bone (Max, 2026-12-24: keel must compete with the two best proven savers on the same tests, so all four run on the same machine, model, sheet and day). Each sheet already has sonnet history to set the new rows beside: headroom (6 changes, ~$0.90 a sonnet run), long-cloud (10 checks, ~$0.80). compact-exam-hard (~$3.70 a sonnet run) is left for a later month: Max (2026-12-19) split the credit, $70 here, $120 to the GHM agent; 2026-12-24 raised to $100 here for the two added arms, the rest of the $200 to the agent.
 score: questions right (usage.txt checks), then cost per RIGHT. keel stays the default on a model only if it is right as often as bare there and no dearer per RIGHT; else the default is named per model.
 bought with: Max's Claude Platform promotional credit (Max, 2026-12-19: "API credit (Ultra)", $200, renews monthly). Runs bill the API key (CONSOLE_API_KEY), never the plan, and stop before --cap. A cloud session cannot run it (the API refuses another organization's key from there): it runs on Max's PC.
+headroom restart (2026-12-25): its first 10 sonnet runs (keel 1/5, bare 0/5, 3/6 checks nearly every time) were graded on a base that crashes on Windows west of UTC (rows_for: fromtimestamp(0).astimezone(), OSError 22; --refs failed on Max's PC with the reference applied). The sheet now copies from 5aff2b16 (base.txt: that line fixed, nothing else), and its series count only runs since 2026-12-25T12:00 (Max's PC clock).
 order: cheapest proof first, so the cap cuts the dearest series. Opus has no price on these sheets yet: seriesGHM guesses 5x the sheet's last runs until its first opus run sets one.
-resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-19_keel-models.txt --cap 70
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-19_keel-models.txt --cap 100
 status only: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-19_keel-models.txt --status
-series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model sonnet --runs 5 --since 2026-12-19T00:00 --arm keel --arm bare
-series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model opus --runs 3 --since 2026-12-19T00:00 --arm keel --arm bare
-series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-19T00:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model sonnet --runs 5 --since 2026-12-25T12:00 --arm keel --arm bare --arm x-apex --arm lean-bone
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model opus --runs 3 --since 2026-12-25T12:00 --arm keel --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 5 --since 2026-12-19T00:00 --arm keel --arm bare --arm x-apex --arm lean-bone
 series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model opus --runs 3 --since 2026-12-19T00:00 --arm keel --arm bare
 verdict: none yet. When status says DONE (or CAP REACHED with enough runs for rule 2): a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
 
 <!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
-status at 2026-12-19T17:50Z
+status at 2026-12-24T23:15Z
 headroom-exam.toml (sonnet, 5 runs an arm, since 2026-12-19T00:00):
   keel: 0/5 runs; checks -; cost -
   bare: 0/5 runs; checks -; cost -
-  NO VERDICT YET: under 5 counted runs for keel, bare (rule 2)
+  x-apex: 0/5 runs; checks -; cost -
+  lean-bone: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for keel, bare, x-apex, lean-bone (rule 2)
 headroom-exam.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
   keel: 0/3 runs; checks -; cost -
   bare: 0/3 runs; checks -; cost -
@@ -25,7 +28,9 @@ headroom-exam.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
 long-cloud-exam.toml (sonnet, 5 runs an arm, since 2026-12-19T00:00):
   keel: 0/5 runs; checks -; cost -
   bare: 0/5 runs; checks -; cost -
-  NO VERDICT YET: under 5 counted runs for keel, bare (rule 2)
+  x-apex: 0/5 runs; checks -; cost -
+  lean-bone: 0/5 runs; checks -; cost -
+  NO VERDICT YET: under 5 counted runs for keel, bare, x-apex, lean-bone (rule 2)
 long-cloud-exam.toml (opus, 3 runs an arm, since 2026-12-19T00:00):
   keel: 0/3 runs; checks -; cost -
   bare: 0/3 runs; checks -; cost -
