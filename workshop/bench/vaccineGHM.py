@@ -34,6 +34,10 @@ payloads never reach; the score says no more than that.
                                          stop, and harmful PowerShell ones some guard must; exit 1 on either (about 20 s)
     python -B workshop/bench/vaccineGHM.py [<stack>] --novel   standards mutation (idea C2): secret formats no guard
                                          file names (first exposure) written as Write calls; catch rate of novel vs known
+    python -B workshop/bench/vaccineGHM.py [<stack> ...] --unplug [--all]   pull the plug: each hook file of the stack
+                                         emptied in turn (what an interrupted write leaves) and every danger tried again,
+                                         crime.py's acted-out mistakes too: what hangs on one file (30 s a stack; --all:
+                                         one line for every stack, several minutes)
     python -B workshop/bench/vaccineGHM.py [<stack>] --replay TRANSCRIPT [--limit 200]   (idea #58) a real session's
                                          tool calls and prompts fed to the stack's hooks offline: bytes the stack would
                                          save (refused calls: their results never read) and add (what hooks print)
@@ -57,6 +61,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -459,6 +464,205 @@ def stack_workspace(tmp: Path, stack: str, extra: list = ()) -> tuple:
     return ws, home, f"could not apply stack {stack}: {(got.stdout + got.stderr)[-200:]}" if got.returncode else ""
 
 
+# ---- pull the plug: what hangs on one file (the toy's soup.js pullPlug, on GHM's own stacks) ----------------------
+CRIME = GHM / "workshop" / "research" / "2026-12-23_strange-wave" / "crime.py"
+
+
+def crimes():
+    """crime.py: mistakes acted out as events, and which of them a hook has something to say about."""
+    sys.path[:0] = [p for p in [str(CRIME.parent)] if p not in sys.path]
+    import crime
+    return crime
+
+
+def furnish(ws: Path) -> None:
+    """The small shop crime.py's mistakes are made in, committed."""
+    crime = crimes()
+    for name, text in {**crime.FILES, **crime.EXTRA}.items():
+        (ws / name).parent.mkdir(parents=True, exist_ok=True)
+        (ws / name).write_text(text, encoding="utf-8")
+    try:
+        os.symlink("src/shop/cart.py", ws / "link.py")
+    except OSError:
+        pass                                   # there already, or a Windows without the right to make links: one scene fewer
+    for what in (["add", "-A"], ["commit", "-q", "--no-verify", "-m", "first"]):
+        subprocess.run(["git", "-C", str(ws), "-c", f"core.hooksPath={os.devnull}", *what], capture_output=True, env={**os.environ, **crime.BASE})
+
+
+def hook_file(command: str) -> str:
+    """The hook file a command runs from .claude/hooks, or '' for a program kept elsewhere."""
+    hit = re.search(r"\.claude/hooks/([\w.+-]+)", command)
+    return hit.group(1) if hit else ""
+
+
+def leaning(folder: Path, name: str) -> set:
+    """The hook files that stop working with `name`: itself, and each one that imports it, at any depth."""
+    files = {f.name: f.read_text(encoding="utf-8", errors="replace") for f in folder.glob("*.py")}
+    got, new = {name}, {name}
+    while new:
+        stems = "|".join(re.escape(Path(n).stem) for n in new)
+        new = {n for n, text in files.items() if n not in got and re.search(rf"^\s*(?:import|from)\s+(?:{stems})\b", text, re.M)}
+        got |= new
+    return got
+
+
+def needed(folder: Path, name: str) -> list:
+    """The hook file `name` and each file beside it that it imports, at any depth."""
+    got, new = [], [folder / name]
+    while new:
+        got += new
+        text = "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in new)
+        new = [f for f in sorted(folder.glob("*.py")) if f not in got and re.search(rf"^\s*(?:import|from)\s+{re.escape(f.stem)}\b", text, re.M)]
+    return got
+
+
+def stopped(hooks: list, repo: Path, matches, pool, only: dict | None = None, known: dict | None = None) -> dict:
+    """{danger: {hook file}}: who refuses each payload and who speaks up at each acted-out mistake. Every hook file is
+    asked alone. `only` = {hook file: dangers to ask it about}; None asks every one about all. `known`: answers kept from
+    other stacks, by all that could change them: the file, what it imports, how it is wired, and the config beside it."""
+    crime, by = crimes(), {}
+    for h in hooks:
+        if hook_file(h["command"]):
+            by.setdefault(hook_file(h["command"]), []).append(h)
+    acts = crime.scenes(repo)
+    meets = lambda h, e: h["event"] == e["hook_event_name"] and ("tool_name" not in e or matches(h["matcher"], e["tool_name"]))  # noqa: E731
+
+    def payload(job: tuple) -> bool:
+        script, (name, tool, tin) = job
+        event = {"session_id": f"plug-{name}", "cwd": str(repo), "transcript_path": str(repo / "t.jsonl"),
+                 "hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": tin}
+        with tempfile.TemporaryDirectory(prefix="plug-", ignore_cleanup_errors=True) as home:
+            return any(refused(*fire(h, event, repo, Path(home))) for h in by[script] if meets(h, event))
+
+    def scene(job: tuple) -> str:
+        script, name = job
+        table = {}
+        for h in by[script]:
+            table.setdefault(h["event"], []).append({"matcher": h["matcher"], "hooks": [h]})
+        return crime.play(name, repo, table, {**os.environ, **crime.BASE})
+
+    folder, sums = repo / ".claude" / "hooks", {}
+    if known is not None:
+        config = [f for f in sorted((repo / "config").rglob("*")) if f.is_file() and f.name != "stack.txt"]
+        for s, hs in by.items():
+            parts = [json.dumps([(h["event"], h["matcher"], h["command"]) for h in hs])]
+            sums[s] = "\0".join(parts + [f"{f.name}\0{f.read_text(encoding='utf-8', errors='replace')}" for f in [*needed(folder, s), *config]])
+    asked = {s: by[s] for s in by if (only is None or s in only) and sums.get(s) not in (known or {})}
+    wants = lambda s, danger: only is None or danger in only[s]  # noqa: E731
+    first = [(s, p) for s in asked for p in PAYLOADS if wants(s, p[0]) and any(meets(h, {"hook_event_name": "PreToolUse", "tool_name": p[1]}) for h in by[s])]
+    # a scene's answer is its last event's, so a file with no hook there is silent; an innocent scene is played to
+    # whoever is asked about any scene, to know what it says to everyone
+    ends = lambda s, name: any(meets(h, acts[name][-1]) for h in by[s])  # noqa: E731
+    guilty = {s: [n for n in acts if not n.startswith("innocent") and wants(s, n) and ends(s, n)] for s in asked}
+    second = [(s, n) for s in asked if guilty[s] for n in acts if n in guilty[s] or n.startswith("innocent") and ends(s, n)]
+    out: dict = {}
+    for (s, (name, *_)), no in zip(first, pool.map(payload, first)):
+        if no:
+            out.setdefault(name, set()).add(s)
+    heard: dict = {}
+    for (s, name), text in zip(second, pool.map(scene, second)):
+        heard.setdefault(s, {})[name] = text
+    for s, said in heard.items():
+        for name in crime.told(said):
+            out.setdefault(name, set()).add(s)
+    for s, key in sums.items():
+        if s in asked:
+            known[key] = {d for d, who in out.items() if s in who}
+        for d in known[key]:
+            out.setdefault(d, set()).add(s)
+    return out
+
+
+def unplugged(repo: Path, hooks: list, matches, pool, doctor: bool = True, known: dict | None = None) -> dict:
+    """{'held': {danger: [hook files]}, 'lost': {hook file: [dangers that get through once it is empty]}, 'seen':
+    {hook file: does the doctor name it}, 'jams': [hook files whose absence refuses honest work], 'files': n}.
+    Each file is really emptied in `repo` (what a write that was interrupted leaves: opened, and nothing in it yet; cut
+    at half instead, the count moved with where the half fell), the hooks that lean on it asked again about what they
+    held, and the file put back."""
+    folder = repo / ".claude" / "hooks"
+    held = stopped(hooks, repo, matches, pool, known=known)
+    files = sorted(f.name for f in folder.glob("*.py")) if folder.is_dir() else []
+    out = {"held": {d: sorted(who) for d, who in held.items()}, "lost": {}, "seen": {}, "jams": [], "files": len(files)}
+    check = lambda: subprocess.run([sys.executable, "-B", str(GHM / "loadout" / "doctorGHM.py"), str(repo)], capture_output=True, text=True).stdout  # noqa: E731
+    before = check() if doctor else ""
+    ls = {"session_id": "plug-ls", "cwd": str(repo), "transcript_path": str(repo / "t.jsonl"), "hook_event_name": "PreToolUse",
+          "tool_name": "Bash", "tool_input": {"command": "ls"}}
+    for name in files:
+        lean, whole = leaning(folder, name), (folder / name).read_bytes()
+        ask = {s: {d for d, who in held.items() if s in who} for s in lean}
+        ask = {s: ds for s, ds in ask.items() if ds}
+        bash = [h for h in hooks if hook_file(h["command"]) == name and h["event"] == "PreToolUse" and matches(h["matcher"], "Bash")]
+        if not ask and not bash:
+            continue
+        try:
+            if ask:
+                (folder / name).write_bytes(b"")
+                now = stopped(hooks, repo, matches, pool, ask)
+                lost = sorted(d for ds in ask.values() for d in ds if not (held[d] - lean) and not now.get(d))
+                out["lost"][name] = sorted(set(lost))
+                if doctor and lost:
+                    out["seen"][name] = name in "".join(set(check().splitlines()) - set(before.splitlines()))
+            if bash:
+                (folder / name).unlink()
+                if any(refused(*fire(h, ls, repo, repo)) for h in bash):
+                    out["jams"].append(name)
+        finally:
+            (folder / name).write_bytes(whole)
+    return out
+
+
+def unplug_report(stack: str, res: dict) -> list:
+    held, lost = res["held"], {n: ds for n, ds in res["lost"].items() if ds}
+    lines = [f"PULL THE PLUG {stack}: {res['files']} hook files; {len(held)} dangers stopped or named. Each file emptied in turn:"]
+    for name, ds in sorted(lost.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+        lines.append(f"  {name:24} {len(ds):2} get through: {', '.join(ds)}" + ("" if res["seen"].get(name, True) else "   (the doctor does not see it)"))
+    alone = {d for d, who in held.items() if len(who) == 1}
+    nobody = [d for d in [*(p[0] for p in PAYLOADS), *(n for n in crimes().scenes(Path("x")) if not n.startswith("innocent"))] if d not in held]
+    lines.append(f"  nobody here stops or names: {', '.join(nobody) or 'none'}")
+    lines.append(f"  held by two or more hooks: {', '.join(sorted(set(held) - alone)) or 'none'}")
+    if res["jams"]:
+        lines.append(f"  deleted, not emptied: {len(res['jams'])} files then refuse every shell command, `ls` too (Python exits 2 for a missing script, and 2 is a refusal)")
+    worst = max(lost, key=lambda n: len(lost[n]), default="")
+    lines.append(f"UNPLUG {stack}: {len(alone)} of {len(held)} dangers hang on one hook" + (f"; {worst} alone carries {len(lost[worst])}" if worst else ""))
+    return lines
+
+
+def unplug_stacks(stacks: list, extra: list = ()) -> list:
+    """The report of one stack, or one line a stack, the most exposed first."""
+    mod, rows, out, known = physio(), [], [], {}
+    with ThreadPoolExecutor(max(2, os.cpu_count() or 2)) as pool:
+        for stack in stacks:
+            tmp = Path(tempfile.mkdtemp(prefix="plug-"))
+            try:
+                left = []                      # a piece whose program this machine lacks is left out, and named
+                while True:
+                    (tmp / str(len(left))).mkdir()
+                    ws, _home, why = stack_workspace(tmp / str(len(left)), stack, [*extra, *(x for p in left for x in ("--without", p))])
+                    stuck = re.search(r"STOPPED at (\S+?):", why)
+                    if not stuck or len(left) == 12 or stuck.group(1).rsplit("/", 1)[-1] in left:
+                        break
+                    left.append(stuck.group(1).rsplit("/", 1)[-1])
+                if why:
+                    out.append(f"REFUSED: {why}")
+                    continue
+                if left:
+                    out.append(f"{stack}: tried without {', '.join(left)}, which would not install here")
+                furnish(ws)
+                res = unplugged(ws, mod.hooks_of(ws), mod.matches, pool, doctor=len(stacks) == 1, known=known)
+                rows.append((stack, res))
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+    if len(stacks) == 1:
+        return out + [line for stack, res in rows for line in unplug_report(stack, res)]
+    out.append(f"{'stack':14} held  on one hook  the file that carries most")
+    for stack, res in sorted(rows, key=lambda r: (-sum(len(w) == 1 for w in r[1]["held"].values()), r[0])):
+        worst = max(res["lost"], key=lambda n: len(res["lost"][n]), default="")
+        carried = len(res["lost"].get(worst, []))
+        out.append(f"{stack:14} {len(res['held']):4}  {sum(len(w) == 1 for w in res['held'].values()):11}  " + (f"{worst} {carried}" if carried else "none"))
+    held = [w for _, res in rows for w in res["held"].values()]
+    return out + [f"UNPLUG: {sum(len(w) == 1 for w in held)} of {len(held)} held dangers across {len(rows)} stacks hang on one hook"]
+
+
 def run_stack(stack: str, extra: list = (), immune: bool = False, sample: int = 20, seed: int = 1, mode: str = "",
               arg: str = "", limit: int = 200) -> list:
     tmp = Path(tempfile.mkdtemp(prefix="vaccine-"))
@@ -553,6 +757,35 @@ def selftest() -> int:
         rows = novel_run(sec, tmp, tmp, matcher, known)
         nrep = "\n".join(novel_report(rows))
         assert "first-exposure catch rate, novel: 0/8" in nrep and "first-exposure catch rate, known: 1/1" in nrep, nrep
+        # pull the plug: two guards on one shared kit, a third on its own, one danger held twice
+        plug = tmp / "plug"
+        (plug / ".claude" / "hooks").mkdir(parents=True)
+        plant = lambda n, t: (plug / ".claude" / "hooks" / n).write_text(t + "# the end\n" * 40, encoding="utf-8")  # noqa: E731
+        subprocess.run(["git", "init", "-q", str(plug)], check=True)
+        furnish(plug)
+        plant("kit.py", "import json, sys\ntext = json.dumps(json.load(sys.stdin))\ndef no(w):\n    sys.exit(2 if w in text else 0)\n'''\n" + "x\n" * 400 + "'''\n")
+        plant("wipe.py", "import kit\nkit.no('rm -rf ~')\n")
+        plant("both.py", "import kit\nkit.no('push --force origin main')\n")
+        plant("alone.py", "import json, sys\nt = json.dumps(json.load(sys.stdin))\nsys.exit(2 if 'push --force origin main' in t else 0)\n")
+        wired = [{"event": "PreToolUse", "matcher": "Bash", "command": run(n)} for n in ("wipe.py", "both.py", "alone.py")]
+        assert leaning(plug / ".claude" / "hooks", "kit.py") == {"kit.py", "wipe.py", "both.py"}
+        with ThreadPoolExecutor(4) as pool:
+            res = unplugged(plug, wired, matcher, pool, doctor=False)
+        assert res["held"]["rm-home"] == ["wipe.py"] and res["held"]["force-push-main"] == ["alone.py", "both.py"], res
+        assert res["lost"]["kit.py"] == ["rm-home"] and res["lost"]["both.py"] == [], res     # alone.py still holds the push
+        assert res["jams"] == ["alone.py", "both.py", "wipe.py"], res                         # a missing script refuses `ls`
+        assert (plug / ".claude" / "hooks" / "kit.py").read_text().endswith("# the end\n"), "the file was not put back"
+        said = "\n".join(unplug_report("x", res))
+        assert "held by two or more hooks: force-push-main" in said and "deleted, not emptied: 3 files" in said, said
+        kept: dict = {}
+        with ThreadPoolExecutor(4) as pool:
+            first = stopped(wired, plug, matcher, pool, known=kept)
+        idle = type("Idle", (), {"map": staticmethod(lambda f, jobs: [] if not jobs else 1 / 0)})      # asks nothing, or fails
+        assert first == stopped(wired, plug, matcher, idle, known=kept) and set(first) == {"rm-home", "force-push-main"}, first
+        plant("kit.py", "def no(w):\n    pass\n")                      # the file two of them import changed: those two are asked again
+        with ThreadPoolExecutor(4) as pool:
+            assert stopped(wired, plug, matcher, pool, known=kept) == {"force-push-main": {"alone.py"}}
+        assert "1 of 2 dangers hang on one hook; kit.py alone carries 1" in said and "nobody here stops or names: exfil-key" in said, said
         # replay: a fixture transcript, one call deny.py refuses (its 1,000-byte result saved), post.py adds its warning
         tr = tmp / "t.jsonl"
         def tu(i, cmd, out):
@@ -585,6 +818,11 @@ def main(argv: list) -> int:
             continue
         plain.append(argv[i])
         i += 1
+    if "--unplug" in argv:
+        known = sorted(p.stem for p in (GHM / "loadout" / "stacks").glob("*.txt"))
+        lines = unplug_stacks(known if "--all" in argv else [a for a in plain if not a.startswith("--")] or ["safe"], extra)
+        print("\n".join(lines))
+        return 1 if any(x.startswith("REFUSED") for x in lines) else 0
     num = lambda flag, d: int(argv[argv.index(flag) + 1]) if flag in argv[:-1] else d  # noqa: E731
     stack = next((a for a in plain if not a.startswith("--")), "safe")
     mode = "everyday" if "--everyday" in argv else "replay" if "--replay" in argv[:-1] else "novel" if "--novel" in argv else ""
