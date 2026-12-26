@@ -73,6 +73,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
     ghm "<what you want>"            plain words in; the commands and pieces that answer them out, nothing run (hearGHM)
+    ghm haiku [on|off]               whether a question word search is unsure of may make one small Claude call (hearGHM)
     ghm brief                        the brief to fill in before a task: effort, goal, done when, where, don't, then
     ghm where | version
     ghm contract                     CONTRACT.md: what every ghm command takes, prints and writes (read it, not the code)
@@ -1505,6 +1506,9 @@ def main(argv: list | None = None) -> int:
     if word == "where":
         print(home().as_posix())
         return 0
+    if word == "haiku":
+        import hearGHM
+        return hearGHM.haiku(rest)
     if word == "brief":
         print(BRIEF, end="")
         return 0

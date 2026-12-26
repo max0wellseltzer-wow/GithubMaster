@@ -35,5 +35,21 @@ Every read-only `ghm` command was run on GithubMaster's own checkout, then the w
 - What the second version added: a `say` phrase said nearly whole counts as an answer, a slip in spelling is read as the
   nearest word, and about 100 more pieces have `say` lines.
 - What word matching cannot do: `does it really work` finds nothing, `why is this default here` finds the wrong thing.
-  Max said it before (`the picker needs to pick from meaning and purpose not words`). The next step up is a small model
-  picking from the finder's list, which costs a call for each question.
+
+## Words when they are clear, Haiku when they are not
+
+Max asked for the mix. The 70 questions are the 40 above and 30 more of the same kind, labelled before Haiku was asked.
+Word search called itself unsure of 53 of them, and those went to Haiku.
+
+| 70 questions | Right one first | Right one shown |
+|---|---|---|
+| words alone | 33 | 44 |
+| words, then Haiku when unsure | 51 | 56 |
+
+- Haiku's first answer was better on 21 questions and worse on 3. The rest came out the same.
+- It is asked often: 3 of 4 of these questions, not the rare case. Each asking sends about 12,000 characters.
+- How it was run: this container's `claude` is not signed in, so five Haiku helpers read the exact prompts from files,
+  about ten each, instead of one `claude -p` call a question. Their answers: `haiku-picks.txt`. The real call's speed and
+  cost were not measured, and the call itself has only been tested with a stand-in answer.
+- Word search was sure of 17, and had the right answer first for 12 of them. Haiku never sees those misses.
+- A Claude session is not sent to Haiku: it reads the list itself. `ghm haiku off` turns the calls off on a PC.

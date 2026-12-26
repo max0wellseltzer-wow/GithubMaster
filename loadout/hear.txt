@@ -527,3 +527,33 @@ held | is it safe to merge these | watch.merge; ghm fleet
 held | which docs are out of date | docs.commands; nap.stale; nap.links; watch.age
 held | parse the CSV of orders | none
 held | which backup bucket should the nightly job use, daily or weekly? | none
+held | which of the 7 can I do now? | owner.todo; ghm; packet.fix
+held | you need to stop making assumptions when giving me directions | lift.softgap; guide.steps; lift.decider; claims.numbers; caveman.steps; guide.pc
+held | don't do that again | memory.errors; capsule.cue; antigram.base; memory.fractal; watch.mood; compact.rejected; decide.log
+held | make a skill for X | recipe.skill
+held | one target at a time | goal.line; scope.onething; flow.split; goal.drift
+held | what are my rules here | ghm agents; mirror.agents; rules.base; subagents.base; memory.fractal; law.edge
+held | can you prove that | lift.decider; claims.numbers; lift.softgap; claims.tests; lift.numbers
+held | how much do my skills cost | skills.shelf; tools.noskill; ghm context; ghm tune; skills.cap
+held | can this be bypassed | guard.canary; guard.sentinel; guard.seal
+held | which proven settings are missing | ghm fit; ghm compare; budget.lean; ghm doctor
+held | is the graph fresh | graphify.base; ghm doctor
+held | did I edit the right file | scope.path; layout.project; goal.drift; watch.state
+held | is this ready to commit | gate.base; breath.ship; review.diff; conflict.markers; breath.ladder; secrets.githook
+held | how are our sessions doing | ghm usage; ghm pulse; ghm clinic; ghm rhythm
+held | is this skill small enough | skills.cap
+held | deny this command | deny.base; ghm blocked; spend.abort; deny.tools
+held | is this repo set up like lean-long | ghm compare; ghm doctor; ghm; ghm preset
+held | plan this session | ghm brief; goal.line; flow.split; goal.word; goal.four
+held | make sure this lands clean | breath.ship; watch.merge; gate.base; ghm fleet; conflict.markers; breath.ladder
+held | what is waiting on Max | owner.todo; ghm
+held | I have an idea for a skill | recipe.skill; templates.base
+held | where did this come from | guide.whyline; guard.fence; watch.authors
+held | stop wasting calls | loop.repeat; tools.codemode; paidfuse.fuse; reads.search; breaker.trip; stop.decider; reads.hash
+held | close the 16 charts | none
+held | fix the beeper latch so it stops flapping on and off | none
+held | send it as an image to save tokens | skills.lang; skills.forced
+held | run this in the cloud | ghm nightshift; ghm away; factory.actions; doctor.cloud
+held | add integration tests to existing code | none
+held | explain how to copy like I don't already know how to do it | guide.steps; caveman.steps; guide.pc; guide.learn
+held | the first request after the silence | budget.tide; cache.handoff; cache.keep; cache.probe
