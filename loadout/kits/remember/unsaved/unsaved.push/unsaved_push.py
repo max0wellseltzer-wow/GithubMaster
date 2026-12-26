@@ -331,6 +331,8 @@ def survey(repo: Path, session: str, push: bool) -> dict:
 # same unsaved set does not upload it again to be refused: each new session paid that push (7 to 9 s on a clone
 # with 742 staged files, 2026-12-24) and the speed proof's SessionEnd failed in every worktree of it. Kept a day: a
 # policy can change. Only a refusal is kept (403, denied, rejected), never a network failure.
+# The answer 403 itself, never the digits: a commit id such as 7a403f1 in a refusal of one branch is not the remote's 403.
+NO_ENTRY = re.compile(r"\b(?:HTTP(?:/[\d.]+)?|error|status|code)\W{0,3}403\b|\b403 Forbidden\b", re.I)
 REFUSED, REFUSED_FOR = "ghm-unsaved-refused.json", 24 * 3600
 
 
@@ -338,7 +340,7 @@ def policy(text: str) -> str:
     """The line of a failed push that says it was refused by a rule, not lost to the network: the proxy's 403, a
     server's denied or rejected, or the repo's own pre-push check ("Push refused: lossy merge ..." from
     pushcheckGHM: it refused the 38 backup refs of this clone at every SessionEnd, 3 s each, 2026-12-24). '' if none."""
-    return next((line.strip() for line in text.splitlines() if "403" in line or "denied" in line.lower()
+    return next((line.strip() for line in text.splitlines() if NO_ENTRY.search(line) or "denied" in line.lower()
                  or "rejected" in line or "refused" in line.lower()), "")[:80]
 
 
@@ -368,7 +370,7 @@ def push_parts(repo: Path, remote: str, specs: list[str]) -> tuple[list[str], st
         if code == 0:
             continue
         words = text
-        if len(part) == 1 or "403" in text or not policy(text) or time.time() > until:
+        if len(part) == 1 or NO_ENTRY.search(text) or not policy(text) or time.time() > until:
             left += part
         else:
             waiting[:0] = [part[:len(part) // 2], part[len(part) // 2:]]
@@ -658,6 +660,8 @@ def selftest() -> int:
     for said, rule in (("error: RPC failed; HTTP 403 curl 22", True), ("Push refused: lossy merge, these files", True),
                        (" ! [remote rejected] refs/backup/x (denied)", True),
                        ("fatal: unable to access 'https://x/': Could not resolve host: x", False),
+                       ("fatal: unable to access 'https://x/': The requested URL returned error: 403", True),
+                       ("fatal: the remote end hung up at 7a403f1", False),
                        ("error: failed to push some refs to 'https://x'", False)):
         bad += [f"policy() misread {said!r}"] * (bool(policy(said)) != rule)
     pushed = out(origin, "ls-tree", "-r", "--name-only", "refs/heads/claude/x").split()
@@ -674,7 +678,7 @@ def selftest() -> int:
         git(top, "add", f"{branch}.txt")
         git(top, "commit", "-q", "--no-verify", "-m", branch)
     git(top, "checkout", "-q", "master")
-    (top / ".git" / "hooks" / "pre-push").write_bytes(b"#!/bin/sh\nif grep -q spoils; then echo 'Push refused: lossy merge' >&2; exit 1; fi\n")
+    (top / ".git" / "hooks" / "pre-push").write_bytes(b"#!/bin/sh\nif grep -q spoils; then echo 'Push refused: lossy merge, 7a403f1: a.py' >&2; exit 1; fi\n")
     (top / ".git" / "hooks" / "pre-push").chmod(0o755)
     text = (reply(ev(sid="s9")) or {}).get("systemMessage", "")
     refs = remote_refs()

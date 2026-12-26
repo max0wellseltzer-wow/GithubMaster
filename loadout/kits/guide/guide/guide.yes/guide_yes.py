@@ -19,7 +19,8 @@ dealing with a user like that."). So nothing that matters may hang on a yes bein
     a question      PreToolUse AskUserQuestion: each question's FIRST option must be marked "(Recommended)" and must
                     not name an act that cannot be undone (delete, remove, drop, wipe, erase, force, overwrite,
                     discard, merge, publish, deploy, uninstall, purge, reset), so the first option picked blind is safe.
-                    An act only denied ("I delete nothing", "never force") or a "merge conflict" is no such act.
+                    An act only denied ("I delete nothing", "never force") or a "merge conflict" is no such act,
+                    but "I delete nothing except the old branch" is one.
 
 A refused plan or question is refused at most REFUSALS (2) times a session for each tool; after that it goes through,
 so a session that cannot comply is never stuck. A hook cannot change Claude Code's own permission prompt, so in a
@@ -53,6 +54,9 @@ ACTS = r"(delete|remove|drop|wipe|erase|force|overwrite|discard|merge|publish|de
 DANGER = re.compile(r"\b" + ACTS, re.I)
 DENIED = re.compile(r"\bmerge conflicts?\b|\b" + ACTS + r"\s+nothing\b"
                     r"|(?:\b(?:not|never|nothing|no|without)|n['\u2019]t)\s+(?:(?:to|be|ever|any|(?:need|have|having) to)\s+)?" + ACTS, re.I)
+SENTENCE = re.compile(r"(?<=[.!?;])\s+|\n+")
+LEFT_OUT = re.compile(r"\b(?:except\w*|apart from|aside from|other than|save for|besides|beyond|unless|until)\b", re.I)
+BUT = re.compile(r"\bbut\b", re.I)
 RECOMMENDED = re.compile(r"\(recommended\)", re.I)
 
 NARROW = ("[guide.yes] The owner answered with a bare yes and may not have read what they agreed to. Treat it as yes "
@@ -74,6 +78,17 @@ def plan_fault(given: dict) -> str:
             "check that shows it worked>` and a line `Undo: <how to take it back>`, then present it again.")
 
 
+def named(text: str) -> re.Match | None:
+    """The act the text names, denied ones left out. "I delete nothing except the old branch" does delete, so in a
+    sentence that makes an exception no act counts as denied."""
+    left = []
+    for sentence in SENTENCE.split(text):
+        no = DENIED.search(sentence)
+        excepted = no and (LEFT_OUT.search(sentence) or BUT.search(sentence, no.end()))
+        left.append(sentence if excepted else DENIED.sub(" ", sentence))
+    return DANGER.search("\n".join(left))
+
+
 def question_fault(given: dict) -> str:
     questions = given.get("questions")
     if not isinstance(questions, list):
@@ -83,7 +98,7 @@ def question_fault(given: dict) -> str:
         if not isinstance(options, list) or not options or not isinstance(options[0], dict):
             continue
         first = str(options[0].get("label") or "")
-        risky = DANGER.search(DENIED.sub(" ", f"{first} {options[0].get('description') or ''}"))
+        risky = named(f"{first} {options[0].get('description') or ''}")
         if not RECOMMENDED.search(first):
             return (f"[guide.yes] REFUSED: question {at}'s first option {first!r} is not marked \"(Recommended)\". "
                     "The owner may pick the first option without reading. Put the option you recommend first, with "
@@ -175,10 +190,13 @@ def selftest() -> int:
         {"question": "q", "options": [{"label": label + " (Recommended)", "description": words}]}]))
     bad += [f"a safe first option was refused for its description: {w!r}" for n, (label, w) in enumerate((
         ("Fix broken PRs", "#428 has merge conflicts"), ("Keep everything", "I delete nothing."), ("Look first", "It does not remove any file, and won't force push."),
-        ("Copy it", "Done without having to overwrite the old one"))) if first(f"safe{n}", label, w)]
+        ("Copy it", "Done without having to overwrite the old one"),
+        ("Look again", "All but one test pass. I delete nothing."))) if first(f"safe{n}", label, w)]
     bad += [f"a risky first option was let through: {w!r}" for n, w in enumerate((
         "Fix the merge conflicts, then merge", "Not only delete the copy but the branch", "If the test does not pass I delete the branch",
-        "Nothing is lost. Then wipe the folder")) if not first(f"risk{n}", "Go", w)]
+        "Nothing is lost. Then wipe the folder", "I delete nothing except the old branch", "Nothing but the old branch: I never delete anything else, except that",
+        "I delete nothing but the old branch.", "Apart from the old branch, I delete nothing.", "It will not merge unless the checks pass",
+        "I don't delete any file other than the log")) if not first(f"risk{n}", "Go", w)]
     bad += ["a second question was not checked"] * (not denied(tool("AskUserQuestion", "p10", questions=[
         {"question": "a", "options": [{"label": "Keep (Recommended)"}]}, {"question": "b", "options": [{"label": "No mark"}]}])))
     bad += [f"the doc says {REFUSALS} refusals and {SESSIONS} sessions kept"] * (REFUSALS != 2 or SESSIONS != 20)
