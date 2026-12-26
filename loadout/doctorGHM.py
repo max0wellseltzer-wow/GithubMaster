@@ -1250,8 +1250,8 @@ def lost_duels(top: Path) -> list[tuple]:
     try:
         subprocess.run(["git", "init", "-q", "--template=", str(ws)], check=True)
         merge = apply.settings_merge
-        merge.kit(G / "guards/guard/guard.forcepush", ws, "guard_forcepush.py", {"PreToolUse": "Bash"}, "--hook")
-        merge.kit(G / "guards/envdump/envdump.refuse", ws, "envdump_refuse.py", {"PreToolUse": "Bash|Read"})
+        merge.kit(G / "guards/guard/guard.forcepush", ws, "guard_forcepush.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
+        merge.kit(G / "guards/envdump/envdump.refuse", ws, "envdump_refuse.py", {"PreToolUse": "Bash|PowerShell|Monitor|Read|Grep"})
         merge.git_hook(ws, "pre-push", [G / "guards/mainpush/mainpush.githook/mainpush_githook.py", G / "guards/mainpush/mainpush.refuse/mainpush_refuse.py"])
         spec = importlib.util.spec_from_file_location("gate_for_doctor", G / "checks/gate/gate.base/install.py")
         gate = importlib.util.module_from_spec(spec)
@@ -1286,9 +1286,9 @@ def lost_duels(top: Path) -> list[tuple]:
         told("a guard that hears no Bash", "disarmed", "guard_forcepush.py", wire(lambda g, h, s: g.update(matcher="bash")))
         told("a guard moved after the call", "disarmed", "guard_forcepush.py", wire(
             lambda g, h, s: (s["hooks"]["PreToolUse"].remove(g), s["hooks"].setdefault("PostToolUse", []).append(g))))
-        told("a guard deaf to one of its tools", "disarmed", "envdump_refuse.py cannot refuse Read", json.loads(whole.replace('"Bash|Read"', '"Bash"')))
+        told("a guard deaf to one of its tools", "disarmed", "envdump_refuse.py cannot refuse Read", json.loads(whole.replace('"Bash|PowerShell|Monitor|Read|Grep"', '"Bash|PowerShell|Monitor|Grep"')))
         cases.append(("a guard that hears more than it must, by a regex, is sound", not any("disarmed" in line for line in disarmed(
-            ws, [json.loads(whole.replace('"Bash|Read"', '"Bash.*|Read"'))]))))
+            ws, [json.loads(whole.replace('"Bash|PowerShell|Monitor|Read|Grep"', '"Bash.*|PowerShell|Monitor|Read|Grep"'))]))))
         told("the gate's own answer dropped at Stop", "disarmed", "check_gate.py", json.loads(whole.replace('check_gate.py\\""', 'check_gate.py\\" || true"')))
         for key, value in (("PYTHONHOME", "/x"), ("PYTHONPYCACHEPREFIX", "/x"), ("PATH", str(ws / "tools"))):
             told(f"{key} set in the settings", "stand-in", key, wire(lambda g, h, s, k=key, v=value: s.setdefault("env", {}).update({k: v})))

@@ -1,0 +1,6 @@
+# ship-draft: out as a draft pull request. Never to the main branch, never over someone's history, never with a key in it.
+goal: a draft pull request the owner can say yes to
+guards: mainpush.refuse, guard.forcepush, secrets.write
+budget: steps=3
+receipts
+work on="a commit on a branch of its own and one draft pull request that says what was tried and what was not"
