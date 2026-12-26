@@ -224,7 +224,9 @@ class Repo:
             self.worktree(self.draft)
             head, base = git(self.root, "rev-parse", "HEAD").strip(), git(self.draft, "rev-parse", "HEAD").strip()
             changed = self.changed()
-            if head != base and not changed:
+            if head != base and all(self.before(rel, head, self.root) == self.now(rel) for rel in changed):     # none, or all in the project already
+                save(self.mine, [])
+                changed = []
                 self.still(self.draft, "checkout", "--detach", "--force", head)
                 base = head
             unsaved = [line for line in git(self.root, "status", "--porcelain", "--untracked-files=no").splitlines() if line.strip()]
@@ -241,18 +243,20 @@ class Repo:
     def changed(self) -> list[str]:
         out = []
         for rel in sorted({*load(self.mine, []), *git(self.draft, "diff", "--name-only", "HEAD").splitlines()}):
-            was, now = self.before(rel), None
-            try:
-                now = plain_text(self.draft / rel)[0]
-            except (OSError, UnicodeDecodeError):
-                pass
-            if was != now:
+            if self.before(rel) != self.now(rel):
                 out.append(rel)
         return out
 
-    def before(self, rel: str) -> str | None:
-        """The file as it was before any edit, None when it was not there."""
-        done = subprocess.run(["git", "-C", str(self.draft), "show", f"HEAD:{rel}"], capture_output=True, stdin=subprocess.DEVNULL)
+    def now(self, rel: str) -> str | None:
+        """The file as the draft has it, None when it is not there or not text."""
+        try:
+            return plain_text(self.draft / rel)[0]
+        except (OSError, UnicodeDecodeError):
+            return None
+
+    def before(self, rel: str, commit: str = "HEAD", folder: Path | None = None) -> str | None:
+        """The file as it was before any edit (or in another commit), None when it was not there."""
+        done = subprocess.run(["git", "-C", str(folder or self.draft), "show", f"{commit}:{rel}"], capture_output=True, stdin=subprocess.DEVNULL)
         return done.stdout.decode("utf-8", "replace").replace("\r\n", "\n") if done.returncode == 0 else None
 
     def inside(self, rel: str, folder: Path | None = None) -> Path:
@@ -311,6 +315,18 @@ class Repo:
             out += [*difflib.unified_diff(was, now, f"before/{rel}", f"after/{rel}", lineterm="", n=2)]
         return "\n".join(out)
 
+    def who(self) -> dict:
+        """The name and email git signs this repo's commits with; "" for one it does not have."""
+        return {key: git(self.root, "config", f"user.{key}").strip() for key in ("name", "email")}
+
+    def sign_as(self, name: str, email: str) -> None:
+        """Told to git for this repo alone."""
+        name, email = " ".join(name.split()), email.strip()
+        if not name or not re.fullmatch(r"[^\s@<>]+@[^\s@<>]+", email):
+            raise Refused("Git needs a name and an email address, like Sam and sam@example.com.")
+        for key, value in (("name", name), ("email", email)):
+            git(self.root, "config", f"user.{key}", value, check=True)
+
     def keep(self, message: str, stop: threading.Event | None = None) -> dict:
         """The edits as one commit on a new branch. The repo's own commit hooks run and may refuse; then nothing is lost and
         the draft stays as it is. The person's checkout and its branch are not touched, and nothing is pushed."""
@@ -321,6 +337,8 @@ class Repo:
                 raise Refused("There is nothing to keep: the draft has no edits.")
             if not message:
                 raise Refused("Say in a few words what you changed, so you can find it again.")
+            if not all(self.who().values()):
+                raise Refused("Git does not know who you are yet. Give it a name and an email first; it writes them on what you keep.")
             slug = "-".join(re.findall(r"[a-z0-9]+", message.lower())[:5]) or "change"
             stem = branch = f"workbench/{time.strftime('%m%d')}-{slug}"
             taken, n = set(git(self.root, "branch", "--format=%(refname:short)").split()), 2
@@ -356,7 +374,28 @@ class Repo:
         if done.returncode:
             subprocess.run(["git", "-C", str(self.root), "merge", "--abort"], capture_output=True)
             raise Refused("Not brought in, and your project is as it was.\n\n" + (done.stdout + done.stderr).strip()[-2000:])
-        return {"into": git(self.root, "branch", "--show-current").strip(), "undo": f"git reset --keep {was[:10]}"}
+        now = git(self.root, "rev-parse", "HEAD").strip()
+        self.noted(branch, {"was": was, "now": now} if now != was else None)
+        return {"into": git(self.root, "branch", "--show-current").strip()}
+
+    def noted(self, branch: str, brought: dict | None) -> None:
+        kept = load(self.data / "kept.json", [])
+        save(self.data / "kept.json", [{**k, "brought": brought} if k["branch"] == branch else k for k in kept])
+
+    def kept(self) -> list[dict]:
+        """What was kept, newest first. `back`: it was brought in and nothing has been committed since, so it can be taken back."""
+        head = git(self.root, "rev-parse", "HEAD").strip()
+        return [{**k, "back": bool(k.get("brought")) and k["brought"]["now"] == head} for k in load(self.data / "kept.json", [])[:20]]
+
+    def take_back(self, branch: str) -> dict:
+        """The project as it was before a Bring in. Only while that is the last thing that happened to it; git itself refuses
+        when an uncommitted file is in the way. The kept branch stays."""
+        row = next((k for k in self.kept() if k["branch"] == branch), None)
+        if not row or not row["back"]:
+            raise Refused("This can't be taken back here any more: your project has moved on since you brought it in.")
+        git(self.root, "reset", "--keep", row["brought"]["was"], check=True)
+        self.noted(branch, None)
+        return {}
 
     # -- programs
 

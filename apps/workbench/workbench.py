@@ -119,7 +119,7 @@ class Bench:
         info = repo.open()
         slim = ("path", "name", "block", "does", "heat", "test", "changes", "fixes", "last", "lines", "stacks", "is_test", "kind", "piece", "broken")
         return {**info, "parts": [{k: p[k] for k in slim} for p in sorted(self.parts.values(), key=lambda p: -p["heat"])], "looked": bool(self.book.found or self.book.said),
-                "kept": load(repo.data / "kept.json", [])[:20], "editor": bool(shutil.which("code"))}
+                "kept": repo.kept(), "who": repo.who(), "editor": bool(shutil.which("code"))}
 
     def need(self) -> Repo:
         if not self.repo:
@@ -203,6 +203,13 @@ class Bench:
 
     def bring_in(self, branch: str) -> dict:
         return self.need().bring_in(branch)
+
+    def take_back(self, branch: str) -> dict:
+        return self.need().take_back(branch)
+
+    def sign_as(self, name: str, email: str) -> dict:
+        self.need().sign_as(name, email)
+        return self.need().who()
 
     def editor(self, path: str, line: int = 1) -> dict:
         """The draft's file in VS Code when it is here, else in whatever Windows opens it with."""
