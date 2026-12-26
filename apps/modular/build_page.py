@@ -10,7 +10,7 @@ settings, the numbers in its source) becomes a module on the rack. The page's ow
 --pyodide DIR  a folder with the unpacked npm package `pyodide` (version below). Without it, `npm pack` fetches it.
 
 Not in here, because it is not in this repo: a personal skill library, and the pieces of private repos. The page works without
-them. GHM's programs (pieces you run by hand) are listed but not runnable in a page built this way.
+them. Pieces GHM has retired are left out too.
 Standard library only.
 """
 import argparse, ast, collections, hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, tempfile, zipfile
@@ -113,6 +113,25 @@ def install(name, where):
         return {"f": files, "h": hooks, "deny": deny, "needs": needs, "env": envs}
 
 
+def skills():
+    """skill name, as the toy writes it -> its SKILL.md"""
+    out = {}
+    for f in [*sorted(LOADOUT.glob("skills/**/SKILL.md")), *sorted((GHM / ".claude/skills").glob("*/SKILL.md"))]:
+        if "archived" not in f.parts:
+            named = re.search(r"^name:\s*(\S+)", f.read_text(encoding="utf-8")[:3000], re.M)
+            for n in {f.parent.name, f.parent.name.replace(".", "-"), named and named[1]} - {None}:
+                out.setdefault(n, f)
+    return out
+
+
+def words(name, f):
+    """A skill as a module: its text, and a small stand-in for what Claude Code does with it at the start and when it is called"""
+    path, run = f".claude/skills/{name}/SKILL.md", ".claude/hooks/claude_code.py"
+    return {"f": {run: (HERE / "stand/claude_code.py").read_text(encoding="utf-8"), path: f.read_text(encoding="utf-8")}, "main": path,
+            "h": [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/{run}" skill {name}'] for e in ("SessionStart", "UserPromptSubmit")],
+            "deny": [], "needs": [], "env": {}}
+
+
 def dials(m):
     """The numbers in a piece's own hook script that a person could turn: [name, value, comment, file]"""
     out, seen = [], []
@@ -138,12 +157,38 @@ def dials(m):
     return (seen[0] if seen else ""), out[:4]
 
 
+def programs(out, tried, kind, got):
+    """Pieces a person runs by hand. page/programs.json says how the toy tries each one; the code is what its installer brings,
+    or this repo's own file for the ones that start with /ghm/."""
+    (out / "code").mkdir()
+    code = collections.defaultdict(lambda: {"b": {}, "p": {}})
+    for n, v in tried.items():
+        files = {}
+        for p, text in ((got.get(n) or {}).get("f") or {}).items():
+            files[p] = hashlib.sha1(text.encode()).hexdigest()[:9]
+            code[kind[n]]["b"][files[p]] = text
+        code[kind[n]]["p"][n] = {**v, "f": files}
+        p = v.get("p", "")
+        if p and not p.startswith("/ghm/") and p not in files and p not in v.get("g", {}):
+            print("this program can't be run in the page:", n)
+    for k, v in code.items():
+        write(out / f"code/p-{k}.json", v)
+    paths = (PAGE / "ghm_files.txt").read_text(encoding="utf-8").split()
+    write(out / "code/lib-ghm.json", {p: (GHM / p).read_text(encoding="utf-8") for p in paths if (GHM / p).exists()})
+
+
 def modules(out):
     where, known = installers(), json.loads((PAGE / "modules.json").read_text(encoding="utf-8"))
-    names = [r[0] for r in known if r[0] in where and r[4] == "live"]
+    texts = skills()
+    tried = json.loads((PAGE / "programs.json").read_text(encoding="utf-8"))
+    names = [r[0] for r in known if r[0] in where and r[4] in ("live", "prog")]
     with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
         got = dict(zip(names, pool.map(lambda n: install(n, where), names)))
+    got.update({r[0]: words(r[0], texts[r[0]]) for r in known if r[1] == "skill" and r[0] in texts})
     kind = {r[0]: r[1] for r in known}
+    programs(out, tried, kind, got)
+    for n in tried:
+        got.pop(n, None)
     key = lambda text: hashlib.sha1(text.encode()).hexdigest()[:9]
     owners, text_of = collections.defaultdict(set), {}
     for n, m in got.items():
@@ -156,21 +201,29 @@ def modules(out):
     rows, gone = [], []
     for r in known:
         n, m = r[0], got.get(r[0])
-        if n not in where and r[4] == "live":
-            r[4] = "cloud"  # words for Claude to read, with nothing that reacts by itself
+        if n in tried or r[1] == "claude":  # Claude Code's own parts come as they are, from page/claude.json
+            rows.append(r)
+            continue
+        if n not in where and n not in got:
+            r[4] = "cloud"  # a skill that has since gone
         elif r[4] == "live" and not m:
             gone.append(n)
             continue
         if m:
-            main, kn = dials(m)
+            main, kn = (m["main"], []) if "main" in m else dials(m)
             r[2] = "".join(map(str, sorted({MOMENT[e] for e, _, _ in m["h"] if e in MOMENT} | ({2} if m["deny"] else set()))))
             r[6] = kn
             code[r[1]]["m"][n] = [{p: key(t) for p, t in m["f"].items()}, m["h"], m["deny"], m["needs"], main,
                                   {**({"env": m["env"]} if m["env"] else {}), **EXTRA.get(n, {})}]
         rows.append(r)
-    (out / "code").mkdir()
     for k, v in {"shared": {"b": {}, "m": {}}, **code}.items():
         write(out / f"code/{k}.json", v)
+    own, stand = json.loads((PAGE / "claude.json").read_text(encoding="utf-8")), (HERE / "stand/claude_code.py").read_text(encoding="utf-8")
+    own["b"][key(stand)] = stand
+    for n, m in own["m"].items():
+        if missing := [p for p, h in m[0].items() if h not in own["b"]]:
+            print("page/claude.json is older than stand/claude_code.py:", n, *missing)
+    write(out / "code/claude.json", own)
     write(out / "pieces.json", rows)
     return {r[0] for r in rows}, gone
 

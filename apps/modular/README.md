@@ -21,7 +21,8 @@ python3 -m http.server 8124 -d /tmp/toy
 
 `build_page.py` installs every live piece into an empty folder with its own `install.py` and reads what it put there, so the
 modules are always today's code. `page/modules.json` holds each module's plain name and one-line description: a new piece shows up in the toy once
-it has a line there. `page/scenes.json` is what a quiet module waits for, `page/map.json` what the tests saw. Some pieces need `graphify` on the
+it has a line there. It also takes in GHM's own skills, and the programs listed in `page/programs.json`.
+`page/ghm_files.txt` lists the repo files those programs read. `page/claude.json` holds Claude Code's own parts (commands, notes, an output style) as modules. `page/scenes.json` is what a quiet module waits for, `page/map.json` what the tests saw. Some pieces need `graphify` on the
 machine to install; the builder names the ones it left out. A personal skill library and the pieces of private repos are not in this repo, so they are not on this page.
 
 Check it, in a real browser (needs Playwright; a name after it runs only that group or check):
@@ -29,6 +30,9 @@ Check it, in a real browser (needs Playwright; a name after it runs only that gr
 ```
 node apps/modular/checks/all.js
 ```
+
+Ten checks need more than this repo builds (retired pieces, private repos' pieces, a personal skill library), so they are skipped by name in
+`checks/all.js`. `FULL=1` runs them too.
 
 Try the runner:
 

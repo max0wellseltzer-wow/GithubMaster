@@ -56,7 +56,7 @@ function potSing(n,v){const t=performance.now();if(!n||t-potEat<240)return;potEa
 /* ---------- the picture ---------- */
 /* they nudge each other aside, so every face can be seen and tapped */
 function potApart(){const l=pot.mods;for(let i=0;i<l.length;i++)for(let j=i+1;j<l.length;j++){const a=l[i],b=l[j];if(a.held||b.held)continue;const dx=(b.x-a.x)*potRX,dy=(b.y-a.y)*potRY,d=Math.hypot(dx,dy)||1,o=(potR(a)+potR(b))*.92-d;if(o>0){const k=Math.min(o*.06,1.5)/d;a.x-=dx*k/potRX;a.y-=dy*k/potRY;b.x+=dx*k/potRX;b.y+=dy*k/potRY}}}
-let potLastT=0,potLoop=0;function potFrame(now){if(!soupIs()){potLoop=0;return}requestAnimationFrame(potFrame);const dt=Math.min(.05,(now-(potLastT||now))/1000);potLastT=now;const still=!$('sheet').hidden||document.hidden||booted!==1;
+let potLastT=0,potLoop=0;function potFrame(now){if(!soupIs()){potLoop=0;return}requestAnimationFrame(potFrame);if(!pot)return;const dt=Math.min(.05,(now-(potLastT||now))/1000);potLastT=now;const still=!$('sheet').hidden||document.hidden||booted!==1;
  if(booted!==1)potTell(booted<0?'GHM’s code could not start here. Reload the page to try again.':'GHM’s code is starting. Then they wake up.');
  if(!still)for(let i=0;i<(pState().sp||1)*(calm?.6:1);i++){const q=(pState().sp||1)*(calm?.6:1);pot.tick(q<1?dt*q:dt)}if(!still)potApart();
  if(performance.now()-potSaved>12000&&!still)potKeep();if(!still||now-potT>400){potT=now;potDraw(still?0:dt,now/1000)}

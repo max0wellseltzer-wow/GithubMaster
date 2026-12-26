@@ -3,10 +3,12 @@
    then:  node apps/modular/checks/all.js            everything, three pages at a time
           node apps/modular/checks/all.js 'Knob help|Undo'   only these groups or checks
           node apps/modular/checks/all.js all 0/2    one half, for two machines
-   Needs Playwright. URL=... for another address, PAGES=1 for a small machine. Checks that need a personal library or a private repo's pieces are not here. */
+   Needs Playwright. URL=... for another address, PAGES=1 for a small machine. */
 const {chromium}=require('playwright'),fs=require('fs'),os=require('os'),path=require('path');
 const URL=process.env.URL||'http://localhost:8124/',TMP=fs.mkdtempSync(path.join(os.tmpdir(),'ghm-toy-'))+'/',GHMDIR=path.resolve(__dirname,'../../..');
-const T=[];const t=(g,n,d,fn,o={})=>T.push({g,n,d,fn,...o});
+// these need retired pieces, a private repo's pieces or the owner's own library: FULL=1 runs them too, on a page that has those
+const NEEDS_MORE=['What matters in your rack','Run a program','Brain, Deck, Assay, Autotrade','Retired pieces','Everything that stacks, with reasons','Sets in the parts list','Wishes feed skills','Your most used skills','A young pot','A fair answer'];
+const T=[];const t=(g,n,d,fn,o={})=>(process.env.FULL||!NEEDS_MORE.includes(n))&&T.push({g,n,d,fn,...o});
 const tap=(p,i)=>p.locator('.pad').nth(i).click();const ev=(p,x)=>p.evaluate(x);const nap=(p,ms)=>p.waitForTimeout(ms);
 const sh=p=>p.locator('#sheet');const keys=async p=>{await p.locator('#v-keys').click();await nap(p,150)};
 const trip=async(p,i)=>ev(p,`send(SIG[${i}],{dur:.3}).then(r=>JSON.stringify(r.map(x=>[x.m,x.v])))`);
