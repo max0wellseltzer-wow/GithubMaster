@@ -6,8 +6,8 @@ description: Before new code is kept, find out whether it is a rebuild - run the
 # Rebuild detector (deep)
 
 A rebuild can hide from the name search: the same job, new names, joined to the old code. The island check
-catches new code that joins nothing that exists. The judge reads the new file's docstring and names and asks
-whether it redoes an existing file's job. Use this after the quick search, on code already written.
+catches new code that joins nothing that exists. The judge reads the changed lines beside a list of what exists and says
+what redoes an existing file's job or could be simpler. Use this after the quick search, on code already written.
 
 ## Steps
 
@@ -17,12 +17,12 @@ whether it redoes an existing file's job. Use this after the quick search, on co
    python3 -S -B <repo>/.claude/hooks/island_check.py --strict
    ```
    Exit 1 names each island: new code with nothing joined. A missing file means the check is not installed. Say so.
-3. Ask the owner before the judge: it makes one small model call (about 2,000 tokens) and reads the new
-   files' docstrings and names. Then run it with the repo's copy:
+3. Ask the owner before the judge: it makes one model call and sends the branch's
+   changed code lines. Then run it with the repo's copy:
    ```bash
-   python3 -S -B <repo>/.claude/hooks/judge_check.py
+   python3 -S -B <repo>/.claude/hooks/judge_check.py --now
    ```
-   A REDOES verdict names the existing file. The verdict can be wrong: read both files before acting on it.
+   A REDOES line names the existing file, a SIMPLER line what to do instead. The verdict can be wrong: read both files before acting on it.
 4. Report in this shape:
    ```
    REBUILD DEEP CHECK: <repo>
@@ -34,6 +34,6 @@ whether it redoes an existing file's job. Use this after the quick search, on co
 
 ## Rules
 
-- Both checks read only. The judge keeps its verdict in the repo's git folder, not in the files.
-- A judged file is not judged again until its content changes. Say so if a verdict looks old.
+- Both checks read only. The judge remembers the lines it was sent in the repo's git folder, not in the files.
+- A line is sent once: a second run says `nothing to say` until the code changes.
 - A REDOES or an island is the owner's decision: he may allow the twin in `config/twins-allowed.txt`. Never edit that file.
