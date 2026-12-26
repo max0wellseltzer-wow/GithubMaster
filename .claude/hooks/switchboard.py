@@ -24,6 +24,8 @@ slot (manifest "guard": true; a slot without the key is a guard when it is a Pre
 breaks or gets unreadable stdin while a guard would judge the call denies it too. Side by side, a slot's updatedInput
 (rtk.hook's `rtk git ...`) is the command that runs, so the guards judge the rewritten input again. Each run's per-slot
 tokens, milliseconds and exit go to the git folder's ghm-switchboard.json (hookkit state) for `ghm context show`.
+Where the workspace holds loadout/hookd, a slot of PreToolUse, PostToolUse or UserPromptSubmit runs through its warm
+server (warmed()): the same output, less than half the time. GHM_HOOKD=0 turns that off.
 Installers keep working: settings_merge hands any hook it writes to a workspace with a manifest to absorb().
 
     python -S -B switchboard.py run EVENT          the hook (stdin: the event's JSON)
@@ -309,10 +311,27 @@ def shell() -> list:
     return [found, "-c"] if found else []
 
 
+WARM_EVENTS = {"PreToolUse", "PostToolUse", "UserPromptSubmit"}   # the events hookd.py --selftest proves warm = plain
+_COLD_PY = re.compile(r'python[\d.]* -S -B "?\$CLAUDE_PROJECT_DIR/')
+HOOKRUN = "loadout/hookd/hookrun"
+
+
+def warmed(slot: dict) -> str:
+    """The slot's command, run by the workspace's warm hook server (loadout/hookd) when it has one. Decided here, not in
+    the manifest: the wrapper was put in front by hand, so the hooks added after 2026-12-14 all started cold, 60-100 ms
+    each on every tool call (hookkit.py alone takes 40 ms to compile, and -B keeps no bytecode)."""
+    command = slot["command"]
+    top = os.environ.get("CLAUDE_PROJECT_DIR")
+    if (os.name == "nt" or not top or slot.get("event") not in WARM_EVENTS or not _COLD_PY.match(command)
+            or not (Path(top) / HOOKRUN).is_file()):
+        return command
+    return f'sh "$CLAUDE_PROJECT_DIR/{HOOKRUN}" {command}'
+
+
 def call(slot: dict, data: dict) -> dict:
     """Run one slot as Claude Code would: its JSON on stdin, its own time limit. What came back, read."""
     start = time.monotonic()
-    command, sh = slot["command"], shell()
+    command, sh = warmed(slot), shell()
     try:
         # the leading space: without one, Windows hands Git's sh a lone quoted path with its quotes broken
         done = subprocess.run(sh + [" " + command] if sh else command, shell=not sh, input=json.dumps(data),
@@ -746,6 +765,24 @@ def selftest() -> int:
         def script(name: str, body: str) -> str:
             (hooks / name).write_text("import json,sys\nd=json.load(sys.stdin)\n" + body, encoding="utf-8")
             return f'"{sys.executable}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}"'
+
+        before = os.environ.get("CLAUDE_PROJECT_DIR")
+        os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+        try:                                          # warm only: a server here, a proven event, python -S -B, not wrapped yet
+            plain = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py" --hook'
+            slot = {"event": "PreToolUse", "command": plain}
+            assert warmed(slot) == plain, "no hookd in the workspace: plain"
+            (repo / HOOKRUN).parent.mkdir(parents=True)
+            (repo / HOOKRUN).write_text('exec "$@"\n', encoding="utf-8")
+            warm = f'sh "$CLAUDE_PROJECT_DIR/{HOOKRUN}" {plain}'
+            assert warmed(slot) == (plain if os.name == "nt" else warm), warmed(slot)
+            assert same_hook(plain, warm), "a warm hook is still the same hook"
+            for other in ({"event": "Stop", "command": plain}, {"event": "PreToolUse", "command": warm},
+                          {"event": "PreToolUse", "command": "rtk hook claude"}, {"event": "PreToolUse", "command": "python -B x.py"}):
+                assert warmed(other) == other["command"], other
+        finally:
+            shutil.rmtree(repo / "loadout", ignore_errors=True)
+            os.environ.pop("CLAUDE_PROJECT_DIR") if before is None else os.environ.update(CLAUDE_PROJECT_DIR=before)
 
         rewrite = ("print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse',"
                    "'updatedInput':{'command':'rtk '+d['tool_input']['command']}}}))")

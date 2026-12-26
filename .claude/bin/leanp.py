@@ -136,9 +136,17 @@ def thinking_on() -> dict:
     return {k: v for k, v in base_env().items() if k not in ("CLAUDE_CODE_DISABLE_THINKING", "MAX_THINKING_TOKENS")}
 
 
+def resumed_total(before: float, d: dict | None) -> float:
+    """The session's cost after a --resume call: that call's total_cost_usd already holds what came before it, so the
+    two are never added (Claude Code 2.1.358 against a local stand-in API, 2026-12-26: three equal calls reported
+    $0.0105, $0.0210, $0.0315). The larger one, so a call that died or reported nothing keeps the earlier figure."""
+    return max(before, (d or {}).get("total_cost_usd") or 0)
+
+
 def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: dict | None = None,
-         stack: str = "e") -> dict | None:
-    """env None = this process's environment plus the stack's; the retry passes thinking_on() (it thinks)."""
+         stack: str = "e", before: float = 0.0) -> dict | None:
+    """env None = this process's environment plus the stack's; the retry passes thinking_on() (it thinks).
+    before: what a resumed session had cost, already in the ledger; this call's row holds only what it added."""
     env = env if env is not None else {**base_env(), **STACKS[stack].get("env", {})}
     p = subprocess.run(command(task, repo, model, tools, more, stack), cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace",
                        stdin=subprocess.DEVNULL, env=env)
@@ -151,7 +159,7 @@ def once(task: str, repo: Path, model: str, tools: str, more: tuple = (), env: d
     log = os.environ.get("LEANP_LOG")             # a ledger of lean runs' own costs (a bench reads it)
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(json.dumps({"usd": d.get("total_cost_usd"), "turns": d.get("num_turns"), "task": task[:80]}) + "\n")
+            f.write(json.dumps({"usd": resumed_total(before, d) - before, "turns": d.get("num_turns"), "task": task[:80]}) + "\n")
     return d
 
 
@@ -335,8 +343,8 @@ def job(messages, repo: Path, model: str = "haiku", tools: str = "bash", cost: b
         code = c.returncode
         if code:
             again, more = retry(c.stdout + c.stderr, chat.session)
-            d2 = once(again, repo, model, tools, more, thinking_on(), stack)
-            usd += (d2 or {}).get("total_cost_usd", 0)
+            d2 = once(again, repo, model, tools, more, thinking_on(), stack, usd)
+            usd = resumed_total(usd, d2)
             code = subprocess.run(check, shell=True, cwd=repo).returncode
             said += f"; check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
         else:
@@ -380,15 +388,15 @@ def run(task: str, repo: Path, model: str = "haiku", tools: str = "bash", cost: 
     d = once(task, repo, model, tools, tuple(more), stack=stack)
     if d is None:
         return 1
-    usd, said = d.get("total_cost_usd", 0), "cheap run only"
+    usd, said = resumed_total(0, d), "cheap run only"
     code = 1 if d.get("is_error") else 0
     if check:
         c = subprocess.run(check, shell=True, cwd=repo, capture_output=True, text=True, encoding="utf-8", errors="replace")
         code = c.returncode
         if code and d.get("session_id"):
             again, extra = retry(c.stdout + c.stderr, d["session_id"])
-            d2 = once(again, repo, model, tools, (*more, *extra), thinking_on(), stack)
-            usd += (d2 or {}).get("total_cost_usd", 0)
+            d2 = once(again, repo, model, tools, (*more, *extra), thinking_on(), stack, usd)
+            usd = resumed_total(usd, d2)
             code = subprocess.run(check, shell=True, cwd=repo).returncode
             said = f"check failed, escalated once; check now {'passes' if code == 0 else 'still fails'}"
         elif not code:
@@ -464,6 +472,41 @@ def selftest() -> int:
             assert seen == ["session"]             # a check that passes now is not a fix: the session does the task
         finally:
             globals()["oneshot"], globals()["once"] = real
+        from contextlib import redirect_stderr, redirect_stdout          # a resumed call's cost is counted once
+        from io import StringIO
+        from types import SimpleNamespace
+        bills, log, real_sub, real_chat = [], repo / "ledger.jsonl", subprocess.run, globals()["Chat"]
+
+        def fake(args, **k):                       # `claude` answers from bills; a check always fails
+            if args[0] != "claude":
+                return SimpleNamespace(returncode=1, stdout="1 failed", stderr="")
+            return SimpleNamespace(stdout=json.dumps({"session_id": "sid", "total_cost_usd": bills.pop(0)}), stderr="")
+
+        class Talk:                                # a session of one message that cost $0.01
+            def __init__(self, *a):
+                self.usd, self.session = 0.01, "sid"
+
+            def say(self, text):
+                return {}
+
+            def close(self):
+                pass
+
+        old_log = os.environ.get("LEANP_LOG")
+        os.environ["LEANP_LOG"] = str(log)
+        subprocess.run, globals()["Chat"], globals()["last_file"], real_last = fake, Talk, lambda r: repo / "last", last_file
+        try:
+            for go, costs in ((lambda: run("t", repo, check="x"), [0.01, 0.03]), (lambda: job(["t"], repo, check="x"), [0.03])):
+                bills[:], err = costs, StringIO()
+                log.unlink(missing_ok=True)
+                with redirect_stderr(err), redirect_stdout(StringIO()):
+                    go()
+                assert "[leanp $0.0300," in err.getvalue(), err.getvalue()       # the session's $0.03, not 0.01 + 0.03
+                rows = [json.loads(line)["usd"] for line in log.read_text(encoding="utf-8").splitlines()]
+                assert round(sum(rows), 6) == 0.03, rows                         # a bench adds the ledger's rows up
+        finally:
+            subprocess.run, globals()["Chat"], globals()["last_file"] = real_sub, real_chat, real_last
+            os.environ.pop("LEANP_LOG") if old_log is None else os.environ.update(LEANP_LOG=old_log)
     print("selftest ok")
     return 0
 

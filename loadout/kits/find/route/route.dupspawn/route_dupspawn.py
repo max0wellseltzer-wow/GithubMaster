@@ -1,6 +1,6 @@
-"""route.dupspawn: refuses a Task whose brief was already sent in this session.
+"""route.dupspawn: refuses a helper (Agent, once named Task) whose brief was already sent in this session.
 
-    PreToolUse hook (matcher Task):  python -S -B .claude/hooks/route_dupspawn.py --hook
+    PreToolUse hook (matcher Agent|Task):  python -S -B .claude/hooks/route_dupspawn.py --hook
     python route_dupspawn.py --selftest
 
 Card 172, bred from route.dispatch x route.cardpatch (mediant): dispatch sends, cardpatch rewrites; this child hashes each

@@ -27,7 +27,8 @@ function band(m,nth,s,t,gn){const h=hash(m.n),x=dialOf(m),r=roleOf(m.n),bar=(s>>
 function musicTick(){if(!playing||!ac){clearInterval(mTimer);mTimer=0;return}const len=15/S.tempo;if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
  while(mNext<ac.currentTime+.14){const t=mNext,s=mStep++,live=S.mods.filter(heard),gn=Math.min(1,1.9/Math.sqrt(live.length+1)),cnt={};
   if(S.vol){if(!GHM){if(s%8===0){osc('sawtooth',55,t,len*7,.25,51,500);osc('sawtooth',58.5,t,len*7,.2,54,420);hiss(t,len*6,.06,900,.6)}}
-   else for(const m of live){const r=roleOf(m.n),nth=cnt[r]=(cnt[r]??-1)+1,b=solo[m.id]>performance.now()?1.7:1;if(band(m,nth,s,t,gn*b)){const id=m.id;setTimeout(()=>blink(id),Math.max(0,(t-ac.currentTime)*1000))}}}
+   else for(const m of live){const r=roleOf(m.n),nth=cnt[r]=(cnt[r]??-1)+1,b=solo[m.id]>performance.now()?1.7:1;const k=homeOf(m);det=sourAt(k)?1+.045*Math.sin(s*1.7+k):1;let hit;try{sideOf(Math.min(k,4),()=>hit=band(m,nth,s,t,gn*b))}finally{det=1}if(hit){const id=m.id;setTimeout(()=>blink(id),Math.max(0,(t-ac.currentTime)*1000))}}
+   if(GHM&&s%4===0)for(let k=0;k<5;k++)if(sourAt(k)&&!live.some(m=>homeOf(m)===k))sideOf(k,()=>{osc('sawtooth',hz(-1),t,len*3,.12,0,700);osc('sawtooth',hz(0)*1.02,t,len*3,.1,0,600)})}
   mNext+=len}}
 function blink(id){const c=document.querySelector(`.mod[data-i="${id}"] .led`);c?.animate([{opacity:1,transform:'scale(1.5)'},{opacity:.25,transform:'none'}],{duration:260})}
 function music(){if(!mTimer){mStep=0;mNext=0;mTimer=setInterval(musicTick,30)}}
@@ -35,7 +36,7 @@ function music(){if(!mTimer){mStep=0;mNext=0;mTimer=setInterval(musicTick,30)}}
 function taste(m){audio();if(!ac||!S.vol||playing)return;const len=15/S.tempo;let t=ac.currentTime+.03;for(let i=0;i<16;i++)band(m,m.nth||0,i,t+i*len*.8,.8)}
 
 /* ---------- the keyboard: white keys play a note and send their signal, black keys only play ---------- */
-const WHITE=[3,5,7,8,10,12,14,15],BLACK=[[1,4],[2,6],[4,9],[5,11],[6,13]],held=new Map();
+const WHITE=[3,5,7,8,10,12,14,15,17,19,20,22],BLACK=[[1,4],[2,6],[4,9],[5,11],[6,13]],held=new Map();
 function noteOn(n,id){audio();noteOff(id);if(!ac||!S.vol)return;const t=ac.currentTime,a=ac.createGain(),f=ac.createBiquadFilter();f.type='lowpass';f.Q.value=9;f.frequency.setValueAtTime(500,t);f.frequency.linearRampToValueAtTime(3600,t+.05);f.frequency.exponentialRampToValueAtTime(900,t+.7);a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(.24,t+.008);a.gain.exponentialRampToValueAtTime(.13,t+.5);
  const o=[['sawtooth',1],['sawtooth',1.007],['square',.5]].map(([w,d])=>{const x=ac.createOscillator();x.type=w;x.frequency.value=hz(n)*d;x.connect(f);x.start(t);return x});f.connect(a);a.connect(filt);held.set(id,{a,o})}
 function noteOff(id){const h=held.get(id);if(!h)return;held.delete(id);const t=ac.currentTime;h.a.gain.cancelScheduledValues(t);h.a.gain.setTargetAtTime(0,t,.09);h.o.forEach(x=>x.stop(t+.7))}
@@ -44,6 +45,6 @@ function keyed(b,n){b.dataset.note=n;b.addEventListener('pointerdown',e=>{b.setP
  const up=e=>{noteOff(e.pointerId);document.querySelectorAll('.down').forEach(x=>x.classList.remove('down'))};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);return b}
 const blacks=()=>BLACK.map(([i,n])=>{const b=el('button',{className:'blk','aria-label':'Play a note',tabIndex:-1});b.style.left=`calc(${i*12.5}% - 14px)`;return keyed(b,n)});
 const QW={a:0,s:1,d:2,f:3,g:4,h:5,j:6,k:7},QB={w:4,e:6,t:9,y:11,u:13};
-addEventListener('keydown',e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||!$('sheet').hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(k in QW){noteOn(WHITE[QW[k]],k);const p=document.querySelectorAll('.pad')[QW[k]];p?.classList.add('down');p?.click()}else if(k in QB)noteOn(QB[k],k)});
+addEventListener('keydown',e=>{if(soupIs()||e.metaKey||e.ctrlKey||e.altKey||e.repeat||!$('sheet').hidden||/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;const k=e.key.toLowerCase();if(k in QW){noteOn(WHITE[QW[k]],k);const p=document.querySelectorAll('.pad')[QW[k]];p?.classList.add('down');p?.click()}else if(k in QB)noteOn(QB[k],k)});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(held.has(k)){noteOff(k);document.querySelectorAll('.down').forEach(x=>x.classList.remove('down'))}});
 addEventListener('blur',()=>{for(const k of [...held.keys()])noteOff(k)});

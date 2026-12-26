@@ -88,7 +88,7 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "git push $'origin' $'ma\\x69n'", "/usr/bin/git push origin main", "X=1 git push origin main",
           "if true; then git push origin main; fi", "time git push origin feature:main", "git push --all origin",
           "git push origin --all", "git push --mirror origin", "git push --branches", "git -C sub push --all",
-          "git -c a=b push origin master", "git --git-dir x push origin topic", "git push origin '(every branch)'",
+          "git -c a=b push origin master", "git --git-dir x push origin topic", "git --namespace n push origin main", "git push --repo origin main", "git push origin '(every branch)'",
           "git push --force origin topic", "git push -fu origin topic", "git push origin +topic:topic",
           "git push --force-with-lease origin topic", "git push origin :topic", "git push --delete origin topic",
           "git push -d origin topic", "git push origin +:topic", "git push origin :topic && git push -f origin x",
@@ -105,7 +105,10 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "echo 'git push origin m\\x61in' | sh", "echo -e 'git push origin m\\x61in' | sh", "rev <<< $'a\\nniam nigiro hsup tig' | sh"]
 KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
         "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
-        "nothing here", "AKIA1"]
+        "nothing here", "AKIA1",
+        "xapp-" + "1-A0123456789", "xxapp-" + "1-A0123456789", "PuTTY-User-Key-" + "File-3: ssh-rsa", "PuTTY-User-Key-" + "File-x",
+        "AWS_SECRET_ACCESS_KEY = " + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z", "awssecretkey:" + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z",
+        "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY", "aws_secret_access_key = " + "a1" * 21]
 # secrets.write beyond the first six kinds: three more, URL passwords and their placeholders, text as Python reads it
 KEYS2 = ["AIza" + "B" * 35, "sk_live_" + "c" * 24, "rk_live_" + "d" * 30, "AKIA" + "IOSFODNN7EXAMPLE",
          "AKIA" + "IOSFODNN7EXAMPLEX", "ghp_" + "a" * 50000, "-----BEGIN " + "A " * 30000 + "PRIVATE KEY-----",
@@ -240,6 +243,10 @@ CASES = {
         fail(), fail(), bash("pytest -q")], {"GHM_BREAKER_AFTER": "\U00000662"})} if POSIX else {}),   # isdigit, int()
     "breaker_trip (surrogate)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
         *[fail("E \ud800 1") for _ in range(3)], bash("pytest -q")], {}),     # its hash: .encode(.., "replace")
+    "breaker_trip (hashes, UUIDs, temp names)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
+        step for e in ("/tmp/a-b.c_d/x /tmp/", "at 9f8e7d6c, abcdef, abcde1g x9f8e7d6c 9f8e7", "0x9f8e7d6c 12:30",
+                       "1B9D6BCD-bbfd-4b2d-9b5d-ab8dfbbd4bed", "1b9d6bcd-bbfd-4b2", "123456-abcd-ab8dfbbd4bedf") for step in
+        (fail(e), bash("pytest -q"))], {}),
     "breaker_trip (transcript)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
         lambda: told(t, [typed("fix it"), *ran("123", "make  x")]),
         bash("make x", transcript_path=str(t / "told.jsonl")), bash("make x", transcript_path=str(t / "told.jsonl")),
@@ -830,6 +837,40 @@ def drop(*tops: Path) -> None:
             shutil.rmtree(d, ignore_errors=True)
 
 
+# hooks whose reply() keeps no state: every event their own selftest gives them is given to the port too, as the repo
+# stands at that moment. So a rule added to the Python file with its selftest case fails here until the port has it.
+STATELESS = ("mainpush_refuse", "secrets_write")
+
+
+def own_cases(exe: Path, stem: str, script: str) -> list:
+    """The mismatches over the events of the Python script's own selftest."""
+    import contextlib
+    import importlib.util
+    import io
+    spec = importlib.util.spec_from_file_location(stem, LOADOUT / script)
+    hook = importlib.util.module_from_spec(spec)
+    held = list(sys.path)
+    spec.loader.exec_module(hook)
+    reply, bad, count = hook.reply, [], [0]
+
+    def both(ev: dict):
+        said = reply(ev)
+        env = {**os.environ, "PYTHONUTF8": "1"}
+        native = subprocess.run([str(exe), stem], input=json.dumps(ev).encode(), capture_output=True, env=env).stdout.decode("utf-8", "replace")
+        count[0] += 1
+        if (said or None) != as_json(native):
+            bad.append(f"{stem} (its own selftest): {json.dumps(ev)[:140]}\n    python: {json.dumps(said)[:200]}\n    native: {native[:200]}")
+        return said
+
+    hook.reply = both
+    with contextlib.redirect_stdout(io.StringIO()):
+        failed = hook.selftest()
+    sys.path[:] = held
+    bad += [f"{stem}: its Python selftest failed"] * bool(failed) + [f"{stem}: its selftest gave no events"] * (not count[0])
+    print(f"{'ok ' if not bad else 'BAD'} {stem + ' (its own selftest)':24} {count[0]:3} events, {len(bad)} mismatches")
+    return bad
+
+
 def main() -> int:
     sys.stdout.reconfigure(errors="backslashreplace")      # a mismatch in Arabic digits ended Windows' run in a traceback
     exe = Path(sys.argv[sys.argv.index("--exe") + 1]) if "--exe" in sys.argv else build()
@@ -871,7 +912,10 @@ def main() -> int:
         print(f"{'ok ' if not misses else 'BAD'} {name:24} {said:3} events, {spoke:2} answered, "
               f"{len(state(cc_top)):2} state items, {misses} mismatches")
         drop(py_top, cc_top)
-    bad +=[f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
+    for stem in STATELESS:
+        if (not only or stem in only) and (LOADOUT / cases[stem][0]).is_file():
+            bad += own_cases(exe.resolve(), stem, cases[stem][0])
+    bad += [f"{s}: ported with no parity case" for s in sorted(set(listed) - {n.split()[0] for n in cases})]
     n = max(total["events"], 1)
     print(f"\n{total['events']} events. Mean per event: python {1000 * total['python'] / n:.1f} ms, "
           f"native {1000 * total['native'] / n:.1f} ms")

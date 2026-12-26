@@ -6,6 +6,7 @@
     python fractal.py find   "<words>" [repo] [--budget BYTES]   the best cards at every scale at once
     python fractal.py rank   "<prompt>" [repo] [--budget TOKENS]   a start map: Aider's repo map (rank_map)
     python fractal.py exam   <file> [repo] [--part dev|held] [--by find|rank]   where-is questions: how many it answers
+                                               <file> `commits`: this repo's own commit subjects, the files they touched
     python fractal.py hook                     SessionStart hook: prints the root card, rebuilds when stale
     python fractal.py --selftest
 
@@ -21,7 +22,8 @@ A folder with more than FAN children gets groups between it and them (named firs
 grows and the depth grows with the logarithm of the repo. Descending costs one card per step. Nothing is
 summarised by a model: the cards are rebuilt from graph.json and Max's notes (the `say:` lines and the kept words), in
 seconds, whenever either changes. A find, open or root on a checkout that has graph.json but no usable cards, or cards
-not built from the inputs on disk now, rebuilds them first, once. Freshness is the size and sha256 of graph.json, of the
+not built from the inputs on disk now, rebuilds them first, once. How each file opens is read from the disk at build
+too, only to rank a find. Freshness is the size and sha256 of graph.json, of the
 notes and of this builder's own source, never their mtimes: a copy or an unpack can keep an old mtime on new content.
 Each card and the fingerprint come from one read of those inputs, and every open checks the cards file against the
 sha256 sealed at its end when it was built, so a cut-short or torn cards file is rebuilt rather than answered from. With
@@ -59,9 +61,61 @@ WORD = re.compile(r"[A-Za-z][a-z]+|[A-Z]+(?![a-z])|\d{2,}")
 DULL = {"the", "and", "for", "with", "from", "this", "that", "self", "none", "true", "false", "init", "main", "test",
         "py", "md", "txt", "json", "get", "set", "run", "def", "class", "import", "return", "str", "int", "path", "file"}
 
+# Words of a question that name nothing. Left in, `on` found a workflow's `on:` key before any file (2026-12-25).
+ASKING = set("a an and or of to in on at by for with from is are was were be been it its as that this these those what which who "
+             "how when where why does do did not no nor i you we they he she if then than so but can will should would could may "
+             "must own only every each all any there here has have had into out up over after before while more less also just "
+             "very them their his her my your our still never now again".split())
+# find also reads how each file opens (a module's docstring, a page's first lines): HEAD characters, HEAD_WEIGHT of a name's
+# say, term counts tamed as BM25 does it. Tuned on half of 1,227 questions made from this repo's commit subjects, right when
+# a file that commit touched is in the first TOP lines; the other half and where-exam's held lines were only reported.
+HEAD, HEAD_WEIGHT, HEAD_FULL, HEAD_LONG = 1500, 0.3, 1.2, 0.6
+
 
 def words(text: str) -> list[str]:
     return [w.lower() for w in WORD.findall(text or "") if len(w) > 2 and w.lower() not in DULL]
+
+
+def stem(word: str) -> str:
+    """The word without its commonest English endings, so `renamed`, `renames` and `rename` are one word in a file's opening."""
+    for end in ("ing", "ies", "ed", "es", "s"):
+        if word.endswith(end) and len(word) - len(end) >= 4 and not word.endswith("ss"):
+            word = word[:-len(end)] + ("y" if end == "ies" else "")
+            break
+    return word[:-1] if word.endswith("e") and len(word) > 4 else word
+
+
+def stems(text: str) -> list[str]:
+    """The words of running text or of a question that name something, by their stems."""
+    return [stem(w) for w in map(str.lower, WORD.findall(text or "")) if len(w) > 2 and w not in ASKING]
+
+
+def opening(path: Path) -> str:
+    """How a file opens: a Python module's docstring, else its first characters; "" when it cannot be read."""
+    try:
+        with path.open("rb") as handle:
+            text = handle.read(HEAD * 3).decode("utf-8", "ignore")
+    except (OSError, ValueError):
+        return ""
+    if path.suffix != ".py":
+        return text[:HEAD]
+    doc = re.search(r'"""(.*?)(?:"""|\Z)', text, re.S)
+    return doc.group(1)[:HEAD] if doc and doc.start() < 400 else text[:300]
+
+
+def opening_rows(repo: Path, number: dict, cards: dict) -> list[tuple]:
+    """(stem, card number, weight) for the opening of every file card: rare words and short openings count most (BM25).
+    Read from the disk when the cards are built, so an edit shows at the next build; it only ranks, it is never shown."""
+    counts = {cid: Counter(stems(opening(repo / unident(cid)))) for cid, row in cards.items()
+              if row[0] == "file" and ".." not in cid.split("/") and not cid.startswith("/")}
+    held = Counter(w for words_ in counts.values() for w in words_)
+    usual = sum(sum(c.values()) for c in counts.values()) / max(1, len(counts)) or 1
+    rows = []
+    for cid, words_ in counts.items():
+        tame = HEAD_FULL * (1 - HEAD_LONG + HEAD_LONG * sum(words_.values()) / usual)
+        rows += [(w, number[cid], round(HEAD_WEIGHT * math.log(1 + len(counts) / (held[w] + 0.5)) * n * (HEAD_FULL + 1) / (n + tame), 3))
+                 for w, n in words_.items()]
+    return rows
 
 
 def nfc(text):
@@ -345,6 +399,7 @@ def build(repo: Path) -> dict:
             said_by_max[alias] = kept_words
     kids, stats, topics = defaultdict(set), {}, {}          # per folder: children, (files, syms), Counter of topics
 
+    doubled = defaultdict(list)                             # file -> its symbols that share a name and a line
     for path, members in files.items():                     # path: its card id, so # and % are escaped already
         raw = unident(path)
         base = raw.rsplit("/", 1)[-1]
@@ -380,7 +435,7 @@ def build(repo: Path) -> dict:
         for n in syms:
             sid = sym_id(path, n)
             if sid in cards:                                  # two symbols with one name and line: the first keeps the id, said
-                warnings.append(f"{unident(sid)} is in {GRAPH} twice; its card shows the first one")
+                doubled[raw].append(unident(sid))
                 continue
             what = "class" if n.get("_callable_class") else "callable" if n.get("_callable") else n.get("file_type", "node")
             line = (n.get("source_location") or "L1").lstrip("L")
@@ -398,6 +453,10 @@ def build(repo: Path) -> dict:
         while folder != ".":
             kids[parent_of(folder)].add(folder)
             folder = parent_of(folder)
+
+    # One line per file: a minified lame.js printed 25 of these at every rebuild a session waited for (2026-12-25).
+    warnings += [f"{names_[0]} is in {GRAPH} twice; its card shows the first one"
+                 + (f" (and {len(names_) - 1} more names in that file)" if len(names_) > 1 else "") for names_ in doubled.values()]
 
     # The third side of the triangle: files graphify does not read (presets, config lists, data, templates) get a
     # card from the layout alone, so a find reaches config/renames.txt as it reaches a module (2026-12-13: 1,798 of
@@ -509,10 +568,12 @@ def build(repo: Path) -> dict:
     db.executescript("create table cards(n integer primary key, id text unique, kind text, parent text, text text);"
                      "create table terms(term text, n integer, primary key(term, n)) without rowid;"
                      "create table meta(k text primary key, v text);"
+                     "create table openings(term text, n integer, w real, primary key(term, n)) without rowid;"
                      "create table refs(src text, dst text, ident text, n integer);")
     number = {cid: i for i, cid in enumerate(cards)}
     db.executemany("insert into cards values(?,?,?,?,?)", [(number[cid], cid, *row) for cid, row in cards.items()])
     db.executemany("insert or ignore into terms values(?,?)", [(w, number[cid]) for w, cid in terms])
+    db.executemany("insert into openings values(?,?,?)", opening_rows(repo, number, cards))
     info = {"inputs_fingerprint": fingerprint, "commit": graph.get("built_at_commit", ""), "cards": str(len(cards)),
             "files": str(len(files)), "built": time.strftime("%Y-%m-%d %H:%M"), "seconds": f"{time.time() - started:.1f}",
             "warnings": "\n".join(plain(w) for w in warnings)}     # what was left out or matched nothing: said by build and by the hook
@@ -713,11 +774,13 @@ def name_of(cid: str) -> str:
 
 
 def sibling(other: str, folder: str) -> str:
-    """The card beside `folder` that holds `other`: the tie points one step out, not at a far leaf."""
+    """The card beside `folder`, or beside the nearest folder above it, that holds `other`: the tie points one step
+    out, not at a far leaf."""
     up = parent_of(folder) if folder != "." else "."
+    while up != "." and not other.startswith(up):
+        up = parent_of(up)
     inside = "" if up == "." else up
-    rest = other[len(inside):] if other.startswith(inside) else other
-    head = rest.split("/", 1)
+    head = other[len(inside):].split("/", 1)
     return inside + head[0] + ("/" if len(head) == 2 else "")
 
 
@@ -893,10 +956,12 @@ def card(db, cid: str) -> str:
 
 def find(db, query: str, budget: int = 1500) -> str:
     """Every scale at once: folders, groups, files and symbols compete, the rarest words count most.
-    A file outranks its own symbols when both match, so the answer starts at the highest card that fits."""
+    A file outranks its own symbols when both match, so the answer starts at the highest card that fits.
+    A file also scores by how it opens, so a question in plain words reaches a tool whose name says nothing."""
     total = db.execute("select v from meta where k='cards'").fetchone()
     total = int(total[0]) if total else 1
     score, asked = Counter(), {*words(query), *query.lower().split(), *scripted(query)}
+    asked = asked - ASKING or asked
     for term in sorted(asked):                   # sorted: which 300 candidates survive the cut must not depend on the hash seed
         hits = [r[0] for r in db.execute("select n from terms where term=?", (term,))]
         if not hits:
@@ -904,6 +969,9 @@ def find(db, query: str, budget: int = 1500) -> str:
                                              (like_escaped(term) + "%",))]
         for cid in hits:
             score[cid] += 1.0 + (total / (1 + len(hits))) ** 0.5 / 10
+    for term in sorted(set(stems(query))):
+        for n, w in db.execute("select n, w from openings where term=?", (term,)):
+            score[n] += w
     rank = {"repo": 0.3, "dir": 0.25, "group": 0.0, "file": 0.2, "symbol": 0.0}
     named_ = {}                                  # the name bonus counts before the cut to 300: a common word
     pool = list(score)                           # ("doctor") must not drop the file named for it (doctorGHM.py)
@@ -925,7 +993,8 @@ def find(db, query: str, budget: int = 1500) -> str:
         full = value + rank.get(kind, 0) - low + (0.6 if re.split(r"[.(]", symbol_tail(cid, kind))[0] in asked else 0)
         rows.append((-full, len(cid), cid, kind, text.split("\n", 2)[1][2:]))
     exact = [r for r in rows if r[3] == "symbol" and re.split(r"[.(]", symbol_tail(r[2], r[3]))[0] in asked]
-    if len(exact) == 1:                                      # the one symbol asked for: its card, and two more lines
+    if len(exact) == 1 and len(set(stems(query))) < 3:       # the one symbol asked for: its card, and two more lines. In a
+        # longer question (`guard times out on a long command`) the one symbol named times() is luck: every scale answers
         rest = [f"{k[:3]}  {c}\t{clip(g, 70)}" for _, _, c, k, g in sorted(rows) if c != exact[0][2]][:2]
         return "\n".join([db.execute("select text from cards where id=?", (exact[0][2],)).fetchone()[0], *rest])
     out, used, seen, twins = [f"find: {query}"], 0, set(), {}
@@ -951,7 +1020,7 @@ def find(db, query: str, budget: int = 1500) -> str:
     if len(out) > 1:
         return "\n".join(out)
     said = warnings_of(db).splitlines()[:3]              # a note the index could not read is named here, not only at a build
-    return "\n".join([f"find: {query}", "nothing. The index holds names, not file text: try a symbol or folder name, or grep.",
+    return "\n".join([f"find: {query}", "nothing. The index holds names and how files open, not all their text: try a symbol or folder name, or grep.",
                       *(f"(fractal: {line})" for line in said)])
 
 
@@ -959,18 +1028,40 @@ LAYOUT_LOW = 0.15      # a layout card (a file graphify has no node for) ranks b
 TOP = 8      # a where-is answer counts when its file is in the first TOP lines find prints (a session reads that far)
 
 
-def exam(db, questions: Path, part: str = "", by: str = "find") -> tuple[int, int, list[str]]:
-    """Ask each `words<TAB>file` line of `questions`; right when the file's card, or one of its symbols, is in the
+def commits(repo: Path) -> str:
+    """The repo's commits as commit_questions reads them: \\x01, the subject, then the files it touched, one to a line."""
+    return subprocess.run(["git", "-C", str(repo), "-c", "core.quotePath=false", "log", "--no-merges", "--name-only", "--format=%x01%s"],
+                          capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+
+
+def commit_questions(log: str, db) -> str:
+    """An exam nobody had to write: each small commit's subject is the question, a file it touched and that has a card is the
+    answer (`words<TAB>file|file`). Pages every commit touches (a README, a handoff) are no answer. Newest first."""
+    cards = {row[0] for row in db.execute("select id from cards where kind='file'")}
+    asked = {}
+    for commit in log.split("\x01")[1:]:
+        subject, *paths = [line for line in commit.split("\n") if line]
+        subject = re.sub(r"\(#\d+\)|^[\w ()-]{1,25}: ", "", subject).replace("\t", " ").strip()     # `fix(kit): ` names the answer
+        paths = [ident(p) for p in paths if not re.search(r"readme|handoff|session", p, re.I)]
+        known = [p for p in paths if p in cards]
+        if known and len(paths) < 5 and len(subject.split()) > 3:
+            asked.setdefault(subject, "|".join(known))
+    return "".join(f"{subject}\t{paths}\n" for subject, paths in asked.items())
+
+
+def exam(db, questions: "Path | str", part: str = "", by: str = "find") -> tuple[int, int, list[str]]:
+    """Ask each `words<TAB>file` line of `questions` (a file, or its text); right when the file's card (any, of a|b), or one of its symbols, is in the
     first TOP lines. part "dev" keeps the 1st, 3rd, ... question, "held" the 2nd, 4th, ...: tune on dev, report held.
     by "rank" asks rank_map (budget 4096 tokens, so the cut is TOP lines, as for find) instead of find."""
+    text = questions if isinstance(questions, str) else questions.read_text(encoding="utf-8")
     ask = (lambda q: rank_map(db, q, 4096)) if by == "rank" else (lambda q: find(db, q))
-    asked = [line.split("\t") for line in questions.read_text(encoding="utf-8").splitlines() if "\t" in line and not line.startswith("#")]
+    asked = [line.split("\t") for line in text.splitlines() if "\t" in line and not line.startswith("#")]
     asked = asked[{"dev": 0, "held": 1}.get(part, 0)::2 if part in ("dev", "held") else 1]
     right, missed = 0, []
     for words_, path in asked:
         shown = {part.removeprefix("= ").split("  ", 1)[-1].split("#")[0].strip()
                  for line in ask(words_).splitlines()[1:TOP + 1] for part in line.split("\t")[:1] + line.split("\t")[2:]}
-        if path.strip() in shown:
+        if shown & set(path.strip().split("|")):
             right += 1
         else:
             missed.append(f"{words_} -> {path.strip()}")
@@ -1326,6 +1417,31 @@ def docstring_topic_selftest(tmp: Path) -> list:
             + ["a note heading's community name was dropped as a topic"] * ("Session hooks here" not in cards))
 
 
+def opening_selftest(tmp: Path) -> list:
+    """A file is found by how it opens, in any ending of the word; asking words name nothing; the exam of commit subjects."""
+    doc = {"odd.py": 'Which hooks fell silent when their tool was renamed.', "times.py": "Clock faces.", "slow.py": "A guard that is late on long commands."}
+    for name, text in doc.items():
+        (tmp / name).write_text(f'"""{text}"""\n', encoding="utf-8")
+    nodes = [{"id": name, "label": name, "source_file": name} for name in doc]
+    nodes += [{"id": f"t{i}", "label": label, "source_file": "times.py", "source_location": "L9", "_callable": True}
+              for i, label in enumerate(["on", "times()", "twin()", "twin()", "dup()", "dup()"])]
+    (tmp / "graphify-out").mkdir()
+    (tmp / GRAPH).write_text(json.dumps({"nodes": nodes, "links": []}), encoding="utf-8")
+    info = build(tmp)
+    db = connect(tmp)
+    first = lambda q: find(db, q).splitlines()[1]                          # noqa: E731
+    bad = [f"`{q}` did not lead with {name}: {first(q)}" for q, name in (
+        ("a tool renaming made it silent", "odd.py"), ("late when commands are long", "slow.py")) if name not in first(q)]
+    bad += ["a long question was answered with the one symbol it names by luck"] * find(db, "guard times out on a long command").startswith("@")
+    bad += ["the one symbol asked for by name lost its card"] * (not find(db, "times()").startswith("@ times.py#times()"))
+    bad += ["names used twice in one file are not one warning"] * (info["warnings"].count("twice") != 1)
+    log = "\x01wake: silent after a tool was renamed\n\nodd.py\nREADME.md\n\x01fix: too short\n\nodd.py\n\x01only a file with no card here\n\ngone.py\n"
+    asked = commit_questions(log, db)
+    bad += [f"a commit is not a question: {asked!r}"] * (asked != "silent after a tool was renamed\todd.py\n" or exam(db, asked)[:2] != (1, 1))
+    db.close()
+    return bad
+
+
 def rank_selftest(tmp: Path) -> list:
     """rank: PageRank restarts at its seeds and flows along def-ref edges; the map fits its token budget; exam --by rank."""
     bad = []
@@ -1429,6 +1545,7 @@ def selftest() -> int:
     bad += named_selftest(Path(tempfile.mkdtemp()))
     bad += rank_selftest(Path(tempfile.mkdtemp()))
     bad += docstring_topic_selftest(Path(tempfile.mkdtemp()))
+    bad += opening_selftest(Path(tempfile.mkdtemp()))
     bad += ["a tie to the next folder is missing"] * ("~ pkg08/\tcallsx" not in card(db, "pkg07/"))
     bad += ["open by a partial name fails"] * ("@ pkg07/mod03.py  file" not in card(db, "pkg07/mod03"))
     db.close()
@@ -1563,6 +1680,8 @@ def selftest() -> int:
     bad += ["a workspace with no graph step lost fractal first"] * ("BEFORE any grep" not in helped(tmp))
     bad += ["a graph-first preset was told fractal comes before any grep"] * ("Card index for folders, files and notes." not in frugal or "BEFORE any grep" in frugal)
     bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
+    got = [sibling(o, "a/b/") for o in ("a/c/x.py", "a/y.py", "c/x.py", "z.py")]
+    bad += [f"a tie names a card that is not there: {got}"] * (got != ["a/c/", "a/y.py", "c/", "z.py"])
     bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
     return 1 if bad else 0
@@ -1639,7 +1758,7 @@ def main(argv: list[str]) -> int:
     return serve(repo, verb, rest, budget, part, by)
 
 
-def answer(db, verb: str, rest: list[str], budget: int, part: str = "", by: str = "find") -> int:
+def answer(repo: Path, db, verb: str, rest: list[str], budget: int, part: str = "", by: str = "find") -> int:
     """Print the answer to one find, open or root from an index already known to be sound. Returns the exit code."""
     if verb in ("open", "root"):
         cid = "." if verb == "root" else nfc(rest[0])        # an id typed decomposed (macOS) is looked up composed
@@ -1650,7 +1769,8 @@ def answer(db, verb: str, rest: list[str], budget: int, part: str = "", by: str 
         print(text)
         return 0
     if verb == "exam":
-        right, count, missed = exam(db, Path(rest[0]), part, by)
+        right, count, missed = exam(db, commit_questions(commits(repo), db) if rest[0] == "commits" else Path(rest[0]), part, by)
+        missed = missed if rest[0] != "commits" else missed[:5]
         print("".join(f"  missed: {m}\n" for m in missed) + f"fractal exam: {right}/{count} right{f' ({part})' if part else ''}"
               + (" by rank" if by == "rank" else ""))
         return 0
@@ -1683,7 +1803,7 @@ def serve(repo: Path, verb: str, rest: list[str], budget: int, part: str = "", b
         print(f"fractal: no {OUT} here. Run: {'' if has_graph else 'graphify update . --force   then: '}python fractal.py build")
         return 2
     try:
-        return answer(db, verb, rest, budget, part, by)
+        return answer(repo, db, verb, rest, budget, part, by)
     except (sqlite3.DatabaseError, Damaged) as error:
         db.close()
         if not has_graph:
@@ -1694,7 +1814,7 @@ def serve(repo: Path, verb: str, rest: list[str], budget: int, part: str = "", b
         if db is None:
             return 2
         try:
-            return answer(db, verb, rest, budget, part, by)
+            return answer(repo, db, verb, rest, budget, part, by)
         except (sqlite3.DatabaseError, Damaged) as again:
             print(f"fractal: the cards are still unreadable after a rebuild ({again}). Run: python fractal.py build",
                   file=sys.stderr)

@@ -1,0 +1,5 @@
+# command: ghm doctr
+did you mean: ghm doctor
+next: ghm help doctor
+REFUSED: 'doctr' is not a ghm command. `ghm help` lists them.
+[exit 1]
