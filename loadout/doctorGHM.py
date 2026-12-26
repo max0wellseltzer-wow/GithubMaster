@@ -164,7 +164,7 @@ def on_record(repo: Path) -> list[str]:
     out += [f"kept        {len(kept)} hook file{'s' if len(kept) > 1 else ''} different from GithubMaster's on purpose ({', '.join(kept)}), by {KEPT}"] if kept else []
     said = "\n".join(text for path, text in scripts_said(hooks) if SHIPPED.get(path.name, G).is_relative_to(G / "guards")) if hooks.is_dir() else ""
     knobs = [f"{name}={value}" for name, value in sorted(session_env(repo).items()) if name.startswith("GHM_") and name != "GHM_OWNER" and name in said]
-    return [line for line in out if line] + ([f"set         by hand, read by the guards here: {', '.join(knobs)}"] if knobs else [])
+    return [line for line in out if line] + ([f"set         in the settings, by hand or by a piece, and read by the guards here: {', '.join(knobs)}"] if knobs else [])
 
 
 # A project with no environment picked runs on claude.ai's built-in one, which has no setup script: on 2026-12-26 every

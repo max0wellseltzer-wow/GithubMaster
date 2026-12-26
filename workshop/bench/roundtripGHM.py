@@ -53,7 +53,7 @@ def judge(applied: tuple, doctor: str, left: list) -> list:
         return [f"stops: {said}"]
     waits = "for a program" in said
     out = [f"the doctor: {line.strip()}" for line in doctor.splitlines() if line.startswith("    ")
-           and not re.match(r"\s+(resting|tool)\s", line) and not (waits and re.match(r"\s+missing\s", line))]
+           and not re.match(r"\s+(resting|kept|set|tool)\s", line) and not (waits and re.match(r"\s+missing\s", line))]
     return out + [f"uninstall leaves {name}" for name in left]
 
 
@@ -79,7 +79,7 @@ def tried(stack: str) -> list:
 def selftest() -> int:
     bad = []
     bad += ["a stack that stopped passed"] * (judge((1, "REFUSED: x"), "", []) != ["stops: REFUSED: x"])
-    sick = "ws: 2 faults\n    missing     a.py (kits/a)\n    tool        graphify is not installed\n    resting     3 hooks\n"
+    sick = "ws: 2 faults\n    missing     a.py (kits/a)\n    tool        graphify is not installed\n    resting     3 hooks\n    set         in the settings\n"
     bad += ["a missing file was passed, or a missing program was told"] * (judge((0, "STACK OK a"), sick, []) != ["the doctor: missing     a.py (kits/a)"])
     bad += ["a piece that waits for its program was called missing"] * bool(judge((0, "STACK OK a, less 1 piece that waits for a program"), sick, []))
     bad += ["what uninstall left was not told"] * (judge((0, "STACK OK a"), "", [".claude/"]) != ["uninstall leaves .claude/"])
