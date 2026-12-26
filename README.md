@@ -20,6 +20,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 
 | You want | Run |
 |---|---|
+| to say it in your own words: the command or the piece for it, nothing run | `ghm "it keeps forgetting what we decided"` |
 | how this folder stands, and the one command to run next | `ghm` (a program: `ghm api here`) |
 | a folder set up with no question asked | `ghm go [<folder>]` |
 | what the doctor found, repaired | `ghm fix [<folder>]` |

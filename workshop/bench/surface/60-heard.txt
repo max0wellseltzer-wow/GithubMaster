@@ -1,0 +1,8 @@
+# command: ghm "stop it pushing to main"
+heard: stop it pushing to main
+pieces that do it by themselves once installed:
+  mainpush.refuse   main-push guard: `git push` to main or master is refused.
+  mainpush.githook   refuse a push to main or master as a plain git pre-push hook, for a person, a script or...
+  factory.land   The factory's delivery: a proved branch becomes a PR, red checks send the job back, a green...
+to install the first: ghm apply . --with "mainpush.refuse"
+[exit 0]

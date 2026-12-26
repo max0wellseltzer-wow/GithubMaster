@@ -10,8 +10,7 @@ Same shape as Deck's server (deck/interfaces/mcp.py): a few core tools listed, a
 reaches the rest of the read-only `ghm` surface, so tools/list stays small. Every tool runs the `ghm` CLI
 (loadout/ghmGHM.py) in a child process, so a tool says exactly what the command says (CONTRACT.md). Only commands
 that change nothing are reachable: writes stay with the CLI, where a person sees them.
-Output over CAP characters is cut, with the cut said. ghm_find_piece searches workshop/maps/PIECES.md (generated)
-by words, so a session finds a piece in one call instead of opening loadout/.
+Output over CAP characters is cut, with the cut said. ghm_find_piece finds pieces by plain words (loadout/hearGHM.py), so a session finds a piece in one call instead of opening loadout/.
 Cost: tools/list bytes printed by --selftest (measured there). Each call: one python start (~0.1-4 s, doctor slowest).
 """
 
@@ -19,14 +18,12 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 
 HOME = Path(__file__).resolve().parents[2]
 GHM = HOME / "loadout" / "ghmGHM.py"
-PIECES = Path(os.environ.get("GHM_PIECES_MAP") or HOME / "workshop" / "maps" / "PIECES.md")  # generated, not committed
 VERSION = "0.1.0"
 CAP = 6000
 PROTOCOLS = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
@@ -53,8 +50,8 @@ TOOLS = {
                      "pr": (I, "a pull request number of folder a's GitHub repo", False)},
                     lambda a: ["compare", str(a.get("a") or a["ws"])] + (["--pr", str(a["pr"])] if a.get("pr") else
                                                                          [str(a["b"])] if a.get("b") else ["--baseline"])),
-    "ghm_find_piece": ("Find GHM pieces by words (searches the pieces map). One line per piece: path | what | stacks.",
-                       {"words": (S, "words to look for, e.g. 'cache warm'", True),
+    "ghm_find_piece": ("Find GHM pieces from plain words: say the trouble, not the name. One line per piece: path | what.",
+                       {"words": (S, "e.g. 'it keeps forgetting what we decided'", True),
                         "limit": (I, "most rows (default 8)", False)}, None),
 }
 DOOR = {  # read-only commands reached through ghm_tool
@@ -90,20 +87,14 @@ def run(argv: list) -> tuple[str, bool]:
 
 
 def search_pieces(words: str, limit: int = 8) -> str:
-    try:
-        rows = [r for r in PIECES.read_text(encoding="utf-8").splitlines() if r.startswith("| `")]
-    except OSError:
-        return "no pieces map: run `python -B workshop/bench/benchGHM.py --map` in GithubMaster"
-    asked = [w for w in re.findall(r"\w+", words.lower()) if len(w) > 1]
-    scored = []
-    for row in rows:
-        low = row.lower()
-        hits = sum(low.count(w) for w in asked)
-        if hits:
-            cells = [c.strip() for c in row.strip("|").split("|")]
-            scored.append((-sum(w in low for w in asked), -hits, f"{cells[0]} | {cells[1][:140]} | {cells[-1] or '-'}"))
-    scored.sort()
-    return "\n".join(s[2] for s in scored[:max(1, limit)]) or f"no piece matches {words!r}"
+    """`ghm "<words>"`'s own finder (loadout/hearGHM.py), so an agent and a person are told the same pieces. It reads the
+    pieces themselves: until 2026-12-26 this counted words in the generated PIECES.md, which a fresh clone does not have."""
+    sys.path.insert(0, str(HOME / "loadout"))
+    import hearGHM
+    found = hearGHM.find(words, max(1, limit))
+    rows = [f"`{row['path']}` | {row['says'][:140]}" for row in found["pieces"]]
+    rows += [f"or run: {hearGHM.filled(row['run'])} | {row['says'][:100]}" for row in found["commands"][:2]]
+    return "\n".join(rows) or f"no piece matches {words!r}"
 
 
 def call(name: str, args: dict) -> tuple[str, bool]:
@@ -201,18 +192,8 @@ def selftest() -> int:
             {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": "ghm_tool", "arguments": {"name": "sync"}}},
             "{not json"]
     feed = "\n".join(a if isinstance(a, str) else json.dumps(a) for a in asks) + "\n"
-    import tempfile
-    with tempfile.TemporaryDirectory() as tmp:  # the real map is generated: a fresh clone has none, so the test brings its own
-        own = Path(tmp) / "PIECES.md"
-        own.write_text("| piece | what | stacks |\n|---|---|---|\n"
-                       '| `kits/watch/meter/meter.glance` | meter.glance: a statusline that says "spent N / cap M, rising". | - |\n'
-                       "| `kits/find/route/route.door` | route.door: one MCP door to ghm. | - |\n", encoding="utf-8")
-        done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve())], input=feed, capture_output=True,
-                              text=True, encoding="utf-8", timeout=120, env={**os.environ, "GHM_PIECES_MAP": str(own)})
-        global PIECES
-        real, PIECES = PIECES, Path(tmp) / "none.md"
-        no_map = search_pieces("statusline")
-        PIECES = real
+    done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve())], input=feed, capture_output=True,
+                          text=True, encoding="utf-8", timeout=120)
     got = {}
     for line in done.stdout.splitlines():
         reply = json.loads(line)
@@ -229,7 +210,8 @@ def selftest() -> int:
         "the door reaches what fix would do, and writes nothing": "fix_plan" in text(5) and "go_plan" in text(5),
         "ghm_status is ghm api status JSON": '"home"' in text(3) and not error(3),
         "search_pieces finds meter.glance": "meter.glance" in text(4) and "route.door" not in text(4),
-        "no map says how to build one": "benchGHM.py --map" in no_map,
+        "a trouble in plain words finds its piece": "mainpush.refuse" in search_pieces("stop it pushing to main"),
+        "words nothing has find nothing": search_pieces("zebra xylophone").startswith("no piece matches"),
         "the door lists its commands": "contract" in text(5) and "chain_show" in text(5),
         "the door runs version": text(6).startswith("githubmaster"),
         "a missing argument is a tool error": error(7) and "missing stack" in text(7),

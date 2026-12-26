@@ -22,7 +22,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
                   different on purpose is listed in .claude/hooks/kept-local.txt ("file.py sha12 why",
                   sha12 of the GithubMaster copy it was merged from) and told again once that one changes
     not run       a hook file is there, and no hook and no check in the workspace runs it
-    off           a hook file is there and only a .claude/switchboard.json slot switched off names it
+    off           a GUARD's hook file is there and its .claude/switchboard.json slot is switched off. Any other slot
+                  switched off is somebody's choice, not a fault: it is said in one `resting` line and counted nowhere
     broken        a hook in the settings runs a file that is not there
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
@@ -113,6 +114,31 @@ MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"),
         "tool": (False, "ghm ready {ws} --install-tools"),
         "nothing": (False, "ghm go {ws}"),
         "doctor": (False, "ghm doctor {ws}")}
+TYPED = re.compile(r"(?:ghm|git|python|graphify|uv|npm) ")       # how a remedy starts when it is a line to run
+BY_EYE = "by hand: the line says what"                          # the one remedy that names no command and no act
+
+
+def first_step(told: list[tuple[str, str]]) -> str:
+    """Of (fault line, what mends it) pairs, the one thing to do next: a command to run before an act, and never BY_EYE's
+    bare words, which sent a reader back to a list of seven (2026-12-26, `ghm` on GithubMaster itself): the line itself."""
+    best = min(told, key=lambda pair: (not TYPED.match(pair[1]), pair[1] == BY_EYE), default=None)
+    if not best:
+        return ""
+    return best[1] if best[1] != BY_EYE else "by hand: " + " ".join(best[0].split())
+
+
+def resting(repo: Path) -> str:
+    """One line on the switchboard slots switched off on purpose, "" when none is. Until 2026-12-26 each was a fault, so a
+    workspace that had turned one hook off could never be `alive` again and its real faults hid among them."""
+    slots = sorted(switched_off(repo).values())
+    return f"resting     {len(slots)} hook{'s' if len(slots) > 1 else ''} switched off on purpose ({', '.join(slots[:3])}" \
+           f"{', ...' if len(slots) > 3 else ''}): `ghm context show` lists them, `ghm context on <slot>` wakes one" if slots else ""
+
+
+# A project with no environment picked runs on claude.ai's built-in one, which has no setup script: on 2026-12-26 every
+# thread of such a project had run without rtk, graphify, the preset or one GHM hook, and the fault named no way out.
+NO_SETUP = ("The owner picks an environment whose setup script runs it, once: in a project, Project settings, Cloud environment; "
+            "in a single session, the environment menu. GithubMaster's own is 'GithubMaster research'. Sessions started after that have it")
 
 
 START_FIX = 30                # seconds `ghm fix` may take at a session start before the doctor reports instead
@@ -143,14 +169,18 @@ def start_fix(repo: Path, found: list[str]) -> str:
 
 def remedy(fault: str) -> tuple[bool, str]:
     """(ghm fix repairs it itself, what repairs it) for one fault line, by the kind the line opens with."""
-    kind = next((kind for kind in MEND if fault.startswith(kind)), "")
+    kind = next((kind for kind in (*MEND, "off") if fault.startswith(kind)), "")
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "cloud" and "no receipt" in fault:
+        return False, "pick a cloud environment that runs the setup (the line says where); for this one session: python3 -B {ws}/loadout/cloudGHM.py {ws}/.."
     if kind == "tool" and "code graph is missing" in fault:
         return False, "graphify update {ws} --force"          # what graph_fresh.py runs at a session start
     if kind == "tool" and "not installed" not in fault and "RTK is off" not in fault:
-        return False, "by hand: the line says what"          # a graph behind, a git hook gone: no program to install
-    return MEND.get(kind, (False, "by hand: the line says what"))
+        return False, BY_EYE          # a graph behind, a git hook gone: no program to install
+    if kind == "off" and "ghm context on " in fault:
+        return False, fault.split("`")[1]
+    return MEND.get(kind, (False, BY_EYE))
 
 
 def git(repo: Path, *asks: tuple) -> list[str]:
@@ -301,7 +331,7 @@ def in_force(repo: Path) -> list:
 
 def switched_off(repo: Path) -> dict[str, str]:
     """Slot id by command for each .claude/switchboard.json slot switched off (mode `off`). Its hook file is
-    installed and nothing runs it, on purpose: told `off`, not `not run`, and never taken out as unserved, so
+    installed and nothing runs it, on purpose: never told `not run`, never taken out as unserved, so
     switching the slot back on finds it there."""
     try:
         slots = json.loads((repo / ".claude" / "switchboard.json").read_text(encoding="utf-8-sig")).get("slots", [])
@@ -380,9 +410,11 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
         if source and not_run(path, runs):
             ids = [ident for command, ident in off.items() if not not_run(path, command)]
-            out.append(f"off         {path.name} is installed and its switchboard slot is switched off ({', '.join(ids)}): "
-                       f"`switchboard.py on <id>` runs it again" if ids else
-                       f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
+            if not ids:
+                out.append(f"not run     {path.name} is installed and nothing runs it{wired_by(source)}")
+            elif source.is_relative_to(G / "guards"):        # any other hook off is a choice: resting() says it once
+                out.append(f"off         {path.name} is a guard and its switchboard slot is switched off ({', '.join(ids)}): "
+                           f"`ghm context on {ids[0]}` runs it again")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
@@ -668,8 +700,8 @@ def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     try:
         got = json.loads((folder / "cloudGHM.json").read_text(encoding="utf-8"))
     except OSError:
-        return ["cloud       the cloud setup left no receipt: the environment's setup script did not run loadout/cloudGHM.py. "
-                "Its one line is in cloudGHM.py's docstring"]
+        return ["cloud       the cloud setup left no receipt: this session's cloud environment did not run loadout/cloudGHM.py, so the "
+                "preset, rtk and graphify are off here, and in a thread of a project GHM's hooks may be too. " + NO_SETUP]
     except ValueError:
         return ["cloud       the cloud setup's receipt (.git/cloudGHM.json) does not parse"]
     if not isinstance(got, dict):
@@ -1069,7 +1101,9 @@ def selftest() -> int:
         cases += [("a preset.txt that names one preset file is not", preset_fault(plain) == [])]
         (repo / ".claude" / "preset.txt").write_text("lean-talk\n[]\n", encoding="utf-8")
         cases += [("no cloud: the receipt is not asked for", cloud_fault(repo, remote=False) == []),
-                  ("a cloud session with no receipt is told the setup did not run", any("no receipt" in f for f in cloud_fault(repo, remote=True)))]
+                  ("a cloud session with no receipt is told the setup did not run", any("no receipt" in f for f in cloud_fault(repo, remote=True))),
+                  ("a cloud session with no receipt is told where the environment is picked, and what runs the setup now",
+                   all("Project settings" in f and "cloudGHM.py {ws}/.." in remedy(f)[1] for f in cloud_fault(repo, remote=True)))]
         (shared(repo) / "cloudGHM.json").write_text(json.dumps({"preset": "lean-long", "told": "PRESET NOT FOUND", "failed": ["rtk (cargo)"]}), encoding="utf-8")
         said_now = cloud_fault(repo, remote=True)
         cases += [("a receipt with another preset than preset.txt's is told", any("applied lean-long" in f and "lean-talk" in f for f in said_now)),
@@ -1268,12 +1302,20 @@ def selftest() -> int:
         idle.write_bytes(SHIPPED["obsidian_inbox.py"].read_bytes())
         off = {**slot, "id": "Stop:obsidian_inbox", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/obsidian_inbox.py"', "mode": "off"}
         slots(off)
-        told = [f for f in faults(board) if "obsidian_inbox" in f]
-        cases += [("a hook only an off slot names is told switched off, not unrun",
-                   len(told) == 1 and told[0].startswith("off ") and "Stop:obsidian_inbox" in told[0]),
+        cases += [("a hook only an off slot names is a choice: no fault, and said once as resting",
+                   not any("obsidian_inbox" in f for f in faults(board)) and "1 hook switched off on purpose (Stop:obsidian_inbox)" in resting(board)),
                   ("and its copy is not taken out as unserved", unserved(board) == [] and idle.is_file())]
         slots({**off, "mode": "quiet"})
-        cases += [("a quiet slot runs its hook: nothing is told", not any("obsidian_inbox" in f for f in faults(board)))]
+        cases += [("a quiet slot runs its hook: nothing is told", not any("obsidian_inbox" in f for f in faults(board)) and not resting(board))]
+        fence = board / ".claude" / "hooks" / "mainpush_refuse.py"          # a guard switched off is still a fault
+        fence.write_bytes(SHIPPED["mainpush_refuse.py"].read_bytes())
+        slots({**off, "id": "PreToolUse:mainpush_refuse", "command": f'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{fence.name}"'})
+        open_gate = [f for f in faults(board) if fence.name in f]
+        cases += [("a guard switched off is a fault, with the line that wakes it",
+                   len(open_gate) == 1 and remedy(open_gate[0]) == (False, "ghm context on PreToolUse:mainpush_refuse")),
+                  ("the next step is a command when one fault has one", first_step([("guards      no pre-commit", BY_EYE), ("tool x", "ghm ready")]) == "ghm ready"),
+                  ("and the line itself when none has", first_step([("guards      no pre-commit", BY_EYE)]) == "by hand: guards no pre-commit")]
+        fence.unlink()
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -1343,9 +1385,9 @@ if __name__ == "__main__":
     for repo in map(Path, args):
         found = faults(repo.resolve())
         bad += len(found)
-        mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else sorted(
-            {"next: " + remedy(line)[1].replace("{ws}", str(repo)) for line in found})[:1]
+        mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else [
+            "next: " + first_step([(line, remedy(line)[1].replace("{ws}", str(repo))) for line in found])] if found else []
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
-        print("".join(f"    {line}\n" for line in found), end="")
+        print("".join(f"    {line}\n" for line in (*found, resting(repo.resolve())) if line), end="")
     print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))
     leave(1 if bad else 0)
