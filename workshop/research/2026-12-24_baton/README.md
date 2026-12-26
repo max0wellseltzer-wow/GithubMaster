@@ -2,7 +2,7 @@
 
 Max asked for GHM on fab0 in 44 ways, then for a hybrid of the two, then for one that was liked first and tested after.
 The tool is `loadout/batonGHM.py`; its docstring says how a line is written. The choices below are choices, not findings:
-the test that would make them findings is `PREREGISTERED.md`, and it has not been run.
+the test is `PREREGISTERED.md`, and what came out is `RESULTS.md`.
 
 - `fab0-44.yml`: the 44 ways, and the 4 small pipelines some of them start, as they stand on fab0.
 - `jobs.py`: makes and grades the test's eight jobs.
