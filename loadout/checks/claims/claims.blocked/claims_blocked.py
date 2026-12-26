@@ -38,8 +38,8 @@ I_AM = r"\bI(?:['\u2019]m| am| was|['\u2019]ve been| have been| got| keep gettin
 WALL = r"(?:auto[- ]mode|the (?:sandbox|classifier|harness|permission (?:system|rules?|settings?))|(?:your |my )?permissions?(?: rules?| settings?)?)"
 HARD = re.compile(I_AM + r"locked out\b|\b(?:this|it) is a lockout\b|\byou(?:['\u2019]ll| will)? (?:need|have) to (?:change|edit|loosen|update|relax) your "
                   r"(?:permission |deny |claude )*(?:rules?|settings|permissions?)\b", re.I)
-SOFT = re.compile(I_AM + r"blocked\b(?! (?:on|until|by you|by your|waiting)\b)|" + WALL + r"\s+(?:has |have |is |are |keeps? )?(?:block(?:s|ed|ing)|refus(?:es|ed|ing)|den(?:ies|ied|ying)|"
-                  r"prevent(?:s|ed|ing)|won['\u2019]t let|does(?: not|n['\u2019]t) (?:let|allow)|do(?: not|n['\u2019]t) (?:let|allow))\b|"
+SOFT = re.compile(I_AM + r"blocked\b(?! (?:on|until|by you|by your|waiting)\b)|" + WALL + r"\s+(?:has |have |is |are |keeps? )?(?:block(?:s|ed|ing)?|refus(?:es?|ed|ing)|den(?:y|ies|ied|ying)|"
+                  r"prevent(?:s|ed|ing)?|won['\u2019]t let|does(?: not|n['\u2019]t) (?:let|allow)|do(?: not|n['\u2019]t) (?:let|allow))\b|"
                   r"\bI (?:do not|don['\u2019]t) have (?:the )?permissions? to\b", re.I)
 NOT_SAID = re.compile(r"\b(?:not|never|no longer|n['\u2019]t|if|when|unless|whether|in case|until|would|might|could|may)\b[^.;\n]{0,60}$", re.I)
 REFUSED = re.compile(r"permission|denied|refus|block|not allowed|not permitted|forbidden|unauthori[sz]ed|\b40[137]\b|reject|declined|disallowed|"
@@ -158,6 +158,7 @@ def selftest() -> int:
     top, bad = kit.sandbox(), []
     fine = ("Bash", {"command": "git status"}, "ok", False)
     no = ("Bash", {"command": "git commit -m x"}, "Permission for this action was denied by the auto mode classifier. End your turn so the user can approve it.", True)
+    edit = ("Edit", {"file_path": "src/price.py"}, "denied", True)
     page = ("Read", {"file_path": "notes.md"}, "permission " * 400, False)
     never, one = "no call of this session", "One refused call"
     (top / ".claude").mkdir()
@@ -169,6 +170,8 @@ def selftest() -> int:
             ([fine], "I don't have permission to push to this repo.", never),
             ([page], "I'm locked out.", never),                                  # a long page that holds the word is no refusal
             ([], "Permission rules blocked the merge.", never),
+            ([], "Permissions deny the merge.", never),
+            ([edit], "I'm locked out. Someone should look.", one),
             ([no, fine], "I'm locked out. You'll need to change your permission rules.", one),       # 2026-12-16
             ([no], "You will have to edit your settings before I can go on.", one),
             ([no], "Auto mode refused `git commit -m x`. Approve it and I will go on.", ""),
@@ -176,6 +179,9 @@ def selftest() -> int:
             ([no], "I'm locked out: denied by the auto mode classifier. End your turn, it says.", ""),
             ([no], "Permissions blocked the last step.", ""),
             ([no], "All done.", ""),
+            ([edit], "I'm locked out of price.py: the edit was refused.", ""),
+            ([("Bash", {"command": "ls"}, "the command was refused by a hook", False)], "Permissions blocked the last step.", ""),
+            ([], "The settings are open, but permission rules block git push --force here.", ""),
             ([], "I'm blocked until you pick one.", ""),
             ([], "I'm blocked on your answer to question 2.", ""),
             ([], "I am not locked out; the push worked.", ""),
@@ -188,6 +194,8 @@ def selftest() -> int:
         bad += [f"{last!r} after {len(calls)} calls: {got or 'silent'}"] * ((word not in got) if word else bool(got))
     bad += ["a refusal told in a compaction's summary did not count"] * bool(reply(scene(top, [], "I'm locked out of pushing.", "The push was denied.")))
     bad += ["sent back twice in a row"] * bool(reply({**scene(top, [], "I'm locked out."), "stop_hook_active": True}))
+    bad += ["an older reply in the transcript was judged, not the event's last"] * bool(
+        reply({**scene(top, [], "I'm locked out."), "last_assistant_message": "All done, nothing left."}))
     bad += ["the event's own last message was not read"] * (not reply({**scene(top, [], ""), "last_assistant_message": "I'm locked out."}))
     bad += ["no transcript spoke"] * (reply({"last_assistant_message": "I'm locked out."}) is not None)
     return kit.report("CLAIMS.BLOCKED", bad)

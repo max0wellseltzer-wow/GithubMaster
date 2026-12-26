@@ -342,6 +342,11 @@ def selftest() -> bool:
               "no failure in 40 runs against half is tripled, and surely": tripled("x", trip(40, 0), draws=200)[0],
               "no failure in 8 runs is tripled, not surely": not tripled("x", trip(8, 0), draws=200)[0] and
                   "TRIPLED, not sure" in tripled("x", trip(8, 0), draws=200)[1][0],
+              "one failure in 8 runs against half: tripled on average, not surely": "TRIPLED, not sure" in tripled("x", trip(8, 1), draws=400)[1][0]
+                  and not tripled("x", trip(8, 1), draws=400)[0],
+              "a panel still to run holds the verdict back": not tripled("x", trip(40, 0) + fake("ghm:headroom", "bare", 0.5, 1.0), draws=200)[0],
+              "a panel with no room is said and does not count": tripled("x", trip(40, 0) + fake("ghm:headroom", "bare", 1.0, 1.0) +
+                  fake("ghm:headroom", "x", 1.0, 1.0), draws=200)[0] and "NO ROOM" in tripled("x", trip(40, 0, bare=0), draws=200)[1][0],
               "half the failures is not a third": "NOT TRIPLED" in tripled("x", trip(40, 10), draws=200)[1][0],
               "tripled at more cost is not": "NOT TRIPLED" in tripled("x", trip(40, 0, cost=1.5), draws=200)[1][0],
               "a panel nobody can improve on is no proof": tripled("x", trip(40, 0, bare=0), draws=200)[0] is False,
