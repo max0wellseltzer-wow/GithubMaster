@@ -30,6 +30,7 @@ import os
 import re
 import shutil
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -319,7 +320,22 @@ def haiku(words: list[str]) -> int:
         switch().unlink(missing_ok=True)
     print("haiku is off: plain words are matched by word search alone, no Claude call. On again: ghm haiku on" if switch().is_file() else
           "haiku is on: a question word search is unsure of makes one small Claude call. Off: ghm haiku off")
+    if told := by_itself():
+        print(told)
     return 0
+
+
+def by_itself() -> str:
+    """What the chorus.five hooks asked of Haiku on their own today, one line from the ledger they keep; "" for nothing."""
+    ledger = switch().with_name("haiku-calls.tsv")
+    rows = [line.split("\t") for line in (ledger.read_text(encoding="utf-8").splitlines() if ledger.is_file() else [])]
+    rows = [row for row in rows if len(row) == 6 and row[0].startswith(time.strftime("%Y-%m-%d"))]
+    if not rows:
+        return ""
+    each = ", ".join(f"{name} {n}" for name, n in Counter(row[1] for row in rows).most_common())
+    failed = sum(row[5] != "ok" for row in rows)
+    return (f"by itself today: {len(rows)} call{"s" * (len(rows) > 1)} ({each})" + f", {failed} failed" * bool(failed)
+            + f", ${sum(float(row[4]) for row in rows):.4f} at API prices")
 
 
 def by_meaning(question: str, asking=None) -> list[dict] | None:
@@ -513,10 +529,16 @@ def selftest() -> int:
         os.environ["GHM_DATA"], out, sys.stdout = tmp, sys.stdout, quiet
         try:
             flips = [haiku(["off"]), switch().is_file(), haiku(["on"]), switch().is_file(), haiku(["maybe"])]
+            quiet_day = by_itself()
+            row = time.strftime("%Y-%m-%dT%H:%M:%S") + "\tlesson\t900\t40\t0.0005\t"
+            switch().with_name("haiku-calls.tsv").write_text(row + "ok\n" + row + "failed\n2020-01-01T00:00:00\thint\t1\t1\t9\tok\n", encoding="utf-8")
+            busy_day = by_itself()
         finally:
             sys.stdout = out
             os.environ.pop("GHM_DATA") if kept is None else os.environ.update(GHM_DATA=kept)
-    cases += [("ghm haiku off and on", flips == [0, True, 0, False, 1])]
+    cases += [("ghm haiku off and on", flips == [0, True, 0, False, 1]),
+              ("ghm haiku sums up today's own calls, and only today's", (quiet_day, busy_day) ==
+               ("", "by itself today: 2 calls (lesson 2), 1 failed, $0.0010 at API prices"))]
     problems = [label for label, held in cases if not held]
     print("\n".join(f"FAILED {line}" for line in problems) or f"hearGHM selftest OK ({len(cases)} cases)")
     return 1 if problems else 0
