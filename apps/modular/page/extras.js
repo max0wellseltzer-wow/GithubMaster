@@ -3,7 +3,7 @@ let future=[],ffuture=[];
 const nowState=snd=>JSON.stringify([S.mods,S.mine,S.cur||null,...(snd?[sndNow()]:[])]);
 function redo(){if(soupIs())return;if(S.mode==='flow'){if(!ffuture.length)return toast('Nothing to redo');fPast.push(JSON.stringify([S.flow,S.fown]));[S.flow,S.fown]=JSON.parse(ffuture.pop());fdone();return toast('Done again')}
  if(!future.length)return toast('Nothing to redo');const x=JSON.parse(future.pop());past.push(nowState(x[3]));[S.mods,S.mine]=x;S.cur=x[2];sndBack(x[3]);changed();saveLabel();toast('Done again')}
-const undoAny=()=>soupIs()?0:S.mode==='flow'?fundo():undo();
+const undoAny=()=>undoSave?undoSave():soupIs()?potUndo():S.mode==='flow'?fundo():undo();
 /* share: one block of text that holds a rack or a flow. It is only text; nothing is sent anywhere */
 const packText=x=>{let s='';for(const c of new TextEncoder().encode(JSON.stringify(x)))s+=String.fromCharCode(c);return'GHM-MODULAR:'+btoa(s)},unpackText=t=>{const m=/GHM-MODULAR:([\w+/=]+)/.exec(t.replace(/\s+/g,''));if(!m)throw 0;return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]),c=>c.charCodeAt(0))))};
 const thisOne=()=>S.mode==='flow'?{kind:'flow',flow:{...fcopy(S.flow),own:payload().own,mine:mineOf(boxes().flatMap(([s])=>s.box.m))}}:S.zoom?{kind:'block',block:{n:S.zoom.name,box:{...(boxes().find(([s])=>s.n===S.zoom.n)?.[0].box||{say:'',kind:'do',exits:[]}),m:snap()},mine:mineOf(S.mods)}}:{kind:'rack',rack:layout(S.cur?.n||'A rack')};
@@ -11,7 +11,7 @@ function shareSheet(){const x=thisOne(),n=x.kind==='flow'?S.flow.n||'My workflow
  sheet('Share',h3(`Give this ${{flow:'workflow',block:'flowblock',rack:'rack'}[x.kind]} to someone`),para('They paste it into their own GHM modular. It holds the setup and any code you changed, nothing else.'),box,el('div',{className:'row',style:'margin-top:8px'},btn('Copy',async()=>{if(await copy(t))toast('Copied');else{box.focus();box.select();toast('Copy was blocked. Select the text and copy it.')}},'go'),navigator.share?btn('Send it',()=>navigator.share({title:n,text:t}).catch(()=>{})):null,btn('Save as a file',()=>saveBlob(new Blob([t],{type:'text/plain'}),name))),
   para('To open one you were given: File, Open.'))}
 /* text from someone else: keep only the shapes this toy knows, and say when it carries code */
-async function openShared(t){let x;try{x=unpackText(t)}catch(e){return toast('That isn’t something these toys can open')}if(!x||typeof x!=='object')return toast('That setup is damaged and can’t be opened');
+async function openShared(t){if(isSave(t))return openSave(t);let x;try{x=unpackText(t)}catch(e){return toast('That isn’t something these toys can open')}if(!x||typeof x!=='object')return toast('That setup is damaged and can’t be opened');
  if(x.kind==='move')return TOY==='workshop'?wrongToy(x.pots?.length||x.soup?'soup':'games'):openMove(x);if(gamesIs())return x.kind==='pot'?wrongToy('soup'):wrongToy('workshop');if(x.kind==='pot'?!soupIs():soupIs()&&x.kind!=='rack')return wrongToy(x.kind==='pot'?'soup':'workshop');await needSkills();
  const str=(v,n)=>String(v??'').slice(0,n);let code=0,go;
  const clean=(list,given)=>{const mine={};for(const[k,v]of Object.entries(given||{}).slice(0,30))if(/^mine\.[a-z0-9_]+$/.test(k)&&/^\w+\.py$/.test(v.f)&&EV[v.e]!=null){mine[k]={t:str(v.t,26),m:EV[v.e],e:v.e,on:str(v.on,60),f:v.f,c:str(v.c,20000),d:str(v.d,200)};code++}
