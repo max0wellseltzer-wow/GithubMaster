@@ -69,7 +69,7 @@ def picked(bot: dict, rows: list[tuple[str, str]], size: int, head: str = "", ta
 
 def added() -> list[tuple[str, str]]:
     """The lines a commit would add: (file:line, text)."""
-    out = subprocess.run(["git", "diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff"], capture_output=True, text=True,
+    out = subprocess.run(["git", "diff", "--cached", "--unified=0", "--no-color", "--no-ext-diff", "--dst-prefix=b/"], capture_output=True, text=True,
                          encoding="utf-8", errors="replace")
     if out.returncode:
         raise SystemExit("errand: git diff failed here: " + out.stderr.strip()[:200])
@@ -219,7 +219,7 @@ def selftest() -> int:
             log.write_text("3 passed", encoding="utf-8")
             got = say("proven", "3 passed\nit is fast", lambda s: [1] if s.startswith("Claims:\n1| 3 passed") and s.endswith("Log:\n3 passed") else [], str(log))
             bad += [f"proven: {got}"] * (got != (0, "PROVEN     3 passed\nNOT SHOWN  it is fast"))
-            git = lambda *a: subprocess.run(["git", *a], cwd=t, capture_output=True)  # noqa: E731
+            git = lambda *a: subprocess.run(["git", "-c", "core.autocrlf=false", *a], cwd=t, capture_output=True)  # noqa: E731
             git("init", "-q"), (Path(t) / "k.env").write_text("a=1\nkey=abcdefghijk\n", encoding="utf-8"), git("add", "k.env")
             import os
             home = os.getcwd()
