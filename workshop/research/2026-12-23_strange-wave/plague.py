@@ -1,4 +1,4 @@
-"""plague.py: poison one shared function and see which pieces fall ill (epidemiology, from the discovery campaigns list).
+"""plague.py: which pieces does a bug in one shared kit function hurt? (epidemiology, from the discovery campaigns list)
 
 Every piece borrows from the kit files in loadout/kits/*.py. A function there is patient zero; it infects each function that
 calls it, and each piece that calls one of those. So the reach of a function is the number of pieces one bug in it can hurt.

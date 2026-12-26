@@ -18,8 +18,14 @@ Each took turns of a large model. Here they are one command; the session reads o
 The last line says what is next, and the exit code says the same:
     SHIP READY: <url>             every check green. This never merges; a session merges when Max asks, before CI
                                   when it recommends an immediate merge, or on READY (merge-self).                        exit 0
-    SHIP WAITING: <what>          checks still running, or a flake re-run once. Look again later.          exit 0
+    SHIP WAITING: <what>          checks still running, or a flake or a job that never got a runner re-run
+                                  once. Look again later.                                                  exit 0
     SHIP STOP: <why>              a person or a real fix is needed; the lines above say which.             exit 2
+Green is a check that passed, was skipped or ended neutral. One that ended any other way without failing (cancelled,
+action_required, stale) did not run: the text says how many and names them, and the PR is never READY with one. A
+cancelled Actions job that no runner ever took (no runner name, no step: a runner shortage, not code) is re-run once
+and the look is WAITING; cancelled again, or any other, is STOP. On 2026-12-25 a PR with 14 checks passed and one
+cancelled unassigned read "15 checks green".
 Never waits or polls: one look per call (a session is woken by PR events instead).
 
 Settings, all optional, in <repo>/.claude/ship.json:
@@ -51,6 +57,8 @@ ask = hookkit.ask
 sleep = time.sleep
 STATE = "ship.json"
 FAILED = ("failure", "timed_out", "startup_failure")
+GREEN = ("success", "neutral", "skipped")
+UNRUN = "did not run"      # look's words for a check that ended neither green nor failed; the factory's look reads them
 SUBJECT = ("Write the git commit message for this change: one subject line in the imperative, under 72 characters, "
            "then optionally a blank line and at most 3 short lines. Plain text: no quotes, no markdown, no trailers.")
 JUDGE = ("You read the end of a failed CI job's log. Answer with one line: 'FLAKE: <reason>' when the failure is "
@@ -259,8 +267,42 @@ def judge(owner: str, repo: str, run: dict) -> str:
     return answer.splitlines()[0] if answer else ""
 
 
-def look(top: Path) -> tuple[str, str]:
-    """One look at the PR's checks. Returns (READY|WAITING|STOP, text)."""
+def live(runs: list) -> list:
+    """The check runs that still count: a cancelled run drops out once a newer check suite has run the same job to
+    another end (the draft run GitHub cancels when a PR is marked ready; queue_status.py's rule, the same job name
+    whatever its matrix)."""
+    suite = lambda r: (r.get("check_suite") or {}).get("id") or 0                                   # noqa: E731
+    job = lambda r: (r.get("name") or "").split(" (")[0]                                            # noqa: E731
+    return [r for r in runs if not (r.get("conclusion") == "cancelled" and any(
+        job(o) == job(r) and suite(o) > suite(r) and o.get("conclusion") not in ("cancelled", "skipped") for o in runs))]
+
+
+def unrun(runs: list) -> list:
+    """The completed check runs that neither passed nor failed: cancelled, action_required, stale, or a conclusion
+    GitHub adds later. Not green, and not a failure a log can explain."""
+    return [r for r in runs if r.get("status") == "completed" and r.get("conclusion") not in GREEN + FAILED]
+
+
+def missed(runs: list) -> str:
+    """The words for the unrun checks: how many of how many, and which. Empty when there are none."""
+    odd = unrun(runs)
+    names = ", ".join(f"{r.get('name', 'a check')}: {r.get('conclusion') or 'no conclusion'}" for r in odd[:4])
+    return f"{len(odd)} of {len(runs)} checks {UNRUN} ({names}{', ...' if len(odd) > 4 else ''})" if odd else ""
+
+
+def unmanned(owner: str, repo: str, run: dict) -> str:
+    """The workflow run id of a cancelled Actions job that no runner ever took (no runner name, no step): the one kind
+    of unrun check a re-run can settle. Empty for any other, and when GitHub does not say."""
+    ids = re.search(r"/actions/runs/(\d+)/job/(\d+)", run.get("details_url") or "")
+    if not ids or run.get("conclusion") != "cancelled" or (run.get("app") or {}).get("slug") != "github-actions":
+        return ""
+    job = api(f"repos/{owner}/{repo}/actions/jobs/{ids.group(2)}")
+    return "" if not isinstance(job, dict) or job.get("runner_name") or job.get("steps") else ids.group(1)
+
+
+def look(top: Path, rerun: bool = True) -> tuple[str, str]:
+    """One look at the PR's checks. Returns (READY|WAITING|STOP, text). rerun=False: the caller knows the one re-run
+    for this head is spent (the factory's ledger outlives this checkout's memory), so a flake or an unassigned job stops."""
     name = guard(top)
     owner, repo = slug(top)
     open_ = api(f"repos/{owner}/{repo}/pulls?head={owner}:{name}&state=open")
@@ -269,14 +311,15 @@ def look(top: Path) -> tuple[str, str]:
     url, sha = open_[0]["html_url"], open_[0]["head"]["sha"]
     if git(top, "rev-parse", "HEAD").stdout.strip() != sha:
         return "WAITING", f"GitHub's PR head is {sha[:8]}, not this checkout's HEAD: push first, or wait for it"
-    runs = (api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or []
+    runs = live((api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or [])
     if not runs:
         return "WAITING", f"no checks on {sha[:8]} yet ({url}); a PR that conflicts with its base gets none"
     pending = [r["name"] for r in runs if r.get("status") != "completed"]
     failed = [r for r in runs if r.get("conclusion") in FAILED]
-    if not failed and pending:
-        return "WAITING", f"{len(pending)} of {len(runs)} checks still running ({', '.join(pending[:4])})"
-    if not failed:
+    odd, miss = unrun(runs), missed(runs)
+    if not failed and pending:      # GitHub refuses to re-run a run that still has a job going: the unrun ones wait too
+        return "WAITING", f"{len(pending)} of {len(runs)} checks still running ({', '.join(pending[:4])})" + f"; {miss}" * bool(odd)
+    if not failed and not odd:
         return "READY", f"{len(runs)} checks green: {url}"
     memo = hookkit.load(top, STATE, {})
     reruns = memo.setdefault("reruns", [])
@@ -286,13 +329,28 @@ def look(top: Path) -> tuple[str, str]:
         run_id = re.search(r"/actions/runs/(\d+)", bad.get("details_url") or "")
         if not verdict.startswith("FLAKE") or not run_id or (bad.get("app") or {}).get("slug") != "github-actions":
             return "STOP", f"{bad['name']} failed and is not a known flake: read {bad.get('details_url') or url}"
-        if run_id.group(1) in reruns:
+        if run_id.group(1) in reruns or not rerun:
             return "STOP", f"{bad['name']} failed again after one re-run: treat it as real ({bad.get('details_url')})"
         gh(["api", "-X", "POST", f"repos/{owner}/{repo}/actions/runs/{run_id.group(1)}/rerun-failed-jobs"])
         reruns.append(run_id.group(1))
         hookkit.save(top, STATE, memo)
         say(f"rerun    run {run_id.group(1)} (once; a second failure stops)")
-    return "WAITING", f"flaky job(s) re-run once: look again later ({url})"
+    if failed:
+        return "WAITING", f"flaky job(s) re-run once: look again later ({url})"
+    stalled: list = []                           # the workflow runs whose job no runner ever took
+    for idle in odd:
+        run_id = unmanned(owner, repo, idle)
+        if not run_id:
+            return "STOP", f"{miss}: not green, and no re-run of ship's will settle it; re-run it or decide by hand ({url})"
+        if run_id in reruns or not rerun:
+            return "STOP", f"{miss}: no runner took it, again after one re-run; a person decides ({url})"
+        stalled += [run_id] * (run_id not in stalled)
+    for run_id in stalled:
+        gh(["api", "-X", "POST", f"repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs"])
+        reruns.append(run_id)
+        say(f"rerun    run {run_id} (once; no runner took its job)")
+    hookkit.save(top, STATE, memo)
+    return "WAITING", f"{miss}: no runner took it, re-run once: look again later ({url})"
 
 
 def merge_watchers() -> set:
@@ -311,8 +369,9 @@ def merge_watchers() -> set:
 def ci_nudge(top: Path, hook: dict, watchers=merge_watchers) -> str:
     """Stop hook (`ship.py --stop`): the reason to send the session back, or "" to let it stop.
     Max, 2026-12-14: "We have to make using tools to get this stuff checked always, not just when I have to beg".
-    A non-draft open PR of this branch whose CI is red, or is running or green with no merge loop on it, sends the
-    session back once per PR head and state. Drafts are work in progress: silent. Never on a turn already sent back."""
+    A non-draft open PR of this branch whose CI is red, or is running, green or short of a check that did not run with
+    no merge loop on it, sends the session back once per PR head and state. Drafts are work in progress: silent.
+    Never on a turn already sent back."""
     if hook.get("stop_hook_active"):
         return ""
     try:
@@ -326,9 +385,10 @@ def ci_nudge(top: Path, hook: dict, watchers=merge_watchers) -> str:
     if not open_ or open_[0].get("draft"):
         return ""
     n, sha = open_[0]["number"], open_[0]["head"]["sha"]
-    runs = (api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or []
+    runs = live((api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or [])
     failed = [r for r in runs if r.get("conclusion") in FAILED]
-    state = "red" if failed else "running" if any(r.get("status") != "completed" for r in runs) else "green"
+    state = ("red" if failed else "running" if any(r.get("status") != "completed" for r in runs)
+             else "unrun" if unrun(runs) else "green")
     memo = hookkit.load(top, STATE, {})
     key = f"{n}:{sha}:{state}"
     if key in memo.get("nudged", []) or (state != "red" and n in watchers()):
@@ -342,6 +402,9 @@ def ci_nudge(top: Path, hook: dict, watchers=merge_watchers) -> str:
     if state == "red":
         return (f"PR #{n}: {', '.join(r['name'] for r in failed[:3])} failed on {sha[:8]}. Read the job log "
                 f"({failed[0].get('details_url') or open_[0]['html_url']}), fix the root cause, push, then {start}.")
+    if state == "unrun":        # the merge loop re-runs an unassigned job itself; with none on it, look does, once
+        return (f"PR #{n}: {missed(runs)} on {sha[:8]}, so its CI is not green. Run `python .claude/bin/ship.py look`: it "
+                f"re-runs a job no runner took, once, and says STOP for one a person must settle ({open_[0]['html_url']}).")
     return f"PR #{n} is ready and its CI is {state}, but nothing is merging it: {start}."
 
 
@@ -526,6 +589,45 @@ def selftest() -> int:
         replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"}]}
         bad += ["a real failure did not stop"] * (look(top)[0] != "STOP")
         del os.environ["GHM_ASK_STUB"]
+        # a check that ended without passing or failing is not green (2026-12-25, PR 577: 14 passed, 1 cancelled with
+        # no runner, and look said "15 checks green"). Never got a runner: re-run once. Any other: a person's.
+        hookkit.save(top, STATE, {})
+        fine = {**job, "name": "lint", "conclusion": "success"}
+        mac = {**job, "name": "hooks (macos)", "conclusion": "cancelled",
+               "details_url": "https://github.com/me/proj/actions/runs/77/job/88"}
+        idle, taken = {"runner_name": None, "steps": []}, {"runner_name": "mac-3", "steps": [{"name": "Set up job"}]}
+        reruns = lambda: sum(1 for c in calls if any("runs/77/rerun-failed-jobs" in a for a in c))   # noqa: E731
+        for what, runs, its_job, again, want, words, posts in (
+                ("never got a runner", [fine, mac], idle, True, "WAITING",
+                 ("1 of 2 checks did not run", "hooks (macos): cancelled", "re-run once"), 1),
+                ("never got a runner, twice", [fine, mac], idle, True, "STOP", ("1 of 2 checks did not run", "hooks (macos)"), 1),
+                ("cancelled after a runner took it", [fine, {**mac, "details_url": mac["details_url"].replace("77", "78")}],
+                 taken, True, "STOP", ("1 of 2 checks did not run", "hooks (macos): cancelled"), 1),
+                ("needs an approval", [fine, {**mac, "name": "deploy", "conclusion": "action_required"}], idle, True, "STOP",
+                 ("1 of 2 checks did not run", "deploy: action_required"), 1),
+                ("stale", [fine, {**mac, "name": "old", "conclusion": "stale"}], idle, True, "STOP", ("old: stale",), 1),
+                ("cancelled beside one still running", [{**fine, "status": "in_progress", "conclusion": None}, mac], idle, True,
+                 "WAITING", ("1 of 2 checks still running", "1 of 2 checks did not run", "hooks (macos)"), 1),
+                ("cancelled, then run again by a newer suite", [{**mac, "check_suite": {"id": 1}},
+                                                                 {**mac, "conclusion": "success", "check_suite": {"id": 2}}],
+                 idle, True, "READY", ("1 checks green",), 1),
+                ("neutral and skipped", [fine, {**fine, "conclusion": "neutral"}, {**fine, "conclusion": "skipped"}], idle,
+                 True, "READY", ("3 checks green",), 1)):
+            replies["repos/me/proj/commits"], replies["repos/me/proj/actions/jobs"] = {"check_runs": runs}, its_job
+            got, text = look(top, rerun=again)
+            bad += [f"look, {what}: {got}: {text}"] * (got != want or not all(w in text for w in words))
+            bad += [f"look, {what}: {reruns()} re-runs asked, wanted {posts}"] * (reruns() != posts)
+        hookkit.save(top, STATE, {})                # the caller holds the memory of the one re-run (the factory's ledger)
+        replies["repos/me/proj/commits"], replies["repos/me/proj/actions/jobs"] = {"check_runs": [fine, mac]}, idle
+        got, text = look(top, rerun=False)
+        bad += [f"look re-ran a job its caller said was re-run already: {got}: {text}"] * (got != "STOP" or UNRUN not in text or reruns() != 1)
+        replies["repos/me/proj/actions/jobs"] = "...\nError: The runner has received a shutdown signal\n"
+        os.environ["GHM_ASK_STUB"] = "FLAKE: runner shut down"
+        replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"}]}
+        asked = sum(1 for c in calls if any("runs/55/rerun-failed-jobs" in a for a in c))
+        bad += ["look re-ran a flake its caller said was re-run already"] * (
+            look(top, rerun=False)[0] != "STOP" or sum(1 for c in calls if any("runs/55/rerun-failed-jobs" in a for a in c)) != asked)
+        del os.environ["GHM_ASK_STUB"]
         # ci_nudge (the --stop hook): red always nudges, once per head; running nudges only with no merge loop
         ready = {"number": 7, "draft": False, "html_url": "u/7", "head": {"sha": head}}
         running = [{**job, "status": "in_progress", "conclusion": None}]
@@ -533,6 +635,8 @@ def selftest() -> int:
         for name, prs, runs, loops, hook, want in (
                 ("red", [ready], red, {7}, {}, "failed"), ("running, no loop", [ready], running, set(), {}, "nothing is merging it"),
                 ("running, loop", [ready], running, {7}, {}, ""), ("draft", [{**ready, "draft": True}], red, set(), {}, ""),
+                ("a check did not run", [ready], [fine, mac], set(), {}, "1 of 2 checks did not run"),
+                ("a check did not run, loop", [ready], [fine, mac], {7}, {}, ""),
                 ("no PR", [], red, set(), {}, ""), ("sent back already", [ready], red, set(), {"stop_hook_active": 1}, "")):
             hookkit.save(top, STATE, {})
             replies["repos/me/proj/pulls?head"], replies["repos/me/proj/commits"] = prs, {"check_runs": runs}
