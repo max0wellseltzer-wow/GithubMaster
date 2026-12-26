@@ -58,7 +58,7 @@ def reply(ev: dict) -> dict | None:
     top, tool = kit.root(ev), str(ev.get("tool_name") or "")
     try:
         conf = json.loads((top / CONF).read_text(encoding="utf-8"))
-        limit = conf.get(tool)
+        limit = conf.get(tool, conf.get("Task") if tool == "Agent" else None)     # a file written before the tool was renamed
     except (OSError, ValueError, AttributeError):
         return None
     if tool in PROBE_TOOLS and isinstance(conf.get("probe"), dict):
@@ -91,6 +91,11 @@ def selftest() -> int:
     bad += ["third call allowed"] * (not third or "deny" not in json.dumps(third))
     bad += ["a tool with no entry was touched"] * (reply(ev("Read")) is not None)
     bad += ["limit survived a new session"] * (reply(ev("Bash", "s2")) is not None)
+    (top / CONF).write_text(json.dumps({"Task": 1}), encoding="utf-8")
+    bad += ["the first helper was refused"] * (reply(ev("Agent", "a")) is not None)
+    bad += ["a helper past an old file's Task limit was let through"] * (reply(ev("Agent", "a")) is None)
+    (top / CONF).write_text(json.dumps({"Task": 1, "Agent": 2}), encoding="utf-8")
+    bad += ["Agent's own limit was not the one used"] * ([bool(reply(ev("Agent", "b"))) for _ in range(3)] != [False, False, True])
     task = lambda n, sid="p": {**ev("Task", sid), "tool_input": {"prompt": "p" * n}}
     (top / CONF).write_text(json.dumps({"probe": {"total": 10000, "share": 20}}), encoding="utf-8")   # cap 2000 tokens
     bad += ["a small Task was refused"] * (reply(task(2000)) is not None)                            # 500 tokens

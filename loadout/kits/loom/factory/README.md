@@ -58,8 +58,18 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
   that asks before `git commit` left the work uncommitted (code now commits what a run leaves), `say` did not speak
   as the owner in a folder, the workflow file changed with the recipe's minutes, and the doctor called `ship.py`
   missing.
-- Not proved: the PR, the look at CI, the merge and the revert against the real GitHub, and the workflow on
-  GitHub Actions. Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
+- Proved on the real GitHub (2026-12-25, this repo, issue 576 to pull request 577, run from a terminal with
+  `ghm factory tick`): the issue, its ledger comment and stage labels, two questions put to the owner and answered
+  on the issue, the branch pushed, the PR opened with its proof, the look at the PR's checks and the "Ready for you"
+  comment. $1.84 for a one-sentence change, because that ticket found six more faults, all fixed: the run started
+  from this machine's old local trunk and not origin's; a repo whose rules send a run into a second working folder
+  (this one's layout guard) got its work left there, and the folder committed as a file; what the machine ignores
+  locally was not ignored in the clone; a later run that changed nothing left its branch unproved; a check that
+  flaps bought a paid run (a red check is now run once more, a red proof is run again before any worker, and such
+  a change is graded high risk); and a cancelled check was counted as green, on the PR and on main after the merge.
+  The owner merged 577; the factory recorded it and watched main.
+- Not proved: a merge by the factory and the revert against the real GitHub, and the workflow on GitHub Actions.
+  Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.
 - The checks run on the machine the worker ran on. The landing job trusts that result only for the job's own
   branch and the exact commit, and grades the risk again itself. Your CI is the proof that machine cannot touch:

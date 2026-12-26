@@ -169,7 +169,7 @@ def look(job, top: Path) -> str:
     # ship's look calls a PR ready when nothing failed. A check that was cancelled or never got a runner did not fail and
     # did not pass (the first ticket on GitHub, 2026-12-25: 14 green, 1 cancelled, and the owner was told "green").
     runs = (ship.api(f"repos/{repo}/commits/{head}/check-runs?per_page=100") or {}).get("check_runs") or []
-    unrun = sorted({r.get("name", "?") for r in runs if r.get("status") == "completed" and r.get("conclusion") not in ("success", "neutral", "skipped")})
+    unrun = sorted({r.get("name", "?") for r in ship.unrun(runs)})
     blocks = [why for why, bad in (("the recipe says `merge.auto` is \"never\"", recipe["merge"]["auto"] != "low"),
                                    (f"{len(unrun)} check(s) did not run to an end: {', '.join(unrun[:4])}", bool(unrun)),
                                    (f"the change was graded {state['risk'] or 'high'} risk", state["risk"] != "low"),

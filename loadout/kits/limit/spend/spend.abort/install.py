@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/limit/spend/spend.abort/install.py <repo>
 
 Adds a PreToolUse hook (all tools); copies spend_abort.py and kits/hookkit.py to .claude/hooks/; writes
-.claude/abort.json with generous defaults when it is absent (Bash 400, WebFetch 80, WebSearch 80, Task 40), and
+.claude/abort.json with generous defaults when it is absent (Bash 400, WebFetch 80, WebSearch 80, Agent 40), and
 registers it as an allowed new file. Why: card 129 (budget.stop x a Bright Data governor skill). Cost every
 session: 0 at start; one hook run per tool call. Measured: not measured. Stacks on anything. Safe to run again.
 
@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
-DEFAULTS = {"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Task": 40}
+DEFAULTS = {"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Agent": 40}
 
 
 def install(repo: Path) -> None:

@@ -79,7 +79,7 @@ def walk(job: Job) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         note = folder / f"{time.strftime('%Y-%m-%d_%H%M')}_walked_handoff.md"
         note.write_text(text, encoding="utf-8", newline="\n")
-        where = f"; it is at {note.relative_to(job.repo).as_posix() if note.is_relative_to(job.repo) else note}, not committed: commit and push it if tomorrow may be another machine"
+        where = f"; it is at {note.relative_to(job.repo).as_posix() if note.is_relative_to(job.repo) else note}: end the reply with its text in one fenced block, to paste into the next session; it needs no commit"
     done("fail" if bad else "pass", *bad, f"{held} of {len(parts['Done'] or [])} done lines hold in a clean copy; {len(bad)} faults{where}")
 
 
