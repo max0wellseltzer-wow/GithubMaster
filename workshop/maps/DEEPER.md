@@ -58,6 +58,7 @@ A session that wants one of these extends the file named, in place. A second one
 | Want | Is already |
 |---|---|
 | run arms of an exam to N runs, resume after a restart | `workshop/bench/seriesGHM.py` (`--tournament FILE` runs a plan's series and writes its status) |
+| a small edit, move, table, data or git job in one call, done whole and undoable | `loadout/kits/reflex/route/route.hands/`: a new one is a `@chore` in it, with a case in `hands_cases.json` |
 | a plan of several series, with its live status | a file in `workshop/bench/tournaments/open/` (moved to `done/` with its verdict) |
 | one exam run, its rows, a selftest of every piece | `workshop/bench/benchGHM.py` |
 | is a workspace's install working | `loadout/doctorGHM.py` (`kept-local.txt`: a hook copy kept different on purpose) |

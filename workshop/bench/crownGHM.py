@@ -212,7 +212,7 @@ def verdict(arm: str, rivals: list[str], units: list[tuple], draws: int = DRAWS)
     panels = sorted({u[0] for u in units})
     by = {(p, x): [u for u in units if u[0] == p and u[1] == x] for p in panels for x in [arm, *rivals]}
     required = [p for p in panels if p.startswith("ghm:") and
-                (len(by[(p, "bare")]) >= MIN_UNITS or p in ("ghm:memory", "ghm:crucible"))]
+                (sum(u[0] == p and u[1] == "bare" for u in units) >= MIN_UNITS or p in ("ghm:memory", "ghm:crucible"))]
     industry = [p for p in panels if p.startswith("ind:")]
     faults, missing, table = [], [], []
     for p in required + industry:
@@ -339,6 +339,8 @@ def selftest() -> bool:
               "a dearer arm is not": not dear["crowned"] and any(f.startswith("COST") for f in dear["faults"]),
               "a panel bare ran but the arm did not is MISSING": not short["crowned"] and
                   any(m[0] == "ghm:recall" for m in short["missing"]),
+              "rivals without bare are judged too": any(m[0] == "ghm:recall" for m in verdict(
+                  "x", ["y"], good + fake("ghm:recall", "bare", 1.0, 1.0), draws=30)["missing"]),
               "no failure in 40 runs against half is tripled, and surely": tripled("x", trip(40, 0), draws=200)[0],
               "no failure in 8 runs is tripled, not surely": not tripled("x", trip(8, 0), draws=200)[0] and
                   "TRIPLED, not sure" in tripled("x", trip(8, 0), draws=200)[1][0],
