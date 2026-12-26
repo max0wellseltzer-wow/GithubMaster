@@ -71,7 +71,8 @@ def compiled(job: Job, name: str) -> dict:
             b, args = flow.block(job.repo, step[1]), step[2]
             command = b.get("gate") or b.get("run") or ""
             told = {"block": b["file"], "does": b["does"][:300], "do": flow.filled(b["body"], {**words, **args})[:5000],
-                    **({"round": f"{turn.rsplit('r', 1)[-1]} of {most}"} if turn else {}), **({"command": command} if command else {}), **({"args": args} if args else {})}
+                    **({"round": f"{turn.rsplit('r', 1)[-1]} of {most}"} if turn else {}), **({"command": command} if command else {}), **({"args": args} if args else {}),
+                    **({"guards": "fab0 puts none on duty; this step wants " + ", ".join(on)} if (on := step[4]["guards"] + b["guards"]) else {})}
             shape = {"type": "object", "required": ["note"], "properties": {"note": {"type": "string", "minLength": 3}}}
             if command:
                 shape["required"] = ["note", "command", "gate_said"]
