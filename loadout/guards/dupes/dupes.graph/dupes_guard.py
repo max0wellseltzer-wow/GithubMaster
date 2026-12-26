@@ -9,6 +9,9 @@ a line in config/twins-allowed.txt, which sessions cannot write.
       a new function or class that is a version of one     guard_edit2, guard_edit_fixed, new_guard_edit
       a new function or class whose name exists elsewhere  only names of two words or more: `guard_edit`
                                                            is specific, `load` or `main` is not
+    asks once about a new folder (Max, 2026-12-26: "You do not get to make new folders before checking if a fitting
+    enough folder already exists"), made by a write or by mkdir: refused with the existing folders that fit it best;
+    sent again, it is made.
     and, when a new code file is allowed, tells the session which existing files share its words, so it
     reads them before it writes the same thing under new names. A hint, not a refusal.
   twin_workspace(folder)   for a start: a new workspace that is a version of the folder beside it
@@ -30,6 +33,7 @@ import fnmatch
 import json
 import os
 import re
+import shlex
 import sys
 import time
 from collections import defaultdict
@@ -49,6 +53,7 @@ LEAD = re.compile(r"^(?:(?:" + VERSION + r"|my)[_\-])+", re.I)
 REDO = VERSION + r"|rebuild|rewrite|redo|remake|reborn"       # a folder is also a version when it says so
 FOLDER_TAIL = re.compile(r"(?:[_\-. ]?(?:" + REDO + r"))+$", re.I)
 FOLDER_LEAD = re.compile(r"^(?:(?:" + REDO + r"|my)[_\-. ])+", re.I)
+MAKES = re.compile(r"\b(?:mkdir|md|new-item)\b", re.I)
 NOISE = {"get", "set", "the", "and", "for", "run", "main", "init", "test", "tests", "new", "make", "util", "utils",
          "check", "git", "selftest", "install"}
 
@@ -222,8 +227,82 @@ def refuse(what: str, existing: str, key: str) -> int:
     return 2
 
 
+def made_folders(event: dict) -> list:
+    """The outermost folders inside the checkout, not there yet, that a shell command makes with mkdir, md or New-Item. A
+    name the shell still has to work out ($x, $(...)) is not read."""
+    line, at = str((event.get("tool_input") or {}).get("command") or ""), Path(event.get("cwd") or ROOT)
+    out = []
+    for part in re.split(r"&&|\|\||[;\n|]", line) if MAKES.search(line) else []:
+        try:
+            said = shlex.split(part.replace("\\", "/"))
+        except ValueError:
+            continue
+        if said[:1] == ["cd"] and len(said) == 2:
+            at = at / os.path.expanduser(said[1])
+        if not said or not MAKES.fullmatch(said[0]) or (said[0].lower() == "new-item" and "directory" not in part.lower()):
+            continue
+        for name in said[1:]:
+            if name.startswith(("-", ">")) or "$" in name or "`" in name or name.lower() == "directory":
+                continue
+            target = Path(os.path.abspath(at / os.path.expanduser(name.split("{")[0])))
+            if ROOT in target.parents and not target.exists():
+                out.append(outermost(target.relative_to(ROOT)))
+    return list(dict.fromkeys(out))
+
+
+def outermost(rel: Path) -> Path:
+    """The first part of a path in the checkout that is not there yet."""
+    return next((p for p in (*reversed(rel.parents[:-1]), rel) if not (ROOT / p).exists()), rel)
+
+
+def fitting(folder: Path, stem: str = "") -> list:
+    """The existing folders whose own name (3 a word) or whose files' names (1 a word, 2 at most) share a new folder's words; the ones
+    it would stand beside when none does."""
+    split = lambda text: {w.rstrip("s") for w in words(text) if len(w) > 2 and w not in NOISE}      # noqa: E731
+    asked, score = split(folder.name) | split(stem), {}
+    for path in live_paths():
+        inside, name = os.path.split(os.path.relpath(path, ROOT))
+        for made in (Path(inside), *Path(inside).parents)[:-1]:
+            if made not in score:
+                score[made] = [3 * len(asked & split(made.name)), 0]
+        if inside:
+            score[Path(inside)][1] += len(asked & split(name.rsplit(".", 1)[0]))
+    if not any(own + files > 1 for own, files in score.values()):       # no word in common: the folders it would stand beside
+        return sorted(made.as_posix() for made in score if made.parent == folder.parent)[:12]
+    ranked = {made: own + min(2, files) + (folder.parent in made.parents) for made, (own, files) in score.items() if own + files > 1}
+    return [made.as_posix() for made in sorted(ranked, key=lambda f: (-ranked[f], len(f.parts), f))][:5]
+
+
+def ask_folder(folder: Path, session: str, stem: str = "") -> int:
+    """0 when the folder may be made: the owner listed it, or this session was shown what exists and still wants it."""
+    if set(folder.parts) & SKIP or any(part.startswith(".") for part in folder.parts) or allowed(folder.name, folder.as_posix()):
+        return 0
+    kept, key = (home() or Path(os.devnull)) / "dupes-folders.json", f"{session} {folder.as_posix()}"
+    try:
+        asked = json.loads(kept.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        asked = []
+    if not isinstance(asked, list) or not kept.parent.is_dir():
+        asked = []
+    if key in asked:
+        return 0
+    try:
+        kept.write_text(json.dumps([*asked, key][-200:]), encoding="utf-8")
+    except OSError:
+        return 0                                             # nowhere to remember the question: never ask for ever
+    fits = fitting(folder, stem)
+    there = f"{folder.parent.as_posix()}/" if folder.parent != Path(".") else "the top of the repo"
+    print(f"REFUSED once (dupes.graph): `{folder.as_posix()}/` would be a new folder. Use one that exists if it fits well enough: "
+          + ("; ".join(f"`{f}/`" for f in fits) if fits else "there is none beside it")
+          + f"; or {there} itself. Look inside the likely one first. If none fits, send this again: it is "
+          f"made, and your reply tells {OWNER} why none fitted.", file=sys.stderr)
+    return 2
+
+
 def before_write(event: dict) -> int:
     tool, given = event.get("tool_input") or {}, event.get("tool_name")
+    if given in ("Bash", "PowerShell"):
+        return max((ask_folder(f, str(event.get("session_id"))) for f in made_folders(event)), default=0)
     target = Path(tool.get("file_path") or "")
     if given not in ("Write", "Edit", "MultiEdit") or not tool.get("file_path"):
         return 0
@@ -240,6 +319,8 @@ def before_write(event: dict) -> int:
                 twin = twin_folder(ROOT / folder)
                 if twin and not allowed(folder.name, folder.as_posix()):
                     return refuse(f"`{folder.as_posix()}/`: this folder", f"`{twin}/` beside it", folder.name)
+                if ask_folder(folder, str(event.get("session_id")), stem):
+                    return 2
                 break
         for other in live():
             if other.suffix != target.suffix or other.stem == stem:
@@ -289,7 +370,9 @@ def selftest() -> int:
     global ROOT
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         ROOT = Path(tmp).resolve()
+        (ROOT / ".git").mkdir()
         (ROOT / "a").mkdir()
+        (ROOT / "b").mkdir()
         (ROOT / "config").mkdir()
         (ROOT / "a/settings_merge.py").write_text(
             "def guard_edit(items):\n    return items\n\ndef load(x):\n    return x\n", encoding="utf-8")
@@ -297,11 +380,16 @@ def selftest() -> int:
         def write(rel, content, tool="Write"):
             key = "content" if tool == "Write" else "new_string"
             with contextlib.redirect_stdout(io.StringIO()) as said:
-                code = before_write({"tool_name": tool, "tool_input": {"file_path": str(ROOT / rel), key: content}})
+                code = before_write({"tool_name": tool, "session_id": "s1", "tool_input": {"file_path": str(ROOT / rel), key: content}})
             return code, said.getvalue()
 
         def code(*args):
             return write(*args)[0]
+
+        def shell(line, session="s1", cwd=ROOT):
+            with contextlib.redirect_stderr(io.StringIO()) as said:
+                code = before_write({"tool_name": "Bash", "session_id": session, "cwd": str(cwd), "tool_input": {"command": line}})
+            return code, said.getvalue()
 
         cases = [("the same specific name in another file", code("b/other.py", "def guard_edit():\n    pass\n"), 2),
                  ("a versioned file", code("a/settings_merge_v2.py", "x = 1\n"), 2),
@@ -323,6 +411,20 @@ def selftest() -> int:
                   "a/settings_merge.py" in write("b/helper.py", "def merge_all_settings(x):\n    return x\n")[1], True),
                  ("no hint for a new file that shares nothing",
                   write("b/report.py", "def write_report(rows):\n    return rows\n")[1], "")]
+        (ROOT / "reports/weekly").mkdir(parents=True)
+        (ROOT / "reports/weekly/sales_report.md").write_text("x", encoding="utf-8")
+        first = shell("mkdir -p report-files/2026")
+        cases += [("a new folder is asked about", first[0], 2), ("naming the one that fits", "`reports/`" in first[1], True),
+                  ("sent again, it is made", shell("mkdir -p report-files/2026")[0], 0),
+                  ("another session is asked too", shell("mkdir report-files", "s2")[0], 2),
+                  ("a write that makes a folder", code("fresh/note.md", "x"), 2), ("sent again", code("fresh/note.md", "x"), 0),
+                  ("a folder that is there", shell("mkdir -p reports/weekly")[0], 0),
+                  ("a folder outside the repo", shell("mkdir -p /tmp/some-scratch-place")[0], 0),
+                  ("a hidden folder", shell("mkdir .cache")[0], 0), ("a scratch folder", shell("mkdir scratch")[0], 0),
+                  ("after a cd", shell("cd reports && mkdir monthly")[0], 2),
+                  ("a name the shell works out", shell('mkdir "$OUT"')[0], 0), ("no mkdir", shell("ls reports")[0], 0),
+                  ("PowerShell's way", shell("New-Item -ItemType Directory -Path charts")[0], 2),
+                  ("New-Item for a file", shell("New-Item -ItemType File -Path charts.md")[0], 0)]
         samples = ("def def foo(): pass", "class A:\n  def bar(self)", "fn x9()", "def foobar", "function  _z(){}", "xdef nope")
         cases.append(("defined_names() says what defined() says", [(t, w) for t in samples for w in ("def", "foo", "bar", "A", "x9", "foobar", "_z", "nope")
                                                                if (w in defined_names(t)) != defined(w, t)], []))

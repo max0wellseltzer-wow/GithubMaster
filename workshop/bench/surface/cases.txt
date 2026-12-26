@@ -75,3 +75,5 @@
 48-nightshift   | nightshift
 57-doctor-json   | doctor {ws} --json
 58-factory   | factory
+59-cpu-map   | cpu map {ws}
+60-cpu-place-none | cpu place zebra

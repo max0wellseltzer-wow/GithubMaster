@@ -1,0 +1,3 @@
+# command: ghm cpu place zebra
+no running session knows these files: start a fresh one
+[exit 0]

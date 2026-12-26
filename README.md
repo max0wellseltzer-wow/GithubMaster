@@ -73,6 +73,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 | `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores and memory take turns, and `ghm cpu` shows and steers them |
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |

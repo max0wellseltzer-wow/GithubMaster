@@ -26,6 +26,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm context trial start SLOT..|read|stop SLOT..   does a hook earn its place? half the ordinary sessions run without
                                      it, by a coin, and `read` says what it saves or costs; no paid run (switchboard.trial)
+    ghm cpu [map [<repo>]|wait|tell|place|halt|go]   the sessions on this machine as programs on one CPU: who holds which file,
+                                     who waits for the cores, an interrupt to a running one (kits/limit/run/run.cpu)
     ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch and what the
                                      bench measured it is worth; proposes off only what the bench calls SIMPLIFY; changes nothing
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
@@ -1516,14 +1518,15 @@ def main(argv: list | None = None) -> int:
                "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
-               "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
+               "context": BOARD_TOOL, "cpu": "kits/limit/run/run.cpu/run_cpu.py", "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
         if word == "context" and rest == ["--json"]:          # `ghm context --json` is `ghm context show --json`
             rest = ["show", "--json"]
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse", "agents") else
-                                             ["show"] if word == "context" else [])))
+                                             ["show"] if word == "context" else
+                                             ["top"] if word == "cpu" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
         return code
