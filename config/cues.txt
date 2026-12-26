@@ -5,3 +5,4 @@ fail:GATE FAILED|REFUSED|rejected | A refused commit or push is fixed, never tri
 file:.claude/switchboard.json | Which hooks run is asked of hookkit.hooks_in_force(top), the one reader of hook wiring (memory/procedures/2026/2026-12-19_0151_switchboard-effective-was-not-kept-hookkit-hooks-in-force-to.md)
 file:workshop/bench/exams.d/* | A bench arm named raw must pin what raw is (memory/failures/2026/2026-12-18_2009_a-bench-arm-named-raw-must-pin-what-raw-is.md)
 prompt:\b(hand ?off|next session)\b | Max: a handoff is a verb, start the next session unasked (memory/decisions/2026/2026-12-23_2209_max-pref-a-handoff-is-a-verb-start-the-next-session-unasked.md)
+prompt:(?i)(preset|switcher|job type|kind of job|which setup|route\.hands) | Job-based preset switcher: do the first open stage of its plan (memory/procedures/2026/2026-12-25_2013_job-based-preset-switcher-do-the-first-open-stage-of-its-pla.md)

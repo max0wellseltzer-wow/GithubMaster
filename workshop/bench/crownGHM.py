@@ -205,7 +205,7 @@ def verdict(arm: str, rivals: list[str], units: list[tuple], draws: int = DRAWS)
     panels = sorted({u[0] for u in units})
     by = {(p, x): [u for u in units if u[0] == p and u[1] == x] for p in panels for x in [arm, *rivals]}
     required = [p for p in panels if p.startswith("ghm:") and
-                (len(by[(p, "bare")]) >= MIN_UNITS or p in ("ghm:memory", "ghm:crucible"))]
+                (sum(u[0] == p and u[1] == "bare" for u in units) >= MIN_UNITS or p in ("ghm:memory", "ghm:crucible"))]
     industry = [p for p in panels if p.startswith("ind:")]
     faults, missing, table = [], [], []
     for p in required + industry:
@@ -303,6 +303,8 @@ def selftest() -> bool:
               "a dearer arm is not": not dear["crowned"] and any(f.startswith("COST") for f in dear["faults"]),
               "a panel bare ran but the arm did not is MISSING": not short["crowned"] and
                   any(m[0] == "ghm:recall" for m in short["missing"]),
+              "rivals without bare are judged too": any(m[0] == "ghm:recall" for m in verdict(
+                  "x", ["y"], good + fake("ghm:recall", "bare", 1.0, 1.0), draws=30)["missing"]),
               "paired by task when tasks are shared": any(t[6] is True for t in v["table"] if t[1] == "ind:tbench")}
     bad = [k for k, ok in checks.items() if not ok]
     print("crownGHM selftest:", "ok" if not bad else "FAIL " + "; ".join(bad))

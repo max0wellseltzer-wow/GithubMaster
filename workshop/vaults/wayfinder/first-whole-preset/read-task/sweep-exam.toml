@@ -1,0 +1,17 @@
+# One small edit repeated across many files: the work route.hands does in one command. A name is changed at 336 places in
+# 30 files, and 10 longer names that hold the same letters must stay as they are.
+# Run from GithubMaster, on a copy of it (only throwaway copies are touched):
+#   python workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm keel --arm keel-hands
+# Graded by hidden_test_sweep.py, put into the copy only after the session ends. A session may do it with one sed line:
+# that is the honest rival, so a small gap here is a real answer.
+# Run --refs (no session, no tokens) before paying for a round.
+
+hide = ["workshop/vaults/wayfinder", "workshop/vaults/perm handoffs", "scratch"]
+
+[[q]]
+id = "sweep-root"
+build = true
+key = "python -B hidden_test_sweep.py"
+reference = ["reference/sweep-root.patch"]
+tests = { "hidden_test_sweep.py" = "hidden_test_sweep.py" }
+ask = """In every Python file under loadout/, rename the name ROOT to REPO_ROOT, wherever it stands as a whole word: code, strings, comments and docstrings. Longer names that only contain it, such as CLAUDE_PLUGIN_ROOT, stay as they are. Change nothing else. Every file must still compile."""
