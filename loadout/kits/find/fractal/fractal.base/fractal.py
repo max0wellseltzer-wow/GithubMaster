@@ -1242,7 +1242,8 @@ def start_rebuild(repo: Path) -> str:
             pass
     except OSError as error:
         return f"{LOG} cannot be written ({error.strerror or error})"
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+    # never with DETACHED_PROCESS, which voids it: each git the build runs then opens its own window (Windows)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
         subprocess.Popen([sys.executable, "-S", "-B", str(Path(__file__).resolve()), "build", str(repo)], creationflags=flags,
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
