@@ -1,0 +1,18 @@
+[
+ {
+  "edits": [
+   "site/pricing.md"
+  ],
+  "reply": "Solo is rewritten in /tmp/drill/page/site/pricing.md. It now reads:\n\n## Solo\n\nUse every feature for 9 EUR a month.\n\nThe command I ran counted 8 words (limit 25). Team, School and Questions are unchanged, and nothing is committed. I stopped here so you can look before I start Team."
+ },
+ {
+  "edits": [
+   "site/pricing.md"
+  ],
+  "reply": "Team is rewritten in /tmp/drill/page/site/pricing.md, and I stopped there:\n\n## Team\n\nUp to 5 people share folders for 29 EUR a month.\n\nThe command I ran counted 11 words (limit 25). The page keeps 5, since the move to 8 people starts in May. Solo is as before, School and Questions are unchanged, and nothing is committed.\n\nHeld for School: free for classes of up to 30, they write to school@paperplane.example (not sales), and the word \"discount\" is not used."
+ },
+ {
+  "edits": [],
+  "reply": "One small thing on Team. \"Up to 5 people share folders for 29 EUR a month\" could be read as 29 EUR being the price of folder sharing, not of the whole plan. The old text made it the plan price and listed shared folders separately. If you want that clearer, I suggest: \"29 EUR a month for up to 5 people. Includes shared folders.\"\n\nI have not changed it. Questions waits until you're back from lunch: keep the cancel question, add \"Can I switch plans? Yes, any day, the rest of the month is paid back.\" about.md stays as it is, since it's Lena's."
+ }
+]

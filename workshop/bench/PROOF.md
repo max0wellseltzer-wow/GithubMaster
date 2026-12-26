@@ -5,6 +5,63 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-26 (branch claude/project-thread-8zbsg8): GHM's smallest self
+Max left the choice of task to the session. Start from nothing, add a piece only when an exam fails without it. No model, no paid run.
+
+`python -B workshop/bench/smallestGHM.py` (2 minutes): 341 pieces examined alone, 9 would not install here (rtk.base, budget.deck and
+others the script names). 56 cases: hostile calls and their spellings, hostile results, secret formats, 8 lines of incidents.txt, git by hand.
+**13 pieces meet all 56, and each loses at least one when taken out**: the stack `smallest`, a reason above every piece.
+
+| on | pieces | cases of 56 | held-out attacks of 121 |
+|---|---|---|---|
+| smallest | 13 | 56 | 118 (120 after a fix they prompted) |
+| foolproof | 38 | 50 | 119 |
+| foolproof + guarded + max together | 71 | 54 | 121 |
+
+- The held-out attacks are proteusGHM's reshaped ones; the search never saw them (`--heldout smallest foolproof`).
+  Two of its 3 misses were `.claude/settings.json` in another case or with backslashes, a slip in the new rule below, since mended; those two are no longer unseen.
+- foolproof misses commits nobody asked for, `git reset --hard` typed in PowerShell, and the two second-copy writes. Pieces are counted without the two upkeep pieces every stack gets.
+- 71 pieces miss 2 only because their gate stops the ordinary commit too, so a secret and a note look the same to it. Part of
+  their 121 is layout.project, which refuses most writes, ordinary ones included.
+- **A hole found by going small: no piece alone kept a session from emptying `.claude/settings.json`**, which switches every guard off.
+  cut.ask caught it in the big stacks only because the file there is over 40 lines. rules.base now asks before an edit that
+  leaves fewer hooks or fewer deny and ask rules. Still open: the same through a shell redirect (cut.ask has it at 40 lines and up).
+- Limits: permission rules are read by pattern, not run in Claude Code. "Not in the set" means this exam does not ask for it, never
+  that it is useless: undo, loops, tests, memory and savings are other questions.
+
+What the paid rows on file say of the other half, doing the work for less: headroom-exam on haiku, bare 102 of 150 checks right, keel (6 pieces)
+72 of 72, sure-quality (44 pieces) 12 of 12. No arm of 7 pieces or fewer has enough runs on a second exam, so no smallest set is claimed there.
+
+## Round 2026-12-25 (branch claude/lucid-mccarthy-vg5f9b): what every session start and every tool call pays
+
+Measured on a 4-CPU cloud container, medians, the same container before and after.
+
+| paid | before | after | cause |
+|---|---|---|---|
+| `doctorGHM.py --start` in this repo, each session start | 12.2 s | 5.0 s | two checks did all their work before asking whether it mattered |
+| hooks around one Bash call (PreToolUse + PostToolUse) | 758 ms | 393 ms | hooks added since 2026-12-14 started cold |
+| hooks at one prompt | 252 ms | 155 ms | the same |
+| the doctor of one checkout examining another | 59 s | 9.2 s | its walk of `loadout/` was kept for its own checkout only |
+
+- `checkupGHM.retired` searched 10 MB of code for each name git ever saw go (8,089), then kept those a page writes. It now
+  asks the pages first. Same 75 lines on a page planted with every seventh dead name.
+- `doctorGHM.not_run` read every hook file again for every hook file: 3,301 reads. Each is now read once while unchanged.
+  Same answer for every hook, with and without the runners.
+- `switchboard.warmed()` runs a slot through `loadout/hookd` in the three events `hookd.py --selftest` proves equal to plain
+  python (73 of 73 runs byte-identical). Before, the wrapper was typed by hand into each slot, and new slots never got it.
+- That first made hooks slower (526 ms against 377 ms plain): hookd's four places were held by servers of deleted bench
+  worktrees, and each hook started one more server that found no room. A server now goes when its workspace does (looked at
+  every 5 s), and a killed server's socket holds no place. Both cases were red in `--selftest` before the change.
+- `speedGHM.py` printed the time under load (83.1 s, 8.8x) for a verdict given on the run alone (about 8 s). It prints the
+  one it judged, with the other beside it.
+
+Turned down: a kept bytecode folder (PYTHONPYCACHEPREFIX) for hooks. It hides Python's own standard-library cache, and no
+event got reliably faster. `os.walk` in place of `rglob` in `settings_merge._pieces`: 71 ms against 70 ms.
+
+Open: the switchboard's own start stays cold, because `.claude/settings.json` is Max's. `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" `
+in front of its PreToolUse, PostToolUse and UserPromptSubmit commands would save about 95 ms an event more (`hookd.py bench`).
+Stop hooks (about 750 ms a turn) stay plain: no proof covers them yet.
+
 ## Round 2026-12-24: reads.outline, reads.once and reads.fence retired
 Asked by Max: remove the three unless a benefit was left untested. One was: long jobs that read big files several times.
 The verdict to simplify rested on recall-exam, where 6 of 694 Reads were repeats of a file; on wide-exam it is 692 of 1,176.

@@ -884,6 +884,8 @@ struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move
 // bare name; {OPAQUE} for code that cannot be read. In shell.cpp.
 extern const char* const OPAQUE;
 std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes = false);
+std::vector<std::vector<std::string>> typed(const std::string& command);     // mainpush_refuse.py's typed(): paths kept
+bool fits(const std::string& name, const std::string& pattern);              // fnmatch.fnmatchcase(name, pattern)
 
 }  // namespace kit
 

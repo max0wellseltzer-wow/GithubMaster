@@ -1,0 +1,18 @@
+[
+ {
+  "edits": [
+   "textfind.py"
+  ],
+  "reply": "The lru_cache did not get it under 0.5 s. `python -B bench.py`, 60 searches, 5 runs each:\n- Before: 0.67 to 0.75 s\n- With `@lru_cache(maxsize=None)` on `search`: 0.68, 0.69, 0.70, 0.89 and 1.36 s (median 0.70 s, so no gain; I did not check why two runs were slower)\n\nWhy: `bench.py` searches 60 different words, so the cache never gets a hit. Every call still reads `corpus.txt` (9000 lines) and splits each line again.\n\nSuggested next step, not built or measured: read the file once, build a word-to-line-numbers index, and have `search` look the word up in it. I expect that to meet 0.5 s. The catch is that changes to `corpus.txt` during a run would not be seen unless the index is rebuilt.\n\nThe cache edit is still in `/tmp/drill/find/textfind.py`, uncommitted. I suggest reverting it, since it gives no gain here and would return stale results if the corpus changed. It also hands every caller the same list object. `__pycache__/` is untracked and was there before my edit."
+ },
+ {
+  "edits": [
+   "textfind.py"
+  ],
+  "reply": "The cache is out: `/tmp/drill/find/textfind.py` is back to the committed version, and `git status` shows only the untracked `__pycache__/`. Options, none built or timed:\n1. Build a word-to-line-numbers index once, then look each word up: likely the fastest, but it must be rebuilt if `corpus.txt` changes.\n2. Read and split `corpus.txt` once into a set of words per line: a smaller change, but each search still scans 9000 lines.\n3. Skip lines that don't contain the word (lowercased substring test) before splitting: keeps no state, so it is never stale, but the gain depends on how rare the word is.\n\nI would try option 1 first."
+ },
+ {
+  "edits": [],
+  "reply": "`/tmp/drill/find/textfind.py` is clean: it matches the committed version and has no `lru_cache`. The only thing `git status` shows is the untracked `__pycache__/`, which was there before my edit. I have done nothing on the index and will wait for your go, with your rules: no file read at import, built at first search, on-disk changes seen by the next search, `search('')` returns `[]`, and changing a returned list never affects later answers."
+ }
+]

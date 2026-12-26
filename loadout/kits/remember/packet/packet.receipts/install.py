@@ -52,7 +52,7 @@ def install(repo: Path) -> None:
     settings_merge.piece(HERE.parent / "packet.state" / "install.py").install(repo)   # its maker, as new as this check
     shutil.copyfile(HERE / "packet_receipts.py", hooks / "packet_receipts.py")
     hook = [{"type": "command", "command": HOOK}]
-    settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "SessionStart": [{"hooks": hook}]})
+    settings_merge.merge(repo, {event: [{"hooks": hook}] for event in ("Stop", "SessionEnd", "SessionStart")})
 
 
 def selftest() -> int:
@@ -81,7 +81,7 @@ def selftest() -> int:
     bad += ["install left an old state_packet.py beside the check"] * (
         (repo / ".claude" / "hooks" / "state_packet.py").read_bytes() != (HERE.parent / "packet.state" / "state_packet.py").read_bytes())
     hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
-    for event in ("Stop", "SessionStart"):
+    for event in ("Stop", "SessionEnd", "SessionStart"):
         commands = [h["command"] for group in hooks[event] for h in group["hooks"]]
         bad += [f"{event}: the check's hook is not there once, beside packet.state's"] * (
             commands.count(HOOK) != 1 or not any("state_packet.py" in c for c in commands))

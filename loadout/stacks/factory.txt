@@ -6,8 +6,9 @@
 # in ship.json), the delivery is ship.py (push, PR, CI read by code), and GitHub Actions is the wake-up: a job that
 # plans, a job that works with a read-only token, a job that lands. It merges on its own only when the recipe says
 # `"merge": {"auto": "low"}` and code graded the change low; a red main after a merge is reverted by a PR.
-# To stack on any other stack. Order matters: ship.py and the bus first, the recipe before the line that reads it,
-# the workflow last (it names what is missing). Not measured as a stack: no real ticket has gone through it yet.
+# To stack on any other stack. Order matters: ship.py first, the recipe before the line that reads it, the workflow
+# last (it names what is missing). Tried 2026-12-24 with the real worker on a small repo: two tickets, each proved
+# and pushed for $0.15 and $0.23 (loadout/kits/loom/factory/README.md). Not tried: a PR on the real GitHub.
 kits/limit/breath/breath.ship
 kits/loom/factory/factory.recipe
 kits/loom/factory/factory.line
