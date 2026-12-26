@@ -213,7 +213,7 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:2] == ["build"]:
         text = json.dumps(build(), indent=1, ensure_ascii=False) + "\n"
-        (HERE / "moments.json").write_text(text, encoding="utf-8")
+        (HERE / "moments.json").write_text(text, encoding="utf-8", newline="\n")
         print(f"moments.json: {len(json.loads(text)['rows'])} rows")
         sys.exit(0)
     if sys.argv[1:2] == ["--selftest"]:
