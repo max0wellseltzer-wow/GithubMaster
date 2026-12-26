@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/checks/claims/claims.tests/install.py <repo>
     python install.py --selftest
 
-Copies claims_tests.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop and SubagentStop hook (a helper's
+Copies claims_tests.py and kits/hookkit.py to .claude/hooks/ and adds it as a Stop, SubagentStop and SubagentHandback hook (a helper's
 report is judged by the helper's own transcript). One process per stop; no tokens unless it blocks, and then once.
 Stacks on anything. Safe to run again.
 """
@@ -17,7 +17,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "claims_tests.py", {"Stop": "", "SubagentStop": ""})
+    settings_merge.kit(HERE, repo, "claims_tests.py", {"Stop": "", "SubagentStop": "", "PreToolUse": "SubagentHandback"})
 
 
 def selftest() -> int:
@@ -30,7 +30,7 @@ def selftest() -> int:
         assert sorted(p.name for p in hooks.iterdir()) == ["claims_tests.py", "hookkit.py"]
         assert (hooks / "claims_tests.py").read_text(encoding="utf-8") == (HERE / "claims_tests.py").read_text(encoding="utf-8")
         settings = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
-        assert settings.count("hooks/claims_tests.py") == 2 and '"Stop"' in settings, settings
+        assert settings.count("hooks/claims_tests.py") == 3 and '"Stop"' in settings, settings
         install(repo)                                                    # again: the same, not doubled
         assert (repo / ".claude" / "settings.json").read_text(encoding="utf-8") == settings
         assert sorted(p.name for p in hooks.iterdir()) == ["claims_tests.py", "hookkit.py"]
