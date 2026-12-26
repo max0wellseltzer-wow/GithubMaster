@@ -5,10 +5,10 @@
 
 When old_string is not in the file but the same lines are there with other spacing, or one block is clearly the one
 meant, the edit is refused with that exact text to use. An edit that would work, and one with nothing near, pass in
-silence. Copies edit_near.py and kits/hookkit.py to .claude/hooks/. Stacks on anything; its nearest piece is
+silence. A `sed -i` whose text is in none of its files is refused too: it would change nothing and not say so. Copies edit_near.py and kits/hookkit.py to .claude/hooks/. Stacks on anything; its nearest piece is
 tests.syntax (kits/test/tests/tests.syntax), which looks at a file after an edit landed. Safe to run again.
 Why: Deck's `nearmiss` (workshop/research/2026-12-24_deck-ideas/edits.md).
-Cost every session: 0 bytes at start, one python -S run per Edit; tokens only on an edit that would have failed.
+Cost every session: 0 bytes at start, one python -S run per Edit or command; tokens only on an edit that would have failed or a sed that matches nothing.
 """
 
 import sys
@@ -18,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
-EVENTS = {"PreToolUse": "Edit|MultiEdit"}
+EVENTS = {"PreToolUse": "Edit|MultiEdit|Bash"}
 
 
 def install(repo: Path) -> None:

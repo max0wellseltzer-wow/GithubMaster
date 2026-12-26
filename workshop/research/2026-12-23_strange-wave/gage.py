@@ -1,4 +1,4 @@
-"""gage.py: does a hook give the same answer twice? (gage the brain, 2026-11-07: before you trust a reading, see that it repeats)
+"""gage.py: which hook gives a different answer the second time? (gage the brain, 2026-11-07: a reading must repeat)
 
 Every piece is installed by itself in a fresh throwaway repo and told the same short day: a start, a prompt, some commands and
 edits, a failed test run, a stop. Then the day is told again, each time in a new repo with one thing changed that should not matter:

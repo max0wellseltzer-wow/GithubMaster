@@ -19,6 +19,8 @@ guards/guard/guard.injection
 guards/rules/rules.base
 checks/conflict/conflict.markers
 checks/claims/claims.tests
+checks/claims/claims.deeds
+guards/guard/guard.shortcut
 kits/remember/undo/undo.edit
 kits/remember/tombstone/tombstone.names
 guards/cut/cut.ask
