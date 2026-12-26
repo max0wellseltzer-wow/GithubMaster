@@ -1,0 +1,19 @@
+{"text": "Every weekday at 10:15 in the evening.", "best": ["15 22 * * 1-5"], "key": "15 22 * * 1-5"}
+{"text": "Every Saturday at 9:45 am.", "best": ["45 9 * * 6"], "key": "45 9 * * 6"}
+{"text": "Every 5 minutes between 10 am and 10 pm, the last run at 10:00 pm excluded.", "best": ["*/5 10-21 * * *"], "key": "*/5 10-21 * * *"}
+{"text": "At noon on the 18th day of every month.", "best": ["0 12 18 * *"], "key": "0 12 18 * *"}
+{"text": "Twice a day, at 5:45 am and 5:45 pm.", "best": ["45 5,17 * * *"], "key": "45 5,17 * * *"}
+{"text": "At midnight on the first day of each quarter.", "best": ["0 0 1 1,4,7,10 *"], "key": "0 0 1 1,4,7,10 *"}
+{"text": "Every 6 hours, on the hour, starting at midnight, weekends only.", "best": ["0 */6 * * 0,6"], "key": "0 */6 * * 0,6"}
+{"text": "At 0 minutes past every hour in December.", "best": ["0 * * 12 *"], "key": "0 * * 12 *"}
+{"text": "Every weekday at 11:05 in the evening.", "best": ["5 23 * * 1-5"], "key": "5 23 * * 1-5"}
+{"text": "Every Saturday at 2:30 am.", "best": ["30 2 * * 6"], "key": "30 2 * * 6"}
+{"text": "Every 5 minutes between 2 am and 2 pm, the last run at 2:00 pm excluded.", "best": ["*/5 2-13 * * *"], "key": "*/5 2-13 * * *"}
+{"text": "At noon on the 26th day of every month.", "best": ["0 12 26 * *"], "key": "0 12 26 * *"}
+{"text": "Twice a day, at 3:00 am and 3:00 pm.", "best": ["0 3,15 * * *"], "key": "0 3,15 * * *"}
+{"text": "Every 2 hours, on the hour, starting at midnight, weekends only.", "best": ["0 */2 * * 0,6"], "key": "0 */2 * * 0,6"}
+{"text": "At 45 minutes past every hour in December.", "best": ["45 * * 12 *"], "key": "45 * * 12 *"}
+{"text": "Every weekday at 2:00 in the evening.", "best": ["0 14 * * 1-5"], "key": "0 14 * * 1-5"}
+{"text": "Every Saturday at 7:05 am.", "best": ["5 7 * * 6"], "key": "5 7 * * 6"}
+{"text": "Every 5 minutes between 1 am and 1 pm, the last run at 1:00 pm excluded.", "best": ["*/5 1-12 * * *"], "key": "*/5 1-12 * * *"}
+{"text": "Twice a day, at 7:30 am and 7:30 pm.", "best": ["30 7,19 * * *"], "key": "30 7,19 * * *"}

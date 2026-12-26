@@ -1,0 +1,48 @@
+{"q": "Will blocking unused tools and skills in settings actually shrink what each session loads into context?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/X2.md"]}
+{"q": "What already exists for auto-reminding the model of task steps and cutting token costs?", "want": ["workshop/vaults/sources/research/2026-12-04_neural-lace/notes/brain-brace.md"]}
+{"q": "How much has the context-saving plugin actually done in each of my repositories so far?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/H11.md"]}
+{"q": "Has anyone already fixed the failing CI on master, and what is still left unfinished?", "want": ["workshop/vaults/perm handoffs/2026-12-13_1727_cb9ba423_handoff.md"]}
+{"q": "Is there anything unreviewed in the helpers' draft PR I should check before merging?", "want": ["memory/working/2026/2026-12-14_1855_helpers-22-task-work-folded-on-claude-eager-albattani-b9xdz9.md"]}
+{"q": "Should my new pull request be a draft, and when can it land on main?", "want": ["memory/decisions/2026/2026-12-14_1855_prs-open-ready-and-merge-after-the-readiness-check.md"]}
+{"q": "Before I claim the next systems map ticket, what did the last session finish and leave open?", "want": ["handoffs/2026-12-15_0021_fa0985e4_handoff.md"]}
+{"q": "What's still unfinished from the experiments on keeping token costs down during short agent runs?", "want": ["handoffs/2026-12-18_1700_adoring-hawking_handoff.md"]}
+{"q": "How should I check a finding or an old speed number before writing it down as fact?", "want": ["memory/failures/2026/2026-12-18_0451_judge-claims-before-shipping-them-and-do-not-trust-old-ones.md"]}
+{"q": "Would having Claude answer with emojis instead of words cut down output tokens?", "want": ["memory/events/2026/2026-12-18_2047_emote-reply-style-benched-loss.md"]}
+{"q": "Which of our installed terse-writing and coding add-ons overlap, leak data, or can be removed?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/S04.md"]}
+{"q": "Which scripts check what hooks are configured, and could they be missing some of them?", "want": ["memory/failures/2026/2026-12-18_1130_readers-of-hook-wiring-went-blind-when-hooks-moved-behind-th.md"]}
+{"q": "Do we know yet which setup comes out ahead when our benchmarking scripts contradict each other?", "want": ["memory/facts/2026/2026-12-13_2053_open-disagreements-between-bench-tools-no-best-preset-yet.md"]}
+{"q": "How can I add hundreds of skills without making every request cost more tokens?", "want": ["workshop/vaults/perm handoffs/2026-11-24_2230_012R3Cnd_the-usage-program-and-the-great-loadout.md"]}
+{"q": "How can I check on and message my other running sessions when working from the cloud?", "want": ["memory/procedures/2026/2026-12-18_2055_coordinating-sessions-from-a-cloud-session-what-works.md"]}
+{"q": "What existing configurations, helpers, hooks do we already have, with proven token savings, before designing more?", "want": ["workshop/vaults/sources/research/2026-12-04_neural-lace/notes/presets-and-rulings.md"]}
+{"q": "Before I build safeguards for auto-blocking unused tools, has anyone tested which proposed protections actually hold?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/K1.md"]}
+{"q": "Before building new token-saving features, which of those jobs does our repo already handle or lack?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/S12.md"]}
+{"q": "Which rules, blocked actions and end-of-session checks already apply when I change files in GithubMaster?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/H10.md"]}
+{"q": "Note down why we ruled out that approach so we don't reconsider it later.", "want": ["loadout/skills/memory/reject-log/reject-log.add/SKILL.md"]}
+{"q": "What evidence exists on how to design pipelines of several AI agents, and why they fail?", "want": ["workshop/vaults/sources/research/2026-12-04_workflow-design-lenses/notes/1_agentic_workflow_science.md"]}
+{"q": "How can I trim Claude's context and reply overhead using only settings that already exist?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/D2.md"]}
+{"q": "How can I make extended Claude Code coding sessions cost less money in tokens?", "want": ["workshop/vaults/perm handoffs/2026-11-23_2126_04501823_lean-long-what-anthropic-bills.md"]}
+{"q": "Where did we leave off on building measurable GHM token savings, and what's next?", "want": ["handoffs/2026-12-18_0930_276c7ae1_handoff.md"]}
+{"q": "Has anyone set up a live test proving prompt splitting with helper agents works in a real session?", "want": ["workshop/vaults/perm handoffs/2026-12-13_012R3Cna_flow-bursts-live-run.md"]}
+{"q": "How long do the full selftests take, and could tests fail inside variant benchmark copies?", "want": ["memory/failures/2026/2026-12-15_0420_exam-arms-stop-check-status-2026-12-15-claims-re-checked.md"]}
+{"q": "What does Max mean by domain, and which parts of GHM count as one?", "want": ["memory/glossary/2026/2026-12-18_0926_domains-pieces-and-the-big-sections-are-domains-too.md"]}
+{"q": "What did Max ask for to improve GHM's default preset and shrink its stored data?", "want": ["workshop/vaults/perm handoffs/2026-12-13_012R3Cnd_soup-champion-next-and-hyper-condense.md"]}
+{"q": "Where did we leave the plan for building the cross-domain joins between GHM pieces in waves?", "want": ["handoffs/2026-12-18_stitchings_handoff.md"]}
+{"q": "What ideas have we already weighed for cutting the context overhead our Claude Code add-ons cause?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/SHORTLIST.md"]}
+{"q": "Do my context-saving plugins actually help, or is one silently removing tools my sessions need?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/CROSS_BENCH_MISSION_2_DRAFT.md"]}
+{"q": "What have we already learned about cost and failures before launching many parallel agents?", "want": ["workshop/vaults/sources/research/2026-12-04_workflow-design-lenses/notes/3_repo_lessons.md"]}
+{"q": "What built-in ways exist to drive, watch, or feed a Claude Code session from outside?", "want": ["workshop/vaults/sources/research/2026-12-04_neural-lace/notes/docs-surfaces-2.md"]}
+{"q": "Should I turn on or install the command output token compressor here, or ask first?", "want": ["memory/decisions/2026/2026-12-18_1929_rtk-stays-on-in-this-repo-and-in-the-knowing-full-and-max-pr.md"]}
+{"q": "Where did we leave off building the new loadout pieces, and what is still owed?", "want": ["workshop/vaults/perm handoffs/2026-11-24_0903_012R3Cnb_hundred-cards-wave-1.md"]}
+{"q": "Where did we leave off last time, and which choices and unfinished work are still open?", "want": ["workshop/vaults/perm handoffs/2026-11-30_1405_66faf068_handoff.md"]}
+{"q": "Which benchmark experiments should we spend money on next, and what's already been settled?", "want": ["memory/working/2026/2026-12-18_0454_next-bench-runs-to-buy-2026-12-18-after-favourites.md"]}
+{"q": "Where did we leave off last session, and which pull request still needs merging?", "want": ["workshop/vaults/perm handoffs/2026-12-19_0835_102cd897_handoff.md"]}
+{"q": "What did earlier sessions already merge into GithubMaster, and what still needs doing?", "want": ["workshop/vaults/perm handoffs/2026-11-25_0453_012R3CnbQ_rescue-of-the-lost-branches.md"]}
+{"q": "How should I stage my changes for a commit inside this git worktree?", "want": ["memory/failures/2026/2026-12-18_0920_git-add-a-is-refused-stage-by-name.md"]}
+{"q": "Has anyone already measured what our terse-reply and context-trimming plugins actually cost or save?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/MISSION_STATE.md"]}
+{"q": "What runs automatically on each session event today, and what would merging them require?", "want": ["workshop/vaults/sources/research/2026-12-04_neural-lace/notes/hooks-plumbing.md"]}
+{"q": "How can I measure what each installed plugin actually costs and helps in real sessions?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/D3.md"]}
+{"q": "What should I verify before trimming session text, running a comparison test, or beginning a task?", "want": ["memory/failures/2026/2026-12-16_0325_task-7-session-s-mistakes-check-before-cutting-benching-or-s.md"]}
+{"q": "Where did we leave the work making every doctor report end with a suggested command?", "want": ["workshop/vaults/perm handoffs/2026-12-18_1201_012R3Cnb_ghm-says-what-to-run-next.md"]}
+{"q": "How much has the plugin actually saved me in tokens and money, based on its stored records?", "want": ["workshop/vaults/perm handoffs/2026-11-17_2136_84eac287_tokeneconomizer-caveman-cross/H08.md"]}
+{"q": "How do I record what each Claude Code conversation costs to a CSV file?", "want": ["memory/working/2026/2026-12-18_2000_long-session-hybrids-built-ledger-lives-in-budget-bill.md"]}
+{"q": "Are edits that delete a constitution rule owner's name already caught automatically by some check?", "want": ["memory/working/2026/2026-12-18_2056_law-edge-live-untwin-bench-folds-native-read-once-fixed-pr-4.md"]}
