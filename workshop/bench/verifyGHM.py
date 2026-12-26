@@ -57,7 +57,7 @@ NEXT = {    # what to do when a proof fails
              "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
-    "strain": "ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
+    "strain": "EMPTY: make the installer bring its file; ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
               "(strainGHM.py <piece>) and make it answer within ten seconds",
 }
 
