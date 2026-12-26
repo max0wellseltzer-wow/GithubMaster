@@ -137,7 +137,7 @@ def run(arm: str, model: str, out: Path) -> dict:
         data = bd.claude_json(text, session, model, str(cwd), plugin, memory)
         session = data["session_id"]
         u = data.get("usage", {})
-        res["cost"] += data.get("total_cost_usd", 0.0)
+        res["cost"] += data["added_usd"]
         res["tok_in"] += sum(u.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
         res["tok_out"] += u.get("output_tokens", 0)
         res["turns"] += 1

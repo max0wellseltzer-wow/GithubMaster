@@ -774,11 +774,13 @@ def name_of(cid: str) -> str:
 
 
 def sibling(other: str, folder: str) -> str:
-    """The card beside `folder` that holds `other`: the tie points one step out, not at a far leaf."""
+    """The card beside `folder`, or beside the nearest folder above it, that holds `other`: the tie points one step
+    out, not at a far leaf."""
     up = parent_of(folder) if folder != "." else "."
+    while up != "." and not other.startswith(up):
+        up = parent_of(up)
     inside = "" if up == "." else up
-    rest = other[len(inside):] if other.startswith(inside) else other
-    head = rest.split("/", 1)
+    head = other[len(inside):].split("/", 1)
     return inside + head[0] + ("/" if len(head) == 2 else "")
 
 
@@ -1678,6 +1680,8 @@ def selftest() -> int:
     bad += ["a workspace with no graph step lost fractal first"] * ("BEFORE any grep" not in helped(tmp))
     bad += ["a graph-first preset was told fractal comes before any grep"] * ("Card index for folders, files and notes." not in frugal or "BEFORE any grep" in frugal)
     bad += ["a fractal-first preset was not told fractal comes first"] * ("BEFORE any grep" not in sure)
+    got = [sibling(o, "a/b/") for o in ("a/c/x.py", "a/y.py", "c/x.py", "z.py")]
+    bad += [f"a tie names a card that is not there: {got}"] * (got != ["a/c/", "a/y.py", "c/", "z.py"])
     bad += ["the two openings lost the commands"] * (not all("{me} find" in t and "{me} open" in t for t in (frugal, sure)))
     print("FRACTAL FAILED" if bad else f"FRACTAL OK ({info['cards']} cards, root {len(root.encode())} bytes)")
     return 1 if bad else 0

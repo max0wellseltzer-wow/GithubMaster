@@ -294,7 +294,7 @@ def closing(have: dict) -> str:
         return "the note is not there"
     if by_code(text) != have.get("block"):
         return "the block written by code was changed"
-    left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--.*?-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
+    left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--(?:(?!-->).)*-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
     if first_line(text) == NEXT + EMPTY:
         left.insert(0, f"the `{NEXT.strip()}` line at the top")
     elif not first_line(text).startswith(NEXT):
@@ -382,6 +382,11 @@ def selftest() -> int:
     note(told["session_id"], checked=False)
     made.write_text(body.replace(EMPTY, "done").replace("(a title to write)", "the red one"), encoding="utf-8")
     bad += ["a finished note with its title written was sent back"] * (at_stop(told) is not None)
+    note(told["session_id"], checked=False)
+    lone = SECTIONS[-1][0]                                   # one empty section: the filled ones before it are not named
+    made.write_text(re.sub(r"(?s)(.*)" + re.escape(EMPTY), r"\1(LAST)", body).replace(EMPTY, "done").replace("(LAST)", EMPTY), encoding="utf-8")
+    wrong = (at_stop(told) or {}).get("reason", "")
+    bad += [f"filled sections were called empty: {wrong[-160:]}"] * ("1 sections are still empty: " + lone not in wrong)
     note(told["session_id"], checked=False)
     made.write_text(body.replace(NEXT + EMPTY, "").replace(EMPTY, "done"), encoding="utf-8")
     bad += ["a note with no `Next:` line first was let through"] * ("Next:" not in (at_stop(told) or {}).get("reason", ""))
