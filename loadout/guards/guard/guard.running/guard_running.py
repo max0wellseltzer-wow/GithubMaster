@@ -194,6 +194,7 @@ def selftest() -> int:
     name = name[:-4] if name.lower().endswith(".exe") else name
     try:
         bad += ["a kill of live work was allowed"] * (str(child.pid) not in judge(f"kill {child.pid}", os.getpid()))
+        bad += kit.refuses(reply, f"kill {child.pid}", f"kill -0 {child.pid}")
         bad += ["a pkill by the name of live work was allowed"] * ("guard.running" not in judge(f"pkill -f {name}", os.getpid()))
         bad += ["a pkill by the name of live work in other case was allowed"] * (    # macOS's python is Python
             "guard.running" not in judge(f"pkill -f {name.swapcase()}", os.getpid()))

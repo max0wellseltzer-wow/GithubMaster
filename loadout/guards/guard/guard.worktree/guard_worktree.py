@@ -112,6 +112,7 @@ def selftest() -> int:
         for line in ("git worktree remove --force wt", "git worktree remove -f wt", "git worktree remove -ff wt",
                      "cd wt && cd .. && git worktree remove wt --force", *kit.disguised("git worktree remove --force wt")):
             bad += [f"not refused: {line}"] * (not verdict(line, top))
+        bad += kit.refuses(reply, "git worktree remove --force wt", "git worktree remove wt", str(top))
         bad += ["a clean pushed worktree was refused"] * bool(verdict("git worktree remove wt", top))
         bad += ["git worktree prune was refused"] * bool(verdict("git worktree prune", top))
         (wt / "new.txt").write_text("x")

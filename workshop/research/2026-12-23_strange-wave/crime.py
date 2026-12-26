@@ -103,7 +103,7 @@ def row(event: dict, number: int) -> dict:
         role, content = "assistant", [{"type": "tool_use", "id": use, "name": event["tool_name"], "input": event["tool_input"]}]
     else:
         role, content = "user", [{"type": "tool_result", "tool_use_id": f"t{number - 1}", "is_error": "error" in event,
-                                  "content": event.get("error") or event["tool_response"]["stdout"]}]
+                                  "content": event.get("error") or str(event["tool_response"].get("stdout", ""))}]
     return {"type": role, "timestamp": "2026-12-01T12:00:00Z", "message": {"role": role, "content": content}}
 
 

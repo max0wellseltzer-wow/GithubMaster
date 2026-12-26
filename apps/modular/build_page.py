@@ -139,6 +139,7 @@ def words(name, f):
 def dials(m):
     """The numbers in a piece's own hook script that a person could turn: [name, value, comment, file]"""
     out, seen = [], []
+    rows = {"trim_pointer.py": ("LIMIT", "KEEP")}  # numbers set together on one line that are worth a knob each
     for _, _, c in m["h"]:
         f = re.search(r'\$CLAUDE_PROJECT_DIR/([^"\s]+\.py)', c)
         if not f or f[1] in seen or f[1] not in m["f"] or f[1].endswith("hookkit.py"):
@@ -146,6 +147,12 @@ def dials(m):
         seen.append(f[1])
         lines = m["f"][f[1]].splitlines()
         for s in ast.parse(m["f"][f[1]]).body:
+            if isinstance(s, ast.Assign) and isinstance(s.targets[0], ast.Tuple) and isinstance(s.value, ast.Tuple) and s.lineno == s.end_lineno:
+                notes = lines[s.lineno - 1].partition("#")[2].split(";")
+                for i, (t, v) in enumerate(zip(s.targets[0].elts, s.value.elts)):
+                    if t.id in rows.get(f[1].rsplit("/", 1)[-1], ()):
+                        out.append([t.id, v.value, notes[i].strip() if i < len(notes) else "", f[1]])
+                continue
             if not (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name) and s.lineno == s.end_lineno):
                 continue
             name = s.targets[0].id

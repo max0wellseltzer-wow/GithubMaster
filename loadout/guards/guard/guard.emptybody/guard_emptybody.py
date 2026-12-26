@@ -117,6 +117,7 @@ def selftest() -> int:
                    "gh api repos/o/r/pulls/1 -f body='real text'", "gh api repos/o/r/pulls -F draft=true",
                    "gh api repos/o/r/pulls/1 --input -", "gh pr create --body-file full.md", "git status",
                    "curl -s https://example.com -d @full.md", "gh api repos/o/r/pulls/1 -F title=@gone.md"]
+        bad += kit.refuses(reply, "gh pr create --body-file blank.md", "gh pr create --body-file full.md", tmp)
         refused += kit.disguised("gh pr edit 1 --body-file gone.md") + kit.disguised("curl -X PATCH https://api.github.com/x -d @blank.md")
         allowed += ["cat > new.md <<'E'\nreal text\nE\ngh pr create --body-file new.md", "echo 'real text' > new.md && gh pr edit 1 -F new.md",
                     "gh issue create -t x -b ''", "gh issue create -t x --body ''"]

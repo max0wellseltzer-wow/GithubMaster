@@ -40,6 +40,16 @@ def read(path: Path) -> str:
         raise SystemExit(f"REFUSED: {path} is not UTF-8 text; save it as UTF-8 and run again. Nothing was written.")
 
 
+def has_rows(usage: Path | None) -> bool:
+    return bool(usage) and (usage.is_file() or usage.with_suffix(".d").is_dir())
+
+
+def usage_text(usage: Path) -> str:
+    """A bench log's rows. The bench keeps `usage.txt` as the folder `usage.d/`, one file a row, since 2026-12-18; either
+    name, or the single file, will do."""
+    return read(usage) if usage.is_file() else "\n".join(read(row) for row in sorted(usage.with_suffix(".d").glob("*.txt")))
+
+
 def money(usd) -> float | None:
     """A cost as a finite number, or None: a bool, a word, NaN or infinity is no cost."""
     if isinstance(usd, bool):
@@ -129,7 +139,7 @@ def read_usage(usage: Path) -> tuple[list[list[str]], int]:
     sheet's label and the machine, because rows of another sheet label or another machine are another round and
     are never pooled; and the phase, because two phases of one question are two measurements."""
     out, skipped = [], 0
-    for line in filter(str.strip, read(usage).splitlines()):
+    for line in filter(str.strip, usage_text(usage).splitlines()):
         try:
             r = json.loads(line)
         except ValueError:                      # a line cut short is no row
@@ -203,7 +213,7 @@ def main(argv: list[str]) -> int:
         print("\n".join(f"{n} failed {tool}" for tool, n in sorted(got.items(), key=lambda x: (-x[1], x[0]))) or "no failed tool calls")
         return 0
     if a.verb == "from-usage":
-        if not (a.usage and a.usage.is_file()):
+        if not has_rows(a.usage):
             ap.error("from-usage needs the usage file")
         rows, skipped = read_usage(a.usage)
         print(f"ledger: {write(a.file, rows)} rows added, {skipped} malformed skipped")

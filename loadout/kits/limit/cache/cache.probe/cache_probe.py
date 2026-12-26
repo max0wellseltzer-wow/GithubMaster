@@ -101,7 +101,9 @@ def rows(usage: Path) -> tuple[list[str], int]:
     """Request 1 of every row whose transcript is on disk, by arm; and each row's counts against its transcript's.
     A blank, damaged or non-object line is no row."""
     lines, arms, differ = [], {}, 0
-    for text in Path(usage).read_text(encoding="utf-8", errors="replace").splitlines():
+    usage = Path(usage)                     # the bench keeps usage.txt as usage.d/, one file a row, since 2026-12-18
+    logs = [usage] if usage.is_file() else sorted(usage.with_suffix(".d").glob("*.txt"))
+    for text in "\n".join(log.read_text(encoding="utf-8", errors="replace") for log in logs).splitlines():
         try:
             row = json.loads(text)
             path = Path(str(row.get("transcript") or ""))
@@ -171,8 +173,9 @@ if __name__ == "__main__":
     given = [Path(arg) for arg in sys.argv[1 + rowed:]]
     if not given or rowed and len(given) != 1:
         sys.exit(__doc__)
-    if any(not arg.exists() for arg in given):
-        sys.exit("REFUSED: not found: " + ", ".join(str(arg) for arg in given if not arg.exists()))
+    gone = [str(arg) for arg in given if not arg.exists() and not (rowed and arg.with_suffix(".d").is_dir())]
+    if gone:
+        sys.exit("REFUSED: not found: " + ", ".join(gone))
     if rowed:
         out, bad = rows(given[0])
         print("\n".join(out))

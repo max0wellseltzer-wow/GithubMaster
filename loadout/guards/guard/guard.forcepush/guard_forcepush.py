@@ -129,6 +129,7 @@ def selftest() -> int:
     bad = [f"not refused: {line}" for line in refused if not rewrites(line)]
     bad += [f"refused: {line}" for line in allowed if rewrites(line)]
     bad += ["a force after the branch was not refused"] * (not rewrites("git push origin main --force"))
+    bad += kit.refuses(reply, "git push -f origin main", "git push origin feature")
     return kit.report("guard.forcepush", bad)
 
 

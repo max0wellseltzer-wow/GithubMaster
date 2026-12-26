@@ -6,7 +6,7 @@ description: Sit a repo's question sheet in fresh model sessions and grade the a
 # Memory exam (run)
 
 Each question is put to a fresh session, which answers. The repo's own code grades the answer: a build question
-is graded by a test, a recall question by its check. Each run appends one line to `workshop/bench/exams.txt`.
+is graded by a test, a recall question by its check. Each run appends one line to `workshop/bench/exams.d/`.
 
 ## Cost (say this, then ask)
 
@@ -25,7 +25,7 @@ is graded by a test, a recall question by its check. Each run appends one line t
    If the repo has `config/exam.toml`, leave out `--questions`.
 3. Read the summary line: right answers out of the questions, and the cost.
 4. Read the wrong answers: a WRONG answer on a recall question is what the repo's memory got wrong.
-5. The line is appended to `workshop/bench/exams.txt`. Do not edit that file.
+5. The line is appended to `workshop/bench/exams.d/`. Do not edit it.
 6. Sheet has `resume` questions (two sessions each)? Add `--keep-phase1 <dir>` to step 2. If one fails in its
    second session, re-try only that session, at the cost of one session (no exams line, no usage row):
    ```bash
