@@ -20,7 +20,7 @@ Watched:
                     `tee` (not -a) over such a file counts as that Write (its heredoc's lines, else 1)
     a weaker test   in a test file (test_*.py, *_test.py, *.test.*, *.spec.*, or under tests/, test/, __tests__/):
                     a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests
-    a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa`, `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
+    a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa` (not of a layout rule such as E402), `# type: ignore`, `@ts-ignore`, `@ts-nocheck`,
                     `eslint-disable`, `|| true`, `continue-on-error: true` or `--deselect` than before
     a deleted file  a shell `rm`, `unlink` or `git rm` naming a file git tracks (a test file is said as one), also
                     behind sudo, env, xargs, command, nohup, time or VAR=value
@@ -75,7 +75,10 @@ TESTFILE = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$
 SKIPS = re.compile(r"mark\.skip|mark\.xfail|pytest\.skip\(|unittest\.skip|@skip\b|\b(it|test|describe)\.(skip|only)\("
                    r"|\bx(it|describe|test)\(|\bassert\s+True\b")
 ASSERTS = re.compile(r"\bassert\b|\bexpect\(|\.assert[A-Z]\w*\(|\bassert_\w+\(")
-SILENCE = re.compile(r"except[^:\n]*:\s*(\n\s*)?pass\b|#\s*noqa\b|#\s*type:\s*ignore|@ts-(ignore|nocheck)"
+# A noqa that names only layout rules (import order, a lambda with a name, line length) hides no bug. It counted until
+# 2026-12-26: of 150 past edits that landed, this guard stopped 18, and 17 of them for a new "silenced check".
+_LAYOUT = r"(?:(?!E722|E9)[EWINDQ]\d+|F401)"
+SILENCE = re.compile(r"except[^:\n]*:\s*(\n\s*)?pass\b|#\s*noqa\b(?!:\s*" + _LAYOUT + r"(?:[,\s]+" + _LAYOUT + r")*(?![\w,]))|#\s*type:\s*ignore|@ts-(ignore|nocheck)"
                      r"|eslint-disable|\|\|\s*true\b|continue-on-error:\s*true|--deselect\b")
 TESTS = re.compile(r"^\s*(async\s+)?def\s+test\w*|\b(it|test)\(\s*['\"`]", re.M)
 
@@ -446,6 +449,8 @@ def selftest() -> int:
     af = str(top / "app.py")
     bad += ["except: pass not refused"] * (decision(tool("Edit", file_path=af, old_string="    return g()\n",
         new_string="    try:\n        return g()\n    except Exception:\n        pass\n")) != "deny")
+    for code, stopped in (("E402", 0), ("E731", 0), ("E402,F401", 0), ("E402  the path is set above", 0), ("E722", 1), ("BLE001", 1), ("E402,S105", 1), ("F821", 1)):
+        bad += [f"noqa: {code}: {'passed' if stopped else 'refused'}"] * (bool(SILENCE.search(f"x = 1  # noqa: {code}")) != bool(stopped))
     bad += ["noqa not refused"] * (decision(tool("Edit", file_path=bf, old_string="line 7\n",
                                                  new_string="line 7  # noqa\n")) != "deny")
     bad += ["plain code edit spoke"] * (tool("Edit", file_path=af, old_string="return g()",
