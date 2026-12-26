@@ -84,6 +84,11 @@ CLOUD_UNUSED = [f"mcp__claude-code-remote__{name}" for name in (
     "list_environments", "switch_environment", "list_computer_folders", "request_computer_folder")] + [
     f"mcp__Claude_Docs__{name}" for name in ("batch", "guide", "update", "create", "delete", "export", "query", "read")]
 CLOUD_ENVIRONMENT = ["mcp__claude-code-remote__create_environment", "mcp__claude-code-remote__update_environment"]
+# The cloud host's artifact server, whole (one server rule): seven tool definitions sent in full in every request,
+# and server instructions that tell Claude to publish pages nobody asked for (more calls, more turns). A coding
+# session in a repo does not need it; Max, 2026-12-19: "radically reduce the tokens GHM takes by default".
+# A repo that wants artifacts keeps it with --keep mcp__claude-artifacts (config/tools-kept.txt).
+CLOUD_ARTIFACTS = ["mcp__claude-artifacts"]
 KEPT = "config/tools-kept.txt"                    # shared with tools.lean and tools.core: one list of what a repo keeps
 
 
