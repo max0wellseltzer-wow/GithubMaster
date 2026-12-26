@@ -94,28 +94,55 @@ IDLE_HOMES = ("loadout", ".claude", "install", "apps", "config", ".github", "wor
 IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".yml", ".yaml", ""}
 
 
-def retire_idle(repo: Path, usage: str) -> list:
-    """Pieces with nothing for or against them: no preset, stack, installer or other piece's code names them (notes,
-    maps and the speed budget do not count), the bench has no row naming them, and their own install.py says
-    "Measured: not measured" (or "nothing"), or has no Measured line at all (2026-12-18: 97 pieces had none and were
-    missed). Not a verdict: an idle piece may be good and unused; it is the list a
-    person reads to keep (with a reason) or retire (renames.txt, Max's word). 2026-12-18: 198 of 543."""
+def idle_code(path: Path, text: str) -> str:
+    """The text without what only talks: a Python file's docstrings and comments. Naming a piece there compares with it or
+    credits it; it does not run it (2026-12-24: `retireGHM idle` said 2 of 450, because 60 more were only talked about)."""
     import re
+    if path.suffix != ".py":
+        return text
+    text = re.sub(r'"""[\s\S]*?"""', '""', text)
+    return re.sub(r"(?m)^\s*#.*$|\s{2,}#\s.*$", "", text)
+
+
+def retire_idle(repo: Path, usage: str) -> list:
+    """Pieces with nothing for or against them: no preset, stack, tool or other piece in use names them or their script in
+    its code (docstrings, comments, notes, maps and the speed budget do not count, nor does a piece that is idle itself),
+    the bench has no row naming them, and their own install.py says "Measured: not measured" (or "nothing"), or has no
+    Measured line at all (2026-12-18: 97 pieces had none and were missed). Not a verdict: an idle piece may be good and
+    unused; it is the list a person reads to keep (with a reason) or retire (renames.txt, Max's word).
+    2026-12-18: 198 of 543."""
+    import re
+    from collections import Counter
     pieces = sorted(p.parent for p in repo.glob("loadout/**/install.py") if "archive" not in p.parts)
-    corpus = []
+    by_name, corpus, scripts = {p.name: p for p in pieces}, [], Counter()
     for home in IDLE_HOMES:
         for f in (repo / home).rglob("*"):
             if (f.is_file() and f.suffix in IDLE_KINDS and f.name != "budget.json"
                     and not {"archive", "node_modules"} & set(f.parts)):
+                scripts[f.name] += "loadout" in f.parts
                 try:
                     corpus.append((f, f.read_text(encoding="utf-8", errors="ignore")))
                 except OSError:
                     pass
+    # a script stands for its piece only when no other file has its name (merge.py, pack.py: two do)
+    stands = {f.name: p.name for p in pieces for f in p.glob("*.py")
+              if f.name not in ("install.py", "conftest.py") and scripts[f.name] == 1}
+    names = {*by_name, *stands}
+    words = lambda text: {w.strip(".") for w in re.findall(r"[\w.+-]+", text)} & names  # noqa: E731
+    named = {}                                  # {the piece that names, or "" for anything else: {pieces it names}}
+    for f, text in corpus:
+        if words(text):
+            owner = next((p.name for p in f.parents if by_name.get(p.name) == p), "")
+            named.setdefault(owner, set()).update(stands.get(w, w) for w in words(idle_code(f, text)))
+    used, fresh = set(), named.get("", set())
+    while fresh:                                # what a piece in use names is in use; two idle pieces naming each other are not
+        used |= fresh
+        fresh = {n for owner in fresh for n in named.get(owner, ())} - used
     out = []
     for p in pieces:
         doc = (p / "install.py").read_text(encoding="utf-8", errors="ignore")[:3000]
-        if (p.name not in usage and (re.search(r"Measured: (not measured|nothing)", doc) or "Measured:" not in doc)
-                and not any(p.name in text and p not in f.parents for f, text in corpus)):
+        if (p.name not in used and p.name not in usage
+                and (re.search(r"Measured:\s+(not\s+measured|nothing|selftest only)", doc) or "Measured:" not in doc)):
             out.append(p.relative_to(repo).as_posix())
     return out
 
@@ -561,7 +588,7 @@ def retire_selftest() -> int:
     prove = simplify_sim(0.5 - SIMPLIFY_DELTA / 2, 0.4, seed=10)[2]     # mirrored: the saving test on the other side
     print(f"  rounds to decide on a piece whose removal saves {SIMPLIFY_DELTA / 2}: SIMPLIFY {simp:.0f}; prove the saving {prove:.0f}")
     bad += ["simplifying was not faster than proving a saving"] * (simp >= prove)
-    # idle: in no preset, stack, installer or other piece's code, no bench row, and its doc says "Measured: not measured"
+    # idle: in no preset, stack, tool or used piece's code, no bench row, and its doc says "Measured: not measured"
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for name, doc in (("a.idle", "Measured: not measured."), ("a.used", "Measured: not measured."),
@@ -574,7 +601,19 @@ def retire_selftest() -> int:
         (root / "workshop/maps").mkdir(parents=True)
         (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
         got = retire_idle(root, '{"arm": "x~a.rows"}')
+        # 2026-12-24: being talked about is not being used, and two idle pieces that call each other are both idle
+        kit = root / "loadout/kits/a"
+        (kit / "a.used/used.py").write_text(
+            '"""Bred from a.idle; nearest: a.silent."""\nJOBS = [("x", "helper_job.py")]    # a.idle does more\n', encoding="utf-8")
+        for name, script, code in (("a.helper", "helper_job.py", ""), ("a.ring", "ring_one.py", 'RUN = "ring_two.py"\n'),
+                                   ("a.ring2", "ring_two.py", 'RUN = "ring_one.py"\n')):
+            (kit / name).mkdir()
+            (kit / name / "install.py").write_text(f'"""{name}: x.\n\nMeasured: not measured.\n"""\n', encoding="utf-8")
+            (kit / name / script).write_text(code, encoding="utf-8")
+        talked = [p.rsplit("/", 1)[-1] for p in retire_idle(root, '{"arm": "x~a.rows"}')]
     bad += [f"idle found {got}, not a.idle and a.silent"] * (got != ["loadout/kits/a/a.idle", "loadout/kits/a/a.silent"])
+    bad += [f"idle found {talked}: a docstring counts as use, a script a used piece runs does not, or a closed ring does"
+            ] * (talked != ["a.idle", "a.ring", "a.ring2", "a.silent"])
     # unheard: a piece named in a fresh transcript is heard; an old transcript does not count
     with tempfile.TemporaryDirectory() as tmp:
         import os

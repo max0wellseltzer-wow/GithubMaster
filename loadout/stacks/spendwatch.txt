@@ -1,0 +1,10 @@
+# What this session is spending, while it spends it, to stack on any other stack (`meters` measures afterwards).
+# meter.glance shows the session's tokens in the status line, spend.attrib shows the owner the three folders that cost
+# most. budget.meter keeps the next turn's price; two read it: budget.tide (after a pause: go on, or start fresh?) and
+# budget.stop (past GHM_STOP_TOKENS, silent while that is unset, the one that stops anything). Built 2026-12-04, in no
+# stack until 2026-12-24. No saving measured.
+kits/limit/spend/spend.attrib
+kits/watch/meter/meter.glance
+kits/limit/budget/budget.meter
+kits/limit/budget/budget.tide
+kits/limit/budget/budget.stop

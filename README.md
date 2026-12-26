@@ -20,6 +20,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 
 | You want | Run |
 |---|---|
+| to say it in your own words: the command or the piece for it, nothing run | `ghm "it keeps forgetting what we decided"` |
 | how this folder stands, and the one command to run next | `ghm` (a program: `ghm api here`) |
 | a folder set up with no question asked | `ghm go [<folder>]` |
 | what the doctor found, repaired | `ghm fix [<folder>]` |
@@ -93,6 +94,13 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
+| `spendwatch` | on top of any: what this session is spending while it spends it (its tokens in the status line, the folders that cost most, a price that says when to start fresh, a stop at a limit you set) |
+| `night` | on top of any: jobs of yours that run after a session ends, with no model, each under a time limit; `sleep_cards.py` prints the questions asked most |
+| `repeats` | on top of any but `trims`: a test run that prints nearly what it did before costs a line, and one line when a session makes the same call again and again |
+| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines) |
+| `desk` | on top of any: small commands for when a question comes up (which passages are nearest, what did a run give, which start text does nobody use). Nothing runs until asked |
+| `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
+| `moments` | on top of any (the default `keel` has it): 127 useful pieces nobody turned on, asleep. 81 wake by themselves at their moment, 46 when you ask ("which files keep changing?", or `ghm do "..."`); 0 bytes at start. `ghm moments` lists them, `ghm moments off <piece>` silences one |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 

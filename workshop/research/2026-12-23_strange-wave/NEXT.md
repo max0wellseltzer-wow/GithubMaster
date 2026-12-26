@@ -7,15 +7,18 @@ Checked 2026-12-25 by running or searching, not copied from a list. Doing one? D
 - noticed only where Deck is there (`budget.deck`): line numbers from a Read pasted into a file, a file cut off mid-line, a
   session that edits its own permissions
 
+## Left by the wave system (`../2026-12-26_wave-system/README.md`)
+- 68 of 312 planted faults still pass a guard's own selftest: `forged.py --show guard.running`, then `guard.worktree`, `cut.ask`, `herdr.verbs`
+- six pieces say "not measured yet": `vows.py`
+
 ## Paid for, never read
 - `workshop/lab/fleet-out`: 903 answers from the 2026-12-04 fleet
 - 54 open bets on which preset wins; 12 tournaments still say "verdict: none yet" (`blind-twins` only needs its verdict)
 - `bets.json` here: `python -B bets.py settle` from 2027-01-01
 
 ## Kinds of wave not run yet
-- Look-alikes: play real transcripts past the guards and count how often each speaks out of turn (needs a PC with sessions)
-- Forged evidence: plant a known fault under every checker, see which still says OK
-- Do what it says: follow every README literally, note where it fails
+- Look-alikes: play real transcripts past the guards and count how often each speaks out of turn (needs a PC with sessions;
+  `../2026-12-26_wave-system/innocents.py` does it with past commits)
 - Duel: two ideas for one job, the measure sealed first, the loser deleted
 - Auction: tools bid proven value for the few words a session reads at start
 

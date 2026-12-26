@@ -3,9 +3,9 @@
     python <GithubMaster>/loadout/kits/remember/packet/packet.state/install.py <repo>
     python install.py --selftest
 
-Copies state_packet.py to .claude/hooks/ and adds it as a Stop hook (writes the packet into the git folder) and a
+Copies state_packet.py to .claude/hooks/ and adds it as a Stop and SessionEnd hook (writes the packet into the git folder) and a
 SessionStart hook (gives it back after /clear or compaction, or at a fresh start while work is uncommitted). No model
-writes or reads a handoff. One git call set at each reply's end; under 2 KB into the context, only when it is given.
+writes or reads a handoff. One git call set at each reply's end; at most 8,000 characters into the context, only when it is given.
 Needs a git repo; outside one it does nothing. Stacks on anything, compact.base included. Safe to run again.
 """
 
@@ -28,7 +28,7 @@ def install(repo: Path) -> None:
     shutil.copyfile(HERE / "state_packet.py", dest)
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
     hook = [{"type": "command", "command": HOOK}]
-    settings_merge.merge(repo, {"Stop": [{"hooks": hook}], "SessionStart": [{"hooks": hook}]})
+    settings_merge.merge(repo, {event: [{"hooks": hook}] for event in ("Stop", "SessionEnd", "SessionStart")})
 
 
 def selftest() -> int:
@@ -42,7 +42,7 @@ def selftest() -> int:
         assert (hooks / 'state_packet.py').read_bytes() == (HERE / 'state_packet.py').read_bytes()
         settings = (repo / ".claude" / "settings.json").read_text()
         wired = json.loads(settings)["hooks"]
-        assert sorted(wired) == ['SessionStart', 'Stop'], sorted(wired)
+        assert sorted(wired) == ['SessionEnd', 'SessionStart', 'Stop'], sorted(wired)
         for event, groups in wired.items():
             cmds = [h["command"] for g in groups for h in g["hooks"]]
             assert len([c for c in cmds if 'state_packet.py' in c]) == 1, (event, cmds)

@@ -76,7 +76,7 @@ def load() -> dict:
     except (OSError, ValueError):
         return {}
     now = time.time()
-    return {k: v for k, v in held.items() if isinstance(v, dict) and now - float(v.get("at", 0)) < KEEP} if isinstance(held, dict) else {}
+    return {k: v for k, v in held.items() if isinstance(v, dict) and isinstance(v.get("at"), (int, float)) and now - v["at"] < KEEP} if isinstance(held, dict) else {}
 
 
 def mode(session: str) -> str:

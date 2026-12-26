@@ -397,6 +397,8 @@ def serve(state: Path | None = None) -> int:
     with Listener(("127.0.0.1", 0), authkey=key) as ls:
         info = _serve_info(state)
         info.parent.mkdir(parents=True, exist_ok=True)
+        info.touch(mode=0o600)
+        info.chmod(0o600)                                      # it holds the helper's key: this user only
         info.write_text(json.dumps({"port": ls.address[1], "key": key.hex(), "pid": os.getpid(), "t": time.time(),
                                     "nowrite": True}), encoding="utf-8")   # v20.1.6: it honours a request's "nowrite"
         ls._listener._socket.settimeout(60)                    # wake once a minute to check the idle clock

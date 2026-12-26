@@ -1,5 +1,5 @@
 type: experiment (every saving skill, listed and forced, on the long task)
-status: open (written 2026-11-24 by cloud session 012R3Cnc on Max's yes; screening and finals done; step 6 waits on Max)
+status: closed 2026-12-26
 blocked-by: 19 (the long task), 13 (the language stackables)
 
 # Every skill Max named, and dozens more, tested on long sessions
@@ -132,6 +132,15 @@ Reading, by ticket 17's rule (every run under every bare run, and a range apart 
 - **No skill, language or plugin beat lean-long**: compact-indra's median is 2% lower, ranges overlap: a tie.
   sutra+indra forced, longrun forced, claude-mem and claude-token-reducer cost more than lean-long.
 - Not tested by this task: what Max reads. Caveman shortens replies to a person; the bench has none to read.
+
+## Resolution
+
+Done as asked: every skill Max named, listed and forced, and dozens more plugins and settings ran on the long task
+(45 arms screened, 12 in the finals, 816 rows; "Results" above). None beat lean-long; compact-indra tied. Step 6 took
+only winners into the preset, so there was nothing to add and nothing for Max to say yes to: the "step 6 waits on Max"
+in this page's head held it open for a month over no question (closed 2026-12-26). compact.indra, the tie, is in
+sure-quality since 2026-11-29. Not tested then: replies a person reads (caveman.core was, on 2026-12-18:
+`workshop/research/2026-12-18_caveman-vs-raw`).
 
 ## Deep mine of the 816 rows and their transcripts (2026-11-25; Max: "Do a deep scan and a deep mine")
 

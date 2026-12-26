@@ -1,4 +1,4 @@
-"""lift.dupes: groups the test functions whose bodies are the same once names are stripped (card 292; bred from lift.antigram x five-bin-test-triage).
+"""lift.dupes: groups the test functions that say the same thing in other names of their own (card 292; bred from lift.antigram x five-bin-test-triage).
 
     python -B install.py <repo>          copies dupes.py to .claude/hooks/ as a tool (no hook is wired)
 

@@ -41,6 +41,7 @@ A hook may start a job that outlives it (on the PC a graph rebuild did, once per
 hook and kept the temp folder from being removed). What a hook's calls leave running is ended when the hook has
 answered, and told in one `left` line: on Windows through a job object, which also ends it all when this run is
 stopped; elsewhere by ending what still names the copy in its command line (a process that does not is missed).
+Windows counts a process that is only on its way out too, so there it is given SETTLE seconds to go before it is told.
 A daemon that serves hooks (GithubMaster's hookd) is such a job too: each hook it serves starts it again.
 
 Everything a hook does it does in the copy, with HOME a throwaway; the network and other processes are not held
@@ -63,6 +64,7 @@ sys.path[:0] = [str(HERE)]
 WAIT = 30          # seconds one hook call may take
 SLOW = 8           # a hook slower than this on its plain event is not put through the strains
 MANY = 6           # hooks started at once by `parallel`
+SETTLE = 2         # seconds a process on its way out has to go before it counts as left running (Windows)
 OWN_WAIT = 900     # seconds one of the workspace's own test files may take
 ODD = "caf\u00e9 \u201cquoted\u201d \u2192 \u2713"   # the arrow and tick cannot be written in cp1252; the closing
 #                                                      quote's UTF-8 bytes hold 0x9D, which cp1252 cannot read
@@ -160,17 +162,26 @@ class Pen:
                 self.api.AssignProcessToJobObject(self.job, handle)         # refused for one already gone: nothing to hold
                 self.api.CloseHandle(handle)
 
-    def end(self) -> int:
+    def alive(self) -> int:
+        """How many processes the job holds, those still ending too."""
+        import ctypes
+        from ctypes import wintypes
+        told = (wintypes.DWORD * 12)()                   # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: [10] is the processes alive
+        known = self.api.QueryInformationJobObject(self.job, 1, ctypes.byref(told), ctypes.sizeof(told), None)
+        return int(told[10]) if known else 0
+
+    def end(self, settle: float = SETTLE) -> int:
         """End what is still running; how many processes that was."""
         if self.job:
-            import ctypes
-            from ctypes import wintypes
-            told = (wintypes.DWORD * 12)()               # JOBOBJECT_BASIC_ACCOUNTING_INFORMATION: [10] is the processes alive
-            known = self.api.QueryInformationJobObject(self.job, 1, ctypes.byref(told), ctypes.sizeof(told), None)
+            # one look counted a hook's own python that had answered and was still ending: a hook that leaves nothing was
+            # told as `left`, and the selftest failed in 2 of 4 Windows runs of CI (2026-12-26)
+            until = time.monotonic() + settle
+            while (left := self.alive()) and time.monotonic() < until:
+                time.sleep(0.05)
             self.api.TerminateJobObject(self.job, 1)
             self.api.CloseHandle(self.job)
             self.job = None
-            return int(told[10]) if known else 0
+            return left
         if os.name == "nt":
             return 0
         try:
@@ -490,6 +501,33 @@ def selftest() -> int:
                 "assert not subprocess.run(['git', 'remote'], capture_output=True).stdout.strip(), 'the copy has a remote'\n"
                 "import pathlib\nassert not list(pathlib.Path('.claude').rglob('whole.txt')), 'a checkout inside was copied'\n",
     }
+    class Job:                                                    # kernel32's part in a Pen: a job that holds so many, look by look
+        def __init__(self, *holds: int) -> None:
+            self.holds, self.ended = list(holds), False
+
+        def QueryInformationJobObject(self, _job, _kind, told, *_rest) -> int:
+            told._obj[10] = self.holds.pop(0) if len(self.holds) > 1 else self.holds[0]
+            return 1
+
+        def TerminateJobObject(self, *_) -> None:
+            self.ended = True
+
+        def CloseHandle(self, *_) -> None:
+            pass
+    for holds, settle, left in (((2, 1, 0), 30, 0), ((3, 1), 0.2, 1), ((0,), 30, 0)):    # going, staying, gone
+        pen = Pen(Path("/nowhere"))
+        pen.api, pen.job = Job(*holds), 1
+        assert (pen.end(settle), pen.api.ended, pen.job) == (left, True, None), holds
+    if os.name == "nt":                                           # and the real one: a process that ends by itself is not `left`
+        for lives, stays in ((0.5, False), (60, True)):
+            pen = Pen(Path(tempfile.gettempdir()))
+            held = pen.job
+            proc = subprocess.Popen([sys.executable, "-S", "-c", f"import time; time.sleep({lives})"])
+            pen.take(proc)
+            got = pen.end(1 if stays else 30)
+            proc.kill()
+            proc.wait()
+            assert not held or bool(got) == stays, (lives, got)
     python = f'"{Path(sys.executable).as_posix()}"'
     with tempfile.TemporaryDirectory(prefix="ghm-gauntlet-test-") as tmp:
         ws, home = Path(tmp) / "ws", Path(tmp) / "home"

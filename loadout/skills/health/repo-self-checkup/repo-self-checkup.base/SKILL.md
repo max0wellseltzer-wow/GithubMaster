@@ -5,7 +5,7 @@ description: Run GithubMaster's own fast static checks on its parts and its whol
 
 # Repo self checkup
 
-GithubMaster checks itself with 29 small checks. They read the repo as it stands and change nothing. They are
+GithubMaster checks itself with small checks of its own. They read the repo as it stands and change nothing. They are
 for GithubMaster only, not for a workspace (use workspace-health-check-report for that).
 
 ## Steps

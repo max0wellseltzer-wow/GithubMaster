@@ -95,7 +95,7 @@ def open_asks(paths: list) -> tuple:
     rows, notes = [], []
     for p in paths:
         try:
-            text = Path(p).read_text(encoding="utf-8")
+            text = Path(p).read_text(encoding="utf-8-sig")      # a BOM must not hide the first ask
         except (OSError, UnicodeDecodeError) as e:
             notes.append(f"unreadable ledger {p}: {e}")
             continue
