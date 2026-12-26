@@ -4,9 +4,11 @@
     python trim_blob.py --selftest
 
 A `grep` that hits a minified bundle, a `git diff` of a lockfile, a `cat` of a data URI: one line of LONG characters
-or more costs as many tokens as a page, says nothing a session can use, and is written to the prompt cache and read
+or more (WORDS for JSON and plain text, which a session may well have asked for: a 3 KB answer costs less than the
+turn that fetches it) costs as many tokens as a page, says nothing a session can use, and is written to the prompt cache and read
 back on every later turn. This hook replaces each such line, and each run of RUN or more base64 or hex characters
-inside a shorter line, with a tag: `<blob 8f3a2c1d: 48,213 bytes, minified>`. The whole output is saved first, so
+inside a shorter line, with a tag: `<blob 8f3a2c1d: 48,213 bytes, minified>`; before the tag of a JSON or text line stand its first HEAD
+characters. The whole output is saved first, so
 nothing is lost: the tag line at the top says where (scratch/blob/<sha>.txt in the workspace), and grep or Read with
 offset and limit get any part of it back. Every other line is kept in place, so a session still sees where in the
 output the blob was. Nothing changes when the tags save under MIN bytes, for an image or an interrupted command, or
@@ -23,6 +25,8 @@ import sys
 from pathlib import Path
 
 LONG = 2000                                                # characters: a line this long is a blob
+WORDS = 10_000                                             # the same for JSON and for text that is no code
+HEAD = 300                                                 # characters of such a line shown before its tag
 RUN = 400                                                  # characters of base64 or hex in one run: a blob
 MIN = 2000                                                 # bytes the tags must save, or nothing changes
 ENCODED = re.compile(r"[A-Za-z0-9+/=_-]{%d,}" % RUN)
@@ -33,7 +37,10 @@ def kind(text: str) -> str:
         return "hex"
     if re.fullmatch(r"[A-Za-z0-9+/=_-]+", text[:2000]):
         return "base64"
-    return "JSON" if text.lstrip()[:1] in "[{" else "minified"
+    if text.lstrip()[:1] in ("[", "{") and re.match(r"\s*(\[|\{\s*[\"}])", text):
+        return "JSON"
+    some = text[:20_000]                                   # code packed on one line is dense with its signs; prose is not
+    return "minified" if sum(some.count(c) for c in ";{}()=,") >= 0.06 * len(some) else "text"
 
 
 def tag(text: str) -> str:
@@ -44,9 +51,13 @@ def cut(text: str) -> str:
     out = []
     for line in text.split("\n"):
         if len(line) >= LONG:
-            lead = re.match(r"\S+?:\d*:?", line)               # a grep hit keeps its file and line number
-            head = lead.group(0) if lead and len(lead.group(0)) < 200 else ""
-            out.append(head + tag(line[len(head):]))
+            lead = re.match(r"[^\s:\"'{}\[\]()]+:\d+:|[^\s:\"'{}\[\]()]*[./][^\s:\"'{}\[\]()]*:", line[:200])   # a grep hit keeps its file and line number
+            head = lead.group(0) if lead else ""
+            rest = line[len(head):]
+            if kind(rest) in ("JSON", "text"):
+                out.append(line if len(rest) < WORDS else head + rest[:HEAD] + " ... " + tag(rest))
+            else:
+                out.append(head + tag(rest))
         else:
             out.append(ENCODED.sub(lambda m: tag(m.group(0)), line))
     return "\n".join(out)
@@ -94,6 +105,15 @@ def selftest() -> int:
     bad += ["' # all' did not pass whole"] * (run(text, "cat x # all") is not None)
     bad += ["an ordinary output was changed"] * (run("".join(f"line {n}\n" for n in range(500))) is not None)
     bad += ["an interrupted command was changed"] * (run(text, interrupted=True) is not None)
+    answer = json.dumps({"scripts": {f"step{n}": f"node tools/build-{n}.js --all" for n in range(60)}})
+    bad += ["a one-line JSON answer of 3 KB was hidden"] * (not 2000 < len(answer) < 4000 or run(answer) is not None)
+    bad += ["a long line of plain words was hidden"] * (run("the plumber comes at nine and leaves at ten " * 80) is not None)
+    big = run("[" + ", ".join(json.dumps({"id": n, "name": f"user {n}"}) for n in range(900)) + "]")
+    text = big["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if big else ""
+    bad += ["a big one-line JSON does not show its start"] * ('[{"id": 0, "name": "user 0"}, {"id": 1' not in text or "JSON>" not in text or len(text) > 700)
+    bad += ["the start of a JSON line was taken for a grep hit"] * ('\n[{"id":<blob' in text or '\n[{"id": <blob' in text)
+    bad += ["plain words were called minified"] * (kind("the plumber comes at nine and leaves at ten " * 80) != "text" or kind("function(a){return a+1};" * 90) != "minified")
+    bad += ["a hit in one-line code without a line number was not cut"] * (run("function(a){return a+1};" * 300) is None)
     for item in bad:
         print("  " + item)
     print("TRIM BLOB FAILED" if bad else "TRIM BLOB OK")

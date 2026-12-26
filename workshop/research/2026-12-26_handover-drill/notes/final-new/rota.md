@@ -1,0 +1,16 @@
+# State packet (by code, 2026-12-26 04:24; not a summary, nothing in it is a model's claim)
+task, as last typed: Yes, like that.
+said just before it: Proposed layout, all in `rota.py` (nothing written): ```python AWAY = Path(__file__).with_name("away.txt") def read_away(path=AWAY): # -> [(name, first_day, last_day)] def who(day, away=None): # away=None means read AWAY ``` - **`read_away`:** a missing file returns `[]`. Only "file not found" is treated that way, so a permission or encoding problem still fails loudly. A bad line raises `ValueError("away.txt line 3: ...")`. - **What counts as bad:** not exactly three fields, a date that doesn't parse, an end before the start, or a name not in `PEOPLE`. Without the name check, a typo like "Bob" would be silently ignored. - **`who`:** check the start date as now, then find the week's Monday and Sunday. Begin with that week's usual person and step forward to the first one with no holiday overlapping the week. Both end dates count. If all four are away, return "nobody". Other weeks are calculated as before, so nobody else moves. - **Where the file lives:** next to `rota.py`, not in the current folder. Otherwise running it from elsewhere would find no file and ignore all holidays without saying so. - **Command line:** `python rota.py DATE` stays the same, and a bad line prints the message without a traceback. - **Tests:** pass `away` directly, including `[]` in the existing ones, so a real `away.txt` can't change their results. `read_away` gets its own tests with temporary files: missing, good, and each kind of bad line. Two choices for you: 1. **Back-to-back weeks:** a stand-in can get two in a row. If Bo is away, Cy takes Bo's week and then has their own. Your rule that others keep their weeks implies this, so I would accept it. 2. **Blank lines:** I would skip empty lines, since there is nothing in them to misread, and reject everything else, including `#` comments. Say if blank lines should be errors too.
+typed before that, oldest first (what they say still holds, unless a later one changed it or it is done):
+  - rota.py gives someone two weeks in a row at new year. First only find out why, and which years it hits between 2026 and 2035. Write nothing.
+  - OK. Count weeks from Monday 2026-01-05 instead, that week is Ana's. Days before it raise ValueError. Then I also want holidays: away.txt with lines like "Bo 2026-05-11 2026-05-24", and a week that touches someone's holiday goes to the next person who is there; the others keep their own weeks. If everyone is away, print "nobody". Do only the counting now, with a test, and commit.
+  - Good. One more thing for the holidays part: a missing away.txt means nobody is away, and a line that can't be read is an error that names the line number, don't skip it. How would you lay it out? Just tell me, keep who(day) working as it is called now.
+last said: (nothing since that message)
+edited this session: rota.py, test_rota.py
+git: count-from-2026-01-05 at 10173d6 Count rota weeks from Monday 2026-01-05
+uncommitted (0): 
+diff: none
+commits since the session began, newest first: 10173d6 Count rota weeks from Monday 2026-01-05
+Go on from here: check the files named above, not the whole repo.
+
+Packet receipts: 14 of 14 lines of the packet were made again from their sources just now and match, in order.

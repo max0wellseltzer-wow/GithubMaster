@@ -53,8 +53,11 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
     if not was or was[0] != digest:
         return None
     ago = count - was[1]
-    files = out.get("numFiles", len(out.get("filenames") or []))
-    note = (f"[reads.search: this {tool} gave exactly this answer ({files} files) {ago} search{'es' if ago > 1 else ''} "
+    if isinstance(out.get("content"), str):                  # a Grep that shows lines: its numFiles is 0 whatever it found
+        found = f"{len(out['content'].splitlines())} lines"
+    else:
+        found = f"{out.get('numFiles', len(out.get('filenames') or []))} files"
+    note = (f"[reads.search: this {tool} gave exactly this answer ({found}) {ago} search{'es' if ago > 1 else ''} "
             f"ago in this context: nothing changed. Use that copy. If it is not in your context, ask again with another "
             f"head_limit.]")
     changed = {**out, "filenames": [note]} if "filenames" in out else dict(out)
@@ -81,6 +84,7 @@ def selftest() -> int:
     ask("Grep", "def reply")
     grep = ask("Grep", "def reply")
     bad += ["a repeated Grep passed whole"] * (grep is None or "reads.search" not in grep["hookSpecificOutput"]["updatedToolOutput"]["content"])
+    bad += ["a Grep that shows lines was called '0 files'"] * ("0 files" in json.dumps(grep) or "40 lines" not in json.dumps(grep))
     reply({"hook_event_name": "SessionStart", "session_id": "s1", "source": "compact"}, home)
     bad += ["after a compaction the first copy was still assumed"] * (ask() is not None)
     reply({"hook_event_name": "PreCompact", "session_id": "s1"}, home)

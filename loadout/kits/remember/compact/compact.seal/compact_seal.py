@@ -4,9 +4,10 @@
     python compact_seal.py --selftest
 
 packet.state (in packet.handbrief's layout) writes the handbrief at this same reply's end, and gives it back after a
-/clear, so a /clear there costs no summary. The line is a systemMessage: the owner sees it, the model's context does
+/clear, so a /clear there costs no summary. The handbrief holds the last prompt and the last reply, not what was
+settled earlier (seen 2026-12-24: 2 of 7 planted facts came back), so the line says to put that in a file first. It is a systemMessage: the owner sees it, the model's context does
 not get it. It speaks once a session, at the end of the first reply in which a request passed the mark, noted in
-budget.cap's own once-a-session file (.claude/budget-cap.said, as `compact.seal:<session>`; after a /clear the
+budget.cap's own once-a-session file (budget-cap.said in the git folder, as `compact.seal:<session>`; after a /clear the
 session is new, so is the count). The context of a request is bill.py's held(): input, cache read and cache write,
 each request once, a helper's (sidechain) not the session's. Standard library only.
 """
@@ -24,7 +25,7 @@ if LOADOUT:
     import settings_merge                                         # the one lookup: a piece by its name, at any depth
 sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('budget.bill', 'budget.cap')] if LOADOUT else [])   # in GithubMaster; installed, both sit beside it
 import bill  # noqa: E402
-from budget_cap import SAID  # noqa: E402
+from budget_cap import said_file  # noqa: E402
 
 
 def sizes(transcript: str | None) -> list[int]:
@@ -38,7 +39,7 @@ def sizes(transcript: str | None) -> list[int]:
 def line(told: dict, at: int, project: str = "") -> str:
     """The one line for the owner, or '' when it was said already in this session or the mark is not reached."""
     transcript = told.get("transcript_path")
-    said = Path(project or told.get("cwd") or ".") / SAID
+    said = said_file(Path(project or told.get("cwd") or "."))
     key = "compact.seal:" + str(told.get("session_id") or Path(str(transcript)).stem)
     seen = sizes(transcript)
     if at <= 0 or not seen or seen[-1] < at or (said.is_file() and key in said.read_text(encoding="utf-8").split()):
@@ -46,8 +47,8 @@ def line(told: dict, at: int, project: str = "") -> str:
     said.parent.mkdir(parents=True, exist_ok=True)
     with said.open("a", encoding="utf-8") as kept:
         kept.write(key + "\n")
-    return (f"Context {seen[-1]:,} tokens, past {at:,}: the handbrief is written. Type /clear now; it comes back, "
-            "and no summary is paid for.")
+    return (f"Context {seen[-1]:,} tokens, past {at:,}. The handbrief holds the last task only: rules and decisions made "
+            "earlier in this talk must be in a file first. Then type /clear: the handbrief comes back, and no summary is paid for.")
 
 
 def selftest() -> int:
@@ -64,10 +65,11 @@ def selftest() -> int:
     bad += [f"read {sizes(str(log))}, not [90000, 140000]"] * (sizes(str(log)) != [90_000, 140_000])
     bad += ["it spoke under the mark"] * bool(line(told, 200_000))
     bad += ["the crossing reply was silent"] * ("140,000 tokens, past 100,000" not in line(told, 100_000))
+    bad += ["it promised that everything comes back"] * ("last task only" not in line({**told, "session_id": "s4"}, 100_000))
     log.write_text("\n".join(rows + [turn(4, 150_000)]), encoding="utf-8")
     bad += ["it spoke again after the crossing"] * bool(line(told, 100_000))
-    noted = (log.parent / SAID).read_text(encoding="utf-8").split()
-    bad += [f"not noted once in budget.cap's file: {noted}"] * (noted != ["compact.seal:s1"])
+    noted = said_file(log.parent).read_text(encoding="utf-8").split()
+    bad += [f"not noted once in budget.cap's file: {noted}"] * (noted != ["compact.seal:s1", "compact.seal:s4"])
     bad += ["a new session after a /clear was silenced"] * (not line({**told, "session_id": "s2"}, 100_000))
     bad += ["a missing transcript did something"] * bool(line({**told, "transcript_path": str(log.with_name("none.jsonl")),
                                                               "session_id": "s3"}, 100_000))

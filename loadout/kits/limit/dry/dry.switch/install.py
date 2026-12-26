@@ -4,8 +4,9 @@
     python install.py --selftest
 
 Copies dry_switch.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on the editing tools
-and Bash. While `.claude/dry` exists nothing is written; without it the hook says nothing. The same script
-turns it on and off: `python .claude/hooks/dry_switch.py on|off|status [repo]`. Stacks on anything. Safe to run again.
+and Bash, and as a UserPromptSubmit hook. The owner's message `dry: on` starts it and `dry: off` ends it (or, in a
+terminal, `python .claude/hooks/dry_switch.py on|off|status [repo]`). While `.claude/dry` exists nothing is written;
+without it the hook says nothing. Stacks on anything. Safe to run again.
 """
 
 import sys
@@ -17,7 +18,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "dry_switch.py", {"PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash"})
+    settings_merge.kit(HERE, repo, "dry_switch.py", {"UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash"})
 
 
 def selftest() -> int:
@@ -32,7 +33,7 @@ def selftest() -> int:
         assert (hooks / "dry_switch.py").read_bytes() == (HERE / "dry_switch.py").read_bytes()
         first = (repo / ".claude" / "settings.json").read_text(encoding="utf-8")
         found = json.loads(first)["hooks"]
-        want = {"PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash"}
+        want = {"UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash"}
         assert sorted(found) == sorted(want)
         for event, matcher in want.items():
             assert len(found[event]) == 1 and found[event][0].get("matcher", "") == matcher, event

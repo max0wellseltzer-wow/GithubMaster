@@ -12,8 +12,10 @@ so a line pasted in C:\\Users\\Max (or anywhere else) goes to the repo first, an
 
 What it fixes (34 session cards gave Max PC commands; these broke, 2026-11-19_UiupVGde, 2026-11-25_Kj9uxzQi):
   - Unix commands in PowerShell 5: cp, mv, rm -rf, mkdir -p, touch, cat, export, which, python3, /dev/null,
-    `| grep`, `| head`, `| tail` become their PowerShell forms; sed/awk/xargs/chmod/ln/source/heredocs are refused
-    with the reason (there is no one-line PowerShell 5 form worth trusting).
+    `| grep`, `| head`, `| tail`, `| wc -l`, `ls -la` and `curl` (PowerShell 5 has its own, other `curl`) become their
+    PowerShell forms; sed/awk/xargs/chmod/ln/source/find/heredocs and a lone `&` are refused with the reason (there is
+    no one-line PowerShell 5 form worth trusting).
+  - words PowerShell reads as a table (`stash@{0}`, `@{u}`) are single-quoted.
   - `&&` and `||` (PowerShell 5 has neither): `a; if (-not $?) { throw ... }; b` and `a; if (-not $?) { b }`.
   - run from the wrong folder (C:\\Users\\Max): every line goes to the folder and checks .git first; a folder that
     is a user home, relative, or not a Windows path is refused before anything is printed.
@@ -32,6 +34,7 @@ GUARD = "if (-not (Test-Path .git)) { throw 'wrong folder' }"
 REFUSED = {"sed": "use python -c or edit the file", "awk": "use python -c", "xargs": "write one step per item",
            "chmod": "Windows has no chmod; leave it out", "ln": "Windows links need admin; copy instead",
            "source": "PowerShell runs scripts by path: .\\script.ps1", "sudo": "open PowerShell as admin instead",
+           "find": "use Get-ChildItem -Recurse -Filter 'NAME', or git ls-files", "wc": "only `| wc -l` is carried over",
            "apt": "not on Windows", "apt-get": "not on Windows", "brew": "not on Windows"}
 
 
@@ -119,9 +122,21 @@ def command(part: str, piped: bool) -> str:
     cmd, args = argv[0], argv[1:]
     if env:                                   # FOO=1 python x: the rest, as written, after the env lines
         part = part.split(None, len(env))[-1]
+    if piped and cmd == "wc" and args == ["-l"]:
+        return lead + "Measure-Object -Line"
+    if split_outside_quotes(re.sub(r"\d?>&\d", "", part), ("&",))[1:]:
+        raise Refused(f"{part!r}: a lone & (run in the background) is an error in PowerShell 5; run it in a second window")
     if cmd in REFUSED:
         raise Refused(f"{part!r}: {cmd} has no PowerShell 5 form here ({REFUSED[cmd]})")
     flags, paths = flags_and_paths(args)
+    if cmd == "ls" and flags:
+        if set(flags) - set("laAhtr1R"):
+            raise Refused(f"{part!r}: only ls with -l -a -h -t -r -R is carried over (Get-ChildItem)")
+        order = " | Sort-Object LastWriteTime" + ("" if "r" in flags else " -Descending") if "t" in flags else ""
+        return lead + ("Get-ChildItem" + (f" -LiteralPath {plist(paths)}" if paths else "") + (" -Force" if set(flags) & set("aA") else "")
+                       + (" -Recurse" if "R" in flags else "") + order)
+    if cmd == "curl":
+        part = "curl.exe" + part[part.index("curl") + 4:]
     if piped and cmd == "grep":
         if flags or len(paths) != 1:
             raise Refused(f"{part!r}: only a plain `| grep WORD` is carried over (Select-String)")
@@ -163,7 +178,12 @@ def command(part: str, piped: bool) -> str:
         return lead + f"Get-Command {plist(paths)}"
     if cmd == "python3":
         part = "python" + part[part.index("python3") + 7:]
-    return lead + part
+    return lead + quoted_tables(part)
+
+
+def quoted_tables(part: str) -> str:
+    """A bare word that holds `@{` single-quoted: PowerShell reads it as the start of a table (`git stash pop stash@{0}`)."""
+    return "".join(q(x) if i % 2 == 0 and "@{" in x else x for i, x in enumerate(re.split(r"(\s+|'[^']*'|\"[^\"]*\")", part)))
 
 
 def line(folder: str, step: str) -> str:
@@ -242,6 +262,20 @@ def selftest() -> int:
     one("git log --oneline | head -5", "git log --oneline | Select-Object -First 5")
     one("git log | tail -n 3", "git log | Select-Object -Last 3")
     one("git log | head", "git log | Select-Object -First 10")
+    # passed on unchanged until 2026-12-24, and none of them runs in PowerShell 5
+    one("ls -la", "Get-ChildItem -Force")
+    one("ls -lt src", "Get-ChildItem -LiteralPath 'src' | Sort-Object LastWriteTime -Descending")
+    one("ls src", "ls src")
+    one("curl -s https://x.example/a -o a.txt", "curl.exe -s https://x.example/a -o a.txt")
+    one("git stash pop stash@{0}", "git stash pop 'stash@{0}'")
+    one("git log '@{u}..HEAD' --oneline", "git log '@{u}..HEAD' --oneline")
+    one("git log @{u}..HEAD", "git log '@{u}..HEAD'")
+    one("git ls-files | wc -l", "git ls-files | Measure-Object -Line")
+    one("git log 2>&1 | grep fix", "git log 2>&1 | Select-String -SimpleMatch 'fix'")
+    one("git commit -m 'a & b'", "git commit -m 'a & b'")
+    refused("C:\\GithubMaster", ["find . -name '*.py'"], "no PowerShell 5 form")
+    refused("C:\\GithubMaster", ["wc -c a.txt"], "no PowerShell 5 form")
+    refused("C:\\GithubMaster", ["python server.py &"], "a lone &")
     # && and || (PowerShell 5 has neither)
     one("git checkout master && git pull", "git checkout master; if (-not $?) { throw 'stopped: the command before failed' }; git pull")
     one("git pull || git fetch", "git pull; if (-not $?) { git fetch }")

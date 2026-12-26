@@ -93,6 +93,7 @@ TEXT_KINDS = (("Another Claude session", "peer message"), ("<cross-session-messa
               ("[Request interrupted", "interrupt"))   # 2026-10-28, from whisper_census.py (session b0f113f4)
 WHISPER_SKIP_LANDED = "2026-10-27 03:42"   # UTC: the hook's not_owner_prompt skip reached git (d7c408c); live was earlier
 SECRET = re.compile(r"(?i)(sk-[A-Za-z0-9_-]{8,}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b[A-Fa-f0-9]{32,}\b|"
+                    r"\b(?:gh[pousr]_|github_pat_|glpat-|xox[bapres]-|xapp-)[\w-]{10,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\bbearer\s+[\w.~+/=-]{16,}|"
                     r"\b(?:api[_ -]?key|token|secret|password)\s*[=:]\s*\S+)")
 
 
@@ -256,9 +257,9 @@ def build(state: Path, paths, names: set, tokens, write: bool = True, log=None) 
         for t in iter_turns(f, names, stats):
             text = " ".join(t["text"][:MAX_CHARS].split())
             used = sorted(u for u in t["used"] if u != M.SELF)
-            out.append({"ts": t["ts"], "session": t["session"], "file": key, "words": sorted(set(tokens(text))),
+            out.append({"ts": t["ts"], "session": t["session"], "file": key, "words": sorted(set(tokens(redact(text)))),
                         "used": used, "observed": sorted(u for u in t.get("observed", ()) if u != M.SELF),
-                        "sweep": len(used) > SWEEP_MAX, "excerpt": redact(text[:EXCERPT]),
+                        "sweep": len(used) > SWEEP_MAX, "excerpt": redact(text)[:EXCERPT],
                         "text": redact(text), "maestro": bool(t.get("maestro")),
                         "whispered": list(t.get("whispered") or []), "whisper_s": t.get("whisper_s"), "queued": bool(t.get("queued")),
                         "stray": list(t.get("stray") or [])})   # v19; queued 2026-10-27; stray 2026-10-28
@@ -955,6 +956,8 @@ def _selftest() -> bool:
         rows2 = rows + [{"ts": "2026-10-19 08:00", "session": "x", "file": "f", "words": ["alert", "beeper", "flaps", "latch", "noise"],
                          "used": ["deleted-skill"], "sweep": False, "excerpt": "e", "text": "alert beeper flaps latch noise"}]
         ok["regret: a used skill that no longer exists is GONE"] = regret(lib, rows2)["gone"] == 1
+        ok["GitHub, AWS and bearer secrets are redacted"] = all(redact(s) == "[redacted]" for s in (
+            "ghp_" + "a1" * 12, "AKIA" + "ABCDEFGHIJKLMNOP", "Bearer " + "x9" * 12))
         ok["redact keeps ordinary text"] = redact("plain words stay") == "plain words stay"
         tf = Path(td_) / "t.jsonl"
         tf.write_text(json.dumps({"type": "assistant", "sessionId": "s1", "message": {"content": [

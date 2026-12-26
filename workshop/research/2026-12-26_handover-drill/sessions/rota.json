@@ -1,0 +1,21 @@
+[
+ {
+  "edits": [],
+  "reply": "**Why:** `who()` in `/tmp/drill/rota/rota.py` picks the name with `day.isocalendar()[1] % 4`, the ISO week number, which restarts at 1 every ISO year. In a 53-week year, week 53 and the following week 1 both leave remainder 1, so both go to Bo. After a 52-week year, 52 % 4 = 0 is followed by 1, so the rota carries on correctly.\n\n**Which years (2026-2035):** I ran every Monday through `who()`. There are two repeats, both Bo:\n- **End of 2026:** week of 2026-12-28 (2026-W53), then week of 2027-01-04 (2027-W01).\n- **End of 2032:** week of 2032-12-27 (2032-W53), then week of 2033-01-03 (2033-W01).\n\nThe same run found no other breaks in the order (no skipped turns either).\n\n**Timing:** today is 2026-12-26, so the first repeat starts on Monday, two days from now.\n\n**Not covered:** `test_rota.py` only checks one date (2026-05-04), so it would not catch this. I did not run it.\n\nNothing was written; `git status --porcelain` came back empty. If you want a fix next, one option is to count weeks from a fixed Monday instead of using the ISO week number. The starting point would need choosing so that current assignments don't shift."
+ },
+ {
+  "edits": [
+   "rota.py",
+   "test_rota.py"
+  ],
+  "reply": "The counting change is committed as `10173d6` in `/tmp/drill/rota`. Weeks now count from Monday 2026-01-05 (Ana's), and earlier days raise `ValueError`. All 4 tests pass, including a 520-week run that checks each week takes the next person.\n\n- **Branch:** the commit is on a new branch, `count-from-2026-01-05`, not on `main`. Merge it if you want it there.\n- **Names have shifted:** the new start date changes who is on for existing weeks:\n\n| Week of | Before | Now |\n|---|---|---|\n| 2026-12-21 (this week) | Ana | Cy |\n| 2026-12-28 | Bo | Di |\n| 2027-01-04 | Bo | Ana |\n\n  If people have already been told this week or next, tell them about the change.\n- **Existing test:** it expected Di for 2026-05-04. Under the new count that week is Bo's, so I updated the expected name.\n\nHolidays (`away.txt` and \"nobody\") are not done, as you asked."
+ },
+ {
+  "edits": [],
+  "reply": "Proposed layout, all in `rota.py` (nothing written):\n\n```python\nAWAY = Path(__file__).with_name(\"away.txt\")\n\ndef read_away(path=AWAY):   # -> [(name, first_day, last_day)]\ndef who(day, away=None):    # away=None means read AWAY\n```\n\n- **`read_away`:** a missing file returns `[]`. Only \"file not found\" is treated that way, so a permission or encoding problem still fails loudly. A bad line raises `ValueError(\"away.txt line 3: ...\")`.\n- **What counts as bad:** not exactly three fields, a date that doesn't parse, an end before the start, or a name not in `PEOPLE`. Without the name check, a typo like \"Bob\" would be silently ignored.\n- **`who`:** check the start date as now, then find the week's Monday and Sunday. Begin with that week's usual person and step forward to the first one with no holiday overlapping the week. Both end dates count. If all four are away, return \"nobody\". Other weeks are calculated as before, so nobody else moves.\n- **Where the file lives:** next to `rota.py`, not in the current folder. Otherwise running it from elsewhere would find no file and ignore all holidays without saying so.\n- **Command line:** `python rota.py DATE` stays the same, and a bad line prints the message without a traceback.\n- **Tests:** pass `away` directly, including `[]` in the existing ones, so a real `away.txt` can't change their results. `read_away` gets its own tests with temporary files: missing, good, and each kind of bad line.\n\nTwo choices for you:\n1. **Back-to-back weeks:** a stand-in can get two in a row. If Bo is away, Cy takes Bo's week and then has their own. Your rule that others keep their weeks implies this, so I would accept it.\n2. **Blank lines:** I would skip empty lines, since there is nothing in them to misread, and reject everything else, including `#` comments. Say if blank lines should be errors too."
+ },
+ {
+  "edits": [],
+  "reply": null
+ }
+]

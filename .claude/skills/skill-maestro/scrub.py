@@ -150,7 +150,7 @@ def build_rules(home: Path | None = None, tmp: Path | None = None, roots: list[s
         env = os.environ.get("MAESTRO_SCRUB_ROOTS")
         roots = [r for r in env.split(";") if r.strip()] if env is not None else workspace_roots(home, tmp)
     if owner is None:
-        owner = os.environ.get("MAESTRO_SCRUB_OWNER") or owner_of(home)
+        owner = os.environ.get("MAESTRO_SCRUB_OWNER", owner_of(home))      # set but empty: names are left alone
     end = r"(?![A-Za-z0-9_])"                           # v20.1.6: C:/Users/Ann is not the start of C:/Users/Anna
     h = _path_rx(str(home)) + end
     claude_tmp = _path_rx(str(tmp / "claude"))
@@ -204,14 +204,14 @@ def scrub_row(x, rs: list[tuple[re.Pattern, str]] | None = None):
     return x
 
 
-_SHAPE = re.compile(r"(?:[A-Za-z]:|/[a-z])" + SEP + r"[A-Za-z0-9_.-]+(?:" + SEP + r"[A-Za-z0-9_.-]+){0,2}")
+_SHAPE = re.compile(r"(?:[A-Za-z]:|/[a-z]|/home|/Users)" + SEP + r"[A-Za-z0-9_.-]+(?:" + SEP + r"[A-Za-z0-9_.-]+){0,2}")
 
 
 def scrub_file(path: Path, write: bool = False, rs: list[tuple[re.Pattern, str]] | None = None,
                owner: str | None = None) -> dict:
     """Scrub a JSONL file. Returns {rows, changed, shapes, leftovers, written}; writes only with write=True."""
     rs = rs or rules()
-    owner = owner if owner is not None else (os.environ.get("MAESTRO_SCRUB_OWNER") or owner_of(Path.home()))
+    owner = owner if owner is not None else os.environ.get("MAESTRO_SCRUB_OWNER", owner_of(Path.home()))
     lines = Path(path).read_text(encoding="utf-8").split("\n")
     out, shapes, changed = [], collections.Counter(), 0
     for ln in lines:

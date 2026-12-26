@@ -18,4 +18,5 @@ tt('A project opened, rewired and put back','rack.py get reads a real project, t
  const line=async()=>/put (\S+) PATH/.exec(await ev(p,'home()'))[1],same=run('put',await line(),d);
  await ev(p,"S.mods.find(m=>m.n==='bigwrite.cap').k.LIMIT=300000;S.mods=S.mods.filter(m=>m.n!=='trim.ansi');changed()");const back=run('put',await line(),d),still=/STILL IN[^\n]*trim\.ansi/.test(back),out=run('put',await line(),d,'--out','trim.ansi');
  const cap=/^LIMIT = 300000/m.test(fs.readFileSync(d+'/.claude/hooks/bigwrite_cap.py','utf8')),gone=!fs.readFileSync(d+'/.claude/settings.json','utf8').includes('trim_ansi');
- return[seen==='6,400000,wake,agree'&&/SAME 6 modules/.test(same)&&/READ BACK 5 of 5/.test(back)&&still&&/READ BACK 5 of 5/.test(out)&&cap&&gone,`Opened ${seen}. Put back unchanged: 6 untouched. One dial turned: ${cap?'written':'NOT written'}. One taken out: ${gone?'only once it was named':'STILL THERE'}`]});
+ const sum=await ev(p,"setConst('STALE = 3 * 3600    # s','STALE',7200)+setConst('A, B = 1, 2','B',9)")==='STALE = 7200    # sA, B = 1, 9';
+ return[sum&&seen==='6,400000,wake,agree'&&/SAME 6 modules/.test(same)&&/READ BACK 5 of 5/.test(back)&&still&&/READ BACK 5 of 5/.test(out)&&cap&&gone,`Opened ${seen}. Put back unchanged: 6 untouched. One dial turned: ${cap?'written':'NOT written'}. One taken out: ${gone?'only once it was named':'STILL THERE'}`]});

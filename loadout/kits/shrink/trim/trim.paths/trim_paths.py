@@ -1,16 +1,18 @@
 """A glossary of one entry: every path under the session's working folder is shown relative to it, not whole.
 
-    PostToolUse hook for Bash, PowerShell, Glob and Grep:  python -S -B .claude/hooks/trim_paths.py
+    PostToolUse hook for Bash and PowerShell:  python -S -B .claude/hooks/trim_paths.py
     python trim_paths.py --selftest
     ... trim_paths.py --tree     also fold a long ls/find listing to directory counts
 
-The commonest string in a session's tool outputs is the working folder's own absolute path: Glob and Grep give every
-file with it, `find`, `grep -rn` and tracebacks print it on every line. In a worktree it runs to fifty characters,
+The commonest string in a session's shell outputs is the working folder's own absolute path: `find`, `grep -rn` and
+tracebacks print it on every line (Claude Code itself gives a Glob's and a Grep's paths relative, so the installer no
+longer wires those two; the script still reads them). In a worktree it runs to fifty characters,
 a dozen tokens a line, paid for on every later turn. A glossary says a long name once and a short one after; here the
 long name is the working folder, which the session already knows (it is the cwd Claude Code gives every hook), and
 the short one is the path relative to it. In the output of a shell command, a Glob or a Grep, each `<cwd>/` is taken
 out (`<cwd>` alone becomes `.`), with one line on top that names the folder, when that saves at least MIN bytes. A
-path is never changed but by that prefix, and the prefix is matched with either slash, so Windows paths are cut too.
+path is never changed but by that prefix, at its very start (the folder's name inside a longer path or a web address
+stays), and the prefix is matched with either slash, so Windows paths are cut too.
 A Read, an Edit and a Write still need the whole path: the line on top says to put the folder back in front.
 ` # all` at a command's end passes whole. nearest: rtk.base (shorter command output, by the command); delta: this
 cuts one string, the folder, from every tool that prints paths. Cost every session: no tokens unless it acts, then
@@ -38,6 +40,7 @@ def shorten(text: str, cwd: str) -> str:
     if len(base) < 4:
         return text
     pattern = r"[\\/]".join(re.escape(part) for part in re.split(r"[\\/]", base))
+    pattern = r"(?<![\w.\\/-])" + pattern                  # only where the path starts: /backup/<cwd>/a.py is another file
     text = re.sub(pattern + r"[\\/]", "", text)
     return re.sub(pattern + r"(?![\w.\\/-])", ".", text)
 
@@ -123,6 +126,12 @@ def selftest() -> int:
     bad += ["tree: ' # all' did not keep the whole listing"] * (reply({**tall, "tool_input": {"command": "find . # all"}}, tree=True) is not None)
     bad += ["a Read was changed"] * (reply({"hook_event_name": "PostToolUse", "tool_name": "Read", "cwd": cwd,
                                             "tool_response": {"stdout": lines}}) is not None)
+    other = "\n".join([f"/backup{cwd}/src/f{n}.py" for n in range(20)] + [f"{cwd}/src/f{n}.py" for n in range(20)])
+    text = json.dumps(call("Bash", {"stdout": other}))
+    bad += ["the folder was cut out of the middle of a longer path"] * (f"/backup{cwd}/src/f3.py" not in text or "\\nsrc/f3.py" not in text)
+    web = "\n".join(f"https://host/app/page{n} from /srv/app/x{n} and /srv/app and /app/y{n}" for n in range(90))
+    got = shorten(web, "/app")
+    bad += ["a web address or another folder lost its middle"] * ("https://host/app/page3 from /srv/app/x3 and /srv/app and y3" not in got)
     for item in bad:
         print("  " + item)
     print("TRIM PATHS FAILED" if bad else "TRIM PATHS OK")

@@ -37,8 +37,8 @@ def privacy_path(state: Path) -> Path:
 
 def is_private(state: Path) -> bool:
     try:
-        return json.loads(privacy_path(state).read_text(encoding="utf-8")).get("private", True)
-    except (OSError, ValueError):
+        return json.loads(privacy_path(state).read_text(encoding="utf-8")).get("private") is not False
+    except (OSError, ValueError, AttributeError):
         return True                                   # the default: nothing is shared until the person says so
 
 
@@ -200,6 +200,10 @@ def _selftest() -> bool:
         ok["private is the default"] = is_private(st)
         set_private(st, False)
         ok["private off is remembered"] = not is_private(st)
+        for odd in ('{"private": null}', '{"private": 0}', "[]"):
+            privacy_path(st).write_text(odd, encoding="utf-8")
+            ok[f"anything but false stays private: {odd}"] = is_private(st)
+        set_private(st, False)
         (st / "hindsight.jsonl").write_text(json.dumps({"text": "chart my equity curve", "ts": "2026-10-01 10:00",
                                                         "used": ["dataviz"], "observed": []}) + "\n", encoding="utf-8")
         rows = [{"kind": "SCORE", "run": "r1", "task": "fix the flaky test", "t": 5, "chosen": ["a", "b"]},

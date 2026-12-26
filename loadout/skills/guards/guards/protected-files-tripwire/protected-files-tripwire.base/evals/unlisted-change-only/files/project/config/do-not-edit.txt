@@ -1,4 +1,0 @@
-# sessions must not edit these
-.claude/settings.json
-config/checks.txt
-CLAUDE.md

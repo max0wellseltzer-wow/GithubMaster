@@ -1,9 +1,11 @@
-"""Refuses an edit of a new file while more than WIP files are changed or untracked; editing a changed file is allowed.
+"""Refuses an edit of a new file while more than WIP files of this session are uncommitted; editing a changed file is allowed.
 
     PreToolUse hook (Write|Edit|MultiEdit):  python -S -B .claude/hooks/wip_cap.py
     python wip_cap.py --selftest
 
-WIP is 12, or the environment's GHM_WIP. The count is `git status --porcelain -uall` (changed, staged, untracked).
+WIP is 12, or the environment's GHM_WIP. The count is `git status --porcelain -uall` (changed, staged, untracked),
+less the files that were already so at the session's first edit: those are the owner's own, and no session is asked to
+commit them (kept by session in the git folder, wip-cap.json).
 A session that piles up uncommitted work loses it all to one bad step; the refusal asks for a savepoint commit.
 """
 
@@ -21,6 +23,9 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
 import hookkit as kit  # noqa: E402
 
 
+STATE = "wip-cap.json"
+
+
 def dirty(top: Path) -> set:
     """The paths git status lists, relative to the checkout (a rename counts as its new name)."""
     return {line[3:].split(" -> ")[-1].strip('"') for line in kit.git(top, "status", "--porcelain", "-uall").splitlines()}
@@ -32,12 +37,16 @@ def reply(ev: dict) -> dict | None:
     if not path:
         return None
     cap = int(os.environ.get("GHM_WIP") or 12)
-    files = dirty(top)
+    now, sid, state = dirty(top), str(ev.get("session_id") or ""), kit.load(top, STATE)
+    if sid and state.get("sid") != sid:
+        state = {"sid": sid, "before": sorted(now)}
+        kit.save(top, STATE, state)
+    files = now - set(state.get("before") or []) if sid else now
     try:
         rel = (Path(path) if Path(path).is_absolute() else top / path).resolve().relative_to(top.resolve()).as_posix()
     except (ValueError, OSError):
         return None
-    if len(files) <= cap or rel in files:
+    if len(files) <= cap or rel in now:
         return None
     return kit.deny(f"[wip.cap] {len(files)} files are uncommitted: commit a savepoint before touching another file.")
 
@@ -46,8 +55,18 @@ def selftest() -> int:
     top, bad = kit.sandbox(), []
     os.environ["GHM_WIP"] = "3"
 
-    def asks(name: str) -> bool:
-        return reply({"cwd": str(top), "tool_input": {"file_path": str(top / name)}}) is not None
+    def asks(name: str, sid: str = "") -> bool:
+        return reply({"cwd": str(top), "session_id": sid, "tool_input": {"file_path": str(top / name)}}) is not None
+
+    for n in range(9):                                       # nine loose files of the owner's, there before the session
+        (top / f"own{n}.txt").write_text("x", encoding="utf-8")
+    bad += ["the owner's own loose files stopped a session's first edit"] * asks("one.txt", "s")
+    for n in range(4):
+        (top / f"mine{n}.txt").write_text("x", encoding="utf-8")
+    bad += ["a session's own pile was not counted beside the owner's files"] * (not asks("one.txt", "s"))
+    bad += ["a file of the owner's that is changed already was refused"] * asks("own1.txt", "s")
+    for f in [*top.glob("own*.txt"), *top.glob("mine*.txt")]:
+        f.unlink()
 
     for n in range(3):
         (top / f"f{n}.txt").write_text("x", encoding="utf-8")
