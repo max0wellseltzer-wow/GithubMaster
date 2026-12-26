@@ -75,3 +75,6 @@
 48-nightshift   | nightshift
 57-doctor-json   | doctor {ws} --json
 58-factory   | factory
+60-heard   | "stop it pushing to main"
+61-heard-typo | doctr
+62-sentence | update the docs

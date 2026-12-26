@@ -1,0 +1,335 @@
+# How people say it. Two kinds of line, both read by hearGHM.py (`ghm "<plain words>"`).
+#
+# say | a ghm command, or a piece's name | the words someone types who has the trouble and does not know the name
+#   Its own page is searched already; a line here only adds what the page does not say. Write the trouble, not the tool.
+say | ghm | how am I doing, status, what now, what next, where am I, how does this folder stand
+say | ghm help | list commands, menu, what can you do, options
+say | ghm contract | the manual, documentation, reference
+say | ghm brief | how to write a good prompt, template for a task, what should I tell claude
+say | ghm list | which folders workspaces use this, every project set up
+say | ghm plan | preview what would be installed, dry run of a stack
+say | ghm doctor | is it working, is everything ok, health check, test the setup, why does nothing happen, does it work
+say | ghm fix | repair it, something is broken, heal, put it back
+say | ghm go | set up a folder, start here, install in my project, get started, quick setup
+say | ghm init | set up step by step, asks me questions, wizard
+say | ghm new | start a new project from scratch, empty folder
+say | ghm usage | how much did I spend, tokens burned, money cost, bill, expensive sessions, this week, chat cost so much
+say | ghm pulse | where did my tokens go, last session was expensive, waste, why did today cost so much, expensive chat
+say | ghm fleet | many pull requests, sessions stepping on each other, merge conflicts between branches, overlapping work
+say | ghm context | what fills the context window, hooks too chatty, switch a hook on or off, turn a hook off, context window full, too much text when a session begins
+say | ghm clinic | full checkup, find every problem, deep health check, slow hooks, stale branches, old branches, context is full
+say | ghm chain | buttons, routine, run several steps in order, macro
+say | ghm compile | make a button, turn a sentence into a routine
+say | ghm uninstall | get rid of it, remove everything, take it out
+say | ghm tune | which hook costs most, make it cheaper, too much text at start, which hooks are useful, too much text when a session begins
+say | ghm agents | rules for codex, cursor, gemini, AGENTS.md
+say | ghm preset | choose a profile, change mode, switch configuration
+say | ghm fit | which stack should I use, what suits my repo, recommend, best setup for this project
+say | ghm ready | install missing programs, dependencies, command not found
+say | ghm update | upgrade, newest version, latest, bring up to date
+say | ghm latest | am I on the newest version, out of date
+say | ghm serve | dashboard, web page, open on my phone, browser
+say | ghm console | interactive prompt, type commands in a shell
+say | ghm away | work while I am away, overnight, unattended, run a task without me, asleep
+say | ghm nightshift | overnight, every night on a schedule, cloud agent, while I sleep, on a schedule, daily
+say | ghm play | try it safely, sandbox, just for fun, demo
+say | ghm almanac | history of the repo, story of the project, statistics about commits
+say | ghm fortune | tell me something, a quote, a lesson, surprise me
+say | ghm blocked | why was I refused, what does this error from a guard mean, not allowed, denied, permission
+say | ghm compare | difference between two projects, folders, why does it work there and not here
+say | ghm bisect | which commit broke it, when did it stop working, it used to work
+say | ghm quarantine | run a program safely, without touching my files, isolated, untrusted command
+say | ghm rhythm | best time of day to work, when am I productive, hours
+say | ghm surface | did the output of my commands change, pin output
+say | ghm sync | same setup on another computer, copy settings to my laptop, two machines differ
+say | ghm shell-integration | right click menu, explorer, finder
+say | ghm prune | what can I remove, unused pieces, clean up
+say | ghm workbench | try changes by hand, experiment without claude
+say | ghm law | predict what a session will cost, forecast
+say | ghm track | remember this folder, add to list
+say | mainpush.refuse | commit straight to main, push to master, protect main branch, only pull requests
+say | guard.forcepush | overwrite history on github, force push, lost commits on remote
+say | guard.rmroot | deleted my files, rm -rf, wipe the disk, erase home folder, outside the project
+say | guard.running | killed my server, stopped a running process, kill the wrong program
+say | guard.worktree | lost work in a worktree
+say | guard.curlpipe | runs scripts from the internet, curl bash, untrusted download
+say | guard.injection | a web page told claude what to do, hidden instructions, prompt injection
+say | guard.fence | why is this code here before removing it, removed something important
+say | secrets.write | password in the code, api key in a file, leaked token
+say | secrets.githook | committed a password, api key pushed, leaked key in git
+say | envdump.refuse | printed my environment variables, shows secrets on screen
+say | deny.base | protect me from dangerous commands, reading .env, cannot be undone, nuked uncommitted changes
+say | deny.junk | reads node_modules, searches build folders, minified files
+say | scope.path | only touch this folder, stay inside one directory, leave the other files alone
+say | dry.switch | read only, look but do not touch, change nothing, scared it will break something, production
+say | undo.edit | undo the last change, put the file back, revert an edit, previous version of a file
+say | savepoint.prompt | save my work, checkpoint, go back to how it was before, snapshot
+say | savepoint.autosave | save automatically, commit as you go, never lose work
+say | unsaved.push | back up my work, computer dies, work only on this machine, push automatically, laptop died, lost a day of work
+say | rescue.reflog | get back a deleted branch, recover lost commits, reset hard by mistake, dropped stash
+say | wip.cap | too many changed files, uncommitted mess
+say | breath.commit | forgets to commit, commit more often
+say | breath.ship | commit push and open a pull request in one go, ship it
+say | claims.tests | says tests pass but never ran them, lies about testing, claims it is done
+say | claims.files | says it made a file that does not exist, pretend
+say | claims.numbers | makes up numbers, invented statistics, hallucinated figures
+say | claims.answers | ignored my question, did not answer me
+say | gate.base | must pass checks before finishing, stops before it is done, lint before commit, stop when the tests are red, cannot finish with failing tests
+say | lift.todo | left unfinished code, TODO, stub, placeholder, not implemented
+say | lift.changed | run only the tests that matter, tests for what changed
+say | tests.autotest | run tests after each edit, automatically test
+say | tests.flaky | test passes sometimes, random failure
+say | tests.lastfail | which tests were failing, still failing from last time
+say | tests.syntax | broke the file, syntax error after an edit
+say | mutate.flip | are my tests any good, tests that check nothing, weak tests
+say | golden.snap | output changed without anyone noticing, snapshot tests
+say | review.diff | second opinion, review the code, another pair of eyes
+say | lift.second | second opinion, review by another model
+say | loop.cycle | going in circles, changes it back and forth, flip flops
+say | loop.repeat | does the same thing again and again, stuck in a loop
+say | breaker.trip | same error over and over, keeps failing the same way, stuck
+say | watch.mood | I am frustrated, angry, it does not listen, annoying
+say | watch.selfmood | keeps apologizing, says sorry, you are absolutely right, agrees with everything
+say | watch.silence | is it still doing something, gone quiet, frozen, no reply, hanging
+say | slow.background | command takes forever, slow command blocks everything
+say | timebox.minutes | stop after an hour, limit the time, takes too long
+say | decide.log | what did we decide, write down decisions, why did we choose this
+say | compact.rejected | suggests things we already rejected, tries the same bad idea, I said no to this
+say | watch.reverts | what did we try before that failed, backed out
+say | memory.base | remember things between sessions, long term memory, forgets everything, take notes
+say | memory.fractal | forgets my rules, remember what I said, my instructions in a long chat
+say | memory.errors | made this mistake before, same bug again, learn from errors
+say | capsule.cue | remind me when I open this file, reminder
+say | capsule.date | remind me on a date, tomorrow, next week, friday, later
+say | owner.todo | what do I have to do, my to do list, things waiting for me
+say | goal.line | loses track of the goal, wanders off, forgets what we are doing, stay focused
+say | goal.drift | working on the wrong thing, off topic, side quest
+say | goal.four | my prompts are rambling, unclear request, vague
+say | flow.split | big job, too much at once, make a plan first, break it into steps
+say | shutdown.stub | continue where I left off, pick up tomorrow, resume, what was I doing yesterday
+say | packet.state | context got cleared, start fresh without losing the thread, handoff, hand this over to another session
+say | compact.base | summary loses details, forgets after compaction, long conversation
+say | watch.since | what changed while I was away, what is new, what did others do
+say | recent.files | which files did I touch last, what was I working on
+say | coroner.base | last session crashed, died, ended suddenly
+say | budget.cap | tell me when I spent too much, spending limit, warn me about cost
+say | budget.stop | stop before it costs too much, hard limit on tokens
+say | budget.price | how much will this cost, before it starts, estimate
+say | budget.spend | paid service, credits, charge my card
+say | budget.window | how long until my limit resets, usage limit, five hour window, rate limit
+say | budget.plan | how much of my plan is left, weekly limit
+say | budget.bill | why was that session so expensive, receipt
+say | paidfuse.fuse | started many paid sessions, runaway cost
+say | meter.glance | show the cost on screen, status bar, status line
+say | cache.keep | switching models costs, change the model halfway
+say | cache.handoff | took a break and it got expensive, came back after lunch
+say | trim.pointer | output is too long, giant logs fill the chat
+say | trim.quiet | test output too noisy, only show failures, only the errors, build output
+say | rtk.base | shorter command output, compress shell output
+say | trim.install | npm install noise, pip install output
+say | trace.frames | long error traceback, stack trace
+say | reads.hash | reads the same file again and again
+say | caveman.core | shorter replies, talks too much, too wordy, brief answers
+say | caveman.style | plain language, simple words, talks like a robot, speak normally, plain english, too technical
+say | caveman.steps | step by step, numbered instructions, tell me exactly what to click
+say | guide.steps | step by step, how do I, walk me through it
+say | guide.learn | teach me, I want to understand, hints not answers, explain instead of doing
+say | guide.terms | what does this word mean, jargon, words I do not know
+say | guide.whyline | why is this line here, who wrote this and why
+say | guide.yes | I say yes without reading, approve too fast
+say | dupes.graph | wrote the same function twice, second copy, file version two, already exists
+say | dupes.clones | copy pasted code, duplicate files
+say | rebuild.island | builds from scratch what we already have, reinvents
+say | tombstone.names | brings back a file I deleted
+say | orphans.unref | dead code, files nobody uses, leftovers
+say | sweep.project | files in the wrong place, stray files, mess in my folder
+say | layout.project | keep folders tidy, where files belong
+say | bigwrite.cap | wrote a huge file, binary file in the repo
+say | cut.ask | deleted half my file, removed too much, weakened a test
+say | edit.near | edit fails, text not found
+say | graphify.base | understand a big codebase, map of the code, what calls what
+say | index.defs | where is this function defined, find code, overview of the code
+say | coupling.git | what else must change with this file, forgot to update the other file
+say | callers.sig | changed a function and broke the callers
+say | gravity.fanin | most important files, what depends on this
+say | watch.churn | which files change most, hotspots, risky files
+say | watch.authors | who wrote this, who knows this code, ownership
+say | watch.age | how old is this code, legacy
+say | watch.ci | why is the build red, github actions failed
+say | rerun.ci | is this ci failure real, random red build
+say | watch.todos | list the TODO comments, FIXME
+say | watch.retro | what did we do this week, weekly summary, report
+say | watch.merge | can I merge this, is the pull request ready
+say | bisect.gallop | which commit broke the test, when did it stop working
+say | twice.diff | gives a different result each time, not deterministic
+say | chaos.env | works on my machine, only fails on another computer, time zone
+say | page.ship | is my website ready, broken links, before I publish
+say | page.stranger | what would a visitor think of my page, landing page
+say | page.cta | nobody clicks, call to action
+say | docs.commands | the readme is wrong, commands in the docs do not work
+say | skills.shelf | too many skills
+say | tools.unused | turn off tools I never use, unused tools
+say | tools.connectors | too many connectors, unused integrations
+say | plugins.lean | too many plugins
+say | subagents.card | helper replies are too long, subagent dumps everything
+say | subagents.base | subagents ignore the rules, helpers do not know the project
+say | route.stoploss | a helper used too many tokens
+say | mirror.agents | same rules in cursor codex gemini
+say | obsidian.base | open my notes in obsidian, vault
+say | switchboard.trial | is this hook worth it, measure whether it helps, which hooks are actually useful
+say | bridge.deck | connect to deck
+say | factory.line | turn github issues into finished work, tickets, assembly line
+say | run.fixtests | fix the failing tests for me
+say | index.sessions | search old chats, where did we talk about this, past conversation
+say | recall.again | I asked this before, already answered, same question every morning
+say | recipe.skill | turn what we just did into a skill, reuse this process
+say | recipe.bash | list the commands that were run, make a script of this session
+say | somnologist.base | old branches, forgotten branches, unfinished work left behind, tidy up branches
+say | graphify.base+repos | two repos that know about each other, several repositories
+say | sweep.pycache | junk files, cache files, clean up
+say | claims.laws | ignores CLAUDE.md, does not follow the rules
+say | guide.brace | think harder, think it through, checklist for a kind of task
+
+# The exam (hearGHM.py --exam):   set | the words | right answers, `;` between them
+# `tune`: `say` lines and hearGHM.SAME may be fitted to these. `held`: written after the last change to either and never
+# fitted to: a miss there is reported, not patched. To fit to a held line, move it to `tune` and write a fresh one.
+tune | what did I spend this week | ghm usage
+tune | is everything working | ghm doctor; ghm
+tune | something is broken, repair it | ghm fix
+tune | stop claude from pushing to main | mainpush.refuse; mainpush.githook
+tune | it keeps forgetting what we decided | decide.log; memory.base; memory.fractal; memory.changelog; compact.base
+tune | claude says the tests pass but it never ran them | claims.tests
+tune | undo the last edit | undo.edit
+tune | how do I remove githubmaster | ghm uninstall
+tune | find the commit that broke it | ghm bisect; bisect.gallop
+tune | don't let it delete my home folder | guard.rmroot
+tune | it leaked my api key | secrets.write; secrets.githook; envdump.refuse; deny.base
+tune | same error over and over | breaker.trip; memory.errors; loop.repeat
+tune | it goes round in circles | loop.cycle; loop.repeat
+tune | which files change the most | watch.churn
+tune | set up a new folder | ghm go; ghm new; ghm init
+tune | why did ci fail | watch.ci; rerun.ci
+tune | output is too long | trim.pointer; trim.quiet; rtk.base
+tune | run my tests after every edit | tests.autotest; lift.reach
+tune | open the dashboard on my phone | ghm serve
+tune | compare two projects | ghm compare
+tune | it made a second copy of a function that already exists | dupes.graph; dupes.clones
+tune | how long is left in my usage window | budget.window; budget.plan
+tune | make replies shorter | caveman.core; caveman.style; briefs.style
+tune | save my work automatically | savepoint.autosave; savepoint.prompt; unsaved.push
+tune | teach me instead of doing it for me | guide.learn
+tune | do a task while I'm asleep | ghm away; ghm nightshift; sleep.runner
+tune | a tool that sometimes passes and sometimes fails | tests.flaky; twice.diff; chaos.env; rerun.ci
+tune | what does all this do to my context | ghm context; ghm tune
+tune | pick up where I left off yesterday | shutdown.stub; packet.state; packet.fix; packet.handbrief; cache.handoff
+tune | get the newest version | ghm update; ghm latest
+tune | how much money have my sessions burned | ghm usage; budget.bill
+tune | is there a health check | ghm doctor; ghm clinic
+tune | which setup suits my repo | ghm fit; ghm go
+tune | block force pushes | guard.forcepush; deny.base
+tune | stop it reading node_modules | deny.junk
+tune | warn me before it gets expensive | budget.cap; budget.meter; budget.price; budget.spend; budget.stop
+tune | there are conflict markers left in my files | conflict.markers; tests.syntax
+tune | claude invents numbers | claims.numbers; lift.numbers
+tune | it says it created a file but there is no file | claims.files
+tune | keep it inside one directory | scope.path; guard.rmroot
+tune | who wrote most of this code | watch.authors
+tune | remind me on friday | capsule.date
+tune | I got a refusal I don't understand | ghm blocked
+tune | install the tools that are missing | ghm ready
+tune | it keeps saying sorry | watch.selfmood
+tune | left TODOs in the code | lift.todo; watch.todos
+tune | find tests that check nothing | mutate.flip; assay.flip; lift.mockcount; deep.check
+tune | words I don't know | guide.terms
+tune | what happened since I was last here | watch.since; recent.files; ghm latest
+tune | explain why this line of code exists | guide.whyline; guard.fence
+tune | the summary lost important details | compact.lossdiff; compact.base; compact.indra; compact.probe; compact.rejected
+tune | too many uncommitted files | wip.cap; breath.commit
+tune | bring back a branch I deleted | rescue.reflog
+tune | list every folder that uses ghm | ghm list
+tune | run a command without letting it touch my real files | ghm quarantine
+tune | what time of day do I work best | ghm rhythm
+tune | use the same rules in cursor and codex | mirror.agents; ghm agents
+tune | a file nobody uses any more | orphans.unref
+tune | check my website before I publish it | page.ship; page.stranger; page.cta
+tune | give me step by step instructions | guide.steps; caveman.steps
+tune | tell subagents to keep it brief | route.allowance; subagents.card; caveman.sub
+tune | turn off tools I never use | tools.unused; tools.lean; tools.core; tools.connectors; deny.tools; tools.mcpgate
+tune | it tries things we already rejected | compact.rejected; watch.reverts
+tune | don't download and run scripts from the internet | guard.curlpipe
+tune | limit how long a session lasts | timebox.minutes
+tune | claude ignored one of my questions | claims.answers
+tune | make it plan before a huge request | flow.split; goal.four
+tune | show me the history of this project | ghm almanac; watch.retro
+tune | copy my settings to another computer | ghm chain show; ghm sync; ghm compile
+tune | read only mode | dry.switch
+tune | claude nuked my uncommitted changes, can I recover them | rescue.reflog; savepoint.prompt; undo.edit; deny.base
+tune | I'm scared it will break production | dry.switch; deny.base; mainpush.refuse; cut.ask; ghm quarantine
+tune | how come today's chat cost so much | ghm pulse; ghm usage; budget.bill
+tune | the bot keeps editing files I told it to leave alone | scope.path; rules.base; layout.project; guard.seal
+tune | hand this over to another session | packet.state; packet.handbrief; shutdown.stub; cache.handoff; packet.fix; packet.delta; compact.indra
+tune | is my code any good | review.diff; lift.second; mutate.flip; deep.check
+tune | it writes comments nobody asked for | none
+tune | stop it installing random packages | rebuild.notice
+tune | make it stop when the tests are red | gate.base; lift.tests; lift.changed; gate.still
+tune | how do I get started | ghm go; ghm init; ghm new; ghm brief
+tune | my laptop died and I lost a day of work | unsaved.push; savepoint.autosave; unsaved.push+ask
+tune | show only the errors from the build | trim.quiet; trace.frames; rtk.base; trim.pointer
+tune | what broke since yesterday | ghm bisect; watch.since; bisect.gallop; lift.snapshot
+tune | wire up two repos so they know about each other | graphify.base+repos
+tune | I don't trust its claims | claims.tests; claims.files; claims.numbers; lift.numbers; lift.softgap; claims.flow
+tune | context window full | ghm context; ghm tune; compact.base; compact.seal; compact.window; budget.fresh; packet.state; ghm clinic
+tune | who touched this file last | watch.authors; recent.files; guide.whyline; watch.since
+tune | translate my app into french | none
+tune | it should ask me before deleting stuff | cut.ask; deny.base; guard.rmroot
+tune | tidy up old branches | somnologist.base; ghm clinic; watch.retro
+tune | too much text when a session begins | ghm tune; ghm context; cache.startpack; cache.stub; tools.lean; tools.core; briefs.base; tools.noskill; budget.lean; skills.shelf
+tune | get rid of duplicate code | dupes.clones; dupes.graph; rebuild.island; lift.dupes
+tune | what is a stack | ghm plan; ghm fit; guide.terms; ghm help; ghm preset; ghm api
+tune | let codex follow my rules too | mirror.agents; ghm agents
+tune | why is this so slow | slow.background; ghm clinic; physiotherapist
+tune | bake a chocolate cake | none
+tune | it's ignoring CLAUDE.md | claims.laws; subagents.base; memory.fractal; rules.base; law.edge; skills.forced; lift.spark
+tune | write my tests for me | run.fixtests; tests.near; tests.autotest
+tune | warn me when i'm close to my limit | budget.cap; budget.window; budget.plan; budget.stop
+tune | is the PR ok to merge | watch.merge; watch.ci; ghm fleet
+tune | speak normally please | caveman.style; guide.terms; caveman.core
+tune | which hooks are actually useful | switchboard.trial; ghm tune; ghm context; ghm prune; sleep.rent
+tune | the same question gets asked every morning | recall.again; memory.base
+tune | weather in berlin | none
+tune | keep a log of what we tried | ledger.run; ledger.record; compact.rejected; decide.log; watch.reverts; ledger.tries
+tune | someone pushed my password to github | secrets.githook; secrets.write
+tune | clean the junk files out | sweep.project; sweep.pycache; orphans.unref; ghm prune; sweep.hookfiles
+tune | run it on a schedule | ghm nightshift; sleep.runner; ghm chain
+tune | it forgot everything after the chat got long | compact.base; memory.fractal; memory.base; packet.state; compact.lossdiff
+tune | book a flight to tokyo | none
+held | I want to go back to how the code was an hour ago | savepoint.prompt; undo.edit; savepoint.autosave
+held | how many tokens did yesterday take | ghm usage; budget.bill; ghm pulse
+held | it edited my .env file | deny.base; secrets.write; envdump.refuse; scope.path; rules.base
+held | does this folder have ghm in it | ghm; ghm list; ghm doctor
+held | can other people's branches clash with mine | ghm fleet
+held | it says done when it is not done | claims.tests; claims.files; claims.flow; claims.laws; lift.todo; gate.base; claims.answers; shutdown.mine
+held | make commits smaller and more frequent | breath.commit; savepoint.autosave; breath.ladder
+held | what did the last session do before it crashed | coroner.base; ghm clinic; recipe.bash
+held | explain things like I'm five | caveman.style; guide.learn; guide.terms; caveman.steps
+held | block pushes to the master branch | mainpush.refuse; mainpush.githook
+held | prevent secrets from getting into commits | secrets.githook; secrets.write
+held | a chart of how my modules depend on each other | graphify.base; gravity.fanin; obsidian.base+canvas; fractal.obsidian
+held | why does claude read the same thing five times | reads.hash; reads.search; loop.repeat; recall.ledger
+held | the logs are huge | trim.pointer; rtk.base; trim.blob; trim.quiet; ghm context
+held | leave me a note for next month | capsule.date
+held | my mac and my pc behave differently | ghm compare; ghm sync; chaos.env
+held | run several commands with one word | ghm chain; ghm compile
+held | order a pizza | none
+held | make an experiment to see if a hook pays off | switchboard.trial; ghm run; ghm tune
+held | which tests should I run for this change | lift.changed; lift.reach; tests.near; lift.decider
+held | it changed a function and now other code breaks | callers.sig; coupling.git
+held | please never touch the config folder | scope.path; rules.base; guard.seal; layout.project
+held | what have I promised to do | dusk.promises; owner.todo; shutdown.mine
+held | cheaper way to run a small job | run.lean; run.long; budget.lean
+held | sessions waste money after a coffee break | cache.handoff; budget.tide; cache.keep; compact.window
+held | fix my grammar | none
+held | the helpers come back with giant reports | subagents.card; route.allowance; caveman.sub; route.stoploss
+held | see all the guards I could add | ghm plan; ghm fit; ghm help; ghm api
+held | explain this error message | ghm blocked; memory.errors; trace.frames
+held | undo what ghm did to my folder | ghm uninstall
