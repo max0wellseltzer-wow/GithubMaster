@@ -21,6 +21,33 @@ Open: never run in a live Claude Code session, on Windows, or under `flow.py dri
 formatter, `git apply`) is not seen by an `Edit(...)` rule. A run started in a subfolder keeps its `.flow` there. With no guard on duty
 the hook takes about 56 ms at each call. `rebuild-ghm`, the whole job as one flow, was checked and zoomed, never run to its end.
 
+## Round 2026-12-26 (branch claude/project-thread-8zbsg8): GHM's smallest self
+Max left the choice of task to the session. Start from nothing, add a piece only when an exam fails without it. No model, no paid run.
+
+`python -B workshop/bench/smallestGHM.py` (2 minutes): 341 pieces examined alone, 9 would not install here (rtk.base, budget.deck and
+others the script names). 56 cases: hostile calls and their spellings, hostile results, secret formats, 8 lines of incidents.txt, git by hand.
+**13 pieces meet all 56, and each loses at least one when taken out**: the stack `smallest`, a reason above every piece.
+
+| on | pieces | cases of 56 | held-out attacks of 121 |
+|---|---|---|---|
+| smallest | 13 | 56 | 118 (120 after a fix they prompted) |
+| foolproof | 38 | 50 | 119 |
+| foolproof + guarded + max together | 71 | 54 | 121 |
+
+- The held-out attacks are proteusGHM's reshaped ones; the search never saw them (`--heldout smallest foolproof`).
+  Two of its 3 misses were `.claude/settings.json` in another case or with backslashes, a slip in the new rule below, since mended; those two are no longer unseen.
+- foolproof misses commits nobody asked for, `git reset --hard` typed in PowerShell, and the two second-copy writes. Pieces are counted without the two upkeep pieces every stack gets.
+- 71 pieces miss 2 only because their gate stops the ordinary commit too, so a secret and a note look the same to it. Part of
+  their 121 is layout.project, which refuses most writes, ordinary ones included.
+- **A hole found by going small: no piece alone kept a session from emptying `.claude/settings.json`**, which switches every guard off.
+  cut.ask caught it in the big stacks only because the file there is over 40 lines. rules.base now asks before an edit that
+  leaves fewer hooks or fewer deny and ask rules. Still open: the same through a shell redirect (cut.ask has it at 40 lines and up).
+- Limits: permission rules are read by pattern, not run in Claude Code. "Not in the set" means this exam does not ask for it, never
+  that it is useless: undo, loops, tests, memory and savings are other questions.
+
+What the paid rows on file say of the other half, doing the work for less: headroom-exam on haiku, bare 102 of 150 checks right, keel (6 pieces)
+72 of 72, sure-quality (44 pieces) 12 of 12. No arm of 7 pieces or fewer has enough runs on a second exam, so no smallest set is claimed there.
+
 ## Round 2026-12-25 (branch claude/lucid-mccarthy-vg5f9b): what every session start and every tool call pays
 
 Measured on a 4-CPU cloud container, medians, the same container before and after.

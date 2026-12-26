@@ -1,6 +1,6 @@
 ---
 name: apex-worker
-description: DEFAULT editing helper (x-apex rules). Use for any bounded change in named files with a named check, unless the task needs the web, MCP, design judgment or another agent's special skill.
+description: DEFAULT editing helper (x-apex). Use for a bounded change in named files with a named check, no web, MCP or design judgment. Pass model haiku only for ONE file with a test (bench-verified). Knows only its brief.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---

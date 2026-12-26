@@ -1,6 +1,7 @@
 """How much of a session's start was read from a cache an earlier session wrote? Request 1 of each transcript.
 
-    python cache_probe.py <transcript or folder> ...    one line a session, oldest first, then the share over all
+    python cache_probe.py [<transcript or folder> ...]  one line a session, oldest first, then the share over all;
+                                                        nothing given: this project's six newest sessions
     python cache_probe.py --by-folder <folder> ...      start size by project: sessions, median / min / max tokens of
                                                         request 1, share read from cache. Helpers (subagents/) left out.
                                                         On ~/.claude/projects it is every repo's start, measured by code
@@ -34,6 +35,15 @@ if LOADOUT:
     import settings_merge                                         # the one lookup: a piece by its name, at any depth
 sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece(n)) for n in ('budget.bill',)] if LOADOUT else [])   # installed: beside it. Here: its piece
 import bill  # noqa: E402
+
+sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+
+def newest(last: int = 1) -> list:
+    """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
+    return sorted(kit.transcripts_home().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
+
 
 def started(path: Path) -> str:
     """The transcript's first timestamp, which orders sessions; "" when it has none."""
@@ -101,7 +111,9 @@ def rows(usage: Path) -> tuple[list[str], int]:
     """Request 1 of every row whose transcript is on disk, by arm; and each row's counts against its transcript's.
     A blank, damaged or non-object line is no row."""
     lines, arms, differ = [], {}, 0
-    for text in Path(usage).read_text(encoding="utf-8", errors="replace").splitlines():
+    usage = Path(usage)                     # the bench keeps usage.txt as usage.d/, one file a row, since 2026-12-18
+    logs = [usage] if usage.is_file() else sorted(usage.with_suffix(".d").glob("*.txt"))
+    for text in "\n".join(log.read_text(encoding="utf-8", errors="replace") for log in logs).splitlines():
         try:
             row = json.loads(text)
             path = Path(str(row.get("transcript") or ""))
@@ -168,11 +180,14 @@ if __name__ == "__main__":
         print("\n".join(by_folder([p for arg in found for p in (sorted(arg.rglob("*.jsonl")) if arg.is_dir() else [arg])])))
         sys.exit(0)
     rowed = sys.argv[1:2] == ["--rows"]
-    given = [Path(arg) for arg in sys.argv[1 + rowed:]]
+    given = [Path(arg) for arg in sys.argv[1 + rowed:]] or ([] if rowed else newest(6))
+    if not given and not rowed:
+        sys.exit("no transcript of this project; give a file or a folder")
     if not given or rowed and len(given) != 1:
         sys.exit(__doc__)
-    if any(not arg.exists() for arg in given):
-        sys.exit("REFUSED: not found: " + ", ".join(str(arg) for arg in given if not arg.exists()))
+    gone = [str(arg) for arg in given if not arg.exists() and not (rowed and arg.with_suffix(".d").is_dir())]
+    if gone:
+        sys.exit("REFUSED: not found: " + ", ".join(gone))
     if rowed:
         out, bad = rows(given[0])
         print("\n".join(out))

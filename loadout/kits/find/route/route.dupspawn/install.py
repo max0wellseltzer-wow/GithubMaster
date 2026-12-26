@@ -1,4 +1,4 @@
-"""route.dupspawn: refuses a helper (Agent, once named Task) whose brief, with ids and spaces removed, was already sent this session.
+"""route.dupspawn: refuses a helper (Agent, once named Task) whose brief, with ids and spaces removed, was already sent this session, with nothing changed since.
 
     python -B kits/find/route/route.dupspawn/install.py <repo>          copies route_dupspawn.py and hookkit.py to .claude/hooks/, wires the hook
     python -B kits/find/route/route.dupspawn/route_dupspawn.py --selftest   the proof: must print OK and exit 0

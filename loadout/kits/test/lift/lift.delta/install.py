@@ -1,4 +1,4 @@
-"""lift.delta: every new installer's docstring names its nearest piece and the delta, and the piece exists.
+"""lift.delta: every new piece's installer names its nearest piece and the delta, and the piece exists (GithubMaster only).
 
     python -B install.py <repo>          adds delta_check.py to .claude/hooks/ and one line to the check list (gate.base)
     python -B install.py --selftest      delta_check.py's own selftest

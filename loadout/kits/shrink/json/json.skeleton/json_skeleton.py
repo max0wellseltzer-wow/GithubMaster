@@ -4,15 +4,21 @@
     python json_skeleton.py --selftest
 
 The skeleton keeps every key, the type of every value, an array's length with the shape of its first element,
-strings cut to CUT characters, and goes DEPTH levels down. Most of a big JSON answer is repeated shape; the
-session sees the shape and reruns the command with ` # all` at its end for the whole. Output that is not JSON,
-output under MIN bytes, an interrupted command and a command ending ` # all` pass untouched.
+strings cut to CUT characters, and goes DEPTH levels down. Most of a big JSON answer is repeated shape, but the one
+item that differs is often the answer: so where an array's items hold FEW or fewer different values at one place, all
+of them are listed with their counts ("str:ok (199), str:FAILED: disk full (1)"), more than FEW different strings are
+counted, and a key that only later items have is shown with how many have it. The whole output is saved in the git
+folder (scratch/json/, the newest KEEP) and named under the skeleton; the command with ` # all` at its end prints it
+too. Output that is not JSON, output under MIN bytes, an interrupted command and a command ending ` # all` pass
+untouched.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -24,22 +30,41 @@ import hookkit as kit  # noqa: E402
 MIN = 8000          # bytes: a smaller output is left alone
 CUT = 40            # characters of a string kept
 DEPTH = 4           # levels shown
+FEW = 5             # different values at one place of an array's items: this many or fewer are all listed
+KEEP = 50           # saved outputs kept
 
 
-def shape(value, depth: int = 0):
+def plain(value) -> str:
+    """A number, true, false or null as it is, a string cut to CUT characters."""
+    return "str:" + value[:CUT] + ("..." if len(value) > CUT else "") if isinstance(value, str) else json.dumps(value)
+
+
+def shape(value, depth: int = 0, others: tuple | list = ()):
+    """The shape of `value`; `others`: what stands at the same place in the other items of the array it is in."""
     if isinstance(value, dict):
         if depth >= DEPTH:
             return f"{{...{len(value)} keys}}"
-        return {key: shape(item, depth + 1) for key, item in value.items()}
+        rows = [o for o in others if isinstance(o, dict)]
+        out = {key: shape(item, depth + 1, [o[key] for o in rows if key in o]) for key, item in value.items()}
+        late = Counter(key for o in rows for key in o if key not in value)
+        for key, n in late.most_common(FEW):                 # keys only later items have: an error's, often
+            held = [o[key] for o in rows if key in o]
+            out[f"{key} (in {n} of {len(others) + 1})"] = shape(held[0], depth + 1, held[1:])
+        if len(late) > FEW:
+            out[f"... {len(late) - FEW} more keys"] = "in later items"
+        return out
     if isinstance(value, list):
         if not value:
             return "[]"
         if depth >= DEPTH:
             return f"[...{len(value)} items]"
-        return {f"[{len(value)} items, first]": shape(value[0], depth + 1)}
-    if isinstance(value, str):
-        return "str:" + value[:CUT] + ("..." if len(value) > CUT else "")
-    return "null" if value is None else type(value).__name__
+        rest = value[1:] + [x for o in others if isinstance(o, list) for x in o]
+        return {f"[{len(value)} items, first]": shape(value[0], depth + 1, rest)}
+    seen = Counter(plain(v) for v in (value, *others) if not isinstance(v, (dict, list)))
+    if 1 < len(seen) <= FEW:
+        return ", ".join(f"{text} ({n})" for text, n in seen.items())
+    more = f" ({len(seen)} different)" if len(seen) > 1 and any(isinstance(v, str) for v in others) else ""
+    return (plain(value) if isinstance(value, str) else "null" if value is None else type(value).__name__) + more
 
 
 def parse(text: str):
@@ -53,6 +78,16 @@ def parse(text: str):
     except ValueError:
         return None, ""
     return (items, "lines") if len(items) > 1 else (None, "")
+
+
+def store(top: Path, text: str) -> Path:
+    """The whole output in the git folder, never in the work tree; only the newest KEEP stay."""
+    path = kit.home(top) / "scratch" / "json" / f"{hashlib.sha1(text.encode('utf-8', 'replace')).hexdigest()[:12]}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", errors="replace")
+    for old in sorted(path.parent.glob("*.json"), key=lambda p: p.stat().st_mtime)[:-KEEP]:
+        old.unlink(missing_ok=True)
+    return path
 
 
 def reply(ev: dict) -> dict | None:
@@ -70,15 +105,19 @@ def reply(ev: dict) -> dict | None:
         return None
     skeleton = json.dumps(shape(data), indent=1, ensure_ascii=False)
     if kind:
-        skeleton = f"JSON lines, {len(data)} rows; first row:\n" + json.dumps(shape(data[0]), indent=1, ensure_ascii=False)
-    note = (f"[json.skeleton: {size} bytes of JSON shown as its skeleton (keys, types, lengths, first element). "
-            "Rerun the command with ` # all` at its end for the whole.]")
-    return kit.replace(out, skeleton + "\n" + note) if len(skeleton) < size else None
+        skeleton = f"JSON lines, {len(data)} rows; first row:\n" + json.dumps(shape(data[0], 0, data[1:]), indent=1, ensure_ascii=False)
+    if len(skeleton.encode("utf-8", "replace")) + 300 >= size:   # with its note it would be no shorter
+        return None
+    note = (f"[json.skeleton: {size} bytes of JSON shown as its skeleton (keys, types, lengths, first element, counts of "
+            f"values that differ). The whole output is in {store(kit.root(ev), text)}: search it there, or rerun the "
+            "command with ` # all` at its end.]")
+    return kit.replace(out, skeleton + "\n" + note)
 
 
 def selftest() -> int:
+    top = kit.sandbox()
     def hear(text, command="curl x", **more):
-        return reply({"tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": text, **more}})
+        return reply({"cwd": str(top), "tool_name": "Bash", "tool_input": {"command": command}, "tool_response": {"stdout": text, **more}})
     def said(answer):
         return answer["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if answer else ""
     rows = [{"id": n, "name": "x" * 90, "ok": True, "tags": ["a", "b"], "deep": {"a": {"b": {"c": {"d": 1}}}}} for n in range(200)]
@@ -93,6 +132,18 @@ def selftest() -> int:
     bad += ["non-json cut"] * (hear("{" + "plain text " * 1000) is not None)
     bad += [" # all cut"] * (hear(json.dumps(rows), "curl x # all") is not None)
     bad += ["interrupted cut"] * (hear(json.dumps(rows), interrupted=True) is not None)
+    odd = [{"id": n, "status": "ok", "ok": True, "note": None, "run": {"exit": 0}} for n in range(200)]
+    odd[150] = {"id": 150, "status": "FAILED: disk full", "ok": False, "note": "see log", "run": {"exit": 3}, "trace": "boom"}
+    text = said(hear(json.dumps(odd)))
+    bad += ["another value of a field was hidden behind the first item's"] * (
+        not all(x in text for x in ("FAILED: disk full (1)", "ok (199)", "false (1)", "see log (1)", "3 (1)")))
+    bad += ["a key only a later item has was not shown"] * ("trace" not in text or "1 of 200" not in text)
+    bad += ["the skeleton of a list with an odd item grew long"] * (len(text) > 1500)
+    names = said(hear(json.dumps([{"name": f"user {n}", "pad": "x" * 60} for n in range(200)])))
+    bad += ["many different strings look like one"] * ("200 different" not in names)
+    whole = sorted((kit.home(top) / "scratch" / "json").glob("*.json"))
+    bad += ["the whole output was not saved, or its file not named"] * (
+        not any(f.read_text(encoding="utf-8") == json.dumps(odd) and str(f) in text for f in whole))
     deep = shape({"a": {"b": {"c": {"d": {"e": 1}, "l": [1, 2, 3]}}}})["a"]["b"]["c"]
     bad += ["dict depth cut early or late"] * (deep["d"] != "{...1 keys}" or deep["l"] != "[...3 items]")
     bad += ["empty list not named"] * (shape([]) != "[]" or shape({"k": []}) != {"k": "[]"})

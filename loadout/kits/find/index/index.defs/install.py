@@ -11,7 +11,9 @@ that knows which definitions the rest of the code leans on finds the right file 
 aider's repo map: definitions ranked by references, cut to a budget). The hook: a prompt that asks where a name is
 defined gets one line naming its file, so the model answers without a search.
 Cost every session: a hook process on each prompt (about 40 ms, no output), and one line of context on a prompt that
-names one live definition. The map itself is printed by hand, never at start. The hook is not benched yet.
+names one live definition. The map itself is printed by hand, never at start. Benched 2026-12-05 to
+2026-12-19 on recall-exam (haiku, 80 answers a side): 80 of 80 right with it and without it, $0.0030 against $0.0037 for the
+median answer, 19% less.
 Quality floor (card 37): finds what graphify's start map (graphify.base+map) finds, on 20 names. Kill test: more
 start tokens than that map for the same finds.
 Seen on real data, 2026-11-24, on a clone of this repo with its graphify graph built: the 20 names were the names
