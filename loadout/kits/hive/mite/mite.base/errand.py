@@ -159,7 +159,7 @@ def read(where: str) -> str:
 
 def cue() -> str:
     able = [w for w, job in JOB.items() if mite.choose(job)[0]]
-    return "Small Haiku bots do these for about a tenth of a cent: `python .claude/hooks/errand.py <" + "|".join(able) + ">` (bare: how to call each)." if able else ""
+    return "Small Haiku bots do these: `python .claude/hooks/errand.py <" + "|".join(able) + ">` (bare: how to call each)." if able else ""
 
 
 def main(argv: list[str]) -> int:
