@@ -201,21 +201,28 @@ def forbidden(rules, ev, top):
     return ""
 
 
+def on_duty(X, slug, step, goal, rules, ev, top):
+    """What a module on duty for this step answers; `step` names one visit to one step, so the next visit starts it afresh."""
+    name = ev["hook_event_name"]
+    rule = forbidden(rules, ev, top) if name == "PreToolUse" else ""
+    r = stop_with(name, "Permission rule: " + rule) if rule else ask(X, ev, top)
+    # a session starts and a person speaks before the step does, so what X does then, it does as its step begins
+    book = kit.load(top, f"during-{slug}.json")
+    if name in ("PreToolUse", "PostToolUse") and book.get("step") != step:
+        base = {k: v for k, v in ev.items() if not k.startswith("tool_")}
+        first = [ask(X, {**base, "hook_event_name": "SessionStart", "source": "startup"}, top), ask(X, {**base, "hook_event_name": "UserPromptSubmit", "prompt": goal}, top)]
+        words = "\n".join(dict.fromkeys(x["words"] for x in first if x["words"]))
+        if r["v"] != "stop" or not words: kit.save(top, f"during-{slug}.json", {"step": step}); r = join(name, r, note(name, words)) if words else r
+    return r
+
+
 def during(X, slug, blocks, rules=()):
     ev = kit.event()
     try:
-        top, name = kit.root(ev), ev["hook_event_name"]
+        top = kit.root(ev)
         step, goal = step_now(top, blocks)
         if not step: return
-        rule = forbidden(rules, ev, top) if name == "PreToolUse" else ""
-        r = stop_with(name, "Permission rule: " + rule) if rule else ask(X, ev, top)
-        # a session starts and a person speaks before the step does, so what X does then, it does as its step begins
-        book = kit.load(top, f"during-{slug}.json")
-        if name in ("PreToolUse", "PostToolUse") and book.get("step") != step:
-            base = {k: v for k, v in ev.items() if not k.startswith("tool_")}
-            first = [ask(X, {**base, "hook_event_name": "SessionStart", "source": "startup"}, top), ask(X, {**base, "hook_event_name": "UserPromptSubmit", "prompt": goal}, top)]
-            words = "\n".join(dict.fromkeys(x["words"] for x in first if x["words"]))
-            if r["v"] != "stop" or not words: kit.save(top, f"during-{slug}.json", {"step": step}); r = join(name, r, note(name, words)) if words else r
+        r = on_duty(X, slug, step, goal, rules, ev, top)
     except Exception as e:
         kit.swallowed(ev, e); return
     sys.stdout.write(r["out"]); sys.stderr.write(r["err"])

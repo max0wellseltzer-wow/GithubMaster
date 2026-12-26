@@ -5,6 +5,22 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
+
+`guards:` in a flow block, and the kit `flow.guards` that asks them. Every line below is the hook handed an event as JSON, on Linux.
+
+- `python -B loadout/skills/flow/flow-blocks/flow.py --selftest`: secrets.write refuses a made-up key in the step that brings it and is
+  silent in the next; it comes back with the next round of a loop. `flow_guards.py --selftest` does the same through the installed form.
+- Every piece in `loadout/guards` and `loadout/checks` was installed for good and, in another folder, put on duty for one step; both were
+  asked the same 26 tool calls. 48 pieces: the same calls stopped. The others were refused with a reason (they keep files in the project,
+  have no hook, or need another piece first). doctor.base and layout.project say their start message at the step's first call.
+- A helper that did not build it found 12 things. Worst: a step with only rules (`Edit(src/*)`) was not guarded at all, because every test
+  also named a piece; a run folder cleaned away locked the session; a session that changed folder lost its guards. Fixed, each with a case.
+
+Open: never run in a live Claude Code session, on Windows, or under `flow.py drive`. A program that writes files by itself (python, a
+formatter, `git apply`) is not seen by an `Edit(...)` rule. A run started in a subfolder keeps its `.flow` there. With no guard on duty
+the hook takes about 56 ms at each call. `rebuild-ghm`, the whole job as one flow, was checked and zoomed, never run to its end.
+
 ## Round 2026-12-25 (branch claude/lucid-mccarthy-vg5f9b): what every session start and every tool call pays
 
 Measured on a 4-CPU cloud container, medians, the same container before and after.
