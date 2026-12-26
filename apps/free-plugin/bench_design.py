@@ -65,8 +65,12 @@ def claude(msg: str, session: str | None, model: str, cwd: str, plugin: bool, me
     return data.get("result", ""), data["session_id"]
 
 
+SPENT: dict[str, float] = {}  # session -> its total_cost_usd so far
+
+
 def claude_json(msg: str, session: str | None, model: str, cwd: str, plugin: bool, memory: str = "") -> dict:
-    """One headless turn; the whole JSON (result, session_id, usage, total_cost_usd). memory stands in for the
+    """One headless turn; the whole JSON (result, session_id, usage, total_cost_usd) plus added_usd, what this turn
+    cost: a resumed turn's total_cost_usd holds the turns before it, so a bench adds up added_usd. memory stands in for the
     chat app's saved memory: it goes into the system prompt, as the app puts it there."""
     cmd = ["claude", "-p", msg, "--model", model, "--output-format", "json", "--allowedTools", "Skill,Read,Write,Bash"]
     cmd += ["--plugin-dir", str(HERE)] * plugin
@@ -77,6 +81,8 @@ def claude_json(msg: str, session: str | None, model: str, cwd: str, plugin: boo
     data = json.loads(out.stdout)
     if not data.get("total_cost_usd") or "blocked by hook" in data.get("result", ""):
         raise RuntimeError(f"turn did not reach the model: {data.get('result', '')[:200]!r}")
+    data["added_usd"] = max(0.0, data["total_cost_usd"] - (SPENT.get(session, 0.0) if session else 0.0))
+    SPENT[data["session_id"]] = data["total_cost_usd"]
     return data
 
 
