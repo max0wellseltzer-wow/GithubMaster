@@ -560,7 +560,7 @@ def top() -> int:
 def score() -> int:
     """Its own grade, from what it saw here. Changes nothing."""
     state = look()
-    said, days = state["score"], (time.time() - state["score"].get("since", time.time())) / 86400
+    said, days = state["score"], max(0, time.time() - state["score"].get("since", time.time())) / 86400
     counts = said.get("kinds", {})
     print(f"{days:.1f} days, {said.get('hooks', 0)} hooks, {1000 * said.get('cpu', 0) / max(1, said.get('hooks', 0)):.0f} ms of processor "
           f"each, {said.get('most', 0)} sessions at work at once at most")
