@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <csignal>
 #include <cstring>
 #include <set>
 
@@ -375,9 +376,51 @@ std::string stands(const Argv& w, const fs::path& where, const Now& now) {     /
     }
     return target(name);
 }
+
+bool kept_elsewhere(const fs::path& at, const std::string& name) {      // hookkit.kept_elsewhere(remote=True)
+    auto ours = [&](const std::string& ref) {                           // refs/remotes/<remote>/<name>
+        size_t k = begins(ref, "refs/remotes/") ? ref.find('/', 13) : ALL;
+        return k != ALL && k > 13 && ref.substr(k + 1) == name;
+    };
+    bool any = false;
+    for (const std::string& ref : py::split(kit::git(at, "for-each-ref --format=" + kit::arg("%(refname)")))) {
+        if (!ours(ref)) continue;
+        any = true;
+        Argv held = py::split(kit::git(at, "for-each-ref --contains " + kit::arg(ref) + " --format=" + kit::arg("%(refname)")));
+        if (std::none_of(held.begin(), held.end(), [&](const std::string& r) { return begins(r, "refs/remotes/") && !ours(r); })) return false;
+    }
+    return any;
+}
+
+// A PowerShell line, or one that hands code to pwsh or cmd, is read by hookkit.as_bash(), which has no copy in C++: the
+// Python script answers it, on this program's own stdout. GHM_RUN_SH is run.sh's path; it names itself there.
+bool python_answers(const Json& ev, const std::string& script) {
+    std::string line = py::lower(kit::command(ev)), run_sh = kit::getenv_or("GHM_RUN_SH", "");
+    if (run_sh.empty() || (ev["tool_name"].text() != "PowerShell" && line.find("pwsh") == ALL && line.find("powershell") == ALL && line.find("cmd") == ALL)) return false;
+    size_t cut = run_sh.find_last_of("/\\");
+    std::string call = "sh " + kit::arg(run_sh) + " -S -B " + kit::arg((cut == ALL ? "." : run_sh.substr(0, cut)) + "/../" + script);
+#ifdef _WIN32
+    _putenv_s("GHM_NATIVE", "0");
+    FILE* p = _popen(call.c_str(), "wb");
+#else
+    setenv("GHM_NATIVE", "0", 1);
+    std::signal(SIGPIPE, SIG_IGN);                     // no Python here: run.sh ends without reading
+    FILE* p = popen(call.c_str(), "w");
+#endif
+    if (!p) return false;
+    std::string text = kit::dump(ev);
+    fwrite(text.data(), 1, text.size(), p);
+#ifdef _WIN32
+    _pclose(p);
+#else
+    pclose(p);
+#endif
+    return true;
+}
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
+    if (python_answers(ev, "guards/mainpush/mainpush.refuse/mainpush_refuse.py")) return Json();
 #ifdef _WIN32
     const bool slashes = true;                          // os.name == "nt"
 #else
@@ -458,7 +501,7 @@ GHM_HOOK(mainpush_refuse) {
         if (std::any_of(names.begin(), names.end(), trunk))
             return refuse("Pushing to main or master is refused. Push a branch and open a pull request.");
         forced_seen = forced_seen || got.forced;
-        deleted_seen = deleted_seen || got.deleted;
+        deleted_seen = deleted_seen || (got.deleted && !std::all_of(names.begin(), names.end(), [&](const std::string& n) { return kept_elsewhere(dir, n); }));
     }
     if (unread_seen)
         return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "

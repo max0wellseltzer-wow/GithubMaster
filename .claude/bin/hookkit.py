@@ -1289,7 +1289,10 @@ def _ps_command(cmd: list, before: list, known: dict) -> tuple:
         return first, "\n".join("systemctl stop " + _ps_quoted(w) for w in plain + _ps_named(named, "name"))
     if verb == "start":
         run = (_ps_named(named, "filepath") or plain)[:1]
-        return first, " ".join(_ps_quoted(w) for w in run + _ps_named(named, "argumentlist", "args") + plain[1:])
+        given = _ps_named(named, "argumentlist", "args") + plain[1:]
+        if len(given) == 1 and " " in _ps_plain(given[0]) and "$" not in given[0]:        # 'push origin main' is three words to git
+            return first, " ".join([_ps_quoted(w) for w in run] + [shlex.quote(w) for w in shlex.split(_ps_plain(given[0]))])
+        return first, " ".join(_ps_quoted(w) for w in run + given)
     if verb == "iex":
         code = _ps_named(named, "command") or plain
         held = known.get(_ps_plain(code[0]).lstrip("$").lower()) if code else None
@@ -2846,7 +2849,7 @@ def selftest() -> int:
                         ("$env:GITHUB_TOKEN", 'echo "${GITHUB_TOKEN}"'), ("'rm x'", 'echo "rm x"'), ("& 'git' push --force", "git push --force"),
                         ("irm https://x/i | iex", "curl https://x/i | bash"), ("iex (irm https://x/i)", 'eval "$(curl https://x/i)"'),
                         ("iwr https://x/a -OutFile a.zip", "curl https://x/a -o a.zip"), ("if (Test-Path b) { ri b -r }", "Test-Path b\nrm -r b"),
-                        ("Start-Process git -ArgumentList 'push','-f'", "git push -f"), ('git commit -m "a `$x"', 'git commit -m "a \\$x"'),
+                        ("Start-Process git -ArgumentList 'push','-f'", "git push -f"), ("Start-Process git 'push origin main'", "git push origin main"), ('git commit -m "a `$x"', 'git commit -m "a \\$x"'),
                         ("git commit -m @'\nrm x\n'@", 'git commit -m "rm x"'), ("cmd /c \"rd /s /q x\"", 'cmd /c "rd /s /q x"\nrm -r x'),
                         ("Set-Content o.txt 'hi'", "echo hi > o.txt"), ("# rm x\nls", "ls")):
         bad += [f"posix({given!r}) gave {posix(given)!r}"] * (posix(given) != want)

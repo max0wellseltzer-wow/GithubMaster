@@ -13,7 +13,8 @@
 # background into one program, `ghm`, kept in ${CLAUDE_PLUGIN_DATA:-~/.cache/ghm}/native/<hash of the sources>/.
 # The file "current" there names it and the hooks it holds. A hook whose script is one of them runs as `ghm <name>`
 # (about 6 ms) and not as Python (about 45 ms); every other hook, and every hook until the build is done, runs as
-# Python. Changed sources (a plugin update) have a new hash: until that build is done, Python runs. Reading
+# Python. Changed sources (a plugin update) have a new hash: until that build is done, Python runs.
+# A hook that meets a line only its Python reads (PowerShell) calls this file back, by GHM_RUN_SH. Reading
 # "current" uses only the shell's own `read`, so the choice costs no program start. GHM_NATIVE=0 turns it off.
 #
 # Order: python3, python, then `py -3` (the Windows launcher). A python3 or python under WindowsApps may be the
@@ -108,7 +109,7 @@ if [ "${GHM_NATIVE:-1}" != 0 ] && { read -r _ exe; read -r names; } 2>/dev/null 
       -*) continue ;;
       *.py) stem=${a##*/}; stem=${stem%.py}
             case " $names " in
-              *" $stem "*) [ -x "$exe" ] && { shift "$n"; exec "$exe" "$stem" "$@"; } ;;
+              *" $stem "*) [ -x "$exe" ] && { shift "$n"; GHM_RUN_SH="$0" exec "$exe" "$stem" "$@"; } ;;
             esac ;;
     esac
     break

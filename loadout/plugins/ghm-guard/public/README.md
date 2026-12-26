@@ -29,7 +29,7 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | loop.cycle | before a tool, after a tool | Refuse, once, an edit that would put a file back a third time into content it already held: a session going in a circle |
 | slow.background | before a tool, after a tool, after a failed tool | A command that took over 100 s before goes to the background |
 | scope.path | at each prompt, before a tool | A prompt `scope: <path>` limits the session's edits to that path |
-| dry.switch | before a tool | A read-only switch for the checkout, flipped by a file, ended by the owner |
+| dry.switch | at each prompt, before a tool | A read-only switch for the checkout, flipped by a file, ended by the owner |
 | wip.cap | before a tool | Too many uncommitted files, no new file is touched |
 | undo.edit | before a tool | Copies a file aside before every Write or Edit, so the owner can put the previous bytes back, and undo the undo |
 | savepoint.prompt | at each prompt | Take a savepoint of the whole working tree at every prompt, kept in git under refs/savepoints/; any one can be put back |
@@ -39,7 +39,7 @@ Each script's docstring is its documentation; each runs `python <script> --selft
 
 ## Fast mode (automatic)
 
-When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 12 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
+When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 11 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
 
 ## Data
 
