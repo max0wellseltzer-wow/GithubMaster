@@ -4,8 +4,8 @@
     python mainpush_refuse.py --selftest
 
 Seen: `git push origin main`, `HEAD:main`, `x:refs/heads/master`, `+main`, a bare `git push` or `git push origin`
-on main, and `git -C <dir> push`. A force push (--force*, -f, -fu, +refspec) or --mirror to another branch
-goes to "ask", and so does deleting a remote branch (--delete, -d, :branch). `bash -c '...'` (also sh, zsh, dash) is read through. HEAD as a refspec means the current branch. Commands are split on ; && || | and
+on main, and `git -C <dir> push`. A force push (--force, -f, -fu, +refspec) or --mirror to another branch
+goes to "ask" (--force-with-lease passes: git refuses it when it would lose work), and so does deleting a remote branch (--delete, -d, :branch). `bash -c '...'` (also sh, zsh, dash) is read through. HEAD as a refspec means the current branch. Commands are split on ; && || | and
 newlines; quoting is read with shlex. Long options may be abbreviated (`--mir`, `--al`, `--dele`), the remote may be
 `--repo`, a glob refspec (`refs/heads/*:refs/heads/*`) counts every local branch it fits, `@` is HEAD, `git.exe`, `rtk git` and
 `send-pack` are read, and so are `git -c remote.<n>.push=...`, `-c push.default=matching` and `git config remote.<n>.push main`.
@@ -14,7 +14,11 @@ nor the environment sets goes to "ask". `heads/main` is main. A bare push asks g
 on a branch that tracks main, and matching, are seen, set by -c or in the config. Also read: an alias being set to such a
 push, a shell script the command runs (`./x.sh`, `bash x.sh`, `. x.sh`: refused only when it names main itself), python,
 node, perl or ruby code given with -c or -e, or in a file, that spells the push out, and `gh api` writing refs/heads/main.
-Not seen: a push in a compiled program, or in a script that a script runs.
+The line is read in order: after `git checkout main`, `git switch main` or `git branch -M main`, a later `git push`,
+`git push origin HEAD` or `@` of the same line is judged from there, and after `git checkout -b feat` from feat; so are
+`git config push.default upstream` and `git branch -u origin/main`, and `cd` into another checkout. A push with --dry-run or -n sends nothing and passes.
+Not seen: a push in a compiled program, or in a script that a script runs; a script the same line writes and
+then runs; `git config alias.up push && git up origin main`; a worktree the same line adds and pushes from.
 """
 
 from __future__ import annotations
@@ -94,7 +98,7 @@ def pushes(words: list) -> tuple | None:
         j += 1
     repo_flag = any(f.startswith("--repo") for f in flags)
     specs = args if repo_flag else args[1:]
-    forced = any(f.startswith(("--force", "--mirror")) or (not f.startswith("--") and "f" in f) for f in flags)
+    forced = any(f in ("--force", "--mirror") or (not f.startswith("--") and "f" in f) for f in flags)
     deleted = "--delete" in flags or any(not f.startswith("--") and "d" in f for f in flags) \
         or any(a.lstrip("+").startswith(":") for a in specs)             # git push origin :feature deletes it
     every = any(f in ("--all", "--branches", "--mirror") for f in flags) \
@@ -195,15 +199,76 @@ def alias_push(words: list) -> bool:
     return any(target(s) in TRUNKS for w in kit.commands(text) if (hit := pushes(w)) for s in map(spelled, hit[1]) if s)
 
 
-def bare_lands(where: Path, config: list) -> list:
-    """The branches a push with no refspec lands on: git's own push.default (a -c wins), upstream read from the branch."""
+def dry(words: list) -> bool:
+    """`git push --dry-run` (or -n) sends nothing."""
+    got = gitwords(words)
+    rest = got[0][got[1] + 1:] if got else []
+    return any(longname(w) == "--dry-run" if w.startswith("--") and len(w) > 2 else re.fullmatch(r"-[a-zA-Z]*n[a-zA-Z]*", w) and "o" not in w
+               for w in rest)
+
+
+def settings(words: list, now) -> list:
+    """What these words set that says where a later bare push lands: `git config push.default x`, `git branch -u origin/x`."""
+    got = gitwords(words)
+    verb, rest = (got[0][got[1]:got[1] + 1], got[0][got[1] + 1:]) if got else ([], [])
+    names = [w for w in rest if not w.startswith("-")]
+    if verb == ["config"]:
+        names = names[1:] if names[:1] == ["set"] else names
+        return [f"{names[0].lower()}={names[1]}"] if len(names) > 1 and re.fullmatch(r"push\.default|branch\..+\.merge", names[0], re.I) else []
+    if verb != ["branch"]:
+        return []
+    for i, w in enumerate(rest):
+        up = rest[i + 1] if w in ("-u", "--set-upstream-to") and i + 1 < len(rest) else w.split("=", 1)[1] if w.startswith("--set-upstream-to=") else ""
+        if up:
+            other = [n for n in names if n != up]
+            return [f"branch.{(other[0] if other else now()).lower()}.merge={up.split('/', 1)[-1]}"]
+    return []
+
+
+NEW = ("-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create")      # checkout and switch: the next word is the new branch
+
+
+def stands(words: list, where: Path, now) -> str | None:
+    """The branch these words leave the checkout on (git checkout, git switch, git branch -m), None when they do not move
+    it. now() is the branch it is on. The words have not run yet, so git cannot be asked."""
+    got = gitwords(words)
+    verb, rest = (got[0][got[1]:got[1] + 1], got[0][got[1] + 1:]) if got else ([], [])
+    names = [w for w in rest if not w.startswith("-") or w == "-"]
+    if verb == ["branch"]:
+        if not names or len(names) > 2 or not any(w in ("-m", "-M", "--move") for w in rest):
+            return None
+        return names[-1] if len(names) == 1 or names[0] == now() else None
+    if verb not in (["checkout"], ["switch"]) or "--" in rest[:-1]:          # `checkout main -- a.txt` takes a file
+        return None
+    for i, w in enumerate(rest):
+        if w in NEW and i + 1 < len(rest):
+            return rest[i + 1]
+        if w.startswith(("--orphan=", "--create=", "--force-create=")):
+            return w.split("=", 1)[1]
+    if len(names) != 1:
+        return None
+    name = names[0]
+    if name == "-":
+        return kit.git(where, "rev-parse", "--abbrev-ref", "@{-1}").strip() or None
+    if any(w in ("-d", "--detach") for w in rest):
+        return "HEAD"
+    if any(w in ("-t", "--track") for w in rest):                           # checkout -t origin/main makes the local main
+        return name.split("/", 1)[-1]
+    if verb == ["checkout"] and (where / name).exists() and name not in kit.git(where, "branch", "--format=%(refname:short)").split():
+        return None                                                         # a file or folder put back, not a branch
+    return target(name)
+
+
+def bare_lands(where: Path, config: list, here: str) -> list:
+    """The branches a push with no refspec lands on: git's own push.default (the last one in config wins: what the line set
+    before, then a -c), upstream read from the branch."""
     way = ([c.split("=", 1)[1] for c in config if c.startswith("push.default=")]
            or [kit.git(where, "config", "--get", "push.default").strip().lower()])[-1]
-    here = kit.git(where, "rev-parse", "--abbrev-ref", "HEAD").strip()
     if way == "matching":
         return kit.git(where, "branch", "--format=%(refname:short)").split()
     if way in ("upstream", "tracking"):
-        return [target(kit.git(where, "config", "--get", f"branch.{here}.merge").strip()) or here]
+        said = [c.split("=", 1)[1] for c in config if c.startswith(f"branch.{here.lower()}.merge=")]
+        return [target(said[-1] if said else kit.git(where, "config", "--get", f"branch.{here}.merge").strip()) or here]
     return [here]
 
 
@@ -233,11 +298,32 @@ def ask(text: str) -> dict:
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     forced_seen, deleted_seen, unread_seen = False, False, False
+    on: dict = {}                             # directory -> the branch the words before these stepped onto
+    told: dict = {}                           # directory -> the push settings they made
+
+    here, spots = Path(str(ev.get("cwd") or top)), {}                     # here: where `cd` has taken the line
+
+    def spot(at: Path) -> Path:                                           # one key for a checkout, from any folder in it
+        if at not in spots:
+            spots[at] = Path(kit.git(at, "rev-parse", "--show-toplevel").strip() or os.path.abspath(at))
+        return spots[at]
+
+    def branch(at: Path) -> str:
+        return on and on.get(spot(at)) or kit.git(at, "rev-parse", "--abbrev-ref", "HEAD").strip()
+
     if any(in_script(words, Path(str(ev.get("cwd") or top))) for words in typed(kit.command(ev))):
         return kit.deny("[mainpush.refuse] The script or code this runs pushes to main or master. Push a branch and open a pull request.")
     for words in kit.commands(kit.command(ev), slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
+        if words[:1] == ["cd"] and len(words) == 2 and (here / words[1]).is_dir():      # `cd -`, `cd $X`, a folder made by the line: not followed
+            here = here / words[1]
         got = pushes(words)
         if got is None:
+            if git := gitwords(words):
+                at = here / git[2]
+                if said := settings(words, lambda: branch(at)):  # noqa: B023
+                    told[spot(at)] = told.get(spot(at), []) + said
+                if step := stands(words, at, lambda: branch(at)):  # noqa: B023
+                    on[spot(at)] = step
             if api_write(words):
                 return kit.deny("[mainpush.refuse] Writing refs/heads/main or master through gh api is a push to it. Push a branch and open a pull request.")
             if alias_push(words):
@@ -245,14 +331,16 @@ def reply(ev: dict) -> dict | None:
             if pushconfig(words) and target(pushconfig(words)) in TRUNKS:
                 return kit.deny("[mainpush.refuse] Setting a remote's push refspec to main or master is refused: the next `git push` would land there.")
             continue
+        if dry(words):
+            continue
         where, specs, forced, deleted = got
         unread_seen |= None in [spelled(s) for s in specs]
         specs = [s for s in map(spelled, specs) if s is not None]
-        branch = lambda: kit.git(top / where if where else top, "rev-parse", "--abbrev-ref", "HEAD").strip()  # noqa: E731
-        local = lambda: kit.git(top / where if where else top, "branch", "--format=%(refname:short)").split()  # noqa: E731
+        at = here / where
+        local = lambda: kit.git(at, "branch", "--format=%(refname:short)").split()  # noqa: E731
         names = [n for s in specs for n in (local() if s == "(every branch)" else
                                             [b for b in local() if fnmatch.fnmatchcase(b, target(s))] if pattern(s) else
-                                            [branch() if target(s) in ("HEAD", "@") else target(s)])] or bare_lands(top / where if where else top, gitwords(words)[3])
+                                            [branch(at) if target(s) in ("HEAD", "@") else target(s)])] or bare_lands(at, (told.get(spot(at), []) if told else []) + gitwords(words)[3], branch(at))
         if any(n in TRUNKS for n in names):
             return kit.deny("[mainpush.refuse] Pushing to main or master is refused. Push a branch and open a pull request.")
         forced_seen |= forced
@@ -331,16 +419,51 @@ def selftest() -> int:
                 "git config --get remote.origin.push", "git.exe push origin feat", "rtk git push origin feat",
                 "git push --set-upstream origin feat", "git push --tags origin", "git commit -m 'git push origin main'",
                 "git push -u origin $(git branch --show-current)", "git push origin \"$(git rev-parse --abbrev-ref HEAD)\"",
+                "git push --force-with-lease origin feat", "git push --force-w origin feat",      # git refuses it when it would lose work
                 "B=feat; git push origin $B", "git push origin HEAD:\"$HOME\""):
         bad += [f"refused: {cmd}"] * (asks(cmd))
+    # a line is read in order: where it stands when it pushes, not where it stood when it began (the Beast game, 2026-12-26)
+    (top / "main.txt").write_text("x", encoding="utf-8")
+    for cmd in ("git checkout main && git merge feat && git push", "git switch main && git push origin HEAD", "git checkout -q main; git push origin @",
+                "git checkout main && git pull && git push origin", "git checkout -b x && git checkout main && git push",
+                "git checkout -B main && git push", "git switch -C main feat && git push", "git branch -M main && git push",
+                "git checkout -t origin/main && git push", "bash -c 'git checkout main && git push'", "git checkout - && git push",
+                f'git -C "{top}" checkout main && git -C "{top}" push',
+                "git config push.default upstream && git branch -u origin/main && git push", "git config push.default matching && git push",
+                "git branch --set-upstream-to=origin/main && git -c push.default=upstream push",
+                "git push --dry-run origin main && git push origin main", "git push -o n origin main"):
+        bad += [f"passed: {cmd}"] * (not asks(cmd))
+    for cmd in ("git checkout main && git pull", "git checkout main && git checkout -b y && git push -u origin HEAD",
+                "git checkout main && git pull && git switch -c y && git push", "git checkout main && git switch feat && git push",
+                "git checkout main -- main.txt && git push", "git checkout -- main.txt && git push", "git checkout main.txt && git push",
+                "git checkout main main.txt && git push", "git checkout main && git push origin feat", "git push && git checkout main",
+                "git branch -m old other && git push", "git branch main2 && git push", "git checkout --detach main && git push origin HEAD:feat",
+                "git config push.default upstream && git branch -u origin/feat && git push", "git config push.default simple && git push",
+                "git branch -u origin/main && git push", "git push --dry-run origin main", "git push -n origin feat:main", "git push --dry --force origin feat",
+                "git -C other checkout main && git push", "git fetch && git rebase origin/main && git push"):
+        bad += [f"refused: {cmd}"] * asks(cmd)
+    other = top / "other"                       # a second checkout, on main; the line may cd between the two
+    other.mkdir()
+    (top / "sub").mkdir()
+    kit.git(other, "init", "-q", "-b", "main")
+    kit.git(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
+    bad += ["passed: cd other && git push"] * (not asks("cd other && git push"))
+    bad += ["refused feat, back from other"] * asks("cd other && git pull && cd .. && git push")
+    bad += ["passed: main, then into a subfolder"] * (not asks("git checkout main && cd sub && git push"))
+    kit.git(other, "checkout", "-q", "-b", "side")
+    kit.git(top, "checkout", "-q", "main")
+    bad += ["refused a push from another checkout, on its own branch"] * asks("cd other && git push")
+    bad += ["refused a push of the branch just stepped onto, from main"] * (asks("git checkout -b z && git push") or asks("git checkout feat && git push"))
+    bad += ["passed a bare push on main"] * (not asks("git push"))
+    kit.git(top, "checkout", "-q", "feat")
     if held_home is None:
         os.environ.pop("HOME", None)
     else:
         os.environ["HOME"] = held_home
     for cmd in ("git push --force origin feat", "git push -fu origin feat", "git push --mirror origin",
-                "git push origin +feat:feat", "git push --force-with-lease origin feat",
+                "git push origin +feat:feat", 
                 "git push origin :feat", "git push --delete origin feat", "git push -d origin feat", "git push --dele origin feat",
-                "git push --force-w origin feat", "rtk git push -f origin feat",
+                "git push --force --force-with-lease origin feat", "rtk git push -f origin feat",
                 "git push origin +:feat"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
     bad += ["pushed on feat to main"] * (not asks("git push origin feat:main"))

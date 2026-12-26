@@ -1,26 +1,33 @@
-"""Check: a small model says whether a new code file redoes a job an existing file already does. Installed by
-rebuild.judge as .claude/hooks/judge_check.py and run by the gate (config/checks.txt). Standard library only.
-The one piece in the loadout that spends tokens, so it is not in any start: install it where rebuilds hurt.
+"""Before a pull request is merged, a reviewer that sees only the change says whether it redoes something the repo has, or
+could be simpler. Installed by rebuild.judge as .claude/hooks/judge_check.py. Standard library only.
+
+    PreToolUse hook               when a session merges a pull request or marks one ready to merge, and never else (Max,
+                                  2026-12-26: "reviewer is just for potential merges right?"). A finding refuses that once:
+                                  the session takes the advice or says why not, and sends it again
+    judge_check.py --now          the same review of this branch, by hand; exit 1 with findings
+    judge_check.py --prompt       what that would send, and its size; no call is made
+    judge_check.py --selftest     the logic, with the model replaced by a fixed answer; no call is made
+
+It spends tokens, so it is in no start: install it where rebuilds and needless complexity hurt.
 
 Names, copied bodies and islands are checked for free by the other pieces. What none of them can see is the
 same job written again under new names and joined to the old code. No free check sees it either: measured
 2026-11-16 on a real rebuild, a score of what code touches (imports, calls, strings) gave the rebuild 0.12 and
-unrelated code 0.11. Only reading tells them apart.
+unrelated code 0.11. Only reading tells them apart. Needless complexity is the same: only reading shows it.
 
-Kept cheap on purpose:
-    when   once, as a session ends, and only if a new code file of MIN_LINES or more has not been judged.
-           A file is judged once per content: the verdict is kept in the git folder.
-    what   never a whole file: each new file's docstring and names, and one line per existing file,
-           the ones that share its words first. MAP_CHARS caps it.
-    who    the small model (MODEL), one call, with no tools, hooks, plugins, skills or project settings.
-           Measured: about 2,000 tokens of fixed cost and 2 seconds.
-If the `claude` command is missing or the call fails, nothing is judged and the check passes: a check that
-cannot run must not block.
-
-A REDOES verdict fails the check until the new file is gone, changed, or Max allows it (one line in
-config/twins-allowed.txt). The model can be wrong: the verdict names the existing file so a reader can see.
-
-    --selftest   the logic, with the model replaced by a fixed answer; no call is made
+Cheap by what it is given, not by judging less:
+    when   once a pull request. A line already reviewed is not sent again, so after a fix only what changed is read. Under
+           MIN_LINES new lines of code nothing is sent; tests, documents and data never are.
+    what   the change itself, and one line for each of the existing files whose words answer it best, with the
+           names that do. No conversation, no tools, no project settings: about 2,000 tokens of fixed cost.
+    who    MODEL, one call: the smallest model that did as well as plain Claude in the exam of 2026-12-26. Nine made-up
+           changes to this repo (two redid a piece under other words, four were needlessly complex, three were fine), all
+           nine on one sheet, one run each. Opus with the whole repo to search and a plain request: 9 of 9. With only what
+           this check sends: Opus 9, Sonnet 9, Haiku 8 (it called a fine change a copy). About 8,000 characters are sent
+           for a change of 50 lines. A small exam with clear cases: it shows no loss, it does not prove there is none.
+If the `claude` command or the pull request cannot be reached, nothing is reviewed and the merge goes on: a check that cannot
+run must not block. The model can be wrong: each finding names its place so a reader can see. What Max allows in
+config/twins-allowed.txt is not reviewed. A merge clicked on github.com runs no hook; the review came when it was marked ready.
 """
 
 from __future__ import annotations
@@ -28,10 +35,12 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import math
 import os
-import subprocess
+import re
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,22 +48,29 @@ sys.path[:0] = [str(HERE)] + ([] if HERE.parent.name == ".claude" else [str(HERE
 import dupes_guard as guard  # noqa: E402
 
 sys.path[1:1] = [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # hookkit: beside, or in GithubMaster
-from hookkit import ask as _ask  # noqa: E402
+import hookkit as kit  # noqa: E402
 
-MODEL = "haiku"
-MIN_LINES = 40        # a smaller new file is not worth a call
-MAX_FILES = 6         # new files per call; the rest wait for the next one
+MODEL = os.environ.get("GHM_JUDGE_MODEL", "sonnet")   # the cheapest that matched plain Claude in the exam
+MIN_LINES = 20        # fewer unread lines are not worth a call yet (review.diff draws the line there too)
+DIFF_CHARS = 60000    # of the change in one call
+CALLS = 3             # a review; what is left after them is said, not read
 MAP_CHARS = 6000      # the existing-files list, cut here
+MERGE = re.compile(r"\bpr\s+(?:merge|ready)\b|/pulls/\S+/(?:merge|\S*ready_for_review|\S*auto_merge)\b")
+TESTS = re.compile(r"(^|[/_.-])tests?([/_.-]|$)")
 VERDICTS = "judge-verdicts.json"
-SYSTEM = ("You compare source files by the job they do. Answer with exactly one line for each NEW file and nothing "
-          "else. Either  REDOES new-path = existing-path: why, in under 15 words   or  NEW new-path  . REDOES means "
-          "a reader could delete the new file and call the existing one for the same job. Sharing a library, a "
-          "file format or a helper is not the same job. When unsure, answer NEW.")
+SYSTEM = """You review one change to a codebase for avoidable complexity. You see the change and a list of files that already exist.
+Two questions:
+1. Does something it adds do a job that existing code already does?
+2. Could the same result be had with clearly less: fewer parts, layers, options, settings, dependencies or special cases, or the language's own library?
+Report only what a careful maintainer would ask to change before merging. Not style, naming, comments, tests or bugs. Sharing a library, a file format or a helper is not the same job. Complexity the task needs is fine. When unsure, do not report it.
+Answer with one line for each finding, the worst first, five at most, and nothing else:
+REDOES new-path = existing-path: why, in under 20 words
+SIMPLER new-path: what to do instead, in under 30 words
+If there is nothing to report, answer exactly: FINE"""
 
 
 def git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=guard.ROOT, capture_output=True, text=True, encoding="utf-8",
-                          errors="replace").stdout
+    return kit.git(guard.ROOT, *args)
 
 
 def about(rel: str) -> tuple[str, list]:
@@ -72,132 +88,250 @@ def about(rel: str) -> tuple[str, list]:
     return " ".join(said.split()), list(dict.fromkeys(guard.TOP.findall(text)))
 
 
-def new_files() -> list[str]:
-    out = []
-    for line in git("status", "--porcelain", "--untracked-files=all").splitlines():
-        rel = line[3:].strip().strip('"').split(" -> ")[-1]
-        parts = rel.split("/")
-        if (line[:2] == "??" or line[0] == "A") and Path(rel).suffix in guard.CODE and not set(parts) & guard.SKIP \
-                and not any(p.startswith(".") for p in parts) and (guard.ROOT / rel).is_file() \
-                and not guard.allowed(rel, Path(rel).name, Path(rel).stem) \
-                and not any(guard.allowed(parent.as_posix()) for parent in Path(rel).parents) \
-                and sum(1 for row in guard.read(guard.ROOT / rel).splitlines() if row.strip()) >= MIN_LINES:
-            out.append(rel)
-    return sorted(out)
+def base() -> str:
+    """Where this branch left the main one, so that small commits add up; the last commit when there is no other."""
+    for main in ("origin/HEAD", "origin/main", "origin/master"):
+        found = git("merge-base", "HEAD", main).strip()
+        if found:
+            return found
+    return "HEAD"
 
 
-def prompt(pending: list[str], old: list[str]) -> str:
-    """The new files in outline, and the existing files one line each, the ones sharing their words first."""
-    outlines, want = [], set()
-    for rel in pending:
-        said, names = about(rel)
-        outlines.append(f"### {rel}\nsays: {said[:400] or '(nothing)'}\ndefines: {', '.join(names[:25]) or '(nothing)'}")
-        want |= {w for name in [Path(rel).stem, *names, *said.split()[:60]] for w in guard.sequence(name) if len(w) > 3}
-    rows = []
-    for rel in old:
-        said, names = about(rel)
-        have = {w for name in [Path(rel).stem, *names] for w in guard.sequence(name)}
-        rows.append((-len(want & have), rel, f"{rel}: {said[:110]} [{', '.join(names[:6])}]"))
+def reviewed(rel: str) -> bool:
+    """Whether a file is code this check reads."""
+    path = Path(rel)
+    return path.suffix in guard.CODE and not set(path.parts) & guard.SKIP and not any(p.startswith(".") for p in path.parts) \
+        and not TESTS.search(rel) \
+        and not guard.allowed(rel, path.name, path.stem) and not any(guard.allowed(up.as_posix()) for up in path.parents)
+
+
+def pull_request(line: str) -> str:
+    """The number of the pull request a command merges or marks ready; "" for this branch's own."""
+    found = re.search(r"/pulls?/(\d+)|\bpr\s+(?:merge|ready)\s+(?:-\S+\s+)*#?(\d+)", line)
+    return (found.group(1) or found.group(2) or "") if found else ""
+
+
+def change(number: str = "", repo: str = "{owner}/{repo}") -> tuple[dict, set]:
+    """({file: its part of the change}, the files that are new) of a pull request, or of this branch with what is not
+    committed yet."""
+    parts, new = {}, set()
+    text = kit.gh(["api", "-H", "Accept: application/vnd.github.diff", f"repos/{repo}/pulls/{number}"]) if number else \
+        git("diff", "--no-ext-diff", "--no-color", "--no-renames", base(), "--")
+    for part in re.split(r"(?m)^(?=diff --git )", text):
+        name = re.search(r"(?m)^\+\+\+ b/(.+?)\t?$", part)
+        if name and reviewed(name.group(1)):
+            parts[name.group(1)] = part[part.index("@@"):] if "@@" in part else ""
+            new |= {name.group(1)} if "\nnew file mode" in part else set()
+    for rel in git("ls-files", "--others", "--exclude-standard").splitlines() if not number else []:
+        if reviewed(rel) and (guard.ROOT / rel).is_file():
+            parts[rel] = "".join(f"+{row}\n" for row in guard.read(guard.ROOT / rel).splitlines())
+            new.add(rel)
+    return parts, new
+
+
+def marks(rel: str, part: str) -> set:
+    return {hashlib.sha1(f"{rel}\0{row[1:].strip()}".encode()).hexdigest()[:12]
+            for row in part.splitlines() if row.startswith("+") and row[1:].strip()}
+
+
+def telling(text: str) -> Counter:
+    """How often each word is in a text, cut to five letters so that `commits` finds `committed`."""
+    return Counter(w[:5] for name in re.findall(r"[A-Za-z_]\w{2,}", text) for w in guard.sequence(name) if len(w) > 3)
+
+
+def closest(want: Counter, known: dict) -> list:
+    """The existing files by how well what they say and define answers the words wanted (Okapi BM25)."""
+    have = {rel: telling(" ".join([rel, said, *names])) for rel, (said, names) in known.items()}
+    spread, long = Counter(w for words in have.values() for w in words), sum(map(Counter.total, have.values())) / max(1, len(have))
+
+    def fit(rel: str) -> float:
+        words = have[rel]
+        return sum(times * math.log(1 + (len(have) - spread[w] + 0.5) / (spread[w] + 0.5)) * words[w] * 2.2
+                   / (words[w] + 1.2 * (0.25 + 0.75 * words.total() / long)) for w, times in want.items() if w in words)
+    return sorted(known, key=lambda rel: (-fit(rel), rel))
+
+
+def prompt(parts: dict, new: set) -> str:
+    """The change, and the existing files that answer its words best, one line each with the names that do."""
+    want = telling("\n".join(row[1:] for part in parts.values() for row in part.splitlines() if row.startswith("+")))
+    known = {rel: about(rel) for rel in sorted(p.relative_to(guard.ROOT).as_posix() for p in guard.live() if p.suffix in guard.CODE)
+             if rel not in new and not TESTS.search(rel)}
     listed, used = [], 0
-    for _, _, row in sorted(rows):
+    for rel in closest(want, known):
+        said, names = known[rel]
+        near = sorted(names, key=lambda name: -(telling(name) & want).total())[:8]
+        row = f"{rel}: {said[:140]} [{', '.join(near)}]"
         if used + len(row) > MAP_CHARS:
             break
         listed.append(row)
         used += len(row)
-    return "EXISTING FILES\n" + "\n".join(listed) + "\n\nNEW FILES\n" + "\n\n".join(outlines) + "\n"
+    shown = "\n".join(f"### {rel}{' (new file)' if rel in new else ''}\n{part}" for rel, part in parts.items())
+    return "EXISTING FILES\n" + "\n".join(listed) + "\n\nTHE CHANGE\n" + shown
 
 
 def ask(text: str, system: str = SYSTEM) -> str | None:
     """One call to the small model with nothing loaded but `system` (hookkit.ask, the shape measured here first:
-    ~2,000 tokens fixed, 2 s; 270 s timeout, Max 2026-11-17: three times 90). None if it could not be made."""
-    return _ask(text, system=system, model=MODEL, timeout=270)
+    ~2,000 tokens fixed, 2 s). CALLS of 150 s end inside the 600 s a hook has. None if it could not be made."""
+    return kit.ask(text, system=system, model=MODEL, timeout=150)
 
 
-def check() -> int:
-    new = new_files()
-    if not new:
-        return 0
+def pending(parts: dict, seen: set) -> dict:
+    """What the next call sends: the files with unread lines, as many as fit."""
+    out, room = {}, DIFF_CHARS
+    unread = {rel: len(marks(rel, part) - seen) for rel, part in parts.items()}
+    for rel in sorted((rel for rel in parts if unread[rel]), key=lambda rel: (-unread[rel], rel)):
+        if not out or len(parts[rel]) <= room:
+            out[rel] = parts[rel][:DIFF_CHARS]
+            room -= len(out[rel])
+    return out
+
+
+def review(number: str = "", repo: str = "{owner}/{repo}", show: bool = False) -> list:
+    """The findings on what was not reviewed yet, a line each. What was sent is remembered in the git folder."""
+    parts, new = change(number, repo)
     store = Path(git("rev-parse", "--absolute-git-dir").strip() or guard.ROOT) / VERDICTS
-    kept = json.loads(guard.read(store) or "{}")
-    marks = {rel: hashlib.sha1((guard.ROOT / rel).read_bytes()).hexdigest() for rel in new}
-    pending = [rel for rel in new if marks[rel] not in kept][:MAX_FILES]
-    if pending:
-        old = sorted(p.relative_to(guard.ROOT).as_posix() for p in guard.live() if p.suffix in guard.CODE)
-        old = [rel for rel in old if rel not in new]
-        answer = ask(prompt(pending, old)) if old else ""
+    try:
+        kept = json.loads(guard.read(store) or "[]")
+    except ValueError:
+        kept = []
+    kept = kept if isinstance(kept, list) else []
+    seen, said = set(kept), []
+    if len({m for rel, part in parts.items() for m in marks(rel, part)} - seen) < MIN_LINES:
+        return []
+    for _ in range(CALLS):
+        batch = pending(parts, seen)
+        if not batch:
+            break
+        text = prompt(batch, new)
+        if show:
+            return [f"{SYSTEM}\n\n{text}\n\n{len(SYSTEM + text)} characters to {MODEL}, the first call"]
+        answer = ask(text)
         if answer is None:
-            print("judge_check: the small model could not be reached, so nothing was judged.")
-        else:
-            for rel in pending:
-                kept[marks[rel]] = "NEW"
-            for line in answer.splitlines():
-                head, _, why = line.strip().strip("`").partition(":")
-                parts = head.split()
-                if len(parts) == 4 and parts[0] == "REDOES" and parts[2] == "=" and parts[1] in pending and parts[3] in old:
-                    kept[marks[parts[1]]] = f"{parts[3]}:{why}"
-            if store.parent.is_dir():
-                store.write_text(json.dumps(kept), encoding="utf-8")
-    found = [(rel, kept[marks[rel]]) for rel in new if kept.get(marks[rel], "NEW") != "NEW"]
-    found = [(rel, verdict) for rel, verdict in found if (guard.ROOT / verdict.split(":")[0]).is_file()]
-    if not found:
-        return 0
-    for rel, verdict in found:
-        existing, _, why = verdict.partition(":")
-        print(f"REDOES: {rel} does the job {existing} already does:{why}")
-    print("A small model read the outlines and can be wrong, so read the existing file yourself. If it does the job, "
-          "use or extend it and delete the new one. If the new file really does something else, say what in its "
-          f"docstring and it will be read again. A deliberate second build is {guard.OWNER}'s decision: one line in {guard.ALLOWED}.")
-    return 1
+            break
+        sent = {m for rel in batch for m in marks(rel, parts[rel])} - seen
+        seen |= sent
+        kept += sorted(sent)
+        for line in answer.splitlines():
+            found = re.match(r"[`*\s-]*(REDOES|SIMPLER)\s+`?([^\s`:]+)`?(?:\s*=\s*`?([^\s`:]+)`?)?\s*:\s*(.+)", line)
+            if not found or found.group(2) not in batch:
+                continue
+            kind, rel, existing, why = found.groups()
+            if kind == "SIMPLER":
+                said.append(f"SIMPLER {rel}: {why}")
+            elif existing and existing != rel and (guard.ROOT / existing).is_file():
+                said.append(f"REDOES {rel} does the job of {existing}: {why}")
+    else:
+        if left := pending(parts, seen):
+            said += [f"NOT READ, the change is too long for {CALLS} calls: {', '.join(sorted(left)[:10])}"] if said else []
+    if store.parent.is_dir():
+        store.write_text(json.dumps(kept[-20000:]), encoding="utf-8")
+    return said
+
+
+def reply(ev: dict) -> dict | None:
+    """The hook: silent unless a pull request is being merged or marked ready and the review finds something."""
+    asked, tool = ev.get("tool_input") or {}, str(ev.get("tool_name") or "")
+    if tool in kit.SHELL_TOOLS:
+        line = next((" ".join(argv) for argv in kit.commands(str(asked.get("command") or "")) if argv[:1] == ["gh"] and MERGE.search(" ".join(argv))), "")
+        named = re.search(r"repos/([\w.-]+/[\w.-]+)/pulls/", line) or re.search(r"(?:-R|--repo)[ =]([\w.-]+/[\w.-]+)", line)
+        number, repo = pull_request(line), named.group(1) if named else "{owner}/{repo}"
+    elif tool.endswith("merge_pull_request"):
+        line, repo = "merge", f"{asked.get('owner')}/{asked.get('repo')}"
+        number = str(asked.get("pullNumber") or asked.get("pull_number") or "")
+    else:
+        return None
+    guard.ROOT = kit.root(ev)
+    said = review(number, repo) if line else []
+    if not said:
+        return None
+    return kit.deny("[rebuild.judge] Refused once: a reviewer that saw only this change asks\n" + "\n".join(said) + "\nIt can be wrong, so look "
+                    f"first. Take the advice, or tell {guard.OWNER} in your reply why not. Then send this again: it goes through.")
 
 
 def selftest() -> int:
     import contextlib
     import io
     global ask
-    filler = "".join(f"    step_{i} = value + {i}\n" for i in range(45))
-    real, calls = ask, []
+    real, calls, kept_gh = ask, [], kit.gh
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         root = guard.ROOT = Path(tmp).resolve()
         (root / "src").mkdir()
         (root / "config").mkdir()
-        (root / "src/price_store.py").write_text('"""Load prices."""\ndef load_prices(value):\n' + filler + "    return value\n", encoding="utf-8")
+
+        def body(tag, rows=45):
+            return f'"""Fetch {tag}."""\ndef fetch_quotes(value):\n' + "".join(f"    {tag}_{i} = value + {i}\n" for i in range(rows)) + "    return value\n"
+
+        (root / "src/price_store.py").write_text(body("step").replace("Fetch step", "Load prices"), encoding="utf-8")
         # 2026-12-04: a fixture repo must not take the machine's signing, hooks, template or line-end config
         for args in (["init", "-q", "--template="], ["add", "."], ["commit", "-qm", "x"]):
-            subprocess.run(["git", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
-                            "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=root, capture_output=True)
+            git("-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false",
+                "-c", "core.safecrlf=false", "-c", "user.name=t", "-c", "user.email=t@t", *args)
 
-        def run(answer):
+        def run(answer, line="gh pr merge --squash", tool="Bash", **asked):
             def fake(text):
                 calls.append(text)
                 return answer
             globals()["ask"] = fake
-            with contextlib.redirect_stdout(io.StringIO()):
-                return check()
+            got = reply({"tool_name": tool, "cwd": str(root), "tool_input": asked or {"command": line}})
+            return got["hookSpecificOutput"]["permissionDecisionReason"] if got else ""
 
-        (root / "src/quote_cache.py").write_text('"""Fetch quotes."""\ndef fetch_quotes(value):\n' + filler + "    return value\n", encoding="utf-8")
-        cases = [("the model cannot be reached", run(None), 0),
-                 ("a verdict naming a file that does not exist", run("REDOES src/quote_cache.py = src/nothing.py: same"), 0)]
-        (root / "src/quote_cache.py").write_text('"""Fetch quotes again."""\ndef fetch_quotes(value):\n' + filler + "    return value\n", encoding="utf-8")
-        cases.append(("a new file the model says redoes an old one", run("REDOES src/quote_cache.py = src/price_store.py: both load prices"), 1))
+        quote = root / "src/quote_cache.py"
+        redoes = "REDOES src/quote_cache.py = src/price_store.py: both load prices"
+        quote.write_text(body("one"), encoding="utf-8")
+        quiet = [run(redoes, line) for line in ("git push", "gh pr view 3", "echo 'gh pr merge 3'", "gh api repos/a/b/pulls/3", "git merge main")]
+        cases = [("only a merge is reviewed", (quiet, len(calls)), ([""] * 5, 0)),
+                 ("the model cannot be reached", run(None), ""),
+                 ("a finding refuses the merge", "does the job of src/price_store.py: both" in run(redoes), True)]
         asked = len(calls)
-        cases += [("the same file again fails", run("NEW src/quote_cache.py"), 1),
-                  ("and is not sent to the model twice", len(calls), asked)]
-        (root / guard.ALLOWED).write_text("quote_cache\n", encoding="utf-8")
-        cases.append(("a second build the owner allowed", run("REDOES src/quote_cache.py = src/price_store.py: same"), 0))
-        (root / guard.ALLOWED).unlink()
-        (root / "src/quote_cache.py").write_text("def tiny(value):\n    return value\n", encoding="utf-8")
+        cases += [("once, and the same lines are not paid for again", (run(redoes), len(calls)), ("", asked))]
+        quote.write_text(body("two"), encoding="utf-8")
+        cases.append(("a verdict naming a file that does not exist", run("REDOES src/quote_cache.py = src/nothing.py: same"), ""))
+        quote.write_text(body("few", 8), encoding="utf-8")
         asked = len(calls)
-        cases += [("a small new file", run("REDOES src/quote_cache.py = src/price_store.py: same"), 0),
-                  ("is never sent to the model", len(calls), asked),
-                  ("the outline sent holds the docstring, not the body", "step_3" in "".join(calls), False)]
+        cases += [("a small change is not sent", (run(redoes), len(calls)), ("", asked))]
+        (root / "src/more.py").write_text(body("more", 12), encoding="utf-8")
+        (root / "src/test_more.py").write_text(body("tested"), encoding="utf-8")
+        cases += [("advice, and marking it ready asks too", "SIMPLER src/more.py: one loop" in run("- `SIMPLER src/more.py: one loop does it`", "gh pr ready"), True),
+                  ("both files were sent, the test was not", [w in calls[-1] for w in ("few_3", "more_3", "tested_3")], [True, True, False]),
+                  ("the old file is one line", ("src/price_store.py: Load prices." in calls[-1], "step_3" in calls[-1]), (True, False))]
+        store = root / "src/price_store.py"
+        store.write_text(store.read_text(encoding="utf-8") + body("grown"), encoding="utf-8")
+        cases += [("an old file that grows a copy", "REDOES" in run("REDOES src/price_store.py = src/more.py: same"), True),
+                  ("sends its change only", "step_3 =" in calls[-1].split("THE CHANGE")[1], False)]
+        (root / ".git" / VERDICTS).write_text("{broken", encoding="utf-8")
+        cases.append(("a torn store is started again", run("FINE"), ""))
+        # a pull request by its number is read from GitHub, whatever this checkout holds
+        there = []
+        kit.gh = lambda args: there.append(args[-1]) or "diff --git a/src/far.py b/src/far.py\nnew file mode 100644\n--- /dev/null\n+++ b/src/far.py\n@@ -0,0 +1,49 @@\n" + \
+            "".join(f"+{row}\n" for row in body(f"far{len(there)}").splitlines())
+        for label, given in (("gh pr merge 7", {"line": "gh pr merge 7 --squash"}), ("a merge by the REST API", {"line": "gh api -X PUT repos/o/r/pulls/7/merge -f merge_method=squash"}),
+                             ("auto-merge", {"line": "gh api repos/o/r/pulls/7/ccr/auto_merge -X PUT"}), ("ready for review", {"line": "gh api -X POST repos/o/r/pulls/7/ccr/ready_for_review"}),
+                             ("the GitHub tool", {"tool": "mcp__github__merge_pull_request", "owner": "o", "repo": "r", "pullNumber": 7})):
+            cases.append((label, ("SIMPLER src/far.py" in run("SIMPLER src/far.py: shorter", **given), there[-1]),
+                          (True, "repos/o/r/pulls/7" if "pr merge" not in label else "repos/{owner}/{repo}/pulls/7")))
+        kit.gh = lambda args: ""
+        cases.append(("a pull request that cannot be read", run("SIMPLER src/far.py: shorter", "gh pr merge 8"), ""))
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            code = by_hand([])
+        cases.append(("by hand, nothing new", (code, shown.getvalue()), (0, "nothing to say\n")))
         problems = [f"{label}: wanted {want}, got {got}" for label, got, want in cases if got != want]
-    ask = real
+    ask, kit.gh = real, kept_gh
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("JUDGE CHECK " + ("FAILED" if problems else f"OK ({len(cases)} cases)"))
     return 1 if problems else 0
 
 
+def by_hand(args: list) -> int:
+    said = review(show="--prompt" in args)
+    print("\n".join(said) or "nothing to say")
+    return 1 if said and "--prompt" not in args else 0
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
-    sys.exit(selftest() if "--selftest" in sys.argv else check())
+    if "--selftest" in sys.argv:
+        sys.exit(selftest())
+    if {"--now", "--prompt"} & set(sys.argv):
+        sys.exit(by_hand(sys.argv[1:]))
+    kit.run(reply)
