@@ -29,10 +29,10 @@ const std::vector<Str> SHELLS = {U"bash", U"sh", U"zsh", U"dash", U"ksh", U"ash"
                                  U"csh", U"yash", U"posh"};
 const std::vector<Str> SHELL_TAKES = {U"-o", U"+o", U"-O", U"+O", U"--rcfile", U"--init-file"};
 const std::vector<std::pair<Str, Str>> WRAPPER_TAKES = {
-    {U"sudo", U"ugCDhpr"}, {U"doas", U"uC"}, {U"nice", U"n"}, {U"timeout", U"sk"}, {U"xargs", U"IiEeLlnPsd"},
+    {U"sudo", U"ugCDhpr"}, {U"doas", U"uC"}, {U"nice", U"n"}, {U"timeout", U"sk"}, {U"xargs", U"IiEeLlnPsda"},
     {U"env", U"uC"}, {U"ionice", U"cnp"}, {U"stdbuf", U""}, {U"setsid", U""}, {U"nohup", U""}, {U"command", U""},
     {U"builtin", U""}, {U"exec", U"a"}, {U"chronic", U""}, {U"unbuffer", U""}, {U"time", U"f"}, {U"watch", U"nd"},
-    {U"busybox", U""}, {U"flock", U"wE"}};
+    {U"busybox", U""}, {U"flock", U"wE"}, {U"wsl", U"du"}};
 const std::vector<Str> NAMES = {U"rm", U"rmdir", U"unlink", U"git", U"env", U"printenv", U"cat", U"head", U"tail",
                                 U"less", U"more", U"bash", U"sh", U"zsh", U"dash", U"eval", U"find", U"xargs",
                                 U"declare", U"typeset", U"set", U"export", U"sudo", U"python3", U"python"};
@@ -326,9 +326,8 @@ bool format(const Str& fmt, const Words& args, Str& out) {   // fmt % tuple(args
     return next == args.size();                                            // not all arguments converted
 }
 
-bool b64decode(const Str& text, Str& out) {            // base64.b64decode(text).decode("utf-8", "replace")
+bool b64bytes(const Str& text, std::string& bytes) {   // base64.b64decode(text)
     static const std::string abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    std::string bytes;
     int quad = 0, pads = 0;
     unsigned left = 0;
     for (char32_t c : text) {
@@ -343,7 +342,12 @@ bool b64decode(const Str& text, Str& out) {            // base64.b64decode(text)
         else bytes += char(left << 6 | v);
         quad = (quad + 1) % 4;
     }
-    if (quad == 1 || (quad && quad + pads < 4)) return false;              // Incorrect padding
+    return quad != 1 && !(quad && quad + pads < 4);                        // Incorrect padding
+}
+
+bool b64decode(const Str& text, Str& out) {            // base64.b64decode(text).decode("utf-8", "replace")
+    std::string bytes;
+    if (!b64bytes(text, bytes)) return false;
     out = to_str(bytes);
     return true;
 }
@@ -1033,6 +1037,830 @@ Printed run(const Str& command, bool slashes, int depth, const Printed& given, s
     return printed;
 }
 
+// ---- PowerShell, read as the same work in a POSIX shell -----------------------------------------------------
+// posix() and the _ps_ functions of hookkit.py, each under its name there. A statement is a pipeline of commands; a
+// command is a list of words, redirects and groups.
+struct PsPart { Str text; char32_t how; bool operator==(const PsPart& o) const { return how == o.how && text == o.text; } };
+using PsWord = std::vector<PsPart>;                    // how: ' plain, " read for variables, 0 bare
+struct PsItem;
+using PsCmd = std::vector<PsItem>;
+using PsPipe = std::vector<PsCmd>;
+struct PsItem {                                        // kind: 'w' a word, '>' and 'a' (>>) a redirect, '(' and '{' a group
+    char kind;
+    PsWord word;
+    std::vector<PsPipe> inner;
+};
+using PsWords = std::vector<PsWord>;
+struct PsHeld { bool code; Str text; PsWords words; };                     // what a variable holds: code to fetch, or words
+using PsKnown = std::map<Str, PsHeld>;
+struct PsValue { bool list; bool on; PsWords words; };
+using PsNamed = std::vector<std::pair<Str, PsValue>>;
+const int PS_DEEP = 100;
+
+const std::vector<std::pair<Str, std::vector<Str>>> PS_NAMES = {
+    {U"rm", {U"remove-item", U"ri", U"rm", U"del", U"erase", U"rd", U"rmdir"}}, {U"mv", {U"move-item", U"mi", U"mv", U"move"}},
+    {U"cp", {U"copy-item", U"cpi", U"cp", U"copy"}}, {U"cat", {U"get-content", U"gc", U"cat", U"type"}},
+    {U"ls", {U"get-childitem", U"gci", U"dir", U"ls"}}, {U"item", {U"get-item", U"gi"}},
+    {U"cd", {U"set-location", U"sl", U"cd", U"chdir", U"push-location", U"pushd"}},
+    {U"echo", {U"write-output", U"write-host", U"echo", U"write"}},
+    {U"curl", {U"invoke-webrequest", U"iwr", U"invoke-restmethod", U"irm", U"curl", U"wget", U"start-bitstransfer"}},
+    {U"iex", {U"invoke-expression", U"iex"}}, {U"kill", {U"stop-process", U"spps", U"kill"}}, {U"stop", {U"stop-service", U"spsv"}},
+    {U"grep", {U"select-string", U"sls"}},
+    {U"tee", {U"set-content", U"sc", U"out-file", U"add-content", U"ac", U"tee-object", U"tee", U"clear-content", U"clc"}},
+    {U"start", {U"start-process", U"saps", U"start"}}};
+const std::vector<Str> PS_SWITCH = {U"recurse", U"force", U"passthru", U"nonewline", U"append", U"whatif", U"confirm", U"verbose", U"raw",
+                                    U"wait", U"usebasicparsing", U"file", U"directory", U"hidden", U"name", U"useb", U"nonewwindow",
+                                    U"asbytestream", U"quiet", U"simplematch", U"casesensitive"};
+const std::vector<Str> PS_NO_PROGRAM = {U"if", U"else", U"elseif", U"foreach", U"for", U"while", U"do", U"try", U"catch", U"finally",
+                                        U"switch", U"function", U"param", U"return", U"until", U"in"};
+
+Str lower(const Str& s) { return to_str(py::lower(to_utf8(s))); }
+bool letter(char32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+size_t words_end(const Str& t, size_t i) { while (i < t.size() && word(t[i])) ++i; return i; }
+size_t spaces_end(const Str& t, size_t i) { while (i < t.size() && space(t[i])) ++i; return i; }
+bool like(const Str& t, size_t i, const char* s, size_t* end = nullptr) {   // s at t[i], as re.IGNORECASE compares
+    for (; *s; ++s, ++i) if (i >= t.size() || py::fold(int32_t(t[i])) != py::fold(*s)) return false;
+    if (end) *end = i;
+    return true;
+}
+Str undollared(const Str& t) { return !t.empty() && t.back() == U'\n' ? t.substr(0, t.size() - 1) : t; }   // where re's $ matches
+Str lined(const std::vector<Str>& all, const Str& sep) {                  // sep.join(x for x in all if x)
+    Words some;
+    for (auto& x : all) if (!x.empty()) some.push_back(x);
+    return join(some, sep);
+}
+
+struct PsVar { size_t end; Str name; bool env; };      // env: ${x}, ${env:x} or $env:x, not a bare $x
+bool ps_variable(const Str& t, size_t i, PsVar& got) { // _PS_VARIABLE at t[i]
+    if (i >= t.size() || t[i] != U'$') return false;
+    size_t a = i + 1, b;
+    if (a < t.size() && t[a] == U'{') {
+        ++a;
+        like(t, a, "env:", &a);
+        b = words_end(t, a);
+        if (b == a || b >= t.size() || t[b] != U'}') return false;
+        got = {b + 1, t.substr(a, b - a), true};
+        return true;
+    }
+    size_t e;
+    if (like(t, a, "env:", &e) && (b = words_end(t, e)) > e) { got = {b, t.substr(e, b - e), true}; return true; }
+    b = words_end(t, a);
+    got = {b, t.substr(a, b - a), false};
+    return b > a;
+}
+
+Str ps_text(const Str& given, bool live) {
+    Str text = given, out;
+    if (live) {                                        // `$ is a dollar sign, not a variable: \x02 until the end
+        for (size_t i = 0; i < text.size(); ++i) {
+            if (text[i] != U'`' || i + 1 >= text.size()) { out += text[i]; continue; }
+            char32_t c = text[++i];
+            if (c != U'0') out += c == U'n' ? U'\n' : c == U't' ? U'\t' : c == U'$' ? U'\x02' : c;
+        }
+        text.swap(out);
+        out.clear();
+        for (size_t i = 0; i < text.size();) {
+            PsVar v;
+            if (!ps_variable(text, i, v)) { out += text[i++]; continue; }
+            out += U'\0';
+            out += to_str(py::lower(to_utf8(v.name))) == U"userprofile" ? Str(U"HOME") : v.name;
+            out += U'\x01';
+            i = v.end;
+        }
+        text.swap(out);
+        out.clear();
+    }
+    for (char32_t c : text) { if (in(U"\"$`\\", c)) out += U'\\'; out += c; }
+    text.swap(out);
+    out.clear();
+    for (size_t i = 0; i < text.size(); ++i) {
+        size_t e = text[i] == U'\0' ? words_end(text, i + 1) : i;
+        if (text[i] == U'\0' && e > i + 1 && e < text.size() && text[e] == U'\x01') { out += U"${" + text.substr(i + 1, e - i - 1) + U"}"; i = e; }
+        else if (text[i] == U'\x02') out += U"\\$";
+        else out += text[i];
+    }
+    return out;
+}
+
+PsWord ps_word(const Str& text, size_t& i) {
+    PsWord parts;
+    Str bare;
+    auto flush = [&] { if (!bare.empty()) parts.push_back({bare, 0}); bare.clear(); };
+    while (i < text.size()) {
+        char32_t ch = text[i];
+        size_t shut;
+        if (ch == U'\'' || ch == U'"') {
+            size_t j = i + 1;
+            Str got;
+            while (j < text.size()) {
+                if (text[j] == ch && j + 1 < text.size() && text[j + 1] == ch) { got += ch; j += 2; }
+                else if (ch == U'"' && text[j] == U'`' && j + 1 < text.size()) { got += text.substr(j, 2); j += 2; }
+                else if (text[j] == ch) break;
+                else got += text[j++];
+            }
+            flush();
+            parts.push_back({got, ch});
+            i = j + 1;
+        } else if (ch == U'`' && i + 1 < text.size() && text[i + 1] != U'\r' && text[i + 1] != U'\n') {
+            bare += text.substr(i, 2);
+            i += 2;
+        } else if (starts(text, i, U"${") && (shut = text.find(U'}', i)) != Str::npos) {
+            bare += text.substr(i, shut + 1 - i);
+            i = shut + 1;
+        } else if (in(U" \t\r\n;|&(){}<>", ch)) break;
+        else { bare += ch; ++i; }
+    }
+    flush();
+    return parts;
+}
+
+Str ps_plain(const PsWord& w) { Str out; for (auto& p : w) out += p.text; return out; }
+Str ps_plain(const PsItem& p) { return p.kind == 'w' ? ps_plain(p.word) : Str(); }
+PsItem ps_item(const Str& text, char32_t how = 0) { return {'w', {{text, how}}, {}}; }
+
+std::vector<PsPipe> ps_read(const Str& text, size_t& i, char32_t shut = 0, int depth = 0) {   // i: where it starts, then ends
+    if (depth > PS_DEEP) throw Unreadable();
+    std::vector<PsPipe> statements;
+    PsPipe pipe;
+    PsCmd cmd;
+    bool called = false;
+    auto end = [&](bool whole) {
+        if (!cmd.empty()) pipe.push_back(std::move(cmd));
+        cmd.clear();
+        if (whole && !pipe.empty()) { statements.push_back(std::move(pipe)); pipe.clear(); }
+    };
+    auto at = [&](size_t k) { return k < text.size() ? text[k] : U'\0'; };
+    auto newline = [&](size_t k) { return at(k) == U'\n' ? k + 1 : at(k) == U'\r' && at(k + 1) == U'\n' ? k + 2 : size_t(0); };
+    while (i < text.size()) {
+        char32_t c = text[i];
+        size_t k = i, e;
+        if (c == U' ' || c == U'\t' || c == U'\r') { ++i; continue; }
+        if (c == U'`' && (e = newline(i + 1))) { i = e; continue; }
+        if (c == U'<' && at(i + 1) == U'#' && (e = text.find(U"#>", i + 2)) != Str::npos) { i = e + 2; continue; }
+        if (c == U'#') { i = std::min(text.find(U'\n', i), text.size()); continue; }
+        if (c == U'@' && (at(i + 1) == U'\'' || at(i + 1) == U'"')) {      // @' a here-string '@
+            char32_t q = at(i + 1);
+            for (k = i + 2; at(k) == U' ' || at(k) == U'\t';) ++k;
+            size_t from = newline(k), to = Str::npos;
+            for (size_t b = from; from && b < text.size() && to == Str::npos; ++b)
+                if ((e = newline(b)) && at(e) == q && at(e + 1) == U'@') to = b;
+            if (to != Str::npos) { cmd.push_back(ps_item(text.substr(from, to - from), q)); i = e + 2; continue; }
+            k = i;
+        }
+        if (c == U'*' || digit(c)) ++k;                                    // 2>&1, *> f
+        if (at(k) == U'>') {
+            bool add = at(k + 1) == U'>';
+            k += add ? 2 : 1;
+            if (at(k) == U'&' && k + 1 < text.size() && digit(text[k + 1])) { i = k + 2; continue; }
+            while (at(k) == U' ' || at(k) == U'\t') ++k;
+            i = k;
+            PsWord w = ps_word(text, i);
+            if (!w.empty()) cmd.push_back({add ? 'a' : '>', w, {}});
+            continue;
+        }
+        bool twice = (c == U'|' || c == U'&') && at(i + 1) == c;
+        bool opens = ((c == U'$' || c == U'@') && at(i + 1) == U'(') || (c == U'@' && at(i + 1) == U'{');
+        if (twice || opens || in(U"|;\n&(){}", c)) {
+            i += twice || opens ? 2 : 1;
+            char32_t last = text[i - 1];
+            if (last == U'(' || last == U'{') {
+                PsItem group{last == U'{' && !opens ? '{' : '(', {}, {}};
+                group.inner = ps_read(text, i, last == U'{' ? U'}' : U')', depth + 1);
+                cmd.push_back(std::move(group));
+                if (at(i) == U'.' && (e = words_end(text, i + 1)) > i + 1) i = starts(text, e, U"()") ? e + 2 : e;   // (irm URL).Content
+            } else if (c == U')' || c == U'}') {
+                if (c == shut) break;
+            } else if (c == U'&' && !twice && cmd.empty()) called = true;  // & 'git' push: the call operator
+            else end(twice || c != U'|');
+            continue;
+        }
+        size_t from = i;
+        PsWord w = ps_word(text, i);
+        if (cmd.empty() && !w.empty() && w[0].how && !called) cmd.push_back(ps_item(U"echo"));   // a string alone is printed
+        if (!w.empty()) cmd.push_back(called && cmd.empty() ? ps_item(ps_plain(w)) : PsItem{'w', w, {}});
+        called = false;
+        i = std::max(i, from + 1);
+    }
+    end(true);
+    return statements;
+}
+
+Str ps_quoted(const PsWord& w, bool path = false) {
+    Str out;
+    for (auto& p : w) out += ps_text(path ? replaced(p.text, U"\\", U"/") : p.text, p.how != U'\'');
+    bool safe = !out.empty() && std::all_of(out.begin(), out.end(), [](char32_t c) { return word(c) || in(U"./:@%+=~*?-", c); });
+    return safe ? out : U"\"" + out + U"\"";
+}
+
+PsWords ps_list(const PsWord& w) {                     // a,b,'c' is three words
+    PsWords out(1), some;
+    for (auto& p : w) {
+        Words pieces = p.how ? Words{p.text} : split(p.text, U',');
+        for (size_t k = 0; k < pieces.size(); ++k) {
+            if (k) out.emplace_back();
+            if (!pieces[k].empty()) out.back().push_back({pieces[k], p.how});
+        }
+    }
+    for (auto& x : out) if (!x.empty()) some.push_back(x);
+    return some;
+}
+
+void more(PsWords& to, const PsWords& from) { to.insert(to.end(), from.begin(), from.end()); }
+PsWords plus(PsWords a, const PsWords& b) { more(a, b); return a; }
+PsWords cut(const PsWords& w, size_t a, size_t b = Str::npos) {           // w[a:b]
+    b = std::min(b, w.size());
+    return a < b ? PsWords(w.begin() + a, w.begin() + b) : PsWords();
+}
+
+void ps_args(const PsCmd& cmd, size_t i, PsNamed& named, PsWords& plain) {
+    auto put = [&](const Str& name, PsValue v) {
+        for (auto& kv : named) if (kv.first == name) { kv.second = std::move(v); return; }
+        named.emplace_back(name, std::move(v));
+    };
+    while (i < cmd.size()) {
+        const PsItem& p = cmd[i++];
+        if (p.kind != 'w') continue;
+        Str t = ps_plain(p), value;
+        size_t e = 0;
+        bool flag = !p.word[0].how && t.size() > 1 && t[0] == U'-' && letter(t[1]);
+        if (flag) {                                    // -([A-Za-z]\w*)(?::(.*))?$
+            e = words_end(t, 1);
+            if (e < t.size() && t[e] == U':') value = t.substr(e + 1);
+            else flag = e == t.size() || (t[e] == U'\n' && e + 1 == t.size());
+        }
+        if (!flag) { more(plain, ps_list(p.word)); continue; }
+        Str name = lower(t.substr(1, e - 1));
+        auto sw = std::find_if(PS_SWITCH.begin(), PS_SWITCH.end(), [&](const Str& s) { return starts(s, name); });
+        if ((sw != PS_SWITCH.end() && name != U"f" && name != U"n") || name == U"fo" || name == U"f")
+            put(sw != PS_SWITCH.end() ? *sw : name, {false, lower(value) != U"$false", {}});
+        else if (!value.empty()) put(name, {true, false, {{{value, 0}}}});
+        else if (i < cmd.size() && cmd[i].kind == 'w') put(name, {true, false, ps_list(cmd[i++].word)});
+    }
+}
+
+PsWords ps_named(const PsNamed& named, std::initializer_list<const char32_t*> names) {
+    for (auto& kv : named)
+        if (kv.second.list && std::any_of(names.begin(), names.end(), [&](const char32_t* n) { return starts(Str(n), kv.first); })) return kv.second.words;
+    return {};
+}
+bool ps_on(const PsNamed& named, const Str& name) {    // named.get(name), as a condition
+    for (auto& kv : named) if (kv.first == name) return kv.second.list ? !kv.second.words.empty() : kv.second.on;
+    return false;
+}
+
+PsWords ps_array(const PsCmd& rest) {
+    if (rest.size() != 1) return {};
+    if (rest[0].kind == 'w') return ps_list(rest[0].word);
+    PsWords out;
+    if (rest[0].kind != '(') return out;
+    const PsWord echo = {{U"echo", 0}};
+    for (auto& pipe : rest[0].inner) {
+        if (pipe.size() != 1 || pipe[0][0].kind != 'w' || !(pipe[0][0].word == echo)) return {};
+        for (auto& p : pipe[0]) if (p.kind != 'w') return {};
+        for (size_t k = 1; k < pipe[0].size(); ++k) more(out, ps_list(pipe[0][k].word));
+    }
+    return out;
+}
+
+PsWords ps_program(const PsCmd& given) {
+    const PsCmd& cmd = given.size() == 1 && given[0].kind == '(' && given[0].inner.size() == 1 && given[0].inner[0].size() == 1
+                           ? given[0].inner[0][0] : given;
+    if (cmd.size() < 2 || cmd[1].kind != 'w' || starts(ps_plain(cmd[1]), U"-")) return {};
+    Str name = lower(ps_plain(cmd[0]));
+    return name == U"get-command" || name == U"gcm" ? PsWords{cmd[1].word} : PsWords{};
+}
+
+const PsHeld* ps_held(const PsKnown& known, const Str& name) { auto it = known.find(name); return it == known.end() ? nullptr : &it->second; }
+
+Str ps_live(const PsWord& w, const PsKnown& known) {
+    Str out;
+    for (auto& p : w)
+        for (size_t i = 0; i < p.text.size();) {
+            PsVar v;
+            if (p.how == U'\'' || !ps_variable(p.text, i, v)) { out += p.text[i++]; continue; }
+            const PsHeld* got = p.text[i + 1] == U'{' || !v.env ? ps_held(known, lower(v.name)) : nullptr;
+            out += got && !got->code && got->words.size() == 1 ? ps_plain(got->words[0]) : p.text.substr(i, v.end - i);
+            i = v.end;
+        }
+    return out;
+}
+
+PsCmd ps_filled(PsCmd cmd, const PsKnown& known) {
+    if (cmd.size() > 1 && cmd[0].kind == 'w' && cmd[0].word == PsWord{{U"return", 0}} && cmd[1].kind == 'w' && !cmd[1].word[0].how) cmd.erase(cmd.begin());
+    if (cmd.size() > 1 && cmd[0].kind != 'w') {
+        PsWords named = ps_program({cmd[0]});
+        if (!named.empty()) cmd[0] = {'w', named[0], {}};
+    }
+    PsCmd out;
+    for (size_t k = 0; k < cmd.size(); ++k) {
+        const PsItem& p = cmd[k];
+        const PsHeld* held = nullptr;
+        if (p.kind == 'w' && p.word.size() == 1 && !p.word[0].how) {
+            const Str& t = p.word[0].text;
+            if (t.size() > 1 && (t[0] == U'$' || t[0] == U'@') && words_end(t, 1) == t.size()) held = ps_held(known, lower(t.substr(1)));
+        }
+        Str next = k == 0 && cmd.size() > 1 ? ps_plain(cmd[1]) : Str();
+        bool runs = !next.empty() && (letter(next[0]) || next[0] == U'.' || undollared(next) == U"-C" || undollared(next) == U"-c");
+        if (held && !held->code && (held->words.size() > 1 || runs)) for (auto& w : held->words) out.push_back({'w', w, {}});
+        else out.push_back(p);
+    }
+    return out;
+}
+
+bool ps_unreadable(const PsWord& w, const PsKnown& known) {
+    for (auto& p : w) {
+        if (p.how == U'\'') continue;
+        if (p.text.find(U"$_") != Str::npos) return true;
+        for (size_t i = 0; i < p.text.size();) {
+            PsVar v;
+            if (!ps_variable(p.text, i, v)) { ++i; continue; }
+            Str name = lower(v.name);
+            if (!v.env && name != U"home" && name != U"pwd" && !ps_held(known, name)) return true;
+            i = v.end;
+        }
+    }
+    return false;
+}
+
+Str ps_verb(const Str& name) {
+    for (auto& kv : PS_NAMES) if (in(kv.second, name)) return kv.first;
+    return Str();
+}
+bool ps_env(const Str& t, size_t& at) {                // (?i)env:[\\/]?
+    if (!like(t, 0, "env:", &at)) return false;
+    if (at < t.size() && (t[at] == U'\\' || t[at] == U'/')) ++at;
+    return true;
+}
+bool ps_path(const Str& t) {                           // .\x, C:\x, ~\x, dir\x, on one line
+    size_t k = 0;
+    while (k < t.size() && (word(t[k]) || t[k] == U'.' || t[k] == U'-')) ++k;
+    if (!k && !t.empty() && t[0] == U'~') k = 1;
+    if (k == 1 && letter(t[0]) && t.size() > 1 && t[1] == U':') k = 2;
+    return k && k < t.size() && t[k] == U'\\' && undollared(t).find_first_of(U"\r\n", k) == Str::npos;
+}
+
+Str posix(const Str& command, int depth = 0);
+Str ps_pipe(const PsPipe& pipe, PsKnown& known, bool kept = false);
+
+Str ps_command(PsCmd cmd, const PsPipe& pipe, size_t place, PsKnown& known, Words& first) {   // `before` is pipe[:place]; what runs before it: first
+    cmd = ps_filled(std::move(cmd), known);
+    Words out, said;
+    std::vector<Str> held(cmd.size());
+    for (auto& p : cmd) {
+        if (p.kind != 'w') continue;
+        for (auto& part : p.word) {                    // "... $(irm URL) ..."
+            if (part.how != U'"') continue;
+            for (size_t at = part.text.find(U"$("); at != Str::npos; at = part.text.find(U"$(", at)) {
+                at += 2;
+                for (auto& s : ps_read(part.text, at, U')')) first.push_back(ps_pipe(s, known, true));
+            }
+        }
+    }
+    said = first;
+    for (size_t k = 0; k < cmd.size(); ++k) {          // ( ... ) and { ... }: what they hold runs too
+        if (cmd[k].kind != '(' && cmd[k].kind != '{') continue;
+        Words inner;
+        for (auto& s : cmd[k].inner) inner.push_back(ps_pipe(s, known, cmd[k].kind == '('));
+        first.insert(first.end(), inner.begin(), inner.end());
+        if (cmd[k].kind == '(' && cmd[0].kind == 'w') { Str all = lined(inner, U"\n"); held[k] = U"$(" + (all.empty() ? Str(U":") : all) + U")"; }
+        else said.insert(said.end(), inner.begin(), inner.end());
+    }
+    size_t spot = cmd.size();
+    PsCmd words;
+    for (size_t k = 0; k < cmd.size(); ++k) {
+        if (cmd[k].kind == 'w') { if (words.empty()) spot = k; words.push_back(cmd[k]); }
+        if (cmd[k].kind == '>' || cmd[k].kind == 'a')
+            out.push_back((cmd[k].kind == 'a' ? U">> " : U"> ") + (lower(ps_plain(cmd[k].word)) == U"$null" ? Str(U"/dev/null") : ps_quoted(cmd[k].word, true)));
+    }
+    auto line = [&](Words w) { w.insert(w.end(), out.begin(), out.end()); return join(w, U" "); };
+    if (words.empty()) return out.empty() ? Str() : line({U":"});
+    Str name = ps_plain(words[0]);
+    if (words.size() == 1 && !name.empty() && name[0] == U'$') {           // \$\{?env:(\w+)\}?: a variable alone is printed
+        size_t a = name.size() > 1 && name[1] == U'{' ? 2 : 1, b = 0;
+        if (like(name, a, "env:", &a) && (b = words_end(name, a)) > a && (b == name.size() || (name[b] == U'}' && b + 1 == name.size())))
+            return line({U"echo \"${" + name.substr(a, b - a) + U"}\""});
+    }
+    Str low = lower(name);
+    if ((low == U"foreach-object" || low == U"foreach" || low == U"%") && place)   // X | % { Remove-Item $_ } is X | Remove-Item
+        for (auto& part : cmd) {
+            if (part.kind != '{') continue;
+            for (auto& s : part.inner) {
+                if (s.size() != 1 || s[0][0].kind != 'w' || ps_verb(lower(ps_plain(s[0][0]))) != U"rm") continue;
+                PsCmd rest;
+                bool any = false;
+                for (size_t k = 0; k < s[0].size(); ++k) {
+                    bool each = ps_plain(s[0][k]).find(U"$_") != Str::npos;
+                    any = any || (k && each);
+                    if (!each) rest.push_back(s[0][k]);
+                }
+                Words unused;
+                if (any) return ps_command(rest, pipe, place, known, unused);
+            }
+        }
+    size_t cwd = 0;
+    if ((like(name, 0, "$PWD", &cwd) || like(name, 0, "$PSScriptRoot", &cwd)) && cwd < name.size() && (name[cwd] == U'\\' || name[cwd] == U'/')) {
+        name = U"./" + name.substr(cwd + 1);           // & "$PWD\x.ps1"
+        words[0] = cmd[spot] = ps_item(name, U'\'');
+        low = lower(name);
+    }
+    if (starts(name, U"$") || in(PS_NO_PROGRAM, low)) return Str();
+    if (name == U".") {                                // . .\x.ps1 reads a script into this session
+        Words all = {U"."};
+        for (size_t k = 1; k < words.size(); ++k) all.push_back(ps_quoted(words[k].word, true));
+        return all.size() > 1 ? join(all, U" ") : Str();
+    }
+    Str verb = ps_verb(lower(base(replaced(name, U"\\", U"/"))));
+    if (verb.empty()) {
+        if (low == U"measure-object" || low == U"measure") return U"wc -l";
+        Words typed;
+        for (size_t k = 0; k < cmd.size(); ++k) {
+            Str w = cmd[k].kind == 'w' ? ps_quoted(cmd[k].word, ps_path(ps_plain(cmd[k]))) : held[k];
+            if (!w.empty()) typed.push_back(w);
+        }
+        first = said;                                  // git push origin (git branch --show-current): a $(...)
+        return line(typed);
+    }
+    PsNamed named;
+    PsWords plain;
+    ps_args(words, 1, named, plain);
+    PsWords paths = ps_named(named, {U"path", U"literalpath", U"filepath"});
+    auto quoted = [&](Words& to, const PsWords& from) { for (auto& w : from) to.push_back(ps_quoted(w)); };
+    auto keep = [&](Words& to, const PsWords& from) { for (auto& w : from) if (!ps_unreadable(w, known)) to.push_back(ps_quoted(w, true)); };
+    if (ps_on(named, U"whatif")) return Str();         // a dry run does nothing
+    PsWords all = plus(paths, plain);
+    Str one = all.empty() ? Str() : ps_plain(all[0]);
+    size_t at = 0;
+    Words said_ = {verb};
+    if (verb == U"rm") {
+        PsWords aim;
+        bool deep = ps_on(named, U"recurse");
+        auto slash = [](const PsWord& w) { Str t = ps_plain(w); return t.size() == 2 && t[0] == U'/' && letter(t[1]); };   // cmd's rd /s /q
+        for (auto& w : plain) deep = deep || (slash(w) && lower(ps_plain(w)) == U"/s");
+        for (size_t k = 0; k < all.size(); ++k) {
+            Str t = ps_plain(all[k]);
+            bool drive = like(t, 0, "env:") || like(t, 0, "variable:") || like(t, 0, "function:") || like(t, 0, "alias:") ||
+                         (like(t, 0, "hk") && t.size() > 4 && word(t[2]) && word(t[3]) && t[4] == U':');
+            if (!drive && (k < paths.size() || !slash(all[k]))) aim.push_back(all[k]);
+        }
+        const PsCmd* source = nullptr;
+        bool only = false;
+        for (size_t k = 0; k < place; ++k) {
+            Str b = lower(ps_plain(pipe[k][0]));
+            if (!source && ps_verb(b) == U"ls") source = &pipe[k];
+            b = undollared(b);
+            only = only || (pipe[k][0].kind == 'w' && (b == U"where-object" || b == U"where" || b == U"?" || b == U"select-object" || b == U"select"));
+        }
+        if (source && aim.empty()) {                   // Get-ChildItem X | Remove-Item
+            PsNamed got;
+            PsWords where;
+            ps_args(*source, 1, got, where);
+            PsWords narrow = ps_named(got, {U"filter", U"include"}), folder = ps_named(got, {U"path", U"literalpath"});
+            if (narrow.empty()) narrow = cut(where, 1, 2);
+            if (folder.empty()) folder = cut(where, 0, 1);
+            if (folder.empty()) folder = {{{U".", 0}}};
+            Words find = {U"find"};
+            keep(find, cut(folder, 0, 1));
+            if (find.size() == 1) return Str();
+            if (!narrow.empty()) { find.push_back(U"-name"); find.push_back(ps_quoted(narrow[0])); }
+            else if (only) { find.push_back(U"-newer"); find.push_back(U"x"); }
+            else if (!deep && !ps_on(got, U"recurse")) { find.push_back(U"-maxdepth"); find.push_back(U"1"); }
+            find.push_back(U"-delete");
+            return join(find, U" ");
+        }
+        if (deep) said_.push_back(U"-r");
+        if (ps_on(named, U"force")) said_.push_back(U"-f");
+        size_t was = said_.size();
+        keep(said_, aim);
+        return said_.size() > was ? join(said_, U" ") : Str();
+    }
+    if (verb == U"mv" || verb == U"cp") { keep(said_, all); keep(said_, ps_named(named, {U"destination"})); return join(said_, U" "); }
+    if (verb == U"ls" || verb == U"item") {
+        Str rest = ps_env(one, at) ? undollared(one.substr(at)) : Str();
+        if (at && rest.find(U'\n') == Str::npos) return line({rest.empty() || rest == U"*" ? Str(U"env") : U"printenv " + ps_quoted({{rest, 0}})});
+        said_ = {U"ls"};
+        keep(said_, all);
+        return line(said_);
+    }
+    if (verb == U"cat" && ps_env(one, at)) {
+        Str rest = undollared(one.substr(at));
+        if (!rest.empty() && words_end(rest, 0) == rest.size()) return U"printenv " + rest;
+    }
+    if (verb == U"grep") {
+        quoted(said_, plus(ps_named(named, {U"pattern"}), cut(plain, 0, 1)));
+        keep(said_, plus(cut(plain, 1), paths));
+        return line(said_);
+    }
+    if (verb == U"tee") {
+        bool add = low == U"add-content" || low == U"ac" || ps_on(named, U"append");
+        Words aim;
+        keep(aim, paths.empty() ? cut(plain, 0, 1) : paths);
+        if (place) { if (add) said_.push_back(U"-a"); said_.insert(said_.end(), aim.begin(), aim.end()); return join(said_, U" "); }
+        PsWords value = ps_named(named, {U"value", U"inputobject"});
+        said_ = {U"echo"};
+        quoted(said_, value.empty() ? cut(plain, paths.empty() ? 1 : 0) : value);
+        said_.push_back(add ? U">>" : U">");
+        said_.insert(said_.end(), aim.begin(), aim.end());
+        return aim.empty() ? Str() : join(said_, U" ");
+    }
+    if (verb == U"curl") {
+        PsWords saved = ps_named(named, {U"outfile", U"destination", U"o"});
+        quoted(said_, plus(ps_named(named, {U"uri", U"source"}), plain));
+        if (saved.empty()) return line(said_);
+        said_.push_back(U"-o");
+        keep(said_, saved);
+        return join(said_, U" ");
+    }
+    if (verb == U"kill") {
+        PsWords who = ps_named(named, {U"name", U"processname"});
+        for (auto& kv : named) if (kv.first == U"name" && !kv.second.list && kv.second.on) who = plain;
+        said_ = {who.empty() ? Str(U"kill") : Str(U"pkill")};
+        quoted(said_, who.empty() ? plus(ps_named(named, {U"id"}), plain) : who);
+        return join(said_, U" ");
+    }
+    if (verb == U"stop") {
+        said_.clear();
+        for (auto& w : plus(plain, ps_named(named, {U"name"}))) said_.push_back(U"systemctl stop " + ps_quoted(w));
+        return join(said_, U"\n");
+    }
+    if (verb == U"start") {                            // one string is split as Windows does
+        PsWords run = ps_named(named, {U"filepath"});
+        said_.clear();
+        quoted(said_, cut(run.empty() ? plain : run, 0, 1));
+        for (auto& w : plus(ps_named(named, {U"argumentlist", U"args"}), cut(plain, 1))) {
+            Str t = ps_plain(w);
+            for (size_t i = spaces_end(t, 0); i < t.size(); i = spaces_end(t, i)) {
+                size_t e = t[i] == U'"' ? t.find(U'"', i + 1) : Str::npos;
+                if (e == Str::npos) for (e = i; e < t.size() && !space(t[e]);) ++e; else ++e;
+                Str g = t.substr(i, e - i);
+                size_t a = g.find_first_not_of(U'"');
+                said_.push_back(ps_quoted({{a == Str::npos ? Str() : g.substr(a, g.find_last_not_of(U'"') + 1 - a), 0}}));
+                i = e;
+            }
+        }
+        return join(said_, U" ");
+    }
+    if (verb == U"iex") {
+        PsWords code = ps_named(named, {U"command"});
+        if (code.empty()) code = plain;
+        if (!code.empty()) {
+            Str var = ps_plain(code[0]);
+            const PsHeld* got = ps_held(known, lower(var.substr(std::min(var.find_first_not_of(U'$'), var.size()))));
+            if (got && got->code) first.push_back(got->text);              // $s = irm URL; iex $s
+            else if (got) code = got->words;                               // $s = 'git push'; iex $s
+        }
+        if (!first.empty()) { Str runs = U"eval \"$(" + lined(first, U" ; ") + U")\""; first.clear(); return runs; }
+        Str text;
+        for (auto& w : code) text += ps_live(w, known);
+        return code.empty() ? Str(U"bash") : posix(text);
+    }
+    if (verb == U"cat" || verb == U"cd") keep(said_, all); else quoted(said_, plain);
+    return line(said_);
+}
+
+Str ps_pipe(const PsPipe& pipe, PsKnown& known, bool kept) {
+    const PsCmd& cmd = pipe[0];
+    std::vector<const PsItem*> head;
+    for (auto& p : cmd) if (p.kind == 'w') head.push_back(&p);
+    Str started = cmd[0].kind == 'w' ? ps_plain(cmd[0]) : Str(), var, op, tail_;
+    if (starts(started, U"$")) {                       // \$(?:env:)?(\w+)(\+?=)?(.*)$
+        size_t a = 1, e;
+        if (like(started, 1, "env:", &e) && words_end(started, e) > e) a = e;
+        size_t b = words_end(started, a);
+        var = started.substr(a, b - a);
+        if (starts(started, b, U"+=")) op = U"+="; else if (starts(started, b, U"=")) op = U"=";
+        tail_ = started.substr(b + op.size());
+    }
+    Str second = head.size() > 1 ? ps_plain(*head[1]) : Str();
+    if (!var.empty() && (!op.empty() || second == U"=" || second == U"+=")) {
+        PsCmd rest;
+        if (!tail_.empty()) {                          // $x='text', no spaces
+            PsWord glued = cmd[0].word;
+            glued[0].text = slice(glued[0].text, started.size() - tail_.size());
+            glued.erase(std::remove_if(glued.begin(), glued.end(), [](const PsPart& p) { return p.text.empty(); }), glued.end());
+            rest.push_back({'w', glued, {}});
+        }
+        for (size_t k = op.empty() ? 2 : 1; k < cmd.size(); ++k) rest.push_back(cmd[k]);
+        Str key = lower(var);
+        bool env = lower(started).find(U"env:") != Str::npos;
+        auto ran_ = [&] { if (rest.empty()) return Str(); PsPipe p = pipe; p[0] = rest; return ps_pipe(p, known, true); };
+        if (op == U"+=" || second == U"+=") {
+            bool had = ps_held(known, key) != nullptr;
+            PsHeld old = had ? known[key] : PsHeld{true, U"", {}};
+            known.erase(key);
+            PsWords extra = pipe.size() == 1 ? ps_array(rest) : PsWords();
+            if (!old.code && !old.words.empty() && !extra.empty() && !env) {                    // $a += 'main'
+                if (old.words.size() > 1) more(old.words, extra);
+                else old.words[0].insert(old.words[0].end(), extra[0].begin(), extra[0].end());
+                known[key] = old;
+                return old.words.size() == 1 ? var + U"=" + ps_quoted(old.words[0]) : Str();
+            }
+            return lined({ran_(), had ? var + U"=\"${_}\"" : Str()}, U"\n");                    // what it holds now is not known
+        }
+        if (pipe.size() == 1 && rest.size() == 1 && rest[0].kind == 'w') {
+            Str t = ps_plain(rest[0]);
+            size_t dots = 0;
+            while (dots < 2 && dots < t.size() && t[dots] == U'.') ++dots;
+            bool runs = !t.empty() && (letter(t[0]) || (dots < t.size() && (t[dots] == U'\\' || t[dots] == U'/')));
+            if (rest[0].word[0].how || !runs) {
+                if (env || ps_unreadable(rest[0].word, known)) return Str();
+                known[key] = {false, U"", ps_array(rest)};
+                return var + U"=" + ps_quoted(rest[0].word);
+            }
+        }
+        if (pipe.size() == 1) {                        // $a = @('push', 'origin'); git @a
+            PsWords held;
+            if (!rest.empty() && (rest[0].kind != 'w' || ps_list(rest[0].word).size() > 1)) held = ps_array(rest);
+            if (held.empty()) held = ps_program(rest);
+            if (!held.empty()) { known[key] = {false, U"", held}; return Str(); }
+        }
+        Str ran = ran_();
+        if (starts(ran, U"git ") && ran.find(U'\n') == Str::npos && !env) return var + U"=$(" + ran + U")";
+        if (starts(ran, U"curl ") && ran.find(U" -o ") == Str::npos) known[key] = {true, ran, {}};
+        return ran;
+    }
+    if (kept && pipe.size() == 1 && cmd.size() == 1 && starts(started, U"$")) return Str();
+    Words first, runs;
+    for (size_t k = 0; k < pipe.size(); ++k) {
+        Words ahead;
+        Str text = ps_command(pipe[k], pipe, k, known, ahead);
+        first.insert(first.end(), ahead.begin(), ahead.end());
+        if (!text.empty()) runs.push_back(text);
+    }
+    if (!runs.empty()) first.push_back(join(runs, U" | "));
+    return lined(first, U"\n");
+}
+
+Str utf16(const std::string& b) {                      // b.decode("utf-16-le", "replace")
+    Str out;
+    auto unit = [&](size_t i) { return char32_t(static_cast<unsigned char>(b[i]) | static_cast<unsigned char>(b[i + 1]) << 8); };
+    size_t i = 0;
+    for (; i + 1 < b.size(); i += 2) {
+        char32_t c = unit(i);
+        if (c >= 0xD800 && c < 0xDC00 && i + 3 < b.size() && unit(i + 2) >= 0xDC00 && unit(i + 2) < 0xE000) {
+            out += 0x10000 + ((c - 0xD800) << 10) + (unit(i + 2) - 0xDC00);
+            i += 2;
+        } else if (c >= 0xD800 && c < 0xDC00 && i + 3 >= b.size()) { out += U'\xFFFD'; return out; }   // cut short: one sign for the rest
+        else out += c >= 0xD800 && c < 0xE000 ? U'\xFFFD' : c;
+    }
+    return i < b.size() ? out + U'\xFFFD' : out;
+}
+
+Str ps_nested(const Words& argv) {
+    if (argv.empty()) return Str();
+    Str name = lower(base(replaced(argv[0], U"\\", U"/")));
+    if (name.size() >= 4 && name.compare(name.size() - 4, 4, U".exe") == 0) name.resize(name.size() - 4);
+    bool cmd = name == U"cmd";
+    if (!cmd && name != U"pwsh" && name != U"powershell") return Str();
+    for (size_t i = 1; i < argv.size(); ++i) {
+        Str flag = lower(argv[i]);
+        if (cmd) { if (in({U"/c", U"/k", U"//c", U"//k"}, flag)) return join(argv, U" ", i + 1); continue; }
+        if (flag.size() > 1 && starts(Str(U"-command"), flag)) return join(argv, U" ", i + 1);
+        if (flag == U"-e" || flag == U"-ec" || (starts(flag, U"-en") && words_end(flag, 1) == flag.size())) {
+            std::string bytes;
+            return i + 1 < argv.size() && b64bytes(argv[i + 1], bytes) ? utf16(bytes) : Str();
+        }
+        if ((flag.size() > 1 && starts(Str(U"-file"), flag)) || (flag.size() >= 4 && flag.compare(flag.size() - 4, 4, U".ps1") == 0)) return Str();
+        if (!starts(flag, U"-")) return join(argv, U" ", i);               // powershell "git push": the text alone is -Command
+        for (const char32_t* p : {U"-ex", U"-ep", U"-w", U"-v", U"-inp", U"-o", U"-config", U"-cus", U"-se", U"-ps"})
+            if (starts(flag, Str(p))) { ++i; break; }                      // these take a value
+    }
+    return Str();
+}
+
+// The .NET calls posix() puts in words. Each reader answers where its match at t[i] ends (0: none) and what to put there.
+Str ps_calls(Str text) {
+    size_t e = 0;
+    auto at = [&](size_t k) { return k < text.size() ? text[k] : U'\0'; };
+    auto type = [&](size_t i, const char* space_, std::initializer_list<const char*> names) {      // \[(?:System\.)?A|B
+        if (at(i) != U'[') return false;
+        ++i;
+        like(text, i, space_, &i);
+        for (const char* n : names) if (like(text, i, n, &e)) return true;
+        return false;
+    };
+    auto first_arg = [&](Str& arg) {                   // \s*([^,)]+)[^)]*\)
+        size_t a = spaces_end(text, e), b = std::min(text.find_first_of(U",)", a), text.size()), shut = text.find(U')', b);
+        if (a == b && a > e) --a;
+        if (a == b || shut == Str::npos) return false;
+        arg = text.substr(a, b - a);
+        e = shut + 1;
+        return true;
+    };
+    auto quote = [&](size_t k) { return at(k) == U'\'' || at(k) == U'"'; };
+    auto pass = [&](const std::function<bool(size_t, Str&)>& reads) {
+        Str out, put;
+        for (size_t i = 0; i < text.size();) {
+            if (reads(i, put)) { out += put; i = e; } else out += text[i++];
+        }
+        text.swap(out);
+    };
+    pass([&](size_t i, Str& put) {
+        if (!type(i, "System.", {"Environment]::GetEnvironmentVariables("}) || (e = text.find(U')', e)) == Str::npos) return false;
+        ++e;
+        put = U" Get-ChildItem Env: ";
+        return true;
+    });
+    pass([&](size_t i, Str& put) {
+        if (!type(i, "System.", {"Environment]::GetEnvironmentVariable("})) return false;
+        size_t a = spaces_end(text, e) + 1, b = words_end(text, a);
+        if (!quote(a - 1) || b == a || !quote(b) || (e = text.find(U')', b)) == Str::npos) return false;
+        ++e;
+        put = U" $env:" + text.substr(a, b - a) + U" ";
+        return true;
+    });
+    pass([&](size_t i, Str& put) {
+        if (at(i) != U'(' || !like(text, spaces_end(text, i + 1), "New-Object", &e)) return false;
+        size_t a = spaces_end(text, e);
+        if (a == e) return false;
+        like(text, a, "System.", &a);
+        if (!like(text, a, "Net.WebClient", &a) || at(a = spaces_end(text, a)) != U')') return false;
+        if (!like(text, a, ").DownloadString(", &e) && !like(text, a, ").DownloadData(", &e)) return false;
+        a = spaces_end(text, e);
+        size_t b = quote(a) ? text.find_first_of(U"'\"", a + 1) : at(a) == U'$' ? words_end(text, a + 1) : a;
+        if (b == Str::npos || b <= a + (quote(a) ? 0 : 1)) return false;
+        b += quote(a) ? 1 : 0;
+        e = spaces_end(text, b);
+        if (at(e) != U')') return false;
+        ++e;
+        put = U"(irm " + text.substr(a, b - a) + U")";
+        return true;
+    });
+    pass([&](size_t i, Str& put) {
+        if (at(i) != U'&') return false;
+        size_t a = spaces_end(text, i + 1);
+        if (at(a) == U'(') a = spaces_end(text, a + 1);
+        put = U"iex (";
+        return type(a, "System.Management.Automation.", {"scriptblock]::Create("});
+    });
+    pass([&](size_t i, Str& put) {
+        Str arg;
+        if (!type(i, "System.", {"IO.Directory]::Delete(", "IO.File]::Delete("}) || !first_arg(arg)) return false;
+        put = U" Remove-Item -Recurse " + arg + U" ";
+        return true;
+    });
+    pass([&](size_t i, Str& put) {
+        Str arg;
+        if (type(i, "System.", {"IO.File]::ReadAll"})) {
+            size_t b = words_end(text, e);
+            if (b == e || at(b) != U'(') return false;
+            e = b + 1;
+        } else if (!type(i, "System.", {"IO.File]::ReadLines(", "IO.File]::OpenText("})) return false;
+        if (!first_arg(arg)) return false;
+        put = U" Get-Content " + arg + U" ";
+        return true;
+    });
+    return text;
+}
+
+std::vector<Words> commands_of(Str text, bool slashes);
+
+Str posix(const Str& command, int depth) {
+    Str text = ps_calls(command);
+    Words lines;
+    try {
+        PsKnown known;
+        size_t i = 0;
+        for (auto& pipe : ps_read(text, i)) lines.push_back(ps_pipe(pipe, known));
+    } catch (const Unreadable&) {
+        return command;
+    }
+    lines = {lined(lines, U"\n")};
+    if (depth < 4)
+        for (auto& argv : commands_of(lines[0], false)) { Str code = ps_nested(argv); if (!code.empty()) lines.push_back(posix(code, depth + 1)); }
+    return join(lines, U"\n");
+}
+
+bool ps_inside(const Str& t) {                         // _PS_INSIDE, or cmd /c
+    for (size_t i = 0; i < t.size(); ++i) {
+        size_t e;
+        if (like(t, i, "cmd", &e) && (i == 0 || !word(t[i - 1]))) {        // \bcmd(?:\.exe)?\s+/{1,2}[ck]\b
+            like(t, e, ".exe", &e);
+            size_t a = spaces_end(t, e);
+            if (a > e && a < t.size() && t[a] == U'/') {
+                a += starts(t, a, U"//") ? 2 : 1;
+                if ((like(t, a, "c") || like(t, a, "k")) && !(a + 1 < t.size() && word(t[a + 1]))) return true;
+            }
+        }
+        if ((like(t, i, "pwsh", &e) || like(t, i, "powershell", &e)) && (i == 0 || space(t[i - 1]) || in(U";&|(/\\", t[i - 1]))) {
+            like(t, e, ".exe", &e);
+            if (e < t.size() && (t[e] == U'\'' || t[e] == U'"')) ++e;
+            if (e < t.size() && space(t[e])) return true;
+        }
+    }
+    return false;
+}
+
+std::vector<Words> commands_of(Str text, bool slashes) {                  // commands()
+    std::vector<Words> found;
+    text.erase(std::remove(text.begin(), text.end(), U'\0'), text.end());   // NUL is our marker; bash drops it too
+    try {
+        run(text, slashes, 0, Printed(), found);
+    } catch (const Unreadable&) {
+        found = {{OPAQUE}};
+    }
+    return found;
+}
+
 // ---- the line as typed (mainpush.refuse) ------------------------------------------------------------------
 Str code_of(Str text) {                                // code_of: a heredoc fed to cat or tee is taken out, code stays
     static const std::vector<Str> WRAPS = {U"sudo", U"env", U"nohup", U"time", U"command", U"exec", U"nice", U"timeout", U"xargs", U"doas"};
@@ -1116,18 +1944,31 @@ bool fits(const std::string& name, const std::string& pattern) { return glob_fit
 const char* const OPAQUE = "<code that cannot be read here>";
 
 std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes) {
-    std::vector<Words> found;
-    Str text = to_str(command);
-    text.erase(std::remove(text.begin(), text.end(), U'\0'), text.end());   // NUL is our marker; bash drops it too
-    try {
-        ::run(text, slashes, 0, Printed(), found);
-    } catch (const Unreadable&) {
-        found = {{::OPAQUE}};
-    }
     std::vector<std::vector<std::string>> out;
-    for (auto& argv : found) {
+    for (auto& argv : commands_of(to_str(command), slashes)) {
         out.emplace_back();
         for (auto& w : argv) out.back().push_back(to_utf8(w));
+    }
+    return out;
+}
+
+std::string posix(const std::string& command) { return to_utf8(::posix(to_str(command))); }
+
+std::vector<std::pair<std::string, bool>> lines(const Json& ev) {
+    std::string line = command(ev), tool = ev["tool_name"].kind == Json::Str ? ev["tool_name"].str : "";
+    bool shell = ev["tool_input"].is_obj();
+    if (tool == "PowerShell") return {{shell ? posix(line) : line, false}};
+#ifdef _WIN32
+    const bool slashes = true;                         // os.name == "nt"
+#else
+    const bool slashes = false;
+#endif
+    std::vector<std::pair<std::string, bool>> out = {{line, slashes}};
+    Str text = to_str(line);
+    if (shell && (tool == "Bash" || tool == "Monitor") && ps_inside(text)) {   // as_bash: what Bash hands to pwsh or cmd
+        Words more;
+        for (auto& argv : commands_of(text, false)) { Str code = ps_nested(argv); if (!code.empty()) more.push_back(::posix(code)); }
+        if (!more.empty()) out.push_back({to_utf8(::join(more, U"\n")), false});
     }
     return out;
 }

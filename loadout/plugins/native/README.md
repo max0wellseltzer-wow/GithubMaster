@@ -11,7 +11,7 @@ same answer and leave the same state, and `parity.py` proves it. Standard librar
 | `hookkit.hpp` | what every port uses: a JSON reader and writer, `deny`/`context`, `git`, `root`/`home`/`load`/`save` (as `kits/hookkit.py`), shlex-style split, SHA-1 and SHA-256, the registry; `py::` is Python's `\w`, `\d`, `\s`, case folding, `str.lower()`, `strip()` and `split()` (tables in `guide.cpp`) |
 | `ghm.cpp` | `main`: `ghm <name> [args] < event.json` runs one hook; `ghm --list` prints the names it holds |
 | `guard.cpp` | ghm-guard's hooks but envdump_refuse and dry_switch (they read Python code with Python's `ast`) |
-| `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function, and `typed`, mainpush_refuse's reading of the line as typed; mainpush_refuse reads with it |
+| `shell.cpp` | `kit::commands`: `hookkit.py`'s `commands()` (every simple command a shell line runs, through `bash -c`, `eval`, pipes into a shell, heredocs, wrappers), function for function, `posix`, its reader of PowerShell lines, and `typed`, mainpush_refuse's reading of the line as typed; mainpush_refuse reads with them |
 | `find.cpp` | ghm-find's hooks |
 | `guide.cpp` | ghm-guide's hooks but goal_line and shutdown_stub (they find their repo from the script's place), usage_window and price_tag (they read every transcript) |
 | `lean.cpp` | ghm-lean's hottest hooks: watch_silence (PostToolUse, every tool call), trim_predict (every Bash call; it prints its SessionStart rule as plain text) and sweep_pycache (every Bash call; its case writes the tree left after each command into `.git` so parity compares what was deleted); the other lean hooks are Python still |
@@ -41,8 +41,8 @@ Turn it off: `GHM_NATIVE=0` in the environment.
    the port, so a rule added in Python fails parity until the port has it.
 3. Build and prove: `python -B loadout/plugins/native/parity.py`. It must end `PARITY OK`; then
    `... --exe <it> --fuzz 40 --only <stem>` must end `FUZZ OK` (each disagreement it finds: its event as a case).
-   A change to `hookkit.py`'s `commands()` or what it calls needs the same change in `shell.cpp`, and a command
-   that reaches it in `PUSHES` (parity.py).
+   A change to `hookkit.py`'s `commands()` or `posix()`, or what they call, needs the same change in `shell.cpp`, and a
+   command that reaches it in `PUSHES` or `POWER` (parity.py).
 4. Build with warnings on for each compiler you have:
    `g++ -O2 -std=c++17 -Wall -Wextra -o ghm loadout/plugins/native/*.cpp` (also `clang++`, and
    `x86_64-w64-mingw32-g++ ... -static` for Windows).
