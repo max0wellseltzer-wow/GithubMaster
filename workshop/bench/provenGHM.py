@@ -55,6 +55,8 @@ class Prints:
         self.repo, self.known, self.marked = str(repo), {}, {}
         got = subprocess.run(["git", "-C", self.repo, "rev-parse", "--path-format=absolute", "--git-path", "index"], capture_output=True, text=True)
         self.git_index = got.stdout.strip() if not got.returncode else ""
+        got = subprocess.run(["git", "-C", self.repo, "rev-parse", "--path-format=absolute", "--git-common-dir"], capture_output=True, text=True)
+        self.git_home = got.stdout.strip() if not got.returncode else ""
 
     def now(self, path: str, how: str) -> str:
         """The fingerprint at this moment: worked out again unless the clock marks say nothing touched the file since."""
@@ -103,8 +105,10 @@ class Prints:
             return "unreadable"
 
 
-def inputs(seen: dict, repo: str, scratch: tuple, index: str = "") -> tuple[dict, str]:
-    """The trail with the test's own litter taken out: {path: how}, and why it cannot be trusted, if it cannot."""
+def inputs(seen: dict, repo: str, scratch: tuple, index: str = "", git_home: str = "") -> tuple[dict, str]:
+    """The trail with the test's own litter taken out: {path: how}, and why it cannot be trusted, if it cannot.
+    The checkout and its git folder are never litter, also when they sit in a scratch folder such as /tmp."""
+    ours = tuple(h for h in (repo, git_home) if h)
     made = {p for p, hows in seen.items() if "made" in hows}               # folders the test created: what is in them is its own
     own = str(Path.home() / ".cache/ghm")
     def its_own(p):
@@ -115,7 +119,8 @@ def inputs(seen: dict, repo: str, scratch: tuple, index: str = "") -> tuple[dict
         return True
     out, why = {}, ""
     for path, hows in seen.items():
-        if path.startswith((*PASSING, *scratch, own)) or path == "/tmp" or path.startswith(("/tmp/", "/var/tmp/")) or its_own(path): continue
+        mine = path in ours or path.startswith(tuple(h + "/" for h in ours))
+        if not mine and (path.startswith((*PASSING, *scratch, own)) or path == "/tmp" or path.startswith(("/tmp/", "/var/tmp/"))) or its_own(path): continue
         if path == index: out[path] = "open"; continue                      # keep() asks whether what is staged is as it was
         if path == index + ".lock": continue
         if "write" in hows or "made" in hows:
@@ -164,7 +169,7 @@ class Memory:
         return None if any(p == own or os.path.dirname(p) == own for p in self.changed(rec)) else rec
 
     def keep(self, name: str, argv_key: str, done, seen: dict, broken: str, scratch: tuple, began: float, took: float) -> None:
-        got, why = inputs(seen, str(self.repo), scratch, self.prints.git_index); why = broken or why
+        got, why = inputs(seen, str(self.repo), scratch, self.prints.git_index, self.prints.git_home); why = broken or why
         rec = {p: [how, self.prints.now(p, how)] for p, how in got.items()} if not done.returncode and not why else {}     # as it is now: an edit during the test must show
         index = self.prints.git_index
         if index in rec and rec[index][1] != self.prints.of(index, "open"): why = why or "what is staged changed while it ran"
@@ -407,6 +412,14 @@ class Notices(unittest.TestCase):
         c = "open('lib/out.txt', 'w').write('x')"; self.assertTrue(self.go(c)); self.assertTrue(self.go(c)); self.assertIn("lib/out.txt", list(self.m.unsure.values())[0])
     def test_its_own_scratch_folder_is_not_an_input(self):
         self.learned("import tempfile, os; d = tempfile.mkdtemp(dir=os.path.expanduser('~')); open(d + '/x', 'w').write('1'); open(d + '/x').read(); os.listdir(d)")
+    def test_a_checkout_in_a_scratch_folder_is_no_scratch(self):
+        """A project under /tmp: its files, its folders and what is staged count, a file beside it does not."""
+        c = "import os, subprocess; open('lib/a.txt').read(); os.listdir('lib'); os.path.exists('/tmp/ghm-beside'); subprocess.run(['git', 'status', '--short'], check=True)"
+        with tempfile.TemporaryDirectory(dir="/tmp") as t:
+            self.repo = Path(t).resolve() / "repo"; (self.repo / "lib").mkdir(parents=True); self.put("lib/a.txt", "a"); self.put("other.txt", "o"); self.git("init", "-q"); self.git("add", "."); self.put("t.py", c)
+            def go():
+                m = Memory(self.repo); Subprocess(subprocess, m, lambda: (tempfile.gettempdir(),)).run([sys.executable, "-B", str(self.repo / "t.py"), "--selftest"], cwd=str(self.repo), text=True); self.m = m; return bool(m.ran)
+            self.assertTrue(go()); self.assertFalse(go(), self.m.unsure); self.put("lib/a.txt", "b"); self.assertTrue(go()); self.assertFalse(go()); self.put("lib/new.txt", ""); self.assertTrue(go()); self.assertFalse(go()); self.git("add", "."); self.assertTrue(go())
     def test_what_it_said_is_said_again(self):
         c = "print('skipped: rtk not installed')"; self.go(c); self.go(c); self.assertEqual((self.last.returncode, self.last.stdout), (0, "skipped: rtk not installed\n"))
     def test_a_path_with_two_slashes_in_front(self):
