@@ -33,4 +33,4 @@ async function more() {
   py.FS.writeFile('/more/_sqlite3.cpython-312-wasm32-emscripten.so', new Uint8Array(so));
 }
 let had;
-onmessage = e => { line = line.then(async () => { let r; try { const q = e.data.q; if (q.do === 'tool' || q.do === 'practice' || q.mods?.some(m => m.far || m.lib || m.pre)) await (had ??= more()); r = api ? JSON.parse(api(JSON.stringify(e.data.q))) : {error: 'Python did not start'}; } catch (x) { r = {error: String(x)}; } postMessage({id: e.data.id, r}); }); };
+onmessage = e => { line = line.then(async () => { let r; try { const q = e.data.q; if (q.do === 'tool' || q.do === 'practice' || q.mods?.some(m => m.far || m.lib || m.pre) || [q.step, ...q.pre || []].some(s => s?.k === 'bash' || s?.k === 'git')) await (had ??= more()); r = api ? JSON.parse(api(JSON.stringify(e.data.q))) : {error: 'Python did not start'}; } catch (x) { r = {error: String(x)}; } postMessage({id: e.data.id, r}); }); };
