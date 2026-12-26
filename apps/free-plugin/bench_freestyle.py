@@ -191,6 +191,9 @@ def selftest() -> int:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv):    # asked how, not to spend: every other start is paid model runs
+        print(__doc__)
+        return 0
     arg = lambda k, d: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d  # noqa: E731
     if "--selftest" in sys.argv:
         return selftest()

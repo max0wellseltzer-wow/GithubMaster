@@ -568,7 +568,7 @@ def main(argv: list[str], box: Box) -> str:
     if verb == "block" and len(rest_) >= 2:
         return new_block(box, rest_[0], " ".join(rest_[1:]), check)
     if verb == "blocks":
-        return "\n".join(f"{n}: {re.sub(r'\s+', ' ', a) or 'a sealed thing'}" for n, (a, _) in box.shelf().items())
+        return "\n".join(f"{n}: {' '.join(a.split()) or 'a sealed thing'}" for n, (a, _) in box.shelf().items())
     does = {"look": lambda: look(box), "drop": lambda: drop(box, track), "kiss": lambda: drop(box, track, kiss=True), "say": lambda: say(box, text),
             "catch": lambda: catch(box, text, loose), "tray": lambda: tray(box, text)}
     return does[verb]() if verb in does else __doc__.strip()

@@ -1416,6 +1416,9 @@ def tune(argv: list) -> int:
     as_json = "--json" in argv
     folders = [arg for arg in argv if not arg.startswith("-")]
     repo = Path(folders[0]).resolve() if folders else here()
+    if not repo.is_dir():
+        print(f"REFUSED: {repo.as_posix()} is not a folder")
+        return 2
     ask = lambda *words: subprocess.run([sys.executable, "-B", str(tool(BOARD_TOOL)), *words, "--json"], capture_output=True,  # noqa: E731
                                         text=True, encoding="utf-8", errors="replace", cwd=str(repo), stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
     _, doctor, _, usage = own_tools()
@@ -1533,6 +1536,10 @@ def main(argv: list | None = None) -> int:
         raise SystemExit(f"REFUSED: `ghm {' '.join(argv)}` reads like a sentence, and no such folder is here: nothing was run. "
                          f"The command itself: ghm help {argv[0]}")
     word, rest = argv[0], argv[1:]
+    if {"-h", "--help"} & set(rest) and (word in ACTS_BY_HAND or (word == "chain" and rest[0] not in ("run", "save"))):
+        text, code = help_text([word, *(arg for arg in rest[:1] if not arg.startswith("-"))])
+        print(text if not code else help_text([word])[0], end="")
+        return 0
     if word in ("version", "--version"):
         print(f"githubmaster {__version__}")
         return 0
@@ -1667,6 +1674,10 @@ def main(argv: list | None = None) -> int:
     raise SystemExit(refused)
 
 
+# The commands that read their own words, with no argparse to answer --help: main answers it from CONTRACT.md before they
+# run. Until 2026-12-26 `ghm go --help` installed stacks in the folder and `ghm track --help` tracked a folder named --help.
+ACTS_BY_HAND = {"setup", "fix", "go", "update", "tune", "track", "untrack", "haiku", "shell-integration", "context", "cpu", "moments", "do", "agents",
+                "list", "run", "shelf", "prune", "sync"}
 FOLDER_WORDS = {"doctor": 2, "fix": 2, "go": 2, "track": 2, "usage": 2, "tune": 2, "pulse": 2, "list": 1, "update": 1}   # plain words from
 # which on a line starting so is a sentence: these take one folder (doctor: some), `list` and `update` none
 
@@ -1769,6 +1780,18 @@ def selftest() -> int:
                 problems.append(f"a clone is not its own home: {home()}")
             if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):
                 problems.append("api stacks did not list lean with its pieces")
+            # --help answers and never acts: no folder tracked, nothing written beside it (ACTS_BY_HAND)
+            stood, desk = Path.cwd(), Path(tmp) / "asked"
+            desk.mkdir()
+            os.chdir(desk)
+            try:
+                for asked in (*([word] for word in sorted(ACTS_BY_HAND)), ["context", "adopt"], ["chain", "off"]):
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        code = main([*asked, "--help"])
+                    if code or not out.getvalue().strip() or list(desk.iterdir()) or tracked():
+                        problems.append(f"ghm {' '.join(asked)} --help acted, or said nothing")
+            finally:
+                os.chdir(stood)
             # `ghm run`: every report it lists is there and has a page, one that is not listed is refused by name
             problems += [f"ghm run lists {name}, and {path} is not there" for name, (path, _) in REPORTS.items()
                          if not (SOURCE / "workshop" / path).is_file()] if (SOURCE / "workshop/bench").is_dir() else []

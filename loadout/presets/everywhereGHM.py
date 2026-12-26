@@ -727,6 +727,8 @@ if __name__ == "__main__":
         preset, without, rest = parse(args[1:])
         if rest:
             folder = Path(rest[0])
+            if not folder.is_dir():
+                sys.exit(f"everywhere: no folder at {folder}; nothing applied")
         else:
             try:
                 event = json.loads(sys.stdin.read() or "{}")
