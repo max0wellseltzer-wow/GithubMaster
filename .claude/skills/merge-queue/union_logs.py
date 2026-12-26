@@ -23,7 +23,8 @@ def git(*args: str, cwd: str | None = None) -> str:
 
 def changed(base: str, side: str, path: str, sign: str, cwd: str | None) -> list[str]:
     diff = git("diff", "--no-ext-diff", "--no-color", base, side, "--", path, cwd=cwd).splitlines()
-    return [line[1:] for line in diff if line.startswith(sign) and not line.startswith(sign * 3)]
+    rows = diff[next((n for n, line in enumerate(diff) if line.startswith("@@")), len(diff)):]   # after the ---/+++ header
+    return [line[1:] for line in rows if line.startswith(sign)]
 
 
 def union(ref: str, path: str, base_branch: str = "origin/master", cwd: str | None = None) -> int:
@@ -34,7 +35,7 @@ def union(ref: str, path: str, base_branch: str = "origin/master", cwd: str | No
     have = set(master) | set(changed(base, base_branch, path, "-", cwd))
     new = [row for row in changed(base, ref, path, "+", cwd) if row not in have]
     Path(cwd or ".", path).write_text("\n".join(master + new) + "\n", encoding="utf-8", newline="\n")
-    git("add", path, cwd=cwd)
+    git("add", "--", path, cwd=cwd)
     print(f"{path}: master's {len(master)} rows + {len(new)} from the branch")
     return len(new)
 
@@ -49,13 +50,13 @@ def selftest() -> int:
         run("config", k, v)
     log = Path(d, "log.txt")
     log.write_text("a\nb\n"); run("add", "."); run("commit", "-qm", "base")
-    run("checkout", "-qb", "pr"); log.write_text("a\nb\npr1\nshared\n"); run("commit", "-qam", "pr")
+    run("checkout", "-qb", "pr"); log.write_text("a\nb\n++pr1\nshared\n"); run("commit", "-qam", "pr")
     run("checkout", "-q", "master"); log.write_text("b\nm1\nshared\n"); run("commit", "-qam", "m")
     run("checkout", "-q", "pr")
     subprocess.run(["git", "merge", "-q", "master"], cwd=d, capture_output=True)
     added = union("HEAD", "log.txt", "master", cwd=d)
     got = log.read_text().splitlines()
-    bad = [] if (got, added) == (["b", "m1", "shared", "pr1"], 1) else [f"got {got}, added {added}"]
+    bad = [] if (got, added) == (["b", "m1", "shared", "++pr1"], 1) else [f"got {got}, added {added}"]
     print("\n".join("  " + b for b in bad) + ("UNION_LOGS FAILED" if bad else "UNION_LOGS OK"))
     return 1 if bad else 0
 

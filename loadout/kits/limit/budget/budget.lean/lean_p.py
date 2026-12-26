@@ -79,7 +79,7 @@ def hybrid(prompt: str, more: list, check: str) -> int:
     d2 = json.loads(second.stdout)
     print(d2.get("result", ""))
     again = subprocess.run(check, shell=True).returncode
-    print(f"[lean_p: check failed, escalated once; ${d.get('total_cost_usd', 0) + d2.get('total_cost_usd', 0):.5f}; "
+    print(f"[lean_p: check failed, escalated once; ${max(d.get('total_cost_usd', 0), d2.get('total_cost_usd', 0)):.5f}; "   # d2's covers d's
           f"check now {'passes' if again == 0 else 'still fails'}]")
     return again
 
@@ -114,7 +114,7 @@ def selftest() -> int:
         old, os.environ["PATH"] = os.environ["PATH"], f"{tmp}{os.pathsep}{os.environ['PATH']}"
         try:
             for check, code, words in (("true", 0, ["R1", "check passed; cheap run only, $0.01000"]),
-                                       ("false", 1, ["R1", "R2", "check failed, escalated once; $0.03000", "still fails"])):
+                                       ("false", 1, ["R1", "R2", "check failed, escalated once; $0.02000", "still fails"])):
                 (tmp / "calls").unlink(missing_ok=True)
                 out = io.StringIO()
                 with contextlib.redirect_stdout(out):

@@ -3,7 +3,7 @@
 Programs are named `<thing>GHM.py`. Start with these:
 | File | Use |
 |---|---|
-| `verifyGHM.py` | the five proofs a change must pass (gate, checkup, surface, start budgets, speed), side by side. Run before finishing: must print `VERIFY OK`. |
+| `verifyGHM.py` | the eight proofs a change must pass (the last: `strainGHM.py`, the changed pieces under strain), side by side. Run before finishing: must print `VERIFY OK`. |
 | `checkupGHM.py` | the checks on this repo (part of verify). Run before finishing: must print `0 faults`. |
 | `surfaceGHM.py` | the cutbox test: each `ghm` command in `surface/cases.txt` must print its saved snapshot. Promises: `../../CONTRACT.md` |
 | `contractdiffGHM.py` | CONTRACT.md against what `ghm` does (the surface snapshots): rows that say what the behaviour does not, exit codes that differ, commands with no row |

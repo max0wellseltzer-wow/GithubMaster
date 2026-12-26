@@ -5,9 +5,9 @@ a private key.
     python envdump_refuse.py --selftest
 
 Refused: bare `env`, `printenv` with no name or a secret-looking one, `set` alone, `export -p` and bare `export`,
-`compgen -v`/`-e`/`-A variable`, cat/less/more/head/tail of `.env` or `.env.*` (not .env.example, .env.sample,
+`compgen -v`/`-e`/`-A variable`, cat/less/more/head/tail of `.env`, `.envrc`, `prod.env` or `.env.*` (not .env.example, .env.sample,
 .env.template) or of a glob that fits one (`.e*v`, red team 2026-12-19), echo/printf of a variable whose name holds
-TOKEN, KEY, SECRET, PASSWORD or PASS. Also seen: `/usr/bin/env`, `command env`, sed/awk/grep and the like on a .env
+TOKEN, KEY, SECRET, PASSWORD, PASS or DATABASE_URL (also `cat <<< $NAME`). Also seen: `/usr/bin/env`, `command env`, sed/awk/grep and the like on a .env
 file, python, node, ruby, perl or php code that prints the whole environment (os.environ, .items(), process.env, ENV, %ENV,
 getenv()) inside an output call (print, log, puts, dump...) but
 not one named variable or the environment merely used (dict(os.environ, A=1)); a heredoc written to a file is data,
@@ -38,8 +38,10 @@ import hookkit as kit  # noqa: E402
 
 # A name is a secret's by its words, not its letters: $PASSED, $KEYBOARD_LAYOUT and $TOKEN_COUNT are none (2026-12-26).
 SECRET = re.compile(r"^(?!(?:MAX|MIN|NUM|N|TOTAL|INPUT|OUTPUT|USED)_\w*TOKENS?$)\w*?(?:(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL)S?(?![A-Z]*_(?:COUNT|LIMIT|COUNTS|USAGE|BUDGET|TYPE|NAME|URL|PATH|FILE|TTL|LENGTH)$)"
-                    r"|(?:^|_|API|ACCESS|PRIVATE|SECRET|AUTH|DB|SSH)(?:KEYS?|PASS|PWD)(?:$|_|\d)(?!(?:COUNT|LIMIT|TYPE|NAME|PATH|FILE)$))", re.I)
-DOTENV = re.compile(r"(^|[/:])\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)$", re.I)   # HEAD:.env, .ENV
+                    r"|(?:^|_|API|ACCESS|PRIVATE|SECRET|AUTH|DB|SSH)(?:KEYS?|PASS|PWD)(?:$|_|\d)(?!(?:COUNT|LIMIT|TYPE|NAME|PATH|FILE)$))|DATABASE_URL", re.I)
+DOTENV = re.compile(r"(^|[/:])(?:\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)|\.envrc"      # HEAD:.env, .ENV
+                    r"|(?!(?:example|sample|template|dist|process)\.)[\w-]+\.env)$", re.I)     # prod.env; `grep process.env` is code
+HERESTRING = re.compile(r"\b(?:cat|tee|base64|xxd|od|rev|head|tail)\b[^|;&\n<]*<<<\s*[\"']?\$\{?(\w+)")     # cat <<< $API_KEY
 READERS = ("cat", "less", "more", "head", "tail", "bat", "sed", "awk", "grep", "xxd", "od", "strings", "nl", "tac", "sort", "cut",
            "paste", "base64", "rev", "fold", "column", "diff", "cmp", "ex", "vim", "vi", "nvim", "view")
 # A private key: id_rsa, id_ed25519 and kin anywhere, or any file under .ssh/ but the public and harmless ones.
@@ -349,6 +351,8 @@ def reply(ev: dict) -> dict | None:
         return None
     line = sifted(kit.command(ev))
     parts = [shlex.join(argv) for argv in kit.commands(line)]   # through ( ), eval, bash -c, | bash...
+    if any(SECRET.search(name) for name in HERESTRING.findall(kit.code_of(line))):
+        parts.append("echo $SECRET")                # kit.commands drops a here-string: judged as the echo it is
     for part in [None] + parts:                     # None: the programs the line runs (python -c, node -e, heredocs)
         found = ("the whole environment" if prints_env(line) else "") if part is None else leak(part)
         if found:
@@ -384,7 +388,7 @@ def selftest() -> int:
     for cmd in ("python3 -c \"import os;print(os.environ['ANTHROPIC_API_KEY'])\"", "node -e 'console.log(process.env.GITHUB_TOKEN)'",
                 "python3 -c \"import os;print(os.getenv('DB_PASSWORD'))\"", "git show HEAD:.env", "git diff .env", "base64 .env", "diff .env /dev/null", "cat .ENV", "paste .env",
                 "export", "compgen -v", "compgen -e", "compgen -A variable", "cat .e*v", "cat ./.en?", "head .env*",
-                "bash -c export", "vim -es -c '%p' -c q .env"):    # red team, 2026-12-19
+                "bash -c export", "cat prod.env", "cat config/prod.env", "cat .envrc", "cat <<< $GITHUB_TOKEN", 'base64 <<< "${API_KEY}"', "echo $DATABASE_URL", "vim -es -c '%p' -c q .env"):    # red team, 2026-12-19
         bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)     # holes found 2026-12-11
     for cmd in ("env FOO=1 python x.py", "git diff README.md", "git show HEAD:.env.example", "python3 -c \"import os;print(os.environ.get('HOME'), os.environ['PATH'])\"",
                 "diff a.txt b.txt", "printenv PATH", "set -e", "cat .env.example", "cat environment.md", "echo $HOME",
@@ -397,7 +401,7 @@ def selftest() -> int:
                 "python3 - <<'E'\nrep = [('print(os.environ)', 'x')]\nprint(len(rep))\nE",
                 "python3 -c \"import os, subprocess\nsubprocess.run(['ls'], env=dict(os.environ, A='1'))\nprint('done')\"",
                 "python3 -c 'import os; print(os.environ[\"HOME\"], os.environ.get(\"USER\"))'", "python3 -c \"import os; print('CI' in os.environ, len(os.environ))\"", "python3 -c \"import os; print(dict(os.environ)['HOME'])\"",
-                "cat .env.development.example", "env A=1 python3 -V", "env (cat README.md)",
+                "cat .env.development.example", "cat example.env", "grep -rn process.env src", "cat <<< $HOME", "docker login --password-stdin <<< $TOKEN", "env A=1 python3 -V", "env (cat README.md)",
                 "export FOO=1 BAR=2", "export -n FOO", "compgen -c", "compgen -A function", "cat .e*v.example", "cat *.md", "ls .e*",
                 "python3 - <<'E'\nimport os\ne = dict(os.environ)\ne = {'a': 1}\nprint(e)\nE",
                 "printf '%s\\n' 'import os' 'print(os.environ)' > p.py && python3 -W ignore p.py",
