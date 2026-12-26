@@ -54,6 +54,9 @@ def run_step(name: str, cmd: list[str], want: str) -> tuple[bool, str]:
 
 
 def main() -> int:
+    if {"-h", "--help"} & set(sys.argv[1:]):    # asked how, not to run: a start writes a report under scratch/
+        print(__doc__)
+        return 0
     top = int(sys.argv[sys.argv.index("--tier") + 1]) if "--tier" in sys.argv else 0
     report, verdict = [f"# GHM Jr bench, tiers 0-{top}, {time.strftime('%Y-%m-%d %H:%M')}\n"], "BENCH OK"
     for tier in range(top + 1):

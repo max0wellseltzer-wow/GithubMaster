@@ -156,6 +156,9 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["-h"], ["--help"]):
+        print(__doc__)
+        sys.exit(0)
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
     files = [Path(a) for a in sys.argv[1:]] or newest()

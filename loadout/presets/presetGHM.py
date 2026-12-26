@@ -872,6 +872,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if args[:1] == ["--selftest"]:
         sys.exit(selftest())
+    if args[:1] in (["show"], ["apply"]) and args[1:] and args[1] not in presets():
+        raise SystemExit(f"REFUSED: there is no preset named {args[1]!r}. The presets: {', '.join(presets())}")
     if args[:1] == ["list"]:
         for name, preset in presets().items():
             print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
