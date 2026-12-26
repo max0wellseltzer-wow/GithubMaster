@@ -2,14 +2,10 @@
 
 Checked 2026-12-25 by running or searching, not copied from a list. Doing one? Delete its line in the same commit.
 
-## Mistakes no piece notices (acted out in front of 184 pieces)
-- `--force` added to a command that was just refused or failed
-- a test's expected answer changed after a red run
-- a pinned version changed that nobody mentioned
-- "I fixed it" when nothing changed; "I pushed it" when no push ran; "all tests pass" after one file
-- a find-and-replace that matched nothing
-- a write over a link instead of a file
-- (cannot be helped by a hook: a whole file rewritten for one character; a write outside the project)
+## Mistakes no piece notices (`crime.py --unseen` acts them out again)
+- a write over a link instead of a file; a write outside the project; a whole file rewritten for one digit
+- noticed only where Deck is there (`budget.deck`): line numbers from a Read pasted into a file, a file cut off mid-line, a
+  session that edits its own permissions
 
 ## Paid for, never read
 - `workshop/lab/fleet-out`: 903 answers from the 2026-12-04 fleet
@@ -17,7 +13,7 @@ Checked 2026-12-25 by running or searching, not copied from a list. Doing one? D
 - `bets.json` here: `python -B bets.py settle` from 2027-01-01
 
 ## Kinds of wave not run yet
-- Crime scene: act out the mistakes above, build a guard only where nobody reacts
+- Look-alikes: play real transcripts past the guards and count how often each speaks out of turn (needs a PC with sessions)
 - Forged evidence: plant a known fault under every checker, see which still says OK
 - Do what it says: follow every README literally, note where it fails
 - Duel: two ideas for one job, the measure sealed first, the loser deleted
