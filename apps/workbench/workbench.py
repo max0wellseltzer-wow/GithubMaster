@@ -2,6 +2,9 @@
 
     python apps/workbench/workbench.py [<folder>]                  open it on a git repo (default: this one)
     python apps/workbench/workbench.py dig <folder> --minutes 480  the long hunt alone, no page: for a night
+                                                                   (a folder inside a repo: only the parts in it)
+    python apps/workbench/workbench.py itself --minutes 480        the same hunt in the workbench's own code; what its tests
+                                                                   miss goes on its front page (missed.json)
     python apps/workbench/workbench.py forget <folder> [--yes]     take away its copies and notes of a repo (never the repo, nor kept branches)
     python apps/workbench/workbench.py --selftest
 
@@ -30,6 +33,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import wb_core  # noqa: E402
 import wb_hunt  # noqa: E402
+import wb_itself  # noqa: E402
 import wb_lab  # noqa: E402
 import wb_parts  # noqa: E402
 from wb_core import GHM, HERE, Refused, Repo, load, run, save  # noqa: E402
@@ -107,6 +111,7 @@ class Bench:
             job.tell(0, 0, "Reading every part. The first time takes a while.")
             parts = wb_parts.scan(repo)
             self.repo, self.parts, self.book, self.stale = repo, parts, wb_hunt.Book(repo), False
+            wb_itself.take_in(self.book, repo)
             root = str(repo.root)
             save(wb_core.DATA / "recent.json", [root, *(r for r in load(wb_core.DATA / "recent.json", []) if r != root)][:12])
             return self.state()
@@ -281,7 +286,12 @@ class Bench:
     def dig(self, minutes: float, path: str = "") -> dict:
         self.need()
         minutes = max(1.0, min(1440.0, float(minutes)))
-        return self.start("dig", lambda job: wb_hunt.dig(self.repo, self.fresh(), self.book, minutes, job.stop, job.tell, path, 40 if path else wb_hunt.AT_ONCE))
+        return self.start("dig", lambda job: wb_hunt.dig(self.repo, self.fresh(), self.book, minutes, job.stop, job.tell, path, 40 if path in self.parts else wb_hunt.AT_ONCE))
+
+    def itself(self) -> dict:
+        """What the workbench's own tests missed in the workbench, for the front page of whatever repo is open."""
+        self.need()
+        return wb_itself.told(self.book, self.parts)
 
     def mark(self, id: str, word: str) -> dict:
         self.need()
@@ -414,8 +424,10 @@ def serve(folder: Path, port: int, show: bool) -> int:
     return 0
 
 
-def dig_alone(folder: Path, minutes: float) -> int:
+def dig_alone(folder: Path, minutes: float, itself: bool = False) -> int:
     repo = Repo(folder)
+    inside = folder.expanduser().resolve()
+    only = inside.relative_to(repo.root).as_posix() if inside != repo.root else ""
     held = wb_core.only_one(repo.data)
     if held is None:
         raise Refused(f"{repo.name} is open in the workbench. Start the dig there, or close it first.")
@@ -423,12 +435,15 @@ def dig_alone(folder: Path, minutes: float) -> int:
     print(f"Reading {repo.name}...", flush=True)
     parts, stop = wb_parts.scan(repo), threading.Event()
     book = wb_hunt.Book(repo)
-    book.sweep(wb_hunt.QUICK, wb_hunt.quick(repo, parts))
+    if itself:
+        wb_itself.take_in(book, repo)
+    if not only:
+        book.sweep(wb_hunt.QUICK, wb_hunt.quick(repo, parts))
     done: list = []
 
     def work() -> None:
         try:
-            done.append(wb_hunt.dig(repo, parts, book, minutes, stop, lambda at, of, says, *_: print(f"  {at}/{of}  {says}", flush=True)))
+            done.append(wb_hunt.dig(repo, parts, book, minutes, stop, lambda at, of, says, *_: print(f"  {at}/{of}  {says}", flush=True), only))
         except Exception as fault:
             done.append(fault)
     crew = threading.Thread(target=work)
@@ -444,6 +459,9 @@ def dig_alone(folder: Path, minutes: float) -> int:
         raise done[0]
     got = done[0]
     print(f"\n{got['parts']} parts dug, {got['tried']} bugs planted, {got['caught']} caught, {got['found']} new findings. Open the workbench to see them.")
+    if itself:
+        all_told = wb_itself.write(book)
+        print(f"In all, {all_told['found']} of {all_told['tried']} bugs planted in the workbench got past its own tests. They are on its front page now, from {wb_itself.RECORD}.")
     return 0
 
 
@@ -475,10 +493,11 @@ def main(argv: list | None = None) -> int:
     if argv[:1] == ["--selftest"]:
         import wb_selftest
         return wb_selftest.main()
-    ap = argparse.ArgumentParser(prog="workbench", description=__doc__.split("\n\n")[0], epilog="dig <folder> --minutes N | forget <folder> [--yes] | --selftest")
-    verb = argv.pop(0) if argv[:1] in (["dig"], ["forget"]) else ""
-    ap.add_argument("folder", nargs="?", default=str(GHM))
-    if verb == "dig":
+    ap = argparse.ArgumentParser(prog="workbench", description=__doc__.split("\n\n")[0], epilog="dig <folder> --minutes N | itself --minutes N | forget <folder> [--yes] | --selftest")
+    verb = argv.pop(0) if argv[:1] in (["dig"], ["itself"], ["forget"]) else ""
+    if verb != "itself":
+        ap.add_argument("folder", nargs="?", default=str(GHM))
+    if verb in ("dig", "itself"):
         ap.add_argument("--minutes", type=float, default=60)
     elif verb == "forget":
         ap.add_argument("--yes", action="store_true")
@@ -491,6 +510,8 @@ def main(argv: list | None = None) -> int:
             raise Refused("The workbench needs git, and it is not on this PC.")
         if verb == "dig":
             return dig_alone(Path(given.folder), given.minutes)
+        if verb == "itself":
+            return dig_alone(HERE, given.minutes, itself=True)
         if verb == "forget":
             return forget(Path(given.folder), given.yes)
         return serve(Path(given.folder).resolve(), given.port, not given.no_browser)

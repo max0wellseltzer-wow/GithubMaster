@@ -9,6 +9,7 @@ Only calls in this process are seen: a part that starts itself again as another 
 """
 from __future__ import annotations
 
+import dis
 import json
 import os
 import runpy
@@ -27,6 +28,12 @@ def short(thing) -> str:
     except Exception as error:
         said = f"<{type(thing).__name__}: {type(error).__name__}>"
     return said if len(said) <= LONG else said[:LONG - 20] + f" ... ({len(said)} letters)"
+
+
+def blew_up(frame, arg) -> bool:
+    """Whether a function ended by an error coming out of it. The profiler tells both that and `return None` as None; the
+    step the function was on when it ended says which."""
+    return arg is None and not dis.opname[frame.f_code.co_code[frame.f_lasti]].startswith(("RETURN", "YIELD", "RESUME"))
 
 
 class Watcher:
@@ -64,7 +71,7 @@ class Watcher:
                         _, call, began = row["open"].pop(i)
                         row["secs"] += time.perf_counter() - began
                         if call is not None:
-                            call["out"] = short(arg)
+                            call["out"] = "an error came out" if blew_up(frame, arg) else short(arg)
                         break
         finally:
             self.off = False
@@ -103,6 +110,9 @@ def main(argv: list) -> int:
             runpy.run_path(str(part), run_name="__main__")
     except SystemExit as end:
         code = end.code if isinstance(end.code, int) else 0 if end.code is None else 1
+    except BaseException:
+        code = 1
+        raise
     finally:
         sys.setprofile(None)
         rows = [{k: v for k, v in row.items() if k != "open"} | {"secs": round(row["secs"], 4)} for row in watcher.order]

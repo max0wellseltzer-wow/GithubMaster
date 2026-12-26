@@ -19,7 +19,7 @@ CODE = {".py": "python", ".js": "js", ".mjs": "js", ".ts": "js", ".tsx": "js", "
 IS_TEST = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*$|_test\.\w+$|\.(test|spec)\.\w+$|(^|/)conftest\.py$")
 FIX = re.compile(r"\b(fix(e[sd]|ing)?|bugs?|broke[n]?|crash\w*|wrong|revert\w*|hotfix|regression)\b", re.I)
 BRANCHES = (ast.If, ast.For, ast.While, ast.IfExp, ast.ExceptHandler, ast.BoolOp, ast.comprehension, ast.Assert)
-VERSION = 4            # raise it when look() reads more: old readings are dropped
+VERSION = 5            # raise it when look() reads more: old readings are dropped
 BIG = 600_000          # bytes: a longer file is data, not code
 
 
@@ -49,7 +49,7 @@ def look_python(text: str) -> dict:
                               "does": first_words(ast.get_docstring(f) or ""), "branches": sum(isinstance(n, BRANCHES) for n in ast.walk(f))})
     return {"does": first_words(ast.get_docstring(tree) or ""), "imports": sorted(imports), "names": sorted(named), "funcs": funcs,
             "branches": sum(isinstance(n, BRANCHES) for n in ast.walk(tree)),
-            "selftest": any(f["name"] == "selftest" for f in funcs) and "--selftest" in text}
+            "selftest": any(f["name"] == "selftest" for f in funcs) and "--selftest" in text, "asks": "--selftest" in text}
 
 
 def look_other(text: str, kind: str) -> dict:
@@ -58,7 +58,7 @@ def look_other(text: str, kind: str) -> dict:
     imports = sorted({(0, m) for m in re.findall(r"""(?:from|import|require\()\s*['"](\.[^'"]+)['"]""", text)}) if kind == "js" else []
     funcs = [{"name": m.group(1) or m.group(2), "line": text.count("\n", 0, m.start()) + 1, "end": 0, "args": [], "does": "", "branches": 0}
              for m in re.finditer(r"(?m)^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([\w$-]+)|^(?:pub\s+)?(?:func|fn)\s+(\w+)", text)]
-    return {"does": first_words(said), "imports": imports, "names": [], "funcs": funcs, "selftest": False,
+    return {"does": first_words(said), "imports": imports, "names": [], "funcs": funcs, "selftest": False, "asks": False,
             "branches": len(re.findall(r"\b(if|for|while|case|catch|elif)\b", text))}
 
 
@@ -150,7 +150,7 @@ def scan(repo: Repo) -> dict:
         parts[rel] = {"path": rel, "name": name, "piece": piece, "block": "/".join(rel.split("/")[:-1][:3]) or "(top)", "kind": got["kind"], "does": got["does"],
                       "lines": got["lines"], "branches": got["branches"], "funcs": got["funcs"], "broken": got.get("broken", ""), "is_test": test,
                       "selftest": got["selftest"], "changes": changes[rel], "fixes": fixes[rel], "last": last.get(rel, ""), "stacks": sorted(held.get(piece, ())),
-                      "uses": [], "used_by": [], "tests": []}
+                      "uses": [], "used_by": [], "tests": [], "door": ""}
         stem[Path(rel).stem].append(rel)
         if rel.endswith(".py"):
             path = rel[:-3].removesuffix("/__init__")
@@ -205,6 +205,14 @@ def scan(repo: Repo) -> dict:
             fits = [r for r in stem.get(re.sub(r"^test_|_test$", "", Path(rel).stem), []) if not parts[r]["is_test"]]
             if len(fits) == 1 and rel not in parts[fits[0]]["tests"]:
                 parts[fits[0]]["tests"].append(rel)
+    for rel, part in parts.items():
+        # a selftest kept in a file of its own and started through a part beside it (the workbench's is): it tests what it imports there
+        proof = next((to for to, how in part["uses"] if how == "imports" and Path(to).stem.endswith("selftest") and Path(to).parent == Path(rel).parent), "")
+        if proof and looked[rel].get("asks") and not part["selftest"]:
+            parts[proof]["is_test"], parts[proof]["door"], part["door"] = True, rel, rel
+            for to, how in [*parts[proof]["uses"], *(u for u in part["uses"] if u[1] == "runs")]:
+                if how in ("imports", "runs") and Path(to).parent == Path(rel).parent and not parts[to]["selftest"]:
+                    parts[to]["door"] = rel
     for part in parts.values():
         part["heat"] = round((1 + part["fixes"]) * (1 + part["changes"]) ** 0.5 * (1 + part["branches"]) ** 0.5, 1)
         part["test"] = test_of(repo, part)[1]
@@ -216,6 +224,8 @@ def test_of(repo: Repo, part: dict) -> tuple[list, str]:
     rel, python = part["path"], repo.python()
     if part["selftest"]:
         return [python, "-B", rel, "--selftest"], "its own selftest"
+    if part.get("door"):
+        return [python, "-B", part["door"], "--selftest"], f"the selftest of {Path(part['door']).name}"
     if part["kind"] == "python":
         tests = [rel] if part["is_test"] and Path(rel).name != "conftest.py" else part["tests"][:6]
         if tests:

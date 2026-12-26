@@ -2,8 +2,10 @@
 keep, bring in. Run: python apps/workbench/workbench.py --selftest"""
 from __future__ import annotations
 
+import contextlib
 import http.client
 import http.server
+import io
 import json
 import os
 import subprocess
@@ -13,6 +15,7 @@ from pathlib import Path
 
 import wb_core
 import wb_hunt
+import wb_itself
 import wb_lab
 import wb_moments
 import wb_parts
@@ -46,6 +49,17 @@ if __name__ == "__main__":
     import sys
     sys.exit(selftest() if "--selftest" in sys.argv else 0)
 '''
+BELL = '''"""The bell. Its selftest is a file of its own."""
+import sys
+import ring
+
+if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        import bell_selftest
+        sys.exit(bell_selftest.main())
+'''
+RING = "def loud(n):\n    return n > 3 and n > 1\n\n\ndef twice(n):\n    return n * 2\n"
+BELL_TEST = "import ring\n\n\ndef main():\n    return 0 if ring.loud(5) and not ring.loud(0) else 1\n"
 BAD = '''"""One of each fault the quick look names."""
 
 
@@ -90,6 +104,88 @@ def wait(bench, answer: dict) -> dict:
     return job.told()
 
 
+def missed_before(bench, root: Path, tmp: Path, hold) -> None:
+    """Bugs the workbench planted in itself and this test once let through, one check for each. The first is one it really had."""
+    repo, stop = bench.repo, threading.Event()
+
+    # a function that blew up was shown as one that gave back None, and a crashed test as one that ended well
+    crash = tmp / "crash.py"
+    crash.write_text("import sys\n\n\ndef fine():\n    return None\n\n\ndef gives():\n    yield None\n\n\ndef blows():\n    fine()\n    list(gives())\n    raise ValueError('no')\n\n\nif sys.argv[1:] == ['--selftest']:\n    blows()\n", encoding="utf-8")
+    ended = run([repo.python(), "-B", str(GHM / "apps/workbench/wb_watch.py"), "run", str(tmp / "crash.json"), str(crash), "--", "--selftest"], tmp, repo.env(tmp), 60)
+    seen = wb_core.load(tmp / "crash.json", {"calls": []})
+    outs = {c["name"]: c["calls"][0]["out"] for c in seen["calls"]}
+    hold(f"an error coming out of a function was shown as an answer: {outs}", outs == {"blows": "an error came out", "fine": "None", "gives": "None"} and ended["code"] == 1 == seen["code"])
+
+    # edits
+    bench.write("src/new.py", "X = 1\n", new=True)
+    hold("a new file is not an edit", repo.changed() == ["src/new.py"])
+    bench.undo("src/new.py")
+    hold("undoing a new file left it there", not (repo.draft / "src/new.py").exists() and repo.changed() == [])
+    was = wb_core.plain_text(repo.draft / "notes.txt")[0]
+    bench.write("notes.txt", was + "more\n")
+    bench.write("notes.txt", was)
+    hold("a file typed back to how it was still counts as edited", repo.changed() == [])
+    (repo.draft / "left-by-a-test.txt").write_text("x", encoding="utf-8")
+    bench.throw_away()
+    hold("throwing edits away left what a test had dropped", not (repo.draft / "left-by-a-test.txt").exists())
+    lane = repo.lane(1)
+    (lane / "left-by-a-test.txt").write_text("x", encoding="utf-8")
+    hold("a spare copy kept what the last test dropped in it", not (repo.lane(1) / "left-by-a-test.txt").exists())
+
+    # a test that fails, and one that cannot make up its mind
+    kept_temp, kept_env = tempfile.tempdir, {k: os.environ.get(k) for k in ("TMPDIR", "TEMP", "TMP")}
+    tempfile.tempdir = str(tmp / "temp")
+    os.environ.update(dict.fromkeys(kept_env, tempfile.tempdir))
+    (tmp / "temp").mkdir()
+    for text, kind in (("import tempfile\n\n\ndef selftest():\n    tempfile.mkdtemp()\n    return 1\n\n\nif __name__ == '__main__':\n    import sys\n    sys.exit(selftest() if '--selftest' in sys.argv else 0)\n", "failing"),
+                       ("import os\n\n\ndef selftest():\n    seen = os.path.exists('mark')\n    os.remove('mark') if seen else open('mark', 'w').close()\n    return int(seen)\n\n\n"
+                        "if __name__ == '__main__':\n    import sys\n    sys.exit(selftest() if '--selftest' in sys.argv else 0)\n", "flaky")):
+        bench.write("src/new.py", text)
+        wait(bench, bench.dig(1, "src/new.py"))
+        hold(f"a {kind} test was not told as one", [f["kind"] for f in bench.findings()["rows"] if f["path"] == "src/new.py" and f["kind"] in ("failing", "flaky", "blind")] == [kind])
+    hold("a dig left its tests' temporary files behind", not list((tmp / "temp").iterdir()))
+    tempfile.tempdir = kept_temp
+    for key, value in kept_env.items():
+        os.environ.pop(key, None) if value is None else os.environ.update({key: value})
+    bench.undo("src/new.py")
+    bench.fresh()
+
+    # a merge that clashes, and what an experiment refuses
+    bench.write("notes.txt", "mine\n")
+    branch = repo.keep("a clash")["branch"]
+    (root / "notes.txt").write_text("theirs\n", encoding="utf-8", newline="\n")
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "-am", "theirs"], check=True)
+    head = git(root, "rev-parse", "HEAD").strip()
+    hold("a clash was not taken back whole", "as it was" in refused(repo.bring_in, branch) and git(root, "rev-parse", "HEAD").strip() == head and not git(root, "status", "--porcelain").strip())
+    repo.open()
+    part = bench.one("src/price.py")
+    for plan, word in (({"vary": "dial", "dial": "FREE_OVER", "values": "1 2 3 4 5 6 7"}, "Seven numbers"), ({"vary": "dial", "dial": "FREE_OVER", "values": ""}, "at least one"), ({"vary": "stacks", "stacks": ["a"]}, "two to four"),
+                       ({"vary": "edits"}, "no edits"), ({"vary": "dial", "dial": "FREE_OVER", "values": "1", "measure": "guess"}, "what to measure"),
+                       ({"vary": "dial", "dial": "FREE_OVER", "values": "1", "measure": "command"}, "Type the command"), ({"vary": "dial", "dial": "FREE_OVER", "values": "1", "measure": "test", "number": "("}, "does not work")):
+        hold(f"an experiment did not refuse: {word}", word in refused(wb_lab.experiment, repo, {part["path"]: part}, {"path": part["path"], **plan}, stop))
+    same = [{"name": n, "passed": 5, "of": 5, "secs": wb_lab.spread([1.0] * 5), "number": wb_lab.spread([3.0] * 5)} for n in "ab"]
+    hold("runs that all gave one number were not called the same", wb_lab.verdict(same, "number", True, "lower")[1] == "same")
+
+    # the folders opened, newest first
+    recent = wb_core.load(wb_core.DATA / "recent.json", [])
+    hold("a repo that was opened is not remembered", recent[:1] == [str(root)] and bench.hello()["recent"][:1] == [str(root)])
+
+    # taking the copies away: only when told twice, and never while it is open
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        hold("copies in use were taken away", "Close it first" in refused(workbench.forget, root, True) and repo.data.is_dir())
+        bench.held.close()
+        workbench.forget(root, False)
+        hold("forget without a yes took something", (repo.draft / ".git").is_file() and "--yes" in said.getvalue())
+        workbench.forget(root, True)
+    hold("forget left the copies, or touched the project or a kept branch", not repo.data.exists() and "draft" not in git(root, "worktree", "list") and git(root, "rev-parse", "HEAD").strip() == head and branch in git(root, "branch"))
+
+    # the long hunt with no page
+    with contextlib.redirect_stdout(said):
+        hold("a dig with no page failed", workbench.main(["dig", str(root / "src/hall"), "--minutes", "0.05"]) == 0 and workbench.main(["dig", str(tmp / "nowhere"), "--minutes", "0.05"]) == 1)
+    hold("a folder inside a repo was not dug alone", set(wb_hunt.Book(repo).dug) == {"src/hall/bell.py", "src/hall/ring.py"})
+
+
 def main() -> int:
     bad: list[str] = []
 
@@ -101,7 +197,8 @@ def main() -> int:
         wb_core.DATA = Path(tmp).resolve() / "data" / "workbench"
         root = Path(tmp).resolve() / "my shop"               # a space in the name, as on many a PC
         root.mkdir()
-        for name, text in {"src/price.py": PRICE, "src/bad.py": BAD, "src/till.py": '"""The till."""\nfrom price import order\n\nTOTAL = order(3)\n', "notes.txt": "x\n"}.items():
+        for name, text in {"src/price.py": PRICE, "src/bad.py": BAD, "src/till.py": '"""The till."""\nfrom price import order\n\nTOTAL = order(3)\n', "notes.txt": "x\n",
+                           "src/hall/bell.py": BELL, "src/hall/ring.py": RING, "src/hall/bell_selftest.py": BELL_TEST}.items():
             wb_core.write_text(root / name, text, "\r\n" if name.endswith("till.py") else "\n")
         who = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false"]
         subprocess.run(["git", "init", "-q", "-b", "main", str(root)], check=True)
@@ -151,6 +248,10 @@ def main() -> int:
         blind = [f for f in bench.findings()["rows"] if f["kind"] == "blind"]
         edge = next((f for f in blind if f["was"] == ">" and "total > 20" in f["code"]), None)
         hold("the dig missed that nothing tests the edge of the discount", edge)
+        two = "def f(a, b):\n    return 1 if a else 2 if b else 3\n\n\ndef g(a, b):\n    return 1 if a else 2 if b else 3\n"
+        spots = [s for s in wb_hunt.sites(two) if s[2:] == ("cond", "True")]
+        hold("two blind spots on one line, or on two lines that read the same, were taken for one",
+             len(spots) == 4 == len({wb_hunt.finding("blind", "x.py", 2, "", two.split("\n")[1], now="True", nth=1 + (s[0] > two.index("def g")), turn=wb_hunt.places_before(two, spots, s))["id"] for s in spots}))
         hold("the dig blamed the test itself", not [f for f in blind if "score" in f["code"]])
         hold("a planted bug was left behind", all(wb_core.plain_text(p / "src/price.py")[0] == PRICE for p in (repo.draft, repo.data / "lanes/1")))
         if edge:
@@ -158,6 +259,44 @@ def main() -> int:
             bench.write("src/price.py", PRICE.replace("and order(10) == 15", 'and order(10) == 15 and discount(20, "TEN") == 20'))
             hold("a blind spot stayed open after its check was written", wait(bench, bench.again(edge["id"]))["result"]["closed"])
         hold("the test did not pass", wait(bench, bench.test("src/price.py"))["result"]["ok"])
+
+        # a selftest in a file of its own, a folder dug whole, and the workbench told what its own tests missed
+        hold("a selftest in a file of its own was not found", {n: parts[f"src/hall/{n}.py"]["test"] for n in ("bell", "ring")} == dict.fromkeys(("bell", "ring"), "the selftest of bell.py")
+             and parts["src/hall/bell_selftest.py"]["is_test"])
+        done = wait(bench, bench.dig(2, "src/hall"))
+        hall = {p: d for p, d in bench.book.dug.items() if p.startswith("src/hall/")}
+        hold(f"a folder was not dug to its end: {done['error']} {hall}", len(hall) >= 1 and hall["src/hall/ring.py"]["next"] == hall["src/hall/ring.py"]["of"])
+        missed = [f for f in bench.findings()["rows"] if f["path"] == "src/hall/ring.py" and f["kind"] == "blind"]
+        hold("the untested half of ring.py was not found", any("n * 2" in f["code"] for f in missed))
+        once = (hall["src/hall/ring.py"]["tried"], hall["src/hall/ring.py"]["caught"])
+        wait(bench, bench.dig(2, "src/hall"))
+        again = bench.book.dug["src/hall/ring.py"]
+        hold(f"a part dug to its end and dug again counted its bugs twice: {once} {again}", (again["tried"], again["caught"]) == once)
+        bench.write("src/hall/bell_selftest.py", BELL_TEST.replace("ring.loud(5) and", "ring.loud(5) and ring.twice(4) == 8 and"))
+        wait(bench, bench.dig(2, "src/hall"))
+        hold("a second time over did not notice what the test now catches", not [f for f in bench.findings()["rows"] if "n * 2" in f["code"]] and bench.book.dug["src/hall/ring.py"]["caught"] > once[1])
+        bench.undo("src/hall/bell_selftest.py")
+        bench.book.found, bench.book.dug = {}, {}
+        wait(bench, bench.dig(2, "src/hall"))
+        was_own = wb_itself.OWN, wb_itself.RECORD, wb_itself.GHM
+        wb_itself.OWN, wb_itself.RECORD, wb_itself.GHM = "src/hall", Path(tmp) / "missed.json", root
+        try:
+            first_said = missed[0]["id"]
+            bench.book.mark(first_said, "not a problem")
+            wb_itself.write(bench.book)
+            here, bench.book.found, bench.book.dug, bench.book.said = bench.itself(), {}, {}, {}
+            away = bench.itself()
+            ids = {f["id"] for f in missed[1:]}
+            hold("the front page does not tell what the workbench's own tests missed", here["here"] and not away["here"] and ids == {f["id"] for f in here["rows"]} == {f["id"] for f in away["rows"]}
+                 and here["tried"] == away["tried"] == hall["src/hall/ring.py"]["tried"] + hall.get("src/hall/bell.py", {"tried": 0})["tried"])
+            wb_itself.take_in(bench.book, repo)
+            hold("the record was not taken into the notebook, or what was set aside came back", {f["id"] for f in bench.itself()["rows"]} == ids and bench.book.said == {first_said: "not a problem"})
+            (root / "src/hall/ring.py").write_text(RING.replace("n * 2", "n + n"), encoding="utf-8", newline="\n")
+            bench.book.found, bench.book.dug = {}, {}
+            hold("a missed bug outlived the line it was about", not [f for f in bench.itself()["rows"] if "n * 2" in f["code"]] and bench.itself()["rows"])
+        finally:
+            subprocess.run(["git", "-C", str(root), "checkout", "-q", "--", "src/hall/ring.py"], check=True)
+            wb_itself.OWN, wb_itself.RECORD, wb_itself.GHM = was_own
 
         # seeing it work
         seen = wait(bench, bench.watch("src/price.py"))
@@ -248,8 +387,13 @@ def main() -> int:
                                    ("the key", knock("POST", "/api/hello", **{"X-Workbench": "the-key"}), 200), ("another site's name", knock("POST", "/api/hello", Host="evil.example", **{"X-Workbench": "the-key"}), 401),
                                    ("a call that is not one", knock("POST", "/api/need", **{"X-Workbench": "the-key"}), 404)):
             hold(f"the door answered {status} to {what}, not {want}", status == want)
+        for name in ("%2e%2e/workbench.py", "..\\workbench.py", "nothing.js", "style.py"):
+            hold(f"the door gave {name}", knock("GET", "/" + name) == 404)
+        for what, status, want in (("a call given wrong", knock("POST", "/api/part", **{"X-Workbench": "the-key"}), 400), ("a body past its size", knock("POST", "/api/hello", **{"X-Workbench": "the-key", "Content-Length": "9000000"}), 413)):
+            hold(f"the door answered {status} to {what}, not {want}", status == want)
         server.shutdown()
         server.server_close()
+        missed_before(bench, root, Path(tmp).resolve(), hold)
         bench.held.close()
     wb_core.DATA = real
     for problem in bad:
