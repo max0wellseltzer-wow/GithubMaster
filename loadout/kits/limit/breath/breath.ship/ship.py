@@ -18,10 +18,10 @@ Each took turns of a large model. Here they are one command; the session reads o
 The last line says what is next, and the exit code says the same:
     SHIP READY: <url>             every check green. This never merges; a session merges when Max asks, before CI
                                   when it recommends an immediate merge, or on READY (merge-self).                        exit 0
-    SHIP WAITING: <what>          checks still running, or a flake or a job that never got a runner re-run
+    SHIP WAITING: <what>          checks still running or skipped on a draft, or a flake or a job that never got a runner re-run
                                   once. Look again later.                                                  exit 0
     SHIP STOP: <why>              a person or a real fix is needed; the lines above say which.             exit 2
-Green is a check that passed, was skipped or ended neutral. One that ended any other way without failing (cancelled,
+Green is a check that passed or ended neutral; a skipped one is counted apart, and holds a draft at WAITING. One that ended any other way without failing (cancelled,
 action_required, stale) did not run: the text says how many and names them, and the PR is never READY with one. A
 cancelled Actions job that no runner ever took (no runner name, no step: a runner shortage, not code) is re-run once
 and the look is WAITING; cancelled again, or any other, is STOP. On 2026-12-25 a PR with 14 checks passed and one
@@ -320,7 +320,13 @@ def look(top: Path, rerun: bool = True) -> tuple[str, str]:
     if not failed and pending:      # GitHub refuses to re-run a run that still has a job going: the unrun ones wait too
         return "WAITING", f"{len(pending)} of {len(runs)} checks still running ({', '.join(pending[:4])})" + f"; {miss}" * bool(odd)
     if not failed and not odd:
-        return "READY", f"{len(runs)} checks green: {url}"
+        skipped = sum(r.get("conclusion") == "skipped" for r in runs)
+        text = f"{len(runs) - skipped} checks green" + (f", {skipped} skipped" if skipped else "")
+        if skipped and open_[0].get("draft"):
+            return "WAITING", f"{text}: the full check runs once the draft is marked ready for review: {url}"
+        if skipped == len(runs):
+            return "WAITING", f"no checks ran on {sha[:8]}: all {skipped} were skipped ({url})"     # "no checks": factory.land reads it
+        return "READY", f"{text}: {url}"
     memo = hookkit.load(top, STATE, {})
     reruns = memo.setdefault("reruns", [])
     for bad in failed:
@@ -583,6 +589,15 @@ def selftest() -> int:
             replies["repos/me/proj/commits"] = {"check_runs": runs}
             got = look(top)[0]
             bad += [f"look gave {got}, wanted {want}"] * (got != want)
+        # a skipped check is no green one: a draft skips most jobs, so count the green ones alone
+        won, skip = {**job, "conclusion": "success"}, {**job, "conclusion": "skipped"}
+        for draft, runs, want in ((True, [won] + [skip] * 4, ("WAITING", "1 checks green, 4 skipped: the full")),
+                                  (False, [won] + [skip] * 4, ("READY", "1 checks green, 4 skipped: u/7")),
+                                  (False, [skip] * 3, ("WAITING", "no checks ran on")), (True, [won], ("READY", "1 checks green: u/7"))):
+            replies["repos/me/proj/pulls?head"][0]["draft"], replies["repos/me/proj/commits"] = draft, {"check_runs": runs}
+            got = look(top)
+            bad += [f"look, draft {draft}, {len(runs)} checks: {got}"] * (got[0] != want[0] or not got[1].startswith(want[1]))
+        replies["repos/me/proj/pulls?head"][0]["draft"] = False
         bad += ["the flake was not re-run"] * (not any("rerun-failed-jobs" in a for c in calls for a in c))
         hookkit.save(top, STATE, {})
         os.environ["GHM_ASK_STUB"] = "REAL: test_x failed"
@@ -612,7 +627,7 @@ def selftest() -> int:
                                                                  {**mac, "conclusion": "success", "check_suite": {"id": 2}}],
                  idle, True, "READY", ("1 checks green",), 1),
                 ("neutral and skipped", [fine, {**fine, "conclusion": "neutral"}, {**fine, "conclusion": "skipped"}], idle,
-                 True, "READY", ("3 checks green",), 1)):
+                 True, "READY", ("2 checks green, 1 skipped",), 1)):
             replies["repos/me/proj/commits"], replies["repos/me/proj/actions/jobs"] = {"check_runs": runs}, its_job
             got, text = look(top, rerun=again)
             bad += [f"look, {what}: {got}: {text}"] * (got != want or not all(w in text for w in words))

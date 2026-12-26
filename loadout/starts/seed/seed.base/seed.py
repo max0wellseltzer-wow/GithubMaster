@@ -528,12 +528,10 @@ DENY = [
     "Bash(git restore .*)", "Bash(git stash drop*)", "Bash(git stash clear*)",
     "Bash(git filter-branch*)", "Bash(git filter-repo*)", "Bash(gh repo delete*)",
     "Bash(rm -rf*)", "Bash(rmdir /s*)", "Bash(del /f*)",
-    "Bash(git add -A*)", "Bash(git add --all*)",
     # The guard and its lists are the owner's. A protection a session can rewrite is a
     # preference, and the hook that denies this cannot be the only thing denying it.
-    "Edit(.claude/guard.py)", "Write(.claude/guard.py)",
-    "Edit(.claude/settings.json)", "Write(.claude/settings.json)",
-    "Edit(config/do-not-edit.txt)", "Write(config/do-not-edit.txt)",
+    # (An Edit rule covers every tool that edits; Claude Code matches no Write(path) rule and warns of each at start.)
+    "Edit(.claude/guard.py)", "Edit(.claude/settings.json)", "Edit(config/do-not-edit.txt)",
 ]
 
 
@@ -783,6 +781,10 @@ def selftest() -> int:
             problems.append("tools/check.py did not pass on a fresh repo")
         if not said.getvalue().strip():
             problems.append("check() did not pass on what tools/check.py printed")
+
+        denied = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"]
+        if any("git add" in rule for rule in denied):          # retired in deny.base on 2026-12-19; the doctor tells the first session to run it
+            problems.append("a fresh repo denies `git add -A`, a rule GithubMaster took back")
 
         spec = importlib.util.spec_from_file_location("guard", repo / ".claude" / "guard.py")
         guard = importlib.util.module_from_spec(spec)

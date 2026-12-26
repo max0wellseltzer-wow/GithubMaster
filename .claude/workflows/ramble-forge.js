@@ -103,6 +103,8 @@ depend on them. Start from them; extend, do not rebuild:
 ${out.graph.map(g => `- ${g}`).join('\n')}` : ''
 const LEARNED = out.lessons.length ? `Past forge runs were sent back for these. Plan and build so they cannot happen again:
 - ${out.lessons.join('\n- ')}` : ''
+// The plan's agent alone had the notes, so a later one could undo what they say: every agent from the plan on gets them.
+const NOTES = A.notes ? `Max's notes on the last plan, which win over anything above:\n"""${A.notes}"""` : ''
 const done = stage => (log(`stopped after ${stage} (stop_after=${STOP})`), Object.assign(out, { stage }))
 
 // ---- Distill ----
@@ -155,7 +157,7 @@ out.plan = await agent(`${RULES}
 Write the plan for an MVP, in text only. Edit nothing.
 Brief: ${JSON.stringify(out.brief)}
 Scout: ${JSON.stringify(out.scout)}
-${A.notes ? `Max's notes on the last plan, which win over anything above:\n"""${A.notes}"""` : ''}
+${NOTES}
 
 1. The bet, five lines (.claude/skills/bet-first/SKILL.md): Failed, Why, Change, Moves, Risks.
    Risks: for each function the plan changes, \`graphify affected "<file.py::function>"\`; name what it reaches.
@@ -177,6 +179,7 @@ out.built = await agent(`${RULES}
 
 Build exactly this plan, nothing more: an MVP, no extra options, no second feature.
 ${out.plan}
+${NOTES}
 
 Work in a worktree: from the repo root run \`git worktree add ${WT} -b forge-${out.brief.slug}\` (reuse it if it
 exists) and make every edit there. Scaffold with makeGHM.py as the plan says; follow these conventions:
@@ -191,7 +194,7 @@ if (!reaches('stranger')) return done('build')
 phase('Stranger')
 const where = `the work is in the worktree ${out.built.worktree} on branch ${out.built.branch}: read it with \`git -C ${out.built.worktree} diff HEAD~1\` and its files`
 const reviews = await parallel(DECK.map(d => () =>
-  agent(`${RULES}\n\nYou are the "${d.key}" stranger. ${d.prompt}\nWhat to walk: ${where}.\nReport what blocks, what should change, what is only taste, each with file:line. Edit nothing.`,
+  agent(`${RULES}\n\nYou are the "${d.key}" stranger. ${d.prompt}\nWhat to walk: ${where}.\n${NOTES}\nReport what blocks, what should change, what is only taste, each with file:line. Edit nothing.`,
     { label: `stranger:${d.key}`, phase: 'Stranger', schema: FINDINGS, effort: E.stranger })
     .then(r => r && r.findings.map(f => Object.assign({ by: d.key }, f)))))
 out.findings = reviews.filter(Boolean).flat()
@@ -208,7 +211,8 @@ In the worktree ${out.built.worktree}, fix these findings, each one or say why n
 ${JSON.stringify(toFix, null, 1)}
 Then rerun the checks after the last edit and commit on ${out.built.branch}. Settle the plan's bet in one word the
 evolveGHM way: EFFECTIVE (Moves flipped, Risks held), PARTLY, MIXED, HARMFUL or NO EFFECT. The plan, for its bet and checks:
-${out.plan.slice(0, 2500)}`,
+${out.plan.slice(0, 2500)}
+${NOTES}`,
   { label: 'refine', phase: 'Refine', schema: SETTLED, effort: E.refine })
 
 if (A.recipe) {

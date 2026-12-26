@@ -44,12 +44,13 @@ def when(stamp: str) -> float:
 
 
 def rows(path: Path) -> list[list]:
-    """[time, weight] for each request in one transcript, each message id once."""
-    out, seen = [], set()
+    """[time, weight] for each request in one transcript, each message id once, at its last line: the first is written
+    while the reply still streams and holds a few output tokens."""
+    seen: dict = {}
     try:
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
-        return out
+        return []
     for line in lines:
         if '"usage"' not in line:
             continue
@@ -59,13 +60,13 @@ def rows(path: Path) -> list[list]:
             continue
         message = event.get("message") if isinstance(event, dict) else None
         usage = message.get("usage") if isinstance(message, dict) else None
-        if not isinstance(usage, dict) or message.get("id") in seen:
+        if not isinstance(usage, dict):
             continue
-        seen.add(message.get("id"))
         weight = sum(float(usage.get(part) or 0) * w for part, w in WEIGHT.items())
         if weight > 0:
-            out.append([when(str(event.get("timestamp") or "")), round(weight)])
-    return out
+            key = message.get("id") or len(seen)
+            seen[key] = [seen[key][0] if key in seen else when(str(event.get("timestamp") or "")), round(weight)]
+    return list(seen.values())
 
 
 def all_rows(projects: Path, days: int = DAYS, home: Path = HOME, now: float | None = None) -> list[list]:
@@ -152,7 +153,7 @@ def selftest() -> int:
     bad += ["95% of a light week's largest window was called near the limit"] * bool(reply({"hook_event_name": "UserPromptSubmit"}, projects, home, now))
     (folder / "light.jsonl").unlink()
     (folder / "old.jsonl").write_text(big, encoding="utf-8")       # a window of 10 x 1,000,010
-    small = line(now - 3600, "n1", output_tokens=1000) * 3            # one message, logged in three lines
+    small = line(now - 3600, "n1", output_tokens=1) + line(now - 3600, "n1", output_tokens=1000) * 2   # one message, three lines
     (folder / "new.jsonl").write_text(small, encoding="utf-8")
     got = rows(folder / "new.jsonl")
     bad += ["a message's lines were counted more than once"] * (got != [[got[0][0], 5000]] if got else True)

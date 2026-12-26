@@ -23,7 +23,7 @@ runner gets a factor above 1 and does not flap.
 
 Fails only on a large regression: a time more than TIMES x its budget (after the factor) AND more than SECONDS
 over it. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
-counted and not failed (`update` gives it one). Exit 0 held, 1 an offender, 2 the budget could not be read.
+counted and not failed (`update` gives it one). Exit 0 held, 1 an offender or a kind with nothing timed, 2 the budget could not be read.
 """
 
 from __future__ import annotations
@@ -194,6 +194,10 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
         print(f"SPEED FAILED: {', '.join(name for _, name, _, _ in offenders)} "
               f"(over {rule['times']:g}x budget and {rule['seconds']:g} s; {counts})")
         return 1
+    unseen = [kind for kind in ("selftests", "hooks") if budget.get(kind) and not measured.get(kind)]
+    if unseen:                                  # it timed 0 hooks for a while and said OK (after the switchboard)
+        print(f"SPEED FAILED: no {' and no '.join(unseen)} timed, though the budget holds some ({counts})")
+        return 1
     print(f"SPEED OK ({counts}; none over {rule['times']:g}x budget and {rule['seconds']:g} s)")
     return 0
 
@@ -308,6 +312,13 @@ def selftest() -> bool:
     if normal != 0:
         print(f"FAIL a normal run did not pass: {took}")
         ok = False
+    held = {**budget, "hooks": {"h": 0.3}}
+    for nothing in ({}, {"selftests": {"fast_piece.py": 0.1}, "hooks": {}}, {"hooks": {"h": 0.1}}):
+        with contextlib.redirect_stdout(io.StringIO()):
+            blind = report(held, nothing, 1.0)
+        if blind != 1:
+            print(f"FAIL a run that timed no selftest or no hook passed: {nothing}")
+            ok = False
     with tempfile.TemporaryDirectory(prefix="speed-alone-") as tmp:       # the pool's load, then the same pieces alone
         for name, sleep in (("loaded_piece.py", 0.0), ("slow_piece.py", 3.0)):
             Path(tmp, name).write_text(PLANT.format(sleep=sleep), encoding="utf-8")

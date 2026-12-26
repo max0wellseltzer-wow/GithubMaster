@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-ROW = re.compile(r"^\|\s*(?P<about>[^|]+?)\s*\|\s*(?P<words>[^|]+?)\s*\|\s*(?P<date>\d{4}-\d{2}-\d{2})\s*(?P<mark>†)?\s*\|\s*$")
+ROW = re.compile(r"^\|\s*(?P<about>[^|]+?)\s*\|\s*(?P<words>[^|]+?)\s*\|\s*(?P<date>\d{4}-\d{2}-\d{2})\s*(?P<mark>[†‡§])?\s*\|\s*$")
 
 
 def faults(lines: list[str]) -> list[str]:
@@ -43,7 +43,7 @@ def new_row(about: str, words: str, date: str) -> str:
 
 
 def selftest() -> int:
-    table = ["| About | Max's words | Date |", "|---|---|---|", '| Tests | "no weak tests" | 2026-11-16 † |']
+    table = ["| About | Max's words | Date |", "|---|---|---|", '| Tests | "no weak tests" | 2026-11-16 † |', '| Cost | "x" | 2026-12-02 ‡ |']
     problems = [] if faults(table) == [] else [f"good table flagged: {faults(table)}"]
     problems += [] if faults(["| Tests | no quotes | 2026-11-16 |"]) else ["unquoted words not flagged"]
     problems += [] if faults(['| Yes | Yes, to "x" | 2026-11-16 |']) == [] else ["a row quoting part of the words was flagged"]

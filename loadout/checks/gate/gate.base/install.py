@@ -191,7 +191,8 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, tempfile.TemporaryDirectory() as out:
         repo, tally = Path(tmp), Path(out) / "runs"      # a passing check that counts its runs, outside the tree
         fresh(repo)
-        install(repo, [f"python -c \"open(r'{tally}', 'a').write('x')\""])
+        spelled = str(tally).encode("utf-8").hex()         # a folder's name may hold a quote of any kind
+        install(repo, [f"python -c \"open(bytes.fromhex('{spelled}').decode(), 'a').write('x')\""])
         stop = lambda: subprocess.run([sys.executable, str(repo / FILE)], cwd=repo, input=b"{}", capture_output=True)  # noqa: E731
         runs = lambda: len(tally.read_text()) if tally.is_file() else 0  # noqa: E731
         (repo / "a.txt").write_text("a", encoding="utf-8")

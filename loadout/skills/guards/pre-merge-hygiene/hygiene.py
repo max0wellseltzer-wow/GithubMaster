@@ -41,7 +41,10 @@ def selftest() -> int:
         (repo / "a.txt").write_text("two", encoding="utf-8")
         git("stash", "-q")
         stashed_text, stashed_count = block(repo)
+        (repo / ".git" / "HEAD").write_text("not a repo", encoding="utf-8")
+        lost_text, lost_count = block(repo)
         checks = [
+            ("a repo git cannot read is not clean", lost_count == 1 and "unreadable" in lost_text),
             ("a fresh commit with nothing held is clean", clean_count == 0 and clean_text.endswith("clean")),
             ("a stash is held", stashed_count >= 1 and "stash" in stashed_text),
         ]

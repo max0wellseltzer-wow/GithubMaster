@@ -8,7 +8,8 @@
 
 Which work. The repo the session works in, every git repo directly beside it (its parent folder's children, so a
 cloud session's other clones count), every submodule of those, and every worktree of each. In each: files not
-committed (untracked included, ignored left out), commits on any local branch or detached worktree HEAD that no
+committed (untracked included, ignored left out, those left uncommitted on purpose with `sweep_hookfiles.py keep`
+included: git status hides them, so nothing else would save them), commits on any local branch or detached worktree HEAD that no
 remote-tracking ref reaches, stashes, and savepoints (refs/savepoints/, the savepoint kit's). "Pushed" means
 reachable from a remote-tracking ref as this checkout last saw it: no fetch.
 
@@ -25,7 +26,9 @@ only what is still not saved: a repo whose push was refused or that has no remot
 the scan folder outside any repo changed since the session began, and every branch with an upstream that has
 fallen behind its remote's default branch (the 2026-11-28 "integrating-aligning" words). Silent when all is saved.
 The same set is pushed and said once per session: a changed set is pushed and said again; a refused push is never
-retried for the same set (a 403 is a policy, not a fault).
+retried for the same set (a 403 is a policy, not a fault). A refusal that is about some of the refs (the repo's own
+pre-push check, a server's rule for one branch) is halved until the refs that pass are saved and the one that spoils
+the push is named alone.
 
 --ask (unsaved.push+ask, a second Stop line beside --stop). It does the same survey and push with a state file of
 its own (Claude Code runs a turn's Stop hooks side by side), says nothing, and when work is still only here sends the
@@ -167,7 +170,19 @@ def worktrees(repo: Path) -> list[dict]:
     return rows
 
 
-def dirty(tree: Path) -> list[str]:
+def kept_unsaved(tree: Path, keeping: list[str]) -> list[str]:
+    """The files `keep` hides from git status (hookkit.kept) that differ from what is committed: a new one it lists in
+    .git/info/exclude, a tracked one it marks skip-worktree."""
+    if not keeping:
+        return []
+    ask = lambda *args: [x for x in out(tree, "--literal-pathspecs", "ls-files", "-z", *args, "--", *keeping).split("\0") if x]  # noqa: E731
+    new = ask("--others", "--exclude-per-directory=.gitignore")
+    known = {row.partition("\t")[2]: row.split()[1] for row in ask("-s") if (tree / row.partition("\t")[2]).is_file()}
+    now = out(tree, "hash-object", "--", *known).split() if known else []
+    return new + [path for (path, sha), is_now in zip(known.items(), now) if sha != is_now]
+
+
+def dirty(tree: Path, keeping: list[str] = ()) -> list[str]:
     parts, paths = out(tree, "status", "--porcelain", "-z", "-uall").split("\0"), []
     skip = False
     for part in parts:
@@ -176,7 +191,7 @@ def dirty(tree: Path) -> list[str]:
             continue
         paths.append(part[3:])
         skip = part[0] in "RC"
-    return paths
+    return paths + [p for p in kept_unsaved(tree, list(keeping)) if p not in paths]
 
 
 def changed_names(repo: Path, sha: str, base: str = "") -> list[str]:
@@ -198,13 +213,16 @@ def personal(repo: Path, sha: str, remote: str = "origin") -> bool:
     return any(d in PERSONAL or d.split(".")[0] in PERSONAL for d in (m.rpartition("@")[2] for m in mails))
 
 
-def snapshot(tree: Path, paths: list[str]) -> tuple[str, list[str]]:
+def snapshot(tree: Path, paths: list[str], keeping: list[str] = ()) -> tuple[str, list[str]]:
     """(a commit of the worktree's files with secrets left out, or "", the secrets left out)."""
+    kept = [p for p in paths if any(p == k.rstrip("/") or p.startswith(k.rstrip("/") + "/") for k in keeping)]
     folder = out(tree, "rev-parse", "--absolute-git-dir")
     if not folder:
         return "", []
     side = Path(folder) / "ghm-unsaved.index"
     git(tree, "add", "-A", index=side)
+    for start in range(0, len(kept), 500):               # `keep` lists these in .git/info/exclude, which add -A obeys
+        git(tree, "--literal-pathspecs", "add", "-f", "--", *kept[start:start + 500], index=side)
     by_text = secret_files(tree, paths, side)
     secrets = [p for p in paths if secret_name(p) or p in by_text]
     head = out(tree, "rev-parse", "-q", "--verify", "HEAD")
@@ -233,10 +251,12 @@ def survey(repo: Path, session: str, push: bool) -> dict:
     found = {"repo": repo.name, "remote": remote, "what": [], "secrets": [], "personal": [], "behind": [], "specs": [],
              "tips": []}
 
+    keeping = kit.kept(repo)                             # one list for the clone, its worktrees included
+
     def look(row: dict) -> tuple:
         tree = Path(row["worktree"])
-        paths = dirty(tree)
-        made = snapshot(tree, paths) if paths else ("", [])
+        paths = dirty(tree, keeping)
+        made = snapshot(tree, paths, keeping) if paths else ("", [])
         count = int(out(repo, "rev-list", "--count", row["HEAD"], *unpushed) or 0) \
             if row.get("detached") and row.get("HEAD") else 0
         mine = [bool(sha) and personal(repo, sha, remote) for sha in (made[0], count and row["HEAD"])]
@@ -332,14 +352,45 @@ def shared_digest(found: dict, session: str) -> str:
     return hashlib.sha1(json.dumps([found["remote"], specs, found["secrets"], found["personal"]]).encode()).hexdigest()
 
 
+SPLIT_FOR = 30      # seconds in which a refused push is still halved; after that a part that is refused stays whole
+
+
+def push_parts(repo: Path, remote: str, specs: list[str]) -> tuple[list[str], str]:
+    """(the refspecs that did not arrive, git's words on the last refusal). One push for all of them; refused by a rule,
+    each half again, so one bad ref does not keep the others here. A 403 is the remote refusing
+    every backup and a network failure is no refusal: neither is halved."""
+    left, words, until, waiting = [], "", time.time() + SPLIT_FOR, [specs]
+    while waiting:
+        part = waiting.pop(0)
+        # --force: the refs are this session's own backups, moved as the work moves. No --no-verify: the repo's pre-push
+        # hook (GithubMaster's refuses a retired address) has its say on every push.
+        code, text = git(repo, "push", "--force", "--quiet", remote, *part)
+        if code == 0:
+            continue
+        words = text
+        if len(part) == 1 or "403" in text or not policy(text) or time.time() > until:
+            left += part
+        else:
+            waiting[:0] = [part[:len(part) // 2], part[len(part) // 2:]]
+    return left, words
+
+
+def still_here(found: dict, names) -> None:
+    """After a push that saved a part: only the refs that were refused are said to exist only here."""
+    if isinstance(names, list) and names:
+        found["left"] = [str(n) for n in names]
+        found["what"] = [re.sub("^heads/", "branch ", n) for n in found["left"]]
+
+
 def backup(repo: Path, found: dict, done: dict, session: str = "") -> None:
     """Push the refspecs once per set; a refused set is not retried, by this session or another. Sets
-    found['outcome']."""
+    found['outcome'], and found['what'] to the refused ones when the others were saved."""
     if found["outcome"]:
         return
     key = str(repo)
     if done.get(key, {}).get("digest") == found["digest"]:
         found["outcome"] = done[key]["outcome"]
+        still_here(found, done[key].get("left"))
         return
     kept, shared = refusals(repo), shared_digest(found, session)
     try:
@@ -349,20 +400,21 @@ def backup(repo: Path, found: dict, done: dict, session: str = "") -> None:
     seen = before.get(shared) if isinstance(before, dict) else None
     if isinstance(seen, dict) and isinstance(seen.get("at"), (int, float)) and time.time() - seen["at"] < REFUSED_FOR:
         found["outcome"] = f"refused ({str(seen.get('why', 'refused'))[:60]}; kept from an earlier push)"
-        done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
+        still_here(found, seen.get("left"))
+        done[key] = {"digest": found["digest"], "outcome": found["outcome"], "left": found.get("left")}
         return
-    # --force: the refs are this session's own backups, moved as the work moves. No --no-verify: the repo's pre-push
-    # hook (GithubMaster's refuses a retired address) has its say on every push.
-    code, text = git(repo, "push", "--force", "--quiet", found["remote"], *found["specs"])
+    left, text = push_parts(repo, found["remote"], found["specs"])
     why = policy(text)
     refused = why or next((line.strip() for line in text.splitlines() if "error" in line.lower()), "refused")[:80]
-    found["outcome"] = "pushed" if code == 0 else f"refused ({refused})"
-    done[key] = {"digest": found["digest"], "outcome": found["outcome"]}
-    if code != 0 and why and kept:
+    found["outcome"] = f"refused ({refused})" if left else "pushed"
+    if left and len(left) < len(found["specs"]):
+        still_here(found, [spec.split(f":refs/backup/{session}/", 1)[-1] for spec in left])
+    done[key] = {"digest": found["digest"], "outcome": found["outcome"], "left": found.get("left")}
+    if left and why and kept:
         now = time.time()
         fresh = {k: v for k, v in (before if isinstance(before, dict) else {}).items()
                  if isinstance(v, dict) and isinstance(v.get("at"), (int, float)) and now - v["at"] < REFUSED_FOR}
-        fresh[shared] = {"at": now, "why": why}
+        fresh[shared] = {"at": now, "why": why, "left": found.get("left")}
         try:
             tmp = kept.with_name(f"{kept.name}.{os.getpid()}.tmp")
             tmp.write_text(json.dumps(fresh), encoding="utf-8")
@@ -420,6 +472,8 @@ def last_resort(repo: Path, found: dict) -> None:
     if not found["outcome"].startswith("refused"):
         return
     for branch, commit, tree in found["tips"]:
+        if "left" in found and f"files/{Path(tree).name}" not in found["left"]:
+            continue                             # the files are in their backup ref; another ref was the refused one
         if branch.startswith("claude/") and Path(tree).resolve() == repo.resolve():
             if not personal(repo, commit, found["remote"]):
                 git(repo, "push", "--quiet", found["remote"], f"{commit}:refs/heads/{branch}")
@@ -544,7 +598,7 @@ def selftest() -> int:
     bad += [f"a branch behind master was not named: {text!r}"] * ("side is 1 behind origin/master" not in text)
 
     ran = top / ".git" / "prepush-ran"                   # the repo's pre-push hook runs: no --no-verify
-    (top / ".git" / "hooks" / "pre-push").write_bytes(f"#!/bin/sh\ntouch '{ran.as_posix()}'\n".encode())
+    (top / ".git" / "hooks" / "pre-push").write_bytes(b"#!/bin/sh\ntouch .git/prepush-ran\n")
     (top / ".git" / "hooks" / "pre-push").chmod(0o755)
     git(top, "checkout", "-q", "-b", "mine")
     (top / "p.txt").write_text("p\n", encoding="utf-8")
@@ -611,6 +665,47 @@ def selftest() -> int:
     bad += ["the local branch was moved"] * ("late.txt" in out(top, "ls-tree", "-r", "--name-only", "HEAD").split())
     bad += ["a branch other than claude/x was pushed by the last resort"] * (
         "late.txt" in out(origin, "ls-tree", "-r", "--name-only", "refs/heads/master").split())
+
+    hook.unlink()                                         # one bad branch among good ones: the repo's own check refuses it
+    git(top, "checkout", "-q", "master")
+    for branch in ("good1", "spoils", "good2", "good3"):
+        git(top, "checkout", "-q", "-b", branch, "master")
+        (top / f"{branch}.txt").write_text(branch + "\n", encoding="utf-8")
+        git(top, "add", f"{branch}.txt")
+        git(top, "commit", "-q", "--no-verify", "-m", branch)
+    git(top, "checkout", "-q", "master")
+    (top / ".git" / "hooks" / "pre-push").write_bytes(b"#!/bin/sh\nif grep -q spoils; then echo 'Push refused: lossy merge' >&2; exit 1; fi\n")
+    (top / ".git" / "hooks" / "pre-push").chmod(0o755)
+    text = (reply(ev(sid="s9")) or {}).get("systemMessage", "")
+    refs = remote_refs()
+    for branch in ("good1", "good2", "good3"):
+        bad += [f"one refused branch kept {branch} from being backed up"] * (f"refs/backup/s9/heads/{branch}" not in refs)
+    bad += [f"the refused branch alone was not named: {text!r}"] * ("so branch spoils exist only here" not in text)
+    later = (reply(ev(sid="s10")) or {}).get("systemMessage", "")
+    bad += [f"a later session was told that the saved branches exist only here: {later!r}"] * (
+        "kept from an earlier push" not in later or "so branch spoils exist only here" not in later)
+    (top / ".git" / "hooks" / "pre-push").unlink()
+
+    git(top, "checkout", "-q", "-b", "held", "master")   # files kept uncommitted on purpose: hidden from git status, saved here
+    git(top, "clean", "-fdq")
+    (top / "kept.txt").write_text("finished, waiting for a yes\n", encoding="utf-8")
+    (top / "kept dir").mkdir()
+    for name in ("in.txt", ".env"):
+        (top / "kept dir" / name).write_text("x\n", encoding="utf-8")
+    (top / "README.md").write_text("# changed, kept\n", encoding="utf-8")
+    (top / ".git" / "info").mkdir(exist_ok=True)
+    (top / ".git" / kit.KEEP_LIST).write_text("kept.txt\nkept dir\nREADME.md\nm.txt\nnot-there.txt\n", encoding="utf-8")
+    (top / ".git" / "info" / "exclude").write_text("/kept.txt\n/kept dir\n", encoding="utf-8")
+    git(top, "update-index", "--skip-worktree", "--", "README.md")
+    bad += ["the case is wrong: a kept file shows in git status"] * (out(top, "status", "--porcelain") != "")
+    found = dirty(top, kit.kept(top))
+    bad += [f"the kept files that differ were misread: {found}"] * (sorted(found) != ["README.md", "kept dir/.env", "kept dir/in.txt", "kept.txt"])
+    reply(ev(sid="s11"))
+    tree = out(origin, "ls-tree", "-r", "--name-only", "refs/backup/s11/files/work").splitlines()
+    bad += [f"files kept uncommitted on purpose were not backed up: {tree}"] * (not {"kept.txt", "kept dir/in.txt"} <= set(tree))
+    bad += ["a kept change to a tracked file was not backed up"] * (
+        "changed, kept" not in out(origin, "show", "refs/backup/s11/files/work:README.md"))
+    bad += ["a kept secret was uploaded"] * ("kept dir/.env" in tree)
 
     plain = Path(tempfile.mkdtemp(prefix="unsaved-plain-"))
     bad += ["spoke outside git"] * (reply({"hook_event_name": "Stop", "cwd": str(plain), "session_id": "p"}) is not None)

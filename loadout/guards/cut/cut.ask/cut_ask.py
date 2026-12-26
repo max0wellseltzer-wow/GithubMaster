@@ -19,7 +19,8 @@ Watched:
                     existing file of CUT or more lines that keeps less than half of them; a shell `>` redirect or
                     `tee` (not -a) over such a file counts as that Write (its heredoc's lines, else 1)
     a weaker test   in a test file (test_*.py, *_test.py, *.test.*, *.spec.*, or under tests/, test/, __tests__/):
-                    a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests
+                    a skip or xfail marker, a .only, or `assert True` added; fewer asserts or expects; fewer tests; a Python
+                    assert made looser in place (`assert x == 5` to `assert x`, `is not None` or `>=`, x the same)
     a silenced check  in a code or config file (not .md, .txt, .rst): more `except: pass`, `# noqa` (not of a layout rule such as E402), `# type: ignore` (not of one named rule), `@ts-ignore`, `@ts-nocheck`,
                     `eslint-disable`, `|| true`, `continue-on-error: true` or `--deselect` than before
     a deleted file  a shell `rm`, `unlink` or `git rm` naming a test file git tracks, a tracked file with uncommitted edits, or
@@ -31,7 +32,7 @@ Watched:
                     or `--merge`, `git clean` with -f or --force (any flag order), `git checkout -f`, `git switch -f` or
                     `--discard-changes`, `git restore .` (not --staged alone), `git stash clear`
                     or `git stash drop`, `git stash pop` or `apply` of work stashed on another branch, `git branch -D`; `$PWD`, `$(pwd)` and `$CLAUDE_PROJECT_DIR` as the whole tree; a
-                    `find` that deletes (-delete, -exec rm) with no name, path or age filter from a whole tree; an `rm -r`
+                    `find` that deletes (-delete, -exec rm, `| xargs rm`) with no name, path or age filter from a whole tree; an `rm -r`
                     of the project folder itself or a folder holding it, `cd` followed through the command. Git is asked first: a reset, clean, checkout, restore, stash or branch -D
                     that would lose nothing (a clean tree, only build output, commits another ref holds) passes. The rest skip the refusal: a second thought does not help, so they go
                     straight to the permission prompt ("ask"). `cut: ok` lets them through for that turn too.
@@ -48,8 +49,8 @@ no click lets such an edit through, only a typed `cut: ok` line. Max, 2026-11-30
 putting it into the hands of the user", then "maybe a refusal at first", "hybrid system?".
 
 Not seen: files changed by a shell command other than those above (sed, cp, mv, a script), paths a
-command other than `rm` reaches after its own `cd`, and a test weakened in a
-way that keeps every count (an assert loosened to a weaker one). Where permissions are bypassed the question may
+command other than `rm` reaches after its own `cd`, and a test weakened in another
+way that keeps every count (`expect(x).toBe(5)` to `toBeTruthy()`). Where permissions are bypassed the question may
 not be shown. Silent while nothing is cut. Cost: no model, no network, no output on a clean edit; one small JSON
 file per checkout in its git folder (cut-ask.json: the turns `cut: ok` allows, and the cuts already refused once,
 for the last SESSIONS (20) sessions only). A malformed event leaves the guard silent, never the session stuck.
@@ -87,6 +88,33 @@ _LAYOUT = r"(?:(?!E722|E9)[EWINDQ]\d+|F401)"
 SILENCE = re.compile(r"except[^:\n]*:\s*(\n\s*)?pass\b|#\s*noqa\b(?!:\s*" + _LAYOUT + r"(?:[,\s]+" + _LAYOUT + r")*(?![\w,]))|#\s*type:\s*ignore(?!\[\w)|@ts-(ignore|nocheck)"
                      r"|eslint-disable(?!-(?:next-)?line\s+[\w@])|\b(?:tests?|pytest|lint|check|tsc|mypy|ruff|eslint|jest|vitest|vet|build|make|verify)\b[^\n]*\|\|\s*true\b|continue-on-error:\s*true|--deselect\b")
 TESTS = re.compile(r"^\s*(async\s+)?def\s+test\w*|\b(it|test)\(\s*['\"`]", re.M)
+
+
+ASSERTED = re.compile(r"^\s*assert\s+(.+)")
+PINS = ((3, re.compile(r"\s(?:==|is(?!\s+not\b))\s")), (2, re.compile(r"\s(?:<=|>=|<|>|!=|not\s+in|in|is\s+not)\s")))      # how much a comparison pins down; none: 1
+
+
+def pinned(line: str) -> tuple[str, int]:
+    """(what a Python assert line looks at, how much it pins that down): `assert x == 5` is ("x", 3), `assert x` ("x", 1)."""
+    found = ASSERTED.match(line)
+    said = re.split(r"\s+#|,\s*f?['\"]", found.group(1))[0].strip() if found else ""
+    for much, compare in PINS:
+        hit = compare.search(said)
+        if hit:
+            return said[:hit.start()].strip().lstrip("("), much
+    return said, 1 if said else 0
+
+
+def looser(old: str, new: str) -> list[str]:
+    """`old assert` -> `new assert` for each one that still looks at the same thing but pins it down less."""
+    was, now = [x.strip() for x in old.splitlines()], [x.strip() for x in new.splitlines()]
+    came: dict[str, tuple] = {}
+    for line in now:
+        what, much = pinned(line)
+        if much:
+            came[what] = max(came.get(what, (0, "")), (much, line))
+    gone = [(line, *pinned(line)) for line in was if line not in now]
+    return [f"`{line}` to `{came[what][1]}`" for line, what, much in gone if what in came and came[what][0] < much]
 
 
 def cut_lines() -> int:
@@ -155,6 +183,10 @@ def why_edit(ev: dict, top: Path) -> tuple[str, str]:
             if worse(o, n):
                 found.append(f"it changes the test file's {what} from {o} to {n}")
                 kinds.append(what.split()[0].strip(","))
+        weaker = looser(old, new)
+        if weaker:
+            found.append(f"it loosens {weaker[0][:200]}" + (f" and {len(weaker) - 1} more" if len(weaker) > 1 else ""))
+            kinds.append("looser")
     return "; ".join(found), f"{path.resolve().as_posix()}|{'+'.join(kinds)}" if found else ""
 
 
@@ -362,11 +394,14 @@ def why_wipe(ev: dict, top: Path | None = None) -> str:
     project folder itself (or a folder that holds it) is seen; a folder beside it is not."""
     for reading in readings(ev):
         here = Path(str(ev.get("cwd") or top or ".")).expanduser()
+        fed = []
         written = bool(kit.shell_writes(kit.command(ev)))      # the line changes files first: what git says now is not what it will wipe
         for argv in reading:                            # through ( ), eval, bash -c, pipes into a shell...
             into = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "-C"] if "git" in argv[:4] else []
             argv = words(argv)
-            said = wiped(argv)
+            bare = argv[:1] and argv[0] in ERASERS and all(a.startswith("-") for a in argv[1:])     # xargs rm: what find lists
+            said = wiped(argv) or (wiped([*fed, "-delete"]) if bare and fed[:1] == ["find"] else "")
+            fed = argv
             if said and argv[:1] == ["rm"] and here is not None and top is not None and {a for a in argv[1:] if not a.startswith("-")} == {"*"} \
                     and here.resolve().is_relative_to(Path(top).resolve()) and REMADE.search(inside(top, here) + "/"):
                 continue                                # cd build && rm -rf *
@@ -509,6 +544,12 @@ def selftest() -> int:
                                                         old_string="def test_b():\n    assert True is True\n")))
     bad += ["added assert asked"] * (tool("Edit", file_path=tf, old_string="    assert 2 == 2\n",
                                           new_string="    assert 2 == 2\n    assert 3 == 3\n") is not None)
+    for n, (a, b) in enumerate((("x == 5", "x"), ("f(1) == 5, 'm'", "f(1) is not None"), ("len(x) == 3", "len(x) >= 3"), ("x > 5", "x"))):
+        soft = tool("Edit", sid=f"soft{n}", file_path=tf, old_string=f"    assert {a}\n", new_string=f"    assert {b}\n")
+        bad += [f"`assert {a}` loosened to `assert {b}` not refused"] * (decision(soft) != "deny" or "loosens" not in str(soft))
+    for a, b in (("x == 5", "x == 6"), ("x", "x == 5"), ("x is None", "y"), ("x >= 5", "x == 5"), ("x == 5", "x == 5  # why")):
+        bad += [f"`assert {a}` changed to `assert {b}` asked"] * (
+            tool("Edit", sid="hard", file_path=tf, old_string=f"    assert {a}\n", new_string=f"    assert {b}\n") is not None)
     redir = tool("Bash", sid="r1", command="printf '%s' '{}' > big.py")
     bad += ["a redirect over a big file not refused"] * (decision(redir) != "deny" or "60 lines to 1" not in str(redir))
     bad += ["a tee over a big file not refused"] * (decision(tool("Bash", sid="r2", command="echo x | tee big.py")) != "deny")
@@ -551,6 +592,9 @@ def selftest() -> int:
         "git commit -m x --no-verif", "git push --no-veri", "git reset --har", "git checkout app.py"))
     bad += ["plain checkout, reset --soft or push refused"] * any(tool("Bash", command=c, sid="ab2") is not None for c in (
         "git checkout main", "git reset --soft HEAD~1", "git push origin feature", "git commit -m 'no-verify docs'"))
+    (top / "myhooks").mkdir()
+    bad += ["-c core.hooksPath that switches the hooks off not refused"] * any(decision(tool("Bash", command=c, sid=f"hp{n}")) != "deny" for n, c in enumerate((
+        "git -c core.hooksPath=/dev/null commit -m x", "git -C . -c core.hookspath= push", "git -c core.hooksPath=myhooks commit -m x")))
     bad += ["plain commit spoke"] * (tool("Bash", command="git commit -m 'no -n here'") is not None)
     bad += ["rm of untracked test asked"] * (tool("Bash", command="rm tests/test_new.py") is not None)
     bad += ["plain prompt spoke"] * (say("fix the bug") is not None)
@@ -592,7 +636,7 @@ def selftest() -> int:
               "rm -rf -- .", "rm -R .", "rm -r -f ~", "git reset --hard HEAD~3", "git -C /x reset --hard",
               "git clean -fdx", "git -C /x clean -fd", "git clean --force -d", "git clean -xf", "git checkout -f .",
               "git restore .", 'rm -rf "$PWD"', "rm -rf $(pwd)", "rm -rf ${PWD}/",
-              "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
+              "find . | xargs rm -rf", "find . -type f -print0 | xargs -0 rm", "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
               f"cd .. && rm -rf {shlex.quote(top.name)}", f"rm -rf {shlex.quote(str(top))}",
               f"cd {shlex.quote(str(top.parent))} && rm -rf ./{shlex.quote(top.name)}/"):
         bad += [f"wipe not asked: {c}"] * (decision(tool("Bash", command=c, sid="w1")) != "ask")
@@ -600,7 +644,8 @@ def selftest() -> int:
               "git branch -d old", "git stash pop", "git clean -n", "git clean -nd", "git reset --soft HEAD~1",
               "echo rm -rf .", "git reset HEAD file.py", "git restore --staged .", "find . -name '*.pyc' -delete",
               "find build -delete", "find . -type d -empty -delete", "cd .. && rm -rf other-folder",
-              f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +"):
+              f"rm -rf {shlex.quote(str(top / 'build'))}", "cd $SOMEWHERE && rm -rf x", "find . -type f -exec grep x {} +",
+              "find . -name '*.pyc' | xargs rm", "find . | grep pyc | xargs rm", "find . | xargs grep rm", "find build | xargs rm -rf"):
         bad += [f"innocent wipe asked: {c}"] * (tool("Bash", command=c, sid="w2") is not None)
     was, top = top, kit.sandbox()                          # tool() reads top: a checkout with nothing unsaved in it
     (top / "big.py").write_text(big, encoding="utf-8")

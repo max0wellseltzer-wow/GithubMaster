@@ -152,7 +152,10 @@ def requests(path: str) -> list:
         if not isinstance(usage, dict) or not any(usage.get(part) for part in PARTS):
             continue
         five = int((usage.get("cache_creation") or {}).get("ephemeral_5m_input_tokens") or 0)
-        out.append({"model": str(event["message"].get("model") or ""), "input": int(usage.get("input_tokens") or 0),
+        ident = event["message"].get("id")
+        if out and ident and out[-1]["id"] == ident:         # one reply, one line a content block: the last line holds its count
+            compacted = out.pop()["after_compact"]
+        out.append({"id": ident, "model": str(event["message"].get("model") or ""), "input": int(usage.get("input_tokens") or 0),
                     "read": int(usage.get("cache_read_input_tokens") or 0), "five": five,
                     "hour": int(usage.get("cache_creation_input_tokens") or 0) - five,
                     "out": int(usage.get("output_tokens") or 0), "after_compact": compacted})

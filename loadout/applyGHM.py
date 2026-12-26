@@ -299,7 +299,7 @@ def main(argv: list | None = None, ask=None) -> int:
     """`ask` is how a person is asked (input, at a terminal). False: nobody is there to answer."""
     ap = argparse.ArgumentParser(description="Apply a stack to a workspace. With no folder: the guide.")
     ap.add_argument("repo", type=Path, nargs="?")
-    ap.add_argument("stack", nargs="?")
+    ap.add_argument("stack", nargs="*", help="one or more, in order (`ghm fit` and `ghm go` may name several)")
     ap.add_argument("--with", dest="extra", action="append", default=[], metavar='"<piece> <arguments>"')
     ap.add_argument("--without", action="append", default=[], metavar="<piece>")
     ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
@@ -334,7 +334,7 @@ def main(argv: list | None = None, ask=None) -> int:
     extra = {**had_extra, **{piece: arguments for piece, arguments in given.items() if arguments or piece not in had_extra}}
     # a bare --with brings a piece back with the arguments it had; to drop those, edit the record
     without = list(dict.fromkeys([piece for piece in had_without if piece not in given] + [piece_named(word) for word in a.without]))
-    stacks, shown = [a.stack] if a.stack else recorded, False
+    stacks, shown = a.stack or recorded, False
     if not stacks:
         print("\n".join(guide()) + "\n")
         ask = input if ask is None and sys.stdin and sys.stdin.isatty() else ask
@@ -402,6 +402,12 @@ def selftest() -> int:
         main([str(repo), "lean", "--plan"])
         if any(repo.iterdir()) or "kits/limit/deny/deny.base" not in said.getvalue():
             problems.append("--plan wrote into the workspace, or did not name the pieces")
+        try:                               # `ghm go` and `ghm fit`'s apply line name every stack that fits, in one call
+            main([str(repo), "lean", "quality", "--plan"])
+            if "stack lean, quality," not in said.getvalue():
+                problems.append("two stacks in one call: the plan does not name both")
+        except SystemExit:
+            problems.append("two stacks in one call were refused, so `ghm go` fails on a folder that fits two")
         try:
             main([str(repo)], ask=False)
             problems.append("with nobody to answer and no stack named, something was applied")

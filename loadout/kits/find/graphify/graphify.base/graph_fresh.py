@@ -627,7 +627,7 @@ def heavy_selftest(tempfile) -> list:
         if os.name == "posix":
             tools = Path(tempfile.mkdtemp())
             mark = tools / "worker.pid"
-            (tools / "graphify").write_text(f"#!/bin/sh\nsleep 60 &\necho $! > {mark}\nsleep 60\n", encoding="utf-8", newline="\n")
+            (tools / "graphify").write_text(f"#!/bin/sh\nsleep 60 &\necho $! > \"$(dirname \"$0\")/{mark.name}\"\nsleep 60\n", encoding="utf-8", newline="\n")
             (tools / "graphify").chmod(0o755)
             os.environ["PATH"] = str(tools) + os.pathsep + path
             LONGEST, t0 = 1, time.time()

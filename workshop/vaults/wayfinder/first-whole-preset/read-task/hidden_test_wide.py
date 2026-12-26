@@ -1,11 +1,19 @@
 """The wide task's grade, put into the copy only after the session ends. Exit 0 when all four changes do what was asked."""
 
 import json
+import os
 import re
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# The graded code runs in a child, and only a child that reaches the last line exits DONE: code that ends the grade
+# early (`raise SystemExit(0)` at its top) is WRONG, not a pass.
+DONE = 77
+if os.environ.pop("GRADE_CHILD", None) is None:
+    child = subprocess.run([sys.executable, "-B", *sys.argv], env={**os.environ, "GRADE_CHILD": "1"})
+    sys.exit(0 if child.returncode == DONE else 1)
 
 CHECKUP, PRESET, SEED = "workshop/bench/checkupGHM.py", "loadout/presets/presetGHM.py", "loadout/starts/seed/seed.base/seed.py"
 
@@ -69,3 +77,4 @@ with (tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dry,
         assert done.returncode != 0 and not done.stdout.strip(), ("a real seed refuses this", words[1:])
 assert run("workshop/bench/benchGHM.py", "--selftests").returncode == 0, "--selftests no longer passes"
 print("wide ok")
+sys.exit(DONE)

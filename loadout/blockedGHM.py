@@ -62,6 +62,10 @@ FIXED = [
     (r"This is not a judgement against \w+\. Repeat the identical \w+ call",
      "Claude Code's auto mode, which had not finished its review", "Nobody refused it: the check could not decide yet.",
      "Run the identical call once more."),
+    (r"a hook (?:changed this call's input after (?:auto mode reviewed|the model wrote) it|then changed it, so nothing has reviewed)",
+     "Claude Code's auto mode, because a hook rewrote the command after the review",
+     "Nobody judged it unsafe: what was reviewed is not what would run.",
+     "Send the command as the hook wrote it (the message quotes it), so the review covers what runs. A refusal of that one stands."),
     (r"an approval request was still unanswered when the message that follows arrived",
      "Nobody: Claude Code closed an approval request that had no answer yet",
      "A new message arrived before anyone pressed Allow or Deny.", "Ask for the same action again and answer its prompt."),
@@ -75,6 +79,9 @@ FIXED = [
      "The path or tool is on the deny list.", "/permissions shows each rule and its file; the owner takes a rule out there."),
     (r"You'?ve hit your ([\w -]{0,30}?limit)(?:[^\w\n]+resets ([^\n]+))?", "Your Claude plan, not a guard",
      "You used up the {1}.", "Wait for the reset{2}; nothing in GithubMaster can lift it."),
+    (r"repository was archived so (?:it )?is read-only", "GitHub: the repository is archived",
+     "An archived repository takes no push from anyone; your sign-in and connection are fine.",
+     "Its owner takes it out of the archive on github.com (Settings, Danger Zone), or push to another repository."),
     (r"Write access to this GitHub API path is not permitted through this proxy", "The cloud session's GitHub proxy",
      "Sessions in the cloud may read this part of GitHub, not write to it.",
      "Do that step yourself on github.com or from your own computer, where you are signed in."),
@@ -457,7 +464,13 @@ def selftest() -> int:
         check("auto mode", "auto mode" in a["who"] and "[Irreversible Local Destruction]" in a["why"])
         a = one("You\u2019ve hit your weekly limit \u00b7 resets Dec 24, 9am")
         check("a limit", "plan" in a["who"] and "weekly limit" in a["why"] and "Dec 24, 9am" in a["do"])
-        for text, who in (("remote: error: GH006: Protected branch update failed for refs/heads/master.", "protection"),
+        no_verdict = "The server-side auto mode classifier gave no verdict for Bash: a hook changed this call's input after "
+        for text, who in (("remote: This repository was archived so it is read-only.\nfatal: unable to access 'https://github.com/a/b/': "
+                           "The requested URL returned error: 403", "archived"),
+                          (no_verdict + "auto mode reviewed it, so the review does not cover what would run.", "a hook rewrote"),
+                          (no_verdict + "the model wrote it, so the review was of different input", "a hook rewrote"),
+                          ("Auto mode flagged this Bash call as written, and a hook then changed it, so nothing has reviewed what would run.", "a hook rewrote"),
+                          ("remote: error: GH006: Protected branch update failed for refs/heads/master.", "protection"),
                           (" ! [rejected]        a -> a (non-fast-forward)", "git"),
                           ("remote: Permission to a/b.git denied to someone.", "GitHub"),
                           ("gh: Resource not accessible by integration (HTTP 403)", "GitHub")):

@@ -308,6 +308,10 @@ def selftest() -> int:
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         return selftest()
+    wrong = [a for a in argv if a.startswith("-") and a not in ("--dir", "--model", "--no-write")]
+    if wrong:                                   # what follows starts paid sessions: never on a misspelled word
+        print(f"hook_canary: {wrong[0]} is no option of it (--dir, --model, --no-write, --selftest, --help)")
+        return 2
     folder = Path(argv[argv.index("--dir") + 1]) if "--dir" in argv else Path(tempfile.mkdtemp(prefix="hook-canary-"))
     model = argv[argv.index("--model") + 1] if "--model" in argv else "haiku"
     ver = version()
@@ -321,4 +325,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(main(sys.argv[1:]))

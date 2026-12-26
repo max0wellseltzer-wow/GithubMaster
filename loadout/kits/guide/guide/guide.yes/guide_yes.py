@@ -19,6 +19,7 @@ dealing with a user like that."). So nothing that matters may hang on a yes bein
     a question      PreToolUse AskUserQuestion: each question's FIRST option must be marked "(Recommended)" and must
                     not name an act that cannot be undone (delete, remove, drop, wipe, erase, force, overwrite,
                     discard, merge, publish, deploy, uninstall, purge, reset), so the first option picked blind is safe.
+                    An act only denied ("I delete nothing", "never force") or a "merge conflict" is no such act.
 
 A refused plan or question is refused at most REFUSALS (2) times a session for each tool; after that it goes through,
 so a session that cannot comply is never stuck. A hook cannot change Claude Code's own permission prompt, so in a
@@ -48,8 +49,10 @@ BARE = re.compile(r"^\s*(y|ya|yes+|yep|yup|yeah|yea|ok|okay|k|kk|sure|go|go ahea
                   r"|lgtm|fine|alright|confirm(ed)?|accept(ed)?|1|👍|✅)\s*[.!]*\s*$", re.I)
 VERIFY = re.compile(r"^[\s>*#\-\d.]*(verify|verification|check|tests?)\s*:", re.I | re.M)
 UNDO = re.compile(r"^[\s>*#\-\d.]*(undo|rollback|roll back|revert)\s*:", re.I | re.M)
-DANGER = re.compile(r"\b(delete|remove|drop|wipe|erase|force|overwrite|discard|merge|publish|deploy|uninstall|purge"
-                    r"|reset)\b", re.I)
+ACTS = r"(delete|remove|drop|wipe|erase|force|overwrite|discard|merge|publish|deploy|uninstall|purge|reset)\b"
+DANGER = re.compile(r"\b" + ACTS, re.I)
+DENIED = re.compile(r"\bmerge conflicts?\b|\b" + ACTS + r"\s+nothing\b"
+                    r"|(?:\b(?:not|never|nothing|no|without)|n['\u2019]t)\s+(?:(?:to|be|ever|any|(?:need|have|having) to)\s+)?" + ACTS, re.I)
 RECOMMENDED = re.compile(r"\(recommended\)", re.I)
 
 NARROW = ("[guide.yes] The owner answered with a bare yes and may not have read what they agreed to. Treat it as yes "
@@ -80,7 +83,7 @@ def question_fault(given: dict) -> str:
         if not isinstance(options, list) or not options or not isinstance(options[0], dict):
             continue
         first = str(options[0].get("label") or "")
-        risky = DANGER.search(f"{first} {options[0].get('description') or ''}")
+        risky = DANGER.search(DENIED.sub(" ", f"{first} {options[0].get('description') or ''}"))
         if not RECOMMENDED.search(first):
             return (f"[guide.yes] REFUSED: question {at}'s first option {first!r} is not marked \"(Recommended)\". "
                     "The owner may pick the first option without reading. Put the option you recommend first, with "
@@ -168,6 +171,14 @@ def selftest() -> int:
         tool("AskUserQuestion", "p8", questions=[{"question": "q", "options": [{"label": "Keep (Recommended)"}, {"label": "Delete"}]}]) is not None)
     bad += ["a risky word in the first option's description was not caught"] * (not denied(tool("AskUserQuestion", "p9", questions=[
         {"question": "q", "options": [{"label": "Go (Recommended)", "description": "will wipe the folder"}]}])))
+    first = lambda n, label, words: denied(tool("AskUserQuestion", n, questions=[  # noqa: E731
+        {"question": "q", "options": [{"label": label + " (Recommended)", "description": words}]}]))
+    bad += [f"a safe first option was refused for its description: {w!r}" for n, (label, w) in enumerate((
+        ("Fix broken PRs", "#428 has merge conflicts"), ("Keep everything", "I delete nothing."), ("Look first", "It does not remove any file, and won't force push."),
+        ("Copy it", "Done without having to overwrite the old one"))) if first(f"safe{n}", label, w)]
+    bad += [f"a risky first option was let through: {w!r}" for n, w in enumerate((
+        "Fix the merge conflicts, then merge", "Not only delete the copy but the branch", "If the test does not pass I delete the branch",
+        "Nothing is lost. Then wipe the folder")) if not first(f"risk{n}", "Go", w)]
     bad += ["a second question was not checked"] * (not denied(tool("AskUserQuestion", "p10", questions=[
         {"question": "a", "options": [{"label": "Keep (Recommended)"}]}, {"question": "b", "options": [{"label": "No mark"}]}])))
     bad += [f"the doc says {REFUSALS} refusals and {SESSIONS} sessions kept"] * (REFUSALS != 2 or SESSIONS != 20)

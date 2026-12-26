@@ -44,7 +44,7 @@ def shell_words(text: str) -> list[str] | None:
 
 def printed(command: str, cwd: str) -> tuple[Path, str, int | None] | None:
     """The file `command` prints from line 1, its name as typed, and the last line asked for (None: the file's last), or None."""
-    lead = re.match(r"\s*cd\s+(\"[^\"$`\\]*\"|'[^']*'|\S+)\s*&&\s*", command)   # a quoted path may hold spaces, never a $( or ` the shell would run (2026-12-04)
+    lead = re.match(r"\s*cd\s+((?:\"[^\"$`\\]*\"|'[^']*'|\\')+|\S+)\s*&&\s*", command)   # a quoted path may hold spaces and ' (then it is quoted in parts), never a $( or ` the shell would run (2026-12-04)
     rest = command[lead.end():] if lead else command
     if SPECIAL.search(rest):
         return None
@@ -123,7 +123,8 @@ def selftest() -> int:
     body = big.read_text(encoding="utf-8")
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
+    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "cd 'Max'\"'\"'s x' && cat big.py",
+                    "cd 'Max'\\''s x' && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
                     "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
         got = ask(command)
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")

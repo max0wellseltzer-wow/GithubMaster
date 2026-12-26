@@ -154,7 +154,7 @@ def start_fix(repo: Path, found: list[str]) -> str:
     as before; one it could not mend in START_FIX seconds is left to the report, with its command."""
     repo = Path(repo)
     ghm = Path(__file__).resolve().parent / "ghmGHM.py"
-    if not any(remedy(line)[0] for line in found) or not ghm.is_file() or not (
+    if not any(remedy(line, repo)[0] for line in found) or not ghm.is_file() or not (
             (repo / "config" / "stack.txt").is_file() or (repo / ".claude" / "preset.txt").is_file()):
         return ""
     try:
@@ -170,9 +170,13 @@ def start_fix(repo: Path, found: list[str]) -> str:
     return f"doctorGHM: ghm fix repaired {counts.group(2)} of {counts.group(1)} faults at this start" + (f" ({did})" if did else "")
 
 
-def remedy(fault: str) -> tuple[bool, str]:
-    """(ghm fix repairs it itself, what repairs it) for one fault line, by the kind the line opens with."""
+def remedy(fault: str, repo: Path | None = None) -> tuple[bool, str]:
+    """(ghm fix repairs it itself, what repairs it) for one fault line, by the kind the line opens with. A folder that
+    records no stack and no preset (a .claude/ of its owner's own) has nothing `ghm apply` can put back: it refuses."""
     kind = next((kind for kind in (*MEND, "off") if fault.startswith(kind)), "")
+    if repo and MEND.get(kind) == (True, "ghm apply {ws}") and not (
+            (Path(repo) / "config" / "stack.txt").is_file() or (Path(repo) / ".claude" / "preset.txt").is_file()):
+        return False, 'add "timeout": 1800 to that hook in .claude/settings.json' if kind == "no limit" else "ghm fit {ws}, then ghm apply {ws} <stack>"
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
     if kind == "cloud" and "no receipt" in fault:
@@ -1089,6 +1093,8 @@ def selftest() -> int:
         (repo / ".claude" / "settings.local.json").write_text(json.dumps(start("$CLAUDE_PROJECT_DIR/.claude/hooks/fractal.py")), encoding="utf-8")
         subprocess.run(["git", "add", "-f", ".claude/settings.local.json"], cwd=repo, capture_output=True)
         cases += [("a settings.local.json git tracks is the repo's own: never changed", untwin(repo) == [])]
+        cases += [("a folder with no stack and no preset is not told to run ghm apply, which refuses there", remedy(
+            "no limit    1 hooks have no time limit", Path(tmp) / "no such folder")[0] is False and remedy("no limit    1 hooks")[0] is True)]
         cases += [("a graph behind names the command that rebuilds it, and fix leaves it to the owner", remedy(
             "tool        the code graph is missing, or a commit newer than it changed code") == (False, "graphify update {ws} --force"))]
         deck = Path(tmp) / "deck"                      # the hooks behind a switchboard: a twin of a slot runs twice too
@@ -1423,8 +1429,8 @@ if __name__ == "__main__":
     for repo in map(Path, args):
         found = faults(repo.resolve())
         bad += len(found)
-        mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else [
-            "next: " + first_step([(line, remedy(line)[1].replace("{ws}", str(repo))) for line in found])] if found else []
+        mend += [f"next: ghm fix {repo}"] if any(remedy(line, repo)[0] for line in found) else [
+            "next: " + first_step([(line, remedy(line, repo)[1].replace("{ws}", str(repo))) for line in found])] if found else []
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in (*found, resting(repo.resolve())) if line), end="")
     print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))

@@ -5,8 +5,9 @@ surface/<case>.txt. This tool infers the promise from those snapshots (command, 
 compares it with each CONTRACT.md table row. It reports:
   - a row names a case that is not in surface/cases.txt, or whose snapshot is missing;
   - a row's Exit column does not allow the exit code its case really gave;
-  - a backticked literal in a row's "You get" cell appears in none of its cases' output (the row says what the
-    behaviour does not);
+  - a backticked literal in a row's "You get" cell appears in none of its cases' output and in no program under
+    loadout/, apps/ or workshop/ (the row says what the behaviour does not). One a program does hold is only a
+    promise no case shows (another outcome of the same command): counted apart, and it does not fail;
   - a pinned case no row cites and no row's command words match (behaviour with no promise);
   - a command listed in ghmGHM.py's usage docstring that no row mentions.
 
@@ -23,7 +24,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE, HERE_FILE = Path(__file__).resolve().parent, Path(__file__).name
 ROOT = HERE.parents[1]
 
 
@@ -84,6 +85,18 @@ def literal_in(lit: str, text: str) -> bool:
     return re.search(pat, text) is not None
 
 
+def fixed_parts_in(lit: str, code: str) -> bool:
+    """Is every fixed part of the literal (between `N`, `M`, `...`, [x], and a label's colon) in the programs' own text?"""
+    parts = [p.strip(" .") for p in re.split(r"\.\.\.|\[\w+\]|(?<![A-Za-z])[NM](?![A-Za-z])|(?<=[a-z]:) ", lit)]
+    return all(p in code for p in parts if len(p) > 1)
+
+
+def programs() -> str:
+    """The text of every program a command can print from."""
+    files = [f for top in ("loadout", "apps", "workshop/bench", "cloud-environment") for f in sorted((ROOT / top).rglob("*.py"))]
+    return "\n".join(f.read_text(encoding="utf-8", errors="replace") for f in files if f.name != HERE_FILE)
+
+
 def allowed_exits(cell: str) -> set:
     return {int(n) for n in re.findall(r"\d+", cell)}
 
@@ -104,8 +117,8 @@ def usage_words(door_text: str) -> list:
     return sorted({m.group(1) for m in re.finditer(r"^\s+ghm ([a-z][\w-]*)", doc, re.M)})
 
 
-def findings(contract: str, cases_text: str, surface: Path, door_text: str) -> list:
-    rows, cases = contract_rows(contract), case_names(cases_text)
+def findings(contract: str, cases_text: str, surface: Path, door_text: str, code: str = "", unseen: list | None = None) -> list:
+    rows, cases, source = contract_rows(contract), case_names(cases_text), code
     out, cited = [], set()
     for r in rows:
         for name in r["cases"]:
@@ -118,14 +131,15 @@ def findings(contract: str, cases_text: str, surface: Path, door_text: str) -> l
                 out.append(f"row `{r['cmd']}` cites case {name}, which has no snapshot")
                 continue
             text, code = snap
-            if code is not None and r["exit"] and code not in allowed_exits(r["exit"]):
+            if code is not None and allowed_exits(r["exit"]) and code not in allowed_exits(r["exit"]):
                 out.append(f"row `{r['cmd']}` says exit {r['exit']}; case {name} exits {code}")
         shots = [snapshot_of(surface / f"{n}.txt") for n in r["cases"]]
         shots = [s[0] for s in shots if s]
         for lit in re.findall(r"`([^`<>{}]{4,})`", r["get"]):
             lit = lit.replace("\\|", "|")        # a table cell escapes its pipes; the output does not
             if shots and not any(literal_in(lit, t) for t in shots):
-                out.append(f"row `{r['cmd']}` says it prints `{lit}`; no output of {', '.join(r['cases'])} holds it")
+                line = f"row `{r['cmd']}` says it prints `{lit}`; no output of {', '.join(r['cases'])} holds it"
+                (unseen if unseen is not None and fixed_parts_in(lit, source) else out).append(line)
     prefixes = [row_words(r["cmd"]) for r in rows]
     for name, args in cases.items():
         words = args.split()
@@ -157,6 +171,12 @@ def selftest() -> int:
         assert any(w in g for g in got), (w, got)
     assert not any("05-four" in g or "HELLO" in g for g in got), got       # four's words match the `ghm four` row
     assert len(got) == len(want), got
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "02-two.txt").write_text("# command: ghm two\nok\n[exit 0]\n", encoding="utf-8")
+        seen: list = []
+        row = "| Command | You give | You get | Exit | Case |\n|---|---|---|---|---|\n| `ghm two` | x | `MISSING words`, `N lost dogs` | the command's own | 02-two |\n"
+        told = findings(row, "02-two | two\n", Path(tmp), '"""d"""', "print('MISSING words')", seen)
+    assert len(told) == 1 and "N lost dogs" in told[0] and len(seen) == 1, (told, seen)      # one no program holds, one only not shown
     assert literal_in("[name] Label", "[morning] Morning check\n") and not literal_in("[name] Label", "nothing here")
     assert literal_in("ghm compile", "Friday: check health") and not literal_in("CLINIC CLEAR", "CLINIC FOUND")
     print("contractdiffGHM selftest ok")
@@ -166,12 +186,17 @@ def selftest() -> int:
 def main(argv: list) -> int:
     if "--selftest" in argv:
         return selftest()
+    unseen: list = []
     got = findings((ROOT / "CONTRACT.md").read_text(encoding="utf-8"), (HERE / "surface" / "cases.txt").read_text(encoding="utf-8"),
-                   HERE / "surface", (ROOT / "loadout" / "ghmGHM.py").read_text(encoding="utf-8"))
+                   HERE / "surface", (ROOT / "loadout" / "ghmGHM.py").read_text(encoding="utf-8"), programs(), unseen)
     print("\n".join(got) if got else "CONTRACT MATCHES BEHAVIOUR")
-    print(f"{len(got)} differences between CONTRACT.md and the surface snapshots")
+    print(f"{len(got)} differences between CONTRACT.md and the surface snapshots; {len(unseen)} promised words no snapshot shows"
+          + (" (--unseen lists them)" if unseen and "--unseen" not in argv else ""))
+    print("\n".join(unseen) if "--unseen" in argv else "", end="")
     return 1 if got else 0
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(main(sys.argv[1:]))

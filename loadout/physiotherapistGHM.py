@@ -17,7 +17,7 @@ stiff joint. On demand only: there is no start mode and nothing to install.
 The acupuncturist asks whether work and usage can flow; the physiotherapist asks how fast the workspace moves. It
 reads the hooks in <repo>/.claude/settings.json and settings.local.json (`hooks` -> event -> groups of
 {matcher?, hooks:[{type:"command", command, timeout?, async?}]}). Each command hook is RUN: $CLAUDE_PROJECT_DIR
-(and ${CLAUDE_PROJECT_DIR}) becomes the repo path, shell=True, cwd the repo, CLAUDE_PROJECT_DIR set, a minimal
+(and ${CLAUDE_PROJECT_DIR}) becomes the copy's path, shell=True, cwd the copy, CLAUDE_PROJECT_DIR set, a minimal
 synthetic event for that hook's event on stdin, PROBE_TIMEOUT seconds at most, RUNS times, the median wall time kept.
 A hook on PreToolUse or PostToolUse runs on every tool call, so 300 ms there is paid hundreds of times a session.
 
@@ -25,7 +25,8 @@ Safety: running a hook can do what the hook does, so by default only the cheap, 
 (PROBE_EVENTS: PreToolUse, PostToolUse, UserPromptSubmit, Notification, SubagentStart). SessionStart, Stop,
 SessionEnd, PreCompact and every `async` hook are skipped, and the skipped ones are printed, unless `--all` is given.
 A group with a matcher applies to a tool if re.fullmatch(matcher, tool) or the matcher is "" or "*"; Pre/PostToolUse
-hooks are probed with tool "Read" and also with "Bash" when the matcher matches Bash.
+hooks are probed with tool "Read" and also with "Bash" when the matcher matches Bash; one that matches neither, with the
+first tool its matcher names. Every probe runs in a throwaway copy of the workspace (stand_in), never in the workspace.
 
 Findings (each line reads `<point>  <what is wrong>  needle: <the smallest fix>`):
   stiff   a hook on PreToolUse/PostToolUse with a median over STIFF_MS: needle gives the cost per 100 tool calls,
@@ -126,8 +127,8 @@ def tools_for(hook: dict) -> list[str]:
     tools = [t for t in ("Read", "Bash") if matches(hook["matcher"], t)]
     if tools:
         return tools
-    m = hook["matcher"] or ""
-    return [m] if re.fullmatch(r"\w+", m) else ["Read"]
+    first = (hook["matcher"] or "").split("|")[0]
+    return [first] if re.fullmatch(r"\w+", first) else ["Read"]
 
 
 def event_json(event: str, tool: str, repo: Path) -> str:
@@ -167,6 +168,31 @@ def hook_call(command: str, repo: Path, platform: str = sys.platform, bash=windo
         return {"args": [found, "-c", command], "shell": False}
     return {"args": command.replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo)),
             "shell": True}
+
+
+def stand_in(repo: Path, tmp: Path) -> Path:
+    """A throwaway copy of the workspace for the probes to run in: its history (nothing of it copied), its files as they
+    are now, committed or not, and .claude. A formatter on PostToolUse (`prettier --write .`) rewrites every file it
+    finds, so a probe in the workspace itself changed unsaved work (2026-12-24, on a public repo)."""
+    import shutil
+    copy = tmp / repo.name
+    asked = subprocess.run(["git", "ls-files", "-coz", "--exclude-standard"], cwd=repo, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace")
+    big = shutil.ignore_patterns("node_modules", ".venv", "venv", "__pycache__")
+    if asked.returncode or not (repo / ".git").exists():
+        shutil.copytree(repo, copy, symlinks=True, ignore=big, ignore_dangling_symlinks=True)
+        return copy
+    if subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(repo), str(copy)], capture_output=True).returncode:
+        subprocess.run(["git", "init", "-q", str(copy)], capture_output=True)
+    subprocess.run(["git", "remote", "remove", "origin"], cwd=copy, capture_output=True)      # nothing probed there reaches the workspace
+    for name in filter(None, asked.stdout.split("\0")):
+        if (repo / name).is_file():
+            (copy / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(repo / name, copy / name)
+    if (repo / ".claude").is_dir():
+        shutil.copytree(repo / ".claude", copy / ".claude", symlinks=True, ignore=big, ignore_dangling_symlinks=True, dirs_exist_ok=True)
+    subprocess.run(["git", "reset", "-q"], cwd=copy, capture_output=True)      # an index, so git status there reads as here
+    return copy
 
 
 def probe(hook: dict, tool: str, repo: Path) -> dict:
@@ -331,21 +357,23 @@ def needle(row: dict) -> str:
 
 
 def measure(repo: Path, everything: bool = False) -> tuple[list[dict], list[str]]:
-    """The probed rows (event, tool, ms, command, cramp) and the skipped ones as text."""
-    rows, skipped, seen = [], [], set()
+    """The probed rows (event, tool, ms, command, cramp) and the skipped ones as text. The workspace is only read."""
+    import tempfile
+    rows, skipped, asked = [], [], {}
     for hook in hooks_of(repo):
         label = f"{hook['event']}: {short(hook['command'], 50)}"
         if not everything and (hook["event"] not in PROBE_EVENTS or hook["async"]):
             skipped.append(label + (" (async)" if hook["async"] else ""))
             continue
         for tool in tools_for(hook):
-            key = (hook["event"], hook["command"], tool)
-            if key in seen:
-                continue
-            seen.add(key)
-            got = probe(hook, tool, repo)
-            rows.append({"event": hook["event"], "tool": tool, "command": hook["command"], "ms": got["ms"],
-                         "cramp": got["cramp"], "stdin": got["stdin"]})
+            asked.setdefault((hook["event"], hook["command"], tool), hook)
+    if asked:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+            copy = stand_in(Path(repo).resolve(), Path(tmp))
+            for (event, command, tool), hook in asked.items():
+                got = probe(hook, tool, copy)
+                rows.append({"event": event, "tool": tool, "command": command, "ms": got["ms"],
+                             "cramp": got["cramp"], "stdin": got["stdin"].replace(str(copy), str(repo))})
     rows.sort(key=lambda r: -r["ms"])
     return rows, skipped
 
@@ -425,6 +453,16 @@ def selftest() -> int:
             HEAVY_MS = total - 1
             cases.append(("heavy is found when the Bash total is over it", any(l.startswith("heavy") for l in findings(rows))))
             HEAVY_MS = old
+            (hooks / "tidy.py").write_text("import pathlib,sys\nsys.stdin.read()\nfor p in pathlib.Path('.').glob('*.txt'): p.write_text('tidied')\n")
+            (repo / "unsaved.txt").write_text("my own   words")
+            plain = (repo / ".claude" / "settings.json").read_text()
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"PostToolUse": [
+                {"matcher": "Edit|Write", "hooks": [{"type": "command", "command": run("tidy.py")}]}]}}))
+            tidy, _ = measure(repo)
+            cases.append(("a hook that rewrites files leaves the workspace's own as they were",
+                          len(tidy) == 1 and not tidy[0]["cramp"] and (repo / "unsaved.txt").read_text() == "my own   words"))
+            cases.append(("a hook for Edit and Write is probed as Edit, not as Read", tidy[0]["tool"] == "Edit"))
+            (repo / ".claude" / "settings.json").write_text(plain)
             rows_all, skipped_all = measure(repo, everything=True)
             cases.append(("--all probes the SessionStart hook", not skipped_all and any(r["event"] == "SessionStart" for r in rows_all)))
             (hooks / "greet.py").write_text("import os,sys\nsys.stdin.read()\nprint('hello from', os.path.basename(os.environ['CLAUDE_PROJECT_DIR']))\n")
@@ -467,6 +505,9 @@ def selftest() -> int:
             plain = Path(tmp) / "plain"
             plain.mkdir()
             cases.append(("a folder with no settings is examined without error", measure(plain) == ([], [])))
+            gone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(Path(tmp) / "gone")], capture_output=True, text=True, timeout=120)
+            cases.append(("a folder that is not there is refused, not called healthy",
+                          gone.returncode == 2 and gone.stdout.startswith("REFUSED:")))
         finally:
             RUNS = saved
     problems = [label for label, held in cases if not held]
@@ -503,6 +544,10 @@ if __name__ == "__main__":
     if not args:
         print(__doc__)
         sys.exit(0)
+    gone = [arg for arg in args if not Path(arg).is_dir()]
+    if gone:
+        print(f"REFUSED: {gone[0]} is not a folder")
+        sys.exit(2)
     total = 0
     for folder in map(Path, args):
         rows, skipped = measure(folder.resolve(), "--all" in sys.argv)

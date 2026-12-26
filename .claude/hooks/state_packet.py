@@ -244,13 +244,37 @@ def short(text: str, size: int) -> str:
 def ends(text: str, size: int, where: str | None = None) -> str:
     """`text` in `size` characters, its start and its end: a long task's last lines are most often what to do now
     and where to leave the rest ("Do 1 and 2 now; leave a handoff in scratch/"), and a cut at the start alone lost
-    them (the wide-resume task, 3,000 characters, kept its first change only). Says where the whole text is."""
+    them (the wide-resume task, 3,000 characters, kept its first change only). Says where the whole text is, and
+    names the listed jobs that begin in the part left out, in characters taken from the start shown."""
+    bullets = [m.start() for m in re.finditer(r"(?m)^[ \t]*[-*\u2022][ \t]+(?=\S)", text)]
+    starts = [len(re.sub(r"\s+", " ", text[:at]).strip()) for at in bullets]
     text = re.sub(r"\s+", " ", text).strip()
     if len(text) <= size:
         return text
-    tail = size * 2 // 5
-    return (f"{text[:size - tail]} … [{len(text) - size} characters left out"
+    numbered = []
+    for found in re.finditer(r"(?:^|(?<=[\s(#*]))(\d{1,2})[.):](?=[\s*])", text):
+        numbered += [found.start()] * (int(found.group(1)) == len(numbered) + 1)       # 1, 2, 3 ..., in order
+    starts, tail, lost = numbered if len(numbered) > 1 else starts, size * 2 // 5, ""
+    cut = [str(n) for n, at in enumerate(starts, 1) if size - tail - 50 <= at < len(text) - tail] if len(starts) > 1 else []      # under 50 characters of it shown: lost
+    if cut:
+        lost = f", with job{'s' * (len(cut) > 1)} {cut[0] if len(cut) == 1 else cut[0] + '-' + cut[-1]} of {len(starts)}"
+    return (f"{text[:size - tail - len(lost)]} … [{len(text) - size + len(lost)} characters left out{lost}"
             f"{f'; the whole task is in {where}' if where else ''}] … {text[-tail:]}")
+
+
+def written(note: Path) -> float:
+    """When a note was written: the date (and time) in its name, else its last commit, else the file's own time. The
+    file's time comes last: in a fresh clone it is the minute of the clone, for every note there is."""
+    named = re.match(r"(\d{4})-(\d{2})-(\d{2})(?:_(\d{2})(\d{2})(?!\d))?", note.name)
+    try:
+        if named:
+            return datetime(*(int(part or 0) for part in named.groups())).timestamp()
+    except (ValueError, OverflowError, OSError):
+        pass
+    try:
+        return float(git(note.parent, "log", "-1", "--format=%ct", "--", note.name) or note.stat().st_mtime)
+    except (OSError, ValueError):
+        return 0.0
 
 
 def handoff(repo: Path) -> Path | None:
@@ -262,17 +286,7 @@ def handoff(repo: Path) -> Path | None:
     if not notes and (repo / "scratch").is_dir():
         notes = sorted((n for n in (repo / "scratch").rglob("*.md") if "handoff" in n.name.lower()),
                        key=lambda n: n.stat().st_mtime)
-    return notes[-1] if notes and age(notes[-1]) < WEEK else None
-
-
-def age(note: Path) -> float:
-    """Seconds since the note was written: by the date in its name, since a fresh clone gives every file today's
-    time (an old note was called "0 h old" in each new cloud session), else by the file's own time."""
-    try:
-        written = time.mktime(time.strptime(note.name[:10], "%Y-%m-%d"))
-    except ValueError:
-        written = 0
-    return time.time() - (min(written, note.stat().st_mtime) if written else note.stat().st_mtime)
+    return notes[-1] if notes and time.time() - written(notes[-1]) < WEEK else None
 
 
 def open_questions(path: str | None, window: int = 40, keep: int = 3) -> list[str]:
@@ -367,8 +381,9 @@ def packet(repo: Path, transcript_path: str | None = None) -> str:
         lines.insert(1, f"session type: {word}")
     note = handoff(repo)
     if note:      # second line, so the cap never cuts it
-        lines.insert(1, f"newest handoff ({int(age(note) // 3600)} h old): {note.as_posix()} ; read it first, unless a handoff was pasted: that one wins.")
-    lines.append("Go on from here: check the files named above, not the whole repo.")
+        lines.insert(1, f"newest handoff ({max(0, int((time.time() - written(note)) // 3600))} h old): {note.as_posix()} ; read it first, unless a handoff was pasted: that one wins.")
+    if edited or note or not all("uncommitted (0)" in line for line in now["open"]):      # no file is named above without one of these
+        lines.append("Go on from here: check the files named above, not the whole repo.")
     text = "\n".join(lines)
     return text if len(text) <= CAP else text[:CAP] + " …"
 
@@ -455,6 +470,7 @@ def handover(repo: Path) -> list[str]:
 
 
 def selftest() -> int:
+    import shlex
     import tempfile
     bad, repo = [], Path(tempfile.mkdtemp())
     session = os.environ.pop("CLAUDE_PROJECT_DIR", None)    # each case below names its own folder
@@ -473,7 +489,7 @@ def selftest() -> int:
               {"type": "assistant", "message": {"content": [{"type": "text", "text": "rsi done; streak next."}]}},
               {"type": "assistant", "message": {"content": [{"type": "text", "text": "  "}]}},      # a blank text never replaces what was said
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",
-                                                            "input": {"command": f"echo hi > '{repo / 'shellwrote.py'}'"}}]}},
+                                                            "input": {"command": f"echo hi > {shlex.quote(str(repo / 'shellwrote.py'))}"}}]}},
               {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit",
                                                             "input": {"file_path": str(outside)}}]}},
               {"type": "system", "message": {"content": [{"type": "tool_use", "name": "Edit",      # only an assistant's tool calls count
@@ -489,6 +505,11 @@ def selftest() -> int:
     bad += ["the parts no longer add up to 1,470 bytes"] * (sum(PARTS.values()) != 1470)
     cut = ends("a" * 500 + "b" * 500, 100)
     bad += ["ends() did not keep 2/5 of its size from the end"] * (not cut.endswith(" … " + "b" * 40) or "a" * 60 not in cut)
+    jobs = "\n".join(f"{n}. " + f"job{n} words " * 40 for n in range(1, 7))
+    for listed in (jobs, re.sub(r"(?m)^\d\. ", "- ", jobs)):
+        cut = ends(listed, 1200, "x.jsonl")
+        bad += [f"the jobs in the part left out were not named: {cut[600:900]}"] * ("left out, with jobs 3-5 of 6; the whole" not in cut or "job3" in cut)
+        bad += ["naming them made the text longer"] * (len(cut) > len(ends(listed.replace("- ", "").replace(". ", " "), 1200, "x.jsonl")) + 2)
     bad += ["the packet is in the tree"] * (any(p.name == "ghm-packet.md" for p in repo.iterdir()))
     bad += ["the packet is over its cap"] * (len(text) > CAP + 2)
     given = lambda source: reply({"hook_event_name": "SessionStart", "cwd": str(repo), "source": source})  # noqa: E731
@@ -529,6 +550,17 @@ def selftest() -> int:
     old.write_text("long done\n", encoding="utf-8")
     bad += ["an old note in a fresh clone was named as new"] * (old.name in packet(repo, str(log)))
     old.unlink()
+    (repo / "handoffs").mkdir(exist_ok=True)                          # a fresh clone: the file is seconds old, the note is not
+    (repo / "handoffs" / "2020-10-01_0900_x_handoff.md").write_text("old\n", encoding="utf-8")
+    bad += ["an old note in a fresh clone was offered as new"] * ("newest handoff" in packet(repo, str(log)))
+    (repo / "handoffs" / f"{time.strftime('%Y-%m-%d_%H%M', time.localtime(time.time() - 7300))}_x_handoff.md").write_text("new\n", encoding="utf-8")
+    bad += ["a note's age is not the one in its name"] * ("newest handoff (2 h old)" not in packet(repo, str(log)))
+    shutil.rmtree(repo / "handoffs")
+    empty = Path(tempfile.mkdtemp())
+    subprocess.run(["git", "init", "-q", "--template=", str(empty)], capture_output=True)
+    bad += ["a packet that names no file sent the reader to the files named above"] * ("files named above" in packet(empty))
+    (empty / "new.py").write_text("x = 1\n", encoding="utf-8")
+    bad += ["a packet that names an uncommitted file lost its last line"] * ("files named above" not in packet(empty))
     if told_dir is not None:
         os.environ["GHM_HANDOFF_DIR"] = told_dir
     (repo / ".claude").mkdir(exist_ok=True)

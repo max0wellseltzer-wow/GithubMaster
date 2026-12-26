@@ -20,7 +20,7 @@ cuts tools neither names and never cuts one the repo's sessions used. It runs on
 Cost every session: none at start (it only removes); no hook. --start costs one small call ($0.0024 on haiku here).
 Quality floor (card 71 of ticket 19): ToolSearch is never cut; a tool called in the last 20 sessions is never cut
 (both by construction, and the selftest plants each). Kill test: a refusal for a cut tool appears in 10 sessions:
-every run prints how many of the window's sessions called a tool the repo already denies by bare name.
+every run prints how many of the window's sessions called a tool the repo already denies by bare name, and says so at KILL.
 Seen on real data, 2026-11-24, the one repo on this machine with transcripts (/home/user: 1 session, its main
 transcript and its subagents') and a real haiku start there: 42 tools offered and never called, 31 of them loaded at
 start; kept Bash, Edit, Read, Skill, Task, ToolSearch, Write (NEVER) and ReadNotifications (called); a recheck the
@@ -49,6 +49,8 @@ from benchGHM import calls_made, start_session  # noqa: E402
 
 NEVER = settings_merge.piece(settings_merge.find_piece("tools.lean") / "install.py").NEVER | {"Agent"}   # Task, as transcripts name it
 WINDOW = 20
+PROJECTS = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+KILL = 10                   # sessions refused a cut tool: this piece's own kill test
 KEEP = re.compile(r"PlanMode|Task|Message|^Send|File|Handback|Findings|AskUser")   # plan mode, tasks, messages, files sent
 
 
@@ -106,7 +108,13 @@ def plan(repo: Path, projects: Path, start: str | None = None) -> dict:
             "kept": sorted(kept), "refused_in": sum(bool(c & denied) for c in called), "permissions": perms}
 
 
-def install(repo: Path, projects: Path = Path.home() / ".claude" / "projects", start: str | None = None, write: bool = True) -> dict:
+def refusals(count: int) -> str:
+    """The kill test's reading. A call made before the rule was written counts too, so a trip is a thing to check."""
+    return f"sessions that called a tool already denied: {count}" + (
+        f" (KILL TEST TRIPPED at {KILL}, unless those calls are older than the rules)" if count >= KILL else "")
+
+
+def install(repo: Path, projects: Path = PROJECTS, start: str | None = None, write: bool = True) -> dict:
     got = plan(Path(repo).resolve(), projects, start)
     if write and got["cut"] and not isinstance(got["permissions"], dict):
         raise SystemExit("REFUSED: \"permissions\" in .claude/settings.json is not an object. Nothing was written.")
@@ -153,6 +161,7 @@ def selftest() -> int:
     again = install(repo, home / "projects", write=False)
     bad += ["a session past the window still counted"] * ("Monitor" not in again["cut"])
     bad += ["a call of a denied tool was not counted as a refusal"] * (again["refused_in"] != WINDOW)
+    bad += ["the kill test tripped and nothing said so"] * ("TRIPPED" not in refusals(again["refused_in"]) or "TRIPPED" in refusals(KILL - 1))
     # schema bytes per cut tool, folded in from deny.priced (2026-12-18): where a transcript carries a tool's input_schema
     schema = json.dumps({"name": "WebSearch", "description": "d", "input_schema": {"type": "object", "properties": {"cron": {"type": "string"}}}})
     (folder / "n0.jsonl").write_text(hand + "\n" + use("CronCreate") + "\n" + schema, encoding="utf-8")   # CronCreate is called: never cut
@@ -181,5 +190,5 @@ if __name__ == "__main__":
     done = install(a.repo, start=a.start, write=not a.plan)
     print(f"tools.unused: {done['sessions']} sessions read; {'would cut' if a.plan else 'cut'} {len(done['cut'])}: "
           f"{', '.join(done['cut']) or 'none'}; kept {', '.join(done['kept'])}; "
-          f"sessions that called a tool already denied: {done['refused_in']}"
+          + refusals(done["refused_in"])
           + (f"; schema bytes of the cut tools, costliest first: {', '.join(f'{n} {b}' for n, b in done['bytes'].items())}" if done["bytes"] else ""))

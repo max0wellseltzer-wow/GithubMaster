@@ -173,11 +173,11 @@ def trace(rows: list, top: Path) -> tuple[list, dict]:
 def context_tokens(rows: list) -> int:
     """The context the last reply sent: its input, cache reads and cache writes."""
     for row in reversed(rows):
-        msg = row.get("message") if row.get("type") == "assistant" else None
+        msg = row.get("message") if row.get("type") == "assistant" and not row.get("isSidechain") else None
         usage = msg.get("usage") if isinstance(msg, dict) else None
-        if isinstance(usage, dict):
-            return sum(int(usage.get(k) or 0) for k in
-                       ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"))
+        size = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) if isinstance(usage, dict) else 0
+        if size:                                      # an API error is logged with a usage of zeros: look further back
+            return size
     return 0
 
 

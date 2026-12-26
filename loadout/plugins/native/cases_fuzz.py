@@ -11,7 +11,7 @@ import os
 
 from cases_find import NO_PROJECT, aged, coupled, tool
 from cases_guide import logged, start
-from cases_lean import SILENCE, post, said
+from cases_lean import PREDICT, SILENCE, bash_out, post, said
 from parity import bash, edit, say, dirty, fail, files, graves, plain, timed, write
 
 WIP = "kits/limit/wip/wip.cap/wip_cap.py"
@@ -125,4 +125,8 @@ CASES = {
         lambda: (t / "a.jsonl").write_text(json.dumps(said(120.0)), encoding="utf-8")] + [
         dict(post(t / "a.jsonl"), session_id=s) for s in ({}, [1, "a"], 1e400, None, 2.50, {"k": [True]})],
         {"GHM_SILENCE_MINUTES": "1"}),
+    # A lone surrogate in the output is one byte to Python's size (encode("utf-8", "replace")), three to the port: a
+    # wrong count in the line, and an output two bytes under the limit was cut. (--seed 101, 2026-12-24)
+    "trim_predict (fuzz: lone surrogate)": (PREDICT, [], plain, lambda t: [
+        bash_out("make # expect: ok", "ok" + "." * n, stderr="\ud800") for n in (296, 295, 500)], {}),
 }
