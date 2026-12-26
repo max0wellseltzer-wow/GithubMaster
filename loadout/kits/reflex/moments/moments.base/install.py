@@ -42,7 +42,8 @@ def rows() -> list:
 
 
 def installed(piece: str) -> dict:
-    """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}."""
+    """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}.
+    Line ends are \\n whatever the system: on Windows two of the pieces' text files come out \\r\\n, and the table is one table."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         repo.mkdir()
@@ -66,7 +67,7 @@ def installed(piece: str) -> dict:
         base = G.as_posix()
         hooks = {event: [{"matcher": group.get("matcher", ""), "command": hook["command"].replace(base, "$GHM/loadout")}
                          for group in groups for hook in group["hooks"]] for event, groups in held.items()}
-        files = {path.relative_to(repo).as_posix(): path.read_bytes() for folder in ("hooks", "bin")
+        files = {path.relative_to(repo).as_posix(): path.read_bytes().replace(b"\r\n", b"\n") for folder in ("hooks", "bin")
                  for path in sorted((repo / ".claude" / folder).glob("*")) if path.is_file()}
         noted = repo / ".gitignore"
         lines = [x for x in noted.read_text(encoding="utf-8").splitlines() if x and x[0] != "#"] if noted.is_file() else []
@@ -87,7 +88,7 @@ def build() -> dict:
     for row, got in zip(awake, made):
         events = {on["event"] for on in row["on"]}
         for rel, data in got["files"].items():
-            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes() == data), None)
+            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes().replace(b"\r\n", b"\n") == data), None)
             if rel.endswith(".sha256"):
                 continue
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
@@ -199,10 +200,14 @@ def selftest() -> int:
             if deaf and not waits & {"", "*"}:
                 bad.append(1)
                 print(f"MOMENTS FAILED: {row['piece']} reads {', '.join(deaf)} and its row in rows.jsonl does not wake it there")
-    stale = json.loads((HERE / "moments.json").read_text(encoding="utf-8")) != build()
+    shipped, built = json.loads((HERE / "moments.json").read_text(encoding="utf-8")), build()
+    by_name = lambda table: {**{f"row {r['piece']}": r for r in table["rows"]}, **table["files"], **{k: table[k] for k in ("ignore", "plant")}}  # noqa: E731
+    was, now = by_name(shipped), by_name(built)
+    stale = sorted(name for name in {**was, **now} if was.get(name) != now.get(name)) or (["order"] if shipped != built else [])
     if stale:
+        print("  differs: " + ", ".join(stale[:8]))
         print("MOMENTS FAILED: moments.json is not what the rows and the pieces say: python install.py build")
-    return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(stale or bool(bad))
+    return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(bool(stale or bad))
 
 
 if __name__ == "__main__":
