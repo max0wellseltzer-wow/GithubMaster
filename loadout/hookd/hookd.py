@@ -500,13 +500,18 @@ def ping() -> int:
     """Run through hookrun with no server yet: the client has started one; wait until this environment's answers."""
     import time
     flags, _, _ = split_flags(sys.orig_argv[1:])
-    path = f"{folder()}/{''.join(f[1:] for f in flags)}-{env_hash(sys.orig_argv[0])}.sock"
+    # the server is named after the word the client was given for python; macOS' own launcher puts its full path there instead
+    # (python.org's Mac/Tools/pythonw.c), so the plain names are tried too (2026-12-26: on a Mac this waited 5 s and said no)
+    paths = [f"{folder()}/{''.join(f[1:] for f in flags)}-{env_hash(name)}.sock"
+             for name in dict.fromkeys((sys.orig_argv[0], "python", "python3", sys.executable))]
     for _ in range(250):
-        try:
-            ask(path)
-            return 0
-        except (OSError, ValueError):
-            time.sleep(0.02)
+        for path in paths:
+            try:
+                ask(path)
+                return 0
+            except (OSError, ValueError):
+                pass
+        time.sleep(0.02)
     return 1
 
 
