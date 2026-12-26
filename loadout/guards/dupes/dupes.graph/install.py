@@ -1,4 +1,6 @@
-"""Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has.
+"""Install the duplicate guard (dupes_guard.py): no second copy of a file, folder, function or class the repo has,
+and no new folder,
+command, setting or dependency before the ones that exist were looked at.
 
     python <GithubMaster>/loadout/guards/dupes/dupes.graph/install.py <repo>
     python install.py --selftest
@@ -24,6 +26,7 @@ import settings_merge  # noqa: E402
 
 FILE = ".claude/hooks/dupes_guard.py"
 HOOK = f'python -S -B "$CLAUDE_PROJECT_DIR/{FILE}"'
+MATCH = "Edit|Write|MultiEdit|Bash|PowerShell"
 LIST = "config/twins-allowed.txt"
 
 
@@ -40,8 +43,9 @@ def install(repo: Path) -> None:
         f"# One name, file or folder pattern per line: a twin {settings_merge.owner()} decided to allow. Sessions cannot edit this file."], repo=repo)
     settings_merge.append_lines(repo / "config" / "do-not-edit.txt", [LIST], repo=repo)
     settings_merge.allow_new(repo, [LIST], "dupes.graph")
+    settings_merge.rewire(repo, HOOK, {"PreToolUse": MATCH})      # an older install did not read the shell (2026-12-26)
     settings_merge.merge(repo, {
-        "PreToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": HOOK}]}],
+        "PreToolUse": [{"matcher": MATCH, "hooks": [{"type": "command", "command": HOOK}]}],
     }, [f"Edit({LIST})", f"Write({LIST})", f"Edit({FILE})", f"Write({FILE})"])
 
 
@@ -62,7 +66,7 @@ def selftest() -> int:
         hooks = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
         assert 'dupes_guard.py' in json.dumps(hooks), hooks
         assert sorted(hooks) == ["PreToolUse"], sorted(hooks)
-        assert len(hooks["PreToolUse"]) == 1 and hooks["PreToolUse"][0]["matcher"] == "Edit|Write|MultiEdit", hooks
+        assert len(hooks["PreToolUse"]) == 1 and hooks["PreToolUse"][0]["matcher"] == MATCH, hooks
         cmds = [h["command"] for h in hooks["PreToolUse"][0]["hooks"]]
         assert cmds == ['python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/dupes_guard.py"'], cmds
         install(repo)

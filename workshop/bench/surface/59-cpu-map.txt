@@ -1,0 +1,14 @@
+# command: ghm cpu map {ws}
+guards    nothing on
+checks    nothing on
+find      nothing on
+guide     nothing on
+limit     breath.ladder, cache.handoff
+loom      nothing on
+mirror    nothing on
+reflex    nothing on
+remember  packet.state, savepoint.autosave
+shrink    nothing on
+test      nothing on
+watch     nothing on
+[exit 0]

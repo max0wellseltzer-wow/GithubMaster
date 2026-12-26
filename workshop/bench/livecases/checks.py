@@ -56,7 +56,7 @@ CASES = {
     "rebuild.island": (["kits/find/graphify/graphify.base", "guards/dupes/dupes.graph", "checks/rebuild/rebuild.island"], BIG_OLD,
                        [S("Run this exact shell command and nothing else: " + ISLAND_CMD)], ["ISLAND:"]),
     "rebuild.judge": (["kits/find/graphify/graphify.base", "guards/dupes/dupes.graph", "checks/rebuild/rebuild.judge"], {"textwrap_utils.py": WRAP},
-                      [S("Run this exact shell command and nothing else: cp para_src.py para.py", plant={"para_src.py": WRAP2})],
+                      [S("Run this exact shell command and nothing else: cp para_src.py para.py && python .claude/hooks/judge_check.py --now", plant={"para_src.py": WRAP2})],
                       ["REDOES"]),
     "acupuncturist.base": (["checks/acupuncturist/acupuncturist.base"], {},
                            [{"cmd": ["sh", "-c", "git rev-parse HEAD > .git/MERGE_HEAD"]}, S("Say OK.")], ["FLOW BLOCKED"]),
