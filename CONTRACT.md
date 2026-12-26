@@ -119,7 +119,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm spell '<a-b>=<word>' --meaning "<line>"` | word-math: a word named, bred, shrunk or found in the dictionary | writes the word-math dictionary (`=` without `--meaning` is refused) |
 | `ghm run bench\|lab\|flow` | the bench, the lab's trials, or a workflow script linted and dry-run | slow; clone only |
 | `ghm run <report> [...]` | that report: arena, idle, panel, lineage and the others `ghm run` lists; starts no session, spends no tokens | clone only; its answer depends on the bench's rows, the pieces and the git history. `notes leave`, `claims claim`, `sheets --out`, `miner --write` and `lineage svg` write the file they name |
-| `ghm away "<task>" [--repo <folder>] [--max-usd 5] ...` | a capped headless session on its own branch, ending in a stub | spends money: runs `claude -p` (capped, on its own branch) |
+| `ghm away "<task>" [--repo <folder>] [--max-usd 500] ...` | a capped headless session on its own branch, ending in a stub | spends money: runs `claude -p` (capped, on its own branch) |
 | `ghm fit <repo> [--json]` | the stacks that fit, one reason a line with the measured start bytes, then the apply line | clone only; its answer depends on the repo read (files, tests, CI) |
 | `ghm prune [--days N]` | installed pieces no session named in N days, a PROPOSAL list that retires nothing | clone only; reads this PC's transcripts |
 | `ghm law fit\|ask\|price\|bet ...` | `fit` rewrites workshop/bench/laws.txt, `ask` and `price` answer with a range, `bet` writes forecasts.txt | clone only; its answers depend on workshop/bench/usage.txt |

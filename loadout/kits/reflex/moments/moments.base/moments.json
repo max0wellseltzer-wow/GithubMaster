@@ -852,7 +852,7 @@
   {
    "piece": "spend.abort",
    "kind": "auto",
-   "moment": "the 41st helper or the 81st web call of a session, or a call past the owner's own .claude/abort.json",
+   "moment": "the 4,001st helper or the 8,001st web call of a session, or a call past the owner's own .claude/abort.json",
    "on": [
     {
      "event": "PreToolUse",
