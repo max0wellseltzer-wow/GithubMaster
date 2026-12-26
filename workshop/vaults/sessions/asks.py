@@ -735,6 +735,7 @@ import sys
 import time
 from pathlib import Path
 
+sys.stdout.reconfigure(encoding="utf-8")                    # as asks.py reads it: Windows' own encoding holds no U+2028
 book = Path(__file__).with_name("deck.json")
 s = json.loads(book.read_text(encoding="utf-8")) if book.exists() else {"asks": {}, "cards": [], "seq": 0}
 a = [x for x in sys.argv[1:] if x != "--json"]              # deck/base/cli.py:275: --json is taken out wherever it stands

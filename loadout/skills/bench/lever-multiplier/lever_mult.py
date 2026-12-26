@@ -84,7 +84,7 @@ def resolve_source(source: str) -> str:
 def parse(specs: list[str]) -> list[dict]:
     levers = []
     for spec in specs:
-        parts = spec.split(":")
+        parts = spec.split(":", 3)         # a SOURCE may hold colons: C:\x.txt
         if len(parts) not in (3, 4):
             raise SystemExit(f"REFUSED: --lever takes NAME:SAVE:ON[:SOURCE], got {spec!r}")
         if not parts[0]:
