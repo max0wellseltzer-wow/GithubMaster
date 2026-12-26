@@ -42,4 +42,5 @@ Sales got it twice, and so did move with the new note, with a /clear in between.
 - After reading the rota session's long plan, and before any final was resumed, the room for "what was said just before" was raised from 700 to 2,200 characters.
 - "move" with the old note got one "Go on.", so its unmoved customers (3 of its 5) partly count work not yet asked for; touching acme does not.
 - The packet lives in the git folder on one machine. A cloud container that is taken away takes it along.
+- The note is on in GithubMaster itself since this drill (Max, 2026-12-26: "yes").
 - The small layout (packet.handbrief) still gives only the last message.
