@@ -19,7 +19,7 @@ function fundo(){if(!fPast.length)return toast('Nothing to undo');ffuture.push(J
 function fdone(){stopWalk();boxSync();save();drawFlow();lookSoon()}
 const fchange=f=>{fmark();f();fdone()};
 const fq0=q=>ask({do:'flow',...q}),payload=()=>{const own={};every(s=>{if(s.t==='b'&&S.fown[s.n])own[s.n]=S.fown[s.n]});const f=S.flow,lean=L=>L.map(({box,...s})=>s.body?{...s,body:lean(s.body)}:s);return{n:slugOf(f.n||'')||'my-flow',goal:f.goal,budget:Object.fromEntries(Object.entries(f.budget||{}).filter(([k,v])=>(k==='steps'||k==='usd')&&+v>0)),own,head:f.head||{},vals:f.vals||{},steps:lean(f.steps)}};
-let libIn=0,lookT;const lib=()=>libIn?{}:(libIn=1,{lib:{py:FL.py,blocks:FL.blocks,flows:FL.flows}});
+let libIn=0,lookT;const lib=()=>libIn?{}:(libIn=1,{lib:{py:FL.py,duty:FL.duty,blocks:FL.blocks,flows:FL.flows}});
 function lookSoon(){clearTimeout(lookT);lookT=setTimeout(async()=>{if(booted!==1)return lookSoon();if(!S.flow.steps.length){fLook=null;return drawFlow()}const id=++fTurn,r=await fq0({op:'look',flow:payload(),...lib()});if(id!==fTurn)return;fLook=r.error?{faults:[r.error],wires:[],price:0}:r;drawFlow()},150)}
 
 /* ---------- the switch ---------- */

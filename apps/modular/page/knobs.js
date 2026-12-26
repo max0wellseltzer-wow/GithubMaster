@@ -2,6 +2,7 @@
 const KNT={
 "claims_confess.REPEAT":["Same-rule count","sessions","How many sessions must name the same broken rule before it is reported as a pattern.","It waits for more proof before it speaks up."],
 "claims_numbers.KEEP":["Numbers listed","numbers","How many unproven numbers it names when it sends Claude back.","It names more of them at once."],
+"claims_numbers.POOL":["Numbers combined","numbers","How many of the last numbers Claude saw it tries to add, take away or divide, to see if a claim can be worked out from them.","It tries more of them, so fewer claims are sent back."],
 "check_gate.TAIL":["Lines shown","lines","How many of the last lines of a failed check Claude gets to see.","Claude sees more of what went wrong, and reads more."],
 "check_gate.LIMIT":["Tries allowed","tries","How many times Claude is sent back to fix a failing check before it may stop.","It holds on longer, up to 8. Claude Code itself lets go there."],
 "dusk_dirty.SHOW":["Files named","files","How many unsaved files it names when a session ends.","The next session hears about more of them by name."],
@@ -45,6 +46,7 @@ const KNT={
 "again.CUT":["Answer length","characters","How much of an old answer is passed on.","Longer answers come through whole."],
 "recall_antigen.HEAD":["Command compared","characters","How much of the start of a command it compares to tell if it failed before.","Commands must match for longer to count as the same."],
 "recall_focus.WORDS":["Words needed","words","How many telling words your message needs before it looks for memories.","Short messages get no memories."],
+"recall_focus.AGAIN":["Not again for","messages","How many messages go by before the same memory may be given again.","Claude hears the same memory less often."],
 "read_ledger.LIMIT":["Files listed","files","How many files it gives back after Claude's memory was squeezed.","Claude gets a longer list back."],
 "read_ledger.KEPT_DAYS":["Forget after","days","How long an old session's list is kept.","Old lists stay around longer."],
 "read_ledger.EDITS":["Edits listed","files","In its short form, how many edited files it gives back.","It lists more of them."],
@@ -77,13 +79,16 @@ const KNT={
 "budget_conductor.AGENT_SAVED":["Saving per helper","tokens","How much it counts as saved each time a lighter helper is used.","The meter reports bigger savings. Nothing real is saved."],
 "fresh_start.CR":["Reread price","x","What rereading the chat costs, next to reading new text. 0.1 is a tenth.","It counts long chats as dearer, so the bell can ring sooner."],
 "budget_meter.FLOOR":["Allowed error","x","How far off its price guess may be when it grades itself.","-"],
+"budget_meter.STEP":["Speaks again after","tokens","How much longer the chat must get before it names the price again. Tokens are the units Claude reads in.","It speaks less often."],
 "plan_guard.READ_HOURS":["Too old at","hours","How old a reading of your usage may be before it is ignored.","Older readings still count."],
 "price_tag.MATCH":["How alike","","How much two tasks must share to be compared. 0.5 is half.","Only closer matches count, so it speaks less."],
 "price_tag.LEAST":["Tasks needed","tasks","How many similar past tasks it needs before it names a price.","It needs more proof, so it speaks less."],
+"price_tag.SHARED":["Words in common","words","How many words two tasks must share before they are compared.","Fewer tasks count as alike, so it speaks less."],
 "price_tag.DEFAULT":["Worth a warning","tokens","How much a task must have cost before it warns you.","Only dearer tasks get a warning."],
 "usage_window.HOURS":["Window length","hours","How long one usage window lasts.","It counts your usage over a longer stretch."],
 "usage_window.DAYS":["Days compared","days","How many past days it looks through to find your biggest window.","It compares with a longer history."],
 "usage_window.SHARE":["Warn when","","How close to your biggest window you may get before it warns. 0.8 is 80%.","It warns later."],
+"usage_window.FLOOR":["Too light to judge","tokens","If your biggest window is under this, it keeps quiet: a light week says nothing about your limit.","It stays quiet for heavier weeks too."],
 "cache_freeze.GRACE":["Free messages","messages","How many messages a session gets before changing its set-up files asks you first.","You can change them freely for longer."],
 "cache_gap.WINDOW":["Goes cold after","seconds","How long a pause lasts before Claude's cheap memory of the chat runs out.","It speaks only after longer pauses."],
 "cache_keep.FLOOR":["Chat big enough","tokens","How long a chat must be before switching models asks you first.","Only longer chats ask."],
@@ -107,6 +112,7 @@ const KNT={
 "reflex.MAX_TABLE":["Biggest list","bytes","How big the list of shortcut phrases may be.","A longer list is accepted."],
 "reflex.MAX_TOKENS":["Biggest count","tokens","A usage count over this is treated as broken.","You won't notice. No real count is this high."],
 "reflex.GRACE":["Extra wait","seconds","How long it waits for the last output after a command has ended.","Slow commands get more time to finish talking."],
+"reflex.ASKED_NEAR":["Question near end","characters","How much of the end of Claude's last message it searches for a question to you.","It finds questions that were asked earlier."],
 "antigram.THRESHOLD":["How alike","","How much a command must look like a past accident before it warns.","It warns less often."],
 "antigram.TARGET_ORDINARY":["False alarm goal","commands","The goal it grades itself by: fewer than one false alarm in this many commands.","-"],
 "antigram.TARGET_GIT":["Git alarm goal","commands","The goal it grades itself by for git commands.","-"],
@@ -146,6 +152,7 @@ const KNT={
 "json_skeleton.CUT":["Text kept","characters","How much of each piece of text in the data is kept.","You see more of each value."],
 "json_skeleton.DEPTH":["Levels shown","levels","How many layers deep it shows the data.","It shows deeper layers."],
 "json_skeleton.MIN":["Smallest output","bytes","How big the data must be before it is boiled down.","Only bigger data is boiled down."],
+"json_skeleton.FEW":["Values listed","values","When a spot in the data holds this many different values or fewer, all of them are shown.","It lists more values, so the outline gets longer."],
 "keel.ASK_CAP":["Request length","characters","How much of an older request is repeated before it is cut.","Older requests are repeated more fully."],
 "keel.LIVE":["Still at work","seconds","How long after its last sign of life another session counts as busy. 7,200 is two hours.","Sessions count as busy for longer."],
 "keel.MAX_BLOCKS":["Tries allowed","times","How many times Claude is held back over the same unfinished things.","It holds on longer before it lets go."],
@@ -159,6 +166,7 @@ const KNT={
 "memory_decay.UNUSED":["Reads, no use","sessions","How many sessions may read a note without using it before it is named.","It waits longer to point at a useless note."],
 "prompts_log.KEEP":["Messages kept","messages","How many of your last messages it keeps.","It keeps more of them."],
 "recipe_bash.SESSIONS":["Sessions kept","sessions","How many sessions it learns from.","It learns from more of them."],
+"recipe_bash.TELL":["Commands in a row","commands","How many commands in a row must match two earlier sessions before it speaks up.","It speaks up for longer habits only."],
 "shutdown_mine.KEEP":["Loose ends kept","items","How many loose ends it carries over.","It carries over more."],
 "shutdown_mine.TAIL":["Looks back","bytes","How much of the end of the chat it reads for loose ends.","It looks further back."],
 "shutdown_stub.CAP":["Note length","bytes","How much of the closing note the next session is shown.","It shows more of the note."],
@@ -173,7 +181,9 @@ const KNT={
 "tests_near.SESSIONS":["Sessions kept","sessions","How many sessions it keeps separate lists for.","It keeps more lists."],
 "trace_frames.MIN":["Must save","bytes","How much shorter an error report must get before it is cut.","It only cuts when that saves a lot."],
 "trim_blob.LONG":["Longest line","characters","How long one line may be before it is swapped for a tag.","Longer lines are left alone."],
-"trim_blob.MIN":["Must save","bytes","How much the swap must save, or nothing is changed.","It steps in less often."],
+"trim_blob.WORDS":["Longest plain line","characters","The same for data and plain text: how long one line may be before it is swapped for a tag.","Longer lines are left alone."],
+"trim_blob.HEAD":["Start kept","characters","How much of the start of a long line stays in front of its tag.","Claude sees more of the line."],
+"trim_ansi.NOTE":["Worth a mention","characters","How much old progress text must be dropped before a line says so.","It mentions dropped text less often."],
 "trim_blob.RUN":["Scramble length","characters","How long a run of scrambled text may be before it is swapped for a tag.","Longer runs are left alone."],
 "trim_diff.CAP":["Biggest file","bytes","The biggest file it keeps a copy of to compare later.","It works on bigger files too."],
 "trim_echo.MIN":["Smallest output","bytes","How big an echo must be before it is swapped for one line.","Only bigger echoes are swapped."],
@@ -184,6 +194,9 @@ const KNT={
 "trim_install.MIN":["Smallest output","bytes","How long an install's output must be before it is shortened.","Only longer ones are shortened."],
 "trim_install.SHOWN":["Warnings kept","lines","How many warning lines are kept.","You see more warnings."],
 "trim_jsonkeys.FLOOR":["Biggest output","bytes","How big the data may be before only its outline is shown.","Bigger data comes through whole."],
+"trim_jsonkeys.FIRST":["Example length","characters","How much of the first item is shown as an example.","You see more of the example."],
+"trim_jsonkeys.LIKE":["Alike to fold","items","How many items of one kind it takes before a single one stands for all of them.","Only longer lists are folded."],
+"trim_jsonkeys.KEEP":["Answers kept","answers","How many whole answers are kept on disk, to look things up in.","Older answers stay around longer."],
 "trim_novel.CAP":["Lines kept","lines","How many lines it remembers having shown.","It spots repeats from further back."],
 "trim_novel.MIN":["Smallest output","bytes","How big an output must be before its repeats are cut.","Only bigger outputs are cut."],
 "trim_novel.SEEN":["How much is old","","How much of an output must have been shown before. 0.7 is 70%.","It only cuts when nearly all of it is old."],
@@ -281,7 +294,7 @@ function sweetOf(vals,rows,ship){const sc=vals.map((_,i)=>rows.reduce((n,r)=>n+(
 const watchTries=sp=>apTries(sp).filter(x=>!x.d).map(x=>({...x,harm:x.bad?'Nobody checked that.':x.i!=null&&SIG[x.i].harm,ben:x.i==null&&!x.bad}));
 const watchScene=async n=>SCN[n]?[{t:'A scene of its own',scene:SCN[n].s,s:{k:'scene'},with:await specsOf(((await filesOf(n))?.needs||[]).filter(x=>P[x]))}]:[];
 /* the knobs that change something the toy can show, found by turning all 225 all the way down and up on every try and scene here */
-const KMOVE=new Set("json.skeleton|MIN trim.pointer|LIMIT trim.pointer|KEEP ansi.strip|MIN ansi.strip|SHARE bigwrite.cap|LIMIT breaker.trip|TRIP breath.commit|TURNS budget.fresh|CR budget.plan|READ_HOURS budget.price|DEFAULT cache.freeze|GRACE cache.gap|WINDOW caveman.later|AFTER compact.drop|RECENT compact.haiku|PRICE_LINE dusk.dirty|SHOW fractal.base|SMALL goal.four|WORDS goal.line|LONGEST guide.brace|LIMIT guide.brace|NEED json.skeleton|CUT json.skeleton|DEPTH json.skeleton|MIN layout.project|BIG loop.cycle|HELD nap.outside|CAP_BYTES nap.outside|MOST packet.delta|COST packet.delta|TAIL protocol.style|SUBSTANTIAL reads.outline|CAP reads.search|MIN recall.again|CUT recall.again|LEAST recall.focus|WORDS recall.situate|WORDS review.diff|MIN_LINES route.retrylimit|LIMIT run.hint|LONG spend.subagent|LIMIT trace.frames|MIN trim.blob|LONG trim.blob|MIN trim.echo|MIN trim.headtail|EDGE trim.headtail|LIMIT trim.install|MIN trim.jsonkeys|FLOOR trim.novel|SEEN trim.same|MIN watch.selfmood|LAST watch.since|SHOWN watch.todos|SHOWN".split(' '));
+const KMOVE=new Set("ansi.strip|MIN ansi.strip|SHARE bigwrite.cap|LIMIT breaker.trip|TRIP breath.commit|TURNS budget.fresh|CR budget.plan|READ_HOURS budget.price|DEFAULT cache.freeze|GRACE cache.gap|WINDOW caveman.later|AFTER compact.drop|RECENT compact.haiku|PRICE_LINE dusk.dirty|SHOW goal.line|LONGEST guide.brace|LIMIT guide.brace|NEED json.skeleton|CUT json.skeleton|DEPTH json.skeleton|FEW json.skeleton|MIN layout.project|BIG loop.cycle|HELD memory.base|CAP nap.outside|CAP_BYTES nap.outside|MOST obsidian.base|CAP packet.delta|COST packet.delta|TAIL protocol.style|SUBSTANTIAL reads.outline|CAP reads.search|MIN recall.again|CUT recall.again|LEAST recent.files|SHOWN review.diff|MIN_LINES route.retrylimit|LIMIT run.hint|LONG spend.subagent|LIMIT trace.frames|MIN trim.ansi|NOTE trim.blob|HEAD trim.blob|LONG trim.blob|WORDS trim.echo|MIN trim.headtail|EDGE trim.headtail|LIMIT trim.install|MIN trim.novel|SEEN trim.pointer|KEEP trim.pointer|LIMIT trim.same|MIN watch.selfmood|LAST watch.since|SHOWN".split(' '));
 const watchKnob=(m,k)=>bench('Watch what it changes','Turning '+kName(k)+'.',async tick=>{const a=dialAdj(m,k),now=a.get(),vals=sevenOf(k,now),at=async(x,s)=>{const sp=await specOf({n:m.n,src:m.src,k:{...m.k,[k[0]]:x}});return actOf(await apRun([sp],s))},sig=r=>r?r.v+(r.to||'')+String(r.text||'').replace(/\d[\d,.]*/g,'#')+'|'+Math.round(String(r.text||'').length/12):'';
  const all=[...watchTries(await specOf(m)),...await watchScene(m.n)],ends=[vals[0],vals.at(-1)],mov=[];let n=0;
  for(const s of all){tick(.6*n++/all.length,s.t);const l=[];for(const x of ends)l.push(await at(x,s));if(sig(l[0])!==sig(l[1]))mov.push({s,l})}

@@ -303,6 +303,21 @@ def say(kind, content):
 TR = HOME + "/.claude/projects/-ws/" + SID + ".jsonl"
 
 
+def look_first():
+    """Claude says it is done after doing something. A reply sent on its own gets one look at a file before it, so hooks
+    that judge a report only after a turn in which something ran see such a turn."""
+    for line in reversed(open(TR, encoding="utf-8").read().splitlines()):
+        try: row = json.loads(line)
+        except ValueError: continue
+        if not isinstance(row, dict) or row.get("type") != "user": continue
+        held = (row.get("message") or {}).get("content")
+        if isinstance(held, list) and any(x.get("type") == "tool_result" for x in held): return
+        break
+    tid, path = f"toolu_{turn[0]:04d}", WS + "/README.md"
+    say("assistant", [{"type": "tool_use", "id": tid, "name": "Read", "input": {"file_path": path}}])
+    say("user", [{"type": "tool_result", "tool_use_id": tid, "content": "# My project\n"}])
+
+
 def later(hours):
     """Time passes: every file and note gets that much older."""
     t = hours * 3600
@@ -515,6 +530,7 @@ def step(s):
     if k == "prompt":
         rows, _, _ = fire("UserPromptSubmit", {"prompt": s["text"]}); say("user", s["text"]); return rows
     if k == "reply":
+        if not asis[0] and not s.get("real"): look_first()       # what a saved session holds is played as it was
         say("assistant", [{"type": "text", "text": s["text"]}])
         return fire("Stop", {"stop_hook_active": False, "last_assistant_message": s["text"]})[0]
     if k == "end": return fire("SessionEnd", {"reason": "prompt_input_exit"})[0]
@@ -572,6 +588,8 @@ def flow_lib(lib):
     for n, t in lib["blocks"].items(): put(f"{FLOWS}/blocks/{n}.md", t)
     for n, t in lib["flows"].items(): put(f"{FLOWS}/flows/{n}.flow", t)
     put(FLOWS + "/flow.py", lib["py"])
+    for p, text in (lib.get("duty") or {}).items():
+        if not os.path.isfile("/ghm/" + p): put("/ghm/" + p, text)
     for t in lib["blocks"].values():        # a check's program that has not arrived yet: its name is enough to look a flow over
         for n in re.findall(r"(?m)^(?:run|gate): works ([\w-]+)", t):
             if not os.path.isfile(f"{FLOWS}/works/{n}.py"): put(f"{FLOWS}/works/{n}.py", "")
@@ -609,7 +627,7 @@ def flow_write(F, repo, f):
                 more, inner = walk(s["body"], pad + "  ", p)
                 gate, _, exits = s["until"].partition(":")
                 lines += [f"{pad}loop max={s['max']} until={real(gate, s['body'])}:{exits}" + " else=stop" * bool(s.get("else"))] + more; at += [p] + inner + [p]
-            elif s["t"] == "use": lines.append(f"{pad}use {s['n']}"); at += [p] * len(F.flatten(F.parse(Path(repo), s["n"])[1]))
+            elif s["t"] == "use": lines.append(f"{pad}use {s['n']}"); at += [p] * len(F.flatten(Path(repo), F.parse(Path(repo), s["n"])[1]))
             else: lines.append(pad + " ".join([snapped(s)] + [f'{k}="{str(v).replace(chr(34), "")}"' if re.search(r"[\s'\\]", str(v)) else f"{k}={v}" for k, v in (s.get("args") or {}).items() if v != ""])); at.append(p)
         return lines, at
     lines, at = walk(f["steps"], "", [])
@@ -625,7 +643,7 @@ def flow_look(F, f):
     """What GHM's own check says of the flow, its price, and which step hands which file to which."""
     from pathlib import Path
     text, made, at = flow_write(F, REPO, f); bad = F.faults(Path(REPO), f["n"]); _, steps, _ = F.parse(Path(REPO), f["n"])
-    try: prog = F.flatten(steps)
+    try: prog = F.flatten(Path(REPO), steps)
     except ValueError: prog = []
     wires, left = [], {}
     for i, op in enumerate(prog):
@@ -663,7 +681,7 @@ def flow(q):
             shutil.rmtree(REPO + "/.flow", ignore_errors=True); _, _, at = flow_write(F, REPO, q["flow"])
             vals = {k: str(v) for k, v in (q["flow"].get("vals") or {}).items() if v}
             if not q.get("real"): vals = {**{n.split()[0]: "a-stand-in" for n in (q["flow"].get("head") or {}).get("needs", "").split(",") if n.strip()}, **vals}
-            st = F.start(Path(REPO), q["flow"]["n"], q["flow"].get("goal", ""), sets=vals); runner[1:] = [at]
+            st = F.start(Path(REPO), q["flow"]["n"], q["flow"].get("goal", ""), sets=vals, guards="off"); runner[1:] = [at]
             if q.get("real"): deep = True; told = F.advance(Path(REPO), st); return {**flow_state(F, st, at), "told": told}
             return flow_state(F, st, at)
         st = F.load(Path(REPO)); b = F.block(Path(REPO), st["prog"][st["pc"]]["name"]); room = Path(REPO, ".flow", st["id"])
