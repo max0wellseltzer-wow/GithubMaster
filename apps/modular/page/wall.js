@@ -47,10 +47,10 @@ function fwRails(){const r=$('fwrails');if(!r)return;r.replaceChildren(...fwSets
 function fwView(){const l=$('wl');if(!l||!fwV)return;l.style.transform=`translate(${fwV.x}px,${fwV.y}px) scale(${fwV.z})`;ports()}
 /* bring all of it into view */
 function fwAll(){const R=$('mods').getBoundingClientRect(),w=S.wall;if(!R.width||!w?.p)return;fwFit=0;const X=[...w.p.map(q=>[q[0],q[1]-24,FP0[0],FP0[1]+24]),...S.mods.map(m=>[m.x,m.y,FW,FH]),...w.t.map(t=>[t.x,t.y,130,36]),...(S.mods.length>9?[[...w.s,238,166]]:[])],a=Math.min(...X.map(q=>q[0]))-14,b=Math.min(...X.map(q=>q[1]))-14,c=Math.max(...X.map(q=>q[0]+q[2]))+14,d=Math.max(...X.map(q=>q[1]+q[3]))+14,z=clamp(Math.min(R.width/(c-a),(R.height-(fwPhone()?46:50))/(d-b)),fwPhone()?.62:.3,1.1);
- fwV={z,x:Math.max(0,(R.width-(c-a)*z)/2)-a*z,y:(fwPhone()?46:50)-b*z};fwView()}
+ fwV={z,x:Math.max(0,(R.width-(c-a)*z)/2)-a*z,y:(fwPhone()?46:50)-b*z,all:1};fwView()}
 function fwZoom(f,cx,cy){const R=$('mods').getBoundingClientRect(),x=(cx??R.left+R.width/2)-R.left,y=(cy??R.top+R.height/2)-R.top,z=clamp(fwV.z*f,.25,2);fwV={z,x:x-(x-fwV.x)*z/fwV.z,y:y-(y-fwV.y)*z/fwV.z};fwView()}
 const fwTo=(cx,cy)=>{const R=$('mods').getBoundingClientRect();return[(cx-R.left-fwV.x)/fwV.z,(cy-R.top-fwV.y)/fwV.z]};
-function fwPeek(c){const q=c.getBoundingClientRect(),R=$('mods').getBoundingClientRect(),dx=q.left<R.left+6?R.left+20-q.left:q.right>R.right-6?R.right-20-q.right:0,dy=q.top<R.top+44?R.top+54-q.top:q.bottom>R.bottom-6?R.bottom-16-q.bottom:0;if(!dx&&!dy||fwLift)return;const l=$('wl');fwV.x+=dx;fwV.y+=dy;if(!calm){l.classList.add('glide');setTimeout(()=>{l.classList.remove('glide');ports()},260)}fwView()}
+function fwPeek(c){const q=c.getBoundingClientRect(),R=$('mods').getBoundingClientRect(),dx=q.left<R.left+6?R.left+20-q.left:q.right>R.right-6?R.right-20-q.right:0,dy=q.top<R.top+44?R.top+54-q.top:q.bottom>R.bottom-6?R.bottom-16-q.bottom:0;if(!dx&&!dy||fwLift)return;const l=$('wl'),all=fwV.all;if(!all){fwV.x+=dx;fwV.y+=dy}if(!calm){l.classList.add('glide');setTimeout(()=>{l.classList.remove('glide');ports()},260)}/* nobody has moved the view yet: keep all of it in sight */all?fwAll():fwView()}
 
 /* the cables, in the wall's own measure. Each moment's cable goes to the nearest module next, wherever you put it */
 function wallCables(){const z=fwV?.z||1,R=$('mods').getBoundingClientRect(),C=$('cables').getBoundingClientRect(),at=p=>({x:p.x/z,y:p.y/z});cg.save();cg.beginPath();cg.rect(R.left-C.left,R.top-C.top,R.width,R.height);cg.clip();cg.scale(z,z);
@@ -77,7 +77,7 @@ function wallDown(e){if(e.pointerType==='touch'){fwFing.set(e.pointerId,[e.clien
   if(f){const m=S.mods.find(x=>x.id==f.dataset.i);return m&&fwHaul(e,[m],f)}
   const g=t.closest('.fwtag');if(g){const s=fwSets().find(s=>fwHead(s).id==g.dataset.set);return s&&fwHaul(e,s,g)}
   const p=t.closest('.fwpost,.fwtape,#master');if(p)return fwMove(e,p)}
- const v={...fwV},x=e.clientX,y=e.clientY;let on=0;fwTrack(e,{move:q=>{if(!on&&Math.hypot(q.clientX-x,q.clientY-y)<5)return;on=1;$('mods').classList.add('pan');fwV={...fwV,x:v.x+q.clientX-x,y:v.y+q.clientY-y};fwView()},end:()=>$('mods').classList.remove('pan')})}
+ const v={...fwV},x=e.clientX,y=e.clientY;let on=0;fwTrack(e,{move:q=>{if(!on&&Math.hypot(q.clientX-x,q.clientY-y)<5)return;on=1;$('mods').classList.add('pan');fwV={...fwV,all:0,x:v.x+q.clientX-x,y:v.y+q.clientY-y};fwView()},end:()=>$('mods').classList.remove('pan')})}
 for(const k of['pointermove','pointerup','pointercancel'])addEventListener(k,e=>{if(!fwFing.has(e.pointerId))return;if(k==='pointermove')fwFing.set(e.pointerId,[e.clientX,e.clientY]);else fwFing.delete(e.pointerId)},true);
 function fwPinch(){const two=()=>{const[a,b]=[...fwFing.values()];return[Math.hypot(a[0]-b[0],a[1]-b[1]),(a[0]+b[0])/2,(a[1]+b[1])/2]};let[d,x,y]=two();const mv=()=>{if(fwFing.size<2){removeEventListener('pointermove',mv);return}const[d2,x2,y2]=two();fwV.x+=x2-x;fwV.y+=y2-y;fwZoom(d2/Math.max(20,d),x2,y2);[d,x,y]=[d2,x2,y2]};addEventListener('pointermove',mv)}
 /* one module, or a whole set by its tag */
@@ -147,6 +147,6 @@ function goFree(){if(job)endJob();if(S.story)return storyLeave();const was=S.mod
 function goRack(){S.free=0;return setMode('rack')}
 const wallMenu=()=>{const r=rackMenu();if(!r)return r;return{...r,items:[['Write a label',tapeMid],['Put everything in rows',fwNeat],['Show all of it',fwAll],'-',...r.items]}};
 const WALLSTOPS=[['#fwlist','Loose modules. Pull one out and put it anywhere on the wall. Type to search, or ask for another handful.'],['.fwpost[data-k="2"]','A moment in Claude’s work. A module listens where its cable goes. Drag from a socket to wire it yourself, or pull a cable off.'],['#wl .mod','Put modules edge to edge and they click together. Drop one on the middle of another and they mix.'],['#play','Play sends signals through whatever you built. There is nothing you have to build.']];
-document.getElementById('mods').addEventListener('wheel',e=>{if(!wallOn())return;e.preventDefault();e.stopPropagation();if(e.ctrlKey)fwZoom(Math.exp(-e.deltaY*.01),e.clientX,e.clientY);else if(!e.deltaX&&Math.abs(e.deltaY)>=90)fwZoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY);else{fwV.x-=e.deltaX;fwV.y-=e.deltaY;fwView()}},{passive:false});
+document.getElementById('mods').addEventListener('wheel',e=>{if(!wallOn())return;e.preventDefault();e.stopPropagation();if(e.ctrlKey)fwZoom(Math.exp(-e.deltaY*.01),e.clientX,e.clientY);else if(!e.deltaX&&Math.abs(e.deltaY)>=90)fwZoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY);else{fwV.all=0;fwV.x-=e.deltaX;fwV.y-=e.deltaY;fwView()}},{passive:false});
 document.getElementById('mods').addEventListener('dblclick',e=>{if(!wallOn()||e.target.closest('.mod,.fwpost,.fwtape,.fwtag'))return;const[x,y]=fwTo(e.clientX,e.clientY);tapeNew(x-10,y-16)});
 document.getElementById('mFree').onclick=goFree;
