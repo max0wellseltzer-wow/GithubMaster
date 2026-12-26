@@ -18,6 +18,19 @@ or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed
 there until Max creates it for a first rebuild; while it is missing, every start refuses one.
 Not caught without the judge: a rewrite under new names that imports even one thing from the old code.
 
+## The fast loop: while you edit, before you push, when it is red
+
+| When | Run | It answers |
+|---|---|---|
+| after each edit | `python -B workshop/bench/provenGHM.py --quick` | did this break any test it reaches? Middle 25 s, where every test takes 303 s. The first run in a checkout takes about 9 minutes: start it in the background |
+| a test is written | `python -B workshop/bench/mutantsGHM.py --changed` | which of my new lines could be wrong with every selftest green? |
+| before a push | `python -B workshop/bench/pocketmacGHM.py changed` | would a Mac say no? A draft pull request gets no Mac, a ready one waits for one |
+| before finishing | `python -B workshop/bench/verifyGHM.py` | the gate itself: nothing above replaces it |
+| CI is red | `python -B workshop/bench/firesGHM.py --mine BRANCH` | is it mine, or was it burning on other branches already? |
+
+Measured 2026-12-24 on 4 CPUs; each tool's docstring has the numbers and what it cannot see. `provenGHM` and
+`pocketmacGHM` need Linux (a cloud session, WSL).
+
 ## A program that runs commands for a session
 
 herdr-core's `hc` runs any command in a terminal of its own. No deny or ask rule matches a command that
@@ -64,6 +77,7 @@ A session that wants one of these extends the file named, in place. A second one
 | a repo's prescriptions, its read costs | `loadout/pharmacistGHM.py`, `loadout/optometristGHM.py`; findings per repo in `workshop/vaults/repos/` |
 | put a preset on a folder, or move it to another | `loadout/presets/presetGHM.py` (`apply`, `--local`); `everywhereGHM.py` (`--start`, takes the old one out) |
 | where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
+| a check in seconds while you edit | `workshop/bench/provenGHM.py --quick` (the loop below) |
 | a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
 | make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front; switchboard slots get it by themselves) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
