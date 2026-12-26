@@ -40,3 +40,7 @@ Rules:
    once per tool the hook's matcher names, on a real file; stdout that starts like JSON must parse and name its own
    event; a hook over 1 s is named. `--export` runs each fresh public copy instead (a file the export left out shows
    as a crash); `--native` builds the C++ program first, as a session start does, so its hooks run native.
+8. Project threads (Claude Code Projects) run no repo hooks, but load the plugins of the owner's claude.ai account.
+   `python -B loadout/plugins/pluginGHM.py threads <file.zip>` writes `ghm-threads` (`trim.pointer` only) for
+   Add > Upload plugin at claude.ai/customize/plugins. The four plugins above cannot go there: their root is this
+   repo, and an account plugin holds at most 5,000 files. Not together with ghm-lean, which carries the same piece.
