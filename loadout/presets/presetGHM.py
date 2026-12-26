@@ -127,10 +127,27 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
             if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
                 raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
             said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    said += drop(preset.get("dropped", []), repo, root)
     sys.path.insert(0, str(G))
     import readyGHM as ready
     ready.apply.settings_merge.start_hook(repo, ready.G / "readyGHM.py")
     return said + limits(name, repo, preset) + outside(preset, repo)
+
+
+def drop(pieces: list, repo: Path, root: Path) -> list[str]:
+    """Take out what this preset once installed and no longer holds (its `dropped` list): applying only adds, so a folder
+    brought up to date kept the old hook. A piece the folder's own config/stack.txt names stays."""
+    listed, said = repo / "config" / "stack.txt", []
+    own = listed.read_text(encoding="utf-8", errors="replace") if listed.is_file() else ""
+    for piece in pieces:
+        for script in settings_merge.find_piece(piece, root).glob("*.py") if piece not in own else ():
+            if script.name == "install.py" or not settings_merge.unhook(repo, script.name, script=True):
+                continue
+            copy = repo / ".claude" / "hooks" / script.name
+            if copy.is_file() and copy.read_bytes() == script.read_bytes():       # changed by hand: the file is its owner's
+                copy.unlink()
+            said.append(f"taken out  {piece}: this preset no longer holds it")
+    return said
 
 
 def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
@@ -638,6 +655,15 @@ def selftest() -> int:
     bad += ["a re-apply removed a value set by hand"] * (again.get("model") != "set by hand")
     globals()["presets"] = first
     apply_local("one", kept, root)
+    # a piece the preset once installed is taken out of a folder that still runs it, unless the folder's own stack names it
+    for own, stays in ("", False), ("budget.tide+hold\n", True):
+        folder = tmp / f"dropped-{stays}"
+        (folder / "config").mkdir(parents=True)
+        (folder / "config" / "stack.txt").write_text(own, encoding="utf-8")
+        settings_merge.kit(settings_merge.find_piece("budget.tide+hold", G.parent), folder, "tide_hold.py", {"UserPromptSubmit": ""}, "--hook")
+        told = drop(["budget.tide+hold"], folder, G.parent)
+        runs = "tide_hold" in (folder / ".claude" / "settings.json").read_text(encoding="utf-8")
+        bad += [f"a dropped piece, named by the folder's stack: {stays}; still runs: {runs}; said {told}"] * (runs != stays or bool(told) == stays)
     # a hook file a piece ships but the stage lacks (a later piece took it out): an earlier apply's untouched copy goes,
     # one edited by hand stays (graph_serve.py, 2026-11-28)
     (root / "kits" / "a" / "a.base" / "left.py").write_text("# a.base ships it\n", encoding="utf-8")

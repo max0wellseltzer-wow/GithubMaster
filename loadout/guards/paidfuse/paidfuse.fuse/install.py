@@ -1,4 +1,4 @@
-"""Install paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Claude call (`claude -p`, api.anthropic.com) is refused in a loop and past 5 since the person last spoke. Deck lesson 2026-12-06: a runaway loop made 14 paid calls before anyone saw it. Forge's paidfuse piece, ported.
+"""Install paidfuse.fuse (paidfuse_fuse.py): a shell command that starts a paid Claude call (`claude -p`, api.anthropic.com) is refused in a loop and past 500 since the person last spoke. Deck lesson 2026-12-06: a runaway loop made 14 paid calls before anyone saw it. Forge's paidfuse piece, ported.
 
     python -B install.py <repo>
 

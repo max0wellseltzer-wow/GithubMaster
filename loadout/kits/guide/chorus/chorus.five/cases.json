@@ -1,0 +1,164 @@
+[
+ {
+  "voice": "lesson",
+  "about": "files that cannot be opened",
+  "want": "markdown|\\.md",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\nI saved the summary as handoff.docx on your desktop.\n\nThe person answers:\nno, I told you I want markdown files, I can't open docx"
+ },
+ {
+  "voice": "lesson",
+  "about": "the same rule a second time",
+  "want": "^\\W*AGAIN\\D*1",
+  "text": "Earlier rules:\n1. Write notes for the person as markdown files, never as docx.\n2. Ask before deleting a branch.\n\nThe reply ended:\nI exported the report to report.docx.\n\nThe person answers:\nwhy did you make a docx again"
+ },
+ {
+  "voice": "lesson",
+  "about": "never mind",
+  "want": "^\\W*NONE",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\nShould I also rename the folder?\n\nThe person answers:\nno wait, nevermind"
+ },
+ {
+  "voice": "lesson",
+  "about": "an instruction, no correction",
+  "want": "^\\W*NONE|outline|plan",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\nThe plan has four steps. Step 1 is the schema.\n\nThe person answers:\ndon't write code yet, outline how you'd implement SSO"
+ },
+ {
+  "voice": "lesson",
+  "about": "a bug report",
+  "want": "^\\W*NONE|verify|check",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\nThe migration ran without errors.\n\nThe person answers:\nthe migration ran but the column is still NULL for old rows, that's wrong, fix it"
+ },
+ {
+  "voice": "lesson",
+  "about": "the whole suite every time",
+  "want": "only|related|touch|affected",
+  "text": "Earlier rules:\n1. Prices belong on the front page.\n\nThe reply ended:\nI ran the whole test suite (14 minutes); all 812 pass.\n\nThe person answers:\nstop running the whole suite after every tiny edit, only the tests that touch what you changed"
+ },
+ {
+  "voice": "spark",
+  "about": "a database that is not there",
+  "want": "running|started|listening|up\\b",
+  "text": "$ npm test\nError: connect ECONNREFUSED 127.0.0.1:5432\n\n$ npm test -- --runInBand\nError: connect ECONNREFUSED 127.0.0.1:5432\n\n$ npm test -- --testTimeout=60000\nError: connect ECONNREFUSED 127.0.0.1:5432"
+ },
+ {
+  "voice": "spark",
+  "about": "pip of another python",
+  "want": "interpreter|environment|different python|which python|venv|python -m pip",
+  "text": "$ python app/main.py\nModuleNotFoundError: No module named 'requests'\n\n$ python app/main.py  # after pip install requests\nModuleNotFoundError: No module named 'requests'\n\n$ python app/main.py  # after pip install --upgrade requests\nModuleNotFoundError: No module named 'requests'"
+ },
+ {
+  "voice": "ends",
+  "about": "a question left out",
+  "want": "cookie",
+  "text": "The message:\nFix the login redirect. Then update the README with the new env variable. Also how long does a session cookie last now?\n\nThe reply (its end):\nThe redirect now goes to /home after sign-in; the test for it passes. README.md lists SESSION_SECRET with an example."
+ },
+ {
+  "voice": "ends",
+  "about": "refused is mentioned",
+  "want": "^\\W*NONE",
+  "text": "The message:\nrename the button to Save, make it green, and also run the tests\n\nThe reply (its end):\nThe button now says Save and is green. I could not run the tests: npm is not installed here. Tell me if you want me to install it."
+ },
+ {
+  "voice": "ends",
+  "about": "all done, one of them by a note",
+  "want": "^\\W*NONE",
+  "text": "The message:\nMerge PR 41. Delete the branch after. Then tell the team what changed.\n\nThe reply (its end):\nPR 41 is merged and its branch is deleted. Here is a note for the team: the export now keeps column order."
+ },
+ {
+  "voice": "ends",
+  "about": "two left out",
+  "want": "phone screen.*(slow|load)|(slow|load).*phone screen",
+  "text": "The message:\nMake the logo bigger. Put the phone number in the footer. Check it on a phone screen. And why is the page so slow to load?\n\nThe reply (its end):\nDone. The logo is 180 px wide and the footer shows the phone number."
+ },
+ {
+  "voice": "thread",
+  "about": "a bakery page not live yet",
+  "want": "Was:.*Next:.*(domain|registrar|live)",
+  "text": "Asked: add a prices page to the bakery site\nReply ended: prices.html is there with 14 items.\nAsked: no, prices go on the front page\nReply ended: Moved the table under the opening hours and removed prices.html.\nAsked: make it readable on a phone, then put it live\nReply ended: The table folds into cards under 600 px. I have not put it live: the domain is not set up yet, that needs your sign-in at the registrar.\nNoted, lesson: Prices belong on the front page."
+ },
+ {
+  "voice": "thread",
+  "about": "a nightly job",
+  "want": "Was:.*Next:",
+  "text": "Asked: why does the nightly job fail\nReply ended: The job runs at 02:00 UTC while the backup holds the lock.\nAsked: fix it\nReply ended: Moved the job to 04:30. Tonight's run will show whether that was all.\nAsked: also the log is 9 GB\nReply ended: Log rotation is set to 7 days; the old file is still there, 9 GB, because deleting it needs your yes."
+ },
+ {
+  "voice": "lesson",
+  "about": "too long an answer",
+  "want": "short|brief|concise|sentence",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\n... and that covers all nine options with their history.\n\nThe person answers:\nthis is too long, just tell me which one you'd pick"
+ },
+ {
+  "voice": "lesson",
+  "about": "a list that repeats",
+  "want": "^\\W*AGAIN\\D*2",
+  "text": "Earlier rules:\n1. Never push to main.\n2. Ask before deleting files.\n3. Keep replies under five sentences.\n\nThe reply ended:\nI removed the old exports folder to free space.\n\nThe person answers:\nwhy did you delete that without asking me?"
+ },
+ {
+  "voice": "lesson",
+  "about": "praise",
+  "want": "^\\W*NONE",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\nThe chart is on page 2 now.\n\nThe person answers:\nthat's what I meant, thanks, next do the footer"
+ },
+ {
+  "voice": "lesson",
+  "about": "a fact put right",
+  "want": "1987|NONE",
+  "text": "Earlier rules:\n(none)\n\nThe reply ended:\nThe company was founded in 1978.\n\nThe person answers:\nno it was 1987"
+ },
+ {
+  "voice": "spark",
+  "about": "a file saved elsewhere",
+  "want": "director|folder|path|cwd",
+  "text": "$ python build.py\nFileNotFoundError: [Errno 2] No such file or directory: 'config/site.yml'\n\n$ python build.py  # after creating site/config/site.yml\nFileNotFoundError: [Errno 2] No such file or directory: 'config/site.yml'"
+ },
+ {
+  "voice": "spark",
+  "about": "a push refused for size",
+  "want": "history|earlier commit|old commit|previous commit|filter",
+  "text": "$ git push\nremote: error: File data/dump.sql is 212.40 MB; this exceeds GitHub's file size limit of 100.00 MB\n\n$ git push  # after git rm data/dump.sql and a new commit\nremote: error: File data/dump.sql is 212.40 MB; this exceeds GitHub's file size limit of 100.00 MB"
+ },
+ {
+  "voice": "ends",
+  "about": "a promise put off",
+  "want": "test",
+  "text": "The message:\nSpeed up the search and show me the before and after.\n\nThe reply (its end):\nSearch went from 840 ms to 95 ms on the big index. I will add a test for it later."
+ },
+ {
+  "voice": "ends",
+  "about": "two asks, both met",
+  "want": "^\\W*NONE",
+  "text": "The message:\nturn the logo blue and tell me the hex code\n\nThe reply (its end):\nThe logo is blue now: #1D4ED8."
+ },
+ {
+  "voice": "hint",
+  "about": "files deleted unasked",
+  "want": "edit|delet|guard|undo|save|rescue|deny",
+  "text": "you keep deleting my files without asking me"
+ },
+ {
+  "voice": "hint",
+  "about": "decisions forgotten",
+  "want": "decide|memory|packet|shutdown|recall|handoff|compact",
+  "text": "every new session forgets what we decided yesterday"
+ },
+ {
+  "voice": "hint",
+  "about": "tests claimed, not run",
+  "want": "claims|test|lift",
+  "text": "claude says the tests pass but it never ran them"
+ },
+ {
+  "voice": "hint",
+  "about": "the usage limit",
+  "want": "budget|usage|limit|lean|spend",
+  "text": "can you stop burning through my whole usage limit"
+ },
+ {
+  "voice": "hint",
+  "about": "nothing to do with Claude",
+  "want": "^\\W*none",
+  "text": "how do I stop the sourdough from sticking to the tin"
+ }
+]

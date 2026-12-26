@@ -188,6 +188,7 @@ say | somnologist.base | old branches, forgotten branches, unfinished work left 
 say | graphify.base+repos | two repos that know about each other, several repositories
 say | sweep.pycache | junk files, cache files, clean up
 say | claims.laws | ignores CLAUDE.md, does not follow the rules, finish rule, rules for calling something done
+say | chorus.five | let haiku help by itself, automate the haiku calls, small model helping in the background, notice things on its own
 say | guide.brace | think harder, think it through, checklist for a kind of task, bracing, scaffolding for thinking
 say | keel.os | keep my rules and words, working memory for a folder, know what was asked and what is done, context and data system
 say | rules.base | never edit this file, files marked do not edit, protect CLAUDE.md, locked files
