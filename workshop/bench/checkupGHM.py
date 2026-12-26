@@ -1245,14 +1245,19 @@ def build_map(always: bool = False) -> None:
                    timeout=300)
 
 
-def faults(parallel: bool = True) -> list[str]:
-    """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
+SLOW = ("win_order",)       # runs three generators over again: 5 of the 10 s a bare `ghm` took here (2026-12-26). A question about
+# this PC does not need it, and the gate, verifyGHM and CI run this file itself, where nothing is left out.
+
+
+def faults(parallel: bool = True, without: tuple = ()) -> list[str]:
+    """Every check's faults, in CHECKS order, less the checks named in `without` (the doctor leaves out SLOW). With fork (Linux, macOS) groups of checks run side by side; the
     answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
     build_map()
     ask()
+    checks = [check for check in CHECKS if check.__name__ not in without]
     if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
-        return [line for check in CHECKS for line in run(check)]
-    named = {check.__name__: check for check in CHECKS}
+        return [line for check in checks for line in run(check)]
+    named = {check.__name__: check for check in checks}
     pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
     children = [fork(pick(EARLY))]
     shares = [[0] for _ in range(workers())]     # [bytes, files...]: largest file first, to the share with fewest bytes
@@ -1263,7 +1268,7 @@ def faults(parallel: bool = True) -> list[str]:
     shares = [share[1:] for share in shares]
     parsers = [fork([], lambda share=share: summaries(share)) for share in shares] if len(shares) > 1 else []
     taken = set(EARLY).union(*GROUPS)
-    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(PARSED)}
+    found = {check.__name__: run(check) for check in checks if check.__name__ not in taken | set(PARSED)}
     if not parsers:
         summaries(shares[0])
     else:                               # parsed side by side, before the next forks: every process shares the summaries
@@ -1276,10 +1281,10 @@ def faults(parallel: bool = True) -> list[str]:
             except ValueError:
                 pass                    # a parser that died: each check parses what it reads itself
     children += [fork(pick(group)) for group in GROUPS]
-    found.update({check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(found)})
+    found.update({check.__name__: run(check) for check in checks if check.__name__ not in taken | set(found)})
     for child in children:
         found.update(collect(child))
-    return [line for check in CHECKS for line in found[check.__name__]]
+    return [line for check in checks for line in found[check.__name__]]
 
 
 if __name__ == "__main__":

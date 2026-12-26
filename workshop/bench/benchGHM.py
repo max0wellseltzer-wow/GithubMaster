@@ -2753,6 +2753,13 @@ def start_bytes(repo: Path) -> dict:
             "total": hooks + skills + agents + rules + claude, "unstable": [] if settled else unstable}
 
 
+def lacking(pieces: list) -> list[str]:
+    """The programs these preset pieces run that are not on this PC."""
+    sys.path.insert(0, str(G))
+    import readyGHM
+    return sorted(readyGHM.missing([piece.split()[0] for piece in pieces])) if pieces else []
+
+
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
     """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
     names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
@@ -2788,6 +2795,9 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
                           f"prefix after it: {command[:90]}")
         if budget is None:
             lines.append(said + " | no budget set")
+        elif parts["total"] > budget and (absent := lacking(known[name].get("pieces", []))):
+            # its start text says so, in a few hundred bytes that a PC with the program never reads (2026-12-26)
+            lines.append(said + f" | not judged here: {', '.join(absent)} is not installed")
         elif parts["total"] > budget:
             lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
             faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")

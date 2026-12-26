@@ -93,8 +93,14 @@ BY_HAND = {"fractal_rules.py",      # copied to be run by a person (`fractal_rul
 ELSEWHERE = {"moments.py": ".claude/moments", "wake.py": ".claude/moments",     # copied by its installer outside .claude/hooks/
              "first_bad.py": ".claude/skills/first-bad",
              "ship.py": ".claude/bin",     # breath.ship: every workspace with it was called NOT ALIVE (seen 2026-12-24, stack factory)
-             "situation.py": ".claude/hooks/situations"}     # called missing in every workspace with situations.router (2026-12-24)
-STAYS = {"bench_pick.py"}     # GithubMaster's own bench beside a piece: its installer copies it nowhere
+             "situation.py": ".claude/hooks/situations",     # called missing in every workspace with situations.router (2026-12-24)
+             "leanp.py": ".claude/bin", "fixtests.py": ".claude/bin", "preflight.py": ".claude/bin"}     # and these (2026-12-26)
+STAYS = {"bench_pick.py",     # GithubMaster's own bench beside a piece: its installer copies it nowhere
+         "lean_p.py", "dupes_hooks.py",   # nor one it runs from GithubMaster's own folder
+         "state.py",                      # nor one its installer adds only where the repo has background gates
+         "test_conflict_markers.py", "test_autobuild.py",      # nor a piece's own test cases
+         "mainpush_githook.py", "secrets_githook.py"}     # copied into the git folder (settings_merge.git_hook). These were
+# called missing in every workspace with the stack `safe`, right after it was applied (2026-12-26)
 RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an installer copies under another name
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
@@ -116,6 +122,7 @@ MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"),
         "cloud": (False, "run the cloud setup again (cloud-environment/)"),
         "tool": (False, "ghm ready {ws} --install-tools"),
         "nothing": (False, "ghm go {ws}"),
+        "no folder": (False, "check the path; ghm list names the workspaces this PC knows"),
         "doctor": (False, "ghm doctor {ws}")}
 TYPED = re.compile(r"(?:ghm|git|python|graphify|uv|npm) ")       # how a remedy starts when it is a line to run
 BY_EYE = "by hand: the line says what"                          # the one remedy that names no command and no act
@@ -394,6 +401,8 @@ def wired_by(source: Path) -> str:
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
+    if not repo.is_dir():                # `ghm go` was named as its remedy, and refuses a folder that is not there
+        return [f"no folder   {repo} is not there: a mistyped path, or a workspace that was moved or deleted"]
     if not (repo / ".claude").is_dir():
         return [f"nothing     {repo} has no .claude folder: it is not a workspace, or the path is wrong"]
     wired = settings.read_text(encoding="utf-8-sig", errors="replace") if settings.is_file() else "{}"
@@ -486,7 +495,7 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
         if refused.is_file():
             out.append("tool        the code graph's last rebuild failed: " + refused.read_text(encoding="utf-8", errors="replace")[:120])
     if itself:
-        out += checkupGHM.faults()
+        out += checkupGHM.faults(**({"without": checkupGHM.SLOW} if hasattr(checkupGHM, "SLOW") else {}))   # a worktree may hold an older one
     return out
 
 
@@ -976,6 +985,23 @@ def selftest() -> int:
     problems += ["settings_shape missed denied core tools"] * ("denies Grep, Task:" not in "".join(settings_shape(core)))
     problems += ["settings_shape called --no-agents a fault"] * bool(settings_shape('{"permissions": {"deny": ["Task", "Agent"]}}'))
     problems += ["settings_shape failed on text that does not parse"] * bool(settings_shape("{"))
+    listed = with_start_list(Path("/nowhere"), {"model": "x", "hooks": {"Stop": []}})
+    problems += [f"a start list lost the settings around it: {listed}"] * (not isinstance(listed, dict) or listed.get("model") != "x")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / ".claude").mkdir()
+        (Path(tmp) / ".claude" / "startpack.txt").write_text("python x.py\n", encoding="utf-8")
+        runs_it = {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "python cache_startpack.py --hook"}]}]}}
+        (Path(tmp) / ".claude" / "settings.json").write_text(json.dumps(runs_it), encoding="utf-8")
+        listed = with_start_list(Path(tmp), runs_it)
+        problems += [f"the start list's own lines are not read as start hooks: {listed}"] * ("python x.py" not in json.dumps(listed))
+        (Path(tmp) / ".claude" / "settings.local.json").write_text("[1]", encoding="utf-8")
+        problems += ["a settings.local.json that is a list was not left alone"] * bool(untwin(Path(tmp)))
+    lost = Path(tempfile.gettempdir()) / "ghm-no-such-folder"
+    problems += ["a folder that is not there was not told as that, with a next step of its own"] * (
+        [line.split()[0:2] for line in faults(lost)] != [["no", "folder"]] or "ghm ready" in "".join(map(str, remedy(faults(lost)[0]))))
+    # what an installer copies elsewhere, or nowhere, is never "missing": every name in these lists is a file that ships
+    gone = sorted(name for name in (set(ELSEWHERE) | STAYS) if name not in SHIPPED)
+    problems += [f"ELSEWHERE or STAYS names a file no piece ships: {gone}"] * bool(gone)
     problems += ["wired_by named no installer for a piece that has one"] * ("install.py" not in wired_by(SHIPPED["cache_keep.py"]))
     problems += ["wired_by named an installer for a file with none"] * bool(wired_by(Path(__file__)))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -1370,7 +1396,7 @@ def leave(code: int) -> None:
 
 
 if __name__ == "__main__":
-    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")      # a path an ASCII locale could not read holds surrogates
     if "--selftest" in sys.argv:
         sys.exit(selftest())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
@@ -1423,8 +1449,9 @@ if __name__ == "__main__":
     for repo in map(Path, args):
         found = faults(repo.resolve())
         bad += len(found)
-        mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else [
-            "next: " + first_step([(line, remedy(line)[1].replace("{ws}", str(repo))) for line in found])] if found else []
+        typed = f'"{repo}"' if " " in str(repo) else str(repo)
+        mend += [f"next: ghm fix {typed}"] if any(remedy(line)[0] for line in found) else [
+            "next: " + first_step([(line, remedy(line)[1].replace("{ws}", typed)) for line in found])] if found else []
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
         print("".join(f"    {line}\n" for line in (*found, resting(repo.resolve())) if line), end="")
     print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))

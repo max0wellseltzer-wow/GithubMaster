@@ -1,0 +1,10 @@
+# Haiku nobody meant to write, each a whole sentence of a commit message in this repo, word for word (`ghm fortune --haiku`).
+# Found with the `twenty-two` skill, 2026-12-26: it read about 12,000 sentences and counts every syllable two ways.
+# line / line / line | commit | date
+The numbers are for / the owner to act on; the / tool judges nothing. | 611a9e4c | 2026-12-04
+The helper now takes / an empty commit; both paths / end in the same state. | 2e569221 | 2026-12-24
+A flag or a path / that is no folder is now / refused, nothing made. | d27f459f | 2026-12-04
+And the idle toll, / which also blocks a prompt, was / never asked at all. | 92a0bf50 | 2026-12-05
+Where the system will / not make such a name the case / says it was not run. | 8164e36e | 2026-12-04
+The case had tested / another thing than it said / since it was written. | 5259cefc | 2026-12-05
+recall_model no / longer lays one sheet version / over another. | 62534e9c | 2026-12-23

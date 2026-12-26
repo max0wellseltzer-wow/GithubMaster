@@ -1,6 +1,8 @@
 """fortuneGHM - a fortune cookie from the repo's own hard-won lessons. Read-only.
 
-    python loadout/fortuneGHM.py [--seed N | --today] [--all-sources] [--selftest]
+    python loadout/fortuneGHM.py [--seed N | --today] [--haiku] [--all-sources] [--selftest]
+
+--haiku: a sentence of a commit message that happens to be a haiku (haiku.txt beside this file), and the commit it is from.
 """
 from __future__ import annotations
 
@@ -103,19 +105,32 @@ def selftest() -> int:
         a, b = pick(r, seed=3), pick(r, seed=3)
         assert a == b and a[1] in c[a[0]], (a, b)
         assert pick(r, today=True) == pick(r, today=True)
+    assert haiku() and all(text.count("\n") == 2 for text, _ in haiku()), "haiku.txt holds a row that is not three lines"
     print("fortuneGHM selftest OK")
     return 0
+
+
+def haiku() -> list[tuple[str, str]]:
+    """(the three lines, the commit and its day) of each row of haiku.txt."""
+    rows = [line.split(" | ") for line in (Path(__file__).resolve().parent / "haiku.txt").read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.startswith("#")]
+    return [(text.replace(" / ", "\n"), f"commit {commit}, {day}") for text, commit, day in rows]
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--seed", type=int)
     ap.add_argument("--today", action="store_true")
+    ap.add_argument("--haiku", action="store_true")
     ap.add_argument("--all-sources", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.haiku:
+        text, source = random.Random(a.seed if a.seed is not None else datetime.date.today().toordinal() if a.today else None).choice(haiku())
+        print(f"{text}\n({source}: nobody meant to write it)")
+        return 0
     c = collect(ROOT)
     if a.all_sources:
         tot = 0
