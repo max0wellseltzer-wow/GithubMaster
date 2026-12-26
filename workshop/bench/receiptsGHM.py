@@ -148,6 +148,24 @@ def void_reason(sheet: str) -> str:
     return ""
 
 
+VOID_SPANS = {   # (sheet label, first t, last t): rows of that sheet in that window graded a spoiled copy
+    ("d0d6ea331103", "2026-12-18T09:50:00", "2026-12-18T10:26:00"):
+        "[void-3]: doctorGHM's whole path walked exam sessions into the real GHM, and later copies held their answers (2026-12-18)",
+}
+
+
+def void_row(row: dict) -> str:
+    """Why one usage.txt row cannot decide anything, or "": its sheet is void, it lies in a void window, or the session
+    worked in the real checkout instead of its copy (`escaped`, benchGHM.escaped)."""
+    sheet, t = str(row.get("sheet") or ""), str(row.get("t") or "")
+    if row.get("escaped"):
+        return f"[escaped]: {row['escaped']} tool calls named the real checkout"
+    for (label, first, last), why in VOID_SPANS.items():
+        if label in sheet and first <= t <= last:
+            return why
+    return void_reason(sheet)
+
+
 def preset_standing(bench, rows: list[dict]) -> dict:
     """{preset name: {standing, rests_on}}: RECEIPT, COSTS or no receipt yet from rent's whole-preset rows (against
     bare); a preset with rows but no whole-preset comparison is no receipt yet; a preset no row names is never run."""
@@ -377,6 +395,9 @@ def selftest(bench) -> int:
           and result["tools.lean"]["named"] == [])
     check("a sheet TESTS.md voids is void; an ordinary one is not",
           bool(void_reason("wide-exam.toml b3d04fd9397b")) and not void_reason("wide-exam.toml c8fc1f123a30"))
+    check("a row is void by its sheet, its window or its escape; an ordinary row is not",
+          bool(void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:03:27"})) and bool(void_row({"escaped": 3}))
+          and bool(void_row({"sheet": "wide-exam.toml b3d04fd9397b"})) and not void_row({"sheet": "h.toml d0d6ea331103", "t": "2026-12-18T10:36:13"}))
     parsed = parse_rent(["| tools.lean | lean-long 7291 | momentum (sonnet) | 6/5 | +0.079 | 0.16-0.54 | 0.21-0.54 | +10,210 | +4.8 | 6/6 / 5/5 | COSTS (STALE: x) |"])
     check("a rent row parses to its piece, preset and verdict without the STALE note",
           parsed and parsed[0]["pieces"] == ["tools.lean"] and parsed[0]["verdict"] == "COSTS" and parsed[0]["stale"])
