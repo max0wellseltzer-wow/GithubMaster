@@ -628,6 +628,24 @@ def read_json(path: Path) -> dict:
         return {}
 
 
+def off_the_board(repo: Path) -> dict | None:
+    """The settings.json this workspace would have with every hook of its switchboard back as a plain one (as `ghm
+    context release` does, on a copy); None without a switchboard. Uninstall needs it (2026-12-26): a hook of the
+    person's own that sat on the board was dropped with it, and a board made by `ghm context adopt`, which no stack
+    records, stayed wired to the hooks uninstall had deleted, so a guard among them refused every call."""
+    if not read_json(repo / ".claude" / "switchboard.json").get("slots"):
+        return None
+    sys.path.insert(0, str(home() / "loadout"))
+    from settings_merge import piece
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        for name in ("settings.json", "switchboard.json"):
+            if (repo / ".claude" / name).is_file():
+                (Path(tmp) / ".claude").mkdir(exist_ok=True)
+                shutil.copyfile(repo / ".claude" / name, Path(tmp) / ".claude" / name)
+        piece(tool(BOARD_TOOL)).release(Path(tmp))
+        return read_json(Path(tmp) / ".claude" / "settings.json")
+
+
 def unwire(settings: dict, written: dict) -> tuple[dict, int]:
     """settings less what the rehearsal wrote: its hook groups (one hook spelled two ways is one hook, and a script of
     the same name in a folder of a person's own is another: settings_merge.respells), its permission rules, its env
@@ -720,13 +738,17 @@ def take_out(repo: Path, really: bool) -> int:
         written = {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*")
                    if path.is_file() and ".git" not in path.relative_to(folder).parts}
         settings_written = {name: read_json(folder / name) for name in (".claude/settings.json", ".claude/settings.local.json")}
+        settings_written[".claude/settings.json"] = off_the_board(folder) or settings_written[".claude/settings.json"]
         mcp_written = read_json(folder / ".mcp.json").get("mcpServers", {})
         hooks_path = subprocess.run(["git", "-C", str(folder), "config", "--get", "core.hooksPath"], capture_output=True,
                                     text=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).stdout.strip()
     delete, edit, kept, changes = [], {}, [], []
+    plain = off_the_board(repo)
+    board = [repo / ".claude" / name for name in ("hooks/switchboard.py", "switchboard.json")] if plain is not None else []
+    delete += [path for path in board if path.is_file()]
     for rel, content in sorted(written.items()):
         path = repo / rel
-        if rel in settings_written or rel == ".mcp.json" or not path.is_file():
+        if rel in settings_written or rel == ".mcp.json" or not path.is_file() or path in delete:
             continue
         if rel in ("config/stack.txt", ".claude/preset.txt") or path.read_bytes() == content:
             delete.append(path)
@@ -740,9 +762,10 @@ def take_out(repo: Path, really: bool) -> int:
     for name, wrote in settings_written.items():
         path = repo / name
         if path.is_file():
-            settings, taken = unwire(read_json(path), wrote)
+            back = plain if name == ".claude/settings.json" else None       # its hooks plain again: the board goes
+            settings, taken = unwire(read_json(path) if back is None else back, wrote)
             taken += drop_dead(settings, [p.relative_to(repo).as_posix() for p in delete])
-            if taken:
+            if taken or back is not None:
                 edit[path] = json.dumps(settings, indent=2) + "\n"
                 changes.append(f"{taken} hook groups, rules and settings GithubMaster wrote taken out of {name}")
     if mcp_written and (repo / ".mcp.json").is_file():
@@ -1966,9 +1989,19 @@ def selftest() -> int:
             hook_copy = next(iter(sorted((repo / ".claude" / "hooks").glob("*.py"))), None)
             if hook_copy:
                 hook_copy.write_text(hook_copy.read_text(encoding="utf-8") + "# the owner's edit\n", encoding="utf-8")
+            own_settings = read_json(repo / ".claude" / "settings.json")     # a hook of the owner's own, then `ghm context adopt`
+            own_settings.setdefault("hooks", {}).setdefault("Stop", []).append(
+                {"hooks": [{"type": "command", "command": "python tools/mine.py"}]})
+            (repo / ".claude" / "settings.json").write_text(json.dumps(own_settings), encoding="utf-8")
+            subprocess.run([sys.executable, "-B", str(tool(BOARD_TOOL)), "adopt", str(repo)], capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+            boarded = (repo / ".claude" / "switchboard.json").is_file()
             with contextlib.redirect_stdout(io.StringIO()):
                 take_out(repo, True)
             settings = read_json(repo / ".claude" / "settings.json")
+            left = [hook.get("command") for groups in settings.pop("hooks", {}).values() for group in groups for hook in group["hooks"]]
+            if not boarded or left != ["python tools/mine.py"] or (repo / ".claude" / "switchboard.json").exists():
+                problems.append(f"uninstall on a switchboard did not leave the owner's own hook, plain and alone: {left}")
             if settings.get("hooks") or (repo / "config" / "stack.txt").exists() or not mine.is_file():
                 problems.append(f"uninstall --yes left hooks or the record, or took the owner's file: {settings.get('hooks')}")
             if hook_copy and not hook_copy.is_file():

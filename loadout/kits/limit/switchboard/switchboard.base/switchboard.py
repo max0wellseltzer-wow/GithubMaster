@@ -218,6 +218,14 @@ def absorb(settings: dict, board: dict, pack: set = frozenset()) -> dict:
 
 
 def adopt(repo: Path) -> dict:
+    """The dispatcher goes in before a wire names it: `ghm context adopt` runs this from GithubMaster, and a workspace
+    without switchboard.base had wires to a file that was not there. Python exits 2 on that, which Claude Code reads as
+    a refusal, so every tool call was refused (2026-12-26)."""
+    hooks = repo / ".claude" / "hooks"
+    for source in (Path(__file__).resolve(), Path(hookkit.__file__).resolve()):
+        if not (hooks / source.name).is_file():
+            hooks.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, hooks / source.name)
     board = json_in(repo, MANIFEST) or {"version": 1, "budgets": {}, "slots": []}
     settings = absorb(json_in(repo, SETTINGS), board, packed(repo))
     write_whole(repo / MANIFEST, board)
@@ -831,6 +839,12 @@ def selftest() -> int:
         assert wired["hooks"]["SessionStart"][1]["hooks"][0].get("async"), "an async hook stays native"
         assert wired["hooks"]["PreToolUse"][0]["matcher"] == "Bash|Edit", wired["hooks"]["PreToolUse"]
         assert len(adopt(repo)["slots"]) == 7, "adopt twice adds nothing"
+        bare = Path(tmp) / "bare"                       # a workspace that never installed switchboard.base
+        write_whole(bare / SETTINGS, {"hooks": {"PreToolUse": [{"hooks": [{"type": "command", "command": "python gone.py --x || true"}]}]}})
+        adopt(bare)
+        done = subprocess.run([sys.executable, "-S", "-B", str(bare / ".claude/hooks" / ME), "run", "PreToolUse"], text=True,
+                              input=json.dumps({"tool_name": "Read"}), capture_output=True, env={**env, "CLAUDE_PROJECT_DIR": str(bare)})
+        assert done.returncode == 0, f"adopt wired a dispatcher it did not put there, so every call is refused: {done.stderr}"
 
         assert start_ctx() == "A" * 40 + "\n\n" + "B" * 40, "order kept; the compact-only slot not run"
         assert "C" in start_ctx("compact")

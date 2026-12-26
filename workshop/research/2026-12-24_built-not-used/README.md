@@ -17,41 +17,79 @@ were driven once with made-up events. No saving below is measured unless a numbe
 | The bench refused two sleep jobs together | Each adds a line to `config/night.txt`, which the bench read as one overwriting the other | `benchGHM.SHARED` |
 | Programs with no door | 22 workshop reports were named only in `workshop/bench/README.md` | `ghm run` lists and runs them |
 | Selftests nothing ran | 49 workshop programs had one and no gate ran it; `pocketGHM`'s was failing, `fulluseGHM`'s failed when the temp folder is behind a link | the gate runs them (Linux), both mended |
+| The idle check went blind | Two lists that name every piece (`loadout/hear.txt`, and the synth's pictures of the repo) counted as use, so it said 0 of 344 idle by 2026-12-26 where 4 were | `workshop/bench/retireGHM.py` `IDLE_LISTS` |
+| A selftest the gate never saw | `moments.base`'s installer kept its test under `__main__`; the gate runs only files with a `def selftest(`. So the default setup's table went stale, and `guard.running` slept through PowerShell | `moments.base/install.py`, and a check that a row wakes its piece for every shell the piece reads |
 
-## In use now, each opt-in
+## What is on now, 2026-12-26
 
-Later the same day 42 of these pieces were taken out: each had helped in no test. `cachewatch` went with them (its one
-piece left, `cache.unused`, is in `desk`), so six stacks stay. What helps wakes by itself or on request since then:
-`workshop/research/2026-12-24_pieces-at-their-moment/README.md`. The text below is as it was written before that.
+A new workspace gets the preset `keel`. In it, one hook an event wakes a piece at its moment and runs nothing otherwise:
+81 wake by themselves, 46 answer when asked. The whole list: `workshop/research/2026-12-24_pieces-at-their-moment/README.md`.
+GithubMaster's own folder does not run `keel`: its hooks are `.claude/switchboard.json` (45 on, 23 off, 2 quiet), and of the
+pieces below only `gate.still` runs there.
 
-Seven new stacks hold 58 pieces that no stack held: `cachewatch`, `spendwatch`, `night`, `repeats`, `finish`, `desk`, `situations`. No stack or
-preset that existed gained a piece, but for `ship-guarded` (gate.still). Nothing new runs in a workspace until its stack is
-applied: Max, 2026-12-19, "cut down on what claude can use automatically with no user command".
+| Group (a stack) | What it does | Awake by itself in `keel` | When asked in `keel` | Only if you apply the stack |
+|---|---|---|---|---|
+| `finish` | stops "done" while checks or tests fail or a stub is left; says which commit put a line there before it is cut | gate.still, lift.tests, lift.todo, guard.fence | guard.canary | |
+| `spendwatch` | says what the next turn costs in a long conversation, and after a pause whether a fresh start is cheaper | budget.meter, budget.tide | | spend.attrib, meter.glance, budget.stop |
+| `repeats` | shows only what changed when a command prints nearly the same again; at a fourth like edit, says to do the rest at once | trim.rare, tools.codemode | | |
+| `desk` | keeps next moves for the next session, the results of runs, and names start text nobody used | packet.fix | ledger.record, cache.unused | recall.edges |
+| `night` | runs the jobs in `config/night.txt` when a session ends | sleep.runner | | sleep.cards |
+| `situations` | gives standing orders that fit the job (debug, review, plan ...) | | | situations.router |
 
-## Left out, and why
+And the 22 workshop reports: `ghm run` lists them, `ghm run <name>` runs one.
 
-| Piece | Why |
+## Turning it on and off
+
+| To | In the workspace |
 |---|---|
-| reads.fence | the bench says it COSTS |
-| lift.numbers | does claims.numbers' job (stack `systems`) |
-| lift.antigram | does antigram.base's job (stack `keepers`) |
-| lift.second | sends the diff to a second reader at every stop, which spends; review.diff (stack `probes`) does it after 20 lines |
-| lift.spark | 1,850 bytes of rules at every start, no sign that they help |
-| lift.delta | writes a line into the check list, which is Max's, and serves only GithubMaster |
-| sleep.handoff | half built: the reader it scores with is not there |
-| index.merge | joins shard files and deletes the originals; nothing here makes such files |
-| nap.lock | nothing needs it: a night job that is skipped because another runs would lose that session's notes |
-| route.bargain | prepares one paid comparison (a fable lead against opus alone); it waits for that decision |
-| route.reader | a second rewriter of a helper's brief; the kit allows one a stack |
-| briefs.style | a third output style; a workspace has room for one (caveman.style, protocol.style) |
-| unsaved.push+ask | the asking form of unsaved.push (stack `safe`): `ghm apply <ws> --with unsaved.push+ask` |
-| flow.mod, plugins.on, recall.focus | cannot stand in a list: they want a recipe, a plugin's name, and a first memory note |
-| keel.os | in the experiments keel and crown; `everywhereGHM` leaves it out, a second Stop block beside Deck's |
-| route.nerve, route.reflex, route.focus, index.synapse | in the draft preset lace-one, not measured |
-| run.long, tools.cloudcut, compact.haiku | in the draft preset lean-chat |
-| 22 switched-off slots of `.claude/switchboard.json` | switched off on purpose on 2026-12-19, on Max's words above |
+| see every piece and whether it is on | `ghm moments` |
+| silence one, or several | `ghm moments off <piece> ...` (back: `ghm moments on <piece> ...`) |
+| ask for one | your question in plain words, or `ghm do "<question>"` |
+| add a whole group to another setup | `ghm apply <folder> <group>` |
+| silence a hook such a group brought | `ghm context adopt` once, then `ghm context off <part of its name>` |
+| take GithubMaster out again | `ghm uninstall <folder>` shows it, `--yes` does it; a zip of what was there is kept |
+
+Until 2026-12-26 the last two broke the folder they ran in: `adopt` wired a program it did not put there, so every tool call
+was refused, and `uninstall` after it left wires to deleted hooks and dropped the owner's own hook. Both mended, each
+with a test.
+
+## Every piece of the first count
+
+The seven stacks of 2026-12-24 held 61 pieces: 58 that no stack held, and 3 that one did. 42 helped in no test and were removed
+(#556 to #559); `cachewatch` went with them.
+
+| Removed from | Pieces |
+|---|---|
+| `cachewatch` | cache.blame, cache.churn, cache.clock, cache.depth, cache.gap, cache.order, cache.proof, cache.rerun, cache.resetlog |
+| `spendwatch` | budget.forecast, budget.thermostat, meter.spark, spend.burn, spend.halfway, spend.perturn, spend.tags |
+| `night` | sleep.brief, sleep.fold, sleep.index, sleep.preanswer |
+| `repeats` | recall.seen, streak.return, timebox.turns, trim.search, trim.shellonce |
+| `finish` | lift.cage, lift.marks |
+| `desk` | index.changed, index.fence, index.seal, index.sugram, lab.codebook, lab.lex, ledger.asof, memory.boxes, packet.brief, packet.parity, recall.pack, recall.walk, route.cardpatch, route.dispatch, route.ladder |
+
+What was left out of the stacks then, and where it is now:
+
+| Piece | Now |
+|---|---|
+| lift.numbers, route.reflex, route.focus, compact.haiku | mended, awake by themselves in `keel` |
+| lift.second | mended, in `keel` when asked |
+| reads.fence, index.merge, nap.lock, route.bargain, route.reader, route.nerve, sleep.handoff | removed |
+| lift.antigram | idle: antigram.base keeps the same reminders and learns them from the owner's words |
+| lift.delta | idle: a rule for GithubMaster's own installers; it wants one line in `config/checks.txt`, which only Max edits |
+| lift.spark | idle: 1,922 bytes at every start, and no sign that they help without a paid pair of runs |
+| unsaved.push+ask | idle: it pushes work to a remote by itself, which the owner must choose (`ghm apply <ws> --with unsaved.push+ask`) |
+| briefs.style | in no setup either (the idle list leaves it out because its size is measured): caveman.core gives the same terse answers for less |
+| recall.focus, index.synapse, run.long, tools.cloudcut | only in draft presets, each reason in `moments.base/rows.jsonl` |
+| flow.mod, plugins.on | cannot stand in a list (a recipe, a plugin's name); in draft presets |
+| keel.os | in `keel`, the default |
+| 23 switched-off slots of `.claude/switchboard.json` | switched off on purpose on 2026-12-19: Max, "cut down on what claude can use automatically with no user command" |
+
+`python workshop/bench/retireGHM.py idle` names the four idle ones: 4 of 344.
+
+## Not known
+
+Whether a real session does better work or costs less with these awake: no paid run was made. Only gate.still has a number
+(-57% on one job). Nothing was tried by hand on Windows or macOS; there only GitHub's own checks have run them.
 
 Left for Max: `.claude/settings.json` names `idle_handoff.py --wait` twice in Stop, so two processes wait after every reply
 (sessions may not edit that file). Take one of the two blocks out.
-Not touched, another session has it: `loadout/faculties` (pull request 535), the unfed stacks `loom` and `reins` (536),
-crucible and the fixing techniques (the vulnerability workflow).
