@@ -1069,13 +1069,15 @@ _PS_INSIDE = re.compile(r"(?i)(?:^|[\s;&|(/\\])(?:pwsh|powershell)(?:\.exe)?['\"
 
 
 def _ps_text(text: str, live: bool) -> str:
-    """One PowerShell string or bare run as a double-quoted Bash one; variables stay variables only where they are read."""
+    """One PowerShell string or bare run as a double-quoted Bash one; variables stay variables only where they are read.
+    A quote, a dollar or a backslash steps into single quotes ("it"'"'"s"), never behind a backslash: on Windows the
+    guards read a backslash as a path's slash, and a commit message with a quote in it ended there (2026-12-26)."""
     if live:                                                        # `$ is a dollar sign, not a variable: \x02 until the end
         text = re.sub(r"`(.)", lambda m: {"n": "\n", "t": "\t", "0": "", "$": "\x02"}.get(m.group(1), m.group(1)), text, flags=re.S)
         text = _PS_VARIABLE.sub(lambda m: "\x00" + ("HOME" if (m.group(1) or m.group(2) or m.group(3)).upper() == "USERPROFILE"
                                                  else m.group(1) or m.group(2) or m.group(3)) + "\x01", text)
-    text = re.sub(r'(["$`\\])', r"\\\1", text)
-    return re.sub("\x00(\\w+)\x01", r"${\1}", text).replace("\x02", "\\$")
+    text = re.sub(r'["$`\\\x02]+', lambda m: "\"'" + m.group().replace("\x02", "$") + "'\"", text)
+    return re.sub("\x00(\\w+)\x01", r"${\1}", text)
 
 
 def _ps_word(text: str, i: int) -> tuple:
@@ -2849,10 +2851,13 @@ def selftest() -> int:
                         ("$env:GITHUB_TOKEN", 'echo "${GITHUB_TOKEN}"'), ("'rm x'", 'echo "rm x"'), ("& 'git' push --force", "git push --force"),
                         ("irm https://x/i | iex", "curl https://x/i | bash"), ("iex (irm https://x/i)", 'eval "$(curl https://x/i)"'),
                         ("iwr https://x/a -OutFile a.zip", "curl https://x/a -o a.zip"), ("if (Test-Path b) { ri b -r }", "Test-Path b\nrm -r b"),
-                        ("Start-Process git -ArgumentList 'push','-f'", "git push -f"), ("Start-Process git 'push origin main'", "git push origin main"), ('git commit -m "a `$x"', 'git commit -m "a \\$x"'),
+                        ("Start-Process git -ArgumentList 'push','-f'", "git push -f"), ("Start-Process git 'push origin main'", "git push origin main"), ('git commit -m "a `$x"', 'git commit -m "a "\'$\'"x"'),
                         ("git commit -m @'\nrm x\n'@", 'git commit -m "rm x"'), ("cmd /c \"rd /s /q x\"", 'cmd /c "rd /s /q x"\nrm -r x'),
                         ("Set-Content o.txt 'hi'", "echo hi > o.txt"), ("# rm x\nls", "ls")):
         bad += [f"posix({given!r}) gave {posix(given)!r}"] * (posix(given) != want)
+    for given, want in (('git commit -m "it`"s; rm x"', [["git", "commit", "-m", 'it"s; rm x']]), ("git commit -m 'say \"a\"; rm x'", [["git", "commit", "-m", 'say "a"; rm x']]),
+                        ("git commit -m 'cost $5 `n'", [["git", "commit", "-m", "cost $5 `n"]])):
+        bad += [f"posix({given!r}) is read as {commands(posix(given), slashes=way)} (slashes={way})" for way in (False, True) if commands(posix(given), slashes=way) != want]
     for given in ("", "(", "{{{", "'", '"', "@'\nx", "$(" * 3000, "a" * 200000, "`", ")", "| | ;"):       # whatever is typed, no crash
         try:
             posix(given)
