@@ -75,6 +75,9 @@
 55-upstream-bare | upstream
 56-gauntlet-bare | gauntlet
 48-nightshift   | nightshift
+57-baton-list   | baton list
+58-baton-check  | baton check
+59-json-unsure  | --json fleet drift {ws} {ws}
 57-doctor-json   | doctor {ws} --json
 57-run-unknown  | run nosuch
 58-do-none        | do "which files keep changing"

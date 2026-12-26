@@ -10,8 +10,13 @@ compares it with each CONTRACT.md table row. It reports:
   - a pinned case no row cites and no row's command words match (behaviour with no promise);
   - a command listed in ghmGHM.py's usage docstring that no row mentions.
 
-    python -B workshop/bench/contractdiffGHM.py            print the findings; exit 1 if any
+    python -B workshop/bench/contractdiffGHM.py            print the findings; exit 1 if any is a contradiction
     python -B workshop/bench/contractdiffGHM.py --selftest
+
+Two weights. A contradiction (a wrong exit code, a case that is not there, a command or a case with no row) fails, and the
+surface proof asks for them. A promise whose words no pinned case shows is only counted: many are true and need a session,
+a fault or a network to show, and a proof that calls those wrong teaches people to write less.
+(2026-12-24: nothing had run this, and the page had drifted from 0 to 26 findings in six days.)
 
 Reads: CONTRACT.md, workshop/bench/surface/cases.txt and <case>.txt, loadout/ghmGHM.py. Writes: nothing.
 """
@@ -77,7 +82,7 @@ def literal_in(lit: str, text: str) -> bool:
     (`paste into ghm compile` names a command, it is not output)."""
     if not re.match(r"[A-Za-z\[]", lit) or lit.endswith(" ") or re.fullmatch(r"ghm [a-z][\w-]*", lit):
         return True
-    pat = re.escape(lit).replace(r"\.\.\.", ".*")
+    pat = re.escape(re.sub(r"\s*\.\.\.", "...", lit)).replace(r"\.\.\.", ".*")
     pat = re.sub(r"\\\[\w+\\\]", r"\\[[^\\]]*\\]", pat)
     pat = re.sub(r"(?<![A-Za-z])(?:" + "|".join(PLACEHOLDERS) + r")(?![A-Za-z])", r"[^\\n]+", pat)
     pat = re.sub(r"(?<![A-Za-z])N(?![A-Za-z])", r"\\d+", pat)
@@ -118,7 +123,7 @@ def findings(contract: str, cases_text: str, surface: Path, door_text: str) -> l
                 out.append(f"row `{r['cmd']}` cites case {name}, which has no snapshot")
                 continue
             text, code = snap
-            if code is not None and r["exit"] and code not in allowed_exits(r["exit"]):
+            if code is not None and allowed_exits(r["exit"]) and code not in allowed_exits(r["exit"]):
                 out.append(f"row `{r['cmd']}` says exit {r['exit']}; case {name} exits {code}")
         shots = [snapshot_of(surface / f"{n}.txt") for n in r["cases"]]
         shots = [s[0] for s in shots if s]
@@ -159,18 +164,29 @@ def selftest() -> int:
     assert len(got) == len(want), got
     assert literal_in("[name] Label", "[morning] Morning check\n") and not literal_in("[name] Label", "nothing here")
     assert literal_in("ghm compile", "Friday: check health") and not literal_in("CLINIC CLEAR", "CLINIC FOUND")
+    assert len(contradictions(got)) == len(want) - 1, contradictions(got)      # the words no output holds are only counted
     print("contractdiffGHM selftest ok")
     return 0
+
+
+def contradictions(got: list) -> list:
+    return [g for g in got if " says it prints `" not in g]
+
+
+def here() -> tuple:
+    """(the contradictions, every finding) for this repo as it stands."""
+    got = findings((ROOT / "CONTRACT.md").read_text(encoding="utf-8"), (HERE / "surface" / "cases.txt").read_text(encoding="utf-8"),
+                   HERE / "surface", (ROOT / "loadout" / "ghmGHM.py").read_text(encoding="utf-8"))
+    return contradictions(got), got
 
 
 def main(argv: list) -> int:
     if "--selftest" in argv:
         return selftest()
-    got = findings((ROOT / "CONTRACT.md").read_text(encoding="utf-8"), (HERE / "surface" / "cases.txt").read_text(encoding="utf-8"),
-                   HERE / "surface", (ROOT / "loadout" / "ghmGHM.py").read_text(encoding="utf-8"))
-    print("\n".join(got) if got else "CONTRACT MATCHES BEHAVIOUR")
-    print(f"{len(got)} differences between CONTRACT.md and the surface snapshots")
-    return 1 if got else 0
+    bad, got = here()
+    print("\n".join(got) or "CONTRACT MATCHES BEHAVIOUR")
+    print(f"{len(bad)} contradictions between CONTRACT.md and the surface snapshots, {len(got) - len(bad)} promises no case shows")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

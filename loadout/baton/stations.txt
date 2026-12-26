@@ -1,0 +1,223 @@
+# Stations: GHM tools as typed steps. batonGHM.py runs one and answers {verdict, say, count, ...}, whatever the tool's
+# own exit codes and last line mean. One block a station:
+#
+#   name: command            {ws} the workspace, {repo} its GitHub owner/name, {1} {2} the station's own arguments,
+#                            {*} all of them. A first word of ghm, bench, load or build is that folder's tool; here is the workspace's own.
+#     exit 1 found           what an exit code means (0 is clear unless a line says otherwise; any other code: broke)
+#     found /re/             a line of the output that means something waits for a decision (wins over the exit code)
+#     clear /re/             ... that nothing does
+#     unsure /re/            ... that the tool has too little to say either way (wins over all)
+#     say /re/               the line that IS the answer: the last match, or the first with `first`; none: the last line
+#     count /re (\d+)/       how many
+#     writes                 it changes files       pays   it spends money: refused without --yes
+#
+# clear: nothing to do.  found: a decision or a repair waits.  unsure: the tool cannot tell.  broke: it did not run.
+
+doctor: ghm doctor {ws}
+  exit 1 found
+  say /^(NOT ALIVE|ALIVE)/
+  count /NOT ALIVE: (\d+) fault/
+
+fix-plan: ghm fix {ws} --plan
+  found /: \d+ faults?$/
+  say /: \d+ faults?$|NOTHING TO FIX/
+  count /: (\d+) faults?$/
+
+fix: ghm fix {ws}
+  exit 1 found
+  say /^(FIXED|NOT ALIVE|NOTHING TO FIX)/
+  count /NOT ALIVE: (\d+) left/
+  writes
+
+latest: ghm latest {ws}
+  exit 1 found
+  clear /^GHM OK/
+  found /^GHM CHECK/
+  say /^GHM (OK|CHECK)/
+
+clinic-names: ghm clinic --names
+  say /^\w/
+
+clinic: ghm clinic {ws} --only {1}
+  exit 1 found
+  say /^\w+ +(clear|findings|broke)/
+  count /: (\d+) findings?/
+
+surface: bench surfaceGHM.py
+  exit 1 found
+  say /^SURFACE/
+  count /SURFACE HOLDS: (\d+)/
+
+contract: bench contractdiffGHM.py
+  exit 1 found
+  found /[1-9]\d* promises no case shows/
+  say /contradictions between/
+  count /(\d+) promises no case shows/
+
+drift: ghm fleet drift {*}
+  exit 1 found
+  exit 2 unsure
+  say /^(DRIFT|SAME)|REFUSED/
+  count /DRIFT: (\d+)/
+
+compare: ghm compare {1} {2}
+  exit 1 found
+  say /^(DIFFERENT|SAME|DRIFT)/
+  count /DIFFERENT: (\d+)/
+
+bisect: ghm bisect {ws}
+  exit 1 unsure
+  found /^FIRST BAD/
+  say /^(FIRST BAD|FAILS IN EVERY|NOTHING)/
+
+fit: ghm fit {ws}
+  found /^apply:/
+  say /^apply:/
+
+plan: ghm plan {ws} {1}
+  found /^PLAN ONLY/
+  say /^PLAN ONLY/
+
+apply: ghm apply {ws} {1}
+  say /^STACK OK/
+  writes
+
+update: ghm update
+  say /^UPDATE/
+  writes
+
+quarantine: ghm quarantine {ws} -- {*}
+  exit 1 found
+  say /^(QUARANTINED|LEAKED)/
+
+shelf: ghm shelf
+  found /^[1-9]\d* tested pieces are in no stack/
+  say /tested pieces are in no stack/
+  count /^(\d+) tested/
+
+unused: build lookGHM.py unused
+  found /^[1-9]\d* pieces no stack/
+  say /pieces no stack/
+  count /^(\d+) pieces/
+
+price: ghm law price
+  found /\/month/
+  say /\/month/
+
+forecasts: bench forecastGHM.py score
+  found /^open /
+  say /settled, brier/
+  count /^open /
+
+receipts: bench receiptsGHM.py --disagree
+  found /by hand .* by code/
+  say /by hand .* by code/
+  count /by hand .* by code/
+
+census: ghm fleet census {repo}
+  found /(ONE MORE PASS|STALE) +#/
+  say /^fleet \[/
+  count /(ONE MORE PASS|STALE) +#/
+
+collisions: ghm fleet collisions {*}
+  exit 1 found
+  exit 2 unsure
+  say /CONFLICT|clean|usage/
+
+strays: load ../workshop/vaults/upkeep/strays.py --code
+  found /^[1-9]\d* new files/
+  say /master never held/
+  count /^(\d+) new files/
+
+tune: ghm tune {ws}
+  unsure /no session transcript/
+  found /^PROPOSAL/
+  say /\S/
+
+prune: ghm prune
+  unsure /no transcript: nothing can be said/
+  found /: [1-9]\d* of \d+ installed pieces unheard/
+  say /unheard/
+  count /: (\d+) of \d+ installed/
+
+rhythm: ghm rhythm {ws}
+  unsure /^NOT ENOUGH/
+  found /cheapest/
+  say /NOT ENOUGH|cheapest/
+
+heard: bench heardGHM.py
+  exit 1 found
+  found /[1-9]\d* words only/
+  say /^coverage:/
+  count /(\d+) words only/
+
+metabolism: bench metabolismGHM.py
+  found /^[1-9]\d* saved files nothing reads/
+  say /saved files nothing reads/
+  count /^(\d+) saved files/
+
+wires: bench blocksGHM.py check
+  exit 1 found
+  say /^BLOCKS/
+
+blocked: ghm blocked {1}
+  exit 1 unsure
+  found /^(PROVEN|NOT PROVEN)/
+  say /^(PROVEN|NOT PROVEN|UNKNOWN)/
+
+vaccine: bench vaccineGHM.py {1}
+  exit 1 found
+  found /VACCINE: [1-9]/
+  say /^VACCINE/
+  count /VACCINE: (\d+)/
+
+proteus: bench proteusGHM.py
+  exit 1 found
+  found /^PROTEUS: [1-9]/
+  say /^PROTEUS: /
+  count /^PROTEUS: (\d+) of/
+
+noargs: bench noargsGHM.py
+  exit 1 found
+  say /^NOARGS|:/
+  count /NOARGS HOLDS: (\d+)/
+
+readme: bench readmeGHM.py
+  found /DIFFERS [1-9]/
+  say /^\d+ claims:/
+  count /MATCH \d+, DIFFERS (\d+)/
+
+deps: ghm clinic {ws} --only pharmacist
+  exit 1 found
+  say /^pharmacist/
+  count /: (\d+) findings?/
+
+skills: load skillsGHM.py check
+  exit 1 found
+  say /^check:/
+  count /\((\d+) skills/
+
+fortune: ghm fortune
+  found /\S/
+  say /\S/
+
+checkup: bench checkupGHM.py
+  exit 1 found
+  say /checks, \d+ faults?/
+  count /checks, (\d+) faults?/
+
+verify: bench verifyGHM.py
+  exit 1 found
+  say /^(VERIFY|NOT)/
+
+away: ghm away {1} --max-usd {2}
+  pays
+
+nightshift: ghm nightshift run
+  pays
+
+ci: load batonGHM.py ci {repo} --ws {ws}
+  exit 1 found
+  exit 3 unsure
+  say /^CI /
+  count /(\d+) red/

@@ -223,7 +223,7 @@ def selftest() -> int:
     b.write({"tool.py": (body + tail_).replace("a + 5", "a + 50"), "lib/fork.py": body.replace("a + 2\n", "a + 20\n")})
     b.commit("ours")
     for name, text in {"lib/old.py": body.replace("a + 7", "a + 70"), "lib/fork.py": body.replace("a + 9", "a + 90")}.items():
-        (there / name).write_text(text, encoding="utf-8")
+        (there / name).write_text(text, encoding="utf-8", newline="\n")
     git(there, "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-qam", "theirs", "--no-gpg-sign")
     said = b.expect("one ahead, one behind, one forked", tide, "done", "1 ahead, 1 behind, 1 forked")
     b.check("a pair is given the wrong tide", "AHEAD   tool.py" in said and "BEHIND  lib/old.py" in said and "FORKED  lib/fork.py" in said)
@@ -255,9 +255,9 @@ def selftest() -> int:
     # the copy here was moved to another folder since; two copies here of one file there; and it names a file the other side lacks
     b.write({"new/tool2.py": (body + tail_).replace("a + 5", "a + 51"), "pack/tool2.py": (body + tail_).replace("a + 5", "a + 51")})
     (there / "far").mkdir()
-    (there / "far" / "tool2.py").write_text(body + tail_, encoding="utf-8")
-    (there / "far" / "helper.py").write_text("x = 1", encoding="utf-8")
-    (there / "far" / "asks.py").write_text(body + "# needs helper.py\n", encoding="utf-8")
+    (there / "far" / "tool2.py").write_text(body + tail_, encoding="utf-8", newline="\n")
+    (there / "far" / "helper.py").write_text("x = 1", encoding="utf-8", newline="\n")
+    (there / "far" / "asks.py").write_text(body + "# needs helper.py\n", encoding="utf-8", newline="\n")
     b.write({"old/tool2.py": body + tail_, "new/asks.py": body})
     b.commit("before the move")
     (b.repo / "old/tool2.py").unlink()

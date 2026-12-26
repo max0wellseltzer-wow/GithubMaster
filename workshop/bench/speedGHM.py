@@ -8,7 +8,8 @@ PR 332 (verify 1m54s -> 1m10s) do not creep back.
                                                                EPOCH; stop waiting once FILE exists (the gate is done)
     python -B workshop/bench/speedGHM.py update                run `benchGHM --selftests` and time the hooks beside it, as
                                                                verify does, and rewrite the budget with headroom
-    python -B workshop/bench/speedGHM.py update --missing      the same, but only add budgets for names that have none
+    python -B workshop/bench/speedGHM.py update --missing      the same, but only add budgets for names that have none, each
+                                                               selftest timed again with nothing beside it
     python -B workshop/bench/speedGHM.py --selftest
 
 The budget is speed/budget.json (its home is in workshop/maps/HOMES.txt): seconds per selftest (the keys of
@@ -22,7 +23,7 @@ over the budget's calibration is the machine factor; every budget is multiplied 
 runner gets a factor above 1 and does not flap.
 
 Fails only on a large regression: a time more than TIMES x its budget (after the factor) AND more than SECONDS
-over it. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
+over it, and, for a selftest, more than PAST x what master's own copy takes on this machine. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
 counted and not failed (`update` gives it one). Exit 0 held, 1 an offender, 2 the budget could not be read.
 """
 
@@ -48,6 +49,9 @@ BUDGET = HERE / "speed" / "budget.json"
 TIMES = Path.home() / ".cache" / "ghm" / "selftest-seconds.json"   # benchGHM --selftests writes it
 HEADROOM = 1.5      # a budget is this many times the time `update` measured
 RULE = {"times": 2.0, "seconds": 2.0}   # an offender: over TIMES x budget and over budget by SECONDS
+FASTEST = 0.5       # a machine is never taken for more than twice as fast as the budget's own
+PAST = 1.25         # over its limit here and in master's copy too: excused up to this many times master's time. 1.5 let a
+#                     self-test made 1.4 times slower through (2026-12-24)
 SKIP = {            # hooks the proof does not time, and why (kept in the budget file, where `update` reads them)
     "SessionStart | graph_fresh.py": "rebuilds the code graph in a fresh worktree: times the graph's age, not the hook",
     "SessionStart | graph_map.py": "rebuilds the code graph in a fresh worktree: times the graph's age, not the hook",
@@ -149,17 +153,66 @@ def alone(budget: dict, offenders: list) -> tuple[list, float]:
     took: dict = {"selftests": {}, "hooks": {}}
     with Sampler() as sampler:
         for name in selftests:
-            began = time.monotonic()
-            try:
-                subprocess.run([sys.executable, "-B", str(ROOT / name), "--selftest"], cwd=ROOT, capture_output=True,
-                               stdin=subprocess.DEVNULL, timeout=600)
-            except subprocess.TimeoutExpired:
-                pass
-            took["selftests"][name] = round(time.monotonic() - began, 2)
+            took["selftests"][name] = seconds_of(ROOT, name)
         if hooks:
             took["hooks"] = hook_times(lambda key: key in hooks)
-    factor = max(0.5, sampler.seconds() / budget["calibration"])
-    return judge(budget, took, factor, budget.get("rule", RULE))[0], factor
+    factor = max(FASTEST, sampler.seconds() / budget["calibration"])
+    still = judge(budget, took, factor, budget.get("rule", RULE))[0]
+    # one run is a guess: graph_fresh.py takes 2.5 s or 4.5 s, on master and here alike, and was called slower for it (2026-12-24)
+    again = {name: min(seconds, best(ROOT, name, 2)) for kind, name, seconds, _ in still if kind == "selftests"}
+    still = [one for one in still if one[0] == "hooks"] + judge(budget, {"selftests": again}, factor, budget.get("rule", RULE))[0]
+    past = before([name for kind, name, _, _ in still if kind == "selftests"])
+    kept = []
+    for kind, name, seconds, allowed in still:
+        if kind == "selftests" and seconds <= PAST * past.get(name, 0):
+            print(f"note: selftest {name} took {seconds:.1f} s here and {past[name]:.1f} s as master has it: this machine is slow at "
+                  "it, not the change")
+        else:
+            kept.append((kind, name, seconds, allowed))
+    return kept, factor
+
+
+def seconds_of(root: Path, name: str, limit: float = 600) -> float:
+    began = time.monotonic()
+    try:
+        subprocess.run([sys.executable, "-B", str(root / name), "--selftest"], cwd=root, capture_output=True,
+                       stdin=subprocess.DEVNULL, timeout=limit)
+    except subprocess.TimeoutExpired:
+        return limit
+    return round(time.monotonic() - began, 2)
+
+
+def best(root: Path, name: str, runs: int = 3) -> float:
+    """The shortest of some runs: what the test takes when nothing holds it up."""
+    return min(seconds_of(root, name) for _ in range(runs))
+
+
+def alone_times(names: list, root: Path = ROOT, limit: float = 600) -> tuple[dict, float]:
+    """({name: seconds}, calibration) with nothing beside them. A limit taken in the pool of a busy machine was up to eight times
+    the test's own time, and a run that was cut off at its time limit is no time at all (2026-12-24)."""
+    with Sampler() as sampler:
+        took = {name: seconds_of(root, name, limit) for name in names if (root / name).is_file()}
+    return {name: seconds for name, seconds in took.items() if seconds < limit}, sampler.seconds()
+
+
+def before(names: list, root: Path = ROOT, base: str = "origin/master") -> dict:
+    """{name: seconds} for the same selftests as the branch point with master has them, on this machine, now. The factor
+    knows how fast this machine runs Python, not how fast it starts git: in one cloud session git went through a guard,
+    selftests nobody had touched were far over their budget, and the branch failed for them (2026-12-24). Nothing to
+    compare when the tree is master's own: {}."""
+    git = lambda *words: subprocess.run(["git", "-C", str(root), *words], capture_output=True, text=True, encoding="utf-8")
+    there = git("merge-base", base, "HEAD").stdout.strip()
+    names = [n for n in names if not Path(n).is_absolute()]
+    if not names or not there or git("diff", "--quiet", there).returncode == 0:
+        return {}
+    with tempfile.TemporaryDirectory(prefix="speed-before-") as tmp:
+        tree = Path(tmp) / "tree"
+        if git("worktree", "add", "--detach", "--quiet", str(tree), there).returncode:
+            return {}
+        try:
+            return {name: best(tree, name) for name in names if (tree / name).is_file()}
+        finally:
+            git("worktree", "remove", "--force", str(tree))
 
 
 def report(budget: dict, measured: dict, factor: float, note: str = "", again=None) -> int:
@@ -232,7 +285,7 @@ def check(args) -> int:
         return 2
     measured, seconds, note = (measure_live(budget) if args.since is None else
                                measure(budget, args.since, Path(args.done) if args.done else None, args.wait))
-    factor = max(0.5, seconds / budget["calibration"])
+    factor = max(FASTEST, seconds / budget["calibration"])
     return report(budget, measured, factor, note, again=alone)
 
 
@@ -245,7 +298,8 @@ def update(args) -> int:
         return 1
     up = lambda s: math.ceil(max(s * HEADROOM, 0.1) * 10) / 10
     if getattr(args, "missing", False) and old:
-        budget = fill_missing(old, measured, seconds)
+        fresh, calm = alone_times([name for name in measured["selftests"] if name not in old.get("selftests", {})])
+        budget = fill_missing(fill_missing(old, {"hooks": measured["hooks"]}, seconds), {"selftests": fresh}, calm)
         added = sum(len(budget[k]) - len(old.get(k, {})) for k in ("selftests", "hooks"))
         Path(args.budget).write_text(json.dumps(budget, indent=1) + "\n", encoding="utf-8")
         print(f"wrote {args.budget}: {added} new budgets added, every old one kept")
@@ -265,8 +319,10 @@ def update(args) -> int:
 
 def fill_missing(old: dict, measured: dict, seconds: float) -> dict:
     """The old budget with a budget added for each name it lacks, and nothing old changed. A new time is moved to
-    the old budget's machine: measured here x (old calibration / this calibration), then headroom."""
-    scale = old.get("calibration", seconds) / seconds if seconds else 1.0
+    the old budget's machine: measured here x (old calibration / this calibration), then headroom. The machine factor is held
+    to FASTEST when a budget is judged, so it is here: without that, a limit made on a machine 4.5 times as fast was 6.8 times
+    the test's own time where 3 is meant (2026-12-24)."""
+    scale = 1 / max(FASTEST, seconds / old.get("calibration", seconds)) if seconds else 1.0
     up = lambda s: math.ceil(max(s * scale * HEADROOM, 0.1) * 10) / 10
     budget = dict(old)
     for kind in ("selftests", "hooks"):
@@ -323,6 +379,43 @@ def selftest() -> bool:
                 or "slow_piece.py: 9.0 s" in said or "timed alone, 9.0 s beside the others" not in said:
             print("FAIL re-timed alone, the loaded piece should be a note and the slow one still fail:\n" + said)
             ok = False
+    with tempfile.TemporaryDirectory(prefix="speed-past-") as tmp:        # the same piece as master has it, and a slower one here
+        git = lambda *words: subprocess.run(["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t.invalid", "-c", "commit.gpgsign=false",
+                                             "-c", "core.hooksPath=", "-c", "core.safecrlf=false", *words], capture_output=True, text=True)
+        git("init", "-q", "--template=")
+        Path(tmp, "p.py").write_text(PLANT.format(sleep=0.0), encoding="utf-8")
+        git("add", "p.py")
+        git("commit", "-q", "-m", "p")
+        same = before(["p.py"], Path(tmp), "HEAD")
+        Path(tmp, "p.py").write_text(PLANT.format(sleep=3.0), encoding="utf-8")
+        past = before(["p.py"], Path(tmp), "HEAD")
+        if same or not 0 < past.get("p.py", 0) < 3:
+            print(f"FAIL the past of a piece: the tree as committed gave {same}, a slower one {past}")
+            ok = False
+    with tempfile.TemporaryDirectory(prefix="speed-cut-") as tmp:         # a run cut off at its limit gives no time, so no budget
+        for name, sleep in (("quick.py", 0.0), ("stuck.py", 9.0)):
+            Path(tmp, name).write_text(PLANT.format(sleep=sleep), encoding="utf-8")
+        got = alone_times(["quick.py", "stuck.py"], Path(tmp), limit=2)[0]
+        if set(got) != {"quick.py"}:
+            print(f"FAIL a run that was cut off became a time: {got}")
+            ok = False
+    real = {"seconds_of": seconds_of, "before": before}
+    for took_s, past_s, want in ((9.0, 6.8, True), (7.4, 6.8, False), (13.6, 6.8, True), (9.0, None, True)):    # over its limit of 2.1 s either way
+        globals().update(seconds_of=lambda *_, took_s=took_s: took_s, before=lambda names, past_s=past_s: {} if past_s is None else {names[0]: past_s})
+        with contextlib.redirect_stdout(io.StringIO()):
+            still = alone({"calibration": 1000.0, "rule": RULE, "selftests": {"p.py": 2.1}, "hooks": {}}, [("selftests", "p.py", took_s, 0)])[0]
+        globals().update(real)
+        if bool(still) != want:
+            print(f"FAIL {took_s} s against master's {past_s} s: flagged {bool(still)}, want {want}")
+            ok = False
+    runs = iter([9.0, 9.0, 1.9])                          # held up twice, and quick once: not slower
+    globals().update(seconds_of=lambda *_: next(runs), before=lambda names: {name: 1.9 for name in names})
+    with contextlib.redirect_stdout(io.StringIO()):
+        still = alone({"calibration": 1000.0, "rule": RULE, "selftests": {"p.py": 2.1}, "hooks": {}}, [("selftests", "p.py", 9.0, 0)])[0]
+    globals().update(real)
+    if still:
+        print("FAIL a self-test that was quick once in three runs is called slower")
+        ok = False
     cases = [   # (budget, took, factor, an offender?)
         (1.0, 2.9, 1.0, False),     # 2.9x but only 1.9 s over: noise on a short test
         (1.0, 3.1, 1.0, True),      # 3.1x and 2.1 s over
@@ -347,6 +440,10 @@ def selftest() -> bool:
         ok = False
     if filled["selftests"].get("new.py") != math.ceil(1.0 * 2.0 * HEADROOM * 10) / 10 or "h2" not in filled["hooks"]:
         print(f"FAIL update --missing did not add the new names on the old machine's scale: {filled}")
+        ok = False
+    quick = fill_missing({"calibration": 1.0, "selftests": {}, "hooks": {}}, {"selftests": {"new.py": 10.0}}, 0.1)["selftests"]
+    if [bool(judge({"selftests": quick}, {"selftests": {"new.py": s}}, FASTEST)[0]) for s in (10.0, 29.0, 31.0)] != [False, False, True]:
+        print(f"FAIL a limit made on a fast machine lets more than TIMES x HEADROOM through on that machine: {quick}")
         ok = False
     with Sampler(gap=0.0) as sampler:
         time.sleep(0.3)

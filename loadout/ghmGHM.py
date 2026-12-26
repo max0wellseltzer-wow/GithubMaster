@@ -5,6 +5,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
+    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and fab0 holds it
+                                     while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
@@ -13,7 +15,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm help [<command>]             every command, one line each, made from CONTRACT.md (this list is the code's copy);
                                      with a command (fix, api here): its rows whole: you give, you get, writes, exit
     ghm <any command> --json         one JSON document: the command's own JSON, else its output whole in an envelope
-    ghm --json <command...>          the command run as it is, always in the envelope: exit, ok, verdict (its last line), lines, data
+    ghm --json <command...>          the command run as it is, always in the envelope: exit, ok, answer, verdict, next, lines, data
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm latest [<folder>]            is this the newest GithubMaster, and which preset is on; run by code at every start, 0 tokens
     ghm fix [<repo>] [--plan]        the doctor's faults repaired; what only a person can decide is left, with its command
@@ -1141,12 +1143,14 @@ NO_JSON = {"serve": "stays running", "workbench": "stays running", "mcp": "stays
 
 
 def enveloped(argv: list, wrap: bool = False) -> int:
-    """Any command as one JSON document, so a program or an agent reads `ok`, `exit`, `verdict` (the last line, where
-    every tool here puts its verdict) and `next`, and never parses prose. Two ways to ask:
+    """Any command as one JSON document, so a program or an agent reads `ok`, `exit`, `answer`, `verdict` and `next`, and
+    never parses prose. A command that baton/stations.txt knows how to read has an `answer` (clear, found, unsure or
+    broke) and the line that says it as its `verdict`; for any other, that is the last line that is no `next:` hint. Until
+    2026-12-24 it was the last line whatever it said, so a broken workspace's verdict was `next: ghm fix ...`. Two ways to ask:
     `ghm --json <command...>` (wrap): the command run as it is, always in the envelope;
     `ghm <command> ... --json`: its own JSON where it has one (`api`, `tune`, `fit`, `sync`, `context show|rent`, `chain
     run`; bare `ghm` is `api here`, `help` and `contract` are `api commands`, `version` and `where` give one key), else
-    the envelope. The envelope: {"command", "exit", "ok", "verdict", "lines", "errors", "next", "contract"}, and "data"
+    the envelope. The envelope: {"command", "exit", "ok", "answer", "verdict", "lines", "errors", "next", "contract"}, and "data"
     when the command printed JSON itself. `next` is the command its last `next:` line names, `contract` the CONTRACT.md
     rows of its word. The command runs alone (no stdin, so nothing can wait for an answer). The lines are the words a
     person reads, never a second version of them, so a program and a person cannot be told two things."""
@@ -1154,7 +1158,7 @@ def enveloped(argv: list, wrap: bool = False) -> int:
     word = rest[0] if rest else ""
     if word in NO_JSON:
         told = f"REFUSED: ghm {word} {NO_JSON[word]}: there is no one JSON document to give"
-        print(json.dumps({"command": ["ghm", *rest], "exit": 1, "ok": False, "verdict": told, "lines": [], "errors": [],
+        print(json.dumps({"command": ["ghm", *rest], "exit": 1, "ok": False, "answer": "broke", "verdict": told, "lines": [], "errors": [],
                           "error": told.removeprefix("REFUSED: "), "usage": f"ghm {word} (without --json)"}))
         return 1
     if not wrap and word in ("", "help", "contract", "version", "where") and len(rest) <= 1:
@@ -1172,7 +1176,12 @@ def enveloped(argv: list, wrap: bool = False) -> int:
     lines = stdout.splitlines()
     said = [line for line in lines + (errors if code else []) if line.strip()]
     told = [line.split("next:", 1)[1].strip() for line in lines if line.lstrip().startswith("next:")]
-    out = {"command": ["ghm", *rest], "exit": code, "ok": code == 0, "verdict": said[-1].strip() if said else "",
+    sys.path.insert(0, str(home() / "loadout"))
+    import batonGHM
+    known = batonGHM.answer_for(rest, code, stdout, "\n".join(errors))
+    last = next((line for line in reversed(said) if not line.lstrip().startswith("next:")), said[-1] if said else "")
+    out = {"command": ["ghm", *rest], "exit": code, "ok": code == 0, "answer": known["verdict"] if known else None,
+           "verdict": known["say"] if known else last.strip(),
            "lines": lines, "errors": errors, "next": re.split(r"\s{2,}\(", told[-1])[0] if told else "",
            "contract": [row["command"] for row in commands() if word in verbs_of(row)]}
     try:
@@ -1570,7 +1579,7 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",

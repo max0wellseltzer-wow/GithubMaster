@@ -9,6 +9,7 @@ repo holds work. The list is mergeGHM.held(), the same one the merge planner ref
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,7 @@ def block(repo: Path) -> tuple[str, int]:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-24)
     with tempfile.TemporaryDirectory() as tmp:
         repo = Path(tmp)
         git = lambda *args: subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)

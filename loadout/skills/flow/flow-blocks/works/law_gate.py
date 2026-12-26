@@ -130,7 +130,7 @@ def bite(job: Job) -> None:
         done("fail", tail(said), "the repo as it stands, uncommitted edits too, breaks a law already")
     with tempfile.TemporaryDirectory(prefix="works-") as folder:
         top = Path(folder) / "repo"
-        subprocess.run(["git", "clone", "-q", "--shared", mined_repo(job).as_posix(), top.as_posix()], check=True, capture_output=True)
+        git(mined_repo(job), "clone", "-q", "--shared", ".", top.as_posix())
         code, said = ask(tool, "check", "--repo", top, "--out", out)
         if code:
             done("fail", tail(said), "the check is red before anything is broken: those laws are already gone")

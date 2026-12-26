@@ -113,20 +113,21 @@ def claimed() -> None:
 
 def selftest() -> bool:
     """A throwaway repo with an origin: plan sees an add, an edit and a delete with their modes; refuse holds its lines."""
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-24)
     with tempfile.TemporaryDirectory() as tmp:
         origin, work = Path(tmp, "origin"), Path(tmp, "work")
         quiet = {"capture_output": True, "check": True}
         subprocess.run(["git", "init", "-q", "-b", "master", str(origin)], **quiet)
         for name, text in (("keep.txt", "a\n"), ("gone.txt", "b\n"), ("run.sh", "echo\n")):
-            (origin / name).write_text(text)
+            (origin / name).write_text(text, newline="\n")
         (origin / "run.sh").chmod(0o755)
         ident = ["-c", "user.name=t", "-c", "user.email=t@t"]
         subprocess.run(["git", "-C", str(origin), "add", "."], **quiet)
         subprocess.run(["git", "-C", str(origin), *ident, "commit", "-qm", "one"], **quiet)
         subprocess.run(["git", "clone", "-q", str(origin), str(work)], **quiet)
-        (work / "keep.txt").write_text("a2\n")
+        (work / "keep.txt").write_text("a2\n", newline="\n")
         (work / "gone.txt").unlink()
-        (work / "new.txt").write_text("c\n")
+        (work / "new.txt").write_text("c\n", newline="\n")
         subprocess.run(["git", "-C", str(work), "add", "-A"], **quiet)
         subprocess.run(["git", "-C", str(work), *ident, "commit", "-qm", "two"], **quiet)
         parent, entries = plan(str(work), "master")

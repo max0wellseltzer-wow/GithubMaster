@@ -28,7 +28,8 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
                   2026-12-16), or its deny list takes away a tool no session works without (CORE)
-    missing       a piece of a stack the workspace recorded ships a hook file that is not there. A piece the
+    missing       a piece of a stack the workspace recorded ships a hook file that is not there, or the doctor's own
+                  start hook, which lies under every stack, is gone from the settings. A piece the
                   workspace left out (`without` in its config/stack.txt) is not looked for; one it added is
     no limit      hooks without the time limit installers now write
     twice         one script runs twice on one event: a hook of .claude/settings.json and one of
@@ -437,6 +438,8 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
+        # the doctor ships no file, so its hook was never looked for: with every start hook gone a workspace was ALIVE (2026-12-24)
+        out += [f"missing     the start hook that runs this doctor ({piece}, {source})"] * (piece.endswith("/doctor.base") and "doctorGHM.py" not in runs)
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
                 if path.name != "install.py" and path.name not in STAYS and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
@@ -1022,6 +1025,15 @@ def selftest() -> int:
         (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionEnd": [{"hooks": [{"command": "python .claude/hooks/sleep_runner.py"}]}]}}',
                                                         encoding="utf-8")
         cases += [("and there it does", "python x.py" in runners(repo, servers=False))]
+        startless = Path(tmp) / "startless"
+        for name, text in (("config/stack.txt", "handoff\n"), (".claude/settings.json", "{}")):
+            (startless / name).parent.mkdir(parents=True, exist_ok=True)
+            (startless / name).write_text(text, encoding="utf-8")
+        blind = [fault for fault in faults(startless) if "runs this doctor" in fault]
+        (startless / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [
+            {"type": "command", "command": f'python -B "{(G / "doctorGHM.py").as_posix()}" --start "$CLAUDE_PROJECT_DIR"', "timeout": 1800}]}]}}), encoding="utf-8")
+        cases += [("a stack whose start hooks are gone is a fault ghm fix mends, and one that has the doctor's is not",
+                   len(blind) == 1 and remedy(blind[0])[0] and not any("runs this doctor" in fault for fault in faults(startless)))]
         (repo / "loadout").mkdir()
         (repo / "loadout" / "doctorGHM.py").write_text("", encoding="utf-8")
         cases += [("a GHM copy is pointed at its own loadout/, never at another checkout's whole path",
