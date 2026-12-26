@@ -126,6 +126,10 @@ KEYS2 = ["AIza" + "B" * 35, "sk_live_" + "c" * 24, "rk_live_" + "d" * 30, "AKIA"
          *["postgres://admin:" + pw + "@db.example.com/x" for pw in (
              "hunter2" + "pass", "admin", "PG_PASS-1", "PassWord", "changeme", "Hunter2", "XxXx", "****", "abc",
              "${PGPASS}", "<pw>", "my" + "FAKEpw", "te\u017ft9" + "9", "s3cr3t\u00e9", "\u00e9\u00e9\u00e9", "a\u2028b" + "cd")],
+         # a stand-in (12 of one x, X or 0) passes; a real key after it, or 11 of them, does not
+         *["ghp_" + s for s in ("x" * 36, "X" * 36, "0" * 36, "x" * 11 + "a" * 12, "a" * 12 + "x" * 12, "xX" * 18,
+                                "x" * 36 + " ghp_" + "a" * 24, "x" * 20 + '"' + "x" * 16)],
+         "AKIA" + "X" * 16, "sk-" + "0" * 40, "postgres://admin:" + "x" * 12 + "9@db/x", "postgres://" + "x" * 12 + ":hunter2" + "pass@db/x",
          "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git", "\u8fde\u63a5postgres://u:s3cr" + "3tpw@h",
          "\u201cpostgres://u:s3cr" + "3tpw@h\u201d", "a+b://u:s3cr" + "3tpw@h", "x" * 17 + "://u:s3cr" + "3tpw@h"]
 
@@ -185,11 +189,16 @@ CASES = {
         write(str(t / "scratch/big.txt"), "x" * 1_000_001), write("data/n.bin", "a\0b"), write("n.bin", "a\0b"),
         write(str(t / "u.txt"), "café 😀 \"q\" \\ \n"), edit(str(t / "e.txt"), "x" * 1_000_001),
         write("/elsewhere/big.bin", "x" * 1_000_001),
+        note("small"), note("a\0b"), note("x" * 1_000_001),
+        *[{**note("a\0b"), "tool_input": {**more, "new_source": "a\0b"}} for more in (
+            {"notebook_path": "data/n.ipynb"}, {"notebook_path": str(t / "scratch/n.ipynb")}, {},
+            {"file_path": "", "notebook_path": "data/n.ipynb"}, {"file_path": "n.py", "notebook_path": "data/n.ipynb"})],
         # a lone surrogate is one byte to encode("utf-8", "replace"): its "?" (fuzz, 2026-12-13)
         write(str(t / "s.txt"), "\ud800" + "x" * 999_999), write(str(t / "s.txt"), "\ud800" + "x" * 1_000_000),
         edit(str(t / "s.txt"), "\ud800\ud800" + "x" * 999_998)], {}),
     "secrets_write": ("guards/secrets/secrets.write/secrets_write.py", [], plain, lambda t: [
         *[write("f.py", "key = '" + k + "'") for k in KEYS], *[edit("f.py", k) for k in KEYS],
+        *[{**bash("echo " + k), "tool_name": tool} for tool in ("PowerShell", "Monitor") for k in (KEYS[1], "ghp_" + "x" * 36)],
         multi("f.py", "fine", KEYS[2]), multi("f.py", "fine", "also fine"), bash("echo " + KEYS[1]),
         *[bash("echo " + k) for k in KEYS + KEYS2], *[note(k) for k in KEYS], *[write("f.py", k) for k in KEYS2],
         bash('echo AKIA"ABCDEF' + "GHIJ\"KLMNOP"), bash("echo AKIA'ABCDEF" + "GHIJ'KLMNOP"), bash("ls -la"),
@@ -850,7 +859,7 @@ def drop(*tops: Path) -> None:
 
 # hooks whose reply() keeps no state: every event their own selftest gives them is given to the port too, as the repo
 # stands at that moment. So a rule added to the Python file with its selftest case fails here until the port has it.
-STATELESS = ("mainpush_refuse", "secrets_write")
+STATELESS = ("mainpush_refuse", "secrets_write", "bigwrite_cap")
 
 
 def own_cases(exe: Path, stem: str, script: str) -> list:
