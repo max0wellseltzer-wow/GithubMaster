@@ -15,11 +15,21 @@ cache (`re-read`), and what Claude wrote (`output`).
 THE DIALS, each alone, on the same requests:
   cache life     the 5-minute cache against the 1-hour one. A pause longer than the cache's life writes the whole
                  context again; a shorter life is a cheaper write (1.25 against 2 times the input price).
-  one step       look-ups made one after another though the second never needed the first one's answer (steps_fold's
-                 needs()): each such step re-read the whole context for nothing.
+  window         compact when the context reaches N tokens.
+  idle           compact after 50 idle minutes, while the context can still be read cheaply (Claude Code's
+                 idleCompaction, or cache.handoff's timer).
+  warm           one small request every 55 idle minutes, for up to H hours, so the cache never runs out.
+A compaction is priced as a cached read of the context, a summary of SUMMARY tokens, and START plus the summary plus
+REREAD tokens written again (what the replays of 2026-11-23 measured on real ones: compact.window's docstring).
+
+COMEBACKS: each return after the cache's hour with BIG tokens or more, by how the session was started and by whether
+its folder's settings had idle compaction on. A setting that is on and does not act shows here.
+
+Tried and left out (2026-12-26, 238 real sessions of 14 days): joining look-ups that did not need each other's answers
+(346 of 17,904 steps, at most 0.6% of the bill), and fetching Claude's next look-up early (deck's prophet: costs more).
 
 What it cannot know: how a session would have gone on. A dial changes what the same requests cost, never what Claude
-would have done, so `one step` is the most that joining steps could have kept, not a promise.
+would have done: files read again after a compaction are an allowance here, and lost quality has no price.
 """
 from __future__ import annotations
 
@@ -35,6 +45,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 LIMIT = ROOT / "loadout" / "kits" / "limit"
 LIVES = {"5m": 300, "1h": 3600}
+SUMMARY, REREAD, BIG = 5400, 8000, 100_000
+WINDOWS, WARM = (150_000, 200_000, 250_000, 300_000, 400_000, 600_000), (2, 4, 8, 14)
 SHARE = 0.5                          # a request that reads back under half of the prompt before it lost the cache (bill.py's rule)
 
 
@@ -47,14 +59,12 @@ def part(name: str, path: Path):
 
 
 bill = part("bill_for_rewind", LIMIT / "budget" / "budget.bill" / "bill.py")
-fold = part("steps_fold", LIMIT / "steps" / "steps.fold" / "steps_fold.py")
 PRICES = json.loads((LIMIT / "budget" / "budget.bill" / "prices.json").read_text(encoding="utf-8"))
 
 
 def tape(path: Path) -> list[dict]:
-    """The session's requests in order: {id, model, at, tokens by kind, prompt, cut (a compaction came before it),
-    calls [(id, name, input)], answers {id: (text, failed)}}. A helper's lines inside a lead's file are left out."""
-    rows, turns, by_id, owner, cut = [], [], {}, {}, False
+    """The session's requests in order: {id, model, at, tokens by kind, prompt, cut (a compaction came before it)}. A helper's lines inside a lead's file are left out."""
+    rows, turns, by_id, cut = [], [], {}, False
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         try:
             row = json.loads(line)
@@ -68,7 +78,6 @@ def tape(path: Path) -> list[dict]:
             continue
         cut = cut or row.get("subtype") == "compact_boundary" or bool(row.get("isCompactSummary"))
         message = row.get("message") if isinstance(row.get("message"), dict) else {}
-        blocks = [b for b in message.get("content") or [] if isinstance(b, dict)] if isinstance(message.get("content"), list) else []
         if row.get("type") == "assistant" and isinstance(message.get("usage"), dict):
             used = bill.tally(message["usage"])
             if not any(used.values()):
@@ -80,21 +89,11 @@ def tape(path: Path) -> list[dict]:
                     at = datetime.fromisoformat(str(row.get("timestamp")).replace("Z", "+00:00")).timestamp()
                 except ValueError:
                     at = None
-                turn = by_id[key] = {"id": key, "model": str(message.get("model") or ""), "at": at, "cut": cut, "calls": [],
-                                     "answers": {}, **used, "fast": message["usage"].get("speed") == "fast"}
+                turn = by_id[key] = {"id": key, "model": str(message.get("model") or ""), "at": at, "cut": cut,
+                                     "cwd": str(row.get("cwd") or ""), "door": str(row.get("entrypoint") or "?"), **used, "fast": message["usage"].get("speed") == "fast"}
                 turns.append(turn)
                 cut = False
             turn["output"] = max(turn["output"], used["output"])
-            for b in blocks:
-                if b.get("type") == "tool_use" and b.get("id") not in owner:
-                    owner[b.get("id")] = turn
-                    turn["calls"].append((b.get("id"), str(b.get("name") or ""), b.get("input") if isinstance(b.get("input"), dict) else {}))
-        elif row.get("type") == "user":
-            for b in blocks:
-                if b.get("type") == "tool_result" and b.get("tool_use_id") in owner:
-                    owner[b["tool_use_id"]]["answers"][b["tool_use_id"]] = (fold.text_of(b.get("content")), bool(b.get("is_error")))
-            if turns and not any(b.get("type") == "tool_result" for b in blocks) and not row.get("isMeta"):
-                turns[-1]["spoken"] = True                     # a person spoke after it: the next step answers them
     for turn in turns:
         turn["prompt"] = turn["read"] + turn["write_1h"] + turn["write_5m"] + turn["input"]
     return turns
@@ -140,13 +139,65 @@ def at_life(turns: list[dict], life: str) -> float:
     return total
 
 
+def played(turns: list[dict], window: int = 0, idle: bool = False, warm: float = 0) -> float:
+    """The same requests under one dial, in dollars. With none turned it is the bill itself."""
+    total, before, gone = 0.0, None, 0                             # gone: tokens a compaction of this dial took out
+    small = turns[0]["prompt"] + SUMMARY
+    for turn in turns:
+        rate = rate_of(turn)
+        if rate is None or turn["cut"]:
+            gone = 0
+        if rate is None:
+            before = turn
+            continue
+        size, read = turn["prompt"] - gone, max(0, turn["read"] - gone)
+        gap = turn["at"] - before["at"] if before and before["at"] and turn["at"] else 0
+        same = before and not turn["cut"] and before["model"] == turn["model"]
+        held = before["prompt"] - gone if before else 0
+        cold = same and lost(before, turn) and gap > LIVES["1h"]
+        if warm and same and gap > LIVES["1h"] and held >= BIG:
+            pings = min(int(gap // 3300), int(warm * 3600 // 3300))
+            total += pings * (held * rate["read"] + 50 * rate["out"] + 100 * rate["in"] * 2) / 1e6
+            if cold and gap <= warm * 3600 + 3600:
+                read = min(held, size)
+        shrink = (idle and same and gap > 3000 and held >= BIG) or (window and same and held >= window)
+        if shrink and held > small + REREAD:
+            total += (held * rate["read"] + SUMMARY * rate["out"]) / 1e6
+            gone += held - small - REREAD
+            size, read = turn["prompt"] - gone, 0                  # what is left is written again, whole
+        wrote = max(0, size - read)
+        per = 1.25 if turn["write_5m"] > turn["write_1h"] else 2.0
+        fresh = min(turn["input"], wrote)                         # the part that never went to the cache
+        total += (read * rate["read"] + fresh * rate["in"] + (wrote - fresh) * rate["in"] * per + turn["output"] * rate["out"]) / 1e6
+        before = turn
+    return total
+
+
+def idle_on(folder: str, seen: dict = {}) -> str:                 # noqa: B006  one answer a folder, kept for the run
+    """Idle compaction in the settings a session in `folder` loads: on, off, or unset (Claude Code's own default)."""
+    if folder not in seen:
+        found = "unset"
+        for file in (Path.home() / ".claude/settings.json", Path(folder) / ".claude/settings.json", Path(folder) / ".claude/settings.local.json"):
+            try:
+                said = json.loads(file.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError):
+                continue
+            for key in ("autoCompactEnabled", "idleCompaction"):
+                if said.get(key) is False:
+                    found = "off"
+                elif said.get(key) is True and key == "idleCompaction":
+                    found = "on"
+        seen[folder] = found
+    return seen[folder]
+
+
 def session(path: Path) -> dict | None:
     turns = tape(path)
     if not turns:
         return None
     out = {"path": path.name, "at": turns[0]["at"] or 0, "helper": "subagents" in path.parts, "requests": len(turns), "unpriced": 0, "usd": 0.0,
            "start": 0.0, "grew": 0.0, "again": 0.0, "re-read": 0.0, "output": 0.0, "lost": 0, "lost_idle": 0,
-           "folds": 0, "fold_usd": 0.0, "looks": 0, "steps": 0, "life": {}, "start_tokens": turns[0]["prompt"], "late5": 0,
+           "life": {}, "dials": {}, "comebacks": [], "cuts": 0, "start_tokens": turns[0]["prompt"], "late5": 0,
            "wrote_1h": sum(t["write_1h"] for t in turns), "wrote_5m": sum(t["write_5m"] for t in turns)}
     before = None
     for turn in turns:
@@ -171,16 +222,16 @@ def session(path: Path) -> dict | None:
             out["lost_idle"] += gap > (3600 if before["write_1h"] >= before["write_5m"] else 300)
         else:
             out["grew"] += wrote
-        if turn["calls"]:
-            out["steps"] += 1
-            out["looks"] += fold.kind([(n, i) for _, n, i in turn["calls"]]) == "look"
-            if before and before["calls"] and not before.get("spoken") and not turn["cut"]:
-                was = [(n, i, *before["answers"].get(k, ("", True))) for k, n, i in before["calls"]]
-                if fold.foldable(was, [(n, i) for _, n, i in turn["calls"]]):
-                    out["folds"] += 1
-                    out["fold_usd"] += before["prompt"] * rate["read"] / 1e6
+        out["cuts"] += turn["cut"]
+        if before and gap > 3600 and before["prompt"] >= BIG:       # came back after the hour: shrunk by then, or not
+            paid = (turn["write_1h"] * 2 + turn["write_5m"] * 1.25) * rate["in"] / 1e6
+            out["comebacks"].append({"door": turn["door"], "idle": idle_on(turn["cwd"]), "held": before["prompt"], "hours": gap / 3600,
+                                     "shrunk": bool(turn["cut"]), "lost": lost(before, turn), "usd": paid})
         before = turn
     out["life"] = {life: at_life(turns, life) for life in LIVES}
+    out["dials"] = {"as it was": played(turns), **{f"window {n // 1000}k": played(turns, window=n) for n in WINDOWS},
+                    "idle": played(turns, idle=True), "idle + window 300k": played(turns, idle=True, window=300_000),
+                    **{f"warm {h}h": played(turns, warm=h) for h in WARM}}
     return out
 
 
@@ -213,8 +264,22 @@ def report(rows: list[dict]) -> list[str]:
             said += f"; on the newer {len(new)} it costs ${a:.2f} against ${b:.2f} ({100 * (a - b) / (b or 1e-9):+.0f}%)"
         lines.append(said)
         lines.append(f"      requests after a pause over 5 minutes: {total('late5', some)} of {total('requests', some):,}")
-    lines.append(f"  one step: {total('folds')} of {total('steps'):,} steps with tools could have gone with the one before ({total('looks')} steps were look-ups only), "
-                 f"at most ${total('fold_usd'):.2f} of re-reading ({100 * total('fold_usd') / whole:.1f}%)")
+    leads = [r for r in order if not r["helper"]]
+    cut = max(1, int(len(leads) * .7))
+    was = [sum(r["dials"]["as it was"] for r in some) or 1e-9 for some in (leads, leads[:cut], leads[cut:])]
+    lines += ["", f"  against the lead sessions as they were (${was[0]:.2f}): all, the older {len(leads[:cut])}, the newer {len(leads[cut:])}"]
+    for dial in leads[0]["dials"] if leads else []:
+        if dial != "as it was":
+            now = [sum(r["dials"][dial] for r in some) for some in (leads, leads[:cut], leads[cut:])]
+            lines.append(f"    {dial:20}" + "".join(f"{100 * (n - w) / w:+8.1f}%" for n, w in zip(now, was)))
+    back = [c for r in rows for c in r["comebacks"]]
+    lines += ["", f"COMEBACKS after an hour or more with {BIG:,} tokens or more: {len(back)}; compactions of any kind: {total('cuts')}"]
+    for door, idle in sorted({(c["door"], c["idle"]) for c in back}):
+        some = [c for c in back if (c["door"], c["idle"]) == (door, idle)]
+        hours, held = sorted(c["hours"] for c in some), sorted(c["held"] for c in some)
+        lines.append(f"  started by {door}, idle compaction {idle}: {len(some)}, of them shrunk in time {sum(c['shrunk'] for c in some)}, "
+                     f"written again whole {sum(c['lost'] for c in some)} (${sum(c['usd'] for c in some if c['lost']):.2f}); "
+                     f"median {held[len(held) // 2]:,} tokens, {hours[len(hours) // 2]:.1f} h away")
     return lines
 
 
@@ -244,29 +309,42 @@ def main() -> int:
 def selftest() -> int:
     bad, folder = [], Path(tempfile.mkdtemp())
     rows = []
-    def step(n, second, read, wrote, calls=(), out=10, model="claude-opus-5-5"):
+    def step(n, second, read, wrote, out=10, model="claude-opus-5-5", **more):
         rows.append({"type": "assistant", "timestamp": datetime.fromtimestamp(1.7e9 + second).astimezone().isoformat(),
                      "message": {"id": f"m{n}", "model": model, "usage": {"input_tokens": 0, "output_tokens": out,
-                                 "cache_read_input_tokens": read, "cache_creation_input_tokens": wrote},
-                                 "content": [{"type": "tool_use", "id": f"u{n}{i}", "name": c[0], "input": c[1]} for i, c in enumerate(calls)]}})
-        for i, c in enumerate(calls):
-            rows.append({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": f"u{n}{i}", "content": c[2]}]}})
-    step(1, 0, 0, 10000, [("Read", {"file_path": "/r/alpha.py"}, "def one(): pass")])
-    step(2, 10, 10000, 1000, [("Read", {"file_path": "/r/beta.py"}, "import gamma_tool")])       # never needed alpha.py
-    step(3, 20, 11000, 1000, [("Read", {"file_path": "/r/gamma_tool.py"}, "x")])               # beta.py named it
+                                 "cache_read_input_tokens": read, "cache_creation_input_tokens": wrote,
+                                 "cache_creation": {"ephemeral_1h_input_tokens": wrote}}}, **more})
+    step(1, 0, 0, 10000)
+    step(2, 10, 10000, 1000)
+    step(3, 20, 11000, 1000)
     step(4, 20 + 600, 12000, 1000)                                                             # ten minutes later, the hour cache held
     step(5, 620 + 7200, 0, 14000)                                                              # two hours: gone under both
     file = folder / "a.jsonl"
     file.write_text("\n".join(json.dumps(r) for r in rows) + "\nnot json\n", encoding="utf-8")
     got = session(file)
-    bad += [f"folds {got['folds']}, not 1"] * (got["folds"] != 1)
     bad += [f"lost {got['lost']}/{got['lost_idle']}, not 1/1"] * ((got["lost"], got["lost_idle"]) != (1, 1))
     bad += ["the causes do not add up to the bill"] * (abs(sum(got[k] for k in ("start", "grew", "again", "re-read", "output")) - got["usd"]) > 1e-9)
     five = ((10000 + 1000 + 1000 + 13000 + 14000) * 4 * 1.25 + 21000 * .2 + 50 * 20) / 1e6
     hour = ((10000 + 1000 + 1000 + 1000 + 14000) * 4 * 2 + 33000 * .2 + 50 * 20) / 1e6
     bad += [f"5m {got['life']['5m']} not {five}"] * (abs(got["life"]["5m"] - five) > 1e-9)
     bad += [f"1h {got['life']['1h']} not {hour}"] * (abs(got["life"]["1h"] - hour) > 1e-9)
-    bad += ["the report broke"] * ("WHERE IT WENT" not in "\n".join(report([got])))
+    bad += ["no dial turned is not the bill"] * (abs(got["dials"]["as it was"] - got["usd"]) > 1e-9)
+    bad += ["a dial moved a session too small for it"] * (len({round(v, 9) for v in got["dials"].values()}) != 1)
+    rows.clear()
+    step(1, 0, 0, 20000, entrypoint="cli")
+    step(2, 60, 20000, 380000, entrypoint="cli")
+    step(3, 60 + 7200, 0, 401000, entrypoint="cli")
+    step(4, 7300, 401000, 1000, entrypoint="cli")
+    file.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    big = session(file)
+    small, was = 20000 + SUMMARY + REREAD, big["usd"]
+    idle = ((20000 + 380000) * 8 + 20000 * .2 + 400000 * .2 + SUMMARY * 20 + (small + 1000) * 8 + (small + 1000) * .2 + 1000 * 8 + 40 * 20) / 1e6
+    bad += [f"idle {big['dials']['idle']} not {idle}"] * (abs(big["dials"]["idle"] - idle) > 1e-9)
+    warm = ((20000 + 380000) * 8 + 20000 * .2 + 2 * (400000 * .2 + 50 * 20 + 100 * 8) + 400000 * .2 + 1000 * 8 + 401000 * .2 + 1000 * 8 + 40 * 20) / 1e6
+    bad += [f"warm {big['dials']['warm 2h']} not {warm}"] * (abs(big["dials"]["warm 2h"] - warm) > 1e-9)
+    bad += ["idle or warm did not beat paying again"] * (not max(idle, warm) < was)
+    bad += [f"comebacks {big['comebacks']}"] * ([(c["door"], c["shrunk"], c["lost"]) for c in big["comebacks"]] != [("cli", False, True)])
+    bad += ["the report broke"] * ("WHERE IT WENT" not in "\n".join(report([got, big])))
     for item in bad:
         print("  " + item)
     print("REWIND FAILED" if bad else "REWIND OK")
