@@ -6,7 +6,8 @@
 Why: 2026-12-18, a session ran `git worktree remove --force` on its own worktree and lost a changed file Max had not
 seen. Refused: `git worktree remove` with --force or -f (any count), and a plain `git worktree remove` or `rm -r` of a
 worktree that has a changed or new file, or a commit on no remote branch. A clean worktree whose commits are pushed
-is let through; `git worktree prune` is let through.
+is let through; `git worktree prune` is let through. `rm -r` of a folder above worktrees (`.claude/worktrees`), or of a
+pattern (`.claude/worktrees/*`), is refused when one in it holds such work.
 The line is read with kit.commands, as guard.forcepush reads it.
 Cost every session: 0 at start; one parse per shell command, and git status only when a worktree is being removed.
 Measured: not measured.
@@ -14,6 +15,7 @@ Measured: not measured.
 
 from __future__ import annotations
 
+import glob
 import os
 import re
 import shlex
@@ -25,6 +27,7 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 GIT_TAKES = ("-c", "--git-dir", "--work-tree", "--namespace", "--exec-path")
+LOOK = 2000          # folders looked through for worktrees below one that rm -r names
 
 
 def worktree_risk(folder: Path) -> str:
@@ -38,6 +41,24 @@ def worktree_risk(folder: Path) -> str:
     if unpushed:
         return f"{len(unpushed)} commit(s) on no remote branch"
     return ""
+
+
+def worktrees_below(folder: Path) -> list[Path]:
+    """The linked worktrees inside a folder, three levels down (.claude/worktrees/NAME seen from the repo), after LOOK folders
+    at most: `rm -rf node_modules` must not wait for this."""
+    found, todo, looked = [], [(folder, 0)], 0
+    while todo and looked < LOOK:
+        at, deep = todo.pop(0)
+        looked += 1
+        try:
+            if deep and (at / ".git").is_file():
+                if "/worktrees/" in (at / ".git").read_text(encoding="utf-8", errors="replace").replace("\\", "/"):   # not a submodule
+                    found.append(at)
+            elif deep < 3:
+                todo += [(Path(e.path), deep + 1) for e in os.scandir(at) if e.name not in (".git", "node_modules") and e.is_dir(follow_symlinks=False)]
+        except OSError:
+            continue
+    return found
 
 
 def removals(command: str, cwd: Path) -> list[tuple[str, Path | None]]:
@@ -62,15 +83,22 @@ def removals(command: str, cwd: Path) -> list[tuple[str, Path | None]]:
             paths = [a for a in args if not a.startswith("-")]
             found.append((forced, (at / paths[0]).resolve() if paths else None))
         elif words[:1] == ["rm"] and any(re.fullmatch(r"-[a-zA-Z]*[rR][a-zA-Z]*|--recursive", a) for a in words[1:]):
-            for a in words[1:]:
-                if not a.startswith("-") and ((cwd / a) / ".git").is_file():
-                    found.append(("rm -r", (cwd / a).resolve()))
+            for a in (a for a in words[1:] if not a.startswith("-")):
+                try:
+                    named = [Path(p) for p in glob.glob(str(cwd / os.path.expanduser(a)))] or [cwd / a]
+                except (OSError, ValueError):
+                    named = [cwd / a]
+                for folder in named:
+                    if (folder / ".git").is_file():
+                        found.append(("rm -r", folder.resolve()))
+                    elif folder.is_dir() and not folder.is_symlink():
+                        found += [("below", tree.resolve()) for tree in worktrees_below(folder)]
     return found
 
 
 def verdict(command: str, cwd: Path) -> str:
     for forced, folder in removals(command, cwd):
-        if forced and forced != "rm -r":
+        if forced and forced not in ("rm -r", "below"):
             return f"{forced} throws away uncommitted files. Commit and push first, then `git worktree remove` without it."
         if folder is None:
             continue
@@ -119,6 +147,14 @@ def selftest() -> int:
         for line in ("git worktree remove wt", f"git -C {shlex.quote(str(top))} worktree remove wt", "rm -rf wt", "rm -r -f wt",
                      *kit.disguised("git worktree remove wt"), *kit.disguised("rm -rf wt")):
             bad += [f"a new file was not protected: {line}"] * (not verdict(line, top))
+        run("worktree", "add", "-q", ".trees/in/wt2", "-b", "w2")
+        far_down = top / ".trees" / "in" / "wt2"
+        bad += ["a folder whose worktrees hold nothing new was refused"] * bool(verdict("rm -rf .trees", top))
+        (far_down / "new.txt").write_text("x")
+        for line in ("rm -rf .trees", "rm -rf .trees/*", "rm -rf .trees/in/*", "cd .trees && rm -rf in"):
+            bad += [f"a worktree inside the folder was not protected: {line}"] * (not verdict(line, top))
+        (top / "other" / "sub").mkdir(parents=True)
+        bad += ["a folder without worktrees was refused"] * bool(verdict("rm -rf other/*", top))
         run("add", ".", at=wt)
         run("commit", "-qm", "x", at=wt)
         bad += ["an unpushed commit was not protected"] * (not verdict("git worktree remove wt", top))

@@ -98,7 +98,10 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     if event == "PostToolUse" and tool in EDITS:
         state.unlink(missing_ok=True)                        # something changed: every circuit closes
         return None
-    command = " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", str((told.get("tool_input") or {}).get("command") or "")).split())
+    line = str((told.get("tool_input") or {}).get("command") or "")
+    went = re.match(r"\s*cd\s+(\S+)\s*&&", line)             # the same words in another folder are another command
+    where = went.group(1).rstrip("/") if went else ""
+    command = " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", line).split())
     if tool not in SHELLS or not command:
         return None
     try:
@@ -107,6 +110,8 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
         fails = {}
     key = f"{told.get('agent_id') or ''}|{command}"
     was, answer = fails.get(key) or {}, None
+    if where and was.get("where") and was["where"] != where:
+        was = {}
     if event == "PreToolUse" and not was and not told.get("agent_id") and told.get("transcript_path"):
         n, error = seen(str(told["transcript_path"]), command)      # no event has counted anything: read what happened
         if n:
@@ -114,8 +119,9 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     if event == "PostToolUseFailure" and not told.get("is_interrupt"):
         error = blur(str(told.get("error") or ""))
         fails[key] = {"n": was.get("n", 0) + 1 if was.get("error") == error else 1, "error": error}
+        fails[key].update({"where": where or was.get("where")} if where or was.get("where") else {})
     elif event == "PostToolUse" and was:
-        del fails[key]
+        fails.pop(key, None)
     elif event == "PreToolUse" and was.get("n", 0) >= after:
         fails[key] = {**was, "n": after - 1}                 # half-open: sent again, it runs once more
         answer = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason":
@@ -154,6 +160,11 @@ def selftest() -> int:
     bad += ["a half-open try that failed did not open the circuit again"] * (not refused(say("PreToolUse")))
     fail(session="n"), fail(session="n"), fail(session="n")
     bad += ["a trailing ;, 2>&1 or cd prefix made a new command"] * (not refused(say("PreToolUse", "cd /a && pytest -q 2>&1;", session="n")))
+    tries = []
+    for repo in "abcde":                                     # one command in each of several repos, failing the same way
+        tries.append(say("PreToolUse", f"cd /{repo} && npm test", session="r"))
+        fail("Missing script: test", command=f"cd /{repo} && npm test", session="r")
+    bad += ["a command was refused for its failures in other folders"] * any(tries)
     bad += ["another command was refused"] * (say("PreToolUse", "pytest -q tests/a.py") is not None)
     bad += ["a subagent was refused for the lead's failures"] * (say("PreToolUse", agent_id="sub1") is not None)
     bad += ["another session was refused"] * (say("PreToolUse", session="s2") is not None)
