@@ -79,7 +79,7 @@ bool gitwords(Argv w, GitWords& got) {                 // false: not git
     if (w.empty()) return false;
     std::string name = base_name(w[0]);
     if (name.size() > 4 && py::lower(name.substr(name.size() - 4)) == ".exe") name.resize(name.size() - 4);
-    if (name != "git") return false;
+    if (py::lower(name) != "git") return false;
     size_t i = 1;
     while (i < w.size() && begins(w[i], "-")) {
         bool next = i + 1 < w.size();
@@ -165,8 +165,9 @@ bool spelled(std::string spec, std::string& out) {     // false: what it names c
                    {"git branch --show-current", "git rev-parse --abbrev-ref HEAD", "git symbolic-ref --short HEAD"}))
             spec.replace(i, end + 1 - i, "HEAD"), i += 3;
     }
-    if (spec.find("$(") != ALL || spec.find('`') != ALL) return false;
+    if (spec.find("$(") != ALL || spec.find('`') != ALL || spec.find("${_}") != ALL) return false;
     Cps t = py::decode(spec);
+    for (size_t i = 0; i < t.size(); ++i) if (lit(t, i, "$_") && !wordy(t, i + 2)) return false;   // $_: each thing a PowerShell pipe hands on
     out.clear();
     for (size_t i = 0; i < t.size();) {                // \$\{(\w+)\}|\$(\w+)
         size_t a = i + 1 + (chr(t, i + 1) == '{'), b = a;
@@ -232,9 +233,12 @@ bool sh_line(const std::string& first) {               // #! and \b(?:ba|z|da)?s
 
 bool in_script(const Argv& words, const fs::path& top) {               // ran_code() and in_script()
     std::string name = base_name(words[0]), file, code;
-    enum { None, Shell, Code, File } kind = None;
+    enum { None, Shell, Code, File, Power } kind = None;
     auto script = [&] { for (size_t i = 1; i < words.size(); ++i) if (!begins(words[i], "-")) return words[i]; return std::string(); };
-    if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
+    if (one_of(py::lower(name), {"pwsh", "powershell", "pwsh.exe", "powershell.exe"})) {   // its -Command text: kit::lines reads it
+        kind = Power;
+        for (size_t i = 1; i < words.size() && file.empty(); ++i) if (ends(py::lower(words[i]), ".ps1")) file = words[i];
+    } else if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
         for (size_t i = 1; i < words.size(); ++i) {    // -\w*c: the code is an argument, kit::commands reads it
             Cps t = py::decode(words[i]);
             if (t.size() > 1 && t[0] == '-' && t.back() == 'c' && std::all_of(t.begin() + 1, t.end(), py::word)) return false;
@@ -262,13 +266,14 @@ bool in_script(const Argv& words, const fs::path& top) {               // ran_co
             else if (i + 1 >= code.size() || code[i + 1] != '\n') lines += '\n';
         }
         code = lines;
+        if (ends(py::lower(file), ".ps1")) kind = Power;
         if (kind == File) {
             std::string first = code.substr(0, code.find('\n'));
             kind = sh_line(first) || ends(file, ".sh") ? Shell : begins(first, "#!") ? Code : None;
         }
     }
     if (code.find("push") == ALL) return false;
-    return kind == Code ? spelled_out(py::decode(code)) : kind == Shell && any_names_trunk(code);
+    return kind == Code ? spelled_out(py::decode(code)) : kind == Power ? any_names_trunk(kit::posix(code)) : kind == Shell && any_names_trunk(code);
 }
 
 bool api_write(const Argv& w) {                        // gh api that moves refs/heads/main on the server
@@ -378,19 +383,16 @@ std::string stands(const Argv& w, const fs::path& where, const Now& now) {     /
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
-#ifdef _WIN32
-    const bool slashes = true;                          // os.name == "nt"
-#else
-    const bool slashes = false;
-#endif
     fs::path found_top;
     auto top = [&]() -> const fs::path& { if (found_top.empty()) found_top = kit::root(ev); return found_top; };
     auto refuse = [&](const char* why) { top(); return kit::deny(std::string("[mainpush.refuse] ") + why); };
     std::string line = kit::command(ev), cwd = ev["cwd"].text();
     if (line.find_first_not_of(" \n") == ALL) return Json();
-    for (const Argv& words : kit::typed(line))
-        if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
-            return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
+    const auto said = kit::lines(ev);
+    for (const auto& [read, slashes] : said)
+        for (const Argv& words : kit::typed(read))
+            if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
+                return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
     bool forced_seen = false, deleted_seen = false, unread_seen = false;
     std::map<std::string, std::string> on, spots;      // checkout -> the branch the line stepped onto; folder -> its checkout
     std::map<std::string, Argv> told;                  // checkout -> the push settings the line made
@@ -407,7 +409,9 @@ GHM_HOOK(mainpush_refuse) {
         std::string step = on.empty() ? "" : on[spot(at)];
         return step.empty() ? py::strip(kit::git(at, "rev-parse --abbrev-ref HEAD")) : step;
     };
-    for (const Argv& w : kit::commands(line, slashes)) {   // through ( ), eval, bash -c, | bash...
+    std::vector<Argv> runs;
+    for (const auto& [read, slashes] : said) for (Argv& w : kit::commands(read, slashes)) runs.push_back(std::move(w));
+    for (const Argv& w : runs) {                       // through ( ), eval, bash -c, | bash...
         std::error_code e;
         if (w.size() == 2 && w[0] == "cd" && fs::is_directory(here / fs::path(kit::fs_bytes(w[1])), e)) here /= fs::path(kit::fs_bytes(w[1]));
         Push got;
