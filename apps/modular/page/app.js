@@ -53,8 +53,7 @@ const START=['guide.steps','secrets.write','mainpush.refuse','trim.pointer','cla
 
 /* ---------- state ---------- */
 let P={},STACKS=[],S={mods:[],mine:{},tempo:100,tone:.7,echo:.35,vol:.75,saved:[],mute:[],own:[],goals:[],gaps:[],found:{},won:[],mem:0,shut:0,trim:0,add:0,runs:[]},past=[],bank=0,GHM=true,job=null,keep=null;
-const LS={workshop:'ghm-modular',soup:'ghm-soup',games:'ghm-games'}[TOY];
-const keepState=()=>{try{localStorage.setItem(LS,JSON.stringify({...S,mods:keep||S.mods}))}catch(e){}},save=()=>{keepState();syncSoon()};
+let keepTold=0;const keepState=()=>{if(gamesIs()&&job)S.going=goingNow();const t=JSON.stringify({...S,mods:keep||S.mods});if(!putSafe(LS,t)){if(!keepTold){keepTold=1;toast('This browser won’t keep your work','Save to a file',saveOut)}}},save=()=>{keepState();syncSoon()};
 const info=n=>(P[n]?.st==='prog'?infoP(n):P[n])||(S.mine[n]?.hy?infoH(n):S.mine[n]&&{n,k:'mine',j:[S.mine[n].m],d:S.mine[n].d,st:'live',nick:S.mine[n].t,kn:[],why:'',on:[]});
 /* a long word gets smaller letters, so it never breaks in the middle */
 const fitName=(t,room)=>{const w=Math.max(...t.split(/[-. ]/).map(x=>x.length));return w>10?`font-size:${clamp(room/w,9.5,14).toFixed(1)}px`:''};
@@ -433,7 +432,7 @@ function racks(){if(job)endJob();const nm=el('input',{className:'field',placehol
  const b=btn('Build it',()=>{const t=wish.value.trim();if(!t)return;const ok=rackFor(t);if(!ok.length)return toast('No module matches those words. Try: leaks, noise, loops, deploys, proof.');load(ok,`${ok.length} modules for “${t.slice(0,40)}”`)},'go');
  const list=el('div',{id:'stacks'},...STACKS.map(([n,l,d,pre])=>el('button',{className:'k',onclick:()=>load(l,`${n}: ${l.length} modules`)},el('b',{},el('span',{textContent:n}),el('span',{textContent:l.length})),d)));
  const fold=(t,...k)=>el('details',{},el('summary',{textContent:t}),...k.filter(Boolean)),step=(t,d,...k)=>el('div',{},el('b',{textContent:t}),el('p',{textContent:d}),...k);
- sheet('File',openPart(),el('div',{className:'row',style:'margin-top:10px'},btn('Undo',undo),btn('Redo',redo),btn('Share',shareSheet),btn(S.vol?'Sound off':'Sound on',muteAll),btn('Empty rack',()=>load([],'A clean case')),btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&p.on.length),o=[];while(o.length<7){const p=pool.splice(Math.random()*pool.length|0,1)[0];if(p)o.push(p.n)}load(o,'Seven modules, no plan')}),btn(($('tJobs').textContent||'Book'),book),btn('The Lab',labSheet),btn('Map',()=>mapSheet()),btn('Make your own',makeSheet),btn('Domains',domSheet),btn('Keep it as an app',installSheet)),
+ sheet('File',openPart(),el('div',{className:'row',style:'margin-top:10px'},btn('Undo',undo),btn('Redo',redo),btn('Share',shareSheet),btn('Settings',setSheet),btn('Empty rack',()=>load([],'A clean case')),btn('Surprise me',()=>{const pool=Object.values(P).filter(p=>p.st==='live'&&p.on.length),o=[];while(o.length<7){const p=pool.splice(Math.random()*pool.length|0,1)[0];if(p)o.push(p.n)}load(o,'Seven modules, no plan')}),btn(($('tJobs').textContent||'Book'),book),btn('The Lab',labSheet),btn('Map',()=>mapSheet()),btn('Make your own',makeSheet),btn('Domains',domSheet),btn('Keep it as an app',installSheet)),
   el('div',{className:'steps',style:'margin-top:12px'},
    step('Fold into a flowblock','These modules become one piece you can build workflows with.',btn('Fold it',()=>foldSheet())),
    step('Run it','A whole working day through your rack, right here. Nothing is saved.',btn('Run it',()=>trialSheet(),'go')),
@@ -470,9 +469,9 @@ let sample=null;window.claude?.use?.('sample').then(s=>sample=s).catch(()=>{});
 
 /* ---------- start ---------- */
 function old(){try{const o=JSON.parse(localStorage.getItem('ghm-marble-run')||'null');if(!o)return;const m=b=>b.slice().map(x=>({n:x[0]}));if(o.blocks?.length)S.saved.push({n:'From the marble run',m:m(o.blocks)});(o.saved||[]).forEach(s=>S.saved.push({n:s.n,m:m(s.blocks||[])}))}catch(e){}}
-async function boot(d){
+async function boot(d){BASE=JSON.stringify(S);
  try{fetch('scenes.json').then(r=>r.json()).then(x=>SCN=x).catch(()=>{});const[a,b]=await Promise.all(['pieces.json','stacks.json'].map(f=>fetch(f).then(r=>r.json())));for(const[n,k,j,ds,st,nick,kn,why,on,can,old]of a)P[n]={n,k,j:[...j].map(Number),d:ds,st,nick,kn,why,on,can,old};STACKS=b}catch(e){read('<b>The modules did not arrive.</b> Check your connection and open this again.');return}
- let s=null;try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(d?.S)s=d.S;if(s)Object.assign(S,s);if(s?.lib)await needSkills();if(!s){old();S.mods=TOY==='workshop'?START.map(n=>({n})):[]}if(TOY==='workshop'&&S.mode==='soup')S.mode='rack';
+ let s=null;try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(d?.S)s=d.S;if(s&&!d?.S)copyAdd(s);if(s)Object.assign(S,s);if(s?.lib)await needSkills();if(!s){old();S.mods=TOY==='workshop'?START.map(n=>({n})):[]}if(TOY==='workshop'&&S.mode==='soup')S.mode='rack';
  S.mods=S.mods.filter(m=>info(m.n));S.mods.forEach(m=>delete m.id);
  for(const p of Object.values(P))for(const o of new Set(p.on.map(x=>ONID[x])))if(o!=null)goals.push([p.n,o]);
  document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><linearGradient id="cap" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".8"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></svg>');

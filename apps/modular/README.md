@@ -12,7 +12,8 @@ Three toys, each with one job, built from the same files:
 | `games.html`, GHM games | play: the lying module and the puzzle of the day | `liar.js`, `games.js` |
 
 `toys.py` makes the three pages from `page/index.html` and says which scripts each one leaves out. `page/toy.js` tells the shared code which toy it is in,
-and carries things between them: a rack, a pot or old scores go as one piece of text, copied in one toy and pasted in another. Each toy keeps its own saves.
+and carries things between them: a rack, a pot or old scores go as one piece of text, copied in one toy and pasted in another. Each toy keeps its own saves:
+`page/keep.js` saves by itself in the browser, saves to and opens a file, and holds one copy to go back to.
 
 | File | What it does |
 |---|---|
