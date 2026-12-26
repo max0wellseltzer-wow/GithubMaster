@@ -28,13 +28,16 @@ its folder's settings had idle compaction on. A setting that is on and does not 
 Tried and left out (2026-12-26, 238 real sessions of 14 days): joining look-ups that did not need each other's answers
 (346 of 17,904 steps, at most 0.6% of the bill), and fetching Claude's next look-up early (deck's prophet: costs more).
 
+Found in the same 14 days ($3,564 at list prices): 40% was re-reading, 23% was writing again after the cache had gone.
+A 300k window: -27%, idle compaction: -26%, the two together: -33%; on the newer 62 sessions 0%, -2% and -2%, so most
+of the waste was in older, bigger sessions. 164 of 175 comebacks were written again whole ($719).
+
 What it cannot know: how a session would have gone on. A dial changes what the same requests cost, never what Claude
 would have done: files read again after a compaction are an allowance here, and lost quality has no price.
 """
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
 import sys
 import tempfile
@@ -49,16 +52,9 @@ SUMMARY, REREAD, BIG = 5400, 8000, 100_000
 WINDOWS, WARM = (150_000, 200_000, 250_000, 300_000, 400_000, 600_000), (2, 4, 8, 14)
 SHARE = 0.5                          # a request that reads back under half of the prompt before it lost the cache (bill.py's rule)
 
+sys.path.insert(0, str(LIMIT / "budget" / "budget.bill"))
+import bill  # noqa: E402
 
-def part(name: str, path: Path):
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-bill = part("bill_for_rewind", LIMIT / "budget" / "budget.bill" / "bill.py")
 PRICES = json.loads((LIMIT / "budget" / "budget.bill" / "prices.json").read_text(encoding="utf-8"))
 
 
@@ -99,7 +95,7 @@ def tape(path: Path) -> list[dict]:
     return turns
 
 
-def rate_of(turn: dict) -> dict | None:
+def turn_price(turn: dict) -> dict | None:
     rate = None if turn["fast"] else bill.price_of(PRICES, turn["model"])
     over = (rate or {}).get("over")
     return over if over and turn["prompt"] > over["prompt_tokens"] else rate
@@ -121,7 +117,7 @@ def at_life(turns: list[dict], life: str) -> float:
     total, before = 0.0, None
     times = {"5m": 1.25, "1h": 2.0}[life]
     for turn in turns:
-        rate = rate_of(turn)
+        rate = turn_price(turn)
         if rate is None:
             before = turn
             continue
@@ -144,7 +140,7 @@ def played(turns: list[dict], window: int = 0, idle: bool = False, warm: float =
     total, before, gone = 0.0, None, 0                             # gone: tokens a compaction of this dial took out
     small = turns[0]["prompt"] + SUMMARY
     for turn in turns:
-        rate = rate_of(turn)
+        rate = turn_price(turn)
         if rate is None or turn["cut"]:
             gone = 0
         if rate is None:
@@ -201,7 +197,7 @@ def session(path: Path) -> dict | None:
            "wrote_1h": sum(t["write_1h"] for t in turns), "wrote_5m": sum(t["write_5m"] for t in turns)}
     before = None
     for turn in turns:
-        rate = rate_of(turn)
+        rate = turn_price(turn)
         if rate is None:
             out["unpriced"] += 1
             before = turn
