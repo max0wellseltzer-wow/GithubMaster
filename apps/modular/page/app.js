@@ -470,8 +470,8 @@ let sample=null;window.claude?.use?.('sample').then(s=>sample=s).catch(()=>{});
 
 /* ---------- start ---------- */
 function old(){try{const o=JSON.parse(localStorage.getItem('ghm-marble-run')||'null');if(!o)return;const m=b=>b.slice().map(x=>({n:x[0]}));if(o.blocks?.length)S.saved.push({n:'From the marble run',m:m(o.blocks)});(o.saved||[]).forEach(s=>S.saved.push({n:s.n,m:m(s.blocks||[])}))}catch(e){}}
-async function boot(d){await boot1(d);if(Object.keys(P).length)acctGo()}
-async function boot1(d){BASE=JSON.stringify(S);
+async function boot(d){await unpackAll(d);if(Object.keys(P).length)acctGo()}
+async function unpackAll(d){BASE=JSON.stringify(S);
  try{fetch('scenes.json').then(r=>r.json()).then(x=>SCN=x).catch(()=>{});const[a,b]=await Promise.all(['pieces.json','stacks.json'].map(f=>fetch(f).then(r=>r.json())));for(const[n,k,j,ds,st,nick,kn,why,on,can,old]of a)P[n]={n,k,j:[...j].map(Number),d:ds,st,nick,kn,why,on,can,old};STACKS=b}catch(e){read('<b>The modules did not arrive.</b> Check your connection and open this again.');return}
  let s=null;try{s=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}if(d?.S)s=d.S;if(s&&!d?.S)copyAdd(s);if(s)Object.assign(S,s);if(s?.lib)await needSkills();if(!s){newHere=1;old();S.mods=TOY==='workshop'?START.map(n=>({n})):[]}if(TOY==='workshop'&&S.mode==='soup')S.mode='rack';
  S.mods=S.mods.filter(m=>info(m.n));S.mods.forEach(m=>delete m.id);
