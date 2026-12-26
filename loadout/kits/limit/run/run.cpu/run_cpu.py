@@ -3,18 +3,18 @@ have one owner at a time, a queue, and an interrupt line. Says nothing until two
 
     hooks: PreToolUse, PostToolBatch, UserPromptSubmit, Notification, SubagentStop, Stop, StopFailure, SessionEnd
                                    python -S -B .claude/hooks/run_cpu.py
-    ghm cpu                        the sessions on this machine, what each holds, who waits, cores and memory
+    ghm cpu                        the sessions on this machine, how full each is, what it holds, who waits, cores and memory
+    ghm cpu <words or files>       only the sessions that edited those files, the one with most of them first: whom to tell
+    ghm cpu map [<ws>]             what works for Claude in a folder: each group of pieces, and which of them have a hook on there
     ghm cpu score                  its own grade: what it refused, how often that was right, what it costs, whether it earns its place
-    ghm cpu map [<ws>]             each part of a CPU, the piece that plays it for Claude, and whether it is on in <ws>
     ghm cpu wait [cores|<thing>|<file>]   for a refused session: returns when its turn has come (exit 0; 1 after --max seconds)
     ghm cpu tell <session|all> "<text>"     an interrupt: read after that session's next step, or at its next prompt
-    ghm cpu place <words or files> which running session already knows those files, or a fresh one
     ghm cpu halt "<why>" | go      every session's edits and commands refused, until go (the owner's, from a terminal)
     python run_cpu.py --selftest
 
-What is refused, always with who holds it and what to do instead (Deck's slot, heavy lock, tell, place and andon, 2026-12-26,
+What is refused, always with who holds it and what to do instead (Deck's slot, heavy lock, tell and andon, 2026-12-26,
 without its server, its tasks or a hold on a whole session):
-    a file       another session, still in its turn, or another helper of this one, still at work, wrote it a short while ago
+    a file       another session, still in its turn, or another helper of this one, still at work, wrote it in the last 10 minutes
     git          a command that moves the tree (checkout, reset, stash, pull...) or sweeps it into a commit (add -A,
                  commit -a) while another session in its turn has fresh edits in the same checkout
     cores        a heavy command while the machine's heavy places are taken (1 under 8 GB or on 4 cores or fewer, else a
@@ -24,9 +24,8 @@ without its server, its tasks or a hold on a whole session):
                  the commands that need it. The name is shared by every workspace of the machine; `cores: <commands>`
                  adds to the heavy ones
     memory       a heavy command or a new helper while under 8% of memory is free; after 10 minutes it is let through
-It learns from this machine alone. How long a file stays its editor's: 1.5 times the wait that 95 of 100 second edits of a
-file in one turn came within (2 to 30 minutes; 10 until 40 were seen), halved while most refusals prove needless. How long a
-job has left: from its last run. A refusal over a file or git was right when the holder then did change what was held.
+How long a job has left is learned from its last run, on this machine alone. An
+edit keeps its file 10 minutes, or 5 once most refusals here proved needless. A refusal over a file or git was right when the holder then did change what was held.
 Everything is one file, cpu.json in GithubMaster's data folder (~/.githubmaster, GHM_DATA): this machine only, no server. A
 session that is gone holds nothing. Any fault here lets the call through (hookkit.run). It never reads plan usage.
 Cost: no text at all until something collides. One process per matched tool call and one per batch.
@@ -49,7 +48,7 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-FRESH = 600             # seconds an edit keeps its file while its editor is still at work, until window() has learned better
+FRESH = 600             # seconds an edit keeps its file while its editor is still at work
 GONE = 1800             # a session with no known process counts as gone after this long without a hook
 FLOOR = 0.08            # free memory, as a share of all of it, under which heavy work waits
 PATIENCE = 600          # and how long it may be made to wait for memory alone
@@ -140,7 +139,7 @@ def look() -> dict:
         state = {}
     state = state if isinstance(state, dict) else {}
     for name, empty in (("sessions", {}), ("calls", {}), ("held", []), ("line", []), ("cost", {}), ("took", {}),
-                        ("mail", {}), ("halt", ""), ("gaps", []), ("open", []), ("score", {})):
+                        ("mail", {}), ("halt", ""), ("open", []), ("score", {})):
         if type(state.get(name)) is not type(empty):
             state[name] = empty
     return state
@@ -223,12 +222,14 @@ def tally(state: dict, kind: str, what: str) -> None:
     row[what] = row.get(what, 0) + 1
 
 
-def window(state: dict) -> float:
-    """Seconds an edit keeps its file, learned here (the docstring says how)."""
-    gaps, kinds_of = sorted(state["gaps"]), state["score"].get("kinds", {}).values()
-    right, needless = (sum(k.get(w, 0) for k in kinds_of) for w in ("right", "needless"))
-    learned = 1.5 * gaps[int(len(gaps) * 0.95)] if len(gaps) >= 40 else FRESH
-    return min(1800, max(120, learned / (2 if right + needless >= 20 and needless > right else 1)))
+def proven(state: dict) -> tuple:
+    """(right, needless) refusals over a file or git, so far."""
+    return tuple(sum(row.get(what, 0) for row in state["score"].get("kinds", {}).values()) for what in ("right", "needless"))
+
+
+def too_cautious(state: dict) -> bool:
+    right, needless = proven(state)
+    return right + needless >= 20 and needless > right
 
 
 # ---------- what a call would touch ----------
@@ -304,7 +305,7 @@ def session_line(state: dict, sid: str, asker: str = "") -> str:
 def others(state: dict, sid: str, agent: str = "") -> list:
     """(session, file, seconds ago) of each fresh edit by someone still at work: another session in its turn, a helper of
     one, or another helper of this one. What the main session edited is not held from the helper it then sends."""
-    now, keep = time.time(), window(state)
+    now, keep = time.time(), FRESH / (2 if too_cautious(state) else 1)
     return [(other, path, now - at) for other, row in state["sessions"].items() for path, (at, by) in row.get("files", {}).items()
             if now - at < keep and (by in row.get("helpers", []) and (other, by) != (sid, agent) if by
                                     else other != sid and row.get("state") == "running")]
@@ -337,7 +338,8 @@ def refusal(state: dict, sid: str, agent: str, tool: str, ask: dict, cwd: str) -
             if path in mine:
                 held_by("file", other, [path])
                 return (f"{session_line(state, other, sid)} edited {path} {ago:.0f} s ago and is still at work. Do another part first, or "
-                        f"wait for it to finish: {ME} wait \"{path}\"")
+                        f"wait for it to finish: {ME} wait \"{path}\""
+                        + (f". Or tell it what the file needs: {ME} tell {other[:8]} \"...\"" if other != sid else ""))
         bare = QUOTES.sub(lambda m: m.group(0) if m.group(0)[1:2] in "/.~" or m.group(0)[2:3] == ":" else "''", line)
         moves, sweeps = MOVES.search(bare), SWEEPS.search(bare)
         if moves or sweeps:
@@ -409,12 +411,10 @@ def learn(state: dict, done: list) -> None:
 
 
 def note_edits(state: dict, sid: str, agent: str, paths: list) -> None:
-    """The files a call writes, now this editor's; a second edit in one turn teaches window(), and settles a refusal."""
+    """The files a call writes, now this editor's; a second edit settles a refusal as right."""
     row, now = state["sessions"][sid], time.time()
     for path in paths:
-        at, by = row["files"].pop(path, (0, ""))
-        if by == agent and at > row.get("turn", now):
-            state["gaps"] = [*state["gaps"], round(now - at, 1)][-300:]
+        row["files"].pop(path, None)
         row["files"][path] = (now, agent)
         grade(state, lambda o: True if o["sid"] == sid and path in o["files"] else None)      # noqa: B023
     row["files"] = dict(list(row["files"].items())[-60:])
@@ -439,7 +439,7 @@ def reply(ev: dict) -> dict | None:
         if name == "SessionEnd":
             state["sessions"].pop(sid, None)
             return None
-        row = state["sessions"].setdefault(sid, {"files": {}, "helpers": [], "turn": time.time()})
+        row = state["sessions"].setdefault(sid, {"files": {}, "helpers": []})
         score = state["score"]
         score.update(since=score.get("since", time.time()), hooks=score.get("hooks", 0) + 1,
                      cpu=round(score.get("cpu", 0) + time.process_time(), 3))
@@ -477,7 +477,7 @@ def reply(ev: dict) -> dict | None:
             if name == "SubagentStop":
                 row["helpers"] = [a for a in row["helpers"] if a != agent]
             elif name == "UserPromptSubmit":
-                row.update(state="running", turn=time.time())
+                row["state"] = "running"
             else:
                 row.update(state="idle", context=context_size(ev) or row.get("context", 0))
             if name != "UserPromptSubmit":                  # what it held and did not touch again was refused for nothing
@@ -496,50 +496,36 @@ def reply(ev: dict) -> dict | None:
 
 # ---------- the commands ----------
 
-MAP = (     # part of a CPU, what it is for a Claude session, the piece that plays it (a path under loadout/)
-    ("scheduler, bus lock", "files and git shared by sessions", "kits/limit/run/run.cpu"),
-    ("cores, ports, devices", "heavy commands, memory, config/cpu.txt", "kits/limit/run/run.cpu"),
-    ("interrupts, halt", "tell a running session, stop them all", "kits/limit/run/run.cpu"),
-    ("boot", "settings, environment and rules of a workspace", "presets"),
-    ("registers", "the few lines a session starts with", "kits/remember/keel/keel.os"),
-    ("main memory", "the context window and its compaction", "kits/remember/compact/compact.window"),
-    ("disk", "memory kept between sessions", "kits/remember/memory/memory.base"),
-    ("L1 cache", "the prompt cache", "kits/limit/cache/cache.freeze"),
-    ("load unit", "searches and file reads", "kits/find/reads/reads.search"),
-    ("store unit", "edits, and the one copy of each thing", "guards/dupes/dupes.graph"),
-    ("output bus", "long command output", "kits/shrink/trim/trim.pointer"),
-    ("instruction set", "which tools a session has", "kits/limit/tools/tools.core"),
-    ("microcode", "skills", "kits/limit/skills/skills.shelf"),
-    ("I/O ports", "MCP servers and connectors", "kits/limit/tools/tools.mcpgate"),
-    ("threads", "helper agents (their files: run.cpu)", "kits/limit/subagents/subagents.base"),
-    ("clock speed", "model and effort for a job", "kits/limit/situations/situations.router"),
-    ("protection rings", "permissions", "kits/limit/deny/deny.base"),
-    ("watchdog", "going in circles, failing the same way", "guards/loop/loop.cycle"),
-    ("trap", "a stop that is not done yet", "checks/gate/gate.base"),
-    ("counters", "what sessions spent (ghm usage)", "usageGHM.py"),
-    ("front panel", "the status line", "kits/watch/meter/meter.glance"),
-    ("timer", "runs with nobody there (ghm away)", "awayGHM.py"),
-    ("other machines", "cloud sessions (ghm fleet)", "cloudGHM.py"),
-)
-
-
-def cpu_map(ws: str) -> int:
-    here = next((p for p in HERE.parents if p.name == "loadout"), None)
-    if not here:
+def pieces_on(ws: str) -> int:
+    """The map, read from the hooks in force and GithubMaster's own folders, so there is no list to keep."""
+    loadout = next((p for p in HERE.parents if p.name == "loadout"), None)
+    if not loadout:
         print("REFUSED: the map reads GithubMaster's own pieces: run it as ghm cpu map")
         return 1
-    wired = " ".join(row["command"] for row in kit.hooks_in_force(ws))
-    for part, what, piece in MAP:
-        at = here / piece
-        scripts = [p.name for p in at.glob("*.py") if p.name != "install.py"] if re.search(r"\.\w+$", piece) and at.is_dir() else []
-        on = "command" if piece.endswith(".py") else "settings" if not scripts else "on" if any(s in wired for s in scripts) else "off"
-        print(f"{part:<21} {on:<8} {what:<48} {piece.rsplit('/', 1)[-1]}")
+    wired, groups = " ".join(row["command"] for row in kit.hooks_in_force(ws)), {}
+    for shape in ("guards/*/*/*.py", "checks/*/*/*.py", "kits/*/*/*/*.py"):
+        for path in sorted(loadout.glob(shape)):
+            parts = path.relative_to(loadout).parts
+            on = groups.setdefault(parts[1] if parts[0] == "kits" else parts[0], [])
+            if path.name != "install.py" and parts[-2] not in on and re.search(r"[/\\]" + re.escape(path.name), wired):
+                on.append(parts[-2])
+    print("\n".join(f"{name:<9} {', '.join(on) or 'nothing on'}" for name, on in groups.items()))
     return 0
 
 
-def top() -> int:
+def top(words: list = ()) -> int:
     state = look()
     tidy(state)
+    split = lambda text: set(re.findall(r"\w{3,}", text.lower().replace("_", " ")))      # noqa: E731
+    asked = split(" ".join(words))
+    if words:
+        hits = {sid: [p for p in row.get("files", {}) if asked & split(p.rsplit("/", 1)[-1].rsplit(".", 1)[0])] for sid, row in state["sessions"].items()}
+        for sid in sorted((s for s in hits if hits[s]), key=lambda s: (-len(hits[s]), state["sessions"][s].get("context", 0))):
+            print(f"{session_line(state, sid)}, {state['sessions'][sid].get('context', 0) // 1000}k in context, edited {', '.join(hits[sid][:4])}\n"
+                  f'  next: ghm cpu tell {sid[:8]} "<the job>"')
+        if not any(hits.values()):
+            print("no running session edited such a file: start a fresh one (commands: map, score, wait, tell, halt, go)")
+        return 0
     free, total = memory()
     print(f"machine: {os.cpu_count()} cores, {free >> 20} of {total >> 20} MB free, heavy places {sum(h['what'] == 'cores' for h in state['held'])}/{places()} taken"
           + (f", HALTED: {state['halt']}" if state["halt"] else ""))
@@ -567,16 +553,15 @@ def score() -> int:
     for kind, row in sorted(counts.items()):
         graded = f", right {row.get('right', 0)}, needless {row.get('needless', 0)}" if kind in ("file", "git") else ""
         print(f"  {kind:<12} refused {row.get('refused', 0)}{graded}")
-    print(f"an edit keeps its file {window(state) / 60:.0f} min ({'learned from ' + str(len(state['gaps'])) + ' second edits' if len(state['gaps']) >= 40 else 'not learned yet'}); "
-          f"{len(state['cost'])} heavy commands learned")
-    right, needless, refused = (sum(row.get(w, 0) for row in counts.values()) for w in ("right", "needless", "refused"))
+    print(f"{len(state['cost'])} heavy commands learned")
+    (right, needless), refused = proven(state), sum(row.get("refused", 0) for row in counts.values())
     if days < 7:
         print("TOO EARLY: ask again after a week of use")
     elif not refused:
         print("IDLE: nothing collided here; without several sessions at once it earns nothing, so take it out")
     elif needless > right:
-        print("TOO CAUTIOUS: most graded refusals were needless; it has halved how long an edit keeps its file"
-              if right + needless >= 20 else "TOO FEW TO SAY: under 20 graded refusals")
+        print("TOO CAUTIOUS: most graded refusals were needless, so an edit now keeps its file 5 minutes, not 10"
+              if too_cautious(state) else "TOO FEW TO SAY: under 20 graded refusals")
     else:
         print(f"EARNS ITS PLACE: {refused} collisions stopped")
     return 0
@@ -606,29 +591,9 @@ def wait(what: str, sid: str, most: float) -> int:
         time.sleep(1)
 
 
-def place(words: list) -> int:
-    state = look()
-    tidy(state)
-    asked = {w.lower() for text in words for w in re.findall(r"\w{3,}", text)}
-    best = []
-    for sid, row in state["sessions"].items():
-        hit = [p for p in row.get("files", {}) if asked & {w.lower() for w in re.findall(r"\w{3,}", p.rsplit("/", 1)[-1].rsplit(".", 1)[0])}]
-        if hit:
-            best.append((len(hit), -row.get("context", 0), sid, hit))
-    if not best:
-        print("no running session knows these files: start a fresh one")
-        return 0
-    count, _, sid, hit = max(best)
-    print(f"{session_line(state, sid)} edited {count} of them: {', '.join(hit[:4])}")
-    print(f'next: ghm cpu tell {sid[:8]} "<the job>"')
-    return 0
-
-
 def main(argv: list) -> int:
     word, rest = (argv[0], argv[1:]) if argv else ("", [])
     sid, model = os.environ.get("CLAUDE_CODE_SESSION_ID", ""), bool(os.environ.get("CLAUDECODE"))
-    if word == "map" and len(rest) < 2:
-        return cpu_map(rest[0] if rest else os.getcwd())
     if word == "wait":
         most = float(rest[rest.index("--max") + 1]) if "--max" in rest[:-1] and rest[rest.index("--max") + 1].isdecimal() else 90
         what = [w for w in rest if w != "--max" and w != f"{most:.0f}"] or ["cores"]
@@ -636,8 +601,6 @@ def main(argv: list) -> int:
             print("REFUSED: only a session this machine knows can wait")
             return 1
         return wait(" ".join(what), sid, most)
-    if word == "place" and rest:
-        return place(rest)
     if word == "tell" and len(rest) == 2 and rest[1].strip():
         with machine() as state:
             to = [s for s in state["sessions"] if s != sid and (rest[0] == "all" or s.startswith(rest[0]))]
@@ -661,7 +624,11 @@ def main(argv: list) -> int:
         return score()
     if word == "top" and not rest:
         return top()
-    print("usage: ghm cpu [top | score | map [<ws>] | wait [cores|<thing>|<file>] [--max S] | tell <session|all> \"<text>\" | place <words> | halt \"<why>\" | go]")
+    if word == "map" and len(rest) < 2:
+        return pieces_on(rest[0] if rest else os.getcwd())
+    if word and word not in ("top", "map", "score", "wait", "tell", "halt", "go"):
+        return top(argv)
+    print("usage: ghm cpu [<words or files> | map [<ws>] | score | wait [cores|<thing>|<file>] [--max S] | tell <session|all> \"<text>\" | halt \"<why>\" | go]")
     return 2
 
 
@@ -760,7 +727,7 @@ def selftest() -> int:
         age(lambda s: s["sessions"]["aaaa"].update(short=time.time() - PATIENCE - 1))
         want("not for ever", fire("aaaa", "PreToolUse", "Agent", prompt="x"), "")
         gauge["free"] = 4 << 30
-        # interrupts, halt, place
+        # interrupts, halt
         fire("cccc", "UserPromptSubmit")
         want("tell", typed("tell", "aa", "look at b.py")[1], "told 1")
         want("read mid-turn", fire("aaaa", "PostToolBatch", use="q"), "From the owner, typed in a terminal: look at b.py")
@@ -775,8 +742,8 @@ def selftest() -> int:
         want("halted", edit("cccc", "z.py"), "wrong branch")
         typed("go")
         want("going", edit("cccc", "zebra.py"), "")
-        want("place", typed("place", "fix the zebra")[1], "cccc")
-        want("place, nobody", typed("place", "giraffe")[1], "fresh one")
+        want("whom to ask about a file", typed("fix", "the", "zebra")[1], "session cccc")
+        want("nobody", typed("giraffe")[1], "start a fresh one")
         want("the table", typed("top")[1], "editing: ")
         # a thing of the workspace's own, one at a time
         fire("cccc", "Stop")
@@ -806,8 +773,8 @@ def selftest() -> int:
         want("another session, after the main turn", (fire("aaaa", "Stop"), edit("cccc", "own.py"))[1], "session aaaa")
         fire("aaaa", "SubagentStop", agent="h1")
         want("once the helper is done", edit("cccc", "own.py"), "")
-        # it grades and tunes itself
-        age(lambda s: s.update(score={}, open=[], gaps=[]))
+        # it grades itself
+        age(lambda s: s.update(score={}, open=[]))
         edit("cccc", "g.py")
         for _ in range(2):
             edit("aaaa", "g.py")
@@ -816,11 +783,8 @@ def selftest() -> int:
         edit("aaaa", "g.py")
         fire("cccc", "Stop")
         want("a needless one", json.dumps(look()["score"]["kinds"]["file"]), '"needless": 1')
-        want("a second edit is learned from", str(len(look()["gaps"])), "1")
-        want("not from one", str(window(look())), str(FRESH))
-        want("quick editors", str(window({"gaps": [10.0] * 50, "score": {}})), "120")
-        want("slow editors", str(window({"gaps": [600.0] * 50, "score": {}})), "900")
-        want("mostly needless", str(window({"gaps": [600.0] * 50, "score": {"kinds": {"file": {"needless": 20}}}})), "450")
+        few, many = ({"score": {"kinds": {"git": {"needless": n}}}, "sessions": {"x": {"state": "running", "files": {"f": (time.time() - 400, "")}}}} for n in (19, 20))
+        want("ten minutes, or five once most refusals were needless", str([len(others(s, "y")) for s in (few, many)]), "[1, 0]")
         want("too early", typed("score")[1], "TOO EARLY")
         age(lambda s: s["score"].update(since=time.time() - 9 * 86400))
         want("the grade", typed("score")[1], "EARNS ITS PLACE: 3")
@@ -843,11 +807,12 @@ def selftest() -> int:
         if sys.platform in ("linux", "win32"):
             bad += ["the memory of this machine was not read"] * (not 0 < free <= total)
             bad += ["the work of this machine was not read"] * (not busy())
+        if any(p.name == "loadout" for p in HERE.parents):
+            (repo / ".claude").mkdir(exist_ok=True)
+            (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python x/run_cpu.py"}]}]}}), encoding="utf-8")
+            want("the map: a piece that is on", typed("map", str(repo))[1], "limit     run.cpu\n")
+            want("the map: a group with none", typed("map", str(repo))[1], "guards    nothing on\n")
         bad += ["this process is not seen running"] * (not running(os.getpid()))
-        loadout = next((p for p in HERE.parents if p.name == "loadout"), None)
-        if loadout:
-            bad += [f"the map names {piece}, which is not there" for _, _, piece in MAP if not (loadout / piece).exists()]
-            want("the map", typed("map", str(repo))[1], "scheduler, bus lock   off")
     os.environ.clear()
     os.environ.update(kept)
     return kit.report("RUN.CPU", bad)

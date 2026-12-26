@@ -1,25 +1,14 @@
 # command: ghm cpu map {ws}
-scheduler, bus lock   off      files and git shared by sessions                 run.cpu
-cores, ports, devices off      heavy commands, memory, config/cpu.txt           run.cpu
-interrupts, halt      off      tell a running session, stop them all            run.cpu
-boot                  settings settings, environment and rules of a workspace   presets
-registers             off      the few lines a session starts with              keel.os
-main memory           settings the context window and its compaction            compact.window
-disk                  off      memory kept between sessions                     memory.base
-L1 cache              off      the prompt cache                                 cache.freeze
-load unit             off      searches and file reads                          reads.search
-store unit            off      edits, and the one copy of each thing            dupes.graph
-output bus            off      long command output                              trim.pointer
-instruction set       settings which tools a session has                        tools.core
-microcode             settings skills                                           skills.shelf
-I/O ports             off      MCP servers and connectors                       tools.mcpgate
-threads               off      helper agents (their files: run.cpu)             subagents.base
-clock speed           off      model and effort for a job                       situations.router
-protection rings      settings permissions                                      deny.base
-watchdog              off      going in circles, failing the same way           loop.cycle
-trap                  off      a stop that is not done yet                      gate.base
-counters              command  what sessions spent (ghm usage)                  usageGHM.py
-front panel           off      the status line                                  meter.glance
-timer                 command  runs with nobody there (ghm away)                awayGHM.py
-other machines        command  cloud sessions (ghm fleet)                       cloudGHM.py
+guards    nothing on
+checks    nothing on
+find      nothing on
+guide     nothing on
+limit     breath.ladder, cache.handoff
+loom      nothing on
+mirror    nothing on
+reflex    nothing on
+remember  packet.state, savepoint.autosave
+shrink    nothing on
+test      nothing on
+watch     nothing on
 [exit 0]
