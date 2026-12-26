@@ -59,7 +59,7 @@ native_build() {      # at session start, in the background: build ghm when no b
   (
     if [ ! -x "$exe" ]; then
       "$cxx" -O2 -std=c++17 -o "$exe.part" "$HERE"/native/*.cpp >/dev/null 2>&1 || { rm -f "$exe.part"; exit 0; }
-      printf '{}' | "$exe.part" dry_switch >/dev/null 2>&1 || { rm -f "$exe.part"; exit 0; }
+      printf '{}' | "$exe.part" mainpush_refuse >/dev/null 2>&1 || { rm -f "$exe.part"; exit 0; }
       mv -f "$exe.part" "$exe"
     fi
     names=$("$exe" --list 2>/dev/null | tr '\n' ' ')

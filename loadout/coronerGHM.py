@@ -16,8 +16,9 @@ Causes (each line reads `<cause>  <what>  needle: <next step>`):
   failing      the last 3 tool results were all errors
   unanswered   the final assistant text ends with a question that got no reply
   orphaned     Edit/Write calls on files git still shows modified or untracked, and no `git commit` after the last edit
-A session that ended cleanly (last message assistant text, no error, no question) gets no lines. Told once per dead
-session id (coroner-told.json in the git common dir).
+A session that ended cleanly (last message assistant text, no error, no question; "Anything else?" is none) gets no
+lines, and --start says nothing while another Claude Code runs in this folder: the newest transcript may be its own.
+Told once per dead session id (coroner-told.json in the git common dir).
 Not repeated here: commits that arrived since the last session (watch_since) and handoffs written before the cache
 goes cold (idle_handoff). This names how the last session ENDED, which neither says.
 """
@@ -29,6 +30,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -37,6 +39,10 @@ import usageGHM  # noqa: E402
 
 TOLD = "coroner-told.json"      # in the repository's shared git folder
 LIMIT = re.compile(r"usage limit|rate limit|overloaded|API Error|credit balance", re.I)
+FRESH = 5 * 60                  # seconds
+# a reply that closes with one of these asks nothing: "Done. Anything else?" is a clean end
+COURTESY = re.compile(r"\b(?:any(?:thing)? (?:else|more|other)|any questions|how else can I|can I help|what(?:'s| is| would you like) next|does (?:that|this) "
+                      r"(?:help|work|make sense|look (?:right|good|ok))|sounds? good)\b", re.I)
 EDITS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
@@ -133,8 +139,8 @@ def autopsy(path: Path, repo: Path) -> list[str]:
                      "needle: change approach, do not retry the same call")
     if last["type"] == "assistant" and not last_uses:
         text = said_in(last).strip()
-        if text.endswith("?"):
-            q = re.split(r"(?<=[.!?:])\s+|\n+", text)[-1]
+        q = re.split(r"(?<=[.!?:])\s+|\n+", text)[-1]
+        if text.endswith("?") and not COURTESY.search(q):
             found.append(f"unanswered   the last turn ended asking: \"{one(q, 120)}\"  needle: answer it or ask the owner")
     if last["type"] == "assistant" and not last_uses and not found:
         return []                               # ended cleanly
@@ -179,6 +185,47 @@ def previous(repo: Path, skip: str = "", session: str = "") -> Path | None:
     return max(paths, key=lambda p: p.stat().st_mtime, default=None)
 
 
+def processes() -> dict:
+    """pid -> (parent pid, name, working folder) from /proc; {} where there is none (macOS, Windows)."""
+    table = {}
+    for entry in Path("/proc").iterdir() if Path("/proc").is_dir() else []:
+        try:
+            if entry.name.isdigit():
+                name, rest = (entry / "stat").read_text(encoding="utf-8", errors="replace").split("(", 1)[1].rsplit(")", 1)
+                if rest.split()[0] != "Z":
+                    words = (entry / "cmdline").read_bytes().decode("utf-8", "replace").split("\0")[:2]
+                    claude = name == "claude" or any(w.rsplit("/", 1)[-1] == "claude" or "/claude-code/" in w for w in words)
+                    table[int(entry.name)] = (int(rest.split()[1]), "claude" if claude else name, os.readlink(entry / "cwd") if claude else "")
+        except (OSError, IndexError, ValueError):       # ended meanwhile, or another user's
+            continue
+    return table
+
+
+def living(repo: Path, table: dict, me: int) -> bool | None:
+    """Whether another Claude Code runs in this checkout now, beside the one this hook (`me`) runs under. None: no table."""
+    if not table:
+        return None
+
+    def above(pid: int) -> list:
+        chain = []
+        while pid in table and pid not in chain:
+            chain.append(pid)
+            pid = table[pid][0]
+        return chain
+    mine = above(me)
+    own = next((pid for pid in mine if table[pid][1] == "claude"), None)       # this session's; one it started is its own too
+    inside = lambda folder: folder == str(repo) or folder.startswith(str(repo) + os.sep)  # noqa: E731
+    return any(name == "claude" and inside(folder) and pid not in mine and own not in above(pid)
+               for pid, (_, name, folder) in table.items())
+
+
+def over(path: Path, alive: bool | None, now: float) -> bool:
+    """Whether the session of this transcript has ended. While another Claude runs in the folder its record cannot be
+    told from a dead one's, so nothing is said of the newest; where processes cannot be read, one written in the last
+    FRESH seconds may be alive."""
+    return not alive if alive is not None else now - path.stat().st_mtime > FRESH
+
+
 def header(path: Path) -> str:
     lines, _ = usageGHM.read_jsonl(path)
     return f"coronerGHM: THE LAST SESSION HERE ({path.stem[:8]}, ended {ended(lines)}) DIED OF:"
@@ -214,7 +261,8 @@ def start() -> int:
             at = Path(event.get("cwd") or os.getcwd())
             repo = Path(git(at, "rev-parse", "--show-toplevel")[0] or at).resolve()
             path = previous(repo, skip=str(event.get("session_id") or ""))
-            said = report(path, repo, autopsy(path, repo)) if path else ""
+            dead = path and over(path, living(repo, processes(), os.getpid()), time.time())
+            said = report(path, repo, autopsy(path, repo)) if dead else ""
             if said:
                 print(said)
     except Exception:                           # never stops a session from starting
@@ -268,6 +316,10 @@ def selftest() -> int:
         cases.append(("mixed results are not failing", names(mixed + [say("done")]) == []))
         got = autopsy(write(t / "u.jsonl", [ask, say("I changed it. Which file do you want?")]), repo)
         cases.append(("question is unanswered", len(got) == 1 and got[0].startswith("unanswered") and "Which file" in got[0]))
+        for polite in ("Done. Anything else you want?", "All 12 tests pass.\n\nIs there anything else I can help with?", "Fixed. Does that work for you?"):
+            cases.append((f"a closing courtesy is no question: {polite!r}", names([say(polite)]) == []))
+        cases.append(("a real question still counts", names([say("Shall I drop the old table?")]) == ["unanswered"]
+                      and names([say("Is this OK to delete?")]) == ["unanswered"]))
         f = repo / "p.py"
         f.write_text("x")
         edit = [use("e", "Write", file_path=str(f)), res("e")]
@@ -307,6 +359,17 @@ def selftest() -> int:
             os.utime(pd / f"{name}.jsonl", (when, when))
         cases.append(("the current session is skipped", previous(repo, skip="bbbb2222").stem == "aaaa1111"))
         cases.append(("a named session is found", previous(repo, session="aaaa").stem == "aaaa1111"))
+        table = {1: (0, "init", ""), 10: (1, "claude", str(repo)), 11: (10, "sh", str(repo)), 20: (1, "claude", str(repo)), 21: (20, "python3", str(repo))}
+        cases.append(("another Claude running in this folder is seen", living(repo, table, 11) is True))
+        cases.append(("this session's own Claude is not another one", living(repo, {k: v for k, v in table.items() if k < 20}, 11) is False))
+        cases.append(("a Claude in another folder does not count", living(repo, {**table, 20: (1, "claude", str(t))}, 11) is False))
+        cases.append(("a helper Claude this session started is its own", living(repo, {**table, 20: (11, "claude", str(repo))}, 11) is False))
+        cases.append(("no process table is no answer", living(repo, {}, 11) is None))
+        now = time.time()
+        cases.append(("a session that is still working is not dead", not over(pd / "bbbb2222.jsonl", True, now)))
+        cases.append(("one killed a second ago is, when no other Claude runs here", over(pd / "bbbb2222.jsonl", False, 3_001)))
+        cases.append(("with no process table, a record written just now may be alive", not over(pd / "bbbb2222.jsonl", None, 3_060)))
+        cases.append(("with no process table, an old record is over", over(pd / "bbbb2222.jsonl", None, now)))
         def hook(source):
             return subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--start"], capture_output=True,
                                   text=True, input=json.dumps({"cwd": str(repo), "source": source, "session_id": "bbbb2222"}),

@@ -5,14 +5,18 @@
 
 Perturbations, one at a time: TZ=Pacific/Kiritimati; LANG=C with LC_ALL=C; a random PYTHONHASHSEED; the working
 folder an empty temp folder (the repo's absolute path is in $REPO for the command); HOME an empty temp folder.
-A command that passes normally and fails under one of them depends on it without saying so. Exit 0 when every
-run agrees with the normal one, 1 when one differs, 2 on bad usage.
+A command that passes normally and fails under one of them depends on it without saying so. The working folder is a
+note, never a verdict: any command that names a file from here needs it. Exit 0 when every run agrees with the normal
+one, 1 when one differs, 2 on bad usage or when the command fails already with nothing changed.
 """
 
 from __future__ import annotations
 
 import os
 import random
+import re
+import shlex
+import site
 import subprocess
 import sys
 import tempfile
@@ -33,7 +37,7 @@ def far_zone() -> str:
 
 def shake(command: str, repo: Path) -> dict:
     """{perturbation: exit code}, 'normal' first."""
-    base = {**os.environ, "REPO": str(repo)}
+    base = {"PYTHONUSERBASE": site.getuserbase(), **os.environ, "REPO": str(repo)}     # an empty HOME must not hide pip --user
     seed = str(random.randint(1, 4294967295))
     cases = {"normal": ({}, repo), f"TZ={far_zone()}": ({"TZ": far_zone()}, repo),
              "LANG=C LC_ALL=C": ({"LANG": "C", "LC_ALL": "C"}, repo),
@@ -51,6 +55,15 @@ def shake(command: str, repo: Path) -> dict:
             except subprocess.TimeoutExpired:
                 codes[label] = "timeout"
     return codes
+
+
+def line(words: list) -> str:
+    """The command as one shell line: one word is a whole line already; of several, the ones a shell would split again
+    are quoted ($REPO in a plain word still expands)."""
+    if len(words) == 1:
+        return words[0]
+    quote = shlex.quote if os.name == "posix" else lambda w: subprocess.list2cmdline([w])
+    return " ".join(w if re.fullmatch(r'"[^"]*"|[^\s()<>;&|\'"*?\\]+', w) else quote(w) for w in words)
 
 
 def selftest() -> int:
@@ -87,6 +100,17 @@ def selftest() -> int:
     bad += [f"a time-zone dependence: not exit 1 naming it: {loud.stdout[-160:]!r}"] * (
         loud.returncode != 1 or f"changes the exit code: TZ={far_zone()}" not in loud.stdout or "<- differs from normal" not in loud.stdout)
     bad += ["the second line named more than the TZ run"] * (loud.stdout.count("<- differs from normal") != 1)
+    # 2026-12-24: every command run from the repo folder was called folder-dependent, a red one all clear, quotes lost
+    def says(*words: str) -> tuple:
+        done = subprocess.run([*me, "--", *words], capture_output=True, text=True, cwd=top)
+        return done.returncode, done.stdout
+    code, text = says(sys.executable, "tz2.py") if (top / "tz2.py").write_text("print('fine')\n", encoding="utf-8") else (9, "")
+    bad += [f"a command that only needs its folder was called dependent: {code} {text[-200:]!r}"] * (
+        code != 0 or "no perturbation changed the exit code" not in text or "only from this folder" not in text)
+    code, text = says(sys.executable, "-c", "raise SystemExit(3)")
+    bad += [f"a command that fails already got a verdict: {code} {text[-200:]!r}"] * (code != 2 or "fails already" not in text)
+    code, text = says(sys.executable, "-c", "import sys; sys.exit(len(sys.argv) != 2)", "two words")
+    bad += [f"a quoted word was split: {code} {text[-200:]!r}"] * (code != 0)
     home = HERE / "install.py"       # in GithubMaster: install copies the tool and hookkit
     if home.is_file():
         import tempfile
@@ -100,10 +124,15 @@ def main() -> int:
     if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]:
         print("usage: chaos_env.py -- <command>")
         return 2
-    codes = shake(" ".join(sys.argv[sys.argv.index("--") + 1:]), Path.cwd().resolve())
-    normal = codes["normal"]
-    odd = [label for label, code in codes.items() if code != normal]
-    print("\n".join(f"  {label}: exit {code}" + ("   <- differs from normal" * (code != normal)) for label, code in codes.items()))
+    codes = shake(line(sys.argv[sys.argv.index("--") + 1:]), Path.cwd().resolve())
+    normal, note = codes["normal"], "cwd=empty temp folder"
+    if normal != 0:
+        print(f"fails already with nothing changed (exit {normal}): nothing to compare. Give a command that passes.")
+        return 2
+    odd = [label for label, code in codes.items() if code != normal and label != note]
+    print("\n".join(f"  {label}: exit {code}" + ("   <- differs from normal" * (label in odd)
+                                                  or "   (note: it runs only from this folder)" * (code != normal))
+                    for label, code in codes.items()))
     print("changes the exit code: " + ", ".join(odd) if odd else "no perturbation changed the exit code")
     return 1 if odd else 0
 

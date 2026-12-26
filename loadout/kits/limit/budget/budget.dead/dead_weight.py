@@ -1,6 +1,6 @@
 """The dead weight of a session: the bytes of file reads it never named again, times the turns they stayed in context.
 
-    python <repo>/.claude/hooks/dead_weight.py <transcript.jsonl> [more.jsonl ...]
+    python <repo>/.claude/hooks/dead_weight.py [<transcript.jsonl> ...]      no file: this project's newest session
     python dead_weight.py --selftest
 
 Every request re-reads the whole context, so a file read at turn 3 and never mentioned again is paid for on every
@@ -23,9 +23,19 @@ Standard library only. Reads a transcript; writes nothing.
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
+import hookkit as kit  # noqa: E402
+
+
+def newest(last: int = 1) -> list:
+    """The project's `last` newest transcripts: the first is the session that is running, or ran last."""
+    return sorted(kit.transcripts_home().glob("*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)[:last]
 
 
 def base_name(path: str) -> str:
@@ -125,6 +135,12 @@ def selftest() -> int:
         f = Path(tmp) / "s.jsonl"
         f.write_text("\n".join(json.dumps(x) for x in lines), encoding="utf-8")
         got = meter([f])
+        root = Path(tmp).resolve()
+        os.environ["CLAUDE_CONFIG_DIR"], os.environ["CLAUDE_PROJECT_DIR"] = str(root / "cfg"), str(root / "my.repo_x")
+        mine = kit.transcripts_home()
+        mine.mkdir(parents=True)
+        (mine / "a.jsonl").write_text("{}", encoding="utf-8")
+        bad += [f"a project path with a dot or an underscore finds {mine.name}"] * (not mine.name.endswith("-my-repo-x") or [p.name for p in newest()] != ["a.jsonl"])
     # c.py is named again only in a later tool input (the Edit), so it is live; d.py only in a thinking block, so it
     # is dead, carried 2 turns. A non-dict block and a non-dict message are skipped, not a crash; an Edit's
     # result is no read; a result's text may be a list of blocks or absent; a
@@ -142,9 +158,9 @@ def selftest() -> int:
 if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         sys.exit(selftest())
-    files = [Path(a) for a in sys.argv[1:]]
+    files = [Path(a) for a in sys.argv[1:]] or newest()
     if not files:
-        print(__doc__)
+        print("no transcript of this project; give a file")
         sys.exit(0)
     got = meter(files)
     share = got["dead_bytes"] / got["read_bytes"] if got["read_bytes"] else 0.0

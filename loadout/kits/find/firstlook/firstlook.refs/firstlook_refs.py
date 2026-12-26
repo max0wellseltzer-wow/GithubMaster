@@ -1,14 +1,16 @@
 """firstlook.refs: lists a references folder (images with their shape, notes, links) so design starts from it.
 
     python -S -B .claude/hooks/firstlook_refs.py [folder] [--write]    the board; --write also saves <folder>/BOARD.md
-    SessionStart hook:  python -S -B .claude/hooks/firstlook_refs.py --hook       startup|clear: one line, or silence
+    UserPromptSubmit hook:  python -S -B .claude/hooks/firstlook_refs.py --hook   one line, once a session, or silence
     python firstlook_refs.py --selftest
 
 Claude designs best from references someone chose (screenshots, saved pins, copy they like), and worst from a
 folder it never opened. The board says what is there in one screen: each image's width x height, shape (wide,
 tall, square) and size; each note's first line; each link in a links file. Image sizes are read from the file's
-first bytes (PNG, JPEG, GIF, WebP): standard library only, no image is decoded. The hook says, at start, how many
-references wait in REFS and how to see them; it is silent when the folder is missing or empty.
+first bytes (PNG, JPEG, GIF, WebP): standard library only, no image is decoded. The hook speaks when the owner asks for
+something that is looked at (LOOKS), once a session: it names the first NAMED references and says to open the pictures
+with Read, since a list of sizes shows no picture. It is silent on every other prompt and when REFS is missing or
+empty. (Until 2026-12-24 it spoke at every start, also for a parser bug, and named this script as the way to look.)
 """
 
 from __future__ import annotations
@@ -25,6 +27,11 @@ import hookkit as kit  # noqa: E402
 REFS = "references"
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
 NOTES = {".md", ".txt"}
+NAMED, STATE = 5, "firstlook-refs.json"
+LOOKS = re.compile(r"\b(landing|home|web|sales|product|pricing)[ -]?pages?\b|\bweb ?sites?\b|\b(ui|ux|css|re-?design|layout|mock-?ups?|wireframes?"
+                   r"|logos?|banners?|posters?|typography|fonts?|hero section|look and feel|visual (design|style|identity)|colou?r (scheme|palette))\b"
+                   r"|\bdesign (a|an|the|our|my|me)\b[^.\n]{0,40}\b(pages?|screens?|sites?|apps?|dashboards?|forms?|cards?|buttons?|icons?|slides?|flyers?)\b"
+                   r"|\b(style|restyle) (the|this|our|my)\b", re.I)
 
 
 def dimensions(path: Path) -> tuple | None:
@@ -86,13 +93,18 @@ def board(folder: Path) -> list:
 
 
 def reply(ev: dict) -> dict | None:
-    folder = kit.root(ev) / REFS
-    found = board(folder) if folder.is_dir() else []
-    if not found:
+    if ev.get("hook_event_name") != "UserPromptSubmit" or not LOOKS.search(kit.prompt(ev)):
         return None
-    pictures = sum(p.suffix.lower() in PICTURES for p in folder.rglob("*") if p.is_file())
-    return kit.context("SessionStart", f"[firstlook.refs] {len(found)} reference(s) in {REFS}/ ({pictures} image(s)). "
-                       f"Before design work, look at them: python -S -B .claude/hooks/firstlook_refs.py")
+    top = kit.root(ev)
+    folder, sid = top / REFS, str(ev.get("session_id") or "")
+    found = [r[2:] for r in board(folder)] if folder.is_dir() else []
+    told = kit.load(top, STATE, [])
+    if not found or sid in told:
+        return None
+    kit.save(top, STATE, (told + [sid])[-20:])
+    more = f"; and {len(found) - NAMED} more" if len(found) > NAMED else ""
+    return kit.context("UserPromptSubmit", f"[firstlook.refs] The owner keeps {len(found)} reference(s) for how things should look in {REFS}/: "
+                       + "; ".join(found[:NAMED]) + f"{more}. Open the pictures with Read before you design, and follow them.")
 
 
 def main(argv: list) -> int:
@@ -111,8 +123,8 @@ def main(argv: list) -> int:
 
 def selftest() -> int:
     top = kit.sandbox()
-    ev = {"hook_event_name": "SessionStart", "cwd": str(top)}
-    bad = ["spoke with no folder"] * (reply(ev) is not None)
+    ask = lambda text, sid="s1": reply({"hook_event_name": "UserPromptSubmit", "cwd": str(top), "session_id": sid, "prompt": text})  # noqa: E731
+    bad = ["spoke with no folder"] * (ask("design a landing page") is not None)
     refs = top / REFS
     refs.mkdir()
     (refs / "a.png").write_bytes(b"\x89PNG\r\n\x1a\n" + b"\0\0\0\rIHDR" + struct.pack(">II", 1600, 900) + b"\0" * 20)
@@ -124,8 +136,15 @@ def selftest() -> int:
     want = ["a.png: 1600x900 wide", "b.gif: 400x400 square", "c.jpg: 1200x800 wide", "\"Headlines I like\", 1 link(s)"]
     bad += [f"board lacks {w}" for w in want if not any(w in r for r in rows)]
     bad += ["notes not after pictures"] * (not rows[-1].startswith("- copy.md"))
-    said = str(reply(ev))
-    bad += ["start line wrong"] * ("4 reference(s)" not in said or "3 image(s)" not in said)
+    for text in ("design a retry policy for the client", "fix the parser bug", "make the page load faster", "add a page number to search()"):
+        bad += [f"an unrelated prompt was answered: {text!r}"] * (ask(text) is not None)
+    said = str(ask("Design the pricing page for our site"))
+    bad += [f"the line does not name the pictures and how to see them: {said}"] * (
+        "4 reference(s)" not in said or "a.png: 1600x900 wide" not in said or "with Read" not in said)
+    bad += ["told twice in one session"] * (ask("now the layout of the home page") is not None)
+    for n in range(4):
+        (refs / f"n{n}.txt").write_text("x", encoding="utf-8")
+    bad += ["a long folder was not cut to its first five"] * ("and 3 more" not in str(ask("restyle the footer: css", "s2")))
     return kit.report("firstlook.refs", bad)
 
 

@@ -69,17 +69,18 @@ def asks(transcript: Path) -> list[dict]:
     return out
 
 
-def promises(transcript: Path) -> list[dict]:
-    """Open promises (NO EVIDENCE) from promise-ledger, if that skill is installed beside this one."""
+def promises(transcript: Path) -> list[dict] | None:
+    """Open promises (NO EVIDENCE) from promise-ledger; None when that skill is not installed beside this one or gave
+    no answer: the promises were not checked."""
     pl = HERE.parent / "promise-ledger" / "promise_ledger.py"
     if not pl.is_file():
-        return []
+        return None
     r = subprocess.run([sys.executable, str(pl), "ledger", str(transcript), "--json"], capture_output=True, text=True,
                        encoding="utf-8", errors="replace")
     try:
         rows = json.loads(r.stdout).get("rows", [])
     except ValueError:
-        return []
+        return None
     return [x for x in rows if str(x.get("verdict", "")).upper().startswith("NO EVIDENCE")]
 
 
@@ -91,22 +92,24 @@ def select(items: list[dict], last: int | None, since: str | None, grep: str | N
     return items[-last:] if last else items
 
 
-def write(out: Path, ask_rows: list[dict], open_promises: list[dict]) -> int:
+def write(out: Path, ask_rows: list[dict], open_promises: list[dict] | None) -> int:
     L = ["# Open steps (written by open-steps-sweep from the transcript; tick only with evidence)", ""]
     L.append("## What the user asked (their own words, oldest first)")
     for x in ask_rows:
         one = re.sub(r"\s+", " ", x["text"])[:400]
         L.append(f"- [ ] ({x['t']}{', mid-turn' if x['mid'] else ''}) {one}")
     L += ["", "## What I promised and have not shown done (promise-ledger: NO EVIDENCE)"]
-    for p in open_promises:
+    for p in open_promises or []:
         txt = re.sub(r"\s+", " ", str(p.get("promise") or p.get("text") or p))[:300]
         txt += f" (transcript line {p['line']})" if p.get("line") else ""
         L.append(f"- [ ] {txt}")
-    if not open_promises:
+    if open_promises is None:
+        L.append("- [ ] NOT SWEPT: promise-ledger gave no answer; read the transcript for promises by hand")
+    elif not open_promises:
         L.append("- (none open)")
     L += ["", "Mark: `- [x] ... -- evidence: <sha / file / output line>`; `- [~] ... -- waits on: <who>`."]
     out.write_text("\n".join(L) + "\n", encoding="utf-8")
-    return len(ask_rows) + len(open_promises)
+    return len(ask_rows) + (1 if open_promises is None else len(open_promises))
 
 
 def check(path: Path) -> tuple[list[str], list[str], list[str]]:
@@ -144,6 +147,7 @@ def _selftest() -> bool:
                   and [x["text"] for x in select(a, None, "2026-10-18T10:02")] == ["also test it"])
         f = Path(td) / "o.md"
         ok.append(write(f, a, []) == 2 and f.read_text(encoding="utf-8").count("- [ ]") == 2)
+        ok.append(write(f, a, None) == 3 and "NOT SWEPT" in f.read_text(encoding="utf-8"))
         f.write_text("- [x] a -- evidence: abc123\n- [x] b\n- [~] c -- waits on: Max\n- [ ] d\n- [~] e\n", encoding="utf-8")
         op, noev, wait = check(f)
         ok.append(len(op) == 1 and len(noev) == 2 and len(wait) == 1)
@@ -165,7 +169,7 @@ def main(argv: list[str]) -> int:
         return 0 if _selftest() else 1
     pos = [a for i, a in enumerate(argv) if not a.startswith("--") and (i == 0 or argv[i - 1] not in
                                                                            ("--last", "--since", "--grep"))]
-    cmd = pos[0]
+    cmd = pos[0] if pos else ""
     last = int(_opt(argv, "--last")) if _opt(argv, "--last") else None
     since, grep = _opt(argv, "--since"), _opt(argv, "--grep")
 
@@ -207,6 +211,9 @@ def main(argv: list[str]) -> int:
             print(f"ASKS {len(rows)} from {t.name}")
         else:
             rows = promises(t)
+            if rows is None:
+                print("PROMISES NOT_CHECKED: promise-ledger gave no answer")
+                return 2
             for p in rows:
                 print("-", re.sub(r"\s+", " ", str(p.get("promise") or p.get("text") or p))[:300],
                       f"(line {p.get('line')})")

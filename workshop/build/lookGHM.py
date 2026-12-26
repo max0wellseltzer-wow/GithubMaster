@@ -136,7 +136,7 @@ def asked(path: Path | None = None) -> list[dict]:
                     "said": [x.strip() for x in field.get("said", "").split(";") if x.strip()],
                     "by": [x.strip() for x in field.get("by", "").split(";") if x.strip()],
                     "where": [x.strip() for x in field.get("where", "").split(";") if x.strip()],
-                    "gap": field.get("gap", ""), "verified": field.get("verified", "")})
+                    "gap": field.get("gap", ""), "next": field.get("next", ""), "verified": field.get("verified", "")})
     return out
 
 
@@ -181,6 +181,8 @@ def asked_faults(path: Path | None = None) -> list[str]:
         bad += [f'ASKED.md: "{a["quote"][:50]}" has kind {a["kind"]!r}'] * (a["kind"] not in ("wish", "ruling", "task", "question"))
         bad += [f'ASKED.md: "{a["quote"][:50]}" has answered {a["answered"]!r}'] * (a["answered"] not in ("yes", "partly", "no", "n/a"))
         bad += [f'ASKED.md: "{a["quote"][:50]}" is partly answered with no gap'] * (a["answered"] == "partly" and not a["gap"])
+        bad += [f'ASKED.md: "{a["quote"][:50]}" is answered {a["answered"]} and has no next: a step, or `ask Max: ...`'] * (
+            a["answered"] in ("partly", "no") and not a["next"])
     return bad
 
 
@@ -514,8 +516,8 @@ def selftest() -> int:
                     '- answered: partly\n- by: guards/nothing/nothing.here; preset lean-lang\n'
                     '- where: `workshop/build/lookGHM.py::no_such_function`; `workshop/build/lookGHM.py::asked`\n', encoding="utf-8")
     caught = asked_faults(fake)
-    bad += [f"asked_faults missed a false quote, a missing piece, a missing function or a gapless partly: {caught}"] * (
-        len(caught) != 4)
+    bad += [f"asked_faults missed a false quote, a missing piece, a missing function, a gapless partly or one with no next: {caught}"] * (
+        len(caught) != 5)
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         recipe("handoff that survives the session")

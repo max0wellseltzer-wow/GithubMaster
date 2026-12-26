@@ -46,6 +46,7 @@ def install(repo: Path) -> Path:
     settings_merge.piece(BILL).install(repo)
     dest = repo / ".claude" / "hooks" / "cache_probe.py"
     shutil.copyfile(HERE / "cache_probe.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", Path(repo), "hookkit.py")
     return dest
 
 
@@ -98,6 +99,9 @@ def selftest() -> int:
     done = run("--rows", str(usage))
     bad += [f"a row equal to its transcript did not pass: {done.stdout!r}"] * (done.returncode != 0 or "equals the row's" not in done.stdout)
     bad += ["the share by arm is missing"] * ("arm p: 1 rows, request 1 read 0.0%" not in done.stdout)
+    (repo / "log.d").mkdir()                                # the bench's log since 2026-12-18: a folder, one file a row
+    (repo / "log.d" / "1.txt").write_text(json.dumps(row) + "\n", encoding="utf-8")
+    bad += [f"the log as a folder was not read by {name}" for name in ("log.txt", "log.d") if "equals the row's" not in run("--rows", str(repo / name)).stdout]
     usage.write_text(json.dumps({**row, "cache_write": 105400}) + "\n", encoding="utf-8")
     done = run("--rows", str(usage))
     bad += [f"a row 100 tokens off its transcript passed: {done.stdout!r}"] * (done.returncode != 1 or "'cache_write': (105500, 105400)" not in done.stdout)

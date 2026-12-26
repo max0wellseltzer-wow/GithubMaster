@@ -11,9 +11,9 @@ every version, and every 8 messages ends a reply with a short block you paste in
 re-sends the whole chat, so moving to a fresh chat is where the free limit is saved. 39 playbooks cost nothing
 until opened.
 
-**Measured (Sonnet in Claude Code, not the chat app):** a 24-turn project cost 61% less (31% fewer tokens) with
-every fact kept, when the block was pasted into a new chat. Not pasted, it saves nothing (+1 to 3%); in a 1 to 3
-message chat with ghm on it costs about 20% more, which is why it is on demand.
+**Measured (Sonnet in Claude Code, not the chat app):** a 24-turn project used 31% fewer tokens with
+every fact kept, when the block was pasted into a new chat. Not pasted, it saves nothing; one question with ghm on
+costs about 24% more, which is why it is on demand.
 
 ## Install (free account, web or desktop app)
 
@@ -85,46 +85,47 @@ own sandbox and make no network calls. Nothing is sent anywhere but your chat.
 
 **Usage, a 24-turn trip-planning project, 3 runs each, 9 facts checked by code at the end:**
 
-| how the project was run | tokens in | cost | facts kept | handoff size |
-|---|---|---|---|---|
-| one long chat, no plugin | 669k | $6.43 | 27/27 | none |
-| fresh chat every 8 turns, no-plugin handoffs | 510k | $3.44 (−47%) | 26/27 | 3.3–5.9k chars |
-| fresh chat every 8 turns, ghm-free handoffs | 558k | $2.94 (−54%) | 27/27 | 1.1–1.7k chars |
-| ghm-free always on, you say "handoff" when offered (3.0 beta) | 576k | $2.68 (−58%) | 27/27 | 1.1–1.8k chars |
-| **ghm-free always on, packet comes in the reply, you copy it to a new chat (3.0)** | **459k (−31%)** | **$2.52 (−61%)** | **27/27** | 0.8–1.4k chars |
+| how the project was run | tokens in | facts kept | handoff size |
+|---|---|---|---|
+| one long chat, no plugin | 669k | 27/27 | none |
+| fresh chat every 8 turns, no-plugin handoffs | 510k (−24%) | 26/27 | 3.3–5.9k chars |
+| fresh chat every 8 turns, ghm-free handoffs | 558k (−17%) | 27/27 | 1.1–1.7k chars |
+| ghm-free always on, you say "handoff" when offered (3.0 beta) | 576k (−14%) | 27/27 | 1.1–1.8k chars |
+| **ghm-free always on, packet comes in the reply, you copy it to a new chat (3.0)** | **459k (−31%)** | **27/27** | 0.8–1.4k chars |
 
 **Tasks and ideas across handoffs** (24 turns with 14 planted to-dos, reminders and "maybe later" ideas, 3 runs):
-one long chat 707k / $7.65 / 42/42 kept; ghm-free 481k / $2.31 (−70%) / 40/42 (both misses were grader wording:
+one long chat 707k / 42/42 kept; ghm-free 481k (−32%) / 40/42 (both misses were grader wording:
 "Talisker tour" for "distillery", "Portree x3" for "3 nights").
 
 **Flows and modules across handoffs** (a 24-turn build run as `ghm flow build` with 2 stacked rooms, 3 runs, 8 handoffs): 24/24 items kept; the flow step and active modules were in all 8 packets, and each new chat resumed at the same step with the same rooms.
 
-"Cost" counts cached tokens at their discount, as Claude Code bills them; "tokens in" counts every token equally.
-How the claude.ai free limit weighs cached tokens is not published, so both are shown.
+"Tokens in" counts every token equally, cached or not. How the claude.ai free limit weighs cached tokens is not
+published. Dollar figures for chats of more than one message were taken out on 2026-12-26: `bench_study.py` and
+`bench_cost.py` added up each turn's running total, which overstates long chats most, and the 24-turn runs look too
+high the same way. They come back once those benches are run again.
 
 **Standing cost** (sent with every message, used or not): one skill description of about 40 tokens (estimated
 from its length; 3.2 had 2 descriptions, about +200 tokens; v2 +338, v1 +2,633). The door (3.3 KB, about 850
 tokens) is read only in a chat that starts with `ghm`; `packet.md` (3.2 KB) only when a packet is due,
 `help.md` and `index.md` only for a command. 3.2's door was 7.2 KB and loaded in every chat.
 
-**Why on demand** (`bench_cost.py`, 3 runs each, cost with the 3.3 door loaded vs no plugin): one question +24%,
-a 3-message email +20%, a 3-message code fix +23%, a 9-message project +1%. Loading the skill is an extra round
-trip that only a handoff pays back, so 3.3 loads it only in chats you start with `ghm`. Measured (3 runs each,
-2026-12-23): with 3.3 installed, ordinary chats cost the same as no plugin (one question $0.048 vs $0.048, email
-$0.152 vs $0.158, code $0.151 vs $0.153) and the skill loaded in 0 of 9; started with `ghm`, it loaded in 9 of 9.
+**Why on demand** (`bench_cost.py`, 3 runs each, cost with the 3.3 door loaded vs no plugin): one question +24%.
+Loading the skill is an extra round trip that only a handoff pays back, so 3.3 loads it only in chats you start with `ghm`. Measured (3 runs each,
+2026-12-23): with 3.3 installed, a one-question chat costs the same as no plugin ($0.048 vs $0.048)
+and the skill loaded in 0 of 9; started with `ghm`, it loaded in 9 of 9.
 
 **A creative project, four kinds of user** (`bench_study.py`: a 20-message candle-brand project with labels,
 copy, a changed burn time, a dropped idea and a reminder, then a new day; 14 checks by code; 5 runs each, 3.2):
 
-| user | cost | checks passed |
-|---|---|---|
-| no plugin, one long chat | $4.24 ±0.26 | 66/70 |
-| no plugin, asks for a summary and starts a new chat twice | $2.60 ±0.11 | 67/70 |
-| ghm-free, ignores every block (memory and recall only) | $4.37 ±0.22 | 69/70 |
-| ghm-free, copies the block to a new chat | **$2.48 ±0.29 (−42%)** | **70/70** |
+| user | checks passed |
+|---|---|
+| no plugin, one long chat | 66/70 |
+| no plugin, asks for a summary and starts a new chat twice | 67/70 |
+| ghm-free, ignores every block (memory and recall only) | 69/70 |
+| ghm-free, copies the block to a new chat | **70/70** |
 
 Without the plugin, the misses were a dropped idea listed as a to-do, a hated word back on the new day and a stale
-burn time. Ignoring the block costs about what one long chat does (+3%, inside the noise) and still keeps more.
+burn time. Ignoring the block still keeps more than no plugin.
 
 **Answer quality elsewhere:** on everyday 8-turn chats, 16 single-message domains, 20 exact-answer tasks,
 handoffs, secret masking and 9 apps clicked through in Chromium (45/45 both arms), current Sonnet already matched

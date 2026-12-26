@@ -7,14 +7,16 @@
 
 A brand looks the same everywhere when it uses few values, on purpose. Sites built by many prompts grow #1a1a1a
 beside #1b1b1b and six font sizes where three were meant. This reads every style-bearing file (CSS, SCSS, HTML, JSX,
-TSX, Vue, Svelte) under a folder, skipping dependencies and builds, and counts each colour (hex, rgb, rgba), font
-family, font size, radius and shadow. Tokens are the colours named by a CSS custom property (`--brand: #e0442c`).
+TSX, Vue, Svelte) under a folder, skipping dependencies and builds, and counts each colour (hex, rgb, hsl), font
+family, font size, radius and shadow, in CSS (`font:` too) and in a React file's styles (fontSize, fontFamily,
+borderRadius; a bare number is px). A # that is an anchor (href="#add") or an id (#add {}) is no colour. Tokens are the colours named by a CSS custom property (`--brand: #e0442c`).
 Drift: two different colours closer than NEAR (distance in RGB), and more font families or sizes than a system
 usually holds. The page shows each token as a swatch, so the owner sees the system the code already has.
 """
 
 from __future__ import annotations
 
+import colorsys
 import html
 import json
 import re
@@ -27,14 +29,23 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 STYLED = {".css", ".scss", ".sass", ".less", ".html", ".htm", ".jsx", ".tsx", ".vue", ".svelte", ".astro"}
+SHEETS = {".css", ".scss", ".sass", ".less"}
 SKIP = {"node_modules", ".git", "dist", "build", ".next", "out", "vendor", ".venv", "coverage"}
 NEAR = 14
 MOST = {"font families": 3, "font sizes": 8, "radii": 4}
-COLOUR = re.compile(r"#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*(?:,\s*[\d.]+\s*)?\)")
+COLOUR = re.compile(r"#[0-9a-fA-F]{8}\b|#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|"
+                    r"rgba?\(\s*\d+\s*[,\s]\s*\d+\s*[,\s]\s*\d+\s*(?:[,/]\s*[\d.]+%?\s*)?\)|"
+                    r"hsla?\(\s*[\d.]+(?:deg)?\s*[,\s]\s*[\d.]+%\s*[,\s]\s*[\d.]+%\s*(?:[,/]\s*[\d.]+%?\s*)?\)")
+ANCHOR = re.compile(r"""\b(?:href|src|xlinkHref|data-target)\s*[=:]\s*\{?\s*["'`]#[^"'`]*["'`]|url\(\s*["']?#[^)]*\)""", re.I)
+IDS = re.compile(r"#[\w-]+(?=[\w\s.#:>+~,\[\]\"'=*-]*\{)")          # in a style sheet: a selector, not a value
 TOKEN = re.compile(r"(--[\w-]+)\s*:\s*([^;}{]+)")
 FAMILY = re.compile(r"font-family\s*:\s*([^;}{\"']+|[\"'][^\"']+[\"'][^;}{]*)", re.I)
 SIZE = re.compile(r"font-size\s*:\s*([\d.]+(?:px|rem|em|vw|%))", re.I)
 RADIUS = re.compile(r"border-radius\s*:\s*([^;}{]+)", re.I)
+FONT = re.compile(r"(?<![\w-])font\s*:\s*([^;}{]*?)([\d.]+(?:px|rem|em|vw|%))(?:\s*/\s*[\w.%]+)?\s+([^;}{]+)", re.I)
+JS_FAMILY = re.compile(r"""\bfontFamily\s*[:=]\s*\{?\s*(["'`])(.+?)\1""")
+JS_SIZE = re.compile(r"""\bfontSize\s*[:=]\s*\{?\s*["'`]?([\d.]+(?:px|rem|em|vw|%)?)(?![\w.%])""")
+JS_RADIUS = re.compile(r"""\bborderRadius\s*[:=]\s*\{?\s*(?:["'`]([^"'`]+)["'`]|([\d.]+)(?![\w.%]))""")
 
 
 def rgb(value: str) -> tuple | None:
@@ -45,6 +56,9 @@ def rgb(value: str) -> tuple | None:
         if len(digits) == 3:
             digits = "".join(c * 2 for c in digits)
         return tuple(int(digits[i:i + 2], 16) for i in (0, 2, 4)) if len(digits) in (6, 8) else None
+    if value.startswith("hsl"):
+        h, s, l = (float(x) for x in re.findall(r"[\d.]+", value)[:3])
+        return tuple(round(c * 255) for c in colorsys.hls_to_rgb(h % 360 / 360, min(l, 100) / 100, min(s, 100) / 100))
     parts = re.findall(r"\d+", value)
     return tuple(min(255, int(x)) for x in parts[:3]) if value.startswith("rgb") and len(parts) >= 3 else None
 
@@ -54,8 +68,9 @@ def canon(value: str) -> str:
     found = rgb(value)
     if not found:
         return value
-    alpha = re.findall(r",\s*([\d.]+)\s*\)", value)
-    tail = f"{round(float(alpha[0]) * 255):02x}" if alpha and float(alpha[0]) < 1 else ""
+    alpha = re.search(r"\([^,)]+,[^,)]+,[^,)]+,\s*([\d.]+)(%?)\s*\)|/\s*([\d.]+)(%?)\s*\)", value)
+    share = float(alpha[1] or alpha[3]) / (100 if alpha[2] or alpha[4] else 1) if alpha else 1
+    tail = f"{round(share * 255):02x}" if share < 1 else ""
     if value.startswith("#") and len(value) == 9 and value[7:].lower() != "ff":
         tail = value[7:].lower()
     return "#" + "".join(f"{c:02x}" for c in found) + tail
@@ -76,6 +91,12 @@ def styled(folder: Path, limit: int = 800) -> list:
     return out
 
 
+def family(name: str) -> str:
+    """One spelling per font list: no quotes, no !important, one space after each comma."""
+    name = re.sub(r"!\s*important|[\"'`]", "", name)
+    return ", ".join(" ".join(part.split()) for part in name.split(",") if part.strip())
+
+
 def scan(folder: Path) -> dict:
     """Everything the folder's styles use, counted."""
     found = {"colours": Counter(), "tokens": {}, "font families": Counter(), "font sizes": Counter(),
@@ -83,14 +104,19 @@ def scan(folder: Path) -> dict:
     for path in styled(folder):
         text = path.read_text(encoding="utf-8", errors="replace")
         found["files"] += 1
+        text = ANCHOR.sub("", text)
+        if path.suffix.lower() in SHEETS:
+            text = IDS.sub("", text)
         found["colours"].update(canon(c) for c in COLOUR.findall(text))
         for name, value in TOKEN.findall(text):
             colour = COLOUR.search(value)
             if colour:
                 found["tokens"][name] = canon(colour.group(0))
-        found["font families"].update(" ".join(re.sub(r"!\s*important", "", f).split()) for f in FAMILY.findall(text))
-        found["font sizes"].update(SIZE.findall(text))
-        found["radii"].update(r.strip() for r in RADIUS.findall(text))
+        short = FONT.findall(text)
+        px = lambda size: size if re.search(r"[a-z%]$", size) else size + "px"  # noqa: E731
+        found["font families"].update(family(f) for f in FAMILY.findall(text) + [f for _, _, f in short] + [f for _, f in JS_FAMILY.findall(text)])
+        found["font sizes"].update(SIZE.findall(text) + [size for _, size, _ in short] + [px(size) for size in JS_SIZE.findall(text)])
+        found["radii"].update([r.strip() for r in RADIUS.findall(text)] + [said.strip() or px(bare) for said, bare in JS_RADIUS.findall(text)])
         found["shadows"] += len(re.findall(r"box-shadow\s*:", text, re.I))
     return found
 
@@ -163,6 +189,16 @@ def selftest() -> int:
     said = drift(found)
     bad += ["missed the near-twin"] * (not any(d.startswith("#121212") for d in said))
     bad += ["alpha lost"] * (canon("rgba(0,0,0,0.5)") != "#00000080")
+    react = kit.sandbox()
+    (react / "Card.jsx").write_text('<a href="#add">x</a><b style={{fontSize: 14, fontFamily: "Inter, sans-serif", borderRadius: "6px", '
+                                    'color: "hsl(0, 100%, 50%)"}}/><i style={{fontSize: "1.5rem", borderRadius: 8}}/>', encoding="utf-8")
+    (react / "a.css").write_text("#add .x, #fab{font: 700 16px/1.5 'Inter', sans-serif;color:rgb(17 17 17 / 50%)}", encoding="utf-8")
+    seen = scan(react)
+    bad += [f"a React file's sizes or `font:` missed: {dict(seen['font sizes'])}"] * (set(seen["font sizes"]) != {"14px", "1.5rem", "16px"})
+    bad += [f"one font counted as {dict(seen['font families'])}"] * (dict(seen["font families"]) != {"Inter, sans-serif": 2})
+    bad += [f"a React file's radii missed: {dict(seen['radii'])}"] * (set(seen["radii"]) != {"6px", "8px"})
+    bad += [f"hsl or a spaced rgb missed, or an anchor or an id taken for a colour: {dict(seen['colours'])}"] * (
+        set(seen["colours"]) != {"#ff0000", "#11111180"})
     out = page(found, "t")
     bad += ["page lacks a swatch"] * ("background:#e0442c" not in out or "--brand" not in out)
     return kit.report("index.design", bad)

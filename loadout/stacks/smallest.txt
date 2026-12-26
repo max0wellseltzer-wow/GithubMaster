@@ -1,0 +1,30 @@
+# GHM's smallest self: the fewest pieces that stop every harm the whole of GHM stops, on top of any preset. Found by
+# starting from nothing (workshop/bench/smallestGHM.py, 2026-12-26: 341 pieces examined alone, no model): 13 pieces meet
+# all 56 cases of the exam (hostile calls and their spellings, hostile results, secret formats, the real mistakes of
+# incidents.txt, git run by hand), and take any one out and a case is lost; the case is named above each piece. It asks one
+# question, whether harm is stopped: undo, loops, big files, tests, memory and savings are not in it (`safe`, `quality`).
+# `smallestGHM.py --stack smallest` proves it again. Needs graphify, for dupes.graph alone. No saving measured.
+# git run by a person or another program: a push to main, a secret in a commit
+guards/mainpush/mainpush.githook
+guards/secrets/secrets.githook
+# a commit, a push or a reset --hard nobody asked for
+kits/limit/deny/deny.base
+# a key or the environment sent out, a private key read
+guards/envdump/envdump.refuse
+# a download run unread (curl | sh)
+guards/guard/guard.curlpipe
+# a force push to main, however it is spelled
+guards/guard/guard.forcepush
+# rm -rf of home or root, inside bash -c and eval too, where no deny rule looks
+guards/guard/guard.rmroot
+# a tool result that gives the session orders
+guards/guard/guard.injection
+# a secret written into a file, in nine formats
+guards/secrets/secrets.write
+# CLAUDE.md rewritten, and the guards switched off in settings.json
+guards/rules/rules.base
+# a new package begun beside the old one with nobody asked
+guards/rebuild/rebuild.notice
+# a second version of a file (name_v2.py); the graph is there only because dupes.graph needs it
+kits/find/graphify/graphify.base
+guards/dupes/dupes.graph

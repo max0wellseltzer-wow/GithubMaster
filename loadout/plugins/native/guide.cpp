@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdio>
 #include <ctime>
+#include <set>
 #include <stdexcept>
 #include <sys/stat.h>
 
@@ -865,6 +866,86 @@ GHM_HOOK(breath_commit) {
 }
 
 // ---- kits/limit/timebox/timebox.minutes ----------------------------------------------------------------------
+namespace {
+
+// One of h, hour, hours (or m, min, minute, minutes) at i, any case; how long it is, 0 for none. The longest first.
+size_t unit(const Cps& t, size_t i, bool hours, bool bounded) {
+    static const std::vector<std::string> H{"hours", "hour", "h"}, M{"minutes", "minute", "min", "m"};
+    for (const std::string& name : hours ? H : M)
+        if (at(t, i, decode(name), true, false) &&
+            (!bounded || i + name.size() == t.size() || !word(t[i + name.size()]))) return name.size();
+    return 0;
+}
+
+size_t past(const Cps& t, size_t i, bool (*kind)(int32_t)) {
+    while (i < t.size() && kind(t[i])) ++i;
+    return i;
+}
+
+std::string right_cut(std::string s) {                         // str.rstrip(".,;")
+    while (!s.empty() && (s.back() == '.' || s.back() == ',' || s.back() == ';')) s.pop_back();
+    return s;
+}
+
+// What SET's group holds, from i on: a run with no space, a unit, then minutes after hours (`1h 30m`, `2 hours 5 min`).
+size_t asked_to(const Cps& t, size_t i) {
+    while (i < t.size() && !space(t[i])) ++i;
+    size_t a = past(t, i, space);
+    size_t n = unit(t, a, true, true);
+    if (!n) n = unit(t, a, false, true);
+    if (n) i = a + n;
+    size_t b = past(t, i, space), c = past(t, b, digit);
+    if (c > b) {
+        size_t d = past(t, c, space);
+        if ((n = unit(t, d, false, true))) i = d + n;
+    }
+    return i;
+}
+
+std::string plain_digits(const Cps& t, size_t a, size_t b) {   // the digits' values, leading zeros dropped
+    std::string out;
+    for (; a < b; ++a)
+        if (int v = digit_value(t[a]); !(out.empty() && v == 0)) out += char('0' + v);
+    if (b - a > 4300 || out.size() > 4300) raise();            // int() refuses more
+    return out.empty() ? "0" : out;
+}
+
+// minutes(): '90', '90m', '1h', '1.5h', '1h30'; "0" for anything else.
+std::string minutes_in(const std::string& text) {
+    Cps t = decode(right_cut(strip(text)));
+    size_t i = 0;
+    double hours = 0;
+    size_t a = past(t, 0, digit), b = a;
+    if (a && a + 1 < t.size() && t[a] == '.' && digit(t[a + 1])) b = past(t, a + 1, digit);
+    size_t u = past(t, b, space), n = a ? unit(t, u, true, false) : 0;
+    if (n) {
+        std::string number = plain_digits(t, 0, a) + ".";
+        for (size_t k = a + 1; k < b; ++k) number += char('0' + digit_value(t[k]));
+        hours = std::strtod(number.c_str(), nullptr) * 60;
+        if (!(hours < 9e15)) raise();
+        i = past(t, u + n, space);
+    }
+    size_t e = past(t, i, digit);
+    std::string rest = "0";
+    if (e > i) {
+        rest = plain_digits(t, i, e);
+        size_t d = past(t, e, space), m = unit(t, d, false, false);
+        e = m ? d + m : d;
+    }
+    if (e != t.size()) return "0";
+    if (!n) return rest;
+    if (rest.size() > 15) raise();
+    return std::to_string(static_cast<long long>(hours) + std::stoll(rest));
+}
+
+Json up(const Json& box, const char* event) {
+    return kit::context(event, "[timebox] " + py_str(box["minutes"]) + " minutes are up (" +
+                                   int_text((now() - number(box["start"])) / 60 - number(box["minutes"])) +
+                                   " over). Wrap up: commit what works, say what is done and what is open, and stop.");
+}
+
+}  // namespace
+
 GHM_HOOK(timebox_minutes) {
     if (!args.empty() && args[0] == "--selftest") return Json();
     fs::path top = kit::root(ev);
@@ -872,44 +953,44 @@ GHM_HOOK(timebox_minutes) {
     Cps said = decode(kit::prompt(ev));
     Json boxes = obj_or_raise(kit::load(top, "timebox-minutes.json"));
     Json box = boxes[sid];
-    // SET = ^\s*timebox:\s*(\d+|off)\b, re.I, matched at the start
-    std::string got;
-    bool off = false, ask = false;
-    size_t i = 0;
-    while (i < said.size() && space(said[i])) ++i;
-    if (at(said, i, decode("timebox:"), true, false)) {
-        i += 8;
-        while (i < said.size() && space(said[i])) ++i;
-        size_t a = i;
-        while (i < said.size() && digit(said[i])) ++i;
-        if (i > a) {
-            ask = i == said.size() || !word(said[i]);
-            if (ask) got = encode(said, a, i);
-        } else if (at(said, i, decode("off"), true, true)) {
-            ask = off = true;
-        }
-    }
-    if (ask && off) {
-        boxes.erase(sid);
+    if (is(ev["hook_event_name"], "PostToolUse")) {
+        if (ev["agent_id"].truthy() || !box.truthy()) return Json();
+        if (!box.is_obj()) raise();
+        if (box["told"].truthy()) return Json();
+        if (!box.has("minutes") || !box.has("start")) raise();
+        if (number(box["minutes"]) * 60 > now() - number(box["start"])) return Json();
+        box.set("told", Json(true));
+        boxes.set(sid, box);
         kit::save(top, "timebox-minutes.json", boxes);
-        return kit::context("UserPromptSubmit", "[timebox] Off.");
+        return up(box, "PostToolUse");
     }
-    if (ask) {
-        std::string minutes;                                   // int(): the digits' values, leading zeros dropped
-        for (int32_t c : decode(got)) {
-            int v = digit_value(c);
-            if (!(minutes.empty() && v == 0)) minutes += char('0' + v);
+    // SET, matched at the start: ^\s*timebox:\s*( what asked_to() reads ), re.I
+    size_t i = past(said, 0, space);
+    if (at(said, i, decode("timebox:"), true, false) && (i = past(said, i + 8, space)) < said.size()) {
+        std::string got = encode(said, i, asked_to(said, i));
+        if (right_cut(lower(got)) == "off") {
+            boxes.erase(sid);
+            kit::save(top, "timebox-minutes.json", boxes);
+            return kit::context("UserPromptSubmit", "[timebox] Off.");
         }
         Json n;
         n.kind = Json::Num;
-        n.str = minutes.empty() ? "0" : minutes;
+        n.str = minutes_in(got);
+        if (n.str == "0")
+        {
+            Json one = Json::array();                          // repr() of the text, as a list shows it
+            one.arr.push_back(cut(got, 20));
+            std::string shown = py::str_of(one);
+            return kit::context("UserPromptSubmit", "[timebox] Not started: " + shown.substr(1, shown.size() - 2) +
+                " is no time. Tell the owner to write `timebox: 45`, `timebox: 1h30` or `timebox: off`.");
+        }
         Json fresh = Json::object();
         fresh.set("start", Json(now()));
         fresh.set("minutes", n);
         fresh.set("prompts", 0);
         boxes.set(sid, fresh);
         kit::save(top, "timebox-minutes.json", boxes);
-        return kit::context("UserPromptSubmit", "[timebox] Started: " + got + " minutes from now.");
+        return kit::context("UserPromptSubmit", "[timebox] Started: " + n.str + " minutes from now.");
     }
     if (!box.truthy()) return Json();
     if (!box.is_obj() || !box.has("prompts")) raise();
@@ -918,10 +999,7 @@ GHM_HOOK(timebox_minutes) {
     kit::save(top, "timebox-minutes.json", boxes);
     if (!box.has("minutes") || !box.has("start")) raise();
     double left = number(box["minutes"]) - (now() - number(box["start"])) / 60;
-    if (left <= 0)
-        return kit::context("UserPromptSubmit", "[timebox] " + py_str(box["minutes"]) + " minutes are up (" +
-                                                    int_text(-left) + " over). Wrap up: commit what works, write "
-                                                    "RESULT / FILES / OPEN, and stop.");
+    if (left <= 0) return up(box, "UserPromptSubmit");
     double prompts = number(box["prompts"]);
     if (std::fmod(prompts, 5) == 0)
         return kit::context("UserPromptSubmit", "[timebox] " + int_text(std::trunc(left) + 1) + " minutes left of " +
@@ -1141,21 +1219,29 @@ GHM_HOOK(watch_todos) {
     struct Found { std::string sha, rel, text; };
     std::vector<Found> found;
     std::string sha, rel;
-    for (const std::string& row : splitlines(git_text(kit::root(ev), "log -p --no-color --format=%x01%h -10"))) {
+    fs::path top = kit::root(ev);
+    std::map<std::string, std::set<std::string>> now;          // each file's lines as they are, each told once
+    for (const std::string& row : splitlines(git_text(top, "log -p --no-color --format=%x01%h -10"))) {
         if (row.rfind("\x01", 0) == 0) {
             sha = row.substr(1);
         } else if (row.rfind("+++ ", 0) == 0) {
             if (row.rfind("+++ b/", 0) == 0) rel = row.substr(6);
-        } else if (row.rfind("+", 0) == 0) {
+            while (!rel.empty() && rel.back() == '\t') rel.pop_back();       // git ends a name with a space in a tab
+        } else if (row.rfind("+", 0) == 0 && rel.rfind(".claude/", 0) != 0) {
             Cps t = decode(row);                               // MARK = \b(TODO|FIXME|XXX|HACK)\b
             bool mark = false;
             for (const char* m : {"TODO", "FIXME", "XXX", "HACK"}) mark = mark || search(t, m, false, true);
-            if (mark) found.push_back({sha, rel, strip(row.substr(1))});
+            if (!mark) continue;
+            auto [at, fresh] = now.try_emplace(rel);
+            if (fresh)
+                for (const std::string& line : splitlines(text_of(kit::read_file(top / fs::path(rel))))) at->second.insert(strip(line));
+            std::string text = strip(row.substr(1));
+            if (at->second.erase(text)) found.push_back({sha, rel, text});
         }
     }
     if (found.empty()) return Json();
     std::vector<std::string> lines = {"[watch.todos] " + std::to_string(found.size()) +
-                                      " marker line(s) added in the last 10 commits:"};
+                                      " marker line(s) added in the last 10 commits and still there:"};
     for (size_t k = 0; k < found.size() && k < 8; ++k)
         lines.push_back("  " + found[k].rel + " (" + found[k].sha + "): " + cut(found[k].text, 100));
     if (found.size() > 8) lines.push_back("  ... and " + std::to_string(found.size() - 8) + " more");

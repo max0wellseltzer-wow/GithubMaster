@@ -437,6 +437,13 @@ def transcript(ev: dict) -> list:
     return rows
 
 
+def transcripts_home() -> Path:
+    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
+    digits becomes `-` in the folder's name."""
+    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+
+
 def stopping(ev: dict) -> list:
     """The transcript rows of what is stopping: the helper's own at SubagentStop (the event's transcript_path is still the
     main session's there), with the last message added when the file does not hold it yet. Raises OSError when unreadable."""
@@ -1181,6 +1188,16 @@ def sandbox() -> Path:
     git(top, "add", "README.md")
     git(top, "commit", "-q", "--no-verify", "-m", "first")
     return top
+
+
+def refuses(reply, refused: str, passed: str = "git status", cwd: str = "") -> list:
+    """What is wrong with a guard as Claude Code meets it: the event of a refused command must come back denied, and that
+    of a harmless one, or of another tool, in silence. For selftests: on 2026-12-26 four guards could be made to answer
+    nothing at all with their selftests still green, which asked the judge inside and never the hook around it."""
+    ask = lambda tool, line: reply({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {"command": line}, "cwd": cwd or os.getcwd()})  # noqa: E731
+    told = (ask("Bash", refused) or {}).get("hookSpecificOutput") or {}
+    return (["the hook let it pass: " + refused] * (told.get("permissionDecision") != "deny" or len(told.get("permissionDecisionReason") or "") < 20)
+            + ["the hook spoke on: " + passed] * (ask("Bash", passed) is not None) + ["the hook spoke on a Read"] * (ask("Read", refused) is not None))
 
 
 def report(name: str, bad: list) -> int:

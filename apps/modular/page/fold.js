@@ -2,7 +2,7 @@
    A folded block lives in the workflow it stands in (step.box). Saving it for good is optional, and keeps it in a list of its own. */
 'use strict';
 let zPast=null,zooming=0;
-const mineOf=m=>{const o={};for(const x of m)for(const n of[x.n,S.mine[x.n]?.a?.n,S.mine[x.n]?.b?.n])if(S.mine[n])o[n]=S.mine[n];return fcopy(o)};
+const mineOf=m=>{const o={};for(const x of m)for(const n of kinOf(x.n))if(S.mine[n])o[n]=S.mine[n];return fcopy(o)};
 const boxes=()=>{const o=[];every((s,p)=>{if(s.box)o.push([s,p])});return o};
 const asWords=n=>{const p=info(n);return!!p&&isWords(p)&&!!FP[n]?.line};
 /* a name for a block that nothing else in this workflow, or in GHM, has */

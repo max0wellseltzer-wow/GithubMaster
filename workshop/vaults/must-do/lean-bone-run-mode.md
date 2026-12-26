@@ -1,5 +1,8 @@
 # lean-bone: the pick for long, multi-session and multi-project work (GithubMaster side)
 
+**Done 2026-12-26**: lean-bone.json holds the race, preset-picker has both rows, ship-guarded says its limit; the bugs were fixed before.
+The race's rows stay in the ember repo. Kept because deleting a file here needs Max's yes (`config/renames.txt`).
+
 Max, 2026-12-06: "I need the best preset for long context intensive multisession projects and multi project
 sessions" -> race -> "that works, implement it" -> "save it in a must do folder for deck AND githubmaster".
 Deck side: `deck-admin-agent.md` (beside this file).

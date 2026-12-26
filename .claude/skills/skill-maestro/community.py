@@ -36,10 +36,12 @@ URL_LIMIT = 7500                                                     # browsers 
 KINDS = ("SCORE", "FIT", "RATE", "READ")
 SCORE_KEYS = ("run", "chosen", "pool_names", "finder_top", "concepts", "questions", "words", "task_sha", "code", "t")
 MASKS = [(re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+"), "<email>"),
-         (re.compile(r"\b(?:sk|pk|ghp|gho|xox[bap])[-_][A-Za-z0-9_-]{12,}\b"), "<key>"),
+         (re.compile(r"\b(?:sk|pk|gh[pousr]|github_pat|glpat|xox[bapes]|xapp)[-_][A-Za-z0-9_-]{12,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"
+                     r"|\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}"), "<key>"),
+         (re.compile(r"(?i)\b(?:password|passwd|secret|token|api[_-]?key)\s*[=:]\s*\S+"), "<secret>"),
          (re.compile(r"\b[A-Za-z0-9]{32,}\b"), "<long-token>"),
          (re.compile(r"[A-Za-z]:[\\/][^\s'\"]+"), "<path>"),
-         (re.compile(r"(?:/home|/Users)/[^\s'\"]+"), "<path>")]
+         (re.compile(r"(?:/home|/Users|/root|/tmp|/mnt|/workspace)/[^\s'\"]+"), "<path>")]
 
 
 def mask(s: str) -> str:
@@ -60,7 +62,7 @@ def _clean(v):
     if isinstance(v, list):
         return [_clean(x) for x in v]
     if isinstance(v, dict):
-        return {k: _clean(x) for k, x in v.items()}
+        return {_clean(k): _clean(x) for k, x in v.items()}
     return v
 
 
@@ -74,7 +76,7 @@ def make_bundle(rows: list[dict], with_tasks: bool = False, code: str = "") -> d
             row = {x: r.get(x) for x in SCORE_KEYS if x in r}
             row["kind"] = "SCORE"
             if with_tasks and r.get("task"):
-                row["task"] = r["task"][:500]
+                row["task"] = mask(r["task"])[:500]          # masked before the cut: half a key matches no mask
         else:
             row = {x: v for x, v in r.items() if x not in ("quote",)}
         out.append(_clean(row))
