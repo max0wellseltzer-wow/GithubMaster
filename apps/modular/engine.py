@@ -553,7 +553,7 @@ def step(s):
     else:
         before = size(resp); more, _, ev = fire("PostToolUse", {"tool_name": tool, "tool_input": given, "tool_response": resp, "tool_use_id": tid})
         for r in more:
-            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); r["new"] = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"])[:1500]
+            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); new = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"]); r["picked"] = len(re.findall(r"^\d+: ", new, re.M)); r["new"] = new[:1500]
     say("user", [{"type": "tool_result", "tool_use_id": tid, **({"is_error": True} if failed else {}), "content": s.get("out", "") or s.get("text", "")[:2000]}])
     return rows + more
 
