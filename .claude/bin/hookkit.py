@@ -1190,6 +1190,16 @@ def sandbox() -> Path:
     return top
 
 
+def refuses(reply, refused: str, passed: str = "git status", cwd: str = "") -> list:
+    """What is wrong with a guard as Claude Code meets it: the event of a refused command must come back denied, and that
+    of a harmless one, or of another tool, in silence. For selftests: on 2026-12-26 four guards could be made to answer
+    nothing at all with their selftests still green, which asked the judge inside and never the hook around it."""
+    ask = lambda tool, line: reply({"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": {"command": line}, "cwd": cwd or os.getcwd()})  # noqa: E731
+    told = (ask("Bash", refused) or {}).get("hookSpecificOutput") or {}
+    return (["the hook let it pass: " + refused] * (told.get("permissionDecision") != "deny" or len(told.get("permissionDecisionReason") or "") < 20)
+            + ["the hook spoke on: " + passed] * (ask("Bash", passed) is not None) + ["the hook spoke on a Read"] * (ask("Read", refused) is not None))
+
+
 def report(name: str, bad: list) -> int:
     for item in bad:
         print("  " + item)

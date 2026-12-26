@@ -290,6 +290,7 @@ def selftest() -> int:
             "guard.running" not in judge(f"pkill {name.swapcase()}", theirs))
         bad += ["a taskkill of the owner's work was allowed"] * (str(child.pid) not in judge(f"taskkill //F //PID {child.pid}", theirs)
                                                                  or "guard.running" not in judge(f"taskkill /IM {name}* /F", theirs))
+        bad += kit.refuses(lambda ev: reply(ev, theirs), f"kill {child.pid}", f"kill -0 {child.pid}", cwd=str(kit.sandbox()))
         bad += ["taskkill's targets were misread"] * (targets("taskkill.exe /F /PID 12 /T; taskkill //IM a.exe") != [("pid", "12"), ("name", "a.exe")])
         bad += [f"the owner's work was not protected: {line.replace(str(child.pid), 'PID')}" for line in
                 kit.disguised(f"kill -9 {child.pid}") + kit.disguised(f"pkill {name}") if not judge(line, theirs)]
