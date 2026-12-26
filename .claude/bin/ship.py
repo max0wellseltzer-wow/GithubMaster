@@ -290,6 +290,16 @@ def missed(runs: list) -> str:
     return f"{len(odd)} of {len(runs)} checks {UNRUN} ({names}{', ...' if len(odd) > 4 else ''})" if odd else ""
 
 
+def unmanned(owner: str, repo: str, run: dict) -> str:
+    """The workflow run id of a cancelled Actions job that no runner ever took (no runner name, no step): the one kind
+    of unrun check a re-run can settle. Empty for any other, and when GitHub does not say."""
+    ids = re.search(r"/actions/runs/(\d+)/job/(\d+)", run.get("details_url") or "")
+    if not ids or run.get("conclusion") != "cancelled" or (run.get("app") or {}).get("slug") != "github-actions":
+        return ""
+    job = api(f"repos/{owner}/{repo}/actions/jobs/{ids.group(2)}")
+    return "" if not isinstance(job, dict) or job.get("runner_name") or job.get("steps") else ids.group(1)
+
+
 def look(top: Path, rerun: bool = True) -> tuple[str, str]:
     """One look at the PR's checks. Returns (READY|WAITING|STOP, text). rerun=False: the caller knows the one re-run
     for this head is spent (the factory's ledger outlives this checkout's memory), so a flake or an unassigned job stops."""
@@ -329,14 +339,12 @@ def look(top: Path, rerun: bool = True) -> tuple[str, str]:
         return "WAITING", f"flaky job(s) re-run once: look again later ({url})"
     stalled: list = []                           # the workflow runs whose job no runner ever took
     for idle in odd:
-        ids = re.search(r"/actions/runs/(\d+)/job/(\d+)", idle.get("details_url") or "")
-        actions = idle.get("conclusion") == "cancelled" and (idle.get("app") or {}).get("slug") == "github-actions"
-        job = api(f"repos/{owner}/{repo}/actions/jobs/{ids.group(2)}") if ids and actions else None
-        if not isinstance(job, dict) or job.get("runner_name") or job.get("steps"):
+        run_id = unmanned(owner, repo, idle)
+        if not run_id:
             return "STOP", f"{miss}: not green, and no re-run of ship's will settle it; re-run it or decide by hand ({url})"
-        if ids.group(1) in reruns or not rerun:
+        if run_id in reruns or not rerun:
             return "STOP", f"{miss}: no runner took it, again after one re-run; a person decides ({url})"
-        stalled += [ids.group(1)] * (ids.group(1) not in stalled)
+        stalled += [run_id] * (run_id not in stalled)
     for run_id in stalled:
         gh(["api", "-X", "POST", f"repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs"])
         reruns.append(run_id)

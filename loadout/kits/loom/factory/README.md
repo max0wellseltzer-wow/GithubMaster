@@ -33,7 +33,8 @@ on the issue and the label `factory:working` is added.
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
 proved at the PR's exact commit, green, small, and outside every high-risk path. Everything else waits for you.
-After a merge it watches the default branch; a red one is reverted by a pull request.
+After a merge it watches the default branch; a red one is reverted by a pull request. A check that did not run there
+(cancelled, never given a runner) is not green: you are told which, and the ticket stays open.
 
 Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"`, then the same command with
 `tick` in place of `add "a title"`. `ghm factory` alone prints every word it knows.

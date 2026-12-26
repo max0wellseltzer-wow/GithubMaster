@@ -20,8 +20,10 @@ look      merged by a person: recorded. Closed unmerged: the owner is asked. Che
           once that it is ready, with the risk and why.
 watch     after a merge: main's checks at the merge commit. Green closes the ticket. Red (not a flake, re-run once)
           makes a revert branch and PR; `revert: "merge"` merges it and sends the job back to a run with main's
-          failure, `revert: "pr"` (default) asks the owner to merge it. No check within `watch_minutes` closes the
-          ticket and says main was not proved.
+          failure, `revert: "pr"` (default) asks the owner to merge it. A check that did not run (cancelled, waiting
+          for an approval, stale) is neither: nothing is reverted and the ticket stays open. One no runner took is re-run
+          once (the same one re-run a flake gets); else the owner is told once which checks, and main is still watched.
+          No check within `watch_minutes` closes the ticket and says main was not proved.
 A PR opened with the workflow's own token starts no workflow (GitHub's rule), so when the recipe names
 `ci.dispatch` (a workflow file with `workflow_dispatch`), it is started on the branch after each push and on the
 trunk after a merge. Never force-pushes; never pushes to the trunk: a revert is a PR like any other change.
@@ -225,19 +227,32 @@ def revert(job, top: Path, sha: str, detail: str) -> str:
     return "asked"
 
 
+def unproved(job, sha: str, detail: str) -> str:
+    """Main has a check that did not run: the owner is told once for each such finding, and the job stays merged, so a
+    re-run by hand that ends green still closes the ticket. No revert: an unrun check says nothing against the change."""
+    detail = detail[:500]
+    if not any(e.get("ev") == "main" and e.get("state") == "unrun" and e.get("sha") == sha and e.get("detail") == detail for e in job.events):
+        job.add("main", state="unrun", sha=sha, detail=detail)
+        job.tell(f"**Main is not proved.** Merged as `{sha[:10]}`, but {detail}. That says nothing against the change, so nothing was "
+                 "reverted, and this ticket stays open. Re-run the check(s) on GitHub: the factory closes the ticket when main is "
+                 "green. `/factory stop` ends the watch without that.")
+    return "unrun"
+
+
 def watch(job, top: Path) -> str:
-    """One look at main after the job's merge: green, red, flake or waiting."""
+    """One look at main after the job's merge: green, flake (re-run once), unrun (the owner's), waiting, unwatched, or
+    what revert made of a red one."""
     ship, recipe_mod = tools()
     state, recipe = job.state, recipe_mod.load(top)
     owner, name = ship.slug(top)
     sha = state["merged"]
-    runs = (ship.api(f"repos/{owner}/{name}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or [] if sha else []
+    runs = ship.live((ship.api(f"repos/{owner}/{name}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or []) if sha else []
+    reruns = [e for e in job.events if e.get("ev") == "main" and e.get("state") == "flake"]
     failed = [r for r in runs if r.get("conclusion") in ship.FAILED]
     if failed:
         verdicts = [ship.judge(owner, name, r) for r in failed]
         again = [r for r in failed if "/actions/runs/" in (r.get("details_url") or "")]
-        if all(v.startswith("FLAKE") for v in verdicts) and len(again) == len(failed) and not any(
-                e.get("ev") == "main" and e.get("state") == "flake" for e in job.events):
+        if all(v.startswith("FLAKE") for v in verdicts) and len(again) == len(failed) and not reruns:
             for r in again:
                 run_id = r["details_url"].split("/actions/runs/")[1].split("/")[0]
                 ship.api(f"repos/{owner}/{name}/actions/runs/{run_id}/rerun-failed-jobs", method="POST")
@@ -245,12 +260,25 @@ def watch(job, top: Path) -> str:
             return "flake"
         detail = "; ".join(f"{r.get('name', 'a check')}: {v or 'failed'}" for r, v in zip(failed, verdicts))[:500]
         return revert(job, top, sha, detail)
-    if runs and all(r.get("status") == "completed" for r in runs):
+    miss, pending = ship.missed(runs), [r.get("name", "a check") for r in runs if r.get("status") != "completed"]
+    here = [e.get("at", 0.0) for e in reruns if e.get("sha") == sha]                # a re-run gets the whole window again
+    late = job.now() - max([state["since"], *here]) > recipe["watch_minutes"] * 60
+    if miss and not pending and not reruns:                 # GitHub re-runs nothing in a run that still has a job going
+        idle = [ship.unmanned(owner, name, r) for r in ship.unrun(runs)]
+        if all(idle):
+            for run_id in dict.fromkeys(idle):
+                ship.api(f"repos/{owner}/{name}/actions/runs/{run_id}/rerun-failed-jobs", method="POST")
+            job.add("main", state="flake", sha=sha, detail=f"{miss}: no runner took it, re-run once")
+            return "flake"
+    if (miss and (late or not pending)) or (pending and here and late):
+        slow = f"{len(pending)} of {len(runs)} checks still not finished ({', '.join(pending[:4])}{', ...' if len(pending) > 4 else ''})"
+        return unproved(job, sha, "; ".join([miss] * bool(miss) + [slow] * bool(pending)))
+    if runs and not pending:
         job.add("main", state="green", sha=sha)
         job.tell(f"**Done.** Merged as `{sha[:10]}`, and main's {len(runs)} check(s) are green there.")
         job.add("closed")
         return "green"
-    if job.now() - state["since"] > recipe["watch_minutes"] * 60:
+    if late:
         job.add("main", state="unwatched", sha=sha)
         job.tell(f"**Merged** as `{sha[:10]}`. No check finished on main within {recipe['watch_minutes']} minutes, so main was not "
                  "proved by anything; the ticket is closed.")
@@ -496,7 +524,33 @@ def selftest() -> int:
             # merged by the owner, main green: the ticket closes
             hub.prs[3].update(state="closed", merged=True, merge_commit_sha="f" * 40, merged_by={"login": "max"})
             bad += ["the owner's merge was not recorded"] * (look(job, top) != "merged")
-            hub.runs["f" * 40] = [{"name": "tests", "status": "completed", "conclusion": "success"}]
+            # a check on main that did not run: never green, never a closed ticket, never a revert. No runner took it: one
+            # re-run, by the ledger's count. Else the owner is told once which checks, and main is still watched
+            good, sha3 = {"name": "tests", "status": "completed", "conclusion": "success"}, "f" * 40
+            idle, taken = {"runner_name": None, "steps": []}, {"runner_name": "mac-3", "steps": [{"name": "Set up job"}]}
+            told = lambda: [c["body"] for c in place.comments(number) if "Main is not proved" in c["body"]]   # noqa: E731
+            before = asked()
+            for what, runs, its_job, later, want, posts, tells, named in (
+                    ("cancelled after a runner took it", [good, mac], taken, 0, "unrun", 0, 1, "mac: cancelled"),
+                    ("the same, looked at again", [good, mac], taken, 0, "unrun", 0, 1, "mac: cancelled"),
+                    ("waits for an approval", [good, {**mac, "name": "deploy", "conclusion": "action_required"}], idle, 0, "unrun", 0, 2, "deploy: action_required"),
+                    ("stale", [good, {**mac, "name": "old", "conclusion": "stale"}], idle, 0, "unrun", 0, 3, "old: stale"),
+                    ("one with no runner beside one that had an approval to wait for", [mac, {**mac, "name": "gate", "conclusion": "action_required"}],
+                     idle, 0, "unrun", 0, 4, "gate: action_required"),
+                    ("no runner, another check still going", [{**good, "status": "in_progress", "conclusion": None}, {**mac, "name": "win"}], idle, 0,
+                     "waiting", 0, 4, ""),
+                    ("no runner took it", [good, {**mac, "name": "win"}], idle, 61, "flake", 1, 4, ""),
+                    ("the re-run waits for a runner", [good, {**mac, "name": "win", "status": "queued", "conclusion": None}], idle, 0, "waiting", 1, 4, ""),
+                    ("the re-run never got one either", [good, {**mac, "name": "win", "status": "queued", "conclusion": None}], idle, 61, "unrun", 1, 5, "win"),
+                    ("no runner took it twice", [good, {**mac, "name": "win"}], idle, 0, "unrun", 1, 6, "win: cancelled")):
+                hub.runs[sha3], hub.jobs["88"] = runs, its_job
+                clock[0] += later * 60
+                got = watch(job, top)
+                bad += [f"main, {what}: watch said {got}, re-runs asked {asked() - before}, told {len(told())}, stage {job.state['stage']}"] * (
+                    got != want or asked() - before != posts or len(told()) != tells or named not in (told() or [""])[-1]
+                    or job.state["stage"] != "merged" or not place._read(number)["open"] or len(hub.prs) != 3)
+            # merged green in the end: a cancelled run that a newer suite ran again does not count
+            hub.runs[sha3] = [{**mac, "check_suite": {"id": 1}}, {**mac, "conclusion": "success", "check_suite": {"id": 2}}, good]
             bad += ["a green main did not close the ticket"] * (watch(job, top) != "green" or place._read(number)["open"])
             # a question: the job waits, and says so once on the issue
             two = place.file("Let people comment")
