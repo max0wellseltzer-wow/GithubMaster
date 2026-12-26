@@ -113,7 +113,14 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "git checkout feature && git branch --set-upstream-to=origin/main && git -c push.default=upstream push",
           "git config set push.default matching && git push", "git config push.default simple && git checkout feature && git push",
           "git push --dry-run origin main", "git push -n origin main", "git push --dry origin main; git push origin main", "git push -on origin main",
-          "git push --force --force-with-lease origin topic", "git push --force-with-lease origin main"]
+          "git push --force --force-with-lease origin topic", "git push --force-with-lease origin main",
+          # a step that may fail leaves the push where it began (2026-12-26)
+          "git checkout -b feature; git push", "git checkout -b feature\ngit push", "git switch topic || true; git push", "git checkout topic | cat && git push",
+          "git checkout topic 2>&1 && git push -u origin HEAD 2>&1 | tail -3", "git checkout topic 2>/dev/null; git push", "! git checkout topic && git push",
+          "eval 'git checkout topic; true' && git push", "git checkout -b n \\\n && git commit -m 'a; b' && git push", "git checkout -b n && git commit -m \"a \\\" ; b\" && git push",
+          "git checkout -p topic && git push", "git branch -u origin/main; git -c push.default=upstream push", "git config push.default matching; git push",
+          "git push -o --dry-run origin main", "git push -o x --dry-run origin main", "git push --dry-run --no-dry-run origin main", "git push -- origin --dry-run",
+          "git push origin topic; git checkout topic; git push"]
 KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
         "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
         "nothing here", "AKIA1",
