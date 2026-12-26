@@ -193,6 +193,8 @@ Task 8 (session_012R3CnaaEJ7j6UeursVtYAG, no paid run):
 Task 7's start cuts, paired (2026-12-18, Max's yes; haiku, 3 runs a side; bench stop now 99.5% of the window):
 - headroom-exam: `--paired lean-deep lean-deep@GHM_START=full`: **WIN for the cut start**, better on 6 of 6
   questions, right 18/18 against 12/18, sign test p = 0.031. Cost a run $0.18-0.19 against $0.14-0.18. The cut stays.
+  Re-read 2026-12-19 after master's merge (all pooled headroom rows, 5 runs a side): still **WIN**, better on 6 of 6,
+  right 24/30 against 18/30, p = 0.031. memory-exam re-read: still **TIE**, 13/18 against 14/18. No restore needed.
   One cut-arm run (2026-12-16) predates exam_told, so it started with the louder doctor list; it still went 6/6.
 - memory-exam: `--paired spark-long spark-long@GHM_START=full`: **TIE**, right 13/18 against 14/18, one question
   parted (copy-cells, 1/3 against 2/3: a note neither start shows, so not the cut). memory.py's cut stays.
