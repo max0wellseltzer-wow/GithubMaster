@@ -2,7 +2,8 @@
 
     python -B shell_dice.py [N] [bare|patched]
 
-Counts how often two copies agree, and how often the copy really drew (its shell ran) rather than thought of a name.
+Counts how many different answers the copies gave. It does not check that the shell really drew the pick: a copy
+that ran no command and named a port by feel counts the same (a blind grader caught this claim, 2026-12-25).
 """
 import collections
 import concurrent.futures as cf
