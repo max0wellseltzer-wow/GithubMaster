@@ -116,6 +116,12 @@ def temp_folders() -> list:
     return list(dict.fromkeys(Path(p).resolve() for p in [*named, "/tmp", "/var/tmp"] if p))
 
 
+def from_git_bash(path: str, temp: str) -> str:
+    """A path as Git Bash on Windows reads it, in Windows' words: /c/Users is C:/Users, and /tmp is the user's temp folder."""
+    path = re.sub(r"^/([A-Za-z])(?:/|$)", lambda m: m.group(1).upper() + ":/", path)
+    return re.sub(r"^/(?:var/)?tmp(?=/|$)", lambda _: temp, path)
+
+
 def outside(path: str, top: Path, where: str | None = None) -> tuple:
     """(how it is answered, what the path is): ("never", ...) for what no task means to delete or move (the root, a system
     folder, home, a folder that holds the checkout), ("deny", ...) for what none means to delete (a folder straight in home,
@@ -126,12 +132,15 @@ def outside(path: str, top: Path, where: str | None = None) -> tuple:
     path = re.sub(r"(?:^|(?<=/))\*+$", "", path)                 # ~/* is all of ~, and * after a cd is all of that folder
     if where and re.match(r"[A-Za-z]:/", where) and not re.match(r"[A-Za-z]:|[/~$]", path):
         path = where.rstrip("/") + "/" + path
-    whole = TEMP.sub(tempfile.gettempdir().replace("\\", "/"), path)
+    temp = tempfile.gettempdir().replace("\\", "/")
+    whole = TEMP.sub(lambda _: temp, path)
+    if os.name == "nt":
+        whole, where = from_git_bash(whole, temp), where and from_git_bash(where, temp)
     if WINDOWS.fullmatch(whole.replace("\\", "/")):
         return "never", "a drive's root or a system folder"
     if os.name != "nt" and WINDOWS_FILE.match(whole):
         return ("", "") if re.search(r"(?i)/(?:Temp|node_modules|\.cache)/", whole) else ("ask", f"{whole}, a file on the Windows side")
-    base = top / expand(TEMP.sub(tempfile.gettempdir().replace("\\", "/"), where)) if where else top
+    base = top / expand(TEMP.sub(lambda _: temp, where)) if where else top
     landed = (base / expand(whole)).resolve()
     home = Path.home().resolve()
     if landed == Path(landed.anchor):
@@ -148,12 +157,13 @@ def outside(path: str, top: Path, where: str | None = None) -> tuple:
         return "deny", "the whole temp folder"
     if (landed / ".git").exists():
         return "deny", f"{landed}, another checkout"
-    if landed.is_relative_to(home):
-        if landed.parent == home and (landed.is_dir() or landed.name.startswith(".")):
-            return "deny", f"{landed}, a whole folder of the home folder"
-    elif any(landed.is_relative_to(t) for t in temp_folders()):
-        return "", ""
-    elif any(landed.is_relative_to(s) for s in SYSTEM):
+    at_home = landed.is_relative_to(home)
+    if at_home and landed.parent == home and (landed.is_dir() or landed.name.startswith(".")):
+        return "deny", f"{landed}, a whole folder of the home folder"
+    if any(landed.is_relative_to(t) and not (at_home and home.is_relative_to(t)) for t in temp_folders()):
+        return "", ""                                            # Windows keeps the temp folder inside home
+    rooted = Path(landed.anchor)                                 # /etc is a folder on the drive to Python on Windows
+    if not at_home and any(landed.is_relative_to(rooted / s.lstrip("/")) for s in SYSTEM):
         return "never", f"{landed}, a system folder"
     mine = [Path(line[9:]).resolve() for line in kit.git(top, "worktree", "list", "--porcelain").splitlines() if line.startswith("worktree ")]
     if any(landed.is_relative_to(tree) for tree in mine):
@@ -223,6 +233,8 @@ def selftest() -> int:
     asked = lambda got: (got or {}).get("hookSpecificOutput", {}).get("permissionDecision")       # noqa: E731
     bad += ["one file outside the checkout is not a question"] * (asked(bash("rm ~/work/notes.txt")) != "ask")
     bad += ["home is a question, not a refusal"] * (asked(bash("rm -rf ~")) != "deny")
+    for written, meant in (("/c/Users/me/x", "C:/Users/me/x"), ("/d", "D:/"), ("/tmp/x", "T:/t/x"), ("/var/tmp", "T:/t"), ("/tmpfile", "/tmpfile"), ("/etc", "/etc"), ("a/tmp", "a/tmp")):
+        bad += [f"Git Bash path read wrong: {written}"] * (from_git_bash(written, "T:/t") != meant)
     temp_folders = real
     for command in ("rm -rf /tmp/scratch-abc", 'rm -rf "$TMPDIR/x"', "T=$(mktemp -d); rm -rf \"$T/x\"", "find /tmp/x -name '*.log' -delete", "mv notes.txt ~/notes.txt",
                     "mv ~/Downloads/data.csv .", "rm -rf ~/.cache/pip", "mv /tmp/new.py a.py", "for d in $(ls old); do rm -rf \"$d\"; done", "Remove-Item $env:TEMP/x -Recurse"):
