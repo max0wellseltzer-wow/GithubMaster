@@ -29,6 +29,7 @@ import math
 import os
 import re
 import shutil
+import subprocess
 import sys
 import time
 from collections import Counter
@@ -309,9 +310,11 @@ def switch() -> Path:
 
 
 def haiku(words: list[str]) -> int:
-    """`ghm haiku [on|off]`: whether an unclear question is put to Haiku. Bare: says which."""
+    """`ghm haiku [on|off|try]`: whether an unclear question is put to Haiku. Bare: says which. try: real calls, graded."""
+    if words == ["try"]:
+        return subprocess.run([sys.executable, "-B", str(HERE / "kits/guide/chorus/chorus.five/chorus_five.py"), "--try"]).returncode
     if words not in ([], ["on"], ["off"]):
-        print("usage: ghm haiku [on|off]")
+        print("usage: ghm haiku [on|off|try]")
         return 1
     if words == ["off"]:
         switch().parent.mkdir(parents=True, exist_ok=True)
