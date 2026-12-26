@@ -1,4 +1,4 @@
-"""chorus.five: Haiku helps by itself in five ways that share one page, one daily limit and one off switch.
+"""chorus.five: Haiku helps by itself in five ways that share one page and one off switch.
 
     SessionStart (startup, clear, compact), UserPromptSubmit, PostToolUseFailure (Bash, PowerShell), Stop:
                                     python -S -B .claude/hooks/chorus_five.py --hook
@@ -19,9 +19,9 @@ enforces it. A prompt wakes one voice at most.
 Nothing waits for Haiku: fixed words (no call) decide whether a voice wakes, the call runs in a process of its own, and
 the answer is told at the next prompt or failure. It only tells: Claude hears each line marked as Haiku's guess, and
 nothing is installed, run or written to a tracked file.
-Max, 2026-12-26: "use those liberally if they are that cheap", so the ceiling is money: DOLLARS a day over all folders,
-as Claude Code itself reports it (and CALLS, should it report none). Each call is a row of ~/.githubmaster/haiku-calls.tsv;
-`ghm haiku` sums them up and `ghm haiku off` stops them all. After two failed calls in a row (not signed in, no network) it rests until tomorrow.
+No cap on calls or money (Max, 2026-12-26: "stop with the spending caps ... delete all of them"). Each call is a row of
+~/.githubmaster/haiku-calls.tsv; `ghm haiku` sums today's up and `ghm haiku off` stops them all. After two failed calls in
+a row (not signed in, no network) it tries again ten minutes later.
 What a voice reads (your words, the end of a reply, an error) goes to Haiku by your own `claude`, nowhere else.
 Silent without `claude`, in helper agents, and on every prompt that wakes no voice. Standard library only.
 """
@@ -41,10 +41,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # any kind: kits, guards, checks
 import hookkit as kit  # noqa: E402
 
-DOLLARS, CALLS = 0.25, 500                                                # a day's ceiling, all folders together
-MOST = {"thread": 6, "hint": 12, "lesson": 25, "spark": 12, "ends": 40}   # calls a session
 FOLDER, TURNS = "ghm-chorus", 12                                          # in the git folder; turns kept on a page
 AWAY = 30 * 60                                                            # seconds an earlier session has been quiet
+PAUSE = 10 * 60                                                           # seconds without a call after two failed in a row
 WHO = r"\b(you|claude|(every|each|new|other|your|claude|all) (sessions?|chats?)|sessions|chats|(the |sub)?agents?|helpers?|the bot)\b"
 TROUBLE = re.compile(
     WHO + r"[^.?!\n]{0,30}\b(keeps?|kept|always|never|forg[eo]ts?|constantly|every time|ignor\w+|invent\w*|nuked?|deleted?|wiped|lost|lose|broke|lied?|"
@@ -97,13 +96,15 @@ def calls_today() -> list:
 
 
 def resting() -> bool:
-    """Whether no call may be made now: switched off, inside a voice's own call, no `claude`, the day's calls spent, or two failed in a row."""
+    """Whether no call may be made now: switched off, inside a voice's own call, no `claude`, or two failed in a row just now."""
     if (store() / "haiku-off").is_file() or os.environ.get("GHM_CHORUS") == "off":
         return True
     if not shutil.which("claude") and "GHM_ASK_STUB" not in os.environ:
         return True
     rows = calls_today()
-    return len(rows) >= CALLS or sum(float(row[4]) for row in rows) >= DOLLARS or [row[5] for row in rows[-2:]] == ["failed"] * 2
+    if [row[5] for row in rows[-2:]] != ["failed"] * 2:
+        return False
+    return time.time() - time.mktime(time.strptime(rows[-1][0], "%Y-%m-%dT%H:%M:%S")) < PAUSE
 
 
 def call(voice: str, text: str, system: str) -> str:
@@ -191,11 +192,10 @@ def answered(task: dict) -> tuple:
     return "hint", hint(f"{task['words']} (said before: {old})", top, task["hinted"]) if old and not resting() else ""
 
 
-def send(voice: str, top: Path, sid: str, page: dict, **task) -> None:
+def send(voice: str, top: Path, sid: str, **task) -> None:
     """Start a voice on its own and come straight back."""
-    if resting() or page["calls"].get(voice, 0) >= MOST[voice]:
+    if resting():
         return
-    page["calls"][voice] = page["calls"].get(voice, 0) + 1
     job = kit.own_home(top) / FOLDER / f"{sid}.{voice}.{time.time_ns()}.job"
     job.parent.mkdir(exist_ok=True)
     job.write_text(json.dumps({"voice": voice, "top": str(top), **task}), encoding="utf-8")
@@ -252,21 +252,21 @@ def reply(ev: dict) -> dict | None:
     top, event = kit.root(ev), ev.get("hook_event_name")
     sid = re.sub(r"[^\w-]", "", str(ev.get("session_id") or ""))[:60] or "none"
     name, shared = f"{FOLDER}/{sid}.page.json", f"{FOLDER}/kept.json"
-    page = {"turns": [], "notes": [], "calls": {}, "fails": {}, **kit.load(top, name)}
+    page = {"turns": [], "notes": [], "fails": {}, **kit.load(top, name)}
     kept = {"lessons": [], "hinted": [], **kit.load(top, shared)}
     before, told = json.dumps([page, kept]), ""
     if event == "SessionStart":
         source = ev.get("source")                       # /clear: the page of a moment ago; a compaction: this session's own
         if not resting() and (text := (as_text(page) if len(page["turns"]) >= 3 else "") if source == "compact"
                               else earlier(top, sid, 0 if source == "clear" else AWAY)):
-            send("thread", top, sid, page, text=text)
+            send("thread", top, sid, text=text)
     elif event == "UserPromptSubmit" and (words := kit.asked(ev).strip()):
         told = heard_back(top, sid, page, kept)
         did = page["turns"][-1].get("did", "") if page["turns"] else ""
         voice = wakes(words, bool(did))
         rules = "\n".join(f"{at}. {rule}" for at, rule in enumerate(kept["lessons"], 1)) or "(none)"
         if voice:
-            send(voice, top, sid, page, words=words, hinted=kept["hinted"], lessons=kept["lessons"],
+            send(voice, top, sid, words=words, hinted=kept["hinted"], lessons=kept["lessons"],
                  text=f"Earlier rules:\n{rules}\n\nThe reply ended:\n{did[-1500:]}\n\nThe person answers:\n{words}")
         page["turns"] = (page["turns"] + [{"ask": kit.prompt(ev).strip()[:6000]}])[-TURNS:]
         page["fails"] = {}
@@ -277,11 +277,11 @@ def reply(ev: dict) -> dict | None:
         tries = page["fails"].setdefault(key, [])
         tries.append(f"$ {line[:400]}\n{str(ev.get('error') or '')[-900:]}")
         if key and len(tries) in (2, 4):
-            send("spark", top, sid, page, text="\n\n".join(tries))
+            send("spark", top, sid, text="\n\n".join(tries))
     elif event == "Stop" and page["turns"] and not ev.get("stop_hook_active"):
         turn, did = page["turns"][-1], str(ev.get("last_assistant_message") or "").strip()
         if did and "did" not in turn and several(turn["ask"]) and not did.endswith("?"):
-            send("ends", top, sid, page, text=f"The message:\n{turn['ask']}\n\nThe reply (its end):\n{did[-6000:]}")
+            send("ends", top, sid, text=f"The message:\n{turn['ask']}\n\nThe reply (its end):\n{did[-6000:]}")
         turn["ask"], turn["did"] = turn["ask"][:600], did[-1500:]
     if json.dumps([page, kept]) != before:
         kit.save(top, name, page)
@@ -322,8 +322,7 @@ def tried() -> int:
         print(f"{'ok  ' if good else 'MISS'} {case['voice']:7}{took:5.1f} s  {case['about']}: {' / '.join(said.split(chr(10)))[:300] or '(no answer)'}")
     rows = calls_today()[count:]
     paid, slow = sum(float(row[4]) for row in rows), sorted(took for _, _, took in done)
-    print(f"HAIKU {right} of {len(cases)} as meant; ${paid:.4f} in all, ${paid / len(cases):.5f} a call, {slow[len(slow) // 2]:.1f} s in the middle; "
-          f"the ceiling of ${DOLLARS} a day is about {int(DOLLARS / max(paid / len(cases), 1e-5)):,} such calls")
+    print(f"HAIKU {right} of {len(cases)} as meant; ${paid:.4f} in all, ${paid / len(cases):.5f} a call, {slow[len(slow) // 2]:.1f} s in the middle")
     return 0
 
 
@@ -346,11 +345,10 @@ def selftest() -> int:
 
     def settle() -> None:
         for _ in range(1200):
-            if not [p for p in (top / ".git" / FOLDER).glob("*") if p.suffix == ".job"] and len(calls_today()) >= sent():
+            if not [p for p in (top / ".git" / FOLDER).glob("*") if p.suffix == ".job"]:
                 return
             time.sleep(0.025)
 
-    sent = lambda: sum(sum(kit.load(top, f"{FOLDER}/{p.name}").get("calls", {}).values()) for p in (top / ".git" / FOLDER).glob("*.page.json"))  # noqa: E731
     try:
         os.environ["GHM_DATA"] = data
         turn("add a page for the prices", "Added prices.html.")
@@ -390,7 +388,7 @@ def selftest() -> int:
         bad += ["an earlier session was told of twice"] * bool(earlier(top, "three"))
         cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8")) if (HERE / "cases.json").is_file() else []
         bad += [f"cases.json: {case['about']} is for no voice, or its rule takes an empty answer" for case in cases
-                if case["voice"] not in MOST or re.search(case["want"], "", re.I | re.S)]
+                if case["voice"] not in SAID or re.search(case["want"], "", re.I | re.S)]
         bad += ["the voices wrote nothing in the ledger"] * (len(calls_today()) < 4)
         if tools := loadout():
             sys.path.insert(0, str(tools))
@@ -402,14 +400,16 @@ def selftest() -> int:
             os.environ["GHM_ASK_STUB"] = pick
             bad += ["a piece was offered twice"] * bool(hint("you keep deleting my files", top, [pick]))
             os.environ.pop("GHM_CHORUS", None)
-        for name, set_up in (("switched off", lambda: (Path(data) / "haiku-off").write_text("off")), ("after two failures", lambda: (Path(data) / "haiku-calls.tsv").write_text(
-                f"{time.strftime('%Y-%m-%d')}T00:00:00\thint\t0\t0\t0\tfailed\n" * 2)), ("with the day's money spent", lambda: (Path(data) / "haiku-calls.tsv").write_text(
-                f"{time.strftime('%Y-%m-%d')}T00:00:00\thint\t9\t9\t{DOLLARS / 2}\tok\n" * 2))):
-            os.environ["GHM_ASK_STUB"] = "x"
-            bad += [f"at rest before {name}"] * (name == "switched off" and resting())
-            set_up()
-            bad += [f"a voice would call when {name}"] * (not resting())
-            (Path(data) / "haiku-off").unlink(missing_ok=True)
+        ledger, off = Path(data) / "haiku-calls.tsv", Path(data) / "haiku-off"
+        stamp = lambda ago: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(time.time() - ago))  # noqa: E731
+        for name, row, rests in (("after two failures", f"{stamp(0)}\thint\t0\t0\t0\tfailed\n" * 2, True),
+                                 ("long after two failures", f"{stamp(PAUSE + 60)}\thint\t0\t0\t0\tfailed\n" * 2, False),
+                                 ("after a thousand calls", f"{stamp(0)}\thint\t9\t9\t1\tok\n" * 1000, False)):
+            ledger.write_text(row, encoding="utf-8")
+            bad += [f"{name}: resting is {resting()}"] * (resting() != rests)
+        off.write_text("off", encoding="utf-8")
+        bad += ["a voice would call when switched off"] * (not resting())
+        off.unlink()
         for words, answered, voice in (("no, that's wrong", True, "lesson"), ("no problem, go on", True, ""), ("no, that's wrong", False, ""),
                                        ("you keep forgetting what I told the last session", False, "hint"), ("fix the login bug in auth.py", True, ""),
                                        ("why does the build fail on CI but not locally", True, "")):

@@ -70,7 +70,7 @@ The same day Max said: "use those liberally if they are that cheap and can actua
 - **What Claude Code adds to a call.** The command was pointed at a stand-in server on this computer and its request
   kept: one request, model claude-haiku-5-5, no tools, about 550 tokens of Claude Code's own text, priced by Claude Code
   at $0.10 in and $0.50 out per million. The 2,000 tokens assumed before were too many.
-- **The limits.** 25 cents a day over all folders in place of 20 calls. The words were loosened: 21 of 2,002 ordinary
+- **No caps.** Max: "stop with the spending caps ... delete all of them". The words were loosened: 21 of 2,002 ordinary
   prompts now wake hint or lesson, 472 hold two asks. A compaction and a `/clear` now also get the thread.
 - **The proof.** `ghm haiku try` puts 27 cases (`cases.json` beside the piece) to Haiku for real and prints right answers,
   seconds and dollars. The rules that grade them were written before any real answer was seen.

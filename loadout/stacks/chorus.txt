@@ -1,5 +1,5 @@
 # On top of any stack: Haiku helps by itself, in five ways that work as one. A new session hears where the last one stopped
 # (with a haiku of it), a trouble you describe gets the piece made for it, a correction becomes a rule, a command that
-# keeps failing gets fresh eyes, and what a reply left out is brought back. Background calls, 25 cents a day at most;
+# keeps failing gets fresh eyes, and what a reply left out is brought back. The calls run in the background;
 # `ghm haiku` shows today's, `ghm haiku try` proves them on this computer, `ghm haiku off` stops them. 0 bytes at start.
 kits/guide/chorus/chorus.five
