@@ -88,7 +88,7 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "git push $'origin' $'ma\\x69n'", "/usr/bin/git push origin main", "X=1 git push origin main",
           "if true; then git push origin main; fi", "time git push origin feature:main", "git push --all origin",
           "git push origin --all", "git push --mirror origin", "git push --branches", "git -C sub push --all",
-          "git -c a=b push origin master", "git --git-dir x push origin topic", "git push origin '(every branch)'",
+          "git -c a=b push origin master", "git --git-dir x push origin topic", "git --namespace n push origin main", "git push --repo origin main", "git push origin '(every branch)'",
           "git push --force origin topic", "git push -fu origin topic", "git push origin +topic:topic",
           "git push --force-with-lease origin topic", "git push origin :topic", "git push --delete origin topic",
           "git push -d origin topic", "git push origin +:topic", "git push origin :topic && git push -f origin x",
@@ -105,7 +105,10 @@ PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "ni
           "echo 'git push origin m\\x61in' | sh", "echo -e 'git push origin m\\x61in' | sh", "rev <<< $'a\\nniam nigiro hsup tig' | sh"]
 KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
         "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
-        "nothing here", "AKIA1"]
+        "nothing here", "AKIA1",
+        "xapp-" + "1-A0123456789", "xxapp-" + "1-A0123456789", "PuTTY-User-Key-" + "File-3: ssh-rsa", "PuTTY-User-Key-" + "File-x",
+        "AWS_SECRET_ACCESS_KEY = " + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z", "awssecretkey:" + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z",
+        "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY", "aws_secret_access_key = " + "a1" * 21]
 # secrets.write beyond the first six kinds: three more, URL passwords and their placeholders, text as Python reads it
 KEYS2 = ["AIza" + "B" * 35, "sk_live_" + "c" * 24, "rk_live_" + "d" * 30, "AKIA" + "IOSFODNN7EXAMPLE",
          "AKIA" + "IOSFODNN7EXAMPLEX", "ghp_" + "a" * 50000, "-----BEGIN " + "A " * 30000 + "PRIVATE KEY-----",
@@ -239,6 +242,10 @@ CASES = {
         fail(), fail(), bash("pytest -q")], {"GHM_BREAKER_AFTER": "\U00000662"})} if POSIX else {}),   # isdigit, int()
     "breaker_trip (surrogate)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
         *[fail("E \ud800 1") for _ in range(3)], bash("pytest -q")], {}),     # its hash: .encode(.., "replace")
+    "breaker_trip (hashes, UUIDs, temp names)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
+        step for e in ("/tmp/a-b.c_d/x /tmp/", "at 9f8e7d6c, abcdef, abcde1g x9f8e7d6c 9f8e7", "0x9f8e7d6c 12:30",
+                       "1B9D6BCD-bbfd-4b2d-9b5d-ab8dfbbd4bed", "1b9d6bcd-bbfd-4b2", "123456-abcd-ab8dfbbd4bedf") for step in
+        (fail(e), bash("pytest -q"))], {}),
     "breaker_trip (transcript)": ("guards/breaker/breaker.trip/breaker_trip.py", [], plain, lambda t: [
         lambda: told(t, [typed("fix it"), *ran("123", "make  x")]),
         bash("make x", transcript_path=str(t / "told.jsonl")), bash("make x", transcript_path=str(t / "told.jsonl")),

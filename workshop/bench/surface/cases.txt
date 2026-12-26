@@ -80,3 +80,7 @@
 59-do-list   | do list
 60-do-refused | do replcae a b
 61-do-calc   | do calc 15% of 1,299.90
+60-heard   | "stop it pushing to main"
+61-heard-typo | doctr
+62-sentence | update the docs
+63-haiku | haiku

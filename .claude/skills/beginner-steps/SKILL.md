@@ -16,7 +16,7 @@ Both kinds of failure matter. Answer 1 guessed instead of checking. Answers 2 an
 
 ## How to answer
 
-1. **Check quietly, if the steps depend on their setup.** Which window, app, OS version, what is installed. Use the cheapest real check (for terminals: `terminal-copy-paste/probe_terminal.py`). The result decides which steps you give. It does not go in the reply.
+1. **Check quietly, if the steps depend on their setup.** Which window, app, OS version, what is installed. Use the cheapest real check (on Windows, which windows a program has open: `live_windows.py <program>`). The result decides which steps you give. It does not go in the reply.
 2. **Give one path, as numbered steps, in the first reply.** One physical action per step: "Right-click the top bar", not "Right-click → Edit → Mark → drag". Name things by what they look like ("the bar at the very top of the window, with its name on it"), and say what they will see after a step if it shows that it worked ("The highlight disappears. That means it's copied.").
 3. **Add one fallback, then an invitation.** "If nothing appears, ..." and "If you get stuck, tell me the step number and what you see." The step number makes their next message easy to write.
 4. **Leave out** registry names, hex codes, API names, file paths and flags (unless they must type one, and then show exactly what to type), plus lists of alternatives and explanations of why. Give those only if they ask.

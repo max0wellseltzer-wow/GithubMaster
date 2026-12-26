@@ -133,6 +133,8 @@ Ready: `workshop/bench/tournaments/open/2026-12-25_keel-hands.txt`. Arms: `keel`
 sweep exam, new, one rename at 336 places in 30 files with 10 lookalikes to leave alone; and headroom, ordinary work, to see
 what carrying it costs. Its grade is proven: it fails the untouched repo and passes the reference.
 
+0. `keel` changes often: `keel-hands.json` must hold its pieces, env, settings and steps as they are that day, plus
+   `route.hands`.
 1. Max's yes, then one pair of runs on sweep. Read both transcripts: did `keel-hands` use `route_hands.py` at all? If not,
    the finding is that sessions do not reach for it. Mend that before buying more.
 2. The rest of the file's runs.

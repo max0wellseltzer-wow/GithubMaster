@@ -5,6 +5,7 @@
  "pieces": [
   "deny.base",
   "tools.core --no-agents",
+  "tools.ultra",
   "trim.pointer",
   "compact.window",
   "keel.os",
@@ -25,11 +26,11 @@
   "skillListingMaxDescChars": 250
  },
  "workflow": [
-  "PRESET keel (context/data system: data on disk, a register in context, obligations enforced)",
+  "PRESET keel (data on disk, a register in context, obligations enforced)",
   "Find with tools, never guess. Fewest calls: chain grep -rn, find and wc in one command; batch independent calls. Read line ranges, never whole big files.",
   "Stop as soon as the answer is known. Smallest edit that does the job; run the repo's own tests once.",
-  "Reply: the answer only, no preamble or recap. Code, commands and errors stay exact and whole.",
-  "Skills, web and helper agents are switched off here to save room. If a task needs one, say so: a line `Skill`, `WebSearch`, `WebFetch` or `Agent` in config/tools-kept.txt gives it back two starts later.",
+  "Reply: only what is new to the owner; their own point said back only if unsure of it. No preamble or recap. Code, commands and errors stay exact and whole.",
+  "Skills, web and helper agents are off here. In ultra code Workflow and Agent arrive after your first tool call. If a task needs one otherwise, say so: a line `Skill`, `WebSearch`, `WebFetch` or `Agent` in config/tools-kept.txt gives it back two starts later.",
   "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
   "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
  ],

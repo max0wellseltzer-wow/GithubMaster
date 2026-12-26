@@ -54,7 +54,8 @@ GHM_HOOK(mainpush_refuse) {
         std::string where;
         while (i < w.size() && begins(w[i], "-")) {
             if (w[i] == "-C" && i + 1 < w.size()) where = w[i + 1];
-            i += w[i] == "-C" || w[i] == "-c" || w[i] == "--git-dir" || w[i] == "--work-tree" ? 2 : 1;
+            i += w[i] == "-C" || w[i] == "-c" || w[i] == "--git-dir" || w[i] == "--work-tree" || w[i] == "--namespace" ||
+                 w[i] == "--config-env" || w[i] == "--super-prefix" ? 2 : 1;
         }
         if (i >= w.size() || w[i] != "push") continue;
         std::vector<std::string> flags, args;
@@ -184,20 +185,48 @@ bool url_password(const Cps& t, size_t s) {            // scheme://user:pw@, unl
     return true;
 }
 
+bool aws_secret(const Cps& t, size_t i) {              // (?i:aws_?secret_?(?:access_?)?key)\W{1,4}, 40 of the key's kinds
+    auto word = [&](const char* s) {                   // the word in any case, and the _ after it if there is one
+        size_t k = i;
+        for (; *s; ++s, ++k) if (k >= t.size() || py::fold(t[k]) != *s) return false;
+        i = k;
+        return true;
+    };
+    auto bar = [&] { if (chr(t, i) == '_') ++i; };
+    if (!word("aws")) return false;
+    bar();
+    if (!word("secret")) return false;
+    bar();
+    if (word("access")) bar();
+    if (!word("key")) return false;
+    for (size_t gap = 1; gap <= 4 && i < t.size() && !py::word(t[i]); ++gap) {
+        size_t at = ++i, n = run(t, at, "Aa0/+", 41);
+        if (n != 40) continue;
+        bool example = false;                          // AWS's own documented example passes
+        for (size_t k = at; k + 7 <= at + 40; ++k) example = example || lit(t, k, "EXAMPLE");
+        if (!example) return true;
+    }
+    return false;
+}
+
 const char* secret_kind(const Cps& text) {
     using At = bool (*)(const Cps&, size_t);
     static const std::pair<const char*, At> kinds[] = {
-        {"private key", [](const Cps& t, size_t i) {   // -----BEGIN [A-Z ]*PRIVATE KEY-----
+        {"private key", [](const Cps& t, size_t i) {   // -----BEGIN [A-Z ]*PRIVATE KEY-----, PuTTY-User-Key-File-3:
+            if (lit(t, i, "PuTTY-User-Key-File-")) return py::digit(chr(t, i + 20)) && chr(t, i + 21) == ':';
             if (!lit(t, i, "-----BEGIN ")) return false;
             size_t n = run(t, i + 11, "A ", ALL);
             return n >= 11 && lit(t, i + n, "PRIVATE KEY-----"); }},
         {"AWS access key", [](const Cps& t, size_t i) {            // AWS's own documented example keys pass
             return lit(t, i, "AKIA") && run(t, i + 4, "A0", 16) == 16 &&
                    !(run(t, i + 4, "A0", 9) == 9 && lit(t, i + 13, "EXAMPLE")); }},
+        {"AWS secret key", aws_secret},
         {"GitHub token", [](const Cps& t, size_t i) {
             return ((lit(t, i, "ghp_") || lit(t, i, "gho_")) && run(t, i + 4, "Aa0", 20) == 20) ||
                    (lit(t, i, "github_pat_") && run(t, i + 11, "Aa0_", 20) == 20); }},
         {"Slack token", [](const Cps& t, size_t i) {
+            if (lit(t, i, "xapp-")) return !(i && py::word(t[i - 1])) && py::digit(chr(t, i + 5)) && chr(t, i + 6) == '-' &&
+                   run(t, i + 7, "Aa0-", 10) == 10;
             int32_t c = chr(t, i + 3);                 // xox[baprs]-
             return lit(t, i, "xox") && (c == 'b' || c == 'a' || c == 'p' || c == 'r' || c == 's') &&
                    chr(t, i + 4) == '-' && run(t, i + 5, "Aa0-", 10) == 10; }},
@@ -508,13 +537,24 @@ GHM_HOOK(loop_cycle) {
 namespace {
 struct Raised {};                                      // an error reply() does not catch: the hook answers nothing
 
-std::string blur(const std::string& error) {                  // sha256 of re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()), 16 hex
+std::string blur(const std::string& error) {                  // sha256 of error.lower() with what differs from run to run as #, 16 hex
     py::Cps t = py::decode(py::lower(error));
     auto hex = [](int32_t c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); };
+    auto hexes = [&](size_t at, size_t most) { size_t n = 0; while (n < most && at + n < t.size() && hex(t[at + n])) ++n; return n; };
+    auto group = [&](size_t at, size_t n) { return at < t.size() && t[at] == '-' && hexes(at + 1, n) == n; };
+    auto temp = [&](size_t at) { return at < t.size() && (py::word(t[at]) || t[at] == '.' || t[at] == '-'); };
     std::string out;
     for (size_t i = 0; i < t.size();) {
-        size_t j = i;
-        if (t[i] == '0' && i + 2 < t.size() && t[i + 1] == 'x' && hex(t[i + 2])) { j = i + 2; while (j < t.size() && hex(t[j])) ++j; }
+        size_t j = i, n = i && py::word(t[i - 1]) ? 0 : hexes(i, t.size());
+        bool id = n >= 6 && !(i + n < t.size() && py::word(t[i + n])) &&             // a hash, or a UUID's first group
+                  std::any_of(t.begin() + i, t.begin() + i + n, [](int32_t c) { return c >= '0' && c <= '9'; });
+        if (t[i] == '/' && i + 5 < t.size() && t[i + 1] == 't' && t[i + 2] == 'm' && t[i + 3] == 'p' && t[i + 4] == '/' && temp(i + 5)) {
+            for (j = i + 5; temp(j);) ++j;             // /tmp/<name>
+        } else if (id) {
+            j = i + n;
+            for (int k = 0; k < 3 && group(j, 4); ++k) j += 5;
+            if (group(j, 12)) j += 13;
+        } else if (t[i] == '0' && i + 2 < t.size() && t[i + 1] == 'x' && hex(t[i + 2])) { j = i + 2; while (j < t.size() && hex(t[j])) ++j; }
         else while (j < t.size() && py::digit(t[j])) ++j;
         if (j > i) { out += '#'; i = j; }
         else kit::Reader::utf8(out, unsigned(t[i++]));

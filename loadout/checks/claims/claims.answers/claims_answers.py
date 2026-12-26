@@ -81,7 +81,7 @@ def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active"):
         return None
     try:
-        lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
+        lines = Path(str(ev.get("transcript_path") or "")).read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
         return None
     left = unanswered(*turn(lines))
