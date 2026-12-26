@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/guards/mainpush/mainpush.refuse/install.py <repo>
     python install.py --selftest
 
-Copies mainpush_refuse.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Bash. One
+Copies mainpush_refuse.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on the shell tools. One
 process per shell command; no tokens unless it refuses. Stacks on anything. Safe to run again.
 """
 
@@ -16,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "mainpush_refuse.py", {"PreToolUse": "Bash"})
+    settings_merge.kit(HERE, repo, "mainpush_refuse.py", {"PreToolUse": "Bash|PowerShell|Monitor"})
 
 
 def selftest() -> int:
