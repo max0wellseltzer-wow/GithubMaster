@@ -259,7 +259,7 @@ def rows_for(repo: Path) -> list[dict]:
     done_stubs = stubs(repo)
     paths = [path for folder in held_by(repo)[1] for path in folder.glob("*.jsonl")]
     rows = [session_row(path, done_stubs) for path in paths]
-    return sorted(rows, key=lambda row: row["began"] or datetime.fromtimestamp(0).astimezone())
+    return sorted(rows, key=lambda row: row["began"] or datetime.fromisoformat("1970-01-01T00:00:00+00:00"))
 
 
 def held_by(repo: Path) -> tuple[Path, list[Path]]:
