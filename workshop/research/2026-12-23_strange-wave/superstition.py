@@ -1,4 +1,4 @@
-"""superstition.py: which of GHM's rules still know what earned them (from "What the plan never asks", 2026-10-13, no. 3).
+"""superstition.py: which guards forgot why they exist? ("What the plan never asks", 2026-10-13, no. 3)
 
 "In practice each rule was an event: a scar on a date. A rule whose event is forgotten becomes superstition." The rules
 here are the pieces that say no: every guard and every check. Each is in one of three states:

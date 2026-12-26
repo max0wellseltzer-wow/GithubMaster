@@ -44,7 +44,7 @@ MORE = ["ListConnectors", "ListPlugins", "ListSkills", "McpTaskCheck", "ReadNoti
 # backfires). An experiment: it takes Grep, Glob, Task and Skill too, which NEVER keeps for everyone else.
 MIN = MORE + ["Grep", "Glob", "Task", "Skill", "WebSearch", "WebFetch", "Monitor", "ListAgents", "SendMessage", "TaskStop"]
 CORE = {"Bash", "Read", "Edit", "Write", "ToolSearch", "PowerShell"}
-NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "Task", "Skill"}
+NEVER = {"ToolSearch", "Bash", "PowerShell", "Read", "Edit", "Write", "Glob", "Grep", "Agent", "Task", "Skill"}
 
 
 KEPT = "config/tools-kept.txt"

@@ -42,10 +42,11 @@ PASS PreToolUse[Bash] python ".../judge_bash_guard.py": violating: judge redirec
 HOOK PREFLIGHT: FAIL 0, WARN 0
 ```
 (10 runs: 4 built-in benign, 6 cases.) The GT35 Linux shape (python3, comma matcher, onFailure block) gives
-`HOOK PREFLIGHT: FAIL 2` - the comma matcher and "`python3` on Windows ... would block every matching call".
+`HOOK PREFLIGHT: FAIL 1` - "`python3` on Windows ... would block every matching call" - and a WARN for the comma matcher
+(FAIL 2 until 2026-12-25: today's Claude Code reads commas as a list, an older one matches no tool).
 
 ## Proof
-- Selftest: 11 PASS lines (comma matcher, missing interpreter with block, missing script, benign exit 0, violating
+- Selftest: 13 PASS lines (comma matcher, a tool's old name, missing interpreter with block, missing script, benign exit 0, violating
   exit 2, exit 1 judged non-blocking, a violation exiting 0 is FAIL, $CLAUDE_PROJECT_DIR expanded, per-case fixtures,
   --no-run, clean exit 0).
 - Planted 5, caught 5 (first round 4 of 5: `rc == expect` -> `rc in (0, 2)` survived, a MISSING TEST; the
