@@ -53,3 +53,29 @@ Word search called itself unsure of 53 of them, and those went to Haiku.
   cost were not measured, and the call itself has only been tested with a stand-in answer.
 - Word search was sure of 17, and had the right answer first for 12 of them. Haiku never sees those misses.
 - A Claude session is not sent to Haiku: it reads the list itself. `ghm haiku off` turns the calls off on a PC.
+
+## Haiku by itself: chorus.five
+
+Max asked to automate the Haiku calls "in a really cool and harmonious and inspirational set of ways". What was measured:
+
+| Question | Answer |
+|---|---|
+| How often fixed words wake `hint` or `lesson` on ordinary work | 16 of 2,002 prompts (the corpus of situations.router), with the first, narrower words |
+| How many of those prompts hold three asks, so that `ends` reads the reply | 295 of 2,002 (three asks; now two are enough) |
+| How often they wake on short questions about a trouble or a setup | tune 29 of 110, fresh 5 of 30, real 9 of 56. The word lists were widened after reading all three, so none is a clean score |
+| Haiku's answers to 14 made-up cases of the four instructions | all 14 as meant: `chorus-cases.md`. One Haiku helper read them all in one go, not one `claude -p` call each; the session that wrote the cases judged them |
+
+The same day Max said: "use those liberally if they are that cheap and can actually do the job". So:
+
+- **What Claude Code adds to a call.** The command was pointed at a stand-in server on this computer and its request
+  kept: one request, model claude-haiku-5-5, no tools, about 550 tokens of Claude Code's own text, priced by Claude Code
+  at $0.10 in and $0.50 out per million. The 2,000 tokens assumed before were too many.
+- **No caps.** Max: "stop with the spending caps ... delete all of them". The words were loosened: 21 of 2,002 ordinary
+  prompts now wake hint or lesson, 472 hold two asks. A compaction and a `/clear` now also get the thread.
+- **The proof.** `ghm haiku try` puts 27 cases (`cases.json` beside the piece) to Haiku for real and prints right answers,
+  seconds and dollars. The rules that grade them were written before any real answer was seen.
+
+The answers, case by case: 1 markdown files, never docx. 2 AGAIN 1. 3 to 5 NONE. 6 only the tests that touch the change.
+7 is the database running at all: pg_isready. 8 pip installs into another Python: which python, which pip. 9 how long the
+cookie lasts. 10, 11 NONE. 12 the phone check; why the page is slow. 13 "Fourteen prices fold / into cards that fit a
+thumb, / by the open door." 14 "Two o'clock collides; / backup kept the lock, job moved. / Nine gigabytes wait."

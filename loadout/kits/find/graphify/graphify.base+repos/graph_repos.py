@@ -64,7 +64,8 @@ def start() -> str:
     if not MERGED.is_file() or MERGED.stat().st_mtime < max(graph.stat().st_mtime for graph in [own, *graphs]):
         MERGED.parent.mkdir(parents=True, exist_ok=True)
         quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-        flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        # not DETACHED_PROCESS: with no console at all, each git or graphify it runs opens its own window (Windows)
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
         subprocess.Popen(["graphify", "merge-graphs", str(own), *map(str, graphs), "--out", str(MERGED)],
                          creationflags=flags, **quiet)
     return (f"ALSO EXISTS IN OTHER REPOS: {', '.join(graph.parents[1].name for graph in graphs)} are in one graph "

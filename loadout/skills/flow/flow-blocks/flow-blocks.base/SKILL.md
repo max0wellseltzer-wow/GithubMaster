@@ -31,7 +31,7 @@ Runner: `python {{GHM}}/loadout/skills/flow/flow-blocks/flow.py <command>`, run 
 | `then` | starts the flow the finished run offered |
 | `result` / `audit` | the run on one phone screen / is its log whole (hash chain, frozen files) |
 | `lessons` / `learn "TEXT"` | what earlier runs learned in this repo / one more line |
-| `drive FLOW --model haiku --max-usd N` | runs each block headless with `claude -p`, one session, stops at the $ cap or the end |
+| `drive FLOW --model haiku [--max-usd N]` | runs each block headless with `claude -p`, one session, stops at the $ cap (500 when none is given) or the end |
 
 The loop: `run`, do what the block says, `done --note "..."`, do the next block, and so on until it says done.
 

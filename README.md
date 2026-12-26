@@ -71,15 +71,17 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated, nothing built twice and a session going round in a circle stopped, without the other tools |
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
-| `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
+| `judged` | rebuilds have happened there: `guarded` plus a reviewer, once before a pull request merges: does it redo something, could it be simpler. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 | `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever `config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `systems` | on top of any: routines sessions did by hand, done by code with a small model only at the judgment points (ship cycle, an already-done preflight; more in waves) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
+| `chorus` | on top of any: Haiku helps by itself: where you left off (with a haiku of it), the piece for a trouble you describe, your correction as a rule, fresh eyes on a command that keeps failing, the asks a reply left out; in the background, `ghm haiku try` proves it on your computer, `ghm haiku off` stops it |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `emote` | on top of any: replies as a fixed emote legend where words were only narration (an Emote style: the Max rules plus the caveman.emote legend); facts, errors and steps stay words. Measured a LOSS (+15 to +21%, 2026-12-18): try only |
 | `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |
@@ -334,7 +336,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | twin | a second copy of a file, folder, function or class, under the same name or a versioned one (`thing.2`) |
 | rebuild | new code that does again a job existing code does |
 | island | a block of new code that uses nothing the repo had and that nothing uses: the mark of a rebuild |
-| judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
+| judge | the one model call in the loadout: once before a pull request merges, on the changed lines only: does this redo an existing file's job, could it be simpler |
 | doctor | says whether a workspace's pieces are present, current and running |
 | checkup | the doctor's extra checks on GithubMaster itself |
 | clinic | the doctor's seven colleagues and the acupuncturist: each examines one other body of a workspace, reads only, and names one needle (a command) per finding |

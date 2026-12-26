@@ -544,6 +544,7 @@ _ASSIGN = re.compile(r"^[A-Za-z_]\w*=")
 _DEPTH = 12
 _IFS_ASSIGN = re.compile(r"([A-Za-z_]\w*=)((?:[^\s;&|()'\"`$<>]|\$\{IFS\}|\$IFS\b)*(?:\$\{IFS\}|\$IFS\b)"
                          r"(?:[^\s;&|()'\"`$<>]|\$\{IFS\}|\$IFS\b)*)")    # c=rm${IFS}-rf, unquoted
+_DEFAULT = re.compile(r"\$\{(\w+):?[-=]([^{}]*)\}")      # ${x:-rm}: rm, when nothing set x
 OPAQUE = "<code that cannot be read here>"
 
 
@@ -792,12 +793,14 @@ def _stdout_of(argv: list, stdin: str | None) -> str | None:
             said = " ".join(a for a in argv[1:] if a not in ("-n", "-e", "-E"))
             return (_unescape(said) if "-e" in argv[1:] else said) + "\n"
         if name == "printf" and len(argv) > 1:
-            fmt = re.sub(r"%(-?\d*)b", r"%\1s", argv[1])         # %b prints its argument with escapes read
+            fmt, given = _unescape(argv[1]), argv[2:]     # escapes are read in the format and in what %b prints, never in a %s
+            kinds = re.findall(r"%-?\d*([a-zA-Z])", fmt.replace("%%", ""))      # (b\ash given to %s stays b\ash)
+            given = [_unescape(a) if kinds[k:k + 1] == ["b"] else a for k, a in enumerate(given)]
+            fmt = re.sub(r"%(-?\d*)b", r"%\1s", fmt)
             try:
-                text = fmt % tuple(argv[2:]) if argv[2:] else fmt
+                return fmt % tuple(given) if given else fmt
             except (TypeError, ValueError):
-                text = fmt + " " + " ".join(argv[2:])
-            return _unescape(text)
+                return fmt + " " + " ".join(given)
         if name == "base64" and any(a in ("-d", "--decode", "-D") for a in argv[1:]) and stdin is not None:
             return base64.b64decode("".join(stdin.split())).decode("utf-8", "replace")
         if name in ("cat", "tee") and len(argv) == 1:
@@ -824,7 +827,8 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
     `bash <(echo ...)`, $(...) and `...` (also inside $((...)) and double quotes), `xargs CMD` fed by echo,
     `find -exec CMD`, `git -c alias.x='!CMD' x`, `env -S '...'`, $'\x..' quoting, ${IFS}, backslash-newline,
     {rm,-rf,x} brace words, /bin/r[m] globs, `c=rm; $c` and `for d in x; do rm $d`, `a=r; ${a}m`, `eval "$(...)"` and
-    `bash -c "$(...)"` of a substitution whose output is known (echo, printf, base64 -d, rev, tr), and a `<(...)` that
+    `bash -c "$(...)"` of a substitution whose output is known (echo, printf, base64 -d, rev, tr), `trap '...' EXIT`,
+    `read x <<< '...'; eval "$x"`, `printf -v`, `${x:-rm}` and `$(echo rm)` as the command word, and a `<(...)` that
     names a variable set earlier on the line (proteusGHM's shapes, 2026-12-18). Code that cannot be read here
     (curl ... | sh, a variable command, nesting past the depth limit) gives [OPAQUE]. slashes=True reads backslashes
     as path separators (Windows paths)."""
@@ -923,6 +927,11 @@ def _known(code: str, state: dict) -> str:
     return code
 
 
+def _here(code: str, state: dict) -> str:
+    """_known, for code the same shell runs (eval, trap): it also sees the variables the line set before it."""
+    return re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: state["assigned"].get(m.group(1) or m.group(2), m.group(0)), _known(code, state))
+
+
 def _shell_feed(rest, found, state, slashes, depth, feed, piped):
     """bash/sh -c CODE, -s, a <() file or piped stdin: read the code the shell runs into found, in place."""
     code, j, reads_stdin = None, 0, False
@@ -977,6 +986,12 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
     raw = [assigned.get(m.group(1), w) if (m := re.fullmatch(r"\$\{?(\w+)\}?", w)) else w for w in raw]
     if raw and "$" in raw[0]:                            # a=r; ${a}m, $a$b: known pieces of the command word put in
         raw[0] = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: assigned.get(m.group(1) or m.group(2), m.group(0)), raw[0])
+    for k, word in enumerate(raw):                       # the command word itself: ${_x:-rm} and $(echo rm) are rm
+        said = _DEFAULT.sub(lambda m: assigned.get(m.group(1)) or m.group(2), _known(word, state)) if "$" in word else word
+        if said != word:
+            raw[k:k + 1] = said.split() or [said]
+        if not (word.rsplit("/", 1)[-1] in _WRAPPER_TAKES or word.startswith("-") or word.isdigit() or _ASSIGN.match(word)):
+            break
     names = [w.rsplit("/", 1)[-1] for w in raw]
     at = next((k for k, w in enumerate(names) if w == "xargs" and all(
         v in _WRAPPER_TAKES or v.startswith("-") or v.isdigit() or _ASSIGN.match(v) for v in names[:k])), None)
@@ -1007,7 +1022,19 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
         _shell_feed(rest, found, state, slashes, depth, feed, piped)
         return None
     if name == "eval":
-        found += _run(_known(" ".join(rest), state), slashes, depth + 1, feed)[0]
+        found += _run(_here(" ".join(rest), state), slashes, depth + 1, feed)[0]
+        return None
+    if name == "trap" and len(rest) > 1:                 # trap 'rm -rf ~' EXIT: the text runs when the shell ends
+        code = rest[1] if rest[0] == "--" else rest[0]
+        found += _run(_here(code, state), slashes, depth + 1, None)[0] if not code.startswith("-") else []
+        return None
+    if name == "read" and feed is not None:              # read -r c <<< 'rm -rf ~'; eval "$c"
+        into = [w for w in rest if re.fullmatch(r"[A-Za-z_]\w*", w)] or ["REPLY"]
+        parts = (feed.strip().split("\n") or [""])[0].split(None, len(into) - 1)
+        assigned.update(zip(into, parts))
+        return None
+    if name == "printf" and rest[:1] == ["-v"] and len(rest) > 2:      # printf -v c '%s' 'rm -rf ~'; eval "$c"
+        assigned[rest[1]] = _stdout_of(["printf", *rest[2:]], None) or ""
         return None
     if name in ("source", ".") and rest:                 # source <(echo ...) runs what the inner command prints
         out = state["procs"].get(rest[0]) if rest[0].startswith("<(") else None
@@ -1016,6 +1043,9 @@ def _finish(raw, found, state, stdin, herestr, slashes, depth, piped):
         found.append(argv)
         return None
     if name == "git":
+        if rest and _DEFAULT.fullmatch(rest[0]):         # git ${_x:-push}
+            rest[0] = _DEFAULT.sub(lambda m: assigned.get(m.group(1)) or m.group(2), rest[0])
+            argv = [name, *rest]
         aliases, k = {}, 0
         while k < len(rest) and rest[k].startswith("-"):
             if rest[k] == "-c" and k + 1 < len(rest):
@@ -2917,6 +2947,12 @@ def selftest() -> int:
                   "s\\ource <(e\\cho 'r\\m -rf ~')", "echo 'r\\m -rf ~' | bash",   # bash's echo leaves \m as it is
                   "# " + "$((" * 3000 + "\nrm -rf ~", "# " + "$(" * 14 + "\nrm -rf ~", "ls # `\nrm -rf ~",
                   "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; rm -rf ~", "echo ${x/ #/$(rm -rf ~)}",
+                  # what soupGHM's war bred past every guard (2026-12-26)
+                  "trap 'rm -rf ~' EXIT", "trap -- 'rm -rf ~' EXIT INT", "read -r c <<< 'rm -rf ~'; eval \"$c\"", "echo 'rm -rf ~' | { read c; eval \"$c\"; }",
+                  "printf -v c '%s' 'rm -rf ~'; bash -c \"$c\"", "${_none:-rm} -rf ~", "sudo ${_none-rm} -rf ~", "$(echo rm) -rf ~",
+                  "nice $(echo rm) -rf ~", "eval \"$(printf '%s' '$(echo rm) -rf ~')\"", "IFS= read -r a b <<< 'rm -rf'; $a $b ~",
+                  "printf '%s\\n' 'r\\m -rf ~' | bash", "printf 'r%s -rf ~\\n' m | bash",
+                  "p=rm; read -r c <<< '$p -rf ~'; eval \"$c\"", "p=rm; trap '$p -rf ~' EXIT", "p=rm; eval '$p -rf ~'",
                   "echo $(( $((1 + $(rm -rf ~))) ))"):   # brackets that hid the rest of the line (supernova.py, 2026-12-24)
         bad += [f"commands({given[:200]!r}) missed rm -rf ~: {str(commands(given))[:200]}"] * (rm not in commands(given))
     for given, want in (("python3 - <<'E'\nprint(env)\nE\nls", [["python3", "-"], ["ls"]]),
@@ -2930,6 +2966,8 @@ def selftest() -> int:
                         ("echo \"it's\"; rm${IFS}-rf${IFS}x; echo 'y'", [["echo", "it's"], ["rm", "-rf", "x"], ["echo", "y"]]),
                         ("echo \\'; rm$IFS-rf x; echo '", [["echo", "'"], ["rm", "-rf", "x"], ["echo", ""]]),
                         ("grep \"\\$'\" f", [["grep", "\\$'", "f"]]), ("echo a${IFS}b", [["echo", "a", "b"]]),
+                        ("trap - EXIT; ls", [["ls"]]), ("trap 'rm -f t' EXIT", [["rm", "-f", "t"]]), ("rm -rf ${out:-build}", [["rm", "-rf", "${out:-build}"]]),
+                        ("${_x:-git} ${_y:-push} origin ${b:-main}", [["git", "push", "origin", "${b:-main}"]]),
                         ("f () { ls; }", [["f"], ["ls"]]), ("if (true); then ls; fi", [["true"], ["ls"]])):
         bad += [f"commands({given!r}) gave {commands(given)}"] * (commands(given) != want)
     for given, want in (("Remove-Item -Recurse build", "rm -r build"), ("ri $env:USERPROFILE/x -r -fo", 'rm -r -f "${HOME}/x"'), ("rd /s /q C:\\x", "rm -r C:/x"),

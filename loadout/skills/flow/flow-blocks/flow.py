@@ -70,6 +70,7 @@ KINDS = {"think", "do", "check", "decide", "play", "carry"}
 FIELDS = {"name", "kind", "does", "in", "out", "exits", "cost", "run", "gate", "skill", "guards"}
 HEADS = "goal|guards|budget|set|why|when|leaves|skills|needs|vars|then"     # a flow's own header lines
 SETS = ("productive", "fascinating", "joining")
+USD = 500.0          # drive's dollar stop when neither the flow nor --max-usd names one: very high on purpose (Max, 2026-12-26)
 WORKS, TRIES, SECONDS, LINKS = HERE / "works", 3, 1800, 3
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ME = f"python \"{HERE.as_posix()}/flow.py\"" if " " in HERE.as_posix() else f"python {HERE.as_posix()}/flow.py"
@@ -846,9 +847,7 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
         state["status"] = "running"
     else:
         state = start(repo, name, goal, guards="any")
-    cap = max_usd or float(state["budget"].get("usd", 0))
-    if not cap:
-        raise SystemExit("REFUSED: drive needs a $ cap: --max-usd N or budget: usd=N in the flow")
+    cap = max_usd or float(state["budget"].get("usd", 0)) or USD
     print(f"drive {state['id']}: model {model}, cap ${cap}")
     while state["status"] == "running":
         print(advance(repo, state), end="")
