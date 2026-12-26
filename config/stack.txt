@@ -1,2 +1,2 @@
-# The stacks applied here. To apply them again: python "/home/user/GithubMaster/loadout/applyGHM.py" <this folder>
+# The stacks applied here. To apply them again: python "C:/GithubMaster/loadout/applyGHM.py" <this folder>
 handoff
