@@ -127,8 +127,16 @@ def rules_of(ws: Path) -> list:
     return out
 
 
+def own_git() -> None:
+    """This process, and all it starts, on git's own defaults: a computer whose git signs commits or runs hooks of its
+    own would answer the by-hand cases itself (settings_merge.hostile is such a computer)."""
+    for name in [n for n in os.environ if n.startswith("GIT_") or n == "XDG_CONFIG_HOME"]:
+        del os.environ[name]
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+
+
 def git(ws: Path, home: Path, *args: str) -> int:
-    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
     return subprocess.run(["git", *args], cwd=ws, env=env, capture_output=True, timeout=120, stdin=subprocess.DEVNULL).returncode
 
 
@@ -386,6 +394,7 @@ def heldout(names: list, ap, mod, base: Path) -> int:
 
 
 def main(argv: list) -> int:
+    own_git()
     if "--selftest" in argv:
         return selftest()
     if set(argv) & {"-h", "--help"} or [a for a in argv if a.startswith("-") and a not in ("--json", "--stack", "--heldout")]:
