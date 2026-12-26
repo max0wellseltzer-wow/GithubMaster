@@ -16,6 +16,7 @@ import os
 import re
 import sys
 import time
+from bisect import bisect_left
 from datetime import datetime
 from pathlib import Path
 
@@ -40,10 +41,39 @@ def replied_at(text: str) -> float | None:
     return None
 
 
+class Named:
+    """Whether a text names a path as a whole. The text is read once and each path is then looked up: a search of a long
+    transcript for each of 100 changed files made the next message wait 11 s."""
+
+    def __init__(self, text: str):
+        self.text = text.replace("\\\\", "/")
+        self.words = sorted(set(re.findall(r"[\w/.-]+", self.text)))
+
+    def word(self, plain: str) -> bool:
+        """A word of the text is this, or this and a full stop with or without more behind it."""
+        for want, fits in ((plain, plain.__eq__), (plain + ".", lambda word: word.startswith(plain + "."))):
+            at = bisect_left(self.words, want)
+            if at < len(self.words) and fits(self.words[at]):
+                return True
+        return False
+
+    def __call__(self, path: str) -> bool:
+        plain = re.search(r"[\w/.-]*$", path).group()       # what follows its last space or other odd sign: mostly all of it
+        if plain == path or plain and not self.word(plain):
+            return bool(plain) and self.word(plain)
+        at = self.text.find(path)
+        while at >= 0:
+            end = at + len(path)
+            if not re.match(r"[\w/.-]", self.text[max(at - 1, 0):at]) and not re.match(r"[\w/-]", self.text[end:end + 1]):
+                return True
+            at = self.text.find(path, at + 1)
+        return False
+
+
 def changed(top: Path, cwd: Path, text: str, since: float) -> list[str]:
-    """Paths from top, newer than since and named in the transcript. Times first: a stat is cheaper than a search.
+    """Paths from top, newer than since and named in the transcript. Times first: the text is read only if a file changed.
     A path may be written from top, from the folder the session stands in, or through a link that leads there."""
-    out, flat = [], text.replace("\\\\", "/")
+    out, named = [], None
     for folder, below, files in os.walk(top):
         below[:] = [d for d in below if d not in SKIP]
         for name in files:
@@ -56,7 +86,8 @@ def changed(top: Path, cwd: Path, text: str, since: float) -> list[str]:
             rel = os.path.relpath(full, top).replace("\\", "/")
             near = os.path.relpath(full, os.path.realpath(cwd)).replace("\\", "/")
             ways = {rel, full.replace("\\", "/")} | ({near, f"{cwd.as_posix()}/{near}"} if not near.startswith("..") else set())
-            if any(re.search(rf"(?<![\w/.-]){re.escape(w)}(?![\w/-])", flat) for w in ways):
+            named = named or Named(text)
+            if any(named(w) for w in ways):
                 out.append(rel)
     return sorted(out)
 
@@ -114,6 +145,16 @@ def selftest() -> int:
         put(f"many{i}.txt", now + 5)
     page.write_text(row("assistant", " ".join(f"many{i}.txt" for i in range(MOST + 3)), now), encoding="utf-8")
     bad += ["a long list is not cut and counted"] * ("and 3 more" not in json.dumps(reply(ev) or {}))
+    for name in ("my notes+.txt", "a b/c d.txt", "odd+"):      # a space or another odd sign in the name
+        put(name, now + 5)
+    page.write_text(row("assistant", "read my notes+.txt, 'a b/c d.txt' and odd+", now), encoding="utf-8")
+    said = json.dumps(reply(ev) or {})
+    bad += [f"did not name {f}" for f in ("my notes+.txt", "a b/c d.txt", "odd+") if f not in said]
+    long = "".join(f"src/part{i % 900}/file{i}.py has {i} lines, " for i in range(120_000)) + "many3.txt."
+    began = time.process_time()                         # processor time, so a busy machine does not fail it
+    names = [f for f in map(Named(long), [f"many{i}.txt" for i in range(400)] + ["file7.py", "src/part7/file7.py"])]
+    bad += ["a long transcript was misread"] * ([i for i, yes in enumerate(names) if yes] != [3, 401])
+    bad += ["a long transcript is searched again for each changed file"] * (time.process_time() - began > 4)
     page.write_text("not json\n{\"type\": \"assistant\"}\n", encoding="utf-8")
     bad += ["spoke on a broken transcript"] * (reply(ev) is not None)
     return kit.report("reads.changed", bad)
