@@ -86,5 +86,18 @@ python3 apps/modular/rack.py put rack.json ../somewhere
 python3 apps/modular/rack.py unput ../somewhere
 ```
 
+Read a project's own setup out as a rack, change it in the toy, and put it back:
+
+```
+python3 apps/modular/rack.py get ../somewhere mine
+python3 apps/modular/rack.py put mine.json ../somewhere
+```
+
+`get` writes two files and changes nothing in the project: `mine.ghm.txt` opens in the toy (File, Open), `mine.json` is the same rack for
+`put`. It reads the settings, the switchboard's slots and the start list, knows whose hook is whose from `loadout/mirrorGHM.py`, and says
+which dials were turned, what was unplugged, and what a rack can't show. `put` leaves every module that is already there and the same
+untouched, replaces the ones that changed, names the ones that are in the project and not on the rack, and takes those out only when you
+name them: `--out trim.ansi,edit.near`. Then it reads the project again and says how many modules are as on the rack.
+
 Known limits: a browser has no git. Hooks that only ask git a question get a quick answer from a small tidy repo; the rest use `minigit.py`. A piece that needs a
 program the machine lacks is reported by `build` as not installed, never skipped in silence.
