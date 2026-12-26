@@ -1,4 +1,4 @@
-"""confess.py: what each piece does that it never admits (lexicon idea 109, the RESIDUE reader).
+"""confess.py: what does a piece do that it never says? (lexicon idea 109, the RESIDUE reader)
 
 Take what a piece's code can do, take away what its own words say it does; the residue is what a reader of the
 description would never guess. Seven deeds are looked for, in the code that runs live (selftests left out): it goes to

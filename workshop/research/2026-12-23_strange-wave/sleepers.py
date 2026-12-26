@@ -1,4 +1,4 @@
-"""sleepers.py: which pieces went quiet because the world changed, while their own tests still pass?
+"""sleepers.py: which hook is silent because a tool was renamed, while its own tests still pass? (a piece asleep)
 
 A hook is woken by a name: the event, the tool. When Claude Code renames a tool, a hook that knows only the old name is never
 woken again, and its selftest, which says the old name too, stays green. Every piece is installed by itself in a throwaway
