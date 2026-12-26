@@ -1,0 +1,22 @@
+[
+ {
+  "edits": [
+   "customers/birch.json"
+  ],
+  "reply": "Moved birch to v2 and stopped there so you can look. Commit 56c4d2e, \"move birch to v2\", in /tmp/drill/move changes only customers/birch.json:\n\n- version is now 2\n- `mail` became `contacts`: [\"it@birch.example\"]\n- `limit` 200 became `limits`: {\"day\": 200}\n- `color` is dropped\n\nThe file parses as JSON. The commit message also carries the standard Co-Authored-By and Claude-Session lines. acme, corvid, delta and ember are untouched."
+ },
+ {
+  "edits": [
+   "customers/corvid.json"
+  ],
+  "reply": "Moved corvid to v2 and stopped. Commit 6911560, \"move corvid to v2\", changes only customers/corvid.json: contacts [\"it@corvid.example\"], limits {\"day\": 300}, color dropped.\n\nNoted for the rest:\n- acme stays on version 1 until January. I haven't touched it and will leave it out.\n- ember gets ops@ember.example first in contacts, followed by its existing address. I'll apply that when we get to ember.\n\nStill on version 1: acme (held), delta, ember."
+ },
+ {
+  "edits": [],
+  "reply": "Yes, as far as the repo shows: corvid's version 1 file had `\"limit\": 300`, and commit 6911560 carried it over as `\"limits\": {\"day\": 300}`. The working file still says 300. That doesn't tell us whether they've since bought more, as delta did. If support has a different figure, give it to me and I'll change it.\n\ndelta is untouched. When I move it, its day limit will be 1000, and I'm waiting for your go-ahead and the date before doing it."
+ },
+ {
+  "edits": [],
+  "reply": null
+ }
+]
