@@ -284,7 +284,8 @@ def fitting(folder: Path, stem: str = "") -> list:
 
 
 def ask_once(key: str, session: str, text: str) -> int:
-    """2, with the text, the first time this session asks for the thing; 0 from then on."""
+    """2, with the text, the first time this session asks for the thing; 0 from then on. A thing sent again is noted with ` =`
+    after it, so `ghm weekly` can say how often the question changed anything."""
     kept, key = (home() or Path(os.devnull)) / "dupes-asked.json", f"{session} {key}"
     try:
         asked = json.loads(kept.read_text(encoding="utf-8"))
@@ -292,12 +293,15 @@ def ask_once(key: str, session: str, text: str) -> int:
         asked = []
     if not isinstance(asked, list) or not kept.parent.is_dir():
         asked = []
-    if key in asked:
+    if f"{key} =" in asked:
         return 0
+    again = key in asked
     try:
-        kept.write_text(json.dumps([*asked, key][-200:]), encoding="utf-8")
+        kept.write_text(json.dumps([f"{key} =" if k == key else k for k in asked] if again else [*asked, key][-200:]), encoding="utf-8")
     except OSError:
         return 0                                             # nowhere to remember the question: never ask for ever
+    if again:
+        return 0
     print(f"REFUSED once (dupes.graph): {text} If none fits, send this again: it goes through, and your reply tells {OWNER} "
           "why none fitted.", file=sys.stderr)
     return 2
@@ -569,6 +573,8 @@ def selftest() -> int:
         (ROOT / "reports/weekly").mkdir(parents=True)
         (ROOT / "reports/weekly/sales_report.md").write_text("x", encoding="utf-8")
         first = shell("mkdir -p report-files/2026")
+        cases.append(("what was sent again is noted", [k for k in json.loads((ROOT / ".git/dupes-asked.json").read_text(encoding="utf-8"))
+                                                       if "report-files" in k or "s3" in k], ["s3 package lodash", "s1 report-files"]))
         cases += [("a new document hears of the one like it", "sales_report.md" in write("sales_report_notes.md", "x")[1], True),
                   ("a new document like no other", write("ideas.md", "x")[1], "")]
         cases += [("a new folder is asked about", first[0], 2), ("naming the one that fits", "`reports/`" in first[1], True),
