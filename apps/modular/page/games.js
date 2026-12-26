@@ -1,0 +1,7 @@
+/* The games: a page with one job, playing. Pick one, play it, come back here. The rules are in liar.js and lab.js. No Claude. */
+'use strict';
+function gamesHome(){const h=$('home');if(!h)return;const d=S.daily||{},today=d[dayKey()],run=dailyRun(),l=S.liar,card=(t,say,how,go,f)=>el('article',{className:'game'},el('h2',{textContent:t}),el('p',{textContent:say}),el('small',{textContent:how}),btn(go,f,'go'));
+ h.replaceChildren(card('The lying module','Five of GHM’s modules, and one has been tampered with. Send signals, watch who reacts, and name the liar.',l?.n?`${plural(l.n,'case')} solved. Your best took ${plural(l.best,'signal')}.`:'No cases solved yet.',l?.n?'Next case':'First case',liarCase),
+  card('Puzzle of the day','Five dangers and two harmless signals. Handle them with as few modules as you can.',today?`Solved today with ${plural(today,'module')}.${run>1?` ${run} days in a row.`:''}`:run?`${plural(run,'day')} in a row so far. Today’s is waiting.`:'A new one every day, the same for everyone.',today?'Try for fewer':'Play today’s',daily),
+  el('div',{className:'row foot'},btn(S.vol?'Sound off':'Sound on',()=>{muteAll();gamesHome()}),btn('Bring my scores',()=>pasteSheet('Bring my scores','In GHM modular: File, The Soup and the games, Take my pots and scores along.')),btn('Other toys',()=>sheet('Other toys',moreToys()))))}
+const gamesRoom=()=>{if(!gamesIs())return;const home=!job;if(home&&(!document.body.classList.contains('home')||!$('home').firstChild))gamesHome();document.body.classList.toggle('home',home)};

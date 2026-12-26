@@ -7,15 +7,18 @@ const pick=a=>a[Math.random()*a.length|0];
 function speak(t,ms=1900){B.say=t;bub.textContent=t;bub.hidden=false;clearTimeout(speak.t);speak.t=setTimeout(()=>bub.hidden=true,ms)}
 /* with the screen folded away it walks along the bottom bar */
 const scr0=()=>S.mode!=='flow'&&!soupIs()&&shown('screen');
-const sc=()=>scr0()?$('scope').getBoundingClientRect():{left:0,top:$('bar').getBoundingClientRect().top-Hd*.54-6},homeAt=()=>{if(soupIs())return{x:innerWidth-34,y:$('bar').getBoundingClientRect().top+2};if(!scr0())return{x:innerWidth-34,y:$('dock').getBoundingClientRect().bottom-1};const r=sc();return{x:r.left+30,y:r.top+Hd*.54+Math.sin(phase)*8+8}};
+const sc=()=>scr0()?$('scope').getBoundingClientRect():{left:0,top:$('bar').getBoundingClientRect().top-Hd*.54-6},homeAt=()=>{if(gamesIs()&&!job)return{x:innerWidth-34,y:innerHeight-8};if(soupIs())return{x:innerWidth-34,y:$('bar').getBoundingClientRect().top+2};if(!scr0())return{x:innerWidth-34,y:$('dock').getBoundingClientRect().bottom-1};const r=sc();return{x:r.left+30,y:r.top+Hd*.54+Math.sin(phase)*8+8}};
 const hopTo=(x,y,then,dur=.5)=>{B.mode='hop';B.hop={x0:B.x,y0:B.y,x,y,t:0,dur:calm?.05:dur,then};B.flip=x<B.x?-1:1};
 function buddyStart(){bc=el('canvas',{id:'buddy',width:240,height:176,tabIndex:0,role:'button','aria-label':'Claude. Press to ask for something, or drag it onto a module, a key or a socket'});bub=el('div',{id:'bub',hidden:true});document.body.append(bc,bub);bg=bc.getContext('2d');const h=homeAt();B.x=h.x;B.y=h.y;
  bc.onpointerdown=e=>{e.preventDefault();audio();bc.setPointerCapture(e.pointerId);B.hold={sx:e.clientX,sy:e.clientY,ox:B.x-e.clientX,oy:B.y-e.clientY,px:e.clientX,py:e.clientY,moved:0};idleAt=performance.now()};
  bc.onpointermove=e=>{const h=B.hold;if(!h)return;if(!h.moved&&Math.hypot(e.clientX-h.sx,e.clientY-h.sy)<8)return;if(!h.moved){h.moved=1;B.mode='held';speak(pick(QUIP.fly))}B.vx=e.clientX-h.px;B.vy=e.clientY-h.py;h.px=e.clientX;h.py=e.clientY;B.x=e.clientX+h.ox;B.y=e.clientY+h.oy+10;
   document.querySelectorAll('.under').forEach(x=>x.classList.remove('under'));under(e)?.el.classList.add('under')};
- bc.onpointerup=bc.onpointercancel=e=>{const h=B.hold;B.hold=null;document.querySelectorAll('.under').forEach(x=>x.classList.remove('under'));if(!h)return;if(!h.moved)return e.type==='pointerup'&&askClaude();
+ bc.onpointerup=bc.onpointercancel=e=>{const h=B.hold;B.hold=null;document.querySelectorAll('.under').forEach(x=>x.classList.remove('under'));if(!h)return;if(!h.moved)return e.type==='pointerup'&&tapMe();
   const u=under(e);if(Math.hypot(B.vx,B.vy)>16){B.mode='fly';B.vx*=38;B.vy*=38;return}if(u)u.go();else{B.mode='fly';B.vx*=20;B.vy=0}};
- bc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();askClaude()}}}
+ bc.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();tapMe()}}}
+/* the word matcher builds racks, so it lives in the workshop */
+const tapMe=()=>TOY==='workshop'?askClaude():speak(soupIs()?potChat():job?'No hints from me!':'Pick a game!',3200);
+function potChat(){if(!pot?.mods.length)return'It is still warming up.';const b=pot.mods.slice().sort((a,b)=>b.ate-a.ate)[0];return b.ate?`${potNames[b.id]} is my favourite. ${b.ate} caught!`:'Nobody has caught a thing yet.'}
 /* what it would be dropped on, and what it does there */
 function under(e){for(const t of document.elementsFromPoint(e.clientX,e.clientY)){const j=t.closest('#mods .jack'),p=t.closest('.pad'),m=t.closest('.mod[data-n]'),a=t.closest('#add'),pl=t.closest('#play');
  if(j)return{el:j,go(){const m=S.mods.find(x=>x.id==j.dataset.i),k=+j.dataset.m;hopTo(B.x,B.y,()=>walkHome());if(m&&info(m.n).st==='live')plug(m,k,!!m.off?.includes(k))}};
