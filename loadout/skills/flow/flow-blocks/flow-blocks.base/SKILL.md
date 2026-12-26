@@ -22,6 +22,7 @@ Runner: `python {{GHM}}/loadout/skills/flow/flow-blocks/flow.py <command>`, run 
 | `check [FLOW]` | blocks exist, loops have max and a reachable until, decide blocks have exits, no `use` cycle; exit 1 names each fault |
 | `compose NAME a b ... --loop "x y gate" --max 5 --until gate:pass --then "p q"` | writes `.claude/flow/flows/NAME.flow` and checks it; `use:other` stacks a flow |
 | `run FLOW [--goal TEXT] [--dry]` | starts a run and prints the first block; `--dry` prints the plan and its price and writes nothing |
+| `zoom [FLOW] [DEPTH]` | the flow as one block (0), its parts (1), their parts (2); without a name, the run that is on and where it stands |
 | `next` / `status` / `log` | the current block / where the run is / every step done |
 | `done [--exit E] [--note TEXT]` | records the current block and prints the next one (decide blocks need `--exit`) |
 | `next --again` | the runner's own step broke and is mended: the same step once more |
@@ -47,6 +48,7 @@ exits: pass, fail, drop       decide blocks only, and they must have them
 cost: 2                       rough turns
 skill: tdd                    skills that help with it (comma list; may be left out)
 run: works red_lock green     the runner does this block itself, with this command (or: gate:, never both)
+guards: secrets.write, Edit(src/*)   on duty during this step only (comma list; may be left out)
 gate: works red_lock case     the runner runs this when you say done; red refuses the done
 ---
 The instructions, in plain words. The runner fills {goal}, {round}, {last}, {dir}, GithubMaster's path and any argument.
@@ -91,6 +93,16 @@ More header lines a flow may have: `when:` (what a person would say: the chooser
 `needs: target the file` (asked for with `--set target=...`), `vars: n=7 base=HEAD` (defaults) and
 `then: clean-diff: why; other k={v}: why` (offered at the end). A check that found work for another flow writes `{dir}/next.json`;
 when the run ends well that flow starts by itself, three links at most (`run --alone` keeps a run to itself).
+
+## Guards that come and go with a step
+
+`guards:` in a block, at the head of a flow (all its steps, also when another flow `use`s it), or `guards="..."` on a step, `loop` or `use`
+line. They add up. Each is a piece of GithubMaster (`secrets.write`) or a rule for what may not be done: `Edit(src/*)` (redirects, rm, mv,
+cp and sed -i too, but not what a program such as python or a formatter writes), `Read(x)`, `Bash(git push:*)`, or a tool's name (`WebFetch`).
+Paths are inside the project and `*` is the only wildcard; `check` names a rule that cannot hold. They act from the moment the step begins to its `done`, and nothing is written into the project.
+The kit flow.guards is the hook that asks them: `python {{GHM}}/loadout/kits/guide/flow/flow.guards/install.py <repo>`, once, then a new
+session. Without it `run` refuses a flow with guards; `run --unguarded` goes without and says so at every step and on the card. A guard's refusal names the `flow.py stop --run ID` that ends its run. A piece that
+needs files of its own in the project (gate.base) cannot stand for one step. Example: `zoom rebuild-ghm 2`.
 
 ## Where things live
 

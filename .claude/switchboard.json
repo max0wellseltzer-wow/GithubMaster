@@ -5,7 +5,7 @@
     {
       "id": "PreToolUse:dupes_guard",
       "event": "PreToolUse",
-      "matcher": "Edit|Write|MultiEdit",
+      "matcher": "Edit|Write|MultiEdit|Bash|PowerShell",
       "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/dupes/dupes.graph/dupes_guard.py\"",
       "timeout": 1800,
       "mode": "on",
@@ -626,6 +626,16 @@
       "timeout": 30,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "PreToolUse:secrets_write",
+      "event": "PreToolUse",
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/secrets/secrets.write/secrets_write.py\"",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0,
+      "guard": true
     },
     {
       "id": "SessionEnd:state_packet",

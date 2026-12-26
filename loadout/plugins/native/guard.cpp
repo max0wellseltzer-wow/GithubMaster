@@ -369,17 +369,16 @@ GHM_HOOK(mainpush_refuse) {
 
 // ---- guards/bigwrite/bigwrite.cap -------------------------------------------------------------------------
 GHM_HOOK(bigwrite_cap) {
-    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, edits[].new_string
+    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, new_source, edits[].new_string
     if (!ask.is_obj()) return Json();
     std::string body;
-    if (ask["content"].is_str()) body += ask["content"].str;
-    if (ask["new_string"].is_str()) body += ask["new_string"].str;
+    for (const char* k : {"content", "new_string", "new_source"}) if (ask[k].is_str()) body += ask[k].str;
     for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
     size_t size = kit::encoded(body).size();         // encode("utf-8", "replace"): a lone surrogate is one "?"
     std::string why = size > 1000000 ? "over 1,000,000 bytes"
                     : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
     if (why.empty()) return Json();
-    fs::path top = kit::root(ev), path = path_of(ev);
+    fs::path top = kit::root(ev), path = path_of(ev).empty() ? ask["notebook_path"].text() : path_of(ev);
     bool inside = false;
     std::string rel = kit::rel_to(path.is_absolute() ? path : top / path, top, &inside);
     std::string first = rel.substr(0, rel.find('/'));
@@ -538,6 +537,14 @@ bool made_up(const Cps& t, size_t from_, size_t end) {   // MADE_UP: abcdefgh|12
     return false;
 }
 
+bool stand_in(const Cps& t, size_t from_, size_t end) {  // STAND_IN: ([xX0])\1{11}
+    for (size_t i = from_, n = 0; i < end; ++i) {
+        n = !of(t[i], "xX") && t[i] != '0' ? 0 : n && t[i] == t[i - 1] ? n + 1 : 1;
+        if (n == 12) return true;
+    }
+    return false;
+}
+
 int hex_digit(int32_t c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
 
 std::vector<Cps> hidden(const Cps& t) {                // string pieces joined, \x escapes read, base64 and hex runs decoded
@@ -622,11 +629,15 @@ std::vector<Cps> hidden(const Cps& t) {                // string pieces joined, 
 const char* secret_kind(const Cps& text) {
     Cps bare;                                          // a key a shell joins from quotes: AKIA"ABC"DEF
     for (int32_t c : text) if (c != '"' && c != '\'') bare.push_back(c);
-    for (auto& [name, at] : KINDS) {
-        for (size_t i = 0; i < text.size(); ++i) if (at(text, i)) return name;
-        if (bare.size() == text.size()) continue;
-        for (size_t i = 0; i < bare.size(); ++i) if (at(bare, i)) return name;
-    }
+    for (auto& [name, at] : KINDS)
+        for (const Cps* t : std::initializer_list<const Cps*>{&text, &bare}) {
+            if (t == &bare && bare.size() == text.size()) continue;
+            for (size_t i = 0; i < t->size();) {       // re.finditer: the next match starts after this one
+                size_t n = at(*t, i);
+                if (n && !stand_in(*t, i, i + n)) return name;
+                i += n ? n : 1;
+            }
+        }
     for (const Cps& shown : hidden(text))
         for (auto& [name, at] : KINDS) {
             if (at == url_password) continue;

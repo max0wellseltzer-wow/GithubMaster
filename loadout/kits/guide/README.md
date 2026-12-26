@@ -15,6 +15,7 @@ Each kit is a folder `<kit>/<kit>.<variant>/` with its code and `install.py`. In
 | Haiku helping by itself: where you left off, the piece for a trouble, a correction kept as a rule, fresh eyes on a stuck command, asks a reply left out | `chorus.five` | at start, on a prompt, when a command fails again, at stop; small calls in the background; `ghm haiku try`, `ghm haiku off` |
 | a big ask split into 3-7 blocks, one clean burst each | `flow.split` | on a prompt of 150+ words or a 3+ item list of 40+ words, or one that starts `flow:` |
 | a proven workflow offered when the words fit it | `flow.works` | on a prompt, or `works: <words>` |
+| guards on duty for one step of a flow, gone when it ends | `flow.guards` | while a run stands on a step with `guards:` |
 | other pieces' hooks tuned: when, how much, how hard | `flow.mod` | through each hook it wraps |
 | Max's rigor protocols as output styles, required lines checked at Stop | `protocol.style` | on every long reply; `--protocol crucible` (default), `fire` or `keystone` |
 | measured lines at every session start | `start.layers` | `atlas`, `ledger`, `proof`; `recap` and `finish` only by `--with` |

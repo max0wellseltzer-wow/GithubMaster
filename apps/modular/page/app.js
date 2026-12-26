@@ -76,7 +76,7 @@ async function filesOf(n){
  const p=P[n],[a,b]=await Promise.all([part(p.k),part('shared')]),m=a.m[n];if(!m)return null;
  const files={};for(const[path,h]of Object.entries(m[0]))files[path]=a.b[h]??b.b[h];return{files,hooks:m[1],deny:m[2],needs:m[3],main:m[4],...m[5]}}
 /* one number in a script, alone on its line or in a row of them: LIMIT, KEEP = 6000, 4000 */
-const setConst=(t,c,v)=>{const u=t.replace(new RegExp(`^(${c}\\s*=\\s*)[\\d_.]+`,'m'),(_,a)=>a+v);return u!==t?u:t.replace(new RegExp(`^((?:[A-Z_]+, )*${c}(?:, [A-Z_]+)*)( = )([\\d_., ]*\\d)`,'m'),(_,n,e,l)=>{const a=l.split(', '),i=n.split(', ').indexOf(c);a[i]=v;return n+e+a.join(', ')})};
+const setConst=(t,c,v)=>{const u=t.replace(new RegExp(`^(${c}\\s*=\\s*)[^#\\n]*?(?=\\s*(?:#|$))`,'m'),(_,a)=>a+v);return u!==t?u:t.replace(new RegExp(`^((?:[A-Z_]+, )*${c}(?:, [A-Z_]+)*)( = )([\\d_., ]*\\d)`,'m'),(_,n,e,l)=>{const a=l.split(', '),i=n.split(', ').indexOf(c);a[i]=v;return n+e+a.join(', ')})};
 async function specOf(m){const p=info(m.n);if(!p||p.st!=='live')return null;if(isProg(m.n)){const s=await specP(m);await needLibs(s.lib);return s}const f=await filesOf(m.n);if(!f)return null;if(f.lib)await needLibs(f.lib);const files={...f.files,...m.src};
  for(const[c,v,,file]of p.kn)if(m.k?.[c]!=null&&files[file])files[file]=setConst(files[file],baseK(c),m.k[c]);
  const off=m.off||[];return{name:m.n,files,hooks:f.hooks.filter(h=>!off.includes(EV[h[0]])),deny:off.includes(2)?[]:f.deny,...(f.env&&{env:f.env}),...(f.set&&{set:f.set}),...(f.far&&{far:1}),...(f.pre&&{pre:f.pre})}}
