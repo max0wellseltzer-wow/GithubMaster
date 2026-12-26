@@ -46,6 +46,7 @@ def install(repo: Path) -> Path:
     settings_merge.piece(BILL).install(repo)
     dest = repo / ".claude" / "hooks" / "cache_probe.py"
     shutil.copyfile(HERE / "cache_probe.py", dest)
+    settings_merge.place(settings_merge.LOADOUT / "kits", Path(repo), "hookkit.py")
     return dest
 
 

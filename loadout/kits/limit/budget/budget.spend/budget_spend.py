@@ -5,10 +5,12 @@
     python budget_spend.py --selftest
 
 Image, video, voice and 3D generators bill per call, and a session told "make any images you need" can spend money
-nobody counted. A tool call that names one of SERVICES (in a shell command, a fetched URL, or an MCP tool's name) is
-refused with the way to allow it, unless the owner started a message with `spend: <n>`: then n such calls pass, each
-counted down, and the session is told how many are left. `spend: 0` stops them again. The allowance lives in the git
-folder, never tracked. It cannot see a paid call a script makes on its own; it sees the commands the session types.
+nobody counted. A tool call that reaches one of SERVICES (a program that calls its address or is its own command line,
+a fetched URL at that address, or an MCP tool with its name) is refused with the way to allow it, unless the owner
+started a message with `spend: <n>`: then n such calls pass, each counted down, and the session is told how many are
+left. `spend: 0` stops them again. The allowance lives in the git folder, never tracked. Words are no call: a search, a
+note or a commit message that names a service passes (until 2026-12-24 the bare words `replicate`, `elevenlabs`... were
+refused). It cannot see a paid call a script makes on its own; it sees the commands the session types.
 """
 
 from __future__ import annotations
@@ -23,19 +25,66 @@ import hookkit as kit  # noqa: E402
 
 STATE = "budget-spend.json"
 SERVICES = {
-    "higgsfield": r"higgsfield", "replicate": r"api\.replicate\.com|\breplicate\b", "fal": r"\bfal\.(ai|run|media)\b",
-    "kie.ai": r"\bkie\.ai\b", "openai images": r"api\.openai\.com/v1/(images|videos)", "elevenlabs": r"elevenlabs",
-    "runway": r"runwayml|api\.dev\.runwayml", "stability": r"api\.stability\.ai", "luma": r"lumalabs",
-    "ideogram": r"ideogram\.ai", "leonardo": r"leonardo\.ai", "midjourney": r"midjourney", "suno": r"\bsuno\b",
-    "meshy": r"meshy\.ai", "heygen": r"heygen",
-}
+    "higgsfield": r"\bhiggsfield\.(ai|com)\b", "replicate": r"\bapi\.replicate\.com\b", "fal": r"\bfal\.(ai|run|media)\b",
+    "kie.ai": r"\bkie\.ai\b", "openai images": r"\bapi\.openai\.com/v1/(images|videos)", "elevenlabs": r"\bapi\.([\w-]+\.)*elevenlabs\.io\b",
+    "runway": r"\bapi\.([\w-]+\.)*runwayml\.com\b", "stability": r"\bapi\.stability\.ai\b", "luma": r"\blumalabs\.ai\b",
+    "ideogram": r"\bideogram\.ai\b", "leonardo": r"\bleonardo\.ai\b", "midjourney": r"//\S*midjourney", "suno": r"//\S*\bsuno",
+    "meshy": r"\bmeshy\.ai\b", "heygen": r"\b(api|upload)\.heygen\.com\b",
+}                                                   # the address a paid call goes to
+NAMES = {"higgsfield": "higgsfield", "replicate": "replicate", "fal": "fal", "kie": "kie.ai", "elevenlabs": "elevenlabs", "runwayml": "runway",
+         "lumalabs": "luma", "ideogram": "ideogram", "midjourney": "midjourney", "suno": "suno", "meshy": "meshy", "heygen": "heygen"}
+#                                                     a service's own command line, its library, its MCP server
+FREE = {"login", "logout", "auth", "whoami", "help", "--help", "-h", "version", "--version"}
+WORDS = set("git gh grep egrep fgrep rg ag sed awk cat bat echo printf head tail less more ls find sort uniq wc tee diff jq touch mkdir "
+            "cp mv rm test [ export cd dig host nslookup ping pip pip3".split())      # they read or write words and call nobody
+RUNS = r"^(python[\d.]*|node|bun|deno|ruby|perl|php)$"
+CALLS = r"request|urlopen|httpx|aiohttp|fetch|axios|http\.client|HTTPSConnection|curl|\.(run|generate|create|subscribe|convert)\w*\("
+
+
+def at(text: str) -> str:
+    """The service whose address stands in the text, or ''."""
+    return next((name for name, address in SERVICES.items() if re.search(address, text, re.I)), "")
+
+
+def spent_by_code(code: str) -> str:
+    """The service a program given on the command line calls: its address or its library, and something that calls."""
+    if not re.search(CALLS, code, re.I):
+        return ""
+    used = re.search(r"(?:\bimport|\bfrom|require\()\s*['\"]?@?(" + "|".join(NAMES) + r")\b", code)
+    return at(code) or (NAMES[used[1]] if used else "")
+
+
+def in_shell(command: str) -> str:
+    """The service a shell line calls, or ''. Every program the line really runs is asked (hookkit's reader), wrappers
+    and quoting taken off; one that only handles words (WORDS) calls nobody."""
+    if not at(command) and not re.search("|".join(NAMES), command, re.I) and "\\" not in command and "$" not in command:
+        return ""                                       # nothing here to look for: most commands end at this line
+    runs = [[str(word) for word in argv] for argv in kit.commands(command) if argv]
+    for argv in runs:
+        while len(argv) > 1 and (argv[0] in ("npx", "uvx", "bunx", "pnpx", "pipx", "uv", "run", "dlx") or re.match(RUNS, argv[0]) and argv[1] == "-m"
+                                 or argv[0] == "-m" or argv[0] in ("-y", "--yes")):
+            argv = argv[1:]
+        if argv[0] == kit.OPAQUE:
+            found = at(command)
+        elif argv[0] in WORDS:
+            found = ""
+        elif re.match(RUNS, argv[0]):
+            found = spent_by_code(" ".join(argv[1:])) if {"-c", "-e", "-r"} & set(argv[1:]) else at(" ".join(argv[1:]))
+        else:
+            name = argv[0].split("@")[0].lower()
+            found = NAMES.get(name, "") if len(argv) > 1 and argv[1] not in FREE else ""
+            found = found or at(" ".join(argv[1:]))
+        if found:
+            return found
+    return next((name for argv, code in kit.fed(command) if argv and re.match(RUNS, str(argv[0])) and (name := spent_by_code(str(code)))), "")
 
 
 def service(ev: dict) -> str:
-    """The paid service a tool call names, or ''."""
-    ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
-    text = " ".join([str(ev.get("tool_name") or ""), kit.command(ev), str(ask.get("url") or "")]).lower()
-    return next((name for name, pattern in SERVICES.items() if re.search(pattern, text)), "")
+    """The paid service a tool call reaches, or ''."""
+    ask, tool = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}, str(ev.get("tool_name") or "")
+    if tool.startswith("mcp__"):
+        return next((name for word, name in NAMES.items() if re.search(rf"(?<![a-z]){word}(?![a-z])", tool, re.I)), "")
+    return at(str(ask.get("url") or "")) or in_shell(kit.command(ev))
 
 
 def reply(ev: dict) -> dict | None:
@@ -66,6 +115,17 @@ def selftest() -> int:
     bad = ["spoke on a free command"] * (bash("ls -la") is not None)
     bad += ["let a paid call through with no allowance"] * (
         decision(bash("curl -X POST https://api.replicate.com/v1/predictions -d @a.json")) != "deny")
+    post = "curl -s -X POST https://api.replicate.com/v1/predictions -d @a.json"
+    for paid in [post, *kit.disguised(post), "replicate run stability-ai/sdxl prompt=cat", "npx -y elevenlabs tts hello", "http POST api.heygen.com/v2/video/generate",
+                 "python3 -c 'import replicate; replicate.run(\"x\")'", "python3 - <<'E'\nimport requests\nrequests.post('https://fal.run/x')\nE",
+                 "cat body.json | curl -d @- https://api.us.elevenlabs.io/v1/text-to-speech/x", "node -e \"fetch('https://api.ideogram.ai/generate')\""]:
+        bad += [f"let through with no allowance: {paid[:70]}"] * (decision(bash(paid)) != "deny")
+    for free in ("grep -rn replicate src", "grep -rn api.replicate.com src | head", 'git commit -m "Replicate the bug from issue 12 in a test"',
+                 "git commit -m \"$(cat <<'E'\nReplicate the bug, see api.replicate.com\nE\n)\"", "grep -n elevenlabs notes.md", "cat suno.md; echo heygen",
+                 "python3 -m pytest tests/test_replicate.py", "python3 -m unittest tests.replicate", "pip install replicate", "replicate --help",
+                 "python3 -c 'print(\"api.replicate.com\")'", "echo 'https://fal.run/x' >> links.txt", "npm test -- heygen", "curl https://example.com/replicate"):
+        bad += [f"stopped words that call nobody: {free[:70]}"] * (bash(free) is not None)
+    bad += ["an MCP tool that says replicated was stopped"] * (reply(ev("PreToolUse", tool_name="mcp__db__list_replicated_rows", tool_input={})) is not None)
     bad += ["missed an MCP tool"] * (decision(reply(ev("PreToolUse", tool_name="mcp__higgsfield__generate_video",
                                                           tool_input={}))) != "deny")
     bad += ["missed a fetched URL"] * (decision(reply(ev("PreToolUse", tool_name="WebFetch",

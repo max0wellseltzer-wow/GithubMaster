@@ -5,8 +5,8 @@
 
 Installs gate.base first when the repo has no gate, copies still_gate.py to .claude/hooks/, and swaps check_gate.py's
 Stop hook for still_gate.py's (only that hook; the rest of its group stays). check_gate.py itself, the list and the
-pre-commit hook are untouched. What it does and why: still_gate.py's docstring. In no preset until measured
-(ticket 22 wave 9: gatefire and gateown, arm still). Safe to run again.
+pre-commit hook are untouched. What it does and why: still_gate.py's docstring. In ship-guarded, and
+GithubMaster's own gate (ticket 22 wave 9: gatefire -57%, gateown unchanged). Safe to run again.
 """
 import json
 import shutil

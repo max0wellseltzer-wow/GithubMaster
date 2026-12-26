@@ -3,7 +3,8 @@
     python .claude/hooks/watch_age.py [repo]
     python watch_age.py --selftest
 
-Reads git blame on the 40 tracked text files with most lines, so the numbers are a sample, not the whole tree.
+Reads git blame on 40 tracked text files at most, the biggest of every folder first, so the numbers are a sample,
+not the whole tree. A folder it did not reach is named, and so is a shallow clone, whose old lines look young.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ from statistics import median  # noqa: E402
 
 def ages(top) -> dict:
     now, found = time.time(), {}
-    for rel in churn.sample(top):
+    for rel in churn.spread(top)[0]:
         folder = rel.split("/")[0] if "/" in rel else "."
         found.setdefault(folder, []).extend((now - t) / 86400 for _, t in churn.blame(top, rel))
     return found
@@ -39,6 +40,11 @@ def render(found) -> str:
     return "\n".join(out + [f"  {k}: {m:.0f} / {o:.0f} / {n}" for m, o, n, k in rows[:20]])
 
 
+def report(top) -> str:
+    text, out = render(ages(top)), churn.spread(top)[1]
+    return "\n".join([text] + [f"  not reached: {', '.join(out)}"] * bool(out) + [churn.shallow(top)] * bool(churn.shallow(top)))
+
+
 def selftest() -> int:
     top = kit.sandbox()
     churn.put(top, "old/a.py", "x\n" * 10, "old", date="2020-01-01T12:00:00")
@@ -47,6 +53,14 @@ def selftest() -> int:
     bad = ["oldest folder wrong"] * ("oldest: old" not in text)
     bad += ["youngest folder wrong"] * ("youngest: old" in text)
     bad += ["old folder not years old"] * (ages(top)["old"][0] < 365 * 4)
+    churn.put(top, "tiny/c.py", "z\n", "tiny", date="2021-01-01T12:00:00")
+    for i in range(45):                            # one folder of big files must not push the small ones out
+        (top / "new" / f"n{i}.py").write_text("y\n" * 50, encoding="utf-8")
+    churn.put(top, "new/n.py", "y\n", "many")
+    kit.git(top, "add", "-A")
+    kit.git(top, "commit", "-q", "--no-verify", "-m", "many")
+    text = report(top)
+    bad += [f"a small folder is missing: {text}"] * any(f"  {name}: " not in text for name in ("old", "new", "tiny"))
     bad += ["empty not said"] * ("no tracked" not in render({}))
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():
@@ -67,4 +81,4 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else print(render(ages(churn.cli()[0])))
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else print(report(churn.cli()[0]))

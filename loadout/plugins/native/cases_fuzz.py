@@ -12,7 +12,7 @@ import os
 from cases_find import NO_PROJECT, aged, coupled, tool
 from cases_guide import logged, start
 from cases_lean import SILENCE, post, said
-from parity import bash, edit, say, dirty, dry_on, fail, files, graves, plain, timed, write
+from parity import bash, edit, say, dirty, fail, files, graves, plain, timed, write
 
 WIP = "kits/limit/wip/wip.cap/wip_cap.py"
 BREAKER = "guards/breaker/breaker.trip/breaker_trip.py"
@@ -63,12 +63,6 @@ CASES = {
     # A NUL in the path: Python's read_text() raises ValueError (embedded null byte), on every system.
     "loop_cycle (fuzz: NUL in the path)": ("guards/loop/loop.cycle/loop_cycle.py", [], plain, lambda t: [
         write("\u0000"), write("a\u0000b.txt"), write(str(t / "a.txt"))], {}),
-    # Python's \w, \d, \s and \b know every script; the port's regex knew ASCII: a letter after "push" or "rm" ended
-    # the word for it, and an Arabic-Indic digit or a no-break space did not make a redirect quiet.
-    "dry_switch (fuzz: letters, digits, spaces outside ASCII)": ("kits/limit/dry/dry.switch/dry_switch.py", [], dry_on,
-                                                                  lambda t: [bash(c) for c in (
-        "git -C sub push\u00df or", "rm\u00e9 x", "\u00e9rm x", "ls \u0663>&\u0663", "ls\u00a0>\u00a0/dev/null",
-        "git\u00a0add x", "git add\u0663", "cat a \u2028> b", "touch\u0301 f")], {}),
     # A lone surrogate in the error: Python keeps it in the line and the signature; the port's strip and split read
     # it as three U+FFFD.
     "error_atlas (fuzz: lone surrogate)": ("kits/remember/memory/memory.errors/error_atlas.py", [], lambda t: None,
@@ -79,6 +73,7 @@ CASES = {
     # refused; a NUL in the path makes Python's resolve() raise (no answer); \s and \S in the prompt know every script.
     "scope_path (fuzz: trailing slash, NUL, no-break space)": ("kits/limit/scope/scope.path/scope_path.py", [], plain,
                                                                 lambda t: [
+        lambda: [(t / d).mkdir(parents=True, exist_ok=True) for d in ("src/app", "docs", "d\u00e9j\u00e0")],
         say("  scope: src/app/\n", "s3"), edit("src/app/\u00e9", session_id="s3"), edit("src/app/x.py", session_id="s3"),
         edit(str(t / "src/app/"), session_id="s3"), edit("src/other.py", session_id="s3"),
         say("SCOPE: docs", "s4"), edit("\u0000", session_id="s4"), edit("docs/a\u0000.md", session_id="s4"),

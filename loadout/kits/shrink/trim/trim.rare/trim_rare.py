@@ -14,7 +14,8 @@ fingerprint count as one: the session gets a header naming the earlier output an
 context), when the diff is at most half the new text; else the output passes whole. Every output is kept whole by id
 (first 12 hex of its SHA-256) in .git/ghm-rare/, so `get <id>` returns the exact bytes at any time: the full output
 is always recoverable. The last 12 outputs are kept; a compaction or /clear forgets at SessionStart. Silent on the
-first output, a short one, an unlike one, and on any tool but Bash and PowerShell. Cost every session: one hook run a
+first output, a short one, an unlike one, and on any tool but Bash and PowerShell. Outputs are kept apart for the
+session and each of its helpers (agent_id): a helper has read nothing the lead read. Cost every session: one hook run a
 shell call. Measured: not measured; it dies if it is no better than trim.diff on test output repeated across runs.
 Standard library only.
 """
@@ -59,21 +60,24 @@ def reply(ev: dict) -> dict | None:
     new, state = hashlib.sha256(out.encode("utf-8")).hexdigest()[:12], kit.load(top, STATE)
     if state.get("session") != ev.get("session_id"):
         shutil.rmtree(folder(top), ignore_errors=True)
-        state = {"session": ev.get("session_id"), "seen": []}
-    mark = fingerprint(out)
-    best = max(state["seen"], key=lambda s: len(set(s["print"]) & set(mark)), default=None)
+        state = {"session": ev.get("session_id")}
+    who = f"seen {ev.get('agent_id') or ''}"                  # a helper has its lead's session_id and none of its context
+    seen, mark = state.get(who, []), fingerprint(out)
+    best = max(seen, key=lambda s: len(set(s["print"]) & set(mark)), default=None)
     folder(top).mkdir(parents=True, exist_ok=True)
     (folder(top) / f"{new}.txt").write_bytes(out.encode("utf-8"))
-    state["seen"] = [s for s in state["seen"] if s["id"] != new] + [{"id": new, "print": mark}]
-    for old in state["seen"][:-KEEP]:
-        (folder(top) / f"{old['id']}.txt").unlink(missing_ok=True)
-    state["seen"] = state["seen"][-KEEP:]
+    seen = [s for s in seen if s["id"] != new] + [{"id": new, "print": mark}]
+    state[who] = seen[-KEEP:]
+    held = {s["id"] for key, kept in state.items() if key.startswith("seen ") for s in kept}
+    for old in seen[:-KEEP]:
+        if old["id"] not in held:
+            (folder(top) / f"{old['id']}.txt").unlink(missing_ok=True)
     kit.save(top, STATE, state)
     if not best or len(set(best["print"]) & set(mark)) < LIKE * min(K, max(len(mark), 1)):
         return None
-    head = f"[rare] output {new} is like earlier output {best['id']}; "
+    way = f"Whole text: python -S -B .claude/hooks/trim_rare.py get {new}"
     if best["id"] == new:
-        return kit.replace(resp, head.replace("is like", "is the same as") + "nothing changed.")
+        return kit.replace(resp, f"[rare] output {new} is the same as earlier output {new}; nothing changed. {way}")
     try:
         before = (folder(top) / f"{best['id']}.txt").read_text(encoding="utf-8")
     except OSError:
@@ -81,7 +85,7 @@ def reply(ev: dict) -> dict | None:
     diff = "".join(difflib.unified_diff(before.splitlines(True), out.splitlines(True), best["id"], new, n=1))
     if not diff or len(diff) * 2 > len(out):
         return None
-    return kit.replace(resp, head + f"only the diff follows. Whole text: python -S -B .claude/hooks/trim_rare.py get {new}\n" + diff)
+    return kit.replace(resp, f"[rare] output {new} is like earlier output {best['id']}; only the diff follows. {way}\n" + diff)
 
 
 def selftest() -> int:
@@ -103,6 +107,17 @@ def selftest() -> int:
     bad += ["short output was touched"] * (reply(tool("ok\n")) is not None)
     bad += ["another tool was touched"] * (reply(tool(b, name="Read")) is not None)
     bad += ["stderr lost"] * (not got or got["hookSpecificOutput"]["updatedToolOutput"]["stderr"] != "e")
+    again = reply(tool(b))
+    text = again["hookSpecificOutput"]["updatedToolOutput"]["stdout"] if again else ""
+    bad += ["an output that is the same names no way to its text"] * (f"trim_rare.py get {newid}" not in text)
+    aide = lambda text: {**tool(text), "agent_id": "h1"}      # noqa: E731
+    bad += ["a helper was told of an output only the lead had read"] * (reply(aide(a)) is not None or reply(aide(c)) is not None)
+    bad += ["a helper's own repeat passed whole"] * (reply(aide(b)) is None)
+    bad += ["the lead's outputs were forgotten when a helper spoke"] * (reply(tool(a)) is None)
+    many = lambda k: "\n".join(f"{k * 7919 + n * 31} row {k} of batch {n * k + 13}" for n in range(40)) + "\n"   # noqa: E731
+    for k in range(KEEP + 3):
+        reply(aide(many(k)))
+    bad += ["a helper's outputs pushed the lead's out"] * (not (folder(top) / f"{newid}.txt").is_file())
     reply({"hook_event_name": "SessionStart", "cwd": str(top), "session_id": "s1", "source": "clear"})
     bad += ["clear did not forget"] * (reply(tool(a)) is not None)
     return kit.report("TRIM RARE", bad)

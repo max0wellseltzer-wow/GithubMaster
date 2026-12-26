@@ -22,6 +22,8 @@ None. It reads `usage.txt`.
 3. A route of `none` means no model has three runs all RIGHT. Do not pick one; run `model-router-test`.
 4. Use `--wrong 1` only to see a route that allows one wrong run. Say that you did.
 5. The route is for this sheet only. A new task kind has no route until tested.
+6. May Haiku be sent a task at all? `model_route.py --verified` lists each task kind Haiku sat under `x-apex`. Only
+   VERIFIED kinds go to a Haiku helper; `--verified <arm> <model>` asks for another pair.
 
 ## Report
 
