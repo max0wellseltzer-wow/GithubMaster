@@ -42,7 +42,8 @@ def rows() -> list:
 
 
 def installed(piece: str) -> dict:
-    """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}."""
+    """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}.
+    Line ends are \\n whatever the system: on Windows two of the pieces' text files come out \\r\\n, and the table is one table."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         repo.mkdir()
@@ -66,7 +67,7 @@ def installed(piece: str) -> dict:
         base = G.as_posix()
         hooks = {event: [{"matcher": group.get("matcher", ""), "command": hook["command"].replace(base, "$GHM/loadout")}
                          for group in groups for hook in group["hooks"]] for event, groups in held.items()}
-        files = {path.relative_to(repo).as_posix(): path.read_bytes() for folder in ("hooks", "bin")
+        files = {path.relative_to(repo).as_posix(): path.read_bytes().replace(b"\r\n", b"\n") for folder in ("hooks", "bin")
                  for path in sorted((repo / ".claude" / folder).glob("*")) if path.is_file()}
         noted = repo / ".gitignore"
         lines = [x for x in noted.read_text(encoding="utf-8").splitlines() if x and x[0] != "#"] if noted.is_file() else []
@@ -87,7 +88,7 @@ def build() -> dict:
     for row, got in zip(awake, made):
         events = {on["event"] for on in row["on"]}
         for rel, data in got["files"].items():
-            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes() == data), None)
+            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes().replace(b"\r\n", b"\n") == data), None)
             if rel.endswith(".sha256"):
                 continue
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
@@ -149,53 +150,73 @@ def install(repo: Path) -> Path:
     return dest
 
 
+def selftest() -> int:
+    """A function of this name, or the gate never runs it: as lines under `__main__` it was skipped, and a table built before
+    guard.running read every shell reached master unseen (2026-12-26)."""
+    import shutil
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp).resolve() / "repo"
+        repo.mkdir()
+        who = {k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_PROJECT_DIR"} | {
+            f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+        git = lambda *a: subprocess.run(["git", *a], cwd=repo, env=who, capture_output=True, text=True, check=True)  # noqa: E731
+        git("init", "-q", "--template=")
+        for key, value in (("core.hooksPath", "off"), ("core.autocrlf", "false"), ("core.safecrlf", "false")):
+            git("config", key, value)                    # a hostile machine's hooks and line ends stay out
+        for n in range(5):
+            (repo / "a.py").write_text(f"x = {n}\n", encoding="utf-8")
+            (repo / "test_a.py").write_text(f"assert {n} == {n}\n", encoding="utf-8")
+            git("add", "-A")
+            git("commit", "-qm", f"change {n}")
+        install(repo)
+        install(repo)
+        made = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
+        bad = [f"{event}: {sum(len(g['hooks']) for g in groups)} hooks, not one" for event, groups in made.items()
+               if sum(len(g["hooks"]) for g in groups) != 1]
+
+        def tell(event: str, **ev) -> str:
+            done = subprocess.run([sys.executable, "-S", "-B", str(repo / DEST / "wake.py"), "run", event], cwd=repo,
+                                  input=json.dumps({"hook_event_name": event, "session_id": "s", "cwd": str(repo), **ev}),
+                                  capture_output=True, text=True, encoding="utf-8", env={**who, "CLAUDE_PROJECT_DIR": str(repo)})
+            return done.stdout + done.stderr
+        edit = {"tool_name": "Edit", "tool_input": {"file_path": str(repo / "a.py"), "old_string": "x = 4", "new_string": "x = 5"},
+                "tool_response": {"filePath": str(repo / "a.py")}}
+        for what, got, want in (("the owner asks which files keep changing", tell("UserPromptSubmit", prompt="which files keep changing here?"), "a.py"),
+                                ("an edit to a file that changes with another", tell("PostToolUse", **edit), "test_a.py")):
+            bad += [f"{what}: {got[:200]!r}"] * (want not in got)
+        for what, got in (("a session's start", tell("SessionStart", source="startup")), ("an ordinary prompt", tell("UserPromptSubmit", prompt="fix the failing test")),
+                          ("a harmless command", tell("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}))):
+            bad += [f"{what} is not silent: {got[:200]!r}"] * bool(got)
+        left = git("status", "--porcelain", "-uall").stdout.splitlines()
+        bad += [f"it left {line}" for line in left if "/.claude/" not in "/" + line[3:]]
+        for item in bad:
+            print("  " + item)
+        shutil.rmtree(repo, ignore_errors=True)
+    for row in build()["rows"]:                      # a row must wake its piece for every shell the piece reads
+        for event, hooks in row.get("hooks", {}).items():
+            tools = lambda items: {tool for item in items for tool in (item.get("matcher") or "").split("|")}  # noqa: E731
+            waits = tools(on for on in row.get("on", []) if on["event"] == event)
+            deaf = sorted({"Bash", "PowerShell", "Monitor"} & tools(hooks) - waits)
+            if deaf and not waits & {"", "*"}:
+                bad.append(1)
+                print(f"MOMENTS FAILED: {row['piece']} reads {', '.join(deaf)} and its row in rows.jsonl does not wake it there")
+    shipped, built = json.loads((HERE / "moments.json").read_text(encoding="utf-8")), build()
+    by_name = lambda table: {**{f"row {r['piece']}": r for r in table["rows"]}, **table["files"], **{k: table[k] for k in ("ignore", "plant")}}  # noqa: E731
+    was, now = by_name(shipped), by_name(built)
+    stale = sorted(name for name in {**was, **now} if was.get(name) != now.get(name)) or (["order"] if shipped != built else [])
+    if stale:
+        print("  differs: " + ", ".join(stale[:8]))
+        print("MOMENTS FAILED: moments.json is not what the rows and the pieces say: python install.py build")
+    return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(bool(stale or bad))
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["build"]:
         text = json.dumps(build(), indent=1, ensure_ascii=False) + "\n"
-        (HERE / "moments.json").write_text(text, encoding="utf-8")
+        (HERE / "moments.json").write_text(text, encoding="utf-8", newline="\n")
         print(f"moments.json: {len(json.loads(text)['rows'])} rows")
         sys.exit(0)
     if sys.argv[1:2] == ["--selftest"]:
-        import shutil
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-            repo = Path(tmp).resolve() / "repo"
-            repo.mkdir()
-            who = {k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_PROJECT_DIR"} | {
-                f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
-            git = lambda *a: subprocess.run(["git", *a], cwd=repo, env=who, capture_output=True, text=True, check=True)  # noqa: E731
-            git("init", "-q")
-            for n in range(5):
-                (repo / "a.py").write_text(f"x = {n}\n", encoding="utf-8")
-                (repo / "test_a.py").write_text(f"assert {n} == {n}\n", encoding="utf-8")
-                git("add", "-A")
-                git("commit", "-qm", f"change {n}")
-            install(repo)
-            install(repo)
-            made = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]
-            bad = [f"{event}: {sum(len(g['hooks']) for g in groups)} hooks, not one" for event, groups in made.items()
-                   if sum(len(g["hooks"]) for g in groups) != 1]
-
-            def tell(event: str, **ev) -> str:
-                done = subprocess.run([sys.executable, "-S", "-B", str(repo / DEST / "wake.py"), "run", event], cwd=repo,
-                                      input=json.dumps({"hook_event_name": event, "session_id": "s", "cwd": str(repo), **ev}),
-                                      capture_output=True, text=True, encoding="utf-8", env={**who, "CLAUDE_PROJECT_DIR": str(repo)})
-                return done.stdout + done.stderr
-            edit = {"tool_name": "Edit", "tool_input": {"file_path": str(repo / "a.py"), "old_string": "x = 4", "new_string": "x = 5"},
-                    "tool_response": {"filePath": str(repo / "a.py")}}
-            for what, got, want in (("the owner asks which files keep changing", tell("UserPromptSubmit", prompt="which files keep changing here?"), "a.py"),
-                                    ("an edit to a file that changes with another", tell("PostToolUse", **edit), "test_a.py")):
-                bad += [f"{what}: {got[:200]!r}"] * (want not in got)
-            for what, got in (("a session's start", tell("SessionStart", source="startup")), ("an ordinary prompt", tell("UserPromptSubmit", prompt="fix the failing test")),
-                              ("a harmless command", tell("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}))):
-                bad += [f"{what} is not silent: {got[:200]!r}"] * bool(got)
-            left = git("status", "--short", "-uall").stdout.splitlines()
-            bad += [f"it left {line}" for line in left if "/.claude/" not in "/" + line[3:]]
-            for item in bad:
-                print("  " + item)
-            shutil.rmtree(repo, ignore_errors=True)
-        stale = json.loads((HERE / "moments.json").read_text(encoding="utf-8")) != build()
-        if stale:
-            print("MOMENTS FAILED: moments.json is not what the rows and the pieces say: python install.py build")
-        sys.exit(subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(stale or bool(bad)))
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("moments.base installed")

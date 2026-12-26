@@ -7,7 +7,9 @@ Why: card 298, bred from lift.spark x falsifier-view (heterosis). A session call
 in the diff. The hook reads `git diff -U0 HEAD` and the new files git does not track yet (those written since the
 session began), looks at added lines only, and blocks once per session with file:line. Not a stub: a `pass` that is not
 the body of a def, or is an abstract method's; a NotImplementedError raised in a class (an abstract base) or only named;
-a TODO that is not the first word of a comment, or stands on a line that only moved; anything in a text file (.md, .rst, .txt).
+a TODO that is not the first word of a comment, or stands on a line that only moved; anything in a text file (.md, .rst, .txt);
+anything under .claude/ (the setup, not the work: a fresh GithubMaster setup, not committed yet, sent the first turn back
+over the TODO words in this very piece's copy, 2026-12-26).
 Cost every session: two git calls at Stop; 0 bytes when the diff is clean. State: one flag in the git folder.
 Measured: not measured.
 """
@@ -45,7 +47,7 @@ def stubs_in(top: Path, diff: str) -> list[str]:
         elif raw.startswith("+") and path:
             line = raw[1:]
             stub = STUB.search(line) and line.strip() not in gone and not in_class(top / path, number, line)
-            if not path.endswith(TEXT) and (stub or line.strip() == "pass" and opens_body(top / path, number)):
+            if not path.endswith(TEXT) and not path.startswith(".claude/") and (stub or line.strip() == "pass" and opens_body(top / path, number)):
                 found.append(f"{path}:{number}")
             number += 1
     return found
@@ -141,6 +143,9 @@ def selftest() -> int:
         (top / name).write_text(body, encoding="utf-8")
     got = reply(dict(stop, session_id="s5"))
     bad += [f"blocked ordinary Python or a note: {got}"] * (got is not None)
+    (top / ".claude" / "hooks").mkdir(parents=True, exist_ok=True)
+    (top / ".claude" / "hooks" / "setup.py").write_text("def one():\n    pass\n", encoding="utf-8")
+    bad += ["blocked the setup's own files"] * (reply(dict(stop, session_id="s5b")) is not None)
     (top / "new" / "stub.py").write_text("def one():\n    pass\n\ndef two():\n    raise NotImplementedError\n", encoding="utf-8")
     got = str(reply(dict(stop, session_id="s6")))
     bad += [f"stubs in a new file were missed: {got}"] * ("new/stub.py:2, new/stub.py:5." not in got)
