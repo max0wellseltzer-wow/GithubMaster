@@ -4,7 +4,7 @@
     ghm doctr                                      a word that is no command: the ones it is close to
     ghm help <words>                               the same, when no command starts with those words
     python loadout/hearGHM.py "<words>" [--json]   the same, by its own name
-    python loadout/hearGHM.py --exam [tune|held]   how often it is right, on hear.txt's questions, and each one it misses
+    python loadout/hearGHM.py --exam [<set>]   how often it is right, on hear.txt's questions, and each one it misses
     python loadout/hearGHM.py --selftest
 
 Why (2026-12-26): GHM run on GHM, as a stranger types it. `ghm what did I spend` said only REFUSED, though `what did I
@@ -42,6 +42,9 @@ CLOSE = 0.45         # an answer scoring under this share of the best one is lef
 SURE = 0.7           # a command is the next step only when it scores this share of the best piece, or more
 K1, B = 1.2, 0.75    # BM25's usual two: how fast a repeated word stops counting, how much a long page is held against itself
 UNKNOWN = 3.0        # the weight of an asked word that no page has
+NEARLY = 0.2         # taken off the part of a phrase that was said, when that stands for the share of the question
+COMMON = 1.0         # the weight of a quiet word (`work`, `same`) inside a `say` phrase
+PHRASE = 1.0         # how much of its words' rarity a `say` phrase adds when the question holds all of it (squared share)
 SAID, REST, ALIKE = 3.0, 0.15, 0.6      # weights: what a thing is said to be, the rest of its page, a word that only means the same
 WIDE = 118           # characters of a printed line
 
@@ -91,7 +94,15 @@ useful worth help
 recover rescue restore
 tidy clean cleanup junk mess stray leftover
 limit cap quota
-hook hooks
+huge giant big large long enormous
+earlier ago before previous yesterday back
+small smaller tiny lean
+often frequent frequently always
+experiment trial test measure
+prevent stop block refuse forbid never
+edit change modify touch
+glossary jargon term coined word
+prompt ask request question
 slow slower forever hang frozen
 dangerous scared destructive safe
 crash crashed died dies
@@ -114,6 +125,14 @@ def heard(text: str) -> list[str]:
     """The stems of the words that carry a question's meaning, in order. A question of quiet words only keeps them all."""
     words = re.findall(r"[a-z0-9]+", text.lower().replace("'", " "))
     return [root_of(word) for word in words if word not in QUIET] or [root_of(word) for word in words]
+
+
+BARE = set("a an the and or but if of to in on at by for is are was were be it i me my you your we our this that with do does did".split())
+
+
+def close_words(text: str) -> list[str]:
+    """Stems for phrase matching: only the barest words left out, so `save my work` is `save work`, not `save`."""
+    return [root_of(word) for word in re.findall(r"[a-z0-9]+", text.lower().replace("'", " ")) if word not in BARE]
 
 
 ALIKES: dict[str, set] = {}
@@ -180,10 +199,23 @@ def weighed(entry: dict) -> Counter:
 def shelf() -> tuple[list[dict], list[Counter], Counter, float]:
     """Everything there is to be found, read once a run: the entries, their weighed words, how many hold each word, the usual length."""
     entries, said = typed_pages() + piece_pages(), {name: words for _, name, words in lines("say")}
-    for entry in entries:
+    asked = [text for kind, text, _ in lines("real", "held")]          # some pages quote the owner's own words, which the
+    for entry in entries:                                              # exam asks: a page must not be found by its quote
+        for part in ("head", "body"):
+            entry[part] = " ".join(entry[part].split())
+            for text in asked:
+                entry[part] = entry[part].replace(text, " ")
         entry["head"] += " " + said.get(entry["name"], "")
+        entry["phrases"] = [set(close_words(each)) for each in said.get(entry["name"], "").split(",") if close_words(each)]
     pages = [weighed(entry) for entry in entries]
     return entries, pages, Counter(word for page in pages for word in page), sum(sum(page.values()) for page in pages) / max(1, len(pages))
+
+
+def spelled(word: str, holds: Counter) -> str:
+    """A word no page has, read as the page word it is one slip away from (`specificly`): the same first letter, six letters or more."""
+    if holds[word] or word in ALIKES or len(word) < 6:
+        return word
+    return next(iter(difflib.get_close_matches(word, [each for each in holds if each[0] == word[0]], n=1, cutoff=0.87)), word)
 
 
 def ranked(question: str) -> list[tuple[float, float, dict]]:
@@ -192,7 +224,8 @@ def ranked(question: str) -> list[tuple[float, float, dict]]:
     entries, pages, holds, usual = shelf()
     count = len(entries)
     rare = lambda word: math.log(1 + (count - holds[word] + 0.5) / (holds[word] + 0.5))  # noqa: E731
-    asked = list(dict.fromkeys(heard(question)))
+    asked = list(dict.fromkeys(spelled(word, holds) for word in heard(question)))
+    spoken = set(close_words(question)) | set(asked)
     # a word no page has says nothing about which page is right, so it weighs as an ordinary word, not as the rarest
     known = lambda word: holds[word] or any(holds[other] for other in ALIKES.get(word, ()))  # noqa: E731
     share_of = {word: rare(word) if holds[word] else UNKNOWN if not known(word) else max(rare(w) for w in ALIKES[word] if holds[w]) for word in asked}
@@ -206,7 +239,11 @@ def ranked(question: str) -> list[tuple[float, float, dict]]:
             other = max((ALIKE * worth(w) for w in ALIKES.get(word, ()) if page[w]), default=0.0)
             score += max(own, other)
             share += share_of[word] * (1.0 if own else ALIKE if other else 0.0)
-        out.append((score * math.sqrt(share / whole), share / whole, entry))
+        held = [(phrase & spoken, len(phrase & spoken) / len(phrase)) for phrase in entry["phrases"] if len(phrase & spoken) > 1]
+        score += PHRASE * max((sum(rare(word) if holds[word] else COMMON for word in both) * part ** 2 for both, part in held), default=0.0)
+        # a long ramble holds many words no answer has: a phrase said nearly whole inside it answers it all the same
+        share = max(share / whole, max((part for _, part in held), default=0.0) - NEARLY)
+        out.append((score * math.sqrt(share), share, entry))
     out.sort(key=lambda row: (-row[0], row[2]["name"]))
     seen: set = set()
     return [row for row in out if row[0] > 0 and not (row[2]["name"] in seen or seen.add(row[2]["name"]))]
@@ -284,7 +321,7 @@ def answer(words: list[str], repo: Path) -> tuple[str, bool]:
 # ---------------------------------------------------------------- the exam
 
 def questions(which: str = "") -> list[tuple[str, str, list[str]]]:
-    return [(kind, asked, [each.strip() for each in right.split(";")]) for kind, asked, right in lines(*([which] if which else ["tune", "held"]))]
+    return [(kind, asked, [each.strip() for each in right.split(";")]) for kind, asked, right in lines(*([which] if which else ["tune", "fresh", "real", "held"]))]
 
 
 def graded(which: str = "") -> dict:
@@ -304,7 +341,7 @@ def graded(which: str = "") -> dict:
 
 
 def exam(which: str = "") -> int:
-    for kind in [which] if which else ["tune", "held"]:
+    for kind in [which] if which else ["tune", "fresh", "real", "held"]:
         got = graded(kind)
         print(f"{kind}: right answer first {got['first']} of {got['asked']}, shown {got['shown']} of {got['asked']}")
         print("".join(f"    missed: {line}\n" for line in got["missed"]), end="")
@@ -328,7 +365,8 @@ def main(argv: list[str]) -> int:
     return 0 if any_found else 1
 
 
-KNOWN = {"tune": 100, "held": 16}       # the fewest right answers shown, of 110 and of 30 (2026-12-26: 106 and 17): a drop is a fault
+KNOWN = {"tune": 102, "fresh": 25, "real": 41, "held": 30}   # the fewest right answers shown (2026-12-26: 106 of 110, 27 of 30, 45 of 56,
+# 32 of 40): a drop is a fault
 
 
 def selftest() -> int:

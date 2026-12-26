@@ -19,17 +19,21 @@ Every read-only `ghm` command was run on GithubMaster's own checkout, then the w
 
 ## How often the finder is right
 
-`python -B loadout/hearGHM.py --exam`. Up to three commands and three pieces are shown.
+`python -B loadout/hearGHM.py --exam`. Up to three commands and three pieces are shown. Two versions, the same questions:
 
-| Questions | Right one shown | Right one first |
+| Questions | First version: shown (first) | Now: shown (first) |
 |---|---|---|
-| 110 the word list was fitted to | 106 | 88 |
-| 30 written after the last change, never fitted to | 17 | 14 |
+| 40 trigger phrases from GithubMaster's skills, read only after the last change | 33 (24) | 32 (26) |
+| 28 of Max's own sentences, not scored until the end, but read beforehand | 13 (11) | 21 (20) |
 
-The 30 are the number to believe. An earlier fresh set of 40 scored 24 shown, 14 first; it was then fitted to and moved
-into the 110. One session wrote the questions, the answers and the word list, so people's own words may score lower.
-On the 23 fresh questions a piece answers, the old agent search had a right piece in its first three 8 times, this 14.
-
-What helped is `say` lines in `loadout/hear.txt` (the trouble in plain words, per piece): without them the first fresh 40
-scored 18 shown, with them 24. Changing BM25's weights moved it by 1 or 2. A missed question is mended by a `say` line.
-Known wrong: `order a pizza` and `fix my grammar` still get an answer.
+- **The first row is the clean one, and it shows no gain.** On short questions the finder is right about 8 times in 10,
+  in both versions.
+- The second row is a gain on long, rambling sentences, but part of it may be leakage: the new `say` lines were written
+  by a session that had read those sentences.
+- The first 30 unseen questions gave 17 of 30. They were written to be hard; they were then fitted to (`fresh`, 27 now).
+- One session chose which quotes count as questions and which answers are right.
+- What the second version added: a `say` phrase said nearly whole counts as an answer, a slip in spelling is read as the
+  nearest word, and about 100 more pieces have `say` lines.
+- What word matching cannot do: `does it really work` finds nothing, `why is this default here` finds the wrong thing.
+  Max said it before (`the picker needs to pick from meaning and purpose not words`). The next step up is a small model
+  picking from the finder's list, which costs a call for each question.
