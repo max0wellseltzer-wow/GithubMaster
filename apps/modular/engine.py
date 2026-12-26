@@ -491,7 +491,10 @@ def step(s):
     if k == "grow": size_now[0] = s["tokens"]; return rows
     if k == "later": later(s["hours"]); return rows
     if k == "env": os.environ.update(s["set"]); return rows
-    if k == "bash": was, deep = deep, True; shell(s["text"], WS, dict(os.environ)); deep = was; os.chdir("/"); return rows
+    if k == "bash":
+        was, deep = deep, True
+        try: shell(s["text"], WS, dict(os.environ)); return rows
+        finally: deep = was; os.chdir("/")
     if k == "old": put(HOME + "/.claude/projects/-ws/" + s["id"] + ".jsonl", "".join(json.dumps(x) + "\n" for x in s["rows"])); return rows
     if k == "home": put(HOME + "/" + s["path"], s["text"]); return rows
     if k == "tool":
