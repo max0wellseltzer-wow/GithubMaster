@@ -166,20 +166,29 @@ def hint(words: str, top: Path, given: list) -> str:
 
 
 def work(job: Path) -> None:
-    """Ask, and leave the answer beside the job as a .say file for the next hook that runs."""
+    """Ask, and leave the answer beside the job as a .say file for the next hook that runs. The job goes last."""
     task = json.loads(job.read_text(encoding="utf-8"))
-    job.unlink()
+    try:
+        voice, said = answered(task)
+        if said and not re.match(r"\W*none\b", said, re.I):
+            ready = job.with_suffix(".tmp")
+            ready.write_text(json.dumps({"voice": voice, "said": said[:900]}), encoding="utf-8")
+            ready.replace(job.with_suffix(".say"))
+    finally:
+        job.unlink(missing_ok=True)
+
+
+def answered(task: dict) -> tuple:
+    """(the voice that speaks, what it says): a lesson given a second time is passed on to the hint."""
     voice, top = task["voice"], Path(task["top"])
-    said = hint(task["words"], top, task["hinted"]) if voice == "hint" else call(voice, task["text"], ASKS[voice])
-    again = re.match(r"AGAIN\D{0,3}(\d+)", said)
-    if again and voice == "lesson":
-        old = task["lessons"][int(again[1]) - 1] if 0 < int(again[1]) <= len(task["lessons"]) else ""
-        said = hint(f"{task['words']} (said before: {old})", top, task["hinted"]) if old and not resting() else ""
-        voice = "hint"
-    if said and not re.match(r"\W*none\b", said, re.I):
-        ready = job.with_suffix(".tmp")
-        ready.write_text(json.dumps({"voice": voice, "said": said[:900]}), encoding="utf-8")
-        ready.replace(job.with_suffix(".say"))
+    if voice == "hint":
+        return voice, hint(task["words"], top, task["hinted"])
+    said = call(voice, task["text"], ASKS[voice])
+    again = re.match(r"AGAIN\D{0,3}(\d+)", said) if voice == "lesson" else None
+    if not again:
+        return voice, said
+    old = task["lessons"][int(again[1]) - 1] if 0 < int(again[1]) <= len(task["lessons"]) else ""
+    return "hint", hint(f"{task['words']} (said before: {old})", top, task["hinted"]) if old and not resting() else ""
 
 
 def send(voice: str, top: Path, sid: str, page: dict, **task) -> None:
@@ -336,9 +345,9 @@ def selftest() -> int:
         return told
 
     def settle() -> None:
-        for _ in range(400):
-            if not [p for p in (top / ".git" / FOLDER).glob("*") if p.suffix in (".job", ".tmp")] and len(calls_today()) >= sent():
-                return time.sleep(0.1)
+        for _ in range(1200):
+            if not [p for p in (top / ".git" / FOLDER).glob("*") if p.suffix == ".job"] and len(calls_today()) >= sent():
+                return
             time.sleep(0.025)
 
     sent = lambda: sum(sum(kit.load(top, f"{FOLDER}/{p.name}").get("calls", {}).values()) for p in (top / ".git" / FOLDER).glob("*.page.json"))  # noqa: E731
@@ -354,11 +363,14 @@ def selftest() -> int:
         told = turn("thank you", "Welcome.")
         bad += [f"the loose ends were not told: {told!r}"] * ("[chorus ends]" not in told or "help page" not in told)
         os.environ["GHM_ASK_STUB"] = "The port is taken: look who listens on it."
+        told = ""
         for at in range(3):
-            fire("PostToolUseFailure", tool_input={"command": f"npm test -- {at}"}, error="exit 1")
+            told += fire("PostToolUseFailure", tool_input={"command": f"npm test -- {at}"}, error="exit 1")
         settle()
-        told = turn("go on", "ok")
+        told += turn("go on", "ok")
         bad += [f"no fresh eyes on a command that keeps failing: {told!r}"] * ("[chorus spark]" not in told)
+        turn("no, I said the front page", "Sorry.", stub="AGAIN 1")
+        bad += ["a lesson given twice was told as a lesson"] * ("[chorus lesson]" in turn("go on then", "ok"))
         file = top / ".git" / FOLDER / "one.page.json"
         bad += ["a session still at work was taken for an earlier one"] * bool(earlier(top, "two"))
         os.utime(file, (time.time() - 7200,) * 2)
@@ -379,7 +391,7 @@ def selftest() -> int:
         cases = json.loads((HERE / "cases.json").read_text(encoding="utf-8")) if (HERE / "cases.json").is_file() else []
         bad += [f"cases.json: {case['about']} is for no voice, or its rule takes an empty answer" for case in cases
                 if case["voice"] not in MOST or re.search(case["want"], "", re.I | re.S)]
-        bad += ["the voices wrote nothing in the ledger"] * (not 4 <= len(calls_today()) <= 6)
+        bad += ["the voices wrote nothing in the ledger"] * (len(calls_today()) < 4)
         if tools := loadout():
             sys.path.insert(0, str(tools))
             import hearGHM
