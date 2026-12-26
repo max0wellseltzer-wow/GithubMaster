@@ -25,7 +25,7 @@ prompt = sys.argv[sys.argv.index("-p") + 1]
 with open(log, "a") as f:
     f.write(json.dumps({{"prompt": prompt, "argv": sys.argv[1:], "key": os.environ.get("ANTHROPIC_API_KEY"),
                         "base": os.environ.get("ANTHROPIC_BASE_URL"),
-                        "leak": sorted(k for k in os.environ if k.startswith("CLAUDE_CODE_"))}}) + "\\n")
+                        "leak": sorted(k for k in os.environ if k.startswith("CLAUDE_CODE_") or k in ("ANTHROPIC_AUTH_TOKEN", "CLAUDECODE"))}}) + "\\n")
 if "BOOM" in prompt or os.environ.get("FAKE_FAIL"):
     print("not json")
     sys.exit(1)
@@ -46,6 +46,8 @@ def fleet(tmp_path, monkeypatch):
     monkeypatch.setenv(fleetGHM.KEY_VAR, "console-key")
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "http://the-plan")
     monkeypatch.setenv("CLAUDE_CODE_SOMETHING", "x")
+    monkeypatch.setenv("ANTHROPIC_AUTH_TOKEN", "the-plan")
+    monkeypatch.setenv("CLAUDECODE", "1")
     monkeypatch.setattr(fleetGHM, "JOBS", {"demo": (lambda: [f"f{i}.py" for i in range(6)], "look at {item}", [])})
     out = tmp_path / "out"
 
