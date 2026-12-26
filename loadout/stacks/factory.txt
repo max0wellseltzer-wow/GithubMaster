@@ -14,4 +14,5 @@ kits/loom/factory/factory.recipe
 kits/loom/factory/factory.line
 kits/loom/factory/factory.work
 kits/loom/factory/factory.land
+kits/loom/factory/factory.mirror
 kits/loom/factory/factory.actions

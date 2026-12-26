@@ -9,6 +9,8 @@ event in an append-only ledger kept on the issue itself; one pure function reads
     python .claude/hooks/factory.py add "<title>" [--body T]  file a ticket (the issue is opened with the label on it)
     python .claude/hooks/factory.py say N "<text>"            answer or steer job N from a terminal (a comment as you)
     python .claude/hooks/factory.py events N                  job N's ledger, one JSON line an event
+    python .claude/hooks/factory.py mirror [--json | --file]  what past jobs cost and which faults repeat; --file makes the
+                                                             costliest repeated one a ticket (needs factory.mirror)
     python factory.py --selftest
     (--hub DIR or FACTORY_HUB=DIR: tickets as files in DIR, no GitHub: to try it, and what the selftests use)
 
@@ -31,11 +33,12 @@ own account is not a ledger.
 Stages: queued, working, needs-you, pr, merged, done, stopped, yours. Events: filed, picked, asked, answered, steered,
 worked, proved, landed, ci, merged, main, reverted, closed, stopped, taken, retried, gave_up (FOLDS below is the table).
 Pieces beside this one do the steps `plan` names: factory.recipe (checks, proof, risk), factory.work (the isolated
-run), factory.land (PR, CI look, merge, revert). Each is used when its file is beside this one, and named when not.
+run), factory.land (PR, CI look, merge, revert), factory.mirror (past jobs' faults). Each is used when its file is beside this one, and named when not.
 Cost: 0 model calls. One `plan` is 1 GitHub call for the list and 1 per open job.
 """
 from __future__ import annotations
 
+import calendar
 import contextlib
 import hashlib
 import importlib.util
@@ -300,8 +303,15 @@ class Folder:
         hookkit.put(self.dir / f"{t['id']}.json", json.dumps(t, indent=1))
 
     def tickets(self) -> list:
-        every = [self._read(p.stem) for p in sorted(self.dir.glob("*.json"), key=lambda p: int(p.stem))]
-        return [t for t in every if t["open"] and self.label in t["labels"]]
+        return [t for t in self.every() if t["open"]]
+
+    def every(self) -> list:
+        """Every ticket with the label, open and closed. `closed`: when it was closed, else last changed (0: it is open)."""
+        out = []
+        for p in sorted(self.dir.glob("*.json"), key=lambda p: int(p.stem)):
+            t = self._read(p.stem)
+            out += [{**t, "closed": 0.0 if t["open"] else t.get("closed") or p.stat().st_mtime}] * (self.label in t["labels"])
+        return out
 
     def comments(self, ident) -> list:
         return self._read(ident)["comments"]
@@ -324,7 +334,7 @@ class Folder:
         self._write(t)
 
     def shut(self, ident, shut: bool) -> None:
-        self._write({**self._read(ident), "open": not shut})
+        self._write({**self._read(ident), "open": not shut, "closed": time.time() if shut else 0.0})
 
     def file(self, title: str, body: str = "", by: str = "owner", role: str = "OWNER") -> int:
         ident = max([int(p.stem) for p in self.dir.glob("*.json")] + [0]) + 1
@@ -354,9 +364,27 @@ class GitHub:
 
     def tickets(self) -> list:
         got = self._need(self.api(f"repos/{self.repo}/issues?labels={self.label}&state=open&per_page=100"), "list the issues")
-        return [{"id": i["number"], "title": i["title"], "body": i.get("body") or "", "by": i["user"]["login"],
-                 "role": i.get("author_association", ""), "labels": [x["name"] for x in i["labels"]], "open": True}
-                for i in got if "pull_request" not in i]
+        return [self._ticket(i) for i in got if "pull_request" not in i]
+
+    def every(self) -> list:
+        """Every ticket with the label, open and closed. `closed`: when it was closed, else last changed (0: it is open)."""
+        out, page = {}, 1
+        while True:
+            got = self._need(self.api(f"repos/{self.repo}/issues?labels={self.label}&state=all&sort=created&direction=asc"
+                                      f"&per_page=100&page={page}"), "list the issues")
+            for i in got:
+                if "pull_request" not in i:
+                    when = "" if i["state"] == "open" else i.get("closed_at") or i.get("updated_at") or ""
+                    out[i["number"]] = {**self._ticket(i), "open": i["state"] == "open", "closed":
+                                        float(calendar.timegm(time.strptime(when, "%Y-%m-%dT%H:%M:%SZ"))) if when else 0.0}
+            if len(got) < 100:
+                return list(out.values())
+            page += 1
+
+    @staticmethod
+    def _ticket(i: dict) -> dict:
+        return {"id": i["number"], "title": i["title"], "body": i.get("body") or "", "by": (i.get("user") or {}).get("login", ""),
+                "role": i.get("author_association", ""), "labels": [x["name"] for x in i["labels"]], "open": True}
 
     def comments(self, ident) -> list:
         out = []
@@ -481,7 +509,7 @@ def main(argv: list) -> int:
         at = argv.index("--hub")
         folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
     verb, rest = (argv[0] if argv else ""), argv[1:]
-    if verb not in ("plan", "tick", "board", "add", "say", "events") or (verb in ("add", "say", "events") and not rest):
+    if verb not in ("plan", "tick", "board", "add", "say", "events", "mirror") or (verb in ("add", "say", "events") and not rest):
         me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"       # `ghm factory` names itself in its usage
         long, cut = "python .claude/hooks/factory.py", len("python .claude/hooks/factory.py") - len(me)
         print("\n".join(line.replace(long, me) if long in line else line[cut:] if not line[:cut + 8].strip() else line
@@ -499,6 +527,11 @@ def main(argv: list) -> int:
     elif verb == "events":
         ticket = next((t for t in place.tickets() if t["id"] == int(rest[0])), None)
         print("\n".join(json.dumps(e) for e in Job(place, ticket).events) if ticket else f"factory: no open job #{rest[0]}")
+    elif verb == "mirror":
+        mirror = beside("factory_mirror")
+        if not mirror:
+            raise SystemExit("factory: factory.mirror is not installed (factory_mirror.py beside this file)")
+        return mirror.show(place, rest)
     elif verb == "tick":
         return tick(place, top, number)
     elif verb == "board":
@@ -584,6 +617,22 @@ def selftest() -> int:
         place.post(three, "ok", by="max", role="OWNER")
         row = plan(place, top, now, three)[0]
         bad += ["the owner's word did not accept the edited ticket"] * (row[1] != "work" or plan(place, top, now, three)[0][1] != "work")
+        # every ticket, open and closed: what the mirror reads. The open list stays the open ones
+        seen = {t["id"]: t for t in place.every()}
+        bad += ["the list of every ticket misses a closed one, or does not say when it closed"] * (
+            sorted(seen) != [one, two, three] or not seen[two]["closed"] or seen[one]["closed"] or two in [t["id"] for t in place.tickets()])
+        github, asks = GitHub.__new__(GitHub), []
+        github.repo, github.label = "me/proj", "factory"
+        issue = {"title": "t", "body": None, "user": None, "labels": [{"name": "factory"}], "state": "closed",
+                 "closed_at": "1970-01-01T00:01:00Z", "updated_at": "1970-01-01T00:02:00Z"}
+        pages = [[{**issue, "number": n} for n in range(1, 101)],
+                 [{**issue, "number": 101, "state": "open", "closed_at": None}, {**issue, "number": 102, "pull_request": {}},
+                  {**issue, "number": 103, "closed_at": None}]]
+        github.api = lambda path: asks.append(path) or pages[len(asks) - 1]
+        got = {t["id"]: (t["open"], t["closed"]) for t in github.every()}
+        bad += [f"GitHub's list of every ticket is wrong: {len(got)} in {len(asks)} calls"] * (
+            len(got) != 102 or len(asks) != 2 or "state=all" not in asks[0] or not asks[1].endswith("page=2")
+            or (got[1], got[101], got[103]) != ((False, 60.0), (True, 0.0), (False, 120.0)))
         asked = fold([{"ev": "picked"}, {"ev": "asked", "question": "?"}, {"ev": "answered", "text": "a"}])
         bad += ["a run that ended in a question was counted as a failed run"] * (asked["tries"] != 0)
     return hookkit.report("factory", bad)

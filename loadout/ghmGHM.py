@@ -61,7 +61,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 500] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
-    ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
+    ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N|mirror [--file]]   the ticket line of the repo you are in: issues labelled
                                      factory worked by capped runs, proved by code, landed as PRs (kits/loom/factory)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes

@@ -7,5 +7,7 @@
     ghm factory add "<title>" [--body T]  file a ticket (the issue is opened with the label on it)
     ghm factory say N "<text>"            answer or steer job N from a terminal (a comment as you)
     ghm factory events N                  job N's ledger, one JSON line an event
+    ghm factory mirror [--json | --file]  what past jobs cost and which faults repeat; --file makes the
+                                         costliest repeated one a ticket (needs factory.mirror)
     (--hub DIR or FACTORY_HUB=DIR: tickets as files in DIR, no GitHub: to try it, and what the selftests use)
 [exit 0]
