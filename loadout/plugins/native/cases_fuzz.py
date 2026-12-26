@@ -16,16 +16,8 @@ from parity import bash, edit, say, dirty, dry_on, fail, files, graves, plain, t
 
 WIP = "kits/limit/wip/wip.cap/wip_cap.py"
 BREAKER = "guards/breaker/breaker.trip/breaker_trip.py"
-BIG = "guards/bigwrite/bigwrite.cap/bigwrite_cap.py"
 
 CASES = {
-    # A lone surrogate is one byte to Python (encode("utf-8", "replace") writes "?"), three to the port: 999,998
-    # bytes and one went through in Python and was refused natively. A high surrogate before a \u escape that is not
-    # a low one was joined with it, so the NUL after it was lost and the write went through.
-    "bigwrite_cap (fuzz: lone surrogates)": (BIG, [], plain, lambda t: [
-        write("a.txt", "x" * 999_998 + "\ud800"), write("a.txt", "x" * 999_999 + "\udfff\udfff"),
-        write("a.txt", "x" * 999_996 + "😀"), write("a.txt", "x" * 999_997 + "😀"),
-        write("a.txt", "a\ud800\u0000b"), write("a.txt", "a\ud800\ud800b"), write("a.txt", "\udc00\ud800")], {}),
     # The port wrote a lone surrogate into its state as raw bytes (not UTF-8, so Python could not read the file back)
     # where json.dumps writes \ud800.
     "coupling_git (fuzz: lone surrogate)": ("kits/find/coupling/coupling.git/coupling_git.py", [], coupled, lambda t: [

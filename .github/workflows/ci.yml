@@ -128,8 +128,11 @@ jobs:
           export CLAUDE_PLUGIN_DATA="$RUNNER_TEMP/plugin-data"
           sh loadout/plugins/run.sh --check
           for i in $(seq 1 120); do [ -f "$CLAUDE_PLUGIN_DATA/native/current" ] && break; sleep 1; done
-          sh loadout/plugins/run.sh --native | grep mainpush_refuse
-          echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' |
+          sh loadout/plugins/run.sh --native | grep dry_switch
+          mkdir -p "$RUNNER_TEMP/dry/.claude" && touch "$RUNNER_TEMP/dry/.claude/dry"
+          echo '{"tool_name":"Write","tool_input":{"file_path":"a.txt"}}' | CLAUDE_PROJECT_DIR="$RUNNER_TEMP/dry" \
+            sh loadout/plugins/run.sh -S -B loadout/kits/limit/dry/dry.switch/dry_switch.py | grep -q deny
+          echo '{"tool_name":"Bash","tool_input":{"command":"git checkout main && git push"}}' |
             sh loadout/plugins/run.sh -S -B loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py | grep -q deny
 
   install:

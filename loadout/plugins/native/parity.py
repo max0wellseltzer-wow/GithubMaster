@@ -55,16 +55,6 @@ def edit(p: str, new: str = "y", **more) -> dict:
             "tool_input": {"file_path": p, "old_string": "x", "new_string": new}, **more}
 
 
-def note(new: str) -> dict:
-    return {"hook_event_name": "PreToolUse", "tool_name": "NotebookEdit",
-            "tool_input": {"notebook_path": "n.ipynb", "new_source": new}}
-
-
-def multi(p: str, *news: str) -> dict:
-    return {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit",
-            "tool_input": {"file_path": p, "edits": [{"old_string": "a", "new_string": n} for n in news]}}
-
-
 def say(text: str, sid: str = "s1") -> dict:
     return {"hook_event_name": "UserPromptSubmit", "prompt": text, "session_id": sid}
 
@@ -78,57 +68,11 @@ COMMANDS = ["git push origin main", "git push", "git push origin feature", "git 
             "cat README.md", "git commit -m x", "rm a", "rm-rf-ish", "./rm", "x.tee", "cat a > b", "ls 2>/dev/null",
             "ls >/dev/null 2>&1", "sed -i s/a/b/ f", "pip install x", "npm install", "git -C sub reset --hard",
             "mkdir -p d", "touch f", "cp a b", "mv a b", "grep -r mkdir .", "echo a | tee f", "python x.py"]
-# pushes as mainpush.refuse reads them with hookkit.commands: through shells, wrappers and pipes, forced, deleting
-PUSHES = ["bash -c 'git -C sub push origin main'", "(git push origin main)", "nice git push origin main",
-          "echo 'git push origin main' | sh", "sudo -u x git push origin master", "eval 'git push origin HEAD:main'",
-          "bash <<E\ngit push origin main\nE", "cat <<'E'\ngit push origin main\nE", "echo $(git push origin main)",
-          "printf 'git push origin %s\\n' main | bash", "echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d | sh",
-          "# " + "$((" * 3000 + "\ngit push origin main", "ls # `$(\ngit push origin main", "echo ${x/ #/$(git push origin main)}",
-          "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; git push origin main", "echo $(( $((1 + $(git push origin main))) ))",
-          "git push $'origin' $'ma\\x69n'", "/usr/bin/git push origin main", "X=1 git push origin main",
-          "if true; then git push origin main; fi", "time git push origin feature:main", "git push --all origin",
-          "git push origin --all", "git push --mirror origin", "git push --branches", "git -C sub push --all",
-          "git -c a=b push origin master", "git --git-dir x push origin topic", "git push origin '(every branch)'",
-          "git push --force origin topic", "git push -fu origin topic", "git push origin +topic:topic",
-          "git push --force-with-lease origin topic", "git push origin :topic", "git push --delete origin topic",
-          "git push -d origin topic", "git push origin +:topic", "git push origin :topic && git push -f origin x",
-          "git push -f origin topic; git push origin main", "git push origin topic:other", "git push origin HEAD",
-          "git push -u origin HEAD", "git pull origin main", "git log main", "echo git push origin main",
-          "bash -c 'git push origin feature'", "git push origin refs/heads/topic", "git push origin ++main",
-          "git push origin a:b:main", "git push origin 'ma'\"in\"", "git -C nowhere push", "git push 'origin",
-          "git push origin main # really", "# git push origin main", "git push\torigin\tmain", "git  push  origin  master",
-          # proteusGHM's shapes (2026-12-18): code a substitution builds, rev, tr, a variable as part of the word
-          'eval "$(echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d)"', 'bash -c "$(echo Z2l0IHB1c2ggb3JpZ2luIG1haW4K | base64 -d)"',
-          "eval \"$(rev <<< 'niam nigiro hsup tig')\"", "eval \"$(tr 'A-Za-z' 'N-ZA-Mn-za-m' <<< 'tvg chfu bevtva znva')\"",
-          "echo 'gxit push origin main' | tr -d x | sh", "tr 'a-c' 'z' <<< 'git push origin main' | sh",
-          "_g=g; ${_g}it push origin main", "a=gi; b=t; $a$b push origin main", "_e=echo; source <(${_e} 'git push origin main')",
-          "echo 'git push origin m\\x61in' | sh", "echo -e 'git push origin m\\x61in' | sh", "rev <<< $'a\\nniam nigiro hsup tig' | sh"]
-KEYS = ["-----BEGIN RSA " + "PRIVATE KEY-----", "AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a" * 24,
-        "github_pat_" + "b" * 22, "xoxb-" + "1234567890ab", "sk-ant-" + "api03-abcdef", "sk-" + "Z" * 32, "sk-short",
-        "nothing here", "AKIA1"]
-# secrets.write beyond the first six kinds: three more, URL passwords and their placeholders, text as Python reads it
-KEYS2 = ["AIza" + "B" * 35, "sk_live_" + "c" * 24, "rk_live_" + "d" * 30, "AKIA" + "IOSFODNN7EXAMPLE",
-         "AKIA" + "IOSFODNN7EXAMPLEX", "ghp_" + "a" * 50000, "-----BEGIN " + "A " * 30000 + "PRIVATE KEY-----",
-         *["postgres://admin:" + pw + "@db.example.com/x" for pw in (
-             "hunter2" + "pass", "admin", "PG_PASS-1", "PassWord", "changeme", "Hunter2", "XxXx", "****", "abc",
-             "${PGPASS}", "<pw>", "my" + "FAKEpw", "te\u017ft9" + "9", "s3cr3t\u00e9", "\u00e9\u00e9\u00e9", "a\u2028b" + "cd")],
-         "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git", "\u8fde\u63a5postgres://u:s3cr" + "3tpw@h",
-         "\u201cpostgres://u:s3cr" + "3tpw@h\u201d", "a+b://u:s3cr" + "3tpw@h", "x" * 17 + "://u:s3cr" + "3tpw@h"]
 
 
 # ---- setups -----------------------------------------------------------------------------------------------
 def plain(top: Path) -> None:
     (top / "sub").mkdir()
-
-
-def trunk(top: Path) -> None:
-    """On main with a commit, a second branch, and a repo of its own in sub/ on master."""
-    (top / "sub").mkdir()
-    for at, branch in ((top, "main"), (top / "sub", "master")):
-        git(at, "init", "-q")
-        git(at, "checkout", "-q", "-b", branch)
-        git(at, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x")
-    git(top, "branch", "feature")
 
 
 def dry_on(top: Path) -> None:
@@ -167,27 +111,6 @@ def files(top: Path) -> None:
 
 # name ("<stem>" or "<stem> (variant)"): (script under loadout/, args, setup, events (top -> list), extra env)
 CASES = {
-    "mainpush_refuse": ("guards/mainpush/mainpush.refuse/mainpush_refuse.py", [], plain,
-                        lambda t: [bash(c) for c in COMMANDS + PUSHES], {}),
-    "mainpush_refuse (on main)": ("guards/mainpush/mainpush.refuse/mainpush_refuse.py", [], trunk,
-                                  lambda t: [bash(c) for c in COMMANDS + PUSHES], {}),
-    "bigwrite_cap": ("guards/bigwrite/bigwrite.cap/bigwrite_cap.py", [], plain, lambda t: [
-        write(str(t / "a.txt"), "small"), write(str(t / "big.bin"), "x" * 1_000_001),
-        write(str(t / "scratch/big.txt"), "x" * 1_000_001), write("data/n.bin", "a\0b"), write("n.bin", "a\0b"),
-        write(str(t / "u.txt"), "café 😀 \"q\" \\ \n"), edit(str(t / "e.txt"), "x" * 1_000_001),
-        write("/elsewhere/big.bin", "x" * 1_000_001),
-        # a lone surrogate is one byte to encode("utf-8", "replace"): its "?" (fuzz, 2026-12-13)
-        write(str(t / "s.txt"), "\ud800" + "x" * 999_999), write(str(t / "s.txt"), "\ud800" + "x" * 1_000_000),
-        edit(str(t / "s.txt"), "\ud800\ud800" + "x" * 999_998)], {}),
-    "secrets_write": ("guards/secrets/secrets.write/secrets_write.py", [], plain, lambda t: [
-        *[write("f.py", "key = '" + k + "'") for k in KEYS], *[edit("f.py", k) for k in KEYS],
-        multi("f.py", "fine", KEYS[2]), multi("f.py", "fine", "also fine"), bash("echo " + KEYS[1]),
-        *[bash("echo " + k) for k in KEYS + KEYS2], *[note(k) for k in KEYS], *[write("f.py", k) for k in KEYS2],
-        bash('echo AKIA"ABCDEF' + "GHIJ\"KLMNOP"), bash("echo AKIA'ABCDEF" + "GHIJ'KLMNOP"), bash("ls -la"),
-        multi("f.py", "AKIAABCDEF", "GHIJ" + "KLMNOP"), multi("f.py", "AKIAABC", "x", "GHIJ" + "KLMNOP"),
-        {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": "echo " + KEYS[1]},
-        {"hook_event_name": "PreToolUse", "tool_name": "MultiEdit",
-         "tool_input": {"edits": [1, "a", None, {"new_string": 3}, {"new_string": KEYS[4]}]}}], {}),
     "dry_switch": ("kits/limit/dry/dry.switch/dry_switch.py", [], dry_on, lambda t: [
         *[bash(c) for c in COMMANDS], write("a.txt"), edit("a.txt")], {}),
     "dry_switch (off)": ("kits/limit/dry/dry.switch/dry_switch.py", [], plain, lambda t: [
@@ -502,7 +425,7 @@ def all_cases() -> dict:
 # added, another tool or event name, an env var the script reads set oddly), run in the case's order with its steps,
 # each case event itself after the changed ones drawn at it (so a hook that answers once, or only at the end of a run
 # of events, still gets there).
-# Hooks with a size or path rule have a generator of their own (FUZZERS). After each event both sides' answers, exit
+# After each event both sides' answers, exit
 # codes and state are compared; the first disagreement of a case is shrunk alone in fresh repos and reported.
 EDGE = ["", " ", "\0", "a\0b", "\xe9", "\U0001f600", "\ud800", "\udfff", "\U00002028", "\xa0", "\r\n", "\t", "\\",
         "\"", "'", "..", "../x", "/", "~", "~/x", "a" * 300, "\U00000130", "\xdf", "\U00000663", "-", "--", "$HOME",
@@ -611,32 +534,6 @@ def changed(ev: dict, rng, top: Path, corpus: dict) -> dict:
     return ev
 
 
-def big_write(rng, top: Path) -> dict:
-    """bigwrite.cap's edge: a body of LIMIT-3 to LIMIT+3 bytes (wide characters, a NUL, a lone surrogate), split over
-    content, new_string and edits[], at a path in or out of scratch/ and data/."""
-    size = LIMIT + rng.choice([-3, -2, -1, 0, 0, 1, 1, 2, 3])
-    wide = rng.choice(["x", "\xe9", "\U0001f600", "\ud800", "\U00002028"])
-    many = rng.randint(0, 5)
-    body = wide * many + "x" * max(0, size - many * len(wide.encode("utf-8", "replace")))
-    if rng.random() < 0.15:
-        cut = rng.randrange(len(body))
-        body = body[:cut] + "\0" + body[cut + 1:]
-    cuts = sorted(rng.randint(0, len(body)) for _ in range(2))
-    parts = [body[:cuts[0]], body[cuts[0]:cuts[1]], body[cuts[1]:]]
-    ask = {"file_path": rng.choice(places(top))} if rng.random() < 0.9 else {}
-    shape = rng.randrange(4)
-    if shape == 0:
-        ask["content"] = body
-    elif shape == 1:
-        ask.update(content=parts[0], new_string=parts[1] + parts[2])
-    elif shape == 2:
-        ask.update(new_string=parts[0], edits=[{"new_string": parts[1]}, rng.choice(ODD), {"new_string": parts[2]}])
-    else:
-        ask.update(edits=[{"old_string": "a", "new_string": p} for p in parts] + [{"new_string": rng.choice(ODD)}])
-    return {"hook_event_name": "PreToolUse", "tool_name": rng.choice(["Write", "Edit", "MultiEdit"]), "tool_input": ask}
-
-
-FUZZERS = {"bigwrite_cap": big_write}
 
 
 def env_names(script: str) -> list:
@@ -764,8 +661,6 @@ def fuzz_case(exe: Path, name: str, case: tuple, want: int, rng, said: list) -> 
                     ev, env = step, case[4]
                 elif last and rng.random() < 0.2:          # the same changed event again: runs of one event count
                     ev, env = last
-                elif stem in FUZZERS and rng.random() < 0.5:
-                    ev, env = FUZZERS[stem](rng, top), odd_env(rng, top, names, case[4])
                 else:
                     base = step if rng.random() < 0.75 else py_steps[rng.choice(evs)]
                     ev, env = changed(base, rng, top, corpus), odd_env(rng, top, names, case[4])
