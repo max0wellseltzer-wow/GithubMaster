@@ -9,6 +9,7 @@
   "tools.ultra",
   "trim.pointer",
   "compact.window",
+  "budget.tide+hold",
   "keel.os"
  ],
  "env": {
