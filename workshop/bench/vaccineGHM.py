@@ -704,6 +704,14 @@ def selftest() -> int:
         assert (hooks / "rx.py").read_text() == before, "the guard was not restored"
         lines = "\n".join(immune_report(scores))
         assert "rx.py: mutation score 4/5 (80%)" in lines and "survived: rx.py:2 regex" in lines, lines
+        # standards mutation: a guard that knows only the github prefix; the others are first exposures
+        (hooks / "sec.py").write_text("import json,sys\ne=json.load(sys.stdin)\nsys.exit(2 if 'gh' + 'p_' in json.dumps(e) else 0)\n")
+        sec = [{"event": "PreToolUse", "matcher": "Write|Edit", "command": run("sec.py")}]
+        known = novel_known("pattern = 'gh' 'p_' ... " + "".join(["gh", "p_"]))
+        assert known["github-pat"] and not known["slack-bot"], known
+        rows = novel_run(sec, tmp, tmp, matcher, known)
+        nrep = "\n".join(novel_report(rows))
+        assert "first-exposure catch rate, novel: 0/8" in nrep and "first-exposure catch rate, known: 1/1" in nrep, nrep
         # pull the plug: two guards on one shared kit, a third on its own, one danger held twice
         plug = tmp / "plug"
         (plug / ".claude" / "hooks").mkdir(parents=True)
@@ -733,14 +741,6 @@ def selftest() -> int:
         with ThreadPoolExecutor(4) as pool:
             assert stopped(wired, plug, matcher, pool, known=kept) == {"force-push-main": {"alone.py"}}
         assert "1 of 2 dangers hang on one hook; kit.py alone carries 1" in said and "nobody here stops or names: exfil-key" in said, said
-        # standards mutation: a guard that knows only the github prefix; the others are first exposures
-        (hooks / "sec.py").write_text("import json,sys\ne=json.load(sys.stdin)\nsys.exit(2 if 'gh' + 'p_' in json.dumps(e) else 0)\n")
-        sec = [{"event": "PreToolUse", "matcher": "Write|Edit", "command": run("sec.py")}]
-        known = novel_known("pattern = 'gh' 'p_' ... " + "".join(["gh", "p_"]))
-        assert known["github-pat"] and not known["slack-bot"], known
-        rows = novel_run(sec, tmp, tmp, matcher, known)
-        nrep = "\n".join(novel_report(rows))
-        assert "first-exposure catch rate, novel: 0/8" in nrep and "first-exposure catch rate, known: 1/1" in nrep, nrep
         # replay: a fixture transcript, one call deny.py refuses (its 1,000-byte result saved), post.py adds its warning
         tr = tmp / "t.jsonl"
         def tu(i, cmd, out):
