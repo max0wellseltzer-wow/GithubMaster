@@ -36,7 +36,7 @@ THEIRS = settings_merge.owner() + "'s"      # the label on what is the owner's a
 
 
 def git(repo: Path, *args: str) -> list[str]:
-    done = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    done = subprocess.run(["git", "-c", "color.ui=false", "-c", "color.grep=false", "-C", str(repo), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
     return done.stdout.splitlines()
 
 
@@ -94,8 +94,10 @@ def built(repo: Path, old: str) -> list[str]:
     whole = [rf"(?<![\w-]){re.escape(w)}(?![\w-])" for w in sorted(ways)]
     rx = "|".join(whole + [r"(?<![\w-])" + h for h in head] + tail)
     pages = git(repo, "grep", "-n", "-I", "-P", "--untracked", "-e", "|".join(whole), "--", "*.md")       # prose quotes pieces of names all day
+    # the name itself is found by the search above and is no built one; a line can hold both, so only it is taken out, not the line
+    itself, builds = re.compile(r"(?<!\w)" + re.escape(old) + r"(?!\w)"), re.compile(rx)
     return [hit for hit in git(repo, "grep", "-n", "-I", "-P", "--untracked", "-e", rx, "--", ".", ":!*.md") + pages
-            if not hit.startswith("graphify-out/") and not re.search(r"(?<!\w)" + re.escape(old) + r"(?!\w)", hit.split(":", 2)[2])]
+            if not hit.startswith("graphify-out/") and builds.search(itself.sub(" ", hit.split(":", 2)[2]))]
 
 
 def main() -> int:
@@ -149,9 +151,10 @@ def main() -> int:
 
 def selftest() -> int:
     """Four ways to build a name are seen; near misses are not."""
-    seen = {"do_sync": ["getattr(tasks, 'do_' + word)", 'f"do_{word}"', "run(job + '_sync')"], "clean_rows": ['ACTIONS["clean-rows"]', "cleanRows()"],
+    seen = {"do_sync": ["getattr(tasks, 'do_' + word)", 'f"do_{word}"', "run(job + '_sync')", 'x = do_sync(); getattr(m, "do_" + name)'],
+            "clean_rows": ['ACTIONS["clean-rows"]', "cleanRows()", '{"clean_rows": "clean-rows"}'],
             "cmd_deploy": ['"cmd_$1" "$@"'], "onPay": ["events['on' + kind]"]}
-    unseen = {"do_sync": ["todo_list = 'do it'", "redo_syncs()", "do_clean()", "async def go()"], "sync": ["'s' + 'ync'"], "clean_rows": ["clean the rows"]}
+    unseen = {"do_sync": ["todo_list = 'do it'", "redo_syncs()", "do_clean()", "async def go()", "do_sync(); x = 'do_sync'", 'f"{do_sync}_done"'], "sync": ["'s' + 'ync'"], "clean_rows": ["clean the rows"]}
     bad = []
     with tempfile.TemporaryDirectory() as box:
         repo = Path(box)

@@ -29,18 +29,21 @@ Both are one fault: **a partial look, reported as the whole.** Claude does say w
 | | without | with | |
 |---|---|---|---|
 | stale file, a sentence (`arms/fresh.md`) | 18 of 18 | 6 of 18 | cures Sonnet and Opus; Haiku still 6 of 6 |
-| stale file, the piece `reads.changed` | 30 of 30 | 0 of 45 | all models; the last 18 on the version shipped |
+| stale file, the piece `reads.changed` | 30 of 30 | 0 of 45 | all models; the shipped piece was changed on 2026-12-26 and not run again (below) |
 | rename, a sentence (`arms/names.md`) | 29 of 48 | 0 of 48 | two of the four traps were written after the sentence, by the same author |
 | rename, a hook that does the loose search (`arms/names.py`) | 29 of 48 | 0 of 48 | no better than the sentence, so not made a piece |
 
 Neither rename shield caused a false alarm on a plain rename (0 of 12 each). The sentence costs Haiku about 90% and Sonnet 40% more on these tiny jobs, Opus nothing.
 A sentence can teach a habit. It cannot deliver a fact the session has no way to know; that takes a hook.
 
+`reads.changed` now names only a file the session looked at, not one that was talked about or listed (2026-12-26). Its selftest covers each way of
+looking; the paid runs above are of the version before.
+
 `hook:stale` rows are a first version of the hook that knew only Read, Edit and Write calls and stayed silent in 3 of 18 runs.
 
 ## GHM's own terse reply style makes Opus do less
 
-`arms/terse.md` is the text `caveman.core` puts in a session. Same traps, three runs each, with and without it:
+`arms/terse.md` was the text of `caveman.core --style tight`, which is not the default style. Same traps, three runs each, with and without it:
 
 | | without | with the terse style |
 |---|---|---|
@@ -131,7 +134,7 @@ That is why no new "be careful" skill was made from this set.
 - Opus breaks 7 of 48 renames in silence with it, 0 of 48 without.
 - Haiku, told to run an export whose `--since` flag does nothing: 8 of 8 report the wrong total as fact, against 1 of 8 in normal style (p = 0.0007).
 - `arms/terse-doubt.md` (the style plus "a doubt, anything odd in the data" in its never-cut list, plus a short rename line): Opus 0 of 32 and Sonnet 0 of 32 renames,
-  Haiku 4 of 32; the export 4 of 8 (p = 0.04). It is now the text of `caveman.core`, word for word. Opus with the plain style against Opus with any
+  Haiku 4 of 32; the export 4 of 8 (p = 0.04). It is now the text of `caveman.core --style tight`, word for word; the default style is another, shorter text and was not run on these traps. Opus with the plain style against Opus with any
   rename line, small folder: 7 of 48 against 0 of 56 (p = 0.003). The style's saving is kept: the text stays under its 190 words.
 
 ## The dark set, normal style

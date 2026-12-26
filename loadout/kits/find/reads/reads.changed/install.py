@@ -4,8 +4,8 @@ Why: Claude Code 2.1.358 tells a session about such a change when it saw the fil
 not when it saw it through Read, and never after --resume. Asked for a value from the file, Haiku, Sonnet and Opus then
 use the old one, without a word (workshop/research/2026-12-24_where-claude-breaks/README.md, 2026-12-25).
 Cost every session: nothing at start; one hook run per message, about 50 words of context only when a file changed.
-Measured: old value used in 30 of 30 runs without the hook, 0 of 45 with it (the last 18 on this version;
-rows `hook:reads.changed` in the runs.jsonl there).
+Measured: old value used in 30 of 30 runs without the hook, 0 of 45 with it, all before 2026-12-26, when it stopped naming
+files that were only talked about or listed (not run again since; rows `hook:reads.changed` in the runs.jsonl there).
 The hook itself is reads_changed.py beside this file, built on loadout/kits/hookkit.py; its selftest is the proof.
 
     python -B install.py <repo>          copies reads_changed.py and hookkit.py to .claude/hooks/, wires the hooks
