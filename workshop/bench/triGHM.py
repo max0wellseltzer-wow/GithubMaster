@@ -36,13 +36,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 USAGE = ROOT / "workshop" / "bench" / "usage.txt"
 sys.path.insert(0, str(ROOT / "workshop" / "vaults" / "sessions"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rowsGHM  # noqa: E402  the log is a folder of rows (usage.d/); reading usage.txt itself failed until 2026-12-25
 METRICS = ["cost_list_usd", "turns", "right:higher"]
 
 
 def tagged(path: Path) -> list[dict]:
     """usage.txt rows that name an arm, each given `cell` (model|sheet|q) and `right` (verdict RIGHT)."""
     out = []
-    for text in path.read_text(encoding="utf-8").splitlines():
+    for text in rowsGHM.lines(path):
         try:
             r = json.loads(text)
         except ValueError:
@@ -149,4 +151,10 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Exception as fault:
+        if type(fault).__name__ != "DeckFault":      # asks.DeckFault: a `deck` on PATH that cannot run; its last words say why
+            raise
+        print(f"triGHM: {str(fault).split(': Traceback')[0]} ({str(fault).rsplit('  ', 1)[-1][-90:]}); nothing measured")
+        sys.exit(2)

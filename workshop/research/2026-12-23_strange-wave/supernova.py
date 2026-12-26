@@ -1,4 +1,4 @@
-"""supernova.py: a core that goes supernova but only bulges (Max's notes, no. 6), tried on every hook GHM has.
+"""supernova.py: which hook breaks or is slow on a huge input? (Max's notes, no. 6: supernova but only bulges)
 
 Each piece is installed by itself in a throwaway repo and each of its hooks is fed the same event twice: once at its
 ordinary size, once swollen (a command of 200 KB, a prompt, a written file, a tool's output or a transcript of 1 MB), in

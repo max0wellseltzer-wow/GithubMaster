@@ -167,6 +167,8 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
     alone (alone() in a real run); one that is within budget then is a note, not a failure."""
     rule = budget.get("rule", RULE)
     offenders, new = judge(budget, measured, factor, rule)
+    beside: dict = {}
+    pool_factor = factor
     if offenders and again:
         still, alone_factor = again(budget, offenders)
         kept = {(kind, name) for kind, name, _, _ in still}
@@ -174,16 +176,20 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
             if (kind, name) not in kept:
                 print(f"note: {kind[:-1]} {name} took {took:.1f} s beside the others ({took / allowed:.1f}x budget) and "
                       f"is within budget alone (machine {alone_factor:.2f}x): load-sensitive, not slower")
-        offenders = [o for o in offenders if (o[0], o[1]) in kept]
+        # the verdict is the run alone, so its numbers are the ones shown: ghmGHM's selftest failed on 8 s alone and
+        # was printed as the pool's 83 s, 8.8x (2026-12-25), a slowdown ten times the real one
+        beside = {(kind, name): took for kind, name, took, _ in offenders}
+        offenders, factor = still, alone_factor
     for kind, name, took, allowed in offenders:
         print(f"SLOW  {kind[:-1]} {name}: {took:.1f} s, budget {allowed / factor:.1f} s x machine {factor:.2f} = "
-              f"{allowed:.1f} s ({took / allowed:.1f}x)")
+              f"{allowed:.1f} s ({took / allowed:.1f}x)"
+              + (f"; timed alone, {beside[kind, name]:.1f} s beside the others" if (kind, name) in beside else ""))
     if new:
         print(f"note: {len(new)} with no budget yet (`speedGHM.py update` gives them one): "
               + ", ".join(name for _, name in new[:5]) + (" ..." if len(new) > 5 else ""))
     if note:
         print(f"note: {note}")
-    counts = f"{len(measured.get('selftests', {}))} selftests, {len(measured.get('hooks', {}))} hooks; machine {factor:.2f}x"
+    counts = f"{len(measured.get('selftests', {}))} selftests, {len(measured.get('hooks', {}))} hooks; machine {pool_factor:.2f}x"
     if offenders:
         print(f"SPEED FAILED: {', '.join(name for _, name, _, _ in offenders)} "
               f"(over {rule['times']:g}x budget and {rule['seconds']:g} s; {counts})")
@@ -205,7 +211,7 @@ def measure(budget: dict, since: float, done: Path, wait: float, every_hook: boo
 
 
 @contextlib.contextmanager
-def beside(command: list, cwd: Path = ROOT):
+def alongside(command: list, cwd: Path = ROOT):
     """`command` running beside the block; yields a file that appears once it has ended. Leaving the block waits
     for the command and for the thread that writes the file: left running, that thread wrote the file into the
     temp folder while it was being removed, and the check died with `Directory not empty` (2026-12-25: 50 of 300
@@ -225,7 +231,7 @@ def beside(command: list, cwd: Path = ROOT):
 def measure_live(budget: dict, every_hook: bool = False) -> tuple[dict, float, str]:
     """measure(), with `benchGHM --selftests` started here beside it, as the gate runs it in verify."""
     since = time.time() - 1
-    with beside([sys.executable, "-B", str(HERE / "benchGHM.py"), "--selftests"]) as done:
+    with alongside([sys.executable, "-B", str(HERE / "benchGHM.py"), "--selftests"]) as done:
         return measure(budget, since, done, 1800, every_hook)
 
 
@@ -325,7 +331,8 @@ def selftest() -> bool:
             code = report(loaded, {"selftests": {names["loaded_piece.py"]: 9.0, names["slow_piece.py"]: 9.0}}, 1.0, again=alone)
         said = out.getvalue()
         if code != 1 or "load-sensitive" not in said or f"SPEED FAILED: {names['slow_piece.py']} " not in said \
-                or f"SLOW  selftest {names['loaded_piece.py']}" in said:
+                or f"SLOW  selftest {names['loaded_piece.py']}" in said \
+                or "slow_piece.py: 9.0 s" in said or "timed alone, 9.0 s beside the others" not in said:
             print("FAIL re-timed alone, the loaded piece should be a note and the slow one still fail:\n" + said)
             ok = False
     cases = [   # (budget, took, factor, an offender?)
@@ -355,12 +362,12 @@ def selftest() -> bool:
         ok = False
     try:                    # a command that ends at once: its done file is written before the folder goes, every round
         for _ in range(40):
-            with beside([sys.executable, "-S", "-c", "pass"]) as done:
+            with alongside([sys.executable, "-S", "-c", "pass"]) as done:
                 pass
             if done.parent.exists():
                 raise OSError(f"{done.parent} was left behind")
     except OSError as error:
-        print(f"FAIL beside(): the done file's writer raced the temp folder's removal: {error}")
+        print(f"FAIL alongside(): the done file's writer raced the temp folder's removal: {error}")
         ok = False
     with Sampler(gap=0.0) as sampler:
         time.sleep(0.3)

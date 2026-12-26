@@ -668,7 +668,7 @@ class BreaksRound6(unittest.TestCase):
         built = run("build", str(folder))
         self.assertEqual(built.returncode, 0, built.stderr)
         cards = self.cards_of(folder)
-        self.assertEqual(len(cards), 6, sorted(cards))           # 2 files, 2 symbols, src/ and the root
+        self.assertEqual(len(cards), 7, sorted(cards))           # 2 files, 2 symbols, src/, the root and the sibling repos
         self.assertIn("src/a%23b.py#c@L1", cards)
         self.assertIn("src/a#b.py%23c@L1", cards)
         file_card = run("open", "src/a%23b.py", str(folder))

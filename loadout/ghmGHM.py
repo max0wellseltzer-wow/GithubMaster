@@ -46,6 +46,10 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm quarantine <repo> -- <command>   any installer run on a copy with a throwaway HOME: what it wrote, LEAKED,
                                      what it would change for every session (quarantineGHM)
     ghm rhythm [<repo>] [--days 30]  commits against session tokens by hour of day: when work is cheap (rhythmGHM)
+    ghm upstream <repo> [--write]    its hook copies brought level with GithubMaster's in one checked sync, each
+                                     ruling in kept-local.txt kept; without --write, only what it would do (upstreamGHM)
+    ghm gauntlet <repo>... [--quick] its hooks run on a copy under the PC's conditions (cp1252, Windows paths, a space
+                                     in the path, CRLF, many at once, killed part way, python3) (gauntletGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
@@ -59,6 +63,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm uninstall <repo> [--yes]     GithubMaster's pieces out of a workspace. Without --yes it only shows what it would do
     ghm uninstall --self [--yes]     ... and GithubMaster off this PC, each tracked workspace first
     ghm serve [--port 8765] [--lan]  the dashboard (apps/ui) in a browser or on a phone, with its JSON API
+    ghm workbench [<folder>]         hunt, change and experiment by hand in a git repo, in the browser; no Claude (a clone only)
     ghm shell-integration install|remove   "Make GHM workspace" in Explorer, Finder and the Linux file managers
     ghm setup [--yes] [--link]       what the installers run: GithubMaster kept where hooks can find it, python checked
     ghm chain list|run|show|save|delete|on|off   buttons: named chains of the commands above, run in one go (chainGHM.py)
@@ -1125,7 +1130,7 @@ def help_text(words: list) -> tuple[str, int]:
 
 
 NATIVE_JSON = {"tune", "fit", "sync"}            # these print their own JSON for --json (CONTRACT.md says so)
-NO_JSON = {"serve": "stays running", "mcp": "stays running and speaks JSON-RPC on stdio already",
+NO_JSON = {"serve": "stays running", "workbench": "stays running", "mcp": "stays running and speaks JSON-RPC on stdio already",
            "console": "is a prompt to stay in", "shell-integration": "changes the PC's file managers; run it without --json"}
 
 
@@ -1514,7 +1519,8 @@ def main(argv: list | None = None) -> int:
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
                "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
-               "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py",
+               "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
+               "gauntlet": "gauntletGHM.py",
                "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
@@ -1540,6 +1546,7 @@ def main(argv: list | None = None) -> int:
     clone_only = {"fit": ("workshop/bench/fitGHM.py", []), "law": ("workshop/bench/lawGHM.py", []),
                   "shelf": ("workshop/bench/receiptsGHM.py", ["--shelf"]), "prune": ("workshop/bench/retireGHM.py", ["unheard"]),
                   "sync": ("apps/mcp/ghm_sync.py", []), "mcp": ("apps/mcp/ghm_mcp.py", []),
+                  "workbench": ("apps/workbench/workbench.py", []),
                   "nightshift": ("cloud-environment/nightshift/nightshift.py", [])}
     if word in clone_only:
         program = home() / clone_only[word][0]
