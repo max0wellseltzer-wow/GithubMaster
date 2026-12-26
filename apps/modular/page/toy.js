@@ -2,6 +2,7 @@
    They keep separate saves, so what goes from one to another goes as text: copied and pasted, or as a file. */
 'use strict';
 const TOY=document.body.dataset.toy||'workshop',soupIs=()=>TOY==='soup',gamesIs=()=>TOY==='games';
+const LS={workshop:'ghm-modular',soup:'ghm-soup',games:'ghm-games'}[TOY];
 const TOYS={workshop:{n:'GHM modular',d:'Build a harness or a workflow',u:'index.html'},soup:{n:'GHM Soup',d:'A pot of modules that eat, breed and die out',u:'soup.html'},games:{n:'GHM games',d:'Catch the lying module, solve the daily puzzle',u:'games.html'}};
 for(const[k,u]of Object.entries(window.TOYURL||{}))TOYS[k].u=u;
 const potQuote=t=>/“/.test(t)?t:`“${t}”`;
@@ -17,7 +18,7 @@ function handOver(title,say,x,to,...more){const t=packText(x),box=el('textarea',
 /* modules, on their way to a rack */
 const toRack=(mods,n,title,say)=>{const m=mods.map(({n,k})=>({n,...(k&&{k:{...k}})}));handOver(title,say,{kind:'rack',rack:{n,m,mine:mineOf(m)}},'workshop',h3(plural(m.length,'module')),...m.map(x=>modRow(x.n,info(x.n).d)))};
 /* Ctrl+V anywhere opens a setup */
-document.addEventListener('paste',e=>{const t=e.clipboardData?.getData('text')||'';if(!/GHM-MODULAR:/.test(t)||booted===undefined)return;e.preventDefault();openShared(t)});
+document.addEventListener('paste',e=>{const t=e.clipboardData?.getData('text')||'';if(!/GHM-MODULAR:/.test(t)&&!isSave(t)||booted===undefined)return;e.preventDefault();openShared(t)});
 function pasteSheet(title,say){const inp=el('textarea',{className:'field',rows:3,placeholder:'Paste it here','aria-label':'Paste it here'});sheet(title,para(say),inp,el('div',{className:'row',style:'margin-top:8px'},btn('Bring it in',()=>openShared(inp.value),'go')))}
 
 /* ---------- the Soup and the games used to live in the workshop: what was kept there comes along ---------- */
