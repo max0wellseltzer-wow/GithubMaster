@@ -66,11 +66,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a reading-level score by hand shows no gain on 20 replies
 
 ### 348 `words.drift`
-- bred: `words.coined` x `guide.terms`, reassortment (it finds one thing called two names in a reply, which neither parent looks for)
+- bred: words.coined x `guide.terms`, reassortment (it finds one thing called two names in a reply, which neither parent looks for)
 - asks: did the reply call one thing by two words?
-- runs: a Stop hook; takes coined words from `words.coined`'s list and their glosses; blocks when two names share one gloss
+- runs: a Stop hook; takes coined words from words.coined's list and their glosses; blocks when two names share one gloss
 - costs: one hook run a reply; 0 at start
-- rests on: `words.coined`, `guide.terms`
+- rests on: words.coined, `guide.terms`
 - floor: coined words with distinct glosses never collide (0 false in 20 pairs)
 - dies if: fewer than 3 real drifts show in 100 past replies
 

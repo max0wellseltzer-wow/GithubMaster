@@ -85,13 +85,13 @@ def drift(found: dict[str, bytes], rooms: int) -> list[str]:
             if market.get(k) != manifest[k]]
     major_minor = ".".join(manifest["version"].split(".")[:2])
     bad += [f"README.md title is not version {major_minor}"] * (f"(ghm-free) {major_minor}" not in readme.splitlines()[0])
-    head = re.search(r"\*\*Measured[^*\n]*\*\*[^\n]*?(\d+)% less", readme)
+    head = re.search(r"\*\*Measured[^*\n]*\*\*[^\n]*?(\d+)% fewer tokens", readme)
     if not head:
-        return bad + ["README.md has no '**Measured...**' line with an 'N% less' headline"]
+        return bad + ["README.md has no '**Measured...**' line with an 'N% fewer tokens' headline"]
     for where, text in (("plugin.json", manifest["description"]), ("ARCHITECTURE.md", arch)):
-        for pct in re.findall(r"cost (\d+)% less", text):
+        for pct in re.findall(r"(\d+)% (?:less|fewer tokens)", text):
             if pct != head.group(1):
-                bad.append(f"{where} says {pct}% less; README's Measured line says {head.group(1)}%")
+                bad.append(f"{where} says {pct}% fewer; README's Measured line says {head.group(1)}%")
     return bad
 
 
@@ -152,6 +152,9 @@ def selftest() -> int:
             run = subprocess.run([sys.executable, "-I", "-B", str(HERE / n.split("/", 1)[1]), "--help"],
                                  capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
             bad += [f"{n}: --help crashes"] * ("Traceback" in run.stdout + run.stderr)
+    for test in sorted(HERE.glob("test_*.py")):  # checks that are not shipped in the zip
+        run = subprocess.run([sys.executable, "-B", str(test)], capture_output=True, text=True, timeout=60)
+        bad += [f"{test.name} failed: {(run.stdout + run.stderr).strip()[-200:]}"] * (run.returncode != 0)
     bad += ["build is not repeatable"] * (build(found) != build(files()))
     bad += [f"STALE: dist/{ZIP.name} differs from the sources (run python -B apps/free-plugin/pack.py)"] * (
         not ZIP.is_file() or ZIP.read_bytes() != build(found))

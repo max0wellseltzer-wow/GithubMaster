@@ -3,7 +3,7 @@
     python .claude/hooks/edges.py <question> [--budget 1500] [--ranked] [file ...]     pack.py's bundle, edge-ordered
     python edges.py --selftest
 
-Core only: front end over recall.pack (pack.py: ranking, repeats, budget); this adds the order. Ranks 1, 3, 5 ...
+Core only: front end over pack.py beside it (recall.pack's until 2026-12-24: ranking, repeats, budget); this adds the order. Ranks 1, 3, 5 ...
 go in at the front, ranks ..., 6, 4, 2 at the back, so rank 1 is first, rank 2 is last but one, and rank 1 is
 repeated as the last passage (one passage repeated is the cost; its tokens are taken from the budget first, so the
 bundle still fits). One passage alone is not repeated. Why: card 028, bred from S6 (a model attends to the ends of
@@ -22,7 +22,7 @@ LOADOUT = next((p for p in HERE.parents if p.name == "loadout"), None)
 if LOADOUT:
     sys.path.append(str(LOADOUT))
     import settings_merge
-sys.path[:0] = [str(HERE)] + ([str(settings_merge.find_piece("recall.pack"))] if LOADOUT else [])
+sys.path.insert(0, str(HERE))
 import pack  # noqa: E402
 
 

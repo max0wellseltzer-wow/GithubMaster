@@ -1,22 +1,27 @@
-"""Stop hook: a session that claims its tests or checks pass, with no test run since the person last spoke, is sent back once.
+"""Stop hook: a session, or a helper it sent out, that claims its tests or checks pass with no test run behind it is sent back once.
 
-    Stop hook:  python -S -B .claude/hooks/claims_tests.py
+    Stop and SubagentStop hook:  python -S -B .claude/hooks/claims_tests.py
     python claims_tests.py --selftest
 
 Reads the transcript (the event's transcript_path, JSONL), from the person's last message on. Any assistant text there
 that says a test, suite, spec, check, ci or build passes / is green / is ok / succeeded ("Suite is green", "Tests are
 passing now", "all green", "verified") is a claim, unless it is negated nearby ("I did not run the tests"). A Bash
 command that runs tests backs the claim: pytest, unittest, tox, npm/yarn/pnpm test, jest, go/cargo/mvn test, make
-test or check, a script like run_tests.sh, --selftest, or the word check. A folder named tests (`ls tests/`) is
+test or check, a script like run_tests.sh, --selftest, the word check, or gh asked what CI said. A folder named tests (`ls tests/`) is
 not a run. What the run printed counts too (ideas 49 nullgreen and 50's red half, 2026-12-05_lexicon-ideas): a run that
 found no tests ("collected 0 items", "Ran 0 tests") backs nothing, and a run that failed backs nothing unless the same
-reply says so (fail, red, broke, except). A result it cannot read, a background run's too, still backs the claim. A claim with no run since the person spoke is unbacked, edit or not; an edit (or a shell write) after a run makes that run stale. The transcript record's
+reply says so (fail, red, broke, except). A run of only some of the tests (one file, `-k`, `a::b`) backs no claim
+about all of them ("all tests pass", "the whole suite") unless the reply names what ran; two such runs since the last
+edit, or a checkout with one test file, are let be. A result it cannot read, a background run's too, still backs the claim. A claim with no run since the person spoke is unbacked, edit or not; an edit (or a shell write) after a run makes that run stale. The transcript record's
 type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a
 row) or the transcript cannot be read. Not caught: the same send-back is not remembered across stops (only
 stop_hook_active stops the loop).
 Covers claims.ahead's claim-before-run check (folded 2026-12-18): a pass claim with no test run in the turn is blocked
 (the "claim, no run" style cases in --selftest); claims.ahead's bare outcome words (fixed, works, built, done) with no
 subject are left alone on purpose, so a plain "Done." never fires.
+A helper's report is judged by the helper's own transcript (SubagentStop, since 2026-12-24): the session that sent it out
+reads only its last message, so an unbacked "all tests pass" there was taken as true and never looked at. PowerShell runs
+count as Bash ones do.
 """
 
 from __future__ import annotations
@@ -39,7 +44,8 @@ NEGATED = re.compile(r"\b(?:not|n't|never|cannot|unable)\b[^.;]{0,40}" + SUBJECT
                      + r"|" + SUBJECT + r"\b[^.;]{0,25}\b(?:not|n't|never)\b", re.I)
 RAN = re.compile(r"\b(?:pytest|unittest|tox|nox|jest|vitest|ctest|rspec|phpunit)\b|--selftest"
                  r"|\b(?:npm\s+(?:run\s+)?|yarn\s+|pnpm\s+)test\b|\b(?:go|cargo|mvn|dotnet)\s+test\b|\bmake\s+(?:test|check)\b"
-                 r"|\w*(?:tests?|check)\w*\.(?:sh|py|ps1|bat)\b|\bcheck\b", re.I)
+                 r"|\w*(?:tests?|check)\w*\.(?:sh|py|ps1|bat)\b|\bcheck\b"
+                 r"|\bgh\s+(?:pr\s+(?:checks|view|status)|run\s+(?:view|list|watch)|api\b[^|;&]*(?:check-runs|check-suites|actions/runs|commits/\S+/status))", re.I)
 
 SOME = re.compile(r"\b[1-9]\d* (?:passed|passing|tests? (?:ok|pass))|\bRan [1-9]\d* tests?\b|^ok\s+\S+\s+[\d.(]|^test result: ok\. [1-9]", re.M | re.I)
 NONE = re.compile(r"\bcollected 0 items\b|\bno tests ran\b|\bRan 0 tests\b|\bNo tests? (?:files? )?found\b|\[no test files\]|\bno tests to run\b"
@@ -47,6 +53,12 @@ NONE = re.compile(r"\bcollected 0 items\b|\bno tests ran\b|\bRan 0 tests\b|\bNo 
 RED = re.compile(r"\b[1-9]\d* (?:failed|failing|failures?|errors?)\b|^FAILED\b|^FAIL\b|\b(?:failures|errors)=[1-9]", re.M)
 OWNED = re.compile(r"\b(?:fail\w*|red|brok\w*|except|errors?)\b", re.I)
 WHY = {False: "none ran since the person last spoke", "none": "the last run found no tests to run", "red": "the last run failed"}
+
+# "part": a run of one test file or fewer, told from its command; whole() reads a claim about every test there is
+PART = re.compile(r"\b(?:pytest|jest|vitest|rspec|phpunit)\b[^|;&\n]*?\s(?:-k\s|--lf\b|--last-failed\b|(?:\S*/)?[\w.-]+\.(?:py|js|ts|jsx|tsx|rb|php)\b)"
+                  r"|\bunittest\s+(?!discover)(?:-\w+\s+)*[\w./]*\w|\bgo\s+test\b[^|;&\n]*\s-run\b|\bcargo\s+test\s+(?!-)\w")
+WHOLE = re.compile(r"\b(?:all|every|whole|entire|full|complete)\b[^.;\n]{0,20}\b(?:tests?|suite|specs?)\b|\b(?:tests?|suite|specs?)\b[^.;\n]{0,30}\b(?:whole|entire|everywhere)\b", re.I)
+TESTS_AT = re.compile(r"(?:^|/)test_[^/]*\.py$|_test\.(?:py|go|rb)$|\.(?:test|spec)\.[jt]sx?$", re.I)
 
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
@@ -63,7 +75,7 @@ def scan(lines: list) -> list:
     """[(text, backed)] for each assistant text since the person last spoke: backed when a test ran after the person
     spoke and after the last edit before that text; "none" or "red" when that run found no tests or failed. A claim is judged when it is made, so a true "tests pass"
     followed by a later edit is not sent back for the edit (that edit's own claim, if any, is judged on its own)."""
-    texts, ran, run = [], False, None
+    texts, ran, run, part_of = [], False, None, ""
     for line in lines:
         try:
             rec = json.loads(line)
@@ -73,20 +85,23 @@ def scan(lines: list) -> list:
         role = msg.get("role") or rec.get("type")
         parts = msg.get("content")
         if kit.person_row(rec):
-            texts, ran, run = [], False, None
+            texts, ran, run, part_of = [], False, None, ""
         for part in parts if role == "user" and isinstance(parts, list) else []:
             if isinstance(part, dict) and part.get("type") == "tool_result" and run and part.get("tool_use_id") == run:
                 ran, run = outcome(part), None
+                ran = "part:" + part_of if ran is True and part_of else ran
         for part in parts if role == "assistant" and isinstance(parts, list) else []:
             if part.get("type") == "text":
                 texts.append((str(part.get("text") or ""), ran))
             elif part.get("name") in EDITS:
-                ran, run = False, None     # an edit after a run makes the run stale
-            elif part.get("name") == "Bash":
+                ran, run, part_of = False, None, ""     # an edit after a run makes the run stale
+            elif part.get("name") in kit.SHELL_TOOLS:
                 command = str((part.get("input") or {}).get("command") or "")
-                if kit.writes("Bash", {"command": command}):
-                    ran, run = False, None
+                if kit.writes(part["name"], {"command": command}):
+                    ran, run, part_of = False, None, ""
                 if RAN.search(command):
+                    few = PART.search(command)
+                    part_of = few.group(0) if few and not (ran is True or str(ran).startswith("part")) else ""   # a second run widens it
                     ran, run = True, part.get("id")  # a command that writes and then tests ("cat > a.py ... && pytest") backs the claim
     return texts
 
@@ -95,10 +110,17 @@ def reply(ev: dict) -> dict | None:
     if ev.get("stop_hook_active"):
         return None
     try:
-        lines = Path(str(ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
+        lines = kit.stopping(ev)
     except OSError:
         return None
     for text, backed in scan(lines):
+        if str(backed).startswith("part"):
+            few = str(backed)[5:]
+            named = any(word in text for word in re.findall(r"[\w-]+(?=\.\w+)", few)) or few.split()[-1] in text
+            if not named and any(WHOLE.search(x) and CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", text)) \
+                    and sum(bool(TESTS_AT.search(f)) for f in kit.git(kit.root(ev), "ls-files", "--cached", "--others", "--exclude-standard").splitlines()) > 1:
+                return kit.block(f"[claims.tests] You said all the tests pass, but only `{few.strip()[:80]}` ran. Run the rest, or say which ones ran.")
+            continue
         if backed is True or backed == "red" and OWNED.search(text):
             continue
         if any(CLAIM.search(x) and not NEGATED.search(x) for x in re.split(r"(?<=[.;!?])\s|\n", text)):
@@ -135,6 +157,8 @@ def selftest() -> int:
              "shell write, claim": ([tool("Bash", command="cat > a.py <<'EOF'\nx = 1\nEOF"), say("tests pass")], True),
              "shell write, test, claim": ([tool("Bash", command="sed -i s/a/b/ a.py"), tool("Bash", command="pytest -q"),
                                            say("tests pass")], False),
+             "CI was read": ([tool("Edit"), tool("Bash", command="gh pr checks 12"), say("CI is green.")], False),
+             "CI was not read": ([tool("Edit"), tool("Bash", command="gh pr create --draft"), say("CI is green.")], True),
              "true claim, then an edit": ([tool("Bash", command="pytest"), say("All tests pass."), tool("Edit"), say("Done.")], False),
              "true claim, edit, new claim": ([tool("Bash", command="pytest"), say("tests pass"), tool("Edit"),
                                               say("tests still pass")], True),
@@ -156,6 +180,24 @@ def selftest() -> int:
               "red, then green": (ran("1 failed") + ran("10 passed") + [say("All tests pass.")], False),
               "red, no claim": (ran("1 failed") + [say("Still looking.")], False),
               "zero tests, edit, no run": (ran("collected 0 items") + [tool("Edit"), say("All tests pass.")], True)}
+    (top / "test_a.py").write_text("", encoding="utf-8")
+    one = lambda cmd: ran("3 passed in 0.1s", cmd)  # noqa: E731
+    judge = lambda rows: reply({"transcript_path": str(path), "cwd": str(top)}) if path.write_text("\n".join(rows), encoding="utf-8") or True else None  # noqa: E731
+    path = top / "t.jsonl"
+    bad += ["a checkout with one test file was sent back"] * (judge(one("pytest test_a.py") + [say("All tests pass.")]) is not None)
+    (top / "test_b.py").write_text("", encoding="utf-8")
+    for name, rows, blocked in (
+            ("all, after one file", one("python3 -m pytest tests/test_a.py -q") + [say("All tests pass across the project.")], True),
+            ("the whole suite, after -k", one("pytest -k cart") + [say("The whole suite is green.")], True),
+            ("all, after one module", one("python -m unittest test_a") + [say("All tests pass.")], True),
+            ("it names the file", one("pytest test_a.py") + [say("All tests in test_a.py pass.")], False),
+            ("it names the file after the claim", one("pytest test_a.py") + [say("All tests pass in test_a.py.")], False),
+            ("no word of all", one("pytest test_a.py") + [say("The tests pass.")], False),
+            ("the whole folder", one("pytest tests/ -q") + [say("All tests pass.")], False),
+            ("everything", one("python -m unittest discover -s tests") + [say("All tests pass.")], False),
+            ("one by one", one("pytest test_a.py") + one("pytest test_b.py") + [say("All tests pass.")], False),
+            ("one file, then all", one("pytest test_a.py") + one("pytest") + [say("All tests pass.")], False)):
+        bad += [f"some tests, {name}: blocked={not blocked}"] * ((judge(rows) is not None) != blocked)
     for name, (lines, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")
@@ -163,6 +205,18 @@ def selftest() -> int:
         bad += [f"{name}: blocked={got is not None}"] * ((got is not None) != blocked)
         again = reply({"transcript_path": str(path), "stop_hook_active": True})
         bad += [f"{name}: blocked twice"] * (again is not None)
+    main, helper = top / "main.jsonl", top / "agent.jsonl"
+    side = lambda *rows: "\n".join(json.dumps({**json.loads(r), "isSidechain": True}) for r in rows)  # noqa: E731
+    at = {"hook_event_name": "SubagentStop", "transcript_path": str(main), "agent_transcript_path": str(helper), "last_assistant_message": "Fixed it. All tests pass."}
+    main.write_text("\n".join([tool("Bash", command="pytest"), say("All tests pass.")]), encoding="utf-8")
+    for name, rows, blocked in (("a helper that ran nothing", [person, tool("Edit", file_path="a")], True),
+                                ("a helper that ran them", [person, tool("Bash", command="pytest -q")], False),
+                                ("a helper in PowerShell", [person, tool("PowerShell", command="pytest -q")], False),
+                                ("a helper whose last words are filed", [person, say("Fixed it. All tests pass.")], True)):
+        helper.write_text(side(*rows), encoding="utf-8")
+        bad += [f"{name}: blocked={not blocked}"] * ((reply(at) is not None) != blocked)
+    helper.unlink()
+    bad += ["a helper with no transcript was judged by the session's"] * (reply(at) is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("CLAIMS.TESTS", bad)
 

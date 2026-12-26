@@ -6,7 +6,9 @@
 The last step before a link goes to people is the one most often done by eye. This reads every HTML page under the
 folder (dependencies and .git skipped) with page.stranger's Page and checks what a visitor or a link preview meets:
   FAIL  no index.html; a page without <title>; placeholder text left in (lorem ipsum, TODO, TBD, "your headline");
-        a link or asset at localhost or 127.0.0.1; a local link or asset whose file is not there
+        a link or asset at localhost or 127.0.0.1; a local link or asset whose file is not there (/about may be
+        about.html, as web hosts serve it). On a page about to-do lists, or in Spanish or Portuguese, TODO is a
+        word: there only "TODO:" counts
   WARN  no meta description, viewport or lang; no og:title or og:image (the link preview); no favicon; an asset of
         BIG bytes or more
 """
@@ -14,6 +16,7 @@ folder (dependencies and .git skipped) with page.stranger's Page and checks what
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -26,8 +29,9 @@ import page_stranger as stranger  # noqa: E402   Page, read: one reading of a pa
 
 BIG = 2_000_000
 SKIP = {"node_modules", ".git", ".vercel", ".next", "vendor"}
-PLACEHOLDER = re.compile(r"lorem ipsum|\bTODO\b|\bTBD\b|\bFIXME\b|your (headline|tagline|company|name) here|"
-                         r"placeholder text|\[insert [^\]]+\]", re.I)
+PLACEHOLDER = re.compile(r"(?i:lorem ipsum|your (?:headline|tagline|company|name) here|placeholder text|\[insert [^\]]+\])|"
+                         r"\bTODO\b:?|\bTBD\b|\bFIXME\b")
+TODOS = re.compile(r"\bto-?dos?\b[ -](lists?|apps?|items?|tasks?|tools?|boards?|managers?)\b", re.I)    # a page about them
 LOCAL = re.compile(r"\b(localhost|127\.0\.0\.1|0\.0\.0\.0)(:\d+)?\b")
 
 
@@ -42,7 +46,9 @@ def findings(folder: Path) -> list:
         rel, page = path.relative_to(folder).as_posix(), stranger.read(path)
         text = " ".join(page.words)
         out += [("FAIL", rel, "no <title>")] * (not page.title)
-        out += [("FAIL", rel, f"placeholder left in: \"{m.group(0)}\"") for m in list(PLACEHOLDER.finditer(text))[:3]]
+        word = TODOS.search(text) or page.lang[:2].lower() in ("es", "pt", "gl")      # there TODO is a word ("all"), not a mark
+        left = [m.group(0) for m in PLACEHOLDER.finditer(text) if not (word and m.group(0) == "TODO")]
+        out += [("FAIL", rel, f"placeholder left in: \"{x}\"") for x in left[:3]]
         for link in dict.fromkeys(page.links):
             if LOCAL.search(link):
                 out.append(("FAIL", rel, f"points at this computer: {link}"))
@@ -51,9 +57,8 @@ def findings(folder: Path) -> list:
             if url.scheme or link.startswith(("//", "#", "data:", "mailto:", "tel:", "javascript:")) or not url.path:
                 continue
             target = (folder / unquote(url.path).lstrip("/")) if url.path.startswith("/") else (path.parent / unquote(url.path))
-            if target.is_dir():
-                target = target / "index.html"
-            if not target.exists():
+            here = target / "index.html" if target.is_dir() else target
+            if not here.exists() and not Path(f"{target}.html").is_file():                 # /about may be about.html
                 out.append(("FAIL", rel, f"links to a file that is not there: {link}"))
         icon = icon or any(re.search(r"(fav)?icon[\w-]*\.(ico|png|svg)", x, re.I) for x in page.links)
         for key, why in (("description", "no meta description (search results show a guess)"),
@@ -101,8 +106,20 @@ def selftest() -> int:
                  "WARN no og:image"):
         bad += [f"missed: {want}"] * (not any(s.startswith(want) for s in said))
     bad += ["FAILs not first"] * (not said[0].startswith("FAIL"))
+    run = lambda: subprocess.run([sys.executable, "-B", __file__, str(site)], capture_output=True).returncode  # noqa: E731
+    bad += ["exit code 0 with FAILs"] * (run() != 1)
+    # honest pages: /team is served from team.html; a page about TODO lists, or in Spanish (todo: all), holds no placeholder
+    (site / "about" / "index.html").write_text(head + "<body><a href='/team'>t</a><a href='../team#us'>u</a>"
+                                               "<p>TODO lists that empty themselves. Your todo, done. TODO by TODO.</p></body>", encoding="utf-8")
+    (site / "team.html").write_text(head.replace("lang=en", "lang=es") + "<body><p>TODO INCLUIDO. Todo el mundo.</p></body>", encoding="utf-8")
+    fails = [r for r in findings(site) if r[0] == "FAIL"]
+    bad += [f"a clean site FAILs: {fails}"] * bool(fails) + ["exit code 1 on a clean site"] * (run() != 0)
+    (site / "team.html").write_text(head + "<body><p>TODO: the team's names</p></body>", encoding="utf-8")
+    (site / "about" / "index.html").write_text(head + "<body><a href='/img/'>a folder with no page</a></body>", encoding="utf-8")
+    bad += ["missed a link to a folder with no index.html"] * (sum("not there: /img/" in r[2] for r in findings(site)) != 1)
+    bad += ["missed TODO:"] * (not any(r[0] == "FAIL" for r in findings(site)))
     return kit.report("page.ship", bad)
 
 
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else main(sys.argv[1:])
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else sys.exit(main(sys.argv[1:]))

@@ -53,7 +53,7 @@ def alive() -> str:
                     "env": {**part.get("env", {}), **settings.get("env", {})}}
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
-    rows = pre_hooks(SOURCES[0].parent.parent)
+    rows = hooks_before(SOURCES[0].parent.parent)
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []) if rows is None else rows)   # no hookkit: the settings alone
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
@@ -69,7 +69,7 @@ def alive() -> str:
     return pytest_raw().strip()
 
 
-def pre_hooks(top: Path) -> list | None:
+def hooks_before(top: Path) -> list | None:
     """The PreToolUse commands the workspace runs, from hookkit.hooks_in_force: the one reader of the settings, the
     switchboard's slots that are not off and the start list. Read alone, the settings said RTK IS OFF at every
     session start and the installer ran again each time (2026-12-18). hookkit.py is beside this file where it was
@@ -195,9 +195,9 @@ def selftest_start() -> list:
     bad += ["a fresh start was told RTK's tally (start bytes that change nothing)"] * ("tokens saved" in fresh)
     bad += ["RTK is off here and a fresh start was not told"] * (not shutil.which("rtk") and "RTK IS OFF" not in fresh)
     bad += ["a part is not split off a joined command"] * (parts("cd x && rtk git push") != ["cd x", "git push"])
-    global SOURCES, pytest_raw
+    global SOURCES, ROOT, pytest_raw
     import tempfile
-    held, path, probe = SOURCES, os.environ.get("PATH", ""), pytest_raw
+    held, path, probe, root = SOURCES, os.environ.get("PATH", ""), pytest_raw, ROOT
     # these read the wiring only; wired, alive() probes rtk itself, and the fake on PATH is no rtk (a Windows rtk.exe
     # of text runs nowhere): CI without rtk raised FileNotFoundError there (2026-12-19).
     pytest_raw = lambda: ""  # noqa: E731
@@ -208,7 +208,8 @@ def selftest_start() -> list:
         conf = Path(tmp) / ".claude"
         conf.mkdir()
         (conf / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
-        SOURCES, os.environ["PATH"] = [conf / "settings.json", conf / "none.json"], tmp + os.pathsep + path
+        # ROOT too: the hook that is "put back" was installed into the real repo, whose committed settings.json then named this PC
+        SOURCES, ROOT, os.environ["PATH"] = [conf / "settings.json", conf / "none.json"], Path(tmp), tmp + os.pathsep + path
         entry = {"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/switchboard.py" run PreToolUse'}]}
         slots = [{"event": "PreToolUse", "command": "rtk hook claude"}, {"event": "PreToolUse", "command": "python rtk_guard.py"}]
         try:
@@ -226,7 +227,7 @@ def selftest_start() -> list:
             if "RTK IS OFF" not in alive() and "put back" not in alive():
                 bad.append("slots of a board the settings do not run were read as wired")
         finally:
-            SOURCES, os.environ["PATH"], pytest_raw = held, path, probe
+            SOURCES, os.environ["PATH"], pytest_raw, ROOT = held, path, probe, root
     bad += [f"rtk installed but unwired was not told at start: {unwired[:80]!r}"] * ("hooks" not in unwired or (
         "RTK IS OFF" not in unwired and "put back" not in unwired))
     return bad

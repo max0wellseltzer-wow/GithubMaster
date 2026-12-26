@@ -1,0 +1,4 @@
+source: https://github.com/patch-gg/pixelfx/tree/5294518ce7c72e48b6100a744596e0acf57f2826/skills/pixelfx
+license: MIT, text in LICENSE beside this file
+copied: 2026-12-25
+changed: the library itself is not carried, the skill clones it at a fixed version; the section on publishing to patch.gg dropped; the fix table and native ports moved to references/

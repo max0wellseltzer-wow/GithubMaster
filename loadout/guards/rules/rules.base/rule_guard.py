@@ -9,14 +9,17 @@ or on its own by `python rule_guard.py --install <repo>`.
      below, whatever route made it. It is never moved or deleted: Max may have made it himself while the
      session was open, and the hook cannot tell his file from a session's.
    - Rule files on disk at session start are protected like the files below.
+   - PreToolUse also asks before an edit that leaves .claude/settings.json (or settings.local.json) with fewer hooks or
+     fewer deny and ask rules, unreadable, or with disableAllHooks: that switches guards off, and the Stop check below
+     with them. smallestGHM, 2026-12-26: only cut.ask caught it, and only once the file was 40 lines long.
 
 2. Protected files (config/do-not-edit.txt). At SessionStart the guard notes the content (git blob hash) of every
    file the list names, plus the list itself, this hook, .claude/settings.json and the rule files present. At Stop
    it hashes them again. A file changed, deleted or added while the session was open, by any route (an edit,
    cp, mv, sed, rm, a script, a commit), blocks the Stop once (exit 2) with an order to report it to Max, never
    to undo it. The list used is the one as it stood at session start, so editing it mid-session changes nothing.
-   Stop runs after every reply, so each change is reported once (recorded in the snapshot), and a Stop that
-   Claude Code marks stop_hook_active is never blocked again.
+   Stop runs after every reply, so each change is reported once (recorded in the snapshot), and this guard
+   sends a reply back at most once a turn (its own send-back is noted there too).
 
 Limits, said plainly: the hook sees the disk, not who wrote to it, so a change by Max or by another session open
 at the same time is reported too; that is why it orders a report and not an undo. The snapshot is kept in
@@ -51,6 +54,7 @@ GONE = "-"
 # Files coding agents read as standing instructions. Matched without case (Windows).
 RULE_NAMES = {"claude.md", "claude.local.md", "agents.md", "agent.md", "gemini.md", ".cursorrules",
               ".windsurfrules", ".clinerules", "copilot-instructions.md"}
+SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 RULE_DIRS = (".claude/rules/", ".cursor/rules/", ".github/instructions/", ".clinerules/")
 
 
@@ -168,14 +172,18 @@ def on_start(event: dict) -> int:
 def on_stop(event: dict) -> int:
     if git_dir(ROOT) is None:
         return 0
-    if event.get("stop_hook_active"):              # already blocked once this turn: never loop
-        return 0
     note = note_path(ROOT, event.get("session_id", ""))
     try:
         snap = json.loads(note.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         take_snapshot(note)                        # no SessionStart seen: start counting from here
         return 0
+    # Only this guard's own send-back earlier in the turn keeps it quiet, so it never loops.
+    if snap.get("sent"):
+        if event.get("stop_hook_active"):
+            return 0
+        del snap["sent"]                           # a new turn
+        note.write_text(json.dumps(snap), encoding="utf-8")
     spared = set(snap.get("rules", []))
     new_rules = {p for p in rule_files(ROOT) if p not in spared}
     hits = sorted(set(protected_changes(ROOT, snap)) | new_rules)
@@ -186,7 +194,7 @@ def on_stop(event: dict) -> int:
     new = [p for p in hits if reported.get(p) != current[p]]
     if not new:
         return 0
-    snap["reported"] = {**reported, **{p: current[p] for p in new}}
+    snap.update(reported={**reported, **{p: current[p] for p in new}}, sent=True)
     note.write_text(json.dumps(snap), encoding="utf-8")
     listed = "\n".join("  " + p + ("  (new rule file)" if p in new_rules else "") for p in new[:20])
     print(f"Protected (config/do-not-edit.txt, or {OWNER}'s own CLAUDE.md-type file) and changed while this "
@@ -196,11 +204,48 @@ def on_stop(event: dict) -> int:
     return 2
 
 
+def guards_in(text: str) -> dict | None:
+    """How many hooks and how many deny and ask rules a settings text holds, and whether hooks run; None: unreadable."""
+    try:
+        data = json.loads(text.lstrip("\ufeff")) if text.strip() else {}
+        rules = data.get("permissions") or {}
+        return {"hooks": sum(len(group.get("hooks") or []) for groups in (data.get("hooks") or {}).values() for group in groups),
+                "deny and ask rules": sum(len(rules.get(kind) or []) for kind in ("deny", "ask")),
+                "hooks switched on": int(not data.get("disableAllHooks"))}
+    except (ValueError, AttributeError, TypeError):
+        return None
+
+
+def guards_lost(event: dict, path: Path) -> str:
+    """What an edit of a settings file takes away from the guards in it, said plainly; "" when nothing."""
+    asked = event.get("tool_input") or {}
+    try:
+        old = path.read_text(encoding="utf-8-sig") if path.is_file() else ""
+    except (OSError, UnicodeDecodeError):
+        return ""
+    new = str(asked.get("content") or "") if event.get("tool_name") == "Write" else old
+    for one in (asked.get("edits") or [asked]) if event.get("tool_name") != "Write" else []:
+        if isinstance(one, dict) and one.get("old_string"):
+            new = new.replace(str(one["old_string"]), str(one.get("new_string") or ""), -1 if one.get("replace_all") else 1)
+    before, after = guards_in(old), guards_in(new)
+    if before is None:                      # already unreadable: any edit may be the repair
+        return ""
+    if after is None:
+        return "it would no longer be readable JSON, so every hook and rule in it stops"
+    return ", ".join(f"{name}: {before[name]} -> {after[name]}" for name in before if after[name] < before[name])
+
+
 def on_edit(event: dict) -> int:
     tool_input = event.get("tool_input") or {}
     try:
         rel = Path(tool_input.get("file_path") or "").resolve().relative_to(ROOT).as_posix()
     except (ValueError, OSError):
+        return 0
+    held = rel.replace("\\", "/").lower()          # Windows finds the same file under any case
+    if held in SETTINGS and (less := guards_lost(event, ROOT / held)):
+        print(json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": f"This edit of {rel} switches guards off ({less}). Only {OWNER} decides that."}}))
         return 0
     if not is_rule_file(rel):
         return 0
@@ -286,6 +331,20 @@ def selftest() -> int:
         bad += ["a CLAUDE.md write was not refused"] * ('"deny"' not in edit("CLAUDE.md").stdout)
         bad += ["a rules folder file was not refused"] * ('"deny"' not in edit(".claude/rules/x.md").stdout)
         bad += ["a README.md write was refused"] * bool(edit("README.md").stdout.strip())
+        held, two = repo / ".claude" / "settings.json", {"hooks": {"Stop": [{"hooks": [{"command": "a"}, {"command": "b"}]}]},
+                                                         "permissions": {"deny": ["Read(x)"]}}
+        held.parent.mkdir(exist_ok=True)
+        held.write_text(json.dumps(two), encoding="utf-8")
+        write = lambda text, name="settings.json": '"ask"' in hook({"tool_name": "Write", "tool_input": {  # noqa: E731
+            "file_path": str(held.with_name(name)), "content": text}}).stdout
+        swap = lambda a, b: '"ask"' in hook({"tool_name": "Edit", "tool_input": {  # noqa: E731
+            "file_path": str(held), "old_string": a, "new_string": b}}).stdout
+        more = {**two, "model": "opus", "permissions": {"deny": ["Read(x)", "Read(y)"]}}
+        for what, got, want in (("emptied", write('{"hooks": {}}'), True), ("broken", write("{"), True),
+                                ("one hook out", swap(', {"command": "b"}', ""), True), ("a deny rule out", swap('"Read(x)"', ""), True),
+                                ("hooks off, in the local file", write('{"disableAllHooks": true}', "settings.local.json"), True),
+                                ("emptied under another case", write('{"hooks": {}}', "Settings.JSON"), True), ("a rule and a model added", write(json.dumps(more)), False), ("a hook renamed", swap('"b"', '"c"'), False)):
+            bad += [f"settings {what}: asked {got}, not {want}"] * (got != want)
         hook({}, "--start")
         (repo / "AGENTS.md").write_text("made mid-session\n", encoding="utf-8")
         stop = hook({}, "--stop")
@@ -295,6 +354,13 @@ def selftest() -> int:
         hook({}, "--start")
         (repo / "CLAUDE.local.md").write_text("made by a shell, git-ignored\n", encoding="utf-8")
         bad += ["a gitignored rule file was not reported at Stop"] * ("CLAUDE.local.md" not in hook({}, "--stop").stderr)
+        # At most one send-back of its own in a turn, whatever other hooks did: two turns, then a third.
+        for step, (text, again, want) in enumerate(((None, False, 0), ("one", True, 2), ("two", True, 0), (None, False, 2), (None, False, 0),
+                                                    ("three", True, 2))):
+            if text:
+                (repo / "AGENTS.md").write_text(text + "\n", encoding="utf-8")
+            got = hook({"stop_hook_active": again}, "--stop").returncode
+            bad += [f"send-backs in one turn, step {step}: exit {got}, not {want}"] * (got != want)
         held = wire({}, {"PreToolUse", "Stop"})["hooks"]
         bad += [f"a hook a switchboard slot holds was written beside it: {sorted(held)}"] * (sorted(held) != ["SessionStart"])
         (repo / ".claude").mkdir(exist_ok=True)

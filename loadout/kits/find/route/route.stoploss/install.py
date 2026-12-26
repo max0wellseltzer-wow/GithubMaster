@@ -1,4 +1,4 @@
-"""route.stoploss: tells one subagent once when its tool-result bytes pass its cap (60,000).
+"""route.stoploss: tells one subagent once when its tool-result bytes pass its cap (200,000).
 
     python -B kits/find/route/route.stoploss/install.py <repo>          copies route_stoploss.py and hookkit.py to .claude/hooks/, wires the hook
     python -B kits/find/route/route.stoploss/route_stoploss.py --selftest   the proof: must print OK and exit 0

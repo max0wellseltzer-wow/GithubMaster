@@ -11,13 +11,13 @@ Worktree w-twins, branch w-twins. Paid runs: none ($0). `benchGHM.py` not edited
 | 1. twin hunt | 17 groups of pieces or flags that do one job; 0 removed; 15 recommendations for Max (table in Part 1) |
 | 2. claim audit | 711 figures screened on the 23 pages: MATCHES 33, MATCHES-RUN 35, DIFFERS 96, CANNOT BE RECOMPUTED 278, NOT A BENCH NUMBER 269. Screen only, see Part 2 caveats |
 | 2b. the README preset table | 4 rows with figures: 0 match as written. lean-short's -40% is race-short's (DIFFERS); lean-skeleton, lean-bone and lean-talk have no rows (CANNOT) |
-| 2c. the existing cite check | `ledger.cite` finds 0 tags on all 8 pages it was run on, so its "CITE OK" proves nothing; and `config/checks.txt` does not run it at all |
+| 2c. the existing cite check | ledger.cite finds 0 tags on all 8 pages it was run on, so its "CITE OK" proves nothing; and `config/checks.txt` does not run it at all |
 
 ## Part 1. The twin hunt
 
 Method: every piece's first docstring paragraph (128 rows of `workshop/maps/PIECES.md`) read and grouped by the job done; the suspects named in the brief checked in code and in the presets (`loadout/presets/**/*.json`, count of presets that name the piece); selftests run (`install.py --selftest`), not counted from source. The `--selftests` count is the one printed by each piece.
 
-Two things were checked that the brief named and that do not exist: `ledger.run` (there is no such piece; the ledger pieces are `ledger.record`, `ledger.cite`, `ledger.warm`) and `packet.brief` (no such piece; `packet.handbrief` is a mode of `packet.state`).
+Two things were checked that the brief named and that do not exist: `ledger.run` (there is no such piece; the ledger pieces are `ledger.record`, ledger.cite, `ledger.warm`) and packet.brief (no such piece; `packet.handbrief` is a mode of `packet.state`).
 
 | # | group | pieces (presets naming it; selftest) | what each does that the other does not | recommendation |
 |---|---|---|---|---|
@@ -41,7 +41,7 @@ Two things were checked that the brief named and that do not exist: `ledger.run`
 
 Bench flags (`benchGHM.py`, 24 `add_argument` flags; the other `*GHM.py` bench tools, `armsGHM.py` and `evolveGHM.py`, parse argv by hand and were not listed): `--stack PIECE...` (install and report) and `--stacks` (only the named stacks, keep the grid) are two flags for one "apply and report" job with different units. Name-alike, not a twin: rename one.
 
-Card names that collide with what is built (`workshop/vaults/wayfinder/first-whole-preset/19-the-hundred-cards.md`): the two card sets (top, and "The second set of cards") both name `budget.bill` and `cache.lint`, which are already built, and `budget.tide` and `cache.price`, which are not. The second set also names `fractal.herdr` (built). Names only in the cards, not in `PIECES.md`: `budget.tide`, `cache.price`, `skills.scoped`, `memory.codebook`, `recall.page`, `recall.edges`, `route.reader`. This is the failure the brief describes: a card names a piece that exists, and a second session writes it again.
+Card names that collide with what is built (`workshop/vaults/wayfinder/first-whole-preset/19-the-hundred-cards.md`): the two card sets (top, and "The second set of cards") both name `budget.bill` and `cache.lint`, which are already built, and `budget.tide` and cache.price, which are not. The second set also names `fractal.herdr` (built). Names only in the cards, not in `PIECES.md`: `budget.tide`, cache.price, `skills.scoped`, `memory.codebook`, `recall.page`, `recall.edges`, route.reader. This is the failure the brief describes: a card names a piece that exists, and a second session writes it again.
 
 ## Part 2. The claim audit
 
@@ -101,7 +101,7 @@ The README has no other percentage or dollar figure (the count is 7, all on line
 
 ### The cite check (ledger.cite)
 
-- `cite_check.py` over the 23 pages of the screen (README.md, the vault's TESTS.md and MAP.md, and tickets 17, 21-*, 22-*, 23-*): "CITE OK (23 files)", with 0 tags in every file (`grep -o '{row '` counts 0). A check on 0 tags passes trivially.
+- cite_check.py over the 23 pages of the screen (README.md, the vault's TESTS.md and MAP.md, and tickets 17, 21-*, 22-*, 23-*): "CITE OK (23 files)", with 0 tags in every file (`grep -o '{row '` counts 0). A check on 0 tags passes trivially.
 - `config/checks.txt` has no `cite_check` line. The gate does not run it on this repo.
 - Fix for Max: tag the bench figures on the pages (the ledger.cite docstring says how), then add the check line to `config/checks.txt`. `config/` is protected, so this is Max's edit.
 
@@ -208,7 +208,7 @@ The README has no other percentage or dollar figure (the count is 7, all on line
 
 ## Single weakest point
 
-The pages do not say which rows they used. Most figures (278 of 711 screened, and every README line but one) name no sheet, no model or no row set, so no one can recompute them, and the one check that could (`ledger.cite`) tags none of them and is not in the gate.
+The pages do not say which rows they used. Most figures (278 of 711 screened, and every README line but one) name no sheet, no model or no row set, so no one can recompute them, and the one check that could (ledger.cite) tags none of them and is not in the gate.
 
 ## Next decider
 
@@ -217,7 +217,7 @@ Max: (a) add the `cite_check` line to `config/checks.txt` and tag the README tab
 ## Commands run (for the record)
 
 - `python3 -B scratchpad/claimcheck2.py <worktree>` (screen; not in the repo).
-- `python3 -B loadout/kits/test/ledger/ledger.cite/cite_check.py --usage workshop/bench/usage.txt <8 pages>` ("CITE OK", 0 tags).
+- python3 -B loadout/kits/test/ledger/ledger.cite/cite_check.py --usage workshop/bench/usage.txt <8 pages> ("CITE OK", 0 tags).
 - `install.py --selftest` for tools.lean, tools.unused, tools.core, tools.connectors, skills.harness, skills.shelf, packet.handbrief, compact.indra, trim.shell, ledger.record: all OK. reads.once: no selftest; `deny.tools`, `memory.indra`, `cache.lint`, `budget.bill`, `budget.count`, `index.count`: none.
 - A mistaken `reads.once/install.py --selftest` call created a folder named `--selftest` under the kits folder in the worktree. Removed; `git status` clean before the commit.
 

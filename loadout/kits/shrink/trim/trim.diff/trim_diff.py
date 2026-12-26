@@ -41,6 +41,12 @@ def load(path: Path) -> dict:
         return {}
 
 
+def cut(text: str) -> list[str]:
+    """The text's lines, ends kept, as Read, git and an editor count them: only "\n" ends one. str.splitlines() also cuts at
+    a form feed, U+2028 and seven more: each one above a hunk put its numbers 1 too high, and one in it said "No newline"."""
+    return re.findall(r"[^\n]*\n|[^\n]+", text)
+
+
 def reply(told: dict, home: Path = HOME) -> dict | None:
     session = str(told.get("session_id") or "")
     if told.get("hook_event_name") in ("PreCompact", "SessionStart"):
@@ -73,7 +79,7 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
         return None
     shift = int(file.get("startLine") or 1) - 1
     hunks = "".join(row if row.endswith("\n") else row + "\n\\ No newline at end of file\n"   # git's own marker: without
-                    for row in difflib.unified_diff(before.splitlines(True), text.splitlines(True),   # it the next row joins this one
+                    for row in difflib.unified_diff(cut(before), cut(text),   # it the next row joins this one
                                                     "before", "now", n=2))
     hunks = re.sub(r"^@@ -(\d+)(.*?) \+(\d+)", lambda m: f"@@ -{int(m[1]) + shift}{m[2]} +{int(m[3]) + shift}", hunks, flags=re.M)
     if len(hunks) > len(text) // 2:
@@ -86,8 +92,8 @@ def reply(told: dict, home: Path = HOME) -> dict | None:
 
 def rebuilt(before: str, diff: str) -> str:
     """The text a unified diff (as reply() writes it, ---/+++ lines first) makes of `before`."""
-    lines, out, at, inside, added = before.splitlines(True), [], 0, False, False
-    for row in diff.splitlines(True):
+    lines, out, at, inside, added = cut(before), [], 0, False, False
+    for row in cut(diff):
         inside = inside or row.startswith("@@")
         if not inside:
             continue
@@ -118,7 +124,7 @@ def commits_read(repo: Path, count: int, home: Path) -> dict:
         return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     tally = dict(files=0, acted=0, exact=0, whole=0, shown=0)
     for sha in git("log", f"-{count}", "--no-merges", "--format=%H").split():
-        for name in git("diff", "--name-only", "--diff-filter=M", f"{sha}~1", sha).splitlines():
+        for name in git("diff", "--name-only", "-z", "--diff-filter=M", f"{sha}~1", sha).split("\0")[:-1]:   # -z: git quotes an odd name (é, a tab) without it, and the file was left out
             before, after = git("show", f"{sha}~1:{name}"), git("show", f"{sha}:{name}")
             if not before or not after or before == after or len(after) > 200_000:
                 continue
@@ -160,6 +166,11 @@ def selftest() -> int:
     bad += ["a read with an offset did not shift its hunk to the file's lines"] * ("@@ -103," not in sliced.get("content", ""))
     bad += ["a subagent was given the parent's copy"] * (read(body, agent="sub1") is not None)
     bad += ["another session was given this one's copy"] * (read(body, session="s2") is not None)
+    fed = body.replace("line 10\n", "\x0cline 10\n").replace("line 149\n", "line\u2028149\n")
+    read(fed, session="ff")
+    old, fed = fed, (read(fed.replace("line 150\n", "line 150 edited\n"), session="ff") or {}).get("content", "")
+    bad += ["a form feed or U+2028 in the file shifted the hunk or was taken for its end"] * ("@@ -148,5 +148,5 @@" not in fed or "No newline" in fed)
+    bad += ["a diff of a text with a form feed did not rebuild it"] * (rebuilt(old, fed) != old.replace("line 150\n", "line 150 edited\n"))
     third = (read(changed.replace("line 60\n", "line 60 again\n")) or {}).get("content", "")
     bad += ["a third read was not diffed against the second"] * ("-line 150" in third or "+line 60 again" not in third)
     halved = "".join(f"line {i}{' x' * (i % 2)}\n" for i in range(1, 201))     # a diff of about 1.5 times the text
@@ -206,13 +217,16 @@ def selftest() -> int:
     run("init", "-q", "--template=")      # a machine's signing, hooks, template and line-end config stay out of the fixture (2026-12-04)
     (repo / "a.txt").write_text(body, encoding="utf-8")
     (repo / "b.txt").write_text(body, encoding="utf-8")
+    odd = "\u00e9.txt" if sys.getfilesystemencoding().lower().startswith("utf") else 'a"b.txt'      # LC_ALL=C writes no \u00e9 in a name; git quotes both
+    (repo / odd).write_text(body, encoding="utf-8")          # git quotes this name unless asked with -z
     run("add", "."), run("commit", "-qm", "one")
     (repo / "a.txt").write_text(body.replace("line 20\n", "line 20 edited\nline 20b\n").replace("line 180\n", ""), encoding="utf-8")
+    (repo / odd).write_text(changed, encoding="utf-8")
     (repo / "b.txt").write_text(body.upper(), encoding="utf-8")      # a rewrite: too big a diff, passes whole
     run("commit", "-qam", "two")
     got = commits_read(repo, 5, home)
-    bad += [f"a real commit was not read as planted (1 of 2 files diffed, rebuilt exactly): {got}"] * (
-        (got["files"], got["acted"], got["exact"]) != (2, 1, 1) or not 0 < got["shown"] < got["whole"] * 2)
+    bad += [f"a real commit was not read as planted (2 of 3 files diffed, rebuilt exactly): {got}"] * (
+        (got["files"], got["acted"], got["exact"]) != (3, 2, 2) or not 0 < got["shown"] < got["whole"] * 2)
     bad += ["a diff did not rebuild the new text"] * (rebuilt("a\nb\nc\n", "--- before\n+++ now\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n") != "a\nB\nc\n")
     mark = "\\ No newline at end of file\n"       # found on real commits, 2026-11-30: 2 of 224 rebuilds lost their last line
     bad += ["a last line that gains its newline was lost"] * (

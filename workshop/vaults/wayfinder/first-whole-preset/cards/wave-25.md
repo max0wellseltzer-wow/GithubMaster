@@ -11,12 +11,12 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: never calls a live path missing (0 in 200); under 1 s.
 - dies if: a next session meets fewer than 1 dead reference per 20 handoffs without it.
 
-### 242 `handoff.size`
-- bred: `handoff-loadout-size` x `packet.brief`, mediant (the first measures the load a handoff asks for; the second caps the brief; the child cuts the named files to the cap)
+### 242 handoff.size
+- bred: `handoff-loadout-size` x packet.brief, mediant (the first measures the load a handoff asks for; the second caps the brief; the child cuts the named files to the cap)
 - asks: how many bytes will the next session load if it follows this handoff?
 - runs: size.py HANDOFF.md --cap N: sums the bytes of every named file, prints the total and the files to drop, largest first, until under the cap.
 - costs: 0 at start; one script run.
-- rests on: `handoff-loadout-size`, `packet.brief`.
+- rests on: `handoff-loadout-size`, packet.brief.
 - floor: the byte sum equals `wc -c` of the files (exact).
 - dies if: handoffs in this repo already load under the cap, so it never fires.
 
@@ -38,7 +38,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: finds all 10 planted flips in 10 chains; no flag on 10 unchanged chains.
 - dies if: real flips are under 1 in 20 chains, so the card is mostly silent.
 
-### 245 `spore.pack`
+### 245 spore.pack
 - bred: `spore-handoff` x `packet.state`, symbiogenesis (the spore carries files byte-exact but no state; the state packet has state but no files; fused they are one JSON)
 - asks: can the next session start from one file with nothing else on disk?
 - runs: `pack.py write|read`: writes thread, state and listed files into one JSON with a sha256 each; `read` restores them and refuses on a hash mismatch.
@@ -48,27 +48,27 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: plain `git stash` or a branch carries the same state at the same size.
 
 ### 246 `drift.carry`
-- bred: `drift-ledger-carry` x `sleep.handoff`, crossover (the ledger tags drift but ends with the session; the handoff survives but has no tags)
+- bred: `drift-ledger-carry` x sleep.handoff, crossover (the ledger tags drift but ends with the session; the handoff survives but has no tags)
 - asks: which claims did this session find drifted from the files, and does the next one know?
 - runs: Stop hook appends rows `claim | file | verdict` from the session ledger to the handoff; SessionStart prints the open ones, capped at 300 bytes.
 - costs: under 300 bytes at start; 2 hook runs.
-- rests on: `drift-ledger-carry`, `sleep.handoff`.
+- rests on: `drift-ledger-carry`, sleep.handoff.
 - floor: every open row reaches the next session (0 lost in 50).
 - dies if: next sessions re-check a carried claim anyway, so the cost is not saved.
 
-### 247 `packet.stale`
-- bred: `corpus-state-feed-check` x `packet.parity`, mediant (one compares a state feed with real files; the other compares two packets)
+### 247 packet.stale
+- bred: `corpus-state-feed-check` x packet.parity, mediant (one compares a state feed with real files; the other compares two packets)
 - asks: which lines of the state packet no longer match the files they describe?
 - runs: `stale.py PACKET`: for each line naming a file, compares size or mtime recorded in the packet with disk; prints the stale lines.
 - costs: 0 at start; one run on SessionStart if a packet exists.
-- rests on: `corpus-state-feed-check`, `packet.parity`.
+- rests on: `corpus-state-feed-check`, packet.parity.
 - floor: zero false stale on untouched files (0 in 200).
 - dies if: git diff since the packet date shows the same set as fast.
 
 ### 248 handoff.pins
 - bred: `[found]` x `compact.drop`, grafting (the handoff skill points at artifacts instead of copying; the drop piece removes text; the child drops text that an artifact already holds)
 - asks: what in this summary is already stored in a file, so it can be a pointer?
-- runs: `pins.py SUMMARY`: finds blocks of 3 or more lines that occur verbatim in a repo file and replaces each with `see path:lines`.
+- runs: pins.py SUMMARY: finds blocks of 3 or more lines that occur verbatim in a repo file and replaces each with `see path:lines`.
 - costs: 0 at start; one script run.
 - rests on: `[found]`, `compact.drop`.
 - floor: the pointer resolves to the same lines (exact).

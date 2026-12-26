@@ -1,8 +1,8 @@
-"""triage.py <file>: every numeric claim in a file, listed by code, with the five-bin sheet for a second reader.
+"""triage.py --fails: which failures of a test log are new and which were known; and <file>: every number in a file.
 
-    python triage.py <file>           one row per number: line, column, number, the line's words
     python triage.py --fails [--known scratch/known_fails.txt] [--flaky FILE] [--save] < pytest.log     failures split
                                                                 novel vs known, each novel one seen flaky before marked
+    python triage.py <file>           one row per number: line, column, number, the line's words
     python triage.py --selftest
 
 Builds the core only: the extractor and the sheet. It starts no reader; the second reader is a session the owner
@@ -11,7 +11,7 @@ starts under the harness audit/corpus-triage-spark.md, handed this list. The ext
 inside a listed number. The bins: checked (a test or a tool shows it), known (a cited source), failed (shown
 wrong), uncheckable (nothing here can decide it), open (not sorted yet; the card names four, this fifth keeps the
 unsorted visible). Exit 0; the last line says how many numbers on how many lines.
-Carries the novel-vs-known split of a pytest log's failing tests (--fails; --save records the novel ones as known; the
+--fails is its main job: the novel-vs-known split of a pytest or unittest log's failing tests (--save records the novel ones as known; the
 known file is the `node<TAB>label` table) from bins.five (folded 2026-12-18). Silent when the log has no failure.
 A novel failure whose test file is in a command tests.flaky saw fail and then pass unchanged (its list, flaky.txt in the
 git folder) is marked `flaky before`: look for what varies before changing code.
@@ -43,8 +43,12 @@ def sheet(name: str, text: str) -> str:
 
 
 def red_nodes(log: str) -> list:
-    """Node ids on `FAILED <node>` / `ERROR <node>` lines of a pytest log, each once, in order."""
-    return list(dict.fromkeys(m[1] for m in re.finditer(r"^(?:FAILED|ERROR)\s+(\S+)", log, re.M)))
+    """Node ids on `FAILED <node> - why` / `ERROR <node>` lines of a pytest log (a name may hold spaces) and the tests on
+    `FAIL: test_x (mod.Case.test_x)` lines of unittest, each once, in order."""
+    pytest = r"(?:FAILED|ERROR)\s+(\S+?\[.*?\](?= - |$)|\S.*?)(?: - .*)?$"
+    found = re.finditer(rf"^(?:{pytest}|(?:FAIL|ERROR): (\w+) \(([\w.]+)\))", log, re.M)
+    return list(dict.fromkeys(m[1] or (m[3] if m[3].endswith("." + m[2]) else f"{m[3]}.{m[2]}") for m in found
+                              if not m[1] or "::" in m[1] or m[1].endswith(".py")))
 
 
 def known_nodes(path: Path) -> set:
@@ -122,6 +126,12 @@ def selftest() -> int:
     first = fails_report(log, known_file, save=True)
     bad += [f"failure report wrong: {first!r}"] * ("failures 3: novel 2 known 1" not in first or "novel: t/a.py::one" not in first)
     bad += ["after save a failure was still novel"] * ("novel 0 known 3" not in fails_report(log, known_file))
+    # 2026-12-24: a name was cut at a space, so a new failure of the same test read as known; unittest's lines were not read
+    spaced = "FAILED t/a.py::t2[big mail] - assert 1\nFAILED t/a.py::t2[big bill]\nFAIL: test_z (t.C.test_z)\nERROR: test_y (t.C)\nERROR: no space left\nERROR could not connect\n"
+    known_file.write_text("t/a.py::t2[big mail]\tknown\n", encoding="utf-8")
+    fresh, old = split(red_nodes(spaced), known_nodes(known_file))
+    bad += [f"names with a space or unittest's: {fresh} {old}"] * (
+        fresh != ["t/a.py::t2[big bill]", "t.C.test_z", "t.C.test_y"] or old != ["t/a.py::t2[big mail]"])
     print("\n".join("  " + b for b in bad) + ("\n" if bad else "") + ("triage FAILED" if bad else "triage OK"))
     return 1 if bad else 0
 

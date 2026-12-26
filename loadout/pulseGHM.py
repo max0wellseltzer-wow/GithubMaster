@@ -49,7 +49,7 @@ NEEDLE = {
     "results": "trim.pointer / trim.shell (kits/shrink/trim): long output on disk, a pointer in context",
     "hooks": "that event's hooks (.claude/settings.json, or its switchboard: `ghm context show`): quiet the one that repeats itself",
     "helpers": "subagents.lean (kits/limit/subagents): helpers that start small and report short",
-    "reread": "reads.hash / reads.budget (kits/find/reads): read once, then by line ranges",
+    "reread": "reads.hash (kits/find/reads): read once, then by line ranges",
     "back": "read what the Stop hook said the first time; the quality stack refuses a third repeat",
     "breath": "`python loadout/pulmonologistGHM.py .` for what filled it; one goal per session (goal.line)",
 }

@@ -12,11 +12,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: a line it says wrongly in 200
 
 ### 352 `plain.units`
-- bred: `plain-terms` x `words.coined`, crossover (it turns tokens, bytes and ms into a size Max can picture, with the raw number kept)
+- bred: `plain-terms` x words.coined, crossover (it turns tokens, bytes and ms into a size Max can picture, with the raw number kept)
 - asks: is a bare number like 14,320 tokens meaningful to Max?
 - runs: a Stop hook; finds numbers followed by tokens, bytes, KB, ms; appends `(about N pages)` or `(about N blinks)` once per reply
 - costs: one hook run a reply; 0 at start
-- rests on: brain `plain-terms`, `words.coined`
+- rests on: brain `plain-terms`, words.coined
 - floor: the raw number is never changed (0 in 100)
 - dies if: Max asks what the number means after the aid as often as before
 
@@ -84,11 +84,11 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - dies if: Max answers 2 of 3 questions anyway
 
 ### 360 `words.keep`
-- bred: `words.coined` x `plain-terms`, grafting (it checks a plain rewrite keeps if/unless/except words; the skill rewrites but does not count the conditions)
+- bred: words.coined x `plain-terms`, grafting (it checks a plain rewrite keeps if/unless/except words; the skill rewrites but does not count the conditions)
 - asks: did the plain version lose a condition?
 - runs: `keep.py original.txt plain.txt` lists `if`, `unless`, `except`, `only when` in the first and missing in the second
 - costs: 0 at start; run by hand
-- rests on: brain `plain-terms`, `words.coined`
+- rests on: brain `plain-terms`, words.coined
 - floor: 0 lost conditions on 20 clauses
 - dies if: finds fewer than 3 lost conditions in 20 rewrites
 

@@ -1,5 +1,22 @@
-# loadout/kits/guide: plain words for the owner: steps, coined words, why a file exists
+# loadout/kits/guide: plain words for the owner, and scaffolds for the session
 
-Kits here: `guide`, `flow` (the flow protocol: split a big ask, then one clean burst per block; start at `flow/flow.split/flow_split.py`'s docstring), `start` (start layers: atlas, ledger, proof, recap added to every session's start; `start/start.layers/install.py`). `protocol` (Max's rigor protocols as output styles: Crucible, Controlled Fire, Keystone, each with a Stop check for its required lines; `protocol/protocol.style/install.py <repo> --protocol fire`).
 Each kit is a folder `<kit>/<kit>.<variant>/` with its code and `install.py`. Install one: `python loadout/kits/guide/<kit>/<kit>.<variant>/install.py <repo>`.
-All groups: `../README.md`.
+
+| You want | Kit | When it acts |
+|---|---|---|
+| how-to answers as exact numbered steps | `guide.steps` | on a how-to prompt |
+| those steps as PowerShell lines that check their folder | `guide.pc` | run by hand: `python .claude/hooks/guide_pc.py <folder> <step>...` |
+| words from the README's `Word`/`Means` tables explained | `guide.terms` | when a prompt uses one |
+| a known route handed over for a known kind of task | `guide.brace` | when a prompt matches `.claude/braces/` |
+| the owner taught, one hint at a time | `guide.learn` | `/learn` |
+| why a file exists, from git history | `guide.why` | run by hand |
+| why some lines exist, from git blame | `guide.whyline` | run by hand |
+| a yes given without reading kept harmless | `guide.yes` | on a bare yes, a plan or a question |
+| a big ask split into 3-7 blocks, one clean burst each | `flow.split` | on a prompt of 150+ words or a 3+ item list of 40+ words, or one that starts `flow:` |
+| a proven workflow offered when the words fit it | `flow.works` | on a prompt, or `works: <words>` |
+| guards on duty for one step of a flow, gone when it ends | `flow.guards` | while a run stands on a step with `guards:` |
+| other pieces' hooks tuned: when, how much, how hard | `flow.mod` | through each hook it wraps |
+| Max's rigor protocols as output styles, required lines checked at Stop | `protocol.style` | on every long reply; `--protocol crucible` (default), `fire` or `keystone` |
+| measured lines at every session start | `start.layers` | `atlas`, `ledger`, `proof`; `recap` and `finish` only by `--with` |
+
+The flow protocol starts at `flow/flow.split/flow_split.py`'s docstring. All groups: `../README.md`.

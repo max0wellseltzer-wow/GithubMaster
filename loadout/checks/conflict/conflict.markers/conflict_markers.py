@@ -1,4 +1,4 @@
-"""Check: no git-tracked text file holds a merge-conflict marker. Exit 1 names each file:line.
+"""Check: no git-tracked text file holds a merge-conflict marker. Exit 1 names each file:line, or says that git gave no list.
 
     python -S -B .claude/hooks/conflict_markers.py [folder]      run from the repo root by the gate
     python conflict_markers.py --selftest
@@ -38,6 +38,9 @@ def markers(text: str) -> list:
 
 def main(argv: list) -> int:
     top, hits = Path(argv[0] if argv else ".").resolve(), []
+    if kit.git(top, "rev-parse", "--is-inside-work-tree").strip() != "true":      # git answers nothing: a pass would say a look was taken
+        print(f"conflict.markers: git lists no files in {top}, so nothing was checked.")
+        return 1
     for name in kit.git(top, "ls-files", "-z").split("\0"):
         try:
             data = (top / name).read_bytes() if name else b""
@@ -76,6 +79,11 @@ def selftest() -> int:
     bad += ["tracked conflict passed"] * (main([str(top)]) != 1)
     kit.git(top, "rm", "-q", "--cached", "c.txt")
     bad += ["binary or lone line flagged"] * (main([str(top)]) != 0)
+    cases = HERE / "test_conflict_markers.py"
+    if cases.is_file():         # in GithubMaster only: the gate runs selftests, not test files, so this one brings its cases along
+        done = kit.subprocess.run([sys.executable, "-B", str(cases)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        bad += [(done.stdout + done.stderr).strip()] * (done.returncode != 0)
+    bad += ["a folder git knows nothing of passed"] * (main([str(top / "nowhere")]) != 1)
     if (HERE / "install.py").is_file():     # the installer must leave the gate that runs this check
         import importlib.util
         spec = importlib.util.spec_from_file_location("inst", HERE / "install.py")

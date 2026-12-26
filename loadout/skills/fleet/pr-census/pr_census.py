@@ -9,7 +9,9 @@ merge state, commits behind the base, check runs and the age of the branch tip; 
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import io
 import json
 import subprocess
 import sys
@@ -70,6 +72,10 @@ def selftest() -> int:
     bad = [f"{change} gave {classify({**base, **change})[0]}, not {want}" for change, want in cases if classify({**base, **change})[0] != want]
     bad += ["a fresh conflicting PR is not told it conflicts"] * ("conflicts" not in classify({**base, "state": "dirty", "tip_hours": 0.5})[1])
     bad += ["a draft that is done is not told to mark ready"] * ("mark ready" not in classify({**base, "draft": True})[1])
+    shown = io.StringIO()
+    with contextlib.redirect_stdout(shown):
+        code = main(["--help"])
+    bad += [f"--help gave {code} {shown.getvalue()!r}"] * (code != 0 or not shown.getvalue().startswith("usage: python pr_census.py"))
     print("\n".join(bad) or f"PR CENSUS OK ({len(cases)} cases)")
     return 1 if bad else 0
 
@@ -77,8 +83,12 @@ def selftest() -> int:
 def main(argv: list[str]) -> int:
     if argv[:1] == ["--selftest"]:
         return selftest()
+    usage = "usage: " + __doc__.strip().splitlines()[2].strip()
+    if "--help" in argv or "-h" in argv:
+        print(usage)
+        return 0
     if not argv or "/" not in argv[0]:
-        print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
+        print(usage, file=sys.stderr)
         return 2
     repo, live = argv[0], 2.0
     base = argv[argv.index("--base") + 1] if "--base" in argv else github_default_branch(repo)

@@ -11,7 +11,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: no repeated output is turned into a pointer to something not in the context; 0 in 500 pointers.
 - dies if: a flat pointer saves the same bytes on 5 long sessions.
 
-### 222 `reads.budget`
+### 222 reads.budget
 - bred: `reads.outline` x `reads.once`, crossover (reads.outline always shortens, reads.once only skips repeats; the child lets the first reads run whole and shortens only after a byte budget is spent, so early work loses nothing)
 - asks: how many file bytes may a session read whole before reads turn to outlines?
 - runs: PreToolUse, matcher `Read`. Keeps a running total in `scratch/reads_spent.json`. Under N bytes it lets the Read pass; over N it hands back the outline.
@@ -56,7 +56,7 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: every tool the worker called in 20 past spawns is on its list; 0 misses.
 - dies if: start bytes of a worker fall by less than 10 percent.
 
-### 227 `trim.headtail`
+### 227 trim.headtail
 - bred: `trim.shell` x `trim.checkline`, crossover (trim.shell cuts the middle blindly and trim.checkline keeps only pass/fail lines; the child keeps head, tail and every line with an error word, so the cause survives)
 - asks: what is the shortest output that still holds the cause of a failure?
 - runs: PostToolUse, matcher `Bash`, outputs over 4,000 bytes. Keeps 20 first lines, 20 last lines and lines matching error, fail, traceback, warning, with line numbers.
@@ -74,10 +74,10 @@ Index and legend: `../19-the-hundred-cards.md`. Bred cards: each names its two p
 - floor: the line the task needed is in the tail or the hits in 20 of 20 log tasks.
 - dies if: the model asks for the whole file again in more than 1 task in 5.
 
-### 229 `trim.zipshare`
+### 229 trim.zipshare
 - bred: `suite-compression-redundancy` x `trim.same`, heterosis (trim.same acts on exact repeats; the suite skill measures repeat share by compressed size; the child finds near-repeats too and says which tool output carries the most)
 - asks: which tool's outputs repeat the most in my sessions?
-- runs: `zipshare.py <transcripts>`: zlib ratio of each tool's outputs against the session so far; prints a table, worst first.
+- runs: zipshare.py <transcripts>: zlib ratio of each tool's outputs against the session so far; prints a table, worst first.
 - costs: 0 at start
 - rests on: trim.same; brain `suite-compression-redundancy`
 - floor: the table is the same on two runs of one input (byte for byte).

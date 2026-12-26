@@ -48,6 +48,7 @@ only) and `.shelve` (acts). Each version is a whole skill on its own.
 | flow | flow blocks: Claude's own work as stackable steps (inspire, work, first-hand, save-gate) and flows built from them; `flow.py` runs them |
 | fleet | many sessions and PRs at once: PR census, stale-branch update, duplicate PRs, task mining, waves of helpers, integrating branches and their silent collisions, premise checks, union merges of logs, refused actions (flows: `fleet-sweep`, `fleet-wave`) |
 | nodupes | no rebuilds, no duplicates: search before writing, twin and stray checks, merge planning, corrections turned into checks, sealed questions |
+| borrowed | the best of other people's published skills, read before they were added: least code, doubt, docs first, bug variants, property tests, /goal lines, Tarot for ties, pixel art effects, a clickable diff review. Each folder's `SOURCE.txt` names the author, the exact version, the license and what was changed |
 
 Every idea not built yet, and its theme: `BACKLOG.md`.
 

@@ -32,6 +32,8 @@
 
 #ifndef _WIN32
 extern char** environ;                                        // POSIX: the process's variables (unistd.h may not declare it)
+#else
+extern "C" __declspec(dllimport) unsigned long __stdcall GetLongPathNameW(const wchar_t*, wchar_t*, unsigned long);
 #endif
 
 namespace fs = std::filesystem;
@@ -558,6 +560,17 @@ inline bool unencodable(const std::string& path) {          // os.fsencode raise
 #endif
 }
 
+#ifdef _WIN32
+inline fs::path long_names(const fs::path& p) {              // C:\Users\RUNNER~1 is C:\Users\runneradmin, as Python and git
+    std::wstring full(32768, L'\0');                          // say it; the part that does not exist yet stays as written
+    for (fs::path is = p, rest;; rest = rest.empty() ? is.filename() : is.filename() / rest, is = is.parent_path()) {
+        unsigned long n = GetLongPathNameW(is.c_str(), full.data(), 32768);
+        if (n && n < 32768) return rest.empty() ? fs::path(full.substr(0, n)) : full.substr(0, n) / rest;
+        if (!is.has_relative_path()) return p;
+    }
+}
+#endif
+
 inline fs::path resolve(const fs::path& given) {             // Path.resolve(): absolute, links followed, need not exist
     std::error_code e;
 #ifdef _WIN32
@@ -572,6 +585,9 @@ inline fs::path resolve(const fs::path& given) {             // Path.resolve(): 
     fs::path got = fs::weakly_canonical(fs::absolute(p, e), e);
     if (e) got = fs::absolute(p).lexically_normal();
     if (!got.has_filename() && got.has_relative_path()) got = got.parent_path();    // no trailing slash, as Python
+#ifdef _WIN32
+    got = long_names(got);
+#endif
     return got;
 }
 
@@ -884,6 +900,8 @@ struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move
 // bare name; {OPAQUE} for code that cannot be read. In shell.cpp.
 extern const char* const OPAQUE;
 std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes = false);
+std::vector<std::vector<std::string>> typed(const std::string& command);     // mainpush_refuse.py's typed(): paths kept
+bool fits(const std::string& name, const std::string& pattern);              // fnmatch.fnmatchcase(name, pattern)
 
 }  // namespace kit
 

@@ -7,6 +7,8 @@ A slot runs exactly the command it had; what it adds to the context passes throu
     mode   on      run it, keep what it adds
            quiet   run it (its side effects, its deny or block), drop what it adds to the context
            off     do not run it
+    trial  put there by switchboard.trial: a coin per session (coin()) leaves the slot out of half the sessions, so
+           ordinary work shows what the slot is worth. Never a guard's
     cap    most tokens (characters / 4) its context text may take; the rest is cut with a note naming the slot
     order  the manifest's list order: the order texts join in, and the order the event budget keeps them in
     budgets.EVENT  most tokens all slots of one event may add; the later slots are cut first
@@ -22,18 +24,21 @@ slot (manifest "guard": true; a slot without the key is a guard when it is a Pre
 breaks or gets unreadable stdin while a guard would judge the call denies it too. Side by side, a slot's updatedInput
 (rtk.hook's `rtk git ...`) is the command that runs, so the guards judge the rewritten input again. Each run's per-slot
 tokens, milliseconds and exit go to the git folder's ghm-switchboard.json (hookkit state) for `ghm context show`.
+Where the workspace holds loadout/hookd, a slot of PreToolUse, PostToolUse or UserPromptSubmit runs through its warm
+server (warmed()): the same output, less than half the time. GHM_HOOKD=0 turns that off.
 Installers keep working: settings_merge hands any hook it writes to a workspace with a manifest to absorb().
 
     python -S -B switchboard.py run EVENT          the hook (stdin: the event's JSON)
     python -B switchboard.py adopt [REPO]          move settings.json's hooks into the manifest (again: picks up new ones)
     python -B switchboard.py release [REPO]        put every slot back as a plain settings.json hook, drop the manifest
-    python -B switchboard.py show [REPO] [--json]  every slot: event, mode, cap, last tokens and ms; then the levers
+    python -B switchboard.py show [REPO] [--json]  every slot: event, mode, cap, last tokens and ms; the hooks that run beside them; the levers
     python -B switchboard.py on|quiet|off SLOT..   switch slots (a slot id, or a part of one: `memory` hits all memory slots)
     python -B switchboard.py cap SLOT.. TOKENS     cap slots (0: no cap)
     python -B switchboard.py budget EVENT TOKENS   cap an event (0: no cap)
     python -B switchboard.py move SLOT N           put a slot at place N among its event's slots
     python -B switchboard.py lever [KEY [VALUE]]   the parts of the context no hook reaches, set in settings.json
     python -B switchboard.py rent [TRANSCRIPT|SID] what the session's context holds, by source, and what it re-reads
+    python -B switchboard.py trial start|read|stop   try a slot on ordinary sessions by a coin (switchboard.trial, when it is here)
     python -B switchboard.py tune [--apply]       cap the slots that made more than HEAVY tokens last run (never at SessionStart); name the failing
     python -B switchboard.py --selftest
 """
@@ -288,15 +293,45 @@ def matches(slot: dict, event: str, data: dict) -> bool:
         return pattern == value
 
 
+def coin(seed: str, session: str) -> bool:
+    """True when this session runs without the slots under trial `seed`. Read off the id's first 8 characters, the part
+    a session's row in sessions.csv keeps, so a trial can be read back wherever the session ran."""
+    from hashlib import sha256
+    return sha256(f"{seed}:{session[:8]}".encode()).digest()[0] & 1 == 1
+
+
+def benched(slot: dict, data: dict) -> bool:
+    """Is the slot left out of this session by its trial? No id, no trial or a guard: it runs."""
+    seed, sid = (slot.get("trial") or {}).get("seed"), data.get("session_id")
+    return bool(seed and sid) and not is_guard(slot) and coin(str(seed), str(sid))
+
+
 def shell() -> list:
     found = shutil.which("sh") or shutil.which("bash")
     return [found, "-c"] if found else []
 
 
+WARM_EVENTS = {"PreToolUse", "PostToolUse", "UserPromptSubmit"}   # the events hookd.py --selftest proves warm = plain
+_COLD_PY = re.compile(r'python[\d.]* -S -B "?\$CLAUDE_PROJECT_DIR/')
+HOOKRUN = "loadout/hookd/hookrun"
+
+
+def warmed(slot: dict) -> str:
+    """The slot's command, run by the workspace's warm hook server (loadout/hookd) when it has one. Decided here, not in
+    the manifest: the wrapper was put in front by hand, so the hooks added after 2026-12-14 all started cold, 60-100 ms
+    each on every tool call (hookkit.py alone takes 40 ms to compile, and -B keeps no bytecode)."""
+    command = slot["command"]
+    top = os.environ.get("CLAUDE_PROJECT_DIR")
+    if (os.name == "nt" or not top or slot.get("event") not in WARM_EVENTS or not _COLD_PY.match(command)
+            or not (Path(top) / HOOKRUN).is_file()):
+        return command
+    return f'sh "$CLAUDE_PROJECT_DIR/{HOOKRUN}" {command}'
+
+
 def call(slot: dict, data: dict) -> dict:
     """Run one slot as Claude Code would: its JSON on stdin, its own time limit. What came back, read."""
     start = time.monotonic()
-    command, sh = slot["command"], shell()
+    command, sh = warmed(slot), shell()
     try:
         # the leading space: without one, Windows hands Git's sh a lone quoted path with its quotes broken
         done = subprocess.run(sh + [" " + command] if sh else command, shell=not sh, input=json.dumps(data),
@@ -345,7 +380,7 @@ def cut(text: str, tokens: int, why: str) -> str:
 def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]:
     """Run the event's slots and merge them into one hook's answer: (exit code, JSON, stderr, per-slot stats)."""
     slots = [s for s in board.get("slots", []) if s["event"] == event and s.get("mode", "on") != "off"
-             and matches(s, event, data)]
+             and matches(s, event, data) and not benched(s, data)]
     results = []
     if event == "PreToolUse" and board.get("chain"):  # one after another: a rewrite is what the next one sees
         data = dict(data)
@@ -401,8 +436,10 @@ def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]
             texts.append(text)
         stats.append({"id": g["id"], "code": g["code"], "ms": g["ms"], "made": made, "kept": -(-len(text) // TOKEN)})
     blocked = [g["err"] or f"{g['id']} blocked" for g in results if g["code"] == 2]
-    if blocked:
-        return 2, {}, "\n".join(blocked), stats
+    if blocked:                                       # a refusal said in JSON goes along: after a Stop's exit 2 the hooks are
+        said = [g["json"].get("reason") if g["json"].get("decision") == "block" else  # silent (stop_hook_active), so it was lost
+                (g["json"].get("hookSpecificOutput") or {}).get("permissionDecisionReason") if refused(g) else "" for g in results if g["code"] != 2]
+        return 2, {}, "\n".join(blocked + [text for text in said if text]), stats
     specs = [g["json"].get("hookSpecificOutput") or {} for g in results]
     rank = {"deny": 3, "ask": 2, "allow": 1}
     decisions = [(sp["permissionDecision"], sp.get("permissionDecisionReason", "")) for sp in specs
@@ -541,6 +578,22 @@ def set_lever(repo: Path, key: str, raw: str) -> None:
     write_whole(repo / SETTINGS, settings)
 
 
+def beside(repo: Path) -> list:
+    """[(event, matcher, name, settings file)] of the hooks that run here and are no slot: another system's on this machine
+    (Deck's, a plugin manager's) in the person's own settings.json, and whatever a workspace file still wires itself."""
+    own = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
+    out = []
+    for path in (own, repo / SETTINGS, repo / ".claude" / "settings.local.json"):
+        try:
+            hooks = json.loads(path.read_text(encoding="utf-8-sig")).get("hooks") or {}
+            out += [(event, group.get("matcher") or "", slot_name(h["command"]), "your own settings" if path == own else path.name)
+                    for event, groups in hooks.items() for group in groups for h in group.get("hooks") or []
+                    if h.get("command") and not is_board(h["command"])]
+        except (OSError, ValueError, AttributeError, TypeError, KeyError):
+            continue
+    return out
+
+
 def show(repo: Path, as_json: bool) -> int:
     board, state = json_in(repo, MANIFEST), hookkit.load(repo, STATE)
     if as_json:
@@ -560,7 +613,11 @@ def show(repo: Path, as_json: bool) -> int:
         last = state.get(s["id"], {})
         seen = f"{last.get('kept', 0):>5}/{last.get('made', 0):<5} {last.get('ms', 0):>5}ms" if last else "  (not run yet)   "
         print(f"  {s.get('mode', 'on'):5} {int(s.get('cap', 0) or 0):>5} {seen}  {s['id']}"
-              + (f"  [{s['matcher']}]" if s.get("matcher") else ""))
+              + (f"  [{s['matcher']}]" if s.get("matcher") else "") + ("  on trial" if s.get("trial") else ""))
+    if beside(repo):
+        print("\nalso run here, with no switch on this board:")
+        for event, matcher, name, where in beside(repo):
+            print(f"  {event}  {name}" + (f"  [{matcher}]" if matcher else "") + f"  ({where})")
     print("\nlevers (settings.json; `ghm context lever KEY VALUE`):")
     for key, (value, what) in levers(repo).items():
         print(f"  {key:36} {json.dumps(value)[:24] if value is not None else '-':24} {what}")
@@ -708,6 +765,24 @@ def selftest() -> int:
         def script(name: str, body: str) -> str:
             (hooks / name).write_text("import json,sys\nd=json.load(sys.stdin)\n" + body, encoding="utf-8")
             return f'"{sys.executable}" -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/{name}"'
+
+        before = os.environ.get("CLAUDE_PROJECT_DIR")
+        os.environ["CLAUDE_PROJECT_DIR"] = str(repo)
+        try:                                          # warm only: a server here, a proven event, python -S -B, not wrapped yet
+            plain = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/a.py" --hook'
+            slot = {"event": "PreToolUse", "command": plain}
+            assert warmed(slot) == plain, "no hookd in the workspace: plain"
+            (repo / HOOKRUN).parent.mkdir(parents=True)
+            (repo / HOOKRUN).write_text('exec "$@"\n', encoding="utf-8")
+            warm = f'sh "$CLAUDE_PROJECT_DIR/{HOOKRUN}" {plain}'
+            assert warmed(slot) == (plain if os.name == "nt" else warm), warmed(slot)
+            assert same_hook(plain, warm), "a warm hook is still the same hook"
+            for other in ({"event": "Stop", "command": plain}, {"event": "PreToolUse", "command": warm},
+                          {"event": "PreToolUse", "command": "rtk hook claude"}, {"event": "PreToolUse", "command": "python -B x.py"}):
+                assert warmed(other) == other["command"], other
+        finally:
+            shutil.rmtree(repo / "loadout", ignore_errors=True)
+            os.environ.pop("CLAUDE_PROJECT_DIR") if before is None else os.environ.update(CLAUDE_PROJECT_DIR=before)
 
         rewrite = ("print(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse',"
                    "'updatedInput':{'command':'rtk '+d['tool_input']['command']}}}))")
@@ -904,6 +979,19 @@ def selftest() -> int:
         tune(repo, True)
         capped = json_in(repo, MANIFEST)["slots"]
         assert capped[0]["cap"] == HEAVY and capped[1]["cap"] == 0 and capped[1]["mode"] == "on", capped
+        two = [{"id": "Stop:a", "event": "Stop", "command": "echo one >&2; exit 2"},
+               {"id": "Stop:b", "event": "Stop", "command": """echo '{"decision": "block", "reason": "two"}'"""}]
+        assert dispatch("Stop", {}, {"slots": two})[2].split() == ["one", "two"], "a block said in JSON was lost beside an exit 2"
+        tried = {"id": "Stop:tried", "event": "Stop", "command": "echo '{}'", "trial": {"seed": "s", "n": 9}}
+        out, in_ = next(f"{i:08x}" for i in range(99) if coin("s", f"{i:08x}")), next(f"{i:08x}" for i in range(99) if not coin("s", f"{i:08x}"))
+        ran = lambda slot, sid: len(dispatch(slot["event"], {"session_id": sid, "tool_name": "Bash"}, {"slots": [slot]})[3])  # noqa: E731
+        assert (ran(tried, out), ran(tried, in_), ran(tried, out + "-55aa")) == (0, 1, 0), "the coin does not decide"
+        assert ran({**tried, "event": "PreToolUse", "guard": True}, out) == 1, "a guard sat out"
+        had = os.environ.get("CLAUDE_CONFIG_DIR")
+        os.environ["CLAUDE_CONFIG_DIR"] = str(repo / "mine")
+        write_whole(repo / "mine" / "settings.json", {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python /x/deck.py stop"}]}]}})
+        assert ("Stop", "", "deck.stop", "your own settings") in beside(repo), beside(repo)
+        os.environ.pop("CLAUDE_CONFIG_DIR") if had is None else os.environ.update(CLAUDE_CONFIG_DIR=had)
         assert capped[2]["cap"] == 0, "tune cut a session's start: its last words are what the session before left open"
     print("switchboard selftest: ok")
     return 0
@@ -926,6 +1014,12 @@ def main(argv: list) -> int:
         return 0
     if verb == "show":
         return show(project(rest[0] if rest else None), as_json)
+    if verb == "trial":
+        found = next((p for p in (HERE / "switchboard_trial.py", HERE.parent / "switchboard.trial" / "switchboard_trial.py") if p.is_file()), None)
+        if not found:
+            print("REFUSED: switchboard.trial is not installed here: loadout/kits/limit/switchboard/switchboard.trial/install.py <repo>")
+            return 1
+        return subprocess.run([sys.executable, "-B", str(found), *rest]).returncode
     if verb == "tune":
         return tune(project(), "--apply" in rest)
     if verb == "rent":

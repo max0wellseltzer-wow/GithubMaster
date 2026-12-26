@@ -92,6 +92,38 @@
     ]
    }
   ],
+  "PostToolUseFailure": [
+   {
+    "matcher": "Bash|PowerShell",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/trim_pointer.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/shrink/trim/trim.pointer/trim_pointer.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Read",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+      "timeout": 1800
+     }
+    ]
+   },
+   {
+    "matcher": "Bash",
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.flaky/tests_flaky.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
   "SessionStart": [
    {
     "matcher": "startup",
@@ -214,6 +246,17 @@
     ]
    }
   ],
+  "SessionEnd": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/state_packet.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/remember/packet/packet.state/state_packet.py\"",
+      "timeout": 1800
+     }
+    ]
+   }
+  ],
   "PreCompact": [
    {
     "hooks": [
@@ -248,23 +291,21 @@
     ]
    }
   ],
-  "PostToolUseFailure": [
+  "SubagentStop": [
    {
-    "matcher": "Read",
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/absent.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/find/recall/recall.absent/absent.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.files/claims_files.py\"",
       "timeout": 1800
      }
     ]
    },
    {
-    "matcher": "Bash",
     "hooks": [
      {
       "type": "command",
-      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/tests_flaky.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/kits/test/tests/tests.flaky/tests_flaky.py\"",
+      "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"",
       "timeout": 1800
      }
     ]
