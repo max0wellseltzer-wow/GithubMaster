@@ -1,0 +1,6 @@
+# command: ghm upstream
+    ghm upstream <ws>                  what a sync would do to each hook copy; changes nothing; exit 1 if any is not level
+    ghm upstream <ws> --write          do it: every new copy is checked before it is kept, or all of them are taken back
+    ghm upstream <ws> --write --all    the harmony check also runs SessionStart, Stop, SessionEnd and PreCompact hooks
+    python loadout/upstreamGHM.py --selftest
+[exit 2]

@@ -34,9 +34,9 @@ def reply(ev: dict) -> dict | None:
     ask = ev.get("tool_input")
     if not isinstance(ask, dict):
         return None
-    body = "".join(str(x) for x in [ask.get("content"), ask.get("new_string")] + [e.get("new_string") for e in ask.get("edits") or [] if isinstance(e, dict)] if isinstance(x, str))
+    body = "".join(str(x) for x in [ask.get("content"), ask.get("new_string"), ask.get("new_source")] + [e.get("new_string") for e in ask.get("edits") or [] if isinstance(e, dict)] if isinstance(x, str))
     why = "over 1,000,000 bytes" if len(body.encode("utf-8", "replace")) > LIMIT else "with NUL bytes" if "\0" in body else ""
-    if not why or exempt(kit.root(ev), str(ask.get("file_path") or "")):
+    if not why or exempt(kit.root(ev), str(ask.get("file_path") or ask.get("notebook_path") or "")):
         return None
     return kit.deny(f"[bigwrite.cap] Content {why} is not written into the repo's files. Put it in scratch/ or "
                     "data/ (generate it with a script, or write a pointer).")

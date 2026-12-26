@@ -20,6 +20,7 @@ Then open a new terminal and run `ghm init`: it asks which folder, what kind, wh
 
 | You want | Run |
 |---|---|
+| to say it in your own words: the command or the piece for it, nothing run | `ghm "it keeps forgetting what we decided"` |
 | how this folder stands, and the one command to run next | `ghm` (a program: `ghm api here`) |
 | a folder set up with no question asked | `ghm go [<folder>]` |
 | what the doctor found, repaired | `ghm fix [<folder>]` |
@@ -70,9 +71,10 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated, nothing built twice and a session going round in a circle stopped, without the other tools |
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
-| `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
+| `judged` | rebuilds have happened there: `guarded` plus a reviewer, once before a pull request merges: does it redo something, could it be simpler. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 | `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever `config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
@@ -93,6 +95,13 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
+| `spendwatch` | on top of any: what this session is spending while it spends it (its tokens in the status line, the folders that cost most, a price that says when to start fresh, a stop at a limit you set) |
+| `night` | on top of any: jobs of yours that run after a session ends, with no model, each under a time limit; `sleep_cards.py` prints the questions asked most |
+| `repeats` | on top of any but `trims`: a test run that prints nearly what it did before costs a line, and one line when a session makes the same call again and again |
+| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines) |
+| `desk` | on top of any: small commands for when a question comes up (which passages are nearest, what did a run give, which start text does nobody use). Nothing runs until asked |
+| `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
+| `moments` | on top of any (the default `keel` has it): 127 useful pieces nobody turned on, asleep. 81 wake by themselves at their moment, 46 when you ask ("which files keep changing?", or `ghm do "..."`); 0 bytes at start. `ghm moments` lists them, `ghm moments off <piece>` silences one |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
@@ -115,7 +124,8 @@ it: `workshop/vaults/wayfinder/first-whole-preset/23-every-saver-saved.md`.
 | `LICENSE` | MIT, copyright THESLOPCompiler. The repository stays private until Max makes it public; the license applies from then |
 | `.claude-plugin/` | the manifests that make this repo a Claude Code plugin marketplace (`ghm-lean`, `ghm-guard`, `ghm-find`, `ghm-guide`). Written by `loadout/plugins/pluginGHM.py build`; never edited by hand |
 
-A handoff note that must outlive its session goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
+A handoff is one block the session prints and Max pastes into the next one; it needs no file and no commit (`/handoff`).
+A note worth keeping as a record goes in the `perm handoffs` vault under `workshop/vaults/`, named as its `VAULT.md`
 says; a file left in Windows Temp can be deleted by disk cleanup. It is GithubMaster's one handoff folder:
 `cache.handoff` writes there, and `packet.state` names the newest dated note at session start.
 Max's rulings on how to work here are in `loadout/practices/README.md`.
@@ -193,7 +203,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
 | `faculties/` | a lasting power of Claude's, called by name (`faculties/<faculty>/faculty.json`): several flows and hives, its own memory in the project it works on, judged from outside, changed by its scores. Draft; `faculties/README.md` has the five tests and the first, the thinker |
-| `hookd/` | not a kind of piece: the warm hook server. A hook command with `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front runs in a forked child of one warm python per session, with the same output and exit code (`hookd.py --selftest`, `bench`) |
+| `hookd/` | not a kind of piece: the warm hook server. A hook command with `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front runs in a forked child of one warm python per session, with the same output and exit code (`hookd.py --selftest`, `bench`). A switchboard slot of PreToolUse, PostToolUse or UserPromptSubmit runs warm with no wrapper written |
 
 ### The kit groups
 
@@ -237,7 +247,7 @@ lean-max, lever, race, rhythm, s22, soup, syn, t20, t22, t26, x, x22, z), each t
 | a question over a big corpus of notes, no edits | `deep-read` | breadth over cards, depth by a helper |
 | work across several folders | `lean-long` | -28% against bare (wide task, sonnet, 4 runs v 3, all right; wide-exam 9447a9c52134, 2026-11-28); `lead-helpers` +0% against bare there (wide task, sonnet; ticket 24) |
 | code that must land clean | `ship-guarded` | every guard and the gate |
-| the default (Max, 2026-12-18): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `keel` | a context/data system: the owner's words, edits, checks and obligations kept as data by hooks; a budgeted register at session boundaries, a conflict check on overriding prompts, a Stop gate on open obligations; slim tools. Three-session exam, 8 paired rounds (haiku): 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029; GHM proof: `soupGHM.py proven keel`. See `workshop/research/2026-12-18_keel/RESULTS.md` |
+| the default (Max, 2026-12-18): every folder that has not chosen a preset; a spark-long folder, GithubMaster's own, keeps it | `keel` | a context/data system: the owner's words, edits, checks and obligations kept as data by hooks; a budgeted register at session boundaries, a conflict check on overriding prompts, a Stop gate on open obligations; slim tools, with Workflow and Agent open only while ultra code is on. Three-session exam, 8 paired rounds (haiku): 9,9,9,9,8,9,8,9 at $0.023 against bone-ledger 9,7,7,9,6,9,9,9 at $0.029; GHM proof: `soupGHM.py proven keel`. See `workshop/research/2026-12-18_keel/RESULTS.md` |
 | the default for some hours on 2026-12-18 | `bone-ledger` | lean-bone plus the ledger start layer only, in `loadout/presets/experiments/layers/`. GHM proof: headroom-exam haiku 6/6 RIGHT at 0.53x bare. Three-session exam paired with bone-layers: same checks (7, 9, 7), 0.76x its cost; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
 | bred from bone-ledger, not the default (bench 2026-12-19: PROVEN, 6 runs, 0.414x bare, +11.9 RIGHT points against bone-ledger's +28.6) | `forge-max` | bone-ledger plus compact.indra, memory.recipes, stop.decider, packet.handbrief and the meta piece flow.mod; in `loadout/presets/experiments/drafts/` |
 | the default for some hours on 2026-12-18; a repo map and red/green proof on top of the ledger | `bone-layers` | lean-bone plus three start layers (atlas, ledger, proof). Held-out three-session exam (haiku, 3 runs, code-graded): 9/9 every run at 512k tokens a task, bare 9/9 at 1,097k, soup-champion 9/9 at 1,108k, lean-bone 9, 9, 7, x-apex 7, 7, 7. SWE-bench Verified (10 instances, sonnet, 1 run): 3/10 against bare 5/10, inside the pre-registered noise band; GHM bench (`soupGHM.py proven bone-layers`): headroom-exam haiku, 6/6 RIGHT at 0.61x bare; see `workshop/research/2026-12-17_start-layers/RESULTS.md` |
@@ -325,7 +335,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | twin | a second copy of a file, folder, function or class, under the same name or a versioned one (`thing.2`) |
 | rebuild | new code that does again a job existing code does |
 | island | a block of new code that uses nothing the repo had and that nothing uses: the mark of a rebuild |
-| judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
+| judge | the one model call in the loadout: once before a pull request merges, on the changed lines only: does this redo an existing file's job, could it be simpler |
 | doctor | says whether a workspace's pieces are present, current and running |
 | checkup | the doctor's extra checks on GithubMaster itself |
 | clinic | the doctor's seven colleagues and the acupuncturist: each examines one other body of a workspace, reads only, and names one needle (a command) per finding |

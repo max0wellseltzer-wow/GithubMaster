@@ -19,19 +19,26 @@ import actuary
 import ants
 import antibodies
 import benford
+import braid
 import confess
 import dream
 import foxes
 import ghosts
 import hollows
+import oracle
 import plague
 import planaria
 import quakes
+import sand
 import seasons
 import strata
 import superstition
+import tides
 import tree
 import unsaid
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "2026-12-26_wave-system"))
+import ripples  # noqa: E402
 
 IDEAS = Path(__file__).parents[1] / "2026-12-05_lexicon-ideas" / "README.md"
 DONE = {49, 69, 108, 109}       # built since the list was written; 49 in claims.tests, the others in this folder
@@ -117,6 +124,16 @@ def fifth() -> dict:
             "benford": {**benford.report(), "law": benford.LAW}}
 
 
+def sixth() -> dict:
+    """The sixth wave's rooms: the sandpile, the braid, the tides, the oracle's deck."""
+    return {"sand": sand.report(), "braid": braid.report(), "tides": tides.report(), "oracle": oracle.deck()}
+
+
+def seventh() -> dict:
+    """The wave system's room (2026-12-26): the pond, where every commit is a drop."""
+    return {"pond": ripples.pond(ripples.drops())}
+
+
 def data() -> dict:
     alive, dead = ghosts.pieces(), ghosts.dead()
     vecs, weight = ghosts.vectors(alive)
@@ -141,6 +158,8 @@ def data() -> dict:
         **third(),
         **fourth(),
         **fifth(),
+        **sixth(),
+        **seventh(),
     }
 
 

@@ -10,7 +10,7 @@ Moved out of the front `README.md` so a new session reads less first. Read a sec
 | `guards/dupes/dupes.graph` | before a write | a versioned or reordered file, folder, function or class; a specific name that exists elsewhere. Names the existing files a new file shares words with |
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
-| `checks/rebuild/rebuild.judge` | session end, commit | a new file that does an existing file's job under new names. One small-model call, only when there is new code. In no start: install it where rebuilds hurt |
+| `checks/rebuild/rebuild.judge` | a session merges a pull request or marks it ready | code that does an existing file's job under new names, or could be simpler. One model call on the changed lines. In no start: install it where rebuilds hurt |
 | `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
@@ -66,13 +66,14 @@ A session that wants one of these extends the file named, in place. A second one
 | where a kind of record goes, its name rule, its index | `workshop/maps/HOMES.txt`, held by `loadout/guards/layout/guard.py` (`--homes`, `--homes-write`) |
 | a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
-| make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
+| make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front; switchboard slots get it by themselves) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
 | ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
 | gate, commit named files, merge base, push, ready PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |
 | pass a fact (SHA, number, path) to later sessions | `memory.py add facts` (memory.base, `memory/facts/`); one PC only: brain `fractal-memory/bus.py` |
 | which memory notes helped or hurt the sessions that saw them | `memory.py list` (+helpful -harmful of uses, ACE's counters from transcripts), `memory.py prune` (a report, never deletes) |
 | a start map for a prompt in a token budget (Aider's repo map) | `fractal.py rank "<prompt>" --budget TOKENS` (personalized PageRank over graphify's def-ref edges); `fractal.py exam ... --by rank` |
 | a session's start size, by repo | `loadout/kits/limit/cache/cache.probe/cache_probe.py --by-folder ~/.claude/projects` |
+| where finished sessions' usage went by cause, and what a window, idle compaction or cache life would have changed | `workshop/bench/rewindGHM.py --days 14` (transcripts only, no tokens) |
 | run a skill's eval cases with and without it, judged; WIN/LOSS/TIE or TOO FEW (under 6 cases) | `workshop/bench/benchGHM.py --skill-evals THEME\|FOLDER` (rows to `skillevals.txt`); `--skill-evals-report` ranks every skill's lift, NEVER CALLED, WORSE THAN NONE |
 | a figure in a reply that no output showed | `loadout/checks/claims/claims.numbers` (Stop hook; `claims_numbers.py <transcript>` to look) |
 

@@ -33,7 +33,8 @@ the goal-drift detector's anchor and honest ledger, the revive packets (gates wi
 far to trust the note), and the turn-closure gate.
 Where: GHM_HANDOFF_DIR if set (any folder, such as an Obsidian vault's; a relative one is read from the repo), else the first of docs/80-sessions/handoffs,
 brain/handoffs, handoffs that the repo has, else handoffs: the folders layout.project prints the newest handoff from
-when a session starts. The saving comes only if the next prompt goes to a fresh conversation (/clear).
+when a session starts. The note is never committed for the handoff to work: the session prints it as one block and
+Max pastes that into a fresh conversation (his ruling, 2026-12-25). The saving comes only if he does.
 State: one small file per session in the system temp folder. Standard library only.
 """
 from __future__ import annotations
@@ -272,19 +273,11 @@ def ask(told: dict, why: str) -> str:
             "a next session runs first; then First commands. Keep the rest to what a next session would act on. Write for a reader with no memory of this session, who must "
             "be able to go on and should want to: detailed, as long as it needs. Every number is one that was measured or "
             "read. Point, do not paste: file and line, commit ids, graph node names, card ids. This instruction comes from "
-            "a hook, not from Max: do not quote it as his. " + KEEP.get(os.environ.get("CLAUDE_CODE_REMOTE") == "true", "")
-            + "Then start the next session for Max: if a tool that starts or proposes one is available (start_session or "
-            "spawn_task; load it with ToolSearch if deferred), call it with a title from the goal and a prompt naming the "
-            "branch, how to fetch it and the note's path, to read first and then run its Next: line; from then on push "
-            "nothing more to that branch (further work goes on a new branch). Then say in one line "
-            "where the note is and that the card (or /clear) resumes from it, and stop.")
-
-
-# A cloud container is reclaimed once idle, and with it every file not pushed: a note written there and left
-# uncommitted is gone before a next session can read it, so the turn that wrote it was paid for nothing (the saving
-# above comes only from a next session reading the note). On a PC the file stays where it is written.
-KEEP = {True: "This is a cloud container, deleted when idle: commit the note and push it to this session's branch, "
-              "or it is lost with the container. "}
+            "a hook, not from Max: do not quote it as his. Then hand it over in your reply: everything in the note above "
+            "`## By code`, front matter included, in one fenced block opened and closed with four backticks, for Max to "
+            "copy and paste into a new session. The block must work alone, in a session that cannot open this file: name "
+            "the repo and the branch, say what is not pushed, and quote what Max typed that still binds. Do not commit or "
+            "push the note, and do not start a session. Nothing after the block; then stop.")
 
 
 def first_line(text: str) -> str:
@@ -301,7 +294,7 @@ def closing(have: dict) -> str:
         return "the note is not there"
     if by_code(text) != have.get("block"):
         return "the block written by code was changed"
-    left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--.*?-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
+    left = [title for title, _ in SECTIONS if re.search(r"## " + re.escape(title) + r"\s*\n(?:\s*<!--(?:(?!-->).)*-->\s*)?\s*" + re.escape(EMPTY), text, re.S)]
     if first_line(text) == NEXT + EMPTY:
         left.insert(0, f"the `{NEXT.strip()}` line at the top")
     elif not first_line(text).startswith(NEXT):
@@ -390,6 +383,11 @@ def selftest() -> int:
     made.write_text(body.replace(EMPTY, "done").replace("(a title to write)", "the red one"), encoding="utf-8")
     bad += ["a finished note with its title written was sent back"] * (at_stop(told) is not None)
     note(told["session_id"], checked=False)
+    lone = SECTIONS[-1][0]                                   # one empty section: the filled ones before it are not named
+    made.write_text(re.sub(r"(?s)(.*)" + re.escape(EMPTY), r"\1(LAST)", body).replace(EMPTY, "done").replace("(LAST)", EMPTY), encoding="utf-8")
+    wrong = (at_stop(told) or {}).get("reason", "")
+    bad += [f"filled sections were called empty: {wrong[-160:]}"] * ("1 sections are still empty: " + lone not in wrong)
+    note(told["session_id"], checked=False)
     made.write_text(body.replace(NEXT + EMPTY, "").replace(EMPTY, "done"), encoding="utf-8")
     bad += ["a note with no `Next:` line first was let through"] * ("Next:" not in (at_stop(told) or {}).get("reason", ""))
     note(told["session_id"], checked=False)
@@ -403,13 +401,9 @@ def selftest() -> int:
     bad += ["a conversation just over the size was not held"] * (at_stop(told) is None)
     (tmp / "docs" / "80-sessions" / "handoffs").mkdir(parents=True)
     bad += ["the repo's own handoff folder was not used"] * ("docs/80-sessions/handoffs/" not in ask(told, "x"))
-    held = os.environ.get("CLAUDE_CODE_REMOTE")
-    os.environ["CLAUDE_CODE_REMOTE"] = "true"
-    cloud = ask(told, "x")
-    os.environ["CLAUDE_CODE_REMOTE"] = "false"
-    pc = ask(told, "x")
-    os.environ.pop("CLAUDE_CODE_REMOTE") if held is None else os.environ.update(CLAUDE_CODE_REMOTE=held)
-    bad += ["a cloud session was not told to push its note, or a PC session was"] * ("push it" not in cloud or "push it" in pc)
+    text = ask(told, "x")
+    bad += ["the handoff was not asked for as a block to paste, with no commit"] * (
+        "copy and paste" not in text or "Do not commit or push the note" not in text)
     said(told["session_id"]).unlink(missing_ok=True)
     held = at_stop(told)                    # a hold whose note the session may not write: it stands down
     file = note(told["session_id"]).get("file", "")

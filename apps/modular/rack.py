@@ -9,16 +9,19 @@
     python3 rack.py done "the closing message"     the reply that would end the session
     python3 rack.py receipt                        what the rack did, as one JSON object
     python3 rack.py flow FLOW.json|BASE64 PROJECT         put a flow from the flow workshop in a project, checked by GHM's flow.py
-    python3 rack.py put RACK.json|BASE64 PROJECT          put the whole rack in one project: pieces, dials, own modules, hybrids, cables
+    python3 rack.py get PROJECT [NAME]                    read a project's .claude/ out as a rack: NAME.ghm.txt opens in the toy, NAME.json goes to `put`
+    python3 rack.py put RACK.json|BASE64 PROJECT [--out A,B]   put the whole rack in one project: pieces, dials, own modules, hybrids, cables.
+                                                          What is there already and the same stays untouched; --out takes modules out
     python3 rack.py unput PROJECT                         take back what `put` did there, and nothing else
     python3 rack.py default RACK.json|BASE64 NAME         write the rack into this GithubMaster clone as the new default preset
     python3 rack.py undo                                  take back what the last `default` wrote here, and nothing else
     python3 rack.py stack JSON|BASE64                     write a stackable or a domain as loadout/stacks/<name>.txt
 
-Run all but `build`, `flow`, `put`, `unput`, `stack`, `default` and `undo` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
+Run all but `build`, `flow`, `get`, `put`, `unput`, `stack`, `default` and `undo` inside the workspace. Exit 2 means the rack stopped the action and it did not happen; exit 3 means the
 rack wants a person's yes. The first text printed by the rack is marked "RACK"; do not work around it.
 """
-import base64, importlib.util, inspect, json, os, pathlib, re, shlex, subprocess, sys, tempfile, time
+import ast, base64, importlib.util, inspect, json, os, pathlib, re, shlex, shutil, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -27,13 +30,16 @@ import engine  # hits, read, rule_hit, size: Claude Code's rules for what a hook
 LOADOUT = HERE.parent.parent / "loadout"
 MOMENT = {"SessionStart": 0, "UserPromptSubmit": 1, "PreModelSwitch": 1, "PreToolUse": 2, "SubagentStart": 2, "PostToolUse": 3,
           "PostToolUseFailure": 3, "Stop": 4, "SubagentStop": 4, "PreCompact": 4, "SessionEnd": 4}
-KINDS = "fuse relay smallest agree backup excuse dub short turns shift size night wake off rest strikes trust echo dose once".split()
-CABLES = "wake off rest strikes trust echo".split()
+KINDS = "fuse relay smallest agree backup excuse dub short turns shift size night wake off rest strikes trust echo dose once cop key hold seesaw combo purse either nag eyes through".split()
+CABLES = "wake off rest strikes trust echo key".split()
 SHOW = 6000
 
 
 def git(ws, *a):
     return subprocess.run(["git", *a], cwd=ws, capture_output=True, text=True).stdout
+
+
+DIAL = r"(?m)^({}\s*=\s*)[^#\n]*?(?=\s*(?:#|$))"      # the whole value: `3 * 3600` turned to 7200 must not become `7200 * 3600`
 
 
 def state_dir(ws):
@@ -103,8 +109,9 @@ def lay_in(path, ws, seen, depth):
     return last
 
 
-def place(m, ws):
-    """One module in the workspace with its changed code and dials: (its hooks, its permission rules, what went wrong)."""
+def place(m, ws, had=None):
+    """One module in the workspace with its changed code and dials: (its hooks, its permission rules, what went wrong).
+    `had` remembers what each installer wired: a module can be in two hybrids of one rack, and is installed once."""
     old_hooks, old_deny = wired(ws)
     if m.get("own"):
         own = m["own"]; f = ws / ".claude/hooks" / pathlib.PurePath(own["f"]).name
@@ -122,13 +129,14 @@ def place(m, ws):
         if why: return [], [], why
         now, now_deny = wired(ws)
         hooks, deny = [h for h in now if h not in old_hooks], [d for d in now_deny if d not in old_deny]
+        if had is not None: hooks, deny = had.setdefault(m["n"], (hooks, deny))
     for path, text in (m.get("src") or {}).items():
         f = (ws / path).resolve()
         if ws in f.parents and f.exists(): f.write_text(text, encoding="utf-8")
     for const, value, path in m.get("k") or []:
         f = (ws / path).resolve()
         if ws in f.parents and f.exists() and re.fullmatch(r"\w+", const) and isinstance(value, (int, float)):
-            f.write_text(re.sub(rf"(?m)^({const}\s*=\s*)[\d_.]+", lambda q: q.group(1) + str(value), f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+            f.write_text(re.sub(DIAL.format(const), lambda q: q.group(1) + str(value), f.read_text(encoding="utf-8"), count=1), encoding="utf-8")
     off = m.get("off") or []
     return [h for h in hooks if MOMENT.get(h[0]) not in off], [] if 2 in off else deny, ""
 
@@ -148,6 +156,21 @@ def hybrid_file(name, h, a, b, ws):
     (hooks / f"hybrid_{short}.py").write_text(f'"""Made in GHM modular."""\nimport hybrid\n\nKIND = "{h["kind"]}"\nN = {h.get("n", 0)}\nA = {side(h["a"], a)}\nB = {side(h["b"], b)}\n\n'
         f'if __name__ == "__main__":\n    hybrid.main(KIND, N, A, B, "{short}")\n', encoding="utf-8")
     return [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/hybrid_{short}.py"'] for e in dict.fromkeys(x[0] for x in a + b)]
+
+
+def whole(m, ws, had):
+    """A module in the project, parents first when it is a hybrid, whose parents can be hybrids too: (hooks, deny rules, what went wrong)."""
+    h = m.get("hybrid")
+    if not h: return place(m, ws, had)
+    (a, deny_a, why), (b, deny_b, why_b) = whole(h["a"], ws, had), whole(h["b"], ws, had)
+    if why or why_b: return [], [], why or why_b
+    off = m.get("off") or []
+    return [x for x in hybrid_file(m["n"], h, a, b, ws) if MOMENT.get(x[0]) not in off], [] if 2 in off else deny_a + deny_b, ""
+
+
+def made_from(m):
+    """The modules a rack entry is made of: itself, or everything a hybrid was mixed from."""
+    return [x for side in "ab" for x in made_from(m["hybrid"][side])] if m.get("hybrid") else [m]
 
 
 def cabled(rack, mods, ws):
@@ -179,19 +202,27 @@ def stepped(rack, mods, ws):
         m["hooks"], m["deny"] = [[e, "", f'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/during_{slug}.py"'] for e in events], []
 
 
+def bring_skill(name, ws):
+    """Put one skill in the project: GithubMaster's own by its installer, others from the owner's skill library. Returns what went wrong, or ''."""
+    if not re.fullmatch(r"[A-Za-z0-9][\w.-]*", name): return "not a skill's name"
+    q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), name], capture_output=True, text=True)
+    if q.returncode == 0: return ""
+    repo, to = LOADOUT.parent, ws / ".claude/skills" / name
+    for home in (os.environ.get("SKILL_LIBRARY"), repo / ".claude/skills", repo.parent / "brain/skill-library", "/home/user/brain/skill-library", "C:/brain/skill-library"):
+        if home and (pathlib.Path(home) / name / "SKILL.md").is_file():
+            if not to.exists(): shutil.copytree(pathlib.Path(home) / name, to, ignore=shutil.ignore_patterns("__pycache__", ".git"))
+            return ""
+    return "not in GithubMaster and no skill library found beside it. Set SKILL_LIBRARY to its folder. A skill of your Claude account needs no file"
+
+
 def wire(rack, ws):
     """Every module of the rack in ws, with its dials, edits, hybrids and cables: (what each one runs, what went wrong)."""
-    mods, notes = [], []
+    mods, notes, had = [], [], {}
     for m in rack["mods"]:
-        name, h = m["n"], m.get("hybrid")
+        name = m["n"]
         if m.get("skill"):
-            q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), name], capture_output=True, text=True)
-            notes.append({"m": name, "note": "skill installed" if q.returncode == 0 else "skill not installed: " + (q.stdout + q.stderr).strip()[-200:]}); continue
-        if h:
-            (a, deny_a, why), (b, deny_b, why_b) = place(h["a"], ws), place(h["b"], ws)
-            why, off = why or why_b, m.get("off") or []
-            hooks, deny = ([], []) if why else ([x for x in hybrid_file(name, h, a, b, ws) if MOMENT.get(x[0]) not in off], [] if 2 in off else deny_a + deny_b)
-        else: hooks, deny, why = place(m, ws)
+            why = bring_skill(name, ws); notes.append({"m": name, "note": "skill not installed: " + why if why else "skill installed"}); continue
+        hooks, deny, why = whole(m, ws, had)
         if why: notes.append({"m": name, "note": "not installed: " + why[:200]}); continue
         mods.append({"name": name, "hooks": hooks, "deny": deny})
     cabled(rack, mods, ws); stepped(rack, mods, ws)
@@ -216,7 +247,7 @@ def build(rack, ws):
 def rack_preset(rack, name, old, has_piece):
     """The rack as a preset: its pieces in rack order, on top of the old default's limits that still make sense."""
     options = {p.split()[0].rsplit("/", 1)[-1]: p for p in old["pieces"]}
-    named = [x for m in rack["mods"] for x in ([m["hybrid"]["a"], m["hybrid"]["b"]] if m.get("hybrid") else [m])]
+    named = [x for m in rack["mods"] for x in made_from(m)]
     pieces = list(dict.fromkeys(options.get(m["n"], m["n"]) for m in named if not m.get("own") and not m.get("skill") and has_piece(m["n"])))
     names = {p.split()[0].rsplit("/", 1)[-1] for p in pieces}
     kept = {k: v for k, v in old.get("settings", {}).items()
@@ -232,6 +263,7 @@ def rack_preset(rack, name, old, has_piece):
 
 def read_rack(rack):
     """A rack file, or the rack itself in base64, so the page can hand it over as one line to paste."""
+    if rack.endswith(".ghm.txt"): sys.exit(f"REFUSED: {rack} is the copy for the toy. Give the .json beside it, or paste the line the toy makes.")
     packed = len(rack) > 200 or not pathlib.Path(rack).is_file()
     return json.loads(base64.b64decode(rack) if packed else pathlib.Path(rack).read_text(encoding="utf-8"))
 
@@ -319,8 +351,8 @@ if __name__ == "__main__":
 def own_part(rack):
     """What the player added to plain GithubMaster: files that differ, and the hooks and rules to add or drop. The rack is
     installed twice in empty projects, once plain and once as built, and compared."""
-    names = [x["n"] for m in rack["mods"] for x in ([m["hybrid"]["a"], m["hybrid"]["b"]] if m.get("hybrid") else [m]) if not x.get("own") and installer(x["n"]) and not x.get("skill") and not (x.get("say") and any(a.startswith("/ghm/") for a in x["say"]["args"]))]
-    old = [x["n"] for m in rack["mods"] for x in ([m["hybrid"]["a"], m["hybrid"]["b"]] if m.get("hybrid") else [m]) if not x.get("own") and not x.get("skill") and not installer(x["n"]) and retired(x["n"])]
+    names = [x["n"] for m in rack["mods"] for x in made_from(m) if not x.get("own") and installer(x["n"]) and not x.get("skill") and not (x.get("say") and any(a.startswith("/ghm/") for a in x["say"]["args"]))]
+    old = [x["n"] for m in rack["mods"] for x in made_from(m) if not x.get("own") and not x.get("skill") and not installer(x["n"]) and retired(x["n"])]
     with tempfile.TemporaryDirectory() as t:
         plain, mine = pathlib.Path(t).resolve() / "plain", pathlib.Path(t).resolve() / "mine"
         for ws in (plain, mine): subprocess.run(["git", "init", "-q", str(ws)], check=True)
@@ -371,29 +403,244 @@ def put(part, ws):
     path.parent.mkdir(parents=True, exist_ok=True); path.write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def put_rack(given, project):
+def ghm(folder, name, _held={}):
+    """One of GithubMaster's own programs, loaded once: what it knows is asked, never written down here a second time."""
+    if name not in _held:
+        sys.path[:0] = [p for p in (str(LOADOUT), str(folder)) if p not in sys.path]
+        _held[name] = importlib.import_module(name)
+    return _held[name]
+
+
+def hook_id(event, matcher, command):
+    """One hook however it is spelled: the switchboard's own rule for that."""
+    return event, matcher if matcher != "*" else "", ghm(LOADOUT / "kits/limit/switchboard/switchboard.base", "switchboard").hook_key(command)
+
+
+WHEN = ["at the start", "when you speak", "before Claude acts", "after Claude acts", "at the end"]
+_fresh = {}         # what each piece puts in an empty project, asked once a run
+
+
+def look(ws):
+    """What a project runs, as modules: (modules, what a rack can't say). Each module holds the hooks it was read from in `rows`."""
+    mirror, page = ghm(LOADOUT, "mirrorGHM"), ghm(HERE, "build_page")
+    owned, where, slug = mirror.owners(), page.installers(), lambda n: re.sub(r"\W+", "_", n)[:60]
+    rules, mods, notes, cables = settings(ws).get("permissions", {}).get("deny", []), {}, [], []
+    text = lambda p: (ws / p).read_text(encoding="utf-8", errors="replace") if (ws / p).is_file() else None
+
+    def made(command):
+        """What rack.py itself wrote for a hybrid, a cable or a step: (its kind, its name, the values in the file)."""
+        q = re.search(r"/\.claude/hooks/(hybrid|cable|during)_(\w+)\.py", command); t = q and text(f".claude/hooks/{q[1]}_{q[2]}.py")
+        if not t or not t.startswith('"""Made in GHM modular'): return None
+        return q[1], q[2], {x.targets[0].id: ast.literal_eval(x.value) for x in ast.parse(t).body if isinstance(x, ast.Assign)}
+
+    def own(event, matcher, command):
+        q = re.fullmatch(r'python -S -B "\$CLAUDE_PROJECT_DIR/\.claude/hooks/(\w+\.py)"', command); t = q and text(".claude/hooks/" + q[1])
+        return {"f": q[1], "e": event, "on": matcher, "c": t} if t and event in MOMENT and len(t) <= 20000 else None      # the toy cuts longer ones
+
+    def add(hooks, rows, also):
+        """The module (or, for a hook nobody ships, the modules) these hooks are."""
+        for e, matcher, command in hooks:
+            if e == "gate" and not mirror.whose_hook(command, owned): continue            # the project's own checks, no module's
+            if (x := made(command)) and x[0] != "hybrid":
+                v = x[2]
+                if x[0] == "during": add(v["X"]["hooks"], rows, {**also, "steps": v["BLOCKS"], "deny": v["RULES"]}); return
+                before = set(mods); add(v["X"]["hooks"], rows, also); cables.extend((n, v["CABLES"]) for n in mods if n not in before); return
+            if x:
+                n, new = "hy." + x[1], {}
+                if n not in mods:
+                    new = mix(x)
+                    if not new: notes.append((n, "a hybrid of something that is no module: it stays as it is")); continue
+            elif n := mirror.whose_hook(command, owned): new = {"n": n}
+            elif o := own(e, matcher, command):
+                n = "mine." + re.sub(r"^mine_|\W", "", pathlib.PurePath(o["f"]).stem.lower())
+                while n in mods and mods[n].get("own") != o: n += "_2"
+                new = {"n": n, "own": o}
+            else: notes.append((command[:90], f"runs at {e} and is no module: it stays as it is")); continue
+            m = mods.setdefault(n, {**new, **also, "rows": [], "had": []})
+            m["had"].append([e, matcher, command]); m["rows"] += [q for q in rows or [[e, matcher, command]] if q not in m["rows"]]
+
+    def mix(x):
+        a, b = side(x[2]["A"]), side(x[2]["B"])
+        return a and b and {"n": "hy." + x[1], "hybrid": {"kind": x[2]["KIND"], "n": x[2]["N"], "a": a, "b": b}}
+
+    def side(v):
+        if v["hooks"] and (x := made(v["hooks"][0][2])): return x[0] == "hybrid" and mix(x)      # a parent can be a hybrid too
+        piece = next((mirror.whose_hook(c, owned) for _, _, c in v["hooks"] if mirror.whose_hook(c, owned)), None)
+        if piece: return {"n": piece, "had": v["hooks"]}
+        o = own(*v["hooks"][0]) if v["hooks"] else None
+        return o and {"n": "mine." + re.sub(r"^mine_|\W", "", pathlib.PurePath(o["f"]).stem.lower()), "own": o, "had": v["hooks"]}
+
+    whole = {}      # a cable or a step has one file and a hook for each moment: read once, with all its hooks
+    for e, matcher, command, _ in mirror.reads(ws): whole.setdefault(command if (made(command) or ("hybrid",))[0] != "hybrid" else (e, matcher, command), []).append([e, matcher, command])
+    for rows in whole.values(): add(rows[:1], rows if len(rows) > 1 or made(rows[0][2]) else None, {})
+
+    only_rules = [n for n, d in where.items() if n not in mods and rules and "deny" in (d / "install.py").read_text(encoding="utf-8-sig")]
+    ask = [n for n in dict.fromkeys([x["n"] for m in mods.values() for x in made_from(m)] + only_rules) if n in where]
+    with ThreadPoolExecutor(os.cpu_count() or 2) as pool: _fresh.update(zip(todo := [n for n in ask if n not in _fresh], pool.map(lambda n: page.install(n, where), todo)))
+    fresh = {n: _fresh[n] for n in ask}
+    said = {r for n in ask if n not in only_rules and fresh[n] for r in fresh[n]["deny"]}
+    for n in sorted((n for n in only_rules if fresh[n] and fresh[n]["deny"] and not fresh[n]["h"]), key=lambda n: -len(fresh[n]["deny"])):
+        if set(fresh[n]["deny"]) <= set(rules) and set(fresh[n]["deny"]) - said: mods[n] = {"n": n, "rows": [], "had": []}; said |= set(fresh[n]["deny"])
+    for m in mods.values():
+        for x in made_from(m): compare(m, x, fresh.get(x["n"]), rules, text, page, notes)
+        m["deny"] = [d for x in made_from(m) if fresh.get(x["n"]) for d in fresh[x["n"]]["deny"]]
+        if m.get("steps"): notes.append((m["n"], "works only during " + ", ".join(m["steps"]) + ": the toy's copy leaves that out"))
+    known = {slug(n): n for n in mods}
+    for n, pulls in cables:
+        links = [{"from": known[f], "kind": k, "n": v} for k, v, f in pulls if f in known]
+        if links: mods[n]["links"] = links
+    if rest := [d for d in rules if d not in said and not any(d in m.get("deny", []) for m in mods.values())]: notes.append((f"{len(rest)} permission rules", "are the project's own: they stay as they are"))
+    return list(mods.values()), notes
+
+
+def compare(m, x, plain, rules, text, page, notes):
+    """What one module does differently here from the day it is installed: moments unplugged, dials turned, code changed."""
+    had = x.pop("had")
+    if x.get("own"): return
+    if not plain: notes.append((x["n"], "can't be installed on this machine, so it was not compared with GithubMaster's own")); return
+    now, was = {MOMENT[e] for e, _, _ in had if e in MOMENT}, {MOMENT[e] for e, _, _ in plain["h"] if e in MOMENT}
+    if plain["deny"] and (set(plain["deny"]) <= set(rules) or m.get("deny")): now, was = now | {2}, was | {2}
+    elif plain["deny"]: was |= {2}
+    if x is m and (off := sorted(was - now)): x["off"] = off
+    lack = sorted({e for e, _, _ in plain["h"]} - {e for e, _, _ in had})
+    if lack := [e for e in lack if MOMENT.get(e) in now]: notes.append((x["n"], f"does not run at {', '.join(lack)} here, as it would when installed: a rack can't show that"))
+    dials = {(k[0], k[3]) for k in page.dials(plain)[1]}
+    for path, t in plain["f"].items():
+        mine = text(path)
+        if not re.fullmatch(r"\.claude/hooks/\w+\.py", path) or path.endswith("/hookkit.py") or mine is None or mine == t: continue
+        if not any(path in c for _, _, c in had): continue           # the hook runs GithubMaster's own file, not this copy
+        turned, back = [], mine
+        for name, at in sorted(dials):
+            a, b = (re.search(DIAL.format(name), z) for z in (t, mine))
+            if at != path or not a or not b or a[0] == b[0]: continue
+            value = b[0][len(b[1]):]
+            if re.fullmatch(r"\d[\d_]*(\.\d+)?", value): turned.append([name, float(value) if "." in value else int(value), path]); back = back.replace(b[0], a[0], 1)
+        if turned and back == t: x["k"] = x.get("k", []) + turned
+        elif len(mine) <= 200000: x.setdefault("src", {})[path] = mine
+        else: notes.append((x["n"], f"{path} was changed and is too long for the toy"))
+
+
+def plain_rack(m):
+    """A module as `put` reads it, with nothing in it that says the same as leaving it out: two equal ones are the same module."""
+    out = {k: v for k, v in m.items() if k in ("n", "own", "src", "k", "off", "links", "steps") and v}
+    if m.get("hybrid"): out["hybrid"] = {**m["hybrid"], **{s: plain_rack(m["hybrid"][s]) for s in "ab"}}
+    for k in ("k", "off"):
+        if k in out: out[k] = sorted(out[k])
+    if "links" in out: out["links"] = [{k: c.get(k) for k in ("from", "kind", "n")} for c in out["links"]]
+    return out
+
+
+def for_the_toy(name, mods, left=""):
+    """The same rack as the page's own Share text (page/extras.js), which File > Open reads."""
+    mine = {}
+    def one(m):
+        o = {k: m[k] for k in ("n", "off", "src") if m.get(k)}
+        if m.get("k"): o["k"] = {c: v for c, v, _ in m["k"]}
+        if m.get("own"): mine[m["n"]] = {"t": m["n"][5:].replace("_", " "), "m": MOMENT[m["own"]["e"]], **m["own"], "d": "The project's own hook."}
+        if h := m.get("hybrid"): mine[m["n"]] = {"hy": 1, "kind": h["kind"], "t": m["n"][3:].replace("_", " "), "a": one(h["a"]), "b": one(h["b"])}; o["k"] = {"N": h["n"]}
+        if m.get("links"): o["links"] = [{"from": c["from"], "kind": c["kind"], "k": {"N": c["n"]}} for c in m["links"]]
+        return o
+    rack = {"n": name[:40], "m": [one(m) for m in mods], "mine": mine, **({"left": left} if left else {})}
+    return "GHM-MODULAR:" + base64.b64encode(json.dumps({"kind": "rack", "rack": rack}, ensure_ascii=False).encode("utf-8")).decode()
+
+
+def get_rack(project, name=None):
+    """A project's .claude/ as a rack, the way back from `put`. The project is only read."""
+    ws = pathlib.Path(project).resolve()
+    if not (ws / ".claude").is_dir(): sys.exit(f"REFUSED: {ws} has no .claude folder, so there is no rack to read")
+    mods, notes = look(ws); to = pathlib.Path(name or ws.name)
+    if not mods: sys.exit(f"REFUSED: nothing in {ws}/.claude is a module this file knows")
+    mods = [plain_rack(m) for m in mods]
+    hooks, more = sum("is no module" in why for _, why in notes), [n for n, _ in notes if n.endswith("permission rules")]
+    left = " and ".join([*more, *([f"{hooks} hook{'s' * (hooks > 1)}"] if hooks else [])])
+    for f, t in ((to.name + ".json", json.dumps({"name": to.name, "mods": mods}, indent=1, ensure_ascii=False) + "\n"), (to.name + ".ghm.txt", for_the_toy(to.name, mods, left))): (to.parent / f).write_text(t, encoding="utf-8")
+    for m in mods:
+        does = [*(f"{c} at {v}" for c, v, _ in m.get("k", [])), *(["its code is changed"] if m.get("src") else []), *(["unplugged " + ", ".join(WHEN[i] for i in m["off"])] if m.get("off") else []),
+                *(f"cable from {c['from']}: {c['kind']}" for c in m.get("links", []))]
+        print("MODULE", m["n"] + (": " + "; ".join(does) if does else ""))
+    for n, why in notes: print("NOTE", n + ":", why)
+    if len(mods) > 60: print(f"NOTE the toy opens 60 modules at most: the last {len(mods) - 60} are only in the .json")
+    print(f"{len(mods)} modules. In the toy: File, Open, {to.with_name(to.name + '.ghm.txt')}. For `put`: {to.with_name(to.name + '.json')}")
+
+
+def unwire_hooks(ws, rows, rules=()):
+    """Takes hooks out of wherever the project lists them: settings.json, the switchboard's slots, the start list. Returns what it can't."""
+    want, held = {hook_id(*r) for r in rows if r[0] != "gate"}, ws / ".claude"
+    hit = lambda e, matcher, c: hook_id(e, matcher or "", c) in want
+    if (held / "settings.json").is_file():
+        s = settings(ws)
+        for e, gs in s.get("hooks", {}).items():
+            for g in gs: g["hooks"] = [h for h in g.get("hooks", []) if not hit(e, g.get("matcher"), " ".join([h.get("command", "")] + [shlex.quote(a) for a in h.get("args", [])]))]
+        if "hooks" in s: s["hooks"] = {e: k for e, gs in s["hooks"].items() if (k := [g for g in gs if g["hooks"]])}
+        if rules and s.get("permissions", {}).get("deny"): s["permissions"]["deny"] = [d for d in s["permissions"]["deny"] if d not in rules]
+        (held / "settings.json").write_text(json.dumps(s, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if (held / "switchboard.json").is_file():
+        b = json.loads((held / "switchboard.json").read_text(encoding="utf-8-sig"))
+        b["slots"] = [x for x in b.get("slots", []) if x.get("mode") == "off" or not hit(x["event"], x.get("matcher"), x["command"])]
+        (held / "switchboard.json").write_text(json.dumps(b, indent=2) + "\n", encoding="utf-8")
+    if (held / "startpack.txt").is_file():
+        def line(l):
+            q = re.match(r"(?:@(\S+)\s+)?(?:first\s+)?(.*)", l.strip())
+            return bool(q[2]) and not l.startswith("#") and hit("SessionStart", q[1], q[2])
+        (held / "startpack.txt").write_text("".join(l for l in (held / "startpack.txt").read_text(encoding="utf-8").splitlines(True) if not line(l)), encoding="utf-8")
+    return [r[2] for r in rows if r[0] == "gate"]
+
+
+def only_the_new(rack, ws, out):
+    """The part of the rack the project does not have yet, after taking out what the rack changes or `out` names."""
+    here, _ = look(ws) if (ws / ".claude").is_dir() else ([], [])
+    have, want = {m["n"]: m for m in here}, {m["n"]: m for m in rack["mods"]}
+    if lost := [n for n in out if n not in have]: sys.exit(f"REFUSED: {', '.join(lost)} is not in {ws}. Nothing was changed.")
+    if both := [n for n in out if n in want]: sys.exit(f"REFUSED: {', '.join(both)} is on the rack, so it can't also go out. Nothing was changed.")
+    for n in [n for n in want if n in have and have[n].get("steps") and not want[n].get("steps")]:
+        want[n]["steps"] = have[n]["steps"]; print("KEPT", n, "works only during " + ", ".join(want[n]["steps"]) + ", which the toy does not show")
+    new = {n for n, m in want.items() if n not in have or plain_rack(have[n]) != plain_rack(m)}
+    ends = lambda m: {c["from"] for c in m.get("links") or []}
+    while more := {n for n, m in want.items() if n not in new and (ends(m) & new or any(n in ends(want[x]) for x in new))}: new |= more      # a cable has two ends
+    parts = lambda m: {x["n"] for x in made_from(m)}
+    on_rack = {p for m in rack["mods"] for p in parts(m)}
+    swapped = [n for n, m in have.items() if n not in want and n not in out and (m.get("hybrid") or n in on_rack) and parts(m) <= on_rack]
+    go = [have[n] for n in [*(n for n in new if n in have), *swapped, *out]]
+    stay = {d for m in here if m not in go for d in m.get("deny", [])}
+    kept = unwire_hooks(ws, [r for m in go for r in m["rows"]], {d for m in go for d in m.get("deny", [])} - stay) if go else []
+    for n in out: print("OUT", n)
+    for n in swapped: print("OUT", n, "(it is on this rack in another form)")
+    for c in kept: print("NOT OUT a check before each commit, only the owner edits config/checks.txt:", c)
+    same = [n for n in want if n not in new]
+    if same: print(f"SAME {len(same)} modules are there already as on the rack, untouched")
+    if left := [n for n in have if n not in want and n not in out and n not in swapped]: print("STILL IN, not on this rack: " + ", ".join(left) + "\n  To take any of these out, run this again with --out and their names, with commas between.")
+    return {**rack, "mods": [m for m in rack["mods"] if m["n"] in new]}
+
+
+def put_rack(given, project, out=()):
     """The whole rack in one project: its pieces by their own installers, then what the player made of them."""
-    rack, ws = read_rack(given), pathlib.Path(project).resolve()
+    full, ws = read_rack(given), pathlib.Path(project).resolve()
     if not (ws / ".git").exists(): sys.exit(f"REFUSED: {ws} is not a git project")
-    part, notes, names = own_part(rack); before = texts_in(ws)
+    before = texts_in(ws); rack = only_the_new(full, ws, out)
+    part, notes, names = own_part(rack)
     for n in names:
         why = install(n, ws, set())
         if why: notes.append({"m": n, "note": "not installed: " + why[:200]}) if not any(x["m"] == n for x in notes) else None
         else: print("IN", n)
-    put(part, ws)
+    if (ws / ".claude/switchboard.json").is_file(): unwire_hooks(ws, part["drop"])      # there an installer's hook is a slot, which `put` does not read
+    if rack["mods"]: put(part, ws)
     for m in rack["mods"]:
         if m.get("own") or m.get("hybrid"): print("IN", m["n"], "(yours)")
+        elif not m.get("skill") and not installer(m["n"]) and not any(x["m"] == m["n"] for x in notes): print("IN", m["n"], "(retired, from GithubMaster's history)")
         if m.get("steps"): print("FOLDED", m["n"], "works during:", ", ".join(m["steps"]))
         for c in m.get("links") or []: print(f"CABLE {c['from']} -> {m['n']}: {c['kind']}")
         if m.get("skill"):
-            q = subprocess.run([sys.executable, "-B", str(LOADOUT / "skillsGHM.py"), "install", str(ws), m["n"]], capture_output=True, text=True)
-            print("IN" if q.returncode == 0 else "NOT IN", m["n"], "(a skill)")
+            why = bring_skill(m["n"], ws); print("NOT IN" if why else "IN", m["n"], f"(a skill: {why})" if why else "(a skill)")
     for n in notes: print("NOT IN", n["m"] + ":", n["note"])
     note = ws / ".git" / "ghm-modular-put.json"
     if (ws / ".git").is_dir():
         old, now = json.loads(note.read_text(encoding="utf-8")) if note.is_file() else {}, texts_in(ws)
         kept = {p: {"was": old[p]["was"] if p in old and old[p]["now"] == before.get(p) else before.get(p), "now": t} for p, t in now.items() if t is not None and (p in old or before.get(p, "") != t or p not in before)}
         note.write_text(json.dumps(kept), encoding="utf-8")
+    now, asked = {m["n"]: plain_rack(m) for m in look(ws)[0]}, [m for m in full["mods"] if not m.get("skill") and not m.get("say") and not any(x["m"] == m["n"] for x in notes)] if (ws / ".claude").is_dir() else []
+    for m in (dumb := [m for m in asked if m.get("off") and m["n"] not in now]): print("SILENT", m["n"] + ": every cable it has is unplugged, so nothing of it runs")
+    asked = [m for m in asked if m not in dumb]; off = [m["n"] for m in asked if now.get(m["n"]) != plain_rack(m)]
+    print(f"READ BACK {len(asked) - len(off)} of {len(asked)} modules are as on the rack" + (". Not the same: " + ", ".join(off) if off else ""))
     print(f"The rack is in {ws}. It counts from the next Claude session there. To take it back out: python {pathlib.Path(__file__).as_posix()} unput {shlex.quote(ws.as_posix())}")
 
 
@@ -540,7 +787,11 @@ def main(a):
     if len(a) < 1 or a[0] in ("-h", "--help"): print(__doc__); return
     if a[0] == "build": return build(a[1], a[2])
     if a[0] == "default": return make_default(a[1], a[2])
-    if a[0] == "put": return put_rack(a[1], a[2] if len(a) > 2 else ".")
+    if a[0] == "get": return get_rack(a[1] if len(a) > 1 else ".", a[2] if len(a) > 2 else None)
+    if a[0] == "put":
+        out = [n for n in a[a.index("--out") + 1].split(",") if n] if "--out" in a[:-1] else []
+        rest = a[:a.index("--out")] + a[a.index("--out") + 2:] if "--out" in a else a
+        return put_rack(rest[1], rest[2] if len(rest) > 2 else ".", out)
     if a[0] == "stack": return put_stack(a[1])
     if a[0] == "unput": return unput(a[1] if len(a) > 1 else ".")
     if a[0] == "undo": return undo()

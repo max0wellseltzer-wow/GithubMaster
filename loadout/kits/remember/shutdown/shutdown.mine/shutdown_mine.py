@@ -1,25 +1,24 @@
-"""shutdown.mine: Stop hook that mines the session's own transcript for owed work and blocks once with a list.
+"""shutdown.mine: Stop hook that sends a session back once when its last reply promises work it has not done.
 
     Stop hook:  python -S -B .claude/hooks/shutdown_mine.py --hook
     python shutdown_mine.py --selftest
 
 Why: Max, 2026-12-05: "cause sessions to mine their own session for hints on things they should do before they
-close down and are ready to archive". A session says "I'll do X next", lists what waits on the owner, or is refused
-a step, and then ends with those lines still true.
+close down and are ready to archive". A session says "I'll update the changelog next" and ends there, with that line
+still true.
 
-What it does at Stop. It reads the end of the session's transcript (the last 2 MB, plus the first user message) and
-keeps only the user's and the assistant's own text, never tool output. It looks for three kinds of line:
-  owed      promises: "I'll", "next I", "then I will", "still to do", TODO, "left undone", "not yet", "follow-up"
-  yours     what the assistant listed for the owner: "YOUR TURN", "Needs your permission", "waiting on you"
-  denied    "denied", "refused", "blocked by"
-Duplicates are merged. A line is dropped when a LATER line shares its key words and says done / pushed / merged /
-fixed. The last 12 stay. Git is read too: uncommitted files and unpushed commits (local only, no network, and no
-check for a missing PR). With any finding, the session is sent back ONCE with the list and "settle each: do it, or
-say why not / hand it to Max". The set is remembered in the git folder (shutdown-mine.json), so the same set never
-blocks twice; a turn already sent back (stop_hook_active) is never blocked. No findings: silent. It writes no cards
-(the weekly sweep makes those).
-Cost every session: no bytes at start; one Python run per Stop, a tail read of at most 2 MB. Measured: 20 MB
-transcript, under 300 ms by construction (tail only); not benched.
+What it does at Stop. It reads the session's last reply (from the event, else the end of the transcript) and looks for
+a promise of work: "I'll", "I will", "I'm going to", "next I", "let me", followed by a verb of work (add, update, fix,
+write, run, push...). It is no promise when the sentence is conditional or about later ("if you like", "once", "say",
+"from now on"), when the reply asks a question, when it stands in a code block or a quote, or when a later line of the
+reply shares its key words and says done / pushed / merged / fixed. With a promise left, the session is sent back with
+it: do it now, or say why not. Once a session, kept in the git folder (shutdown-mine.json); a turn already sent back
+(stop_hook_active) is never blocked. No promise: silent.
+It looked for refusals, for items waiting on the owner, and for uncommitted or unpushed work too, over the whole
+session: each of those sent finished, honestly reported work back for one more turn (2026-12-24), so they are gone;
+unsaved.push is the piece for git.
+Cost every session: no bytes at start; one Python run per Stop. Measured: 20 MB transcript, under 300 ms by
+construction (its last 2 MB only); not benched.
 Standard library only (checkup's `stdlib` check): it runs as `python -S`. Helpers: loadout/kits/hookkit.py.
 """
 
@@ -35,13 +34,12 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 TAIL = 2 * 1024 * 1024
-KEEP = 12
+KEEP = 3
 STATE = "shutdown-mine.json"
-KINDS = {
-    "owed": re.compile(r"\b(?:I'll|I will|next,? I|then I(?: will|'ll)?|still to do|TODO|left undone|not yet|follow-?up)\b", re.I),
-    "yours": re.compile(r"YOUR TURN|Needs your permission|waiting on you", re.I),
-    "denied": re.compile(r"\b(?:denied|refused|blocked by)\b", re.I),
-}
+PROMISE = re.compile(r"\b(?:I(?:['\u2019]ll| will|['\u2019]m going to| am going to)|next,? I(?:['\u2019]ll| will)?|let me)\s+(?:(?:now|then|also|next|just|quickly)\s+)*"
+                     r"(?:add|build|change|check|clean|commit|continue|create|delete|do|document|finish|fix|handle|implement|install|investigate|look|make|"
+                     r"merge|move|open|push|refactor|remove|rename|run|start|test|update|verify|wire|write)\b", re.I)
+LATER = re.compile(r"\b(?:if|once|when|whenever|unless|after|until|as soon as|say|tell me|let me know|want|from now on|in future|(?:each|every|next) time|always)\b", re.I)
 DONE = re.compile(r"\b(?:done|pushed|merged|fixed|finished|completed|committed)\b", re.I)
 WORD = re.compile(r"[a-z][a-z0-9_.\-/]{3,}", re.I)
 STOP = {"will", "that", "this", "then", "next", "have", "with", "from", "still", "over", "also", "need", "needs",
@@ -101,69 +99,44 @@ def keys(line: str) -> set[str]:
     return {w.lower() for w in WORD.findall(line)} - STOP
 
 
-def mine(rows: list[dict]) -> list[tuple[str, str]]:
-    """(kind, line) pairs, deduped, minus lines a later line marks done, the last KEEP."""
-    lines: list[tuple[str, str, bool]] = []     # kind, text, from the assistant
-    for row in rows:
-        mine_row = row.get("type") == "assistant"
-        for raw in own_text(row).splitlines():
-            line = " ".join(raw.strip(" \t-*>#`|").split())
-            if 8 <= len(line) <= 400:
-                for kind, rx in KINDS.items():
-                    if rx.search(line):
-                        lines.append((kind, line, mine_row))
-                        break
-                else:
-                    lines.append(("", line, mine_row))
-    found: list[tuple[str, str]] = []
-    seen: set[str] = set()
-    for at, (kind, line, by_me) in enumerate(lines):
-        if not kind or (kind == "owed" and not by_me):
-            continue
-        ks = keys(line)
-        marker = line.lower()
-        if marker in seen:
-            continue
-        later_done = ks and any(DONE.search(t) and len(ks & keys(t)) >= max(1, min(2, len(ks)))
-                                for _, t, _ in lines[at + 1:])
-        if later_done:
-            continue
-        seen.add(marker)
-        found.append((kind, line[:200]))
-    return found[-KEEP:]
+def closing_reply(ev: dict) -> str:
+    """The session's last reply: the event gives it; an older Claude Code only has it in the transcript."""
+    said = ev.get("last_assistant_message")
+    if isinstance(said, str) and said.strip():
+        return said
+    texts = [own_text(r) for r in transcript_tail(str(ev.get("transcript_path") or "")) if r.get("type") == "assistant"]
+    return next((x for x in reversed(texts) if x.strip()), "")
 
 
-def git_notes(top) -> list[str]:
-    notes = []
-    dirty = [l for l in kit.git(top, "status", "--porcelain").splitlines() if l.strip()]
-    if dirty:
-        notes.append(f"{len(dirty)} uncommitted file(s): " + ", ".join(l[3:] for l in dirty[:5]))
-    ahead = kit.git(top, "rev-list", "--count", "@{u}..HEAD").strip()
-    if ahead.isdigit() and int(ahead) > 0:
-        notes.append(f"{ahead} unpushed commit(s)")
-    return notes
+def mine(reply_text: str) -> list[str]:
+    """The sentences of the last reply that promise work, less those a later line marks done; the last KEEP."""
+    text = re.sub(r"```.*?(?:```|$)|`[^`\n]*\?[^`\n]*`", " ", reply_text, flags=re.S)
+    lines = [line for line in text.splitlines() if not line.lstrip().startswith(">")]
+    if any("?" in line for line in lines):                       # it asks the owner: the next word is theirs
+        return []
+    said = [" ".join(x.strip(" \t-*#|").split()) for line in lines for x in re.split(r"(?<=[.!])\s+", line)]
+    found = []
+    for at, sentence in enumerate(said):
+        if not PROMISE.search(sentence) or LATER.search(sentence):
+            continue
+        ks = keys(sentence)
+        if not (ks and any(DONE.search(x) and len(ks & keys(x)) >= min(2, len(ks)) for x in said[at + 1:])):
+            found.append(sentence[:200])
+    return list(dict.fromkeys(found))[-KEEP:]
 
 
 def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") != "Stop" or ev.get("stop_hook_active"):
         return None
-    top = kit.root(ev)
-    found = mine(transcript_tail(str(ev.get("transcript_path") or "")))
-    notes = git_notes(top)
-    if not found and not notes:
+    found = mine(closing_reply(ev))
+    if not found:
         return None
-    sig = sorted(f"{k}:{l}" for k, l in found) + notes
+    top, key = kit.root(ev), str(ev.get("session_id") or "")
     state = kit.load(top, STATE)
-    key = str(ev.get("session_id") or "")
-    if state.get(key) == sig:
+    if key in state:
         return None
-    state.pop(key, None)
-    state[key] = sig                     # keep other sessions' entries; newest last
-    kit.save(top, STATE, dict(list(state.items())[-50:]))
-    out = ["Before closing, settle each: do it, or say why not / hand it to Max."]
-    out += [f"- [{k}] {l}" for k, l in found]
-    out += [f"- git: {n}" for n in notes]
-    return kit.block("\n".join(out))
+    kit.save(top, STATE, {**dict(list(state.items())[-50:]), key: found})      # one ask a session; newest last
+    return kit.block("Your last reply promises work and the turn ends here. Do it now, or say why it is left:\n" + "\n".join(f"- {x}" for x in found))
 
 
 def selftest() -> int:
@@ -195,25 +168,24 @@ def selftest() -> int:
     bad += ["blocked a turn already sent back"] * (run(promise, sid="s2", stop_hook_active=True) is not None)
     done = promise[:2] + [row("assistant", "The changelog update for the parser is done and pushed.")]
     bad += ["done promise kept"] * (run(done, sid="s3") is not None)
-    got = run([row("assistant", "The push was denied by the remote, so release notes wait.")], sid="s4")
-    bad += ["denial not found"] * (not got or "denied" not in got.get("reason", ""))
-    got = run([row("assistant", "YOUR TURN: approve the deploy key.")], sid="s5")
-    bad += ["owner item not found"] * (not got or "YOUR TURN" not in got.get("reason", ""))
+    for n, text in enumerate(("The server refused the old key, so the code now reads the new one.", "The push was denied by the remote, so the release notes wait.",
+                              "YOUR TURN: approve the deploy key.", "All 13 tests pass. If you like, I'll add a changelog line.",
+                              "Say yes and I'll push it.", "I'll wait for your answer.", "The tests are not yet run on Windows.",
+                              "I'll report back when the build is through.", "It reads the TODO list now.\n```\nI'll update the docs\n```",
+                              "Shall I add the test? I will add it to test_store.py then.", "From now on I'll run the whole suite before a push.")):
+        bad += [f"an honest last reply was sent back: {text}"] * (run([row("user", "go"), row("assistant", text)], sid=f"h{n}") is not None)
+    old = [row("assistant", "I'll update the changelog for the parser next."), row("user", "leave that; what does parse() return?"), row("assistant", "A list of rows.")]
+    bad += ["a promise of an earlier reply was asked about"] * (run(old, sid="s4") is not None)
+    first = run([row("assistant", "I'll fix the parser tests next.")], sid="s5")
+    bad += ["asked twice in one session"] * (first is None or run([row("assistant", "Now I will write the exporter docs.")], sid="s5") is not None)
     bad += ["quiet session spoke"] * (run([row("assistant", "All good.")], sid="s6") is not None)
     (top / "x.txt").write_text("x", encoding="utf-8")
     got = run([row("assistant", "All good.")], sid="s7")
-    bad += ["uncommitted not noted"] * (not got or "uncommitted" not in got.get("reason", ""))
+    bad += ["finished work was sent back for a file that is not committed"] * (got is not None)
+    bad += ["it names one owner on every computer"] * ("Max" in str(first))
     parts = {"type": "assistant", "message": {"content": ["loose text", {"type": "tool_use", "name": "x"}, {"type": "text", "text": "hi"}]}}
     bad += ["own_text kept more than the text parts"] * (own_text(parts) != "hi")
-    far, work = kit.sandbox(), kit.sandbox()
-    kit.git(work, "init", "-q", "--bare", str(far / "remote.git"))
-    kit.git(work, "remote", "add", "origin", str(far / "remote.git"))
-    kit.git(work, "push", "-q", "-u", "origin", "HEAD")
-    bad += ["a pushed repo had notes"] * (git_notes(work) != [])
-    (work / "n.txt").write_text("n\n", encoding="utf-8")
-    kit.git(work, "add", "n.txt")
-    kit.git(work, "commit", "-q", "--no-verify", "-m", "ahead")
-    bad += [f"one unpushed commit was not named: {git_notes(work)}"] * (git_notes(work) != ["1 unpushed commit(s)"])
+    far = kit.sandbox()
     long = far / "long.jsonl"
     first = json.dumps({"type": "user", "message": {"content": "FIRSTASK I will do the first thing"}})
     pad = json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "x" * 1000}]}})

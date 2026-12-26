@@ -10,8 +10,6 @@ apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | index.tsv | other | - | 
 apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | manifests/batch*_*.txt | other | - | ROOM.md has the session read them.
 apps/free-plugin/shelf/indra-corpus/scripts/corpus.py | stats.txt | other | - | ROOM.md has the session read them.
 apps/free-plugin/shelf/longrun/scripts/focus.py | q*.md | other | - | ROOM.md has the session read them.
-ghm2/engine/fitter.py | ghm-apply-* | other | - | A lock: two applies at once wait on it.
-ghm2/verbs/doors.py | *_away.md | other | - | shutdown.stub shows the newest stub in this folder at the next start.
 loadout/applyGHM.py | ghm-apply-* | other | - | A lock: two applies at once wait on it.
 loadout/awayGHM.py | *_away.md | other | - | shutdown.stub shows the newest stub in this folder at the next start.
 loadout/checks/dupes/dupes.clones/dupes_check.py | .cache/ghm/dupes-bodies.json.* | other | - | The half-written copy of dupes-bodies.json, renamed into place.

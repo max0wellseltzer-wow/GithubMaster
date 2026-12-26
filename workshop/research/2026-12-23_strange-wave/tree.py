@@ -1,4 +1,4 @@
-"""tree.py: the family tree of GHM's pieces by likeness, and its convergent evolution (PR 493's Phylogeny).
+"""tree.py: which two pieces do the same job? The family tree by likeness, and convergent evolution (PR 493).
 
 Two pieces can be alike in two ways. HOMOLOGY: their code is alike, so one came from the other. CONVERGENCE: they say
 they do the same thing, yet their code is different and their families are too, as a bat and a bird both fly. The dupes

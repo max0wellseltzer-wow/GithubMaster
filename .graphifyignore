@@ -8,3 +8,7 @@ nursery/
 # (13.5k of 39.9k nodes) and filled graph searches with quotes of the files they judged
 loadout/skills/**/evals/
 workshop/lab/fleet-out/
+# 2026-12-25: lamejs 1.2.7, not ours, minified on one line. A graph that held it gave the twins check 113 one- and
+# two-letter names (37 "twins": p0 a version of p), so the gate failed wherever the graph had been rebuilt and passed
+# in CI, which has no graph and reads no name from that file
+apps/modular/page/lame.js

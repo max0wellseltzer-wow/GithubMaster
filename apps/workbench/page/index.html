@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workbench</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button id="repo" class="repo" aria-haspopup="dialog" title="Open another repo"><span id="repoName">Workbench</span></button>
+  <nav id="tabs" role="tablist" aria-label="What to do">
+    <button role="tab" data-tab="hunt">Hunt</button>
+    <button role="tab" data-tab="change">Change</button>
+    <button role="tab" data-tab="lab">Experiment</button>
+  </nav>
+  <div id="draft"></div>
+</header>
+<div id="note" role="status" aria-live="polite"></div>
+<main id="main"></main>
+<dialog id="box"></dialog>
+<script src="app.js" type="module"></script>
+</body>
+</html>

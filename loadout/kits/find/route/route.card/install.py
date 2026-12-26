@@ -40,7 +40,7 @@ def selftest() -> int:
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "core.autocrlf", "false"], check=True)  # 2026-12-04: not the machine's line-ending config
     subprocess.run(["git", "-C", str(repo), "config", "core.safecrlf", "false"], check=True)
-    for rel in ("src/a.py", "src/deep/b.py", "docs/note.md"):
+    for rel in ("src/a.py", "src/deep/b.py", "src/deep/__init__.py", "docs/note.md"):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("x = 1\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(repo), "add", "."], check=True)
@@ -63,6 +63,7 @@ def selftest() -> int:
     bad += [f"a good patch was not applied: {good.stderr.strip()}"] * (good.returncode != 0 or kept() != {"src/": "the code; see src/a.py and src/deep/", "docs/note.md": "the note"})
     for why, patch in (("an id that is no file", {"src/nope.py": "x"}), ("a text naming a missing file", {"src/a.py": "calls src/gone.py"}),
                        ("a bare missing file name", {"src/a.py": "see missing.py"}), ("a missing folder named", {"src/a.py": "see lib/"}),
+                       ("a missing file of a real folder", {"src/a.py": "see src/gone"}),
                        ("a symbol id", {"src/a.py::f": "x"}), ("a text with a line break", {"src/a.py": "one\ntwo"}),
                        ("a text over 200 characters", {"src/a.py": "w" * 201}), ("an empty text", {"src/a.py": " "}), ("a file written as a folder", {"src/a.py/": "x"}),
                        ("a patch that is a list", ["src/a.py"])):
@@ -77,6 +78,9 @@ def selftest() -> int:
     bad += ["a patch with one bad card wrote its good card (all or none)"] * (mixed.returncode != 2 or "src/a.py" in (kept() or {}) and kept()["src/a.py"] == "fine")
     edge = run({"docs/note.md": "n" * 200})
     bad += ["a text of exactly 200 characters was refused"] * (edge.returncode != 0)
+    for words in ("reads and/or writes; the client/server split, 1/2 done", "the package's __init__.py is empty", "b.py holds x.", "see src/a.py."):
+        plain = run({"docs/note.md": words})
+        bad += [f"honest words were refused as a missing file: {words!r}: {plain.stderr.strip()[-80:]}"] * (plain.returncode != 0)
     run({"docs/note.md": "the note"})
     again = run({"src/": "the code, replaced"})
     bad += ["a second patch did not replace its card and keep the rest"] * (kept() != {"src/": "the code, replaced", "docs/note.md": "the note"})

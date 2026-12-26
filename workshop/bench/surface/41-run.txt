@@ -1,3 +1,26 @@
 # command: ghm run
-REFUSED: 'run' is not a ghm command. `ghm help` lists them.
-[exit 1]
+arena         the presets ranked by head-to-head exam wins (--cost: by price)
+breakeven     when a fresh session would have been cheaper: <transcript>, or --scan
+claims        which session is building what: list, claim, release
+contractdiff  CONTRACT.md's rows against what each command printed
+fulluse       how much of GithubMaster is in use, in percent
+history       git commits by kind of fix, and the piece that stands against each kind now
+idle          the pieces nothing uses and nothing measured
+ladder        every piece on a ladder of proof, and which to prove next
+lineage       the pieces' family tree: tree, or stale for what has no recent proof
+metabolism    what each piece saves to disk and who reads it back
+miner         mistakes in past sessions, as rows for incidents.txt
+models        which pieces help which model: map, or watch
+notes         a note on a file that confused you: leave, gather
+oneline       pieces that cannot be explained in one line
+panel         what each preset has for twelve needs, and which it leaves empty
+persona       a character sheet for each preset, from its exam runs
+sheets        a new exam sheet from a repo's own code: <repo> --out <file>
+split         where a preset's dollars went, turn by turn: --sheet --model
+touch         the pieces that touch a file or a function: <file or function>
+tri           each preset against bare, measured three ways (needs Deck)
+wintraps      code that may break on Windows
+yield         the most right answers for a dollar, by exam
+ghm run <name> [...]: one of these; no tokens; the page of each says if it writes. A clone only.
+ghm run bench|lab|flow: the bench, the trial files, the workflow checker
+[exit 0]

@@ -6,7 +6,7 @@ const kits=()=>S.kits??={stack:[],domain:[],rule:[],run:[],start:[]};
 const doms=()=>[...Object.entries(DOMS).map(([id,[n,d,k,p,c]])=>({id,n,d,c,mods:Object.values(P).filter(x=>k.includes(x.k)&&x.st==='live').map(x=>x.n),pick:p.filter(x=>P[x])})),...kits().domain.map(x=>({...x,id:'own:'+x.n,own:x,pick:x.mods}))];
 const domOf=n=>kits().domain.find(d=>d.mods.includes(n));
 /* where a module can stand: the same five symbols everywhere */
-const fitOf=n=>{const p=info(n);return!p?'H':['skill','companion','persona','maestro','clinic'].includes(p.k)?'FTH':p.st==='prog'?'F':P[n]?.st==='prog'?'FH':'H'};
+const fitOf=n=>{const p=info(n);return!p?'H':['skill','library','companion','persona','maestro','clinic'].includes(p.k)?'FTH':p.st==='prog'?'F':P[n]?.st==='prog'?'FH':'H'};
 /* own stackables join the parts of the flow workshop */
 function ownParts(){if(!FL)return;for(const k of Object.keys(FP))if(FP[k].own)delete FP[k];for(const x of kits().rule)FP['my-'+slugOf(x.n)]={id:'my-'+slugOf(x.n),g:'mine',name:x.n,d:x.line,fit:x.fit,line:x.line,own:x};for(const x of kits().start)FP['my-'+slugOf(x.n)]={id:'my-'+slugOf(x.n),g:'mine',name:x.n,d:x.d,fit:'G',line:'',own:x};for(const x of kits().run)FP['my-'+slugOf(x.n)]={id:'my-'+slugOf(x.n),g:'mine',name:x.n,d:runSay(x.set),fit:'R',line:'',own:x}}
 const runSay=s=>[s.steps&&`${s.steps} steps at most`,s.usd&&`$${s.usd} at most`,s.model&&`model ${s.model}`,s.effort&&`${s.effort} effort`].filter(Boolean).join(', ')||'No limits set';
@@ -44,4 +44,4 @@ function kitHome(k,x){const own=x.mods.filter(n=>!pieceOf(n)),n=slugOf(x.n),line
  sheet('Take it home',para(`Paste these in your GithubMaster folder. They add one file, loadout/stacks/${n}.txt, and then use it in the project you name.`),box,btn('Copy the lines',async()=>{if(await copy(lines))toast('Copied');else{box.focus();box.select();toast('Copy was blocked. Select the text and copy it.')}},'go'),own.length?para(`Not in the file: ${own.map(nameOf).join(', ')}. ${own.length>1?'They are':'It is'} not among GHM’s own pieces today. The whole rack, with those in it, goes home from File.`):null)}
 const b64j=x=>{let s='';for(const c of new TextEncoder().encode(JSON.stringify(x)))s+=String.fromCharCode(c);return btoa(s)};
 /* the lines that fetch the toy's own helper, until it is part of GHM */
-const getLines=()=>[`git fetch origin ${BR}`,'git checkout FETCH_HEAD -- apps/modular'];
+const getLines=()=>[`git fetch origin ${BR}`,'git checkout FETCH_HEAD -- apps/modular loadout/mirrorGHM.py'];

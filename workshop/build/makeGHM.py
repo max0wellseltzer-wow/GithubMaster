@@ -91,7 +91,9 @@ STEPS = {
      Hooks: standard library only. A program it needs (rtk, graphify) is NOT shipped: a row in loadout/README.md,
      and the piece refuses without it.
   2. python -B <piece folder>/install.py --selftest              must print OK and exit 0
-  3. python -B workshop/bench/checkupGHM.py                        29 checks, ~2 s, must print no fault
+  3. python -B workshop/bench/checkupGHM.py                        every check, ~20 s, must end "0 faults"
+     python -B workshop/bench/strainGHM.py <piece>                 is it asleep, does a huge input break it, does it
+                                                                  answer the same twice: ends STRAIN OK
   4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring (not committed)
   5. python -B workshop/bench/benchGHM.py --stack <piece> <a piece it will sit beside>     proves the pair
      If install.py needs arguments, add them to ARGS in workshop/bench/benchGHM.py.

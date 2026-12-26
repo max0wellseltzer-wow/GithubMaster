@@ -288,6 +288,7 @@ def put(path, text):
 
 size_now = [24000, "claude-opus-5-6"]      # what Claude has read so far, in tokens, and which Claude
 wait_for = [0]
+asis = [False]            # True while an old recording is played: what was done then stays done, whatever a hook says now
 
 
 def say(kind, content):
@@ -490,13 +491,16 @@ def step(s):
     if k == "grow": size_now[0] = s["tokens"]; return rows
     if k == "later": later(s["hours"]); return rows
     if k == "env": os.environ.update(s["set"]); return rows
-    if k == "bash": was, deep = deep, True; shell(s["text"], WS, dict(os.environ)); deep = was; os.chdir("/"); return rows
+    if k == "bash":
+        was, deep = deep, True
+        try: shell(s["text"], WS, dict(os.environ)); return rows
+        finally: deep = was; os.chdir("/")
     if k == "old": put(HOME + "/.claude/projects/-ws/" + s["id"] + ".jsonl", "".join(json.dumps(x) + "\n" for x in s["rows"])); return rows
     if k == "home": put(HOME + "/" + s["path"], s["text"]); return rows
     if k == "tool":
         who = {"agent_id": s["agent"], "agent_type": "Explore"} if s.get("agent") else {}; tid = f"toolu_{turn[0]:04d}"
         rows, stop, _ = fire("PreToolUse", {**who, "tool_name": s["name"], "tool_input": s.get("given", {}), "tool_use_id": tid}); say("assistant", [{"type": "tool_use", "id": tid, "name": s["name"], "input": s.get("given", {})}])
-        if stop: return rows
+        if stop and not asis[0]: return rows
         out = s.get("out", ""); say("user", [{"type": "tool_result", "tool_use_id": tid, "content": out if isinstance(out, str) else json.dumps(out)}])
         return rows + (fire("PostToolUseFailure", {**who, "tool_name": s["name"], "tool_input": s.get("given", {}), "error": out, "tool_use_id": tid, "is_interrupt": False}) if s.get("fail") else fire("PostToolUse", {**who, "tool_name": s["name"], "tool_input": s.get("given", {}), "tool_response": out, "tool_use_id": tid}))[0]
     if k == "haiku": size_now[1] = "claude-haiku-5-5"; return rows
@@ -532,7 +536,7 @@ def step(s):
         given = {"description": s["text"][:40], "prompt": s["text"], "subagent_type": s.get("type", "Explore")}
         rows, stop, _ = fire("PreToolUse", {"tool_name": "Task", "tool_input": given, "tool_use_id": tid})
         say("assistant", [{"type": "tool_use", "id": tid, "name": "Task", "input": given}])
-        return rows if stop else rows + fire("SubagentStart", {"agent_id": "a1b2c3", "agent_type": given["subagent_type"], "agent_task": s["text"]})[0]
+        return rows if stop and not asis[0] else rows + fire("SubagentStart", {"agent_id": "a1b2c3", "agent_type": given["subagent_type"], "agent_task": s["text"]})[0]
     if k == "command": tool, given, resp = "Bash", {"command": s["text"], "description": ""}, {"stdout": s.get("out", ""), "stderr": "", "interrupted": False, "isImage": False}
     elif k == "search": tool, given, resp = "Grep", {"pattern": s["text"], "path": WS, "output_mode": "content"}, {"mode": "content", "numFiles": 400, "content": s.get("out", ""), "numLines": s.get("out", "").count("\n") + 1}
     elif k == "edit":
@@ -544,7 +548,7 @@ def step(s):
     if k == "read" and s.get("text"): put(given["file_path"], s["text"])
     rows, stop, ev = fire("PreToolUse", {"tool_name": tool, "tool_input": given, "tool_use_id": tid})
     say("assistant", [{"type": "tool_use", "id": tid, "name": tool, "input": given}])
-    if stop:
+    if stop and not asis[0]:
         say("user", [{"type": "tool_result", "tool_use_id": tid, "is_error": True, "content": next(r["text"] for r in rows if r["v"] in ("refuse", "ask"))}]); return rows
     if k in ("write", "edit"): put(given["file_path"], s["text"])
     failed = s.get("fail")
@@ -552,7 +556,7 @@ def step(s):
     else:
         before = size(resp); more, _, ev = fire("PostToolUse", {"tool_name": tool, "tool_input": given, "tool_response": resp, "tool_use_id": tid})
         for r in more:
-            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); r["new"] = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"])[:1500]
+            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); new = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"]); r["picked"] = len(re.findall(r"^\d+: ", new, re.M)); r["new"] = new[:1500]
     say("user", [{"type": "tool_result", "tool_use_id": tid, **({"is_error": True} if failed else {}), "content": s.get("out", "") or s.get("text", "")[:2000]}])
     return rows + more
 
@@ -830,6 +834,23 @@ def story(q):
     now = notes_now(); os.environ.clear(); os.environ.update(keep_env); return {"rows": rows, "left": [[p, t[:1500]] for p, t in sorted(now.items()) if first.get(p) != t], "gone": [p for p in {**first, **{x["path"]: 1 for x in q["steps"] if x.get("path")}} if p not in now and p.replace("/ws/", "") not in now and not p.startswith(("/home", "/tmp")) and not os.path.exists(os.path.join(WS, p))]}
 
 
+def rewind(q):
+    """A session that is over, played once more past modules that join at a moment of their own ("at"). Each is asked about
+    what really happened, with the record as it stood then: a refusal is written down, and the recording goes on as it went."""
+    global mods
+    keep_env = os.environ.copy(); build(q["mods"]); everyone, rows, asis[0] = mods, [], True
+    try:
+        for i, x in enumerate(q["steps"]):
+            if x.get("gap"): later(x["gap"])
+            mods, over = [m for m in everyone if m.get("at", 0) <= i], set()
+            for r in step(x):
+                if r["v"] == "quiet" or r["m"] in over: continue
+                if r["v"] in ("refuse", "ask"): over.add(r["m"])
+                rows.append([i, r["m"], r["v"], (r.get("text") or "")[:700], r.get("from"), r.get("to")])
+    finally: asis[0] = False; os.environ.clear(); os.environ.update(keep_env)
+    return {"rows": rows}
+
+
 @contextlib.contextmanager
 def apart():
     """A try beside the rack: what the rack in use remembers is put away first, and brought back after."""
@@ -873,10 +894,12 @@ def api(text):
         if q["do"] == "build": build(q["mods"]); return json.dumps({"ok": True})
         if q["do"] == "story":
             with apart(): return json.dumps(story(q), default=str)
+        if q["do"] == "rewind":
+            with apart(): return json.dumps(rewind(q), default=str)
         if q["do"] == "play":
             with apart():
                 build(q["mods"])
-                for p in q.get("pre", []): step(p)
-                return json.dumps({"rows": step(q["step"])}, default=str)
+                before = [step(p) for p in q.get("pre", [])]
+                return json.dumps({"rows": step(q["step"]), **({"before": before} if q.get("all") else {})}, default=str)
         return json.dumps({"rows": step(q["step"])}, default=str)
     except BaseException: return json.dumps({"error": traceback.format_exc()[-1500:]})

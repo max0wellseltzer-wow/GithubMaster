@@ -160,7 +160,7 @@ const show=(m,quiet)=>{
  const li=(h,met,said)=>{const e=el('li');e.append(el('b',h));if(met)e.append(el('i',met));if(said)e.append(el('p',said));return e};
  $('path').replaceChildren(li('Two things drop in',d.a+', and '+d.b),...d.path.map(s=>{const e=li(NAMES[s.block]||s.block[0].toUpperCase()+s.block.slice(1),s.block==='gate'?'The law: a row of marbles rolls through when '+s.met:s.met,s.said),r=/^ant ([LR]+):/.exec(s.met||'');if(r)e.querySelector('i').after(ant(r[1],12000));return e}));
  for(const b of $('all').children)b.setAttribute('aria-pressed',b.textContent===d.title);
- if(!quiet){$('read').scrollTop=0;if(!calm){m.vx+=(Math.random()-.5)*160;m.vy+=(Math.random()-.5)*160}}wake();
+ if(!quiet){try{localStorage.setItem('clack-tray',d.title)}catch{}$('read').scrollTop=0;if(!calm){m.vx+=(Math.random()-.5)*160;m.vy+=(Math.random()-.5)*160}}wake();
 };
 const at=e=>{const r=tray.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
 tray.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;const[x,y]=at(e);held=M.find(m=>Math.hypot(m.x-x,m.y-y)<R*1.15)||null;if(!held)return;tray.setPointerCapture(e.pointerId);hx=x;hy=y;ht=e.timeStamp;far=0;held.vx=held.vy=0;wake()});
@@ -179,7 +179,8 @@ const start=text=>{
   if(!calm){m.vx=Math.cos(h)*190;m.vy=Math.sin(h)*190}return m});
  W=H=1;new ResizeObserver(size).observe(tray);size();for(const m of M)roll(m,R*(hash(m.d.title)%7),R*(hash(m.d.line)%5));
  $('all').append(...M.map(m=>{const b=el('button',m.d.title);b.onclick=()=>show(m);return b}));
- if(M.length)show(M[M.length-1],true);else $('title').textContent='Empty, and waiting';
+ let was=null;try{was=localStorage.getItem('clack-tray')}catch{}   // the marble you last read; the marbles themselves live in tray.jsonl
+ if(M.length)show(M.find(m=>m.d.title===was)||M[M.length-1],true);else $('title').textContent='Empty, and waiting';
 };
 const get=f=>fetch(f).then(r=>{if(!r.ok)throw Error(r.status);return r.text()});
 get('tray.txt').catch(()=>get('tray.jsonl')).then(start).catch(e=>{console.error(e);$('title').textContent='The tray would not open';$('line').textContent='Reload the page to try again.'});

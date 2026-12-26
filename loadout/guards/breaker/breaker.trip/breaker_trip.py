@@ -46,8 +46,8 @@ OWNER = os.environ.get("GHM_OWNER") or "the owner"
 
 
 def blur(error: str) -> str:
-    """A fingerprint of an error without what differs from run to run (times, ports, ids, addresses)."""
-    return hashlib.sha256(re.sub(r"0x[0-9a-f]+|\d+", "#", error.lower()).encode("utf-8", "replace")).hexdigest()[:16]
+    """A fingerprint of an error without what differs from run to run (times, ports, ids, addresses, hashes, temp names)."""
+    return hashlib.sha256(re.sub(r"/tmp/[\w.-]+|\b(?=[a-f]*[0-9])[0-9a-f]{6,}\b(?:-[0-9a-f]{4}){0,3}(?:-[0-9a-f]{12})?|0x[0-9a-f]+|\d+", "#", error.lower()).encode("utf-8", "replace")).hexdigest()[:16]
 
 
 def seen(path: str, command: str) -> tuple[int, str]:
@@ -165,6 +165,10 @@ def selftest() -> int:
     say("PostToolUse", "x", tool="Write")
     fail("ModuleNotFoundError: a"), fail("ModuleNotFoundError: a"), fail("SyntaxError: b")
     bad += ["three failures with two different errors opened the circuit"] * (say("PreToolUse") is not None)
+    say("PostToolUse", "x", tool="Write")
+    fail("E /tmp/tmpab1x/f at 9f8e7d6c id 1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"), fail("E /tmp/tmpq_zz/f at a1b2c3dd id 7c9e6679-7425-40de-944b-e07fc1f90ae7")
+    fail("E /tmp/tmpk9/f at 0a1b2c3d id 550e8400-e29b-41d4-a716-446655440000")
+    bad += ["a new temp name, hash or UUID made a new error"] * (not refused(say("PreToolUse")))
     say("PostToolUse", "x", tool="Write")
     fail(), fail(), fail(is_interrupt=True)
     bad += ["an interrupted command was counted as a failure"] * (say("PreToolUse") is not None)

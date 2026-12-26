@@ -19,8 +19,10 @@ Costs real usage: about $3-6 per person.
 """
 from __future__ import annotations
 
+import json
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -71,7 +73,6 @@ IGNORE_FIRST = {"student"}
 
 def load_personas(path: str) -> None:
     """Replace the built-in people with a JSON file's; a bad file stops the run before any usage is spent."""
-    import json
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict) or not data:
         raise SystemExit(f"{path}: want a JSON object of name -> {{who, copies, ignore_first}}")
@@ -98,7 +99,7 @@ def play(name: str, turns: int, model: str, out: Path, prefix: str = "ghm ", mar
         if carry:
             text, carry = carry + "\n\n" + msg, ""
         data = bd.claude_json(text, session, model, str(cwd), True)
-        session, cost = data["session_id"], cost + data.get("total_cost_usd", 0.0)
+        session, cost = data["session_id"], cost + data["added_usd"]
         reply = data.get("result", "")
         chat += [("USER", text), ("CLAUDE", reply)]
         log.append(f"### turn {t} (chat {chats})\nUSER:\n{text}\n\nCLAUDE:\n{reply}\n")
@@ -176,6 +177,15 @@ def selftest() -> int:
     got = scan_transcript("x", t)
     bad = [f"missed {k}" for k in ("1 offer", "1 lead-in", "1 lost", "1 one-line") if k not in got[0]]
     bad += ["read the user's side"] * ("Shall I" in "\n".join(got))
+    totals, real = iter((0.01, 0.03, 0.06, 0.02)), subprocess.run     # one session's three turns, then a new session's first
+    subprocess.run = lambda cmd, **k: subprocess.CompletedProcess(cmd, 0, json.dumps(
+        {"result": "ok", "session_id": "old" if "new" not in cmd else "fresh", "total_cost_usd": next(totals)}), "")
+    try:
+        turns = [bd.claude_json(m, s, "m", ".", False) for m, s in (("a", None), ("b", "old"), ("c", "old"), ("new", None))]
+    finally:
+        subprocess.run = real
+    added = [round(d.get("added_usd", d["total_cost_usd"]), 6) for d in turns]
+    bad += [f"turns are billed {added}: a resumed turn's total holds the turns before it"] * (added != [0.01, 0.02, 0.03, 0.02])
     print("\n".join(bad) or "FREESTYLE SCAN SELFTEST OK")
     return 1 if bad else 0
 

@@ -72,6 +72,17 @@
 52-fleet-few | fleet drift {ws} {ws}
 53-bisect-bad | bisect --bogus
 54-rhythm-bad | rhythm --bogus
+55-upstream-bare | upstream
+56-gauntlet-bare | gauntlet
 48-nightshift   | nightshift
 57-doctor-json   | doctor {ws} --json
+57-run-unknown  | run nosuch
+58-do-none        | do "which files keep changing"
+59-moments-none | moments
 58-factory   | factory
+59-cpu-map   | cpu map {ws}
+60-cpu-place-none | cpu zebra
+60-heard   | "stop it pushing to main"
+61-heard-typo | doctr
+62-sentence | update the docs
+63-haiku | haiku

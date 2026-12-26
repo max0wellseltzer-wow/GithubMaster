@@ -1,8 +1,9 @@
-"""guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop live work (guard_running.py).
+"""guard.running: refuses a Bash kill, pkill, systemctl stop or crontab -r that would stop work this session did not start (guard_running.py).
 
     python <GithubMaster>/loadout/guards/guard/guard.running/install.py <repo>
 
-PreToolUse on Bash. Refuses only a kill that would hit live work; silent otherwise. Copies the script and
+PreToolUse on the shell tools (Bash, PowerShell, Monitor). A session may stop what it started; the owner's processes, cron jobs and other sessions' work only
+after the owner has had a say. Silent otherwise. Copies the script and
 kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 
@@ -15,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "guard_running.py", {"PreToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "guard_running.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
 
 
 if __name__ == "__main__":

@@ -68,13 +68,15 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(G)]
+from settings_merge import model_skills, skill_bytes  # noqa: E402  acupuncturistGHM counts by them at every start
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
-SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
+SHARED = {".claude/settings.json", "config/allowed-new.txt", "config/night.txt",     # one line a sleep.* job
+          ".gitignore", ".mcp.json",
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
@@ -518,7 +520,11 @@ FOLDED_INTO = {"graph_fresh.py": "graph_map.py"}   # a start hook whose check th
 
 def carried(repo: Path, lost: set) -> set:
     """The lost entries, less start hooks folded on purpose: into .claude/briefs.json by briefs.base (moved there, run
-    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed)."""
+    from there), or into another start hook that runs their check (FOLDED_INTO, when that hook is installed); and less
+    deny rules moved to settings.local.json (tools.ultra), which Claude Code holds a session to just the same."""
+    own = repo / ".claude" / "settings.local.json"
+    here = json.loads(own.read_text(encoding="utf-8")).get("permissions", {}).get("deny", []) if own.is_file() else []
+    lost = lost - {"deny:" + rule for rule in here}
     folded = repo / ".claude" / "briefs.json"
     kept = folded.read_text(encoding="utf-8") if folded.is_file() else ""
     now = " ".join(e for e in entries(repo) if e.startswith("hook:SessionStart:"))
@@ -532,7 +538,7 @@ def carried(repo: Path, lost: set) -> set:
 
 def carried_selftest() -> bool:
     """graph_fresh's start hook is carried once graph_map is a wired start hook (FOLDED_INTO); any other lost hook,
-    and graph_fresh's own with no graph_map, stay lost."""
+    and graph_fresh's own with no graph_map, stay lost. A deny rule is carried only where settings.local.json has it."""
     def entry(command: str) -> str:
         return "hook:SessionStart:" + json.dumps({"hooks": [{"command": command, "type": "command"}]}, sort_keys=True)
     fresh, other = entry('python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/graph_fresh.py"'), entry("python other.py")
@@ -543,7 +549,9 @@ def carried_selftest() -> bool:
         (repo / ".claude" / "settings.json").write_text('{"hooks": {"SessionStart": [{"hooks": [{"command": "graph_map.py"}]}]}}', encoding="utf-8")
         for name in ("graph_map.py", "graph_fresh.py"):
             (repo / ".claude" / "hooks" / name).write_text("", encoding="utf-8")
-        return bare and carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
+        gone = carried(repo, {fresh, other}) == {other} and carried(repo, {"deny:x"}) == {"deny:x"}
+        (repo / ".claude" / "settings.local.json").write_text('{"permissions": {"deny": ["x"]}}', encoding="utf-8")
+        return bare and gone and carried(repo, {"deny:x", "deny:y"}) == {"deny:y"}
 
 
 def folded_selftest() -> bool:
@@ -940,6 +948,20 @@ SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests o
 SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot checked\b|\bno bash found\b", re.I)
 
 
+# Not run by the gate: sheetsGHM builds whole exam sheets (50 s); the others are started by the gate or verify already.
+GATED = {"sheetsGHM", "benchGHM", "makeGHM", "lookGHM", "verifyGHM", "noargsGHM", "checkupGHM"}
+
+
+def ungated(workshop: Path, named: set) -> list[Path]:
+    """The workshop programs with a --selftest that no list here names. On 2026-12-24 there were 49 of them: all had
+    passed once, nothing ran them again, and pocketGHM's had been failing unseen. Linux only: none of them has ever been
+    tried on Windows or macOS, and a first run there should not be the run that holds up a merge."""
+    if not sys.platform.startswith("linux"):
+        return []
+    return [path for folder in ("bench", "build") for path in sorted((workshop / folder).glob("*.py"))
+            if path.stem not in named | GATED and '"--selftest"' in path.read_text(encoding="utf-8", errors="replace")]
+
+
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
     SKIPS.clear()
@@ -1011,6 +1033,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
                                    ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
                                    ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
+                                   ("smallestGHM", "bench smallest set (smallestGHM)"),
                                    ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
                                    ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
                                    ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
@@ -1026,6 +1049,8 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
+    tools += [(f"workshop {path.stem}", [sys.executable, "-B", str(path), "--selftest"], {"capture_output": True})
+              for path in ungated(here.parent, {Path(word).stem for _, command, _ in tools for word in command})]
     inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
@@ -1054,8 +1079,12 @@ def selftests_in() -> list[tuple[str, bool]]:
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
     now_env = dict(os.environ)
 
+    said: dict = {}                               # a tool's last words, shown if it also fails run alone
+
     def tool_passes(tool):
-        return subprocess.run(tool[1], env=now_env, **ALONE, **tool[2]).returncode == 0
+        done = subprocess.run(tool[1], env=now_env, **ALONE, **tool[2])
+        said[tool[0]] = (done.stdout or b"") + (done.stderr or b"")
+        return done.returncode == 0
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         pieces = pool.map(timed, order)                     # every piece is queued here, before the tools
         tool_ok = list(pool.map(tool_passes, tools)) if jobs == 1 else [pool.submit(tool_passes, tool) for tool in tools]
@@ -1087,6 +1116,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                 oks[i] = again(check)
                 if oks[i]:
                     print(f"note: bench {kind} '{check[0]}' failed beside the pool and passed alone (load-sensitive)",
+                          file=sys.stderr, flush=True)
+                elif said.get(check[0]):
+                    print(f"--- {check[0]} ---\n" + "\n".join(said[check[0]].decode("utf-8", "replace").strip().splitlines()[-25:]),
                           file=sys.stderr, flush=True)
     for path, done in ran:
         name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
@@ -2685,42 +2717,6 @@ def armer_selftest() -> bool:
     return ("ARMED: acted on 1 of 1 planted wastes, quiet on 2 of 2" in found["good"] and "BREACHED: acted on 2 of 2" in found["eager"]
             and "BLIND: let 1 of 1" in found["asleep"] and "ARMED" in found["refuses"] and "BLIND" in found["talker"]
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
-
-
-def model_skills(repo: Path) -> dict[str, str]:
-    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
-    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
-    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
-    try:
-        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
-    except (OSError, ValueError, AttributeError):
-        overrides = {}
-    seen = {}
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
-        lines = head.group(1).splitlines() if head else []
-        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
-        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
-            continue
-        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
-            continue
-        seen[page.parent.name] = "\n".join(lines)
-    return seen
-
-
-def skill_bytes(head: str) -> int:
-    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
-    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
-    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
-    plus one byte for the space or newline that joins it."""
-    total, on = 0, False
-    for line in head.splitlines():
-        if line[:1] in (" ", "\t") or (on and not line.strip()):
-            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
-            continue
-        on = line.startswith(("name:", "description:"))
-        total += len(line.encode()) if on else 0
-    return total
 
 
 def start_bytes(repo: Path) -> dict:

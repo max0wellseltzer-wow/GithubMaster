@@ -143,11 +143,16 @@ def bare(env=None) -> dict:
 
 
 def prove(tree: Path, recipe: dict, each: int = EACH) -> dict:
-    """Run setup, then every check, in `tree`. {"ok", "sha", "checks": [{name, cmd, code, secs, tail}], "red"}."""
+    """Run setup, then every check, in `tree`. {"ok", "sha", "checks": [{name, cmd, code, secs, tail}], "red", "flaky"}.
+    A check that fails is run once more before it is called red: a red proof buys a whole worker run to chase it, and
+    a second run of the check costs no model at all (the first ticket on GitHub, 2026-12-24: a timing check failed on a
+    one-sentence README change and passed on the same commit minutes later). The first failure is kept in the row and
+    `flaky` names the check, so the change is graded high risk and the PR says what happened."""
     tree, rows = Path(tree), []
     sha = hookkit.git(tree, "rev-parse", "HEAD").strip()
     steps = [(f"setup {i + 1}", cmd) for i, cmd in enumerate(recipe.get("setup") or [])] + list(recipe["checks"].items())
-    for name, cmd in steps:
+
+    def once(name, cmd):
         began = time.time()
         try:
             done = subprocess.run(cmd, shell=True, cwd=str(tree), capture_output=True, text=True, encoding="utf-8",
@@ -155,15 +160,24 @@ def prove(tree: Path, recipe: dict, each: int = EACH) -> dict:
             code, text = done.returncode, done.stdout + done.stderr
         except subprocess.TimeoutExpired:
             code, text = 124, f"timed out after {each} s"
-        rows.append({"name": name, "cmd": cmd, "code": code, "secs": round(time.time() - began, 1),
-                     "tail": "\n".join(text.strip().splitlines()[-TAIL:])[-1500:]})
-        if code and name.startswith("setup "):
+        return {"name": name, "cmd": cmd, "code": code, "secs": round(time.time() - began, 1),
+                "tail": "\n".join(text.strip().splitlines()[-TAIL:])[-1500:]}
+
+    for name, cmd in steps:
+        row = once(name, cmd)
+        if row["code"] and not name.startswith("setup ") and row["code"] != 124:
+            again = once(name, cmd)
+            if not again["code"]:
+                row = {**again, "secs": round(row["secs"] + again["secs"], 1), "first": {"code": row["code"], "tail": row["tail"][-400:]}}
+        rows.append(row)
+        if row["code"] and name.startswith("setup "):
             break                                     # nothing after a failed setup would mean anything
     failed = [r for r in rows if r["code"]]
-    red = "; ".join(f"{r['name']} failed (exit {r['code']}): {r['tail'].splitlines()[-1] if r['tail'] else r['cmd']}" for r in failed)
-    if not recipe["checks"]:
-        red = red or ""
-    return {"ok": not failed, "sha": sha, "checks": rows, "red": red[:600], "proved": bool(recipe["checks"])}
+    # the last line alone can be a summary ("VERIFY FAILED: speed") whose cause is a few lines up: the next run needs both
+    red = "; ".join(f"{r['name']} failed (exit {r['code']}): {' | '.join(line.strip()[:200] for line in r['tail'].splitlines()[-4:] if line.strip()) or r['cmd']}"
+                    for r in failed)
+    return {"ok": not failed, "sha": sha, "checks": rows, "red": red[:900], "proved": bool(recipe["checks"]),
+            "flaky": [r["name"] for r in rows if r.get("first")]}
 
 
 def touched(tree: Path, base: str) -> list:
@@ -197,6 +211,8 @@ def risk(files: list, recipe: dict, proof: dict | None = None) -> tuple:
         why.append("the recipe names no check, so nothing was proved")
     if proof is not None and not proof.get("ok"):
         why.append("its proof is red")
+    if proof is not None and proof.get("flaky"):
+        why.append(f"{', '.join(proof['flaky'])} failed once and passed when run again on the same commit")
     if not files:
         why.append("the change is empty")
     return ("high" if why else "low"), why
@@ -205,8 +221,9 @@ def risk(files: list, recipe: dict, proof: dict | None = None) -> tuple:
 def block(proof: dict, grade: tuple) -> str:
     """The proof as the part of a PR body a person reads and the next look checks against the PR's head commit."""
     level, why = grade
-    rows = [f"| `{r['name']}` | `{r['cmd'][:60]}` | {'passed' if not r['code'] else 'FAILED (exit %d)' % r['code']} | {r['secs']} s |"
-            for r in proof["checks"]]
+    said = lambda r: ("FAILED (exit %d)" % r["code"] if r["code"] else                                           # noqa: E731
+                      "passed on the second run (the first: exit %d)" % r["first"]["code"] if r.get("first") else "passed")
+    rows = [f"| `{r['name']}` | `{r['cmd'][:60]}` | {said(r)} | {r['secs']} s |" for r in proof["checks"]]
     out = [PROOF.format(sha=proof["sha"]), f"### Proof (run by the factory on `{proof['sha'][:10]}`, not by the worker)", "",
            "| check | command | result | time |", "|---|---|---|---|", *(rows or ["| (none) | the recipe names no check | not proved | |"]), "",
            f"**Risk: {level.upper()}**" + (": " + "; ".join(why) if why else ": small, proved, and away from everything the recipe guards")]
@@ -306,6 +323,12 @@ def selftest() -> int:
         bad += ["a change over max_lines was graded low"] * (risk([("small.py", 401)], recipe, green)[0] != "high")
         bad += ["a change with a red proof was graded low"] * (risk([("small.py", 1)], recipe, proof)[0] != "high")
         bad += ["a repo with no check was graded low"] * (risk([("small.py", 1)], {**recipe, "checks": {}}, green)[0] != "high")
+        once = f'"{sys.executable}" -c "import os, sys; seen = os.path.exists(\'.seen\'); open(\'.seen\', \'w\').close(); sys.exit(0 if seen else 7)"'
+        shaky = prove(top, {**recipe, "checks": {"shaky": once}})
+        grade = risk([("small.py", 1)], recipe, shaky)
+        bad += ["a check that failed once and passed when run again was called red, or its first failure was hidden"] * (
+            not shaky["ok"] or shaky.get("flaky") != ["shaky"] or "passed on the second run" not in block(shaky, grade))
+        bad += ["a change whose proof needed a second run was graded low"] * (grade[0] != "high")
         text = block(proof, (level, why))
         bad += ["the proof block does not vouch for its commit"] * (not vouched(text, proof["sha"]) or vouched(text, "0" * 40) or vouched(text, ""))
         bad += ["the proof block hides the failed check"] * ("FAILED (exit 3)" not in text or "Risk: HIGH" not in text)

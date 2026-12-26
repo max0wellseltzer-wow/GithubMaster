@@ -217,6 +217,7 @@ def change(hide: set[str], show: set[str], force: bool = False) -> list[str]:
     """Hide and show names in every target file. Returns what it refused."""
     mine, refused = owned(), []
     core = names_file(CORE_FILE)
+    did, theirs = set(), set()                 # hidden by this call; hidden before by someone else
     for f in targets():
         data = _read(f)                        # read right before writing: Claude Code writes these files too
         cur = dict(data.get("skillOverrides") or {})
@@ -225,7 +226,10 @@ def change(hide: set[str], show: set[str], force: bool = False) -> list[str]:
         for n in hide:
             if cur.get(n) == "off" and not force:
                 continue                       # someone switched it off; stricter than hiding
+            if cur.get(n) == HIDE and n not in mine:
+                theirs.add(n)                  # the owner's own choice stays the owner's to undo
             new[n] = HIDE
+            did.add(n)
         for n in show:
             if cur.get(n) != HIDE:
                 continue
@@ -239,7 +243,7 @@ def change(hide: set[str], show: set[str], force: bool = False) -> list[str]:
         if new != cur:
             data["skillOverrides"] = new
             _write(f, data)
-    mine = (mine | hide) - {n for n in show if not any(n in r for r in refused)}
+    mine = (mine | did - theirs) - {n for n in show if not any(r.startswith(f"{n} in ") for r in refused)}
     STATE.mkdir(parents=True, exist_ok=True)
     OWNED.write_text(json.dumps(sorted(mine), indent=0), encoding="utf-8")
     return sorted(set(refused))
@@ -271,6 +275,7 @@ def cmd_plan(days: int, go: bool) -> int:
 
 def cmd_find(words: list[str]) -> int:
     lib, hid = skills(), hidden_now()
+    off = {n for f in targets() for n, v in overrides(f).items() if v == "off"}
     shelf = {n: md for n, md in library().items() if n not in lib}   # skill-library/ skills are not installed; find them too
     lib = {**lib, **shelf}
     ws = [w.lower() for w in " ".join(words).split()]   # a quoted phrase is several words
@@ -282,7 +287,8 @@ def cmd_find(words: list[str]) -> int:
         if score and all(w in hay for w in ws[:1]):
             rows.append((score, n, d, md))
     for score, n, d, md in sorted(rows, key=lambda r: (-r[0], r[1]))[:15]:
-        tag = ("HIDDEN: Read and follow " + str(md) if n in hid
+        tag = ("switched off by the owner: ask before using it" if n in off
+               else "HIDDEN: Read and follow " + str(md) if n in hid
                else "library, not installed: Read and follow " + str(md) if n in shelf
                else "listed: Skill tool or /" + n)
         print(f"{n}  [{tag}]\n    {d[:220]}")
@@ -435,6 +441,8 @@ def selftest() -> int:
         local.write_text(json.dumps(lj), encoding="utf-8")
         eq(len(change(set(), {"alpha-one"})), 1, "refuses to undo a choice the shelf did not make")
         eq(overrides(local)["alpha-one"], HIDE, "Max's choice kept")
+        change({"alpha-one"}, set())
+        eq("alpha-one" in owned(), False, "hiding what Max had hidden does not make it the shelf's")
         eq(len(list((STATE / "backups").iterdir())) > 0, True, "backups written")
     HOME, PROJECTS, STATE, OWNED, KEEP_FILE, CORE_FILE = saved
     print("selftest OK" if ok else "selftest FAILED")

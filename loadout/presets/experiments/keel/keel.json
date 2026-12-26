@@ -1,12 +1,15 @@
 {
  "name": "keel",
  "start_bytes": 3000,
- "for": "A context/data system, not a start pack: everything worth remembering is kept as data by code (the owner's words word for word, edits, checks, obligations) and only a budgeted projection enters the context, at session boundaries or when new owner words override old ones. A Stop gate holds a session while an obligation is open. Cost side: the slim tool surface (core tools, no subagents), capped reads, long outputs cut to head and tail, a 1h cache. Memory pieces that write start text (packet.state, compact.base, fractal, graphify) are left out: keel replaces them; stack them back on for big repos.",
+ "for": "A context/data system, not a start pack: everything worth remembering is kept as data by code (the owner's words word for word, edits, checks, obligations) and only a budgeted projection enters the context, at session boundaries or when new owner words override old ones. A Stop gate holds a session while an obligation is open. Cost side: the slim tool surface (core tools; subagents and workflows only while ultra code is on), capped reads, long outputs cut to head and tail, a 1h cache. Memory pieces that write start text (packet.state, compact.base, fractal, graphify) are left out: keel replaces them; stack them back on for big repos.",
  "pieces": [
+  "moments.base",
   "deny.base",
   "tools.core --no-agents",
+  "tools.ultra",
   "trim.pointer",
   "compact.window",
+  "budget.tide+hold",
   "keel.os",
   "reads.changed"
  ],
@@ -25,14 +28,14 @@
   "skillListingMaxDescChars": 250
  },
  "workflow": [
-  "PRESET keel (context/data system: data on disk, a register in context, obligations enforced)",
+  "PRESET keel (data on disk, a register in context, obligations enforced)",
   "Find with tools, never guess. Fewest calls: chain grep -rn, find and wc in one command; batch independent calls. Read line ranges, never whole big files.",
   "Stop as soon as the answer is known. Smallest edit that does the job; run the repo's own tests once.",
-  "Reply: the answer only, no preamble or recap. Code, commands and errors stay exact and whole.",
-  "Skills, web and helper agents are switched off here to save room. If a task needs one, say so: a line `Skill`, `WebSearch`, `WebFetch` or `Agent` in config/tools-kept.txt gives it back two starts later.",
+  "Reply: only what is new to the owner; their own point said back only if unsure of it. No preamble or recap. Code, commands and errors stay exact and whole.",
+  "Skills, web and helper agents are off here. In ultra code Workflow and Agent arrive after your first tool call. If a task needs one otherwise, say so: a line `Skill`, `WebSearch`, `WebFetch` or `Agent` in config/tools-kept.txt gives it back two starts later.",
   "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
   "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
  ],
- "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents. Taken out 2026-12-24 after each was switched on and off alone: tools.lean (tools.core denies all of its tools), plugins.lean (saved nothing here), cache.keep (Claude Code asks the same question itself, and where nobody can answer it refused the owner's own /model), BASH_MAX_OUTPUT_LENGTH 12000 (hid the verdict of a failing test), the Skeleton style (removes nothing on current models and adds a reminder to every step: its five rules are steps here now), autoMemoryEnabled false (hid the memory the owner already had).",
- "measured": "PROVEN 2026-12-19 by soupGHM.py proven keel: headroom-exam, haiku, 6 runs beside bare's 21, all RIGHT, cost 0.536x bare, RIGHT +28.6 points. Three-session held-out exam (tally hard sheet, haiku), 8 paired rounds against bone-ledger: 9,9,9,9,8,9,8,9 (6 of 8 perfect, mean 8.75) at $0.0229 and 442k tokens a task, against 9,7,7,9,6,9,9,9 (5 of 8, mean 8.12) at $0.0285 and 510k. keel never left an owed change undone nor missed the session-2 correction. workshop/research/2026-12-18_keel/RESULTS.md. Measured before the repairs of 2026-12-24 (leaves_out); not run again since. Not yet on crownGHM's other panels: crownGHM.py missing keel."
+ "leaves_out": "start-text memory (packet.state, compact.base, start.layers ledger, memory.base): keel keeps the same facts as data and shows them only at boundaries; search maps (graphify, fractal): they need a build and add start text, stack them on for big repos; rtk.base: -5% to +1% in 1,740 runs; subagents: tools.core --no-agents, except while ultra code is on (tools.ultra, Max, 2026-12-26). Taken out 2026-12-24 after each was switched on and off alone: tools.lean (tools.core denies all of its tools), plugins.lean (saved nothing here), cache.keep (Claude Code asks the same question itself, and where nobody can answer it refused the owner's own /model), BASH_MAX_OUTPUT_LENGTH 12000 (hid the verdict of a failing test), the Skeleton style (removes nothing on current models and adds a reminder to every step: its five rules are steps here now), autoMemoryEnabled false (hid the memory the owner already had). A Stop guard for replies that say the owner's point back (asked 2026-12-26): sending one reply back re-reads the context, about 2,000 output tokens' worth at 100k, to save the 33 or so an echo costs; and counting shared words missed most of the echoes in a real chat. One reply step holds the rule instead.",
+ "measured": "PROVEN 2026-12-19 by soupGHM.py proven keel: headroom-exam, haiku, 6 runs beside bare's 21, all RIGHT, cost 0.536x bare, RIGHT +28.6 points. Three-session held-out exam (tally hard sheet, haiku), 8 paired rounds against bone-ledger: 9,9,9,9,8,9,8,9 (6 of 8 perfect, mean 8.75) at $0.0229 and 442k tokens a task, against 9,7,7,9,6,9,9,9 (5 of 8, mean 8.12) at $0.0285 and 510k. keel never left an owed change undone nor missed the session-2 correction. workshop/research/2026-12-18_keel/RESULTS.md. Measured before the repairs of 2026-12-24 (leaves_out); not run again since. moments.base was added the same day: 0 bytes at start, and in scripted sessions no wrong refusal and the same cost or less (workshop/research/2026-12-24_pieces-at-their-moment/README.md). The reply step was reworded 2026-12-26 (its effect not measured). Not yet on crownGHM's other panels: crownGHM.py missing keel."
 }

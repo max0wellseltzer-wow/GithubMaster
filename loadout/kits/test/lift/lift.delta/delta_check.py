@@ -1,9 +1,10 @@
-"""delta_check.py: every NEW installer's docstring has `nearest: <piece>; delta: <one sentence>`, and the piece exists.
+"""delta_check.py: every NEW piece's installer has `nearest: <piece>; delta: <one sentence>` in its docstring, and the piece exists.
 
     python -S -B .claude/hooks/delta_check.py       exit 0 when all pass (or no installer is new), 1 with the faults
     python delta_check.py --selftest
 
-New = an install.py that git shows as added or untracked (porcelain A, ?? or AM). Its docstring must hold a line
+A check for GithubMaster itself and no other project: it judges only kits|guards|checks/.../<name.variant>/install.py.
+New = such a file that git shows as added or untracked (porcelain A, ?? or AM). Its docstring must hold a line
 `nearest: <piece>; delta: <sentence>`. <piece> must be a folder or a .py file of that name in the checkout (.git,
 node_modules and .claude left out). `nearest: none (<reason>)` is let through when it gives a reason; it is read,
 never refused for being none. Reads only; it never writes, and it prints nothing but the faults and one OK line.
@@ -20,12 +21,13 @@ import tempfile
 from pathlib import Path
 
 LINE = re.compile(r"^\s*nearest:\s*(.+?)\s*(?:;|$)\s*(?:delta:\s*(.*))?$", re.M | re.I)
+PIECE = re.compile(r"(?:^|/)(?:kits|guards|checks)/(?:.+/)?[\w-]+\.[\w-]+/install\.py$")
 SKIP = {".git", "node_modules", ".claude"}
 
 
 def added(top: Path) -> list[Path]:
     out = subprocess.run(["git", "status", "--porcelain", "-uall"], cwd=top, capture_output=True, text=True).stdout
-    return [top / x[3:].strip().strip('"') for x in out.splitlines() if x[:2].strip() in ("A", "??", "AM") and x.rstrip().endswith("install.py")]
+    return [top / x[3:].strip().strip('"') for x in out.splitlines() if x[:2].strip() in ("A", "??", "AM") and PIECE.search(x[3:].strip().strip('"'))]
 
 
 def exists(top: Path, name: str) -> bool:
@@ -82,6 +84,11 @@ def selftest() -> int:
     bad += [f"a ghost piece passed: {got!r}"] * ("does not exist: ghost.piece" not in got)
     bad += [f"none with no reason passed: {got!r}"] * ("new.bare/install.py: says nearest: none with no reason" not in got)
     bad += [f"judged a good one: {got!r}"] * ("new.ok" in got or "new.none" in got)
+    # 2026-12-24: an ordinary project's own install.py was refused for want of the line
+    for plain in ("install.py", "tools/install.py", "deploy/v1.2/install.py"):
+        (top / plain).parent.mkdir(parents=True, exist_ok=True)
+        (top / plain).write_text('"""Installs the app."""\n', encoding="utf-8")
+    bad += [f"judged an install.py that is no piece's: {check(top)}"] * ("Installs" in str(check(top)) or len(check(top)) != 3)
     for item in bad:
         print("  " + item)
     print("lift.delta FAILED" if bad else "lift.delta OK")

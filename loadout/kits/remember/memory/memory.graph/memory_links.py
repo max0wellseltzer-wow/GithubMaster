@@ -103,7 +103,7 @@ def write_rules(root: Path, tied: dict[str, list[dict]]) -> int:
     shutil.rmtree(out, ignore_errors=True)
     if not tied:
         return 0
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)       # another session's start may have made it since the line above
     ranked = sorted(tied.items(), key=lambda item: (-len(item[1]), item[0]))[:LIMIT]
     for path, found in ranked:
         name = re.sub(r"[^A-Za-z0-9._-]", "_", path.strip("/"))
@@ -278,6 +278,16 @@ def selftest() -> int:
         bad += ["a refused swap changed the graph"] * ("memory" in (tmp / GRAPH).read_text(encoding="utf-8"))
     finally:
         os.replace, time.sleep = swap, doze
+    # two sessions start at once: the other start makes the rules folder again between this one's remove and its make
+    # (ghm gauntlet, `parallel`, on the PC 2026-12-24: FileExistsError, WinError 183, and the start hook exits 1)
+    clear, shutil.rmtree = shutil.rmtree, lambda *args, **more: None
+    try:
+        twice = write_rules(tmp, tied)
+    except FileExistsError:
+        twice = -1
+    finally:
+        shutil.rmtree = clear
+    bad += ["a start beside another start crashed on the rules folder the other had just made"] * (twice != first[1])
     (tmp / LOCK).write_text("", encoding="utf-8")
     bad += ["the graph was written during a rebuild"] * (write_graph(tmp, tied) != 0)
     long = [{"date": "2026-11-20", "type": "facts", "title": "t" * 80, "path": "memory/x.md", "stale": False}] * 40

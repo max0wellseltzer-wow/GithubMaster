@@ -1,4 +1,4 @@
-"""Past a mark of context, tell the owner in one line to /clear: the handbrief is written and comes back, no summary paid.
+"""Past a mark of context, tell the owner in one line to /clear: the handbrief brings the last task back, no summary paid.
 
     python <GithubMaster>/loadout/kits/remember/compact/compact.seal/install.py <repo> [--at <tokens>]
     python install.py --selftest
