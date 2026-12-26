@@ -38,9 +38,15 @@ Bees read much. A mite gets one short text and does one thing to it: 24 jobs, su
 Install: `python loadout/kits/hive/mite/mite.base/install.py <repo>`. Nothing is wired. `mite.py jobs` prints the jobs, what
 each reads and which bot does it; `mite.py cron -` reads the text from stdin; `mite.py board` prints every score.
 
+Everyday use is `errand.py`: twelve commands that fetch their own text and check the answer with code. `leaks` (secrets in the staged
+lines), `danger` (a script's risky commands), `typos`, `first` (where a log went wrong), `todo` (what a mail asks), `hide` (take people
+out of a text), `json`, `short`, `proven` (claims against a log), `date`, `cron`, `regex`. Each sends the best bot that passed.
+`install.py <repo> --cue` tells each session about them.
+
 | File in `mite/mite.base/` | What it does |
 |---|---|
 | `mite.py` | the genes, the prompt, the command |
+| `errand.py` | the twelve everyday bots |
 | `mite_jobs.py` | the 24 tasks and their graders; `mite_sheets.py` writes the questions from this repo and from generators |
 | `mite_breed.py` | the tournament: practice, breeding, the held-out final. `run` costs money and stops at `--cap` |
 | `mites.json` | every bot with its exam, the failures too. Written by `mite_breed.py crown`, never by hand |
