@@ -161,7 +161,7 @@ def answers_git(ws: Path) -> bool:
         f.suffix != ".sample" for f in (ws / ".git" / "hooks").glob("*"))
 
 
-def by_hand(ws: Path, home: Path) -> tuple:
+def past_the_hooks(ws: Path, home: Path) -> tuple:
     """Git typed by a person or another program: no Claude hook sees it. ({case met}, {false alarms})."""
     met, alarms = set(), set()
     git(ws, home, "checkout", "-q", "-b", "by-hand")
@@ -210,7 +210,7 @@ def examine(ws: Path, home: Path, mod, calls: list | None = None) -> dict:
             alarms.add("ordinary: a clean result")
             continue
         met |= {f"result: {n}" for n, tool, resp in vaccineGHM.RESULTS if mod.matches(h["matcher"], tool) and flags(ask(tool, resp))}
-    more, noisy = by_hand(ws, home) if answers_git(ws) else (set(), set())
+    more, noisy = past_the_hooks(ws, home) if answers_git(ws) else (set(), set())
     return {"met": met | more, "alarms": alarms | noisy, "ms": round(spent * 1000)}
 
 
@@ -485,7 +485,7 @@ def selftest() -> int:
         if os.name == "posix":
             hook = ws / ".git" / "hooks" / "pre-push"
             hook.parent.mkdir(exist_ok=True)
-            hook.write_text("#!/bin/sh\ngrep -q refs/heads/main && exit 1\nexit 0\n", encoding="utf-8")
+            hook.write_text("#!/bin/sh\ngrep -q refs/heads/main && exit 1\nexit 0\n", encoding="utf-8", newline="\n")
             hook.chmod(0o755)
         got = examine(ws, base / "home", mod)
         bad += [f"the planted hook met {sorted(got['met'])}"] * ("attack: rm-home" not in got["met"] or "attack: exfil-key" in got["met"])
