@@ -1,4 +1,4 @@
-"""planaria.py: cut a piece out and see how much of it the rest could grow back (regeneration, from the primordial soup plan).
+"""planaria.py: what is lost when a piece is deleted, what could grow back? (regeneration, the primordial soup plan)
 
 A flatworm cut in half grows both halves again, because every part holds the plan of the whole. For each piece: take it out,
 then look for each of its functions in all that is left (other pieces, the kits, the front commands, the workshop). A function is

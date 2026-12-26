@@ -1,0 +1,90 @@
+{
+ "args": {
+  "bug": "a.py:1 evaluates user input",
+  "root": "."
+ },
+ "stubs": {
+  "root-cause": {
+   "skill_dir": ".claude/skills/variant-analysis",
+   "statement": "input reaches eval without a check",
+   "origin": {
+    "file": "a.py",
+    "line": 1,
+    "snippet": "eval(x)"
+   },
+   "exact_pattern": "eval\\(x\\)",
+   "axes": [
+    {
+     "id": "ax1",
+     "kind": "identifier",
+     "description": "names",
+     "hints": [
+      "exec"
+     ]
+    },
+    {
+     "id": "ax2",
+     "kind": "identifier",
+     "description": "names",
+     "hints": [
+      "exec"
+     ]
+    },
+    {
+     "id": "ax3",
+     "kind": "identifier",
+     "description": "names",
+     "hints": [
+      "exec"
+     ]
+    }
+   ]
+  },
+  "baseline": {
+   "match_count": 1,
+   "locations": [
+    "a.py:1"
+   ],
+   "matches_origin": true,
+   "source_file_count": 10
+  },
+  "sweep:": {
+   "candidates": [
+    {
+     "file": "b.py",
+     "line": 2,
+     "snippet": "exec(y)",
+     "why": "same sink"
+    }
+   ],
+   "patterns_tried": [
+    {
+     "pattern": "exec",
+     "level": 1,
+     "tool": "rg",
+     "matches": 1
+    }
+   ]
+  },
+  "triage:": {
+   "verdicts": [
+    {
+     "file": "b.py",
+     "line": 2,
+     "is_variant": true,
+     "severity": "high",
+     "confidence": "high",
+     "reasoning": "no check"
+    }
+   ]
+  }
+ },
+ "returns": [
+  "root_cause",
+  "confirmed",
+  "variants",
+  "swept_to_dry",
+  "axes_unswept",
+  "report"
+ ]
+}

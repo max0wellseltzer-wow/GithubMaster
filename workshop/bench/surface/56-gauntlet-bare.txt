@@ -1,0 +1,8 @@
+# command: ghm gauntlet
+    ghm gauntlet <ws> [<ws> ...]      every hook the settings run, on a copy, under each strain; exit 1 on a finding
+    ghm gauntlet <ws> --quick         only the hooks of the cheap, frequent events (the physiotherapist's own list)
+    ghm gauntlet <ws> --only cp1252   one strain (may repeat)
+    ghm gauntlet <ws> --no-own        skip the workspace's own gauntlet and replay tests
+    ghm gauntlet --list               the strains, and what each one replays
+    python loadout/gauntletGHM.py --selftest
+[exit 2]

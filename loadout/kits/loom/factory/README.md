@@ -33,7 +33,8 @@ on the issue and the label `factory:working` is added.
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
 proved at the PR's exact commit, green, small, and outside every high-risk path. Everything else waits for you.
-After a merge it watches the default branch; a red one is reverted by a pull request.
+After a merge it watches the default branch; a red one is reverted by a pull request. A check that did not run there
+(cancelled, never given a runner) is not green: you are told which, and the ticket stays open.
 
 Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"`, then the same command with
 `tick` in place of `add "a title"`. `ghm factory` alone prints every word it knows.
@@ -65,7 +66,8 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
   (this one's layout guard) got its work left there, and the folder committed as a file; what the machine ignores
   locally was not ignored in the clone; a later run that changed nothing left its branch unproved; a check that
   flaps bought a paid run (a red check is now run once more, a red proof is run again before any worker, and such
-  a change is graded high risk); and a cancelled check was counted as green.
+  a change is graded high risk); and a cancelled check was counted as green, on the PR and on main after the merge.
+  The owner merged 577; the factory recorded it and watched main.
 - Not proved: a merge by the factory and the revert against the real GitHub, and the workflow on GitHub Actions.
   Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.

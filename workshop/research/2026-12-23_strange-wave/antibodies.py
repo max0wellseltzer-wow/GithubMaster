@@ -1,4 +1,4 @@
-"""antibodies.py: every past incident against every guard alone, and what nothing would catch (PR 493's Vaccination record).
+"""antibodies.py: which past incidents does no guard catch, or only one? (PR 493's Vaccination record)
 
 The antigens are GHM's own scars: the dated lines of workshop/bench/incidents.txt, and the hostile payloads of vaccineGHM.
 The antibodies are all pieces that act before a tool runs, each installed by itself (with what it says it needs) in a throwaway repo. vaccineGHM asks

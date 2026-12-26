@@ -1,6 +1,6 @@
-"""route.dupspawn: refuses a Task whose brief was already sent in this session.
+"""route.dupspawn: refuses a helper (Agent, once named Task) whose brief was already sent in this session.
 
-    PreToolUse hook (matcher Task):  python -S -B .claude/hooks/route_dupspawn.py --hook
+    PreToolUse hook (matcher Agent|Task):  python -S -B .claude/hooks/route_dupspawn.py --hook
     python route_dupspawn.py --selftest
 
 Card 172, bred from route.dispatch x route.cardpatch (mediant): dispatch sends, cardpatch rewrites; this child hashes each
@@ -33,7 +33,7 @@ def key(brief: str) -> str:
 
 
 def reply(ev: dict) -> dict | None:
-    if ev.get("tool_name") != "Task":
+    if ev.get("tool_name") not in ("Agent", "Task"):
         return None
     top = kit.root(ev)
     ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
@@ -60,7 +60,10 @@ def selftest() -> int:
     tagged = reply(ev("Task", prompt="Read src/a.py. [d:0a1b2c3d]"))
     bad += ["a repeat with an id tag was let through"] * (tagged is None)
     bad += ["a different brief was refused"] * (reply(ev("Task", prompt="Read src/b.py.")) is not None)
-    bad += ["a non-Task tool was judged"] * (reply(ev("Bash", command="ls")) is not None)
+    for name in ("Agent", "Task"):                     # the tool's name today, and before Claude Code 2.1.63
+        reply(ev(name, prompt=f"Read {name}.py."))
+        bad += [f"a repeat was let through under the name {name}"] * (reply(ev(name, prompt=f"Read {name}.py.")) is None)
+    bad += ["a tool that starts no helper was judged"] * (reply(ev("Bash", command="ls")) is not None)
     return kit.report("route.dupspawn", bad)
 
 
