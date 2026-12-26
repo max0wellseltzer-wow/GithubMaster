@@ -1,12 +1,15 @@
 """decide.voice: keeps the audience's own words (pain, dream, doubt) and scores copy against them.
 
-    UserPromptSubmit hook:  python -S -B .claude/hooks/decide_voice.py --hook     `voice: pain: <their words>`
+    UserPromptSubmit hook:  python -S -B .claude/hooks/decide_voice.py --hook     `voice: pain: <their words>`, and
+                            once a session, on a prompt that asks for copy: that docs/voice.md is there, and --score
     python -S -B .claude/hooks/decide_voice.py --score <page or copy files...>  which of their words the copy says back
     python decide_voice.py --selftest
 
 Copy that repeats the audience's language back to them is read as "they get me"; copy in the builder's words is
 not. A prompt `voice: <kind>: <words>` (kind: pain, dream, doubt; none given is `said`) appends a dated line to
-docs/voice.md, word for word: research findings, a customer's message, a forum line. --score reads the copy (tags
+docs/voice.md, word for word: research findings, a customer's message, a forum line. A later prompt that asks for
+copy to be written (a headline, a landing page, a post) is told to read that file first and to score the result; a
+test, a style or a file to copy is not such a prompt. --score reads the copy (tags
 stripped) and counts a phrase as echoed when half or more of its words that carry meaning appear; it prints each
 kind's share and the phrases the copy never says back. docs/voice.md is tracked: the owner commits it.
 """
@@ -23,9 +26,15 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 FILE = Path("docs") / "voice.md"
+STATE = "decide-voice.json"
 KINDS = ("pain", "dream", "doubt", "said")
 STOP = set("that this with have from they them their what when your just like than then into been were will would "
            "could should about over more most very really want feel make every some only also even still".split())
+
+COPY = re.compile(r"\b(?:re-?)?(?:write|draft|word|phrase|polish|punch up|come up with)\b[^.\n]{0,60}?\b(?:(?:web|sales|ad|marketing|"
+                  r"launch|page|site|hero|email)?\s?copy|headlines?|taglines?|slogans?|(?:landing|sales|home|product|pricing)\s?page|"
+                  r"hero (?:section|text)|(?:social|linkedin|launch) posts?|tweets?|newsletter|ads?|product description)\b", re.I)
+WORK = re.compile(r"\b(?:tests?|specs?|css|scripts?|functions?|components?|handlers?|routes?|endpoints?|quer(?:y|ies)|code|copy (?:of|the|it|this|that|to))\b", re.I)
 
 
 def meaning(text: str) -> set:
@@ -42,10 +51,25 @@ def entries(top: Path) -> list:
     return [(m.group(1), m.group(2)) for m in found if m and m.group(1) in KINDS]
 
 
+def reminded(ev: dict, text: str) -> dict | None:
+    """Once a session, when the prompt asks for copy and their words are kept: where they are, and how to score."""
+    if not COPY.search(text) or WORK.search(text):
+        return None
+    top, sid = kit.root(ev), str(ev.get("session_id") or "")
+    kept = entries(top)
+    if not kept or (sid and kit.load(top, STATE).get("session") == sid):
+        return None
+    kit.save(top, STATE, {"session": sid})
+    here = Path(__file__).resolve()
+    tool = here.relative_to(top).as_posix() if here.is_relative_to(top) else here.as_posix()
+    return kit.context("UserPromptSubmit", f"[decide.voice] {FILE.as_posix()} keeps {len(kept)} line(s) in the audience's own words. Read it "
+                       f"before you write this copy and say them back; then `python -S -B {tool} --score <file>` names those the copy never says.")
+
+
 def reply(ev: dict) -> dict | None:
     text = kit.prompt(ev).strip()
     if not text.lower().startswith("voice:"):
-        return None
+        return reminded(ev, text)
     body = text[6:].strip()
     kind, _, rest = body.partition(":")
     kind, body = (kind.strip().lower(), rest.strip()) if kind.strip().lower() in KINDS and rest.strip() else ("said", body)
@@ -101,6 +125,15 @@ def selftest() -> int:
     bad += ["pain not echoed"] * (rows["pain"][:2] != (1, 1))
     bad += ["dream echoed wrongly"] * (rows["dream"][:2] != (0, 1) or "Boston" not in rows["dream"][2][0])
     bad += ["said not echoed"] * (rows["said"][0] != 1)
+    ask = lambda text, sid: str(reply({**ev(text), "session_id": sid}) or "")
+    told = ask("Write the landing page copy", "new")
+    bad += ["a later session that writes copy was not told of their words"] * ("docs/voice.md" not in told or "--score" not in told)
+    bad += ["told twice in one session"] * bool(ask("Now draft the headline", "new"))
+    for n, text in enumerate(("write a test for the landing page", "copy the landing page to dist", "fix the hero headline's colour",
+                              "write a post-commit hook", "rewrite the store so it is faster", "write the README")):
+        bad += [f"spoke on work that is not copy: {text}"] * bool(ask(text, f"o{n}"))
+    (top / FILE).unlink()
+    bad += ["spoke of a file that is not there"] * bool(ask("Write the landing page copy", "none"))
     return kit.report("decide.voice", bad)
 
 

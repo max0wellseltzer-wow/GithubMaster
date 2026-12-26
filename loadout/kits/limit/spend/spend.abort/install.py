@@ -15,10 +15,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE)]
 sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
 import settings_merge  # noqa: E402
 
-DEFAULTS = {"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Agent": 40}
+from spend_abort import DEFAULTS  # noqa: E402
 
 
 def install(repo: Path) -> None:

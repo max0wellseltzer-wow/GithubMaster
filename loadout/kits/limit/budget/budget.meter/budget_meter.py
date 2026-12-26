@@ -11,7 +11,9 @@ the cold one: the next turn after the cache has gone (a pause past its lifetime)
 write_lifetime is 5m or 1h, the cache write the session last made in that read (a request that wrote as much of each
 is 1h); with none there it is priced at 1h, the dearer, and says "1h (no write seen)". "turn" counts the user messages in that read that are neither tool
 results nor meta events. At UserPromptSubmit, and only once the context has passed GHM_PRICE_THRESHOLD tokens
-(150000 when unset or not a whole number), it prints one line into context.
+(150000 when unset or not a whole number), it prints one line into context: once a session, and again each time the
+context has grown by another STEP (50,000) tokens; after a compaction the count starts anew. What it last said is
+kept by session in .claude/state/price-told.json.
 The same JSON is also written to .claude/layers/price.json: the price layer, the one file of the layer contract
 (ticket 19, "Waiting on Max"; the layer reader is settings_merge.layer). Only this piece writes it. The state file
 stays, so a reader of .claude/state/price.json keeps working.
@@ -37,6 +39,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 UNKNOWN, DEFAULT, TAIL = "unknown-model", 150000, 400_000     # TAIL: bytes read from the transcript's end
+STEP = 50_000             # tokens the context grows by before the line is said again
 PARTS = ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
@@ -194,6 +197,26 @@ def check(path: str, prices: dict) -> dict:
             "median_ratio": ratios[len(ratios) // 2] if ratios else None}
 
 
+def again(state: Path, session: str, tokens: int, threshold: int) -> bool:
+    """True when this session has not heard the line yet, or not since its context grew by STEP; keeps the size it
+    is told at. Under the threshold the size is forgotten, so a compacted session hears it anew. No session: True."""
+    if not session:
+        return tokens > threshold
+    path = state / "price-told.json"
+    try:
+        heard = json.loads(path.read_text(encoding="utf-8"))
+        heard = {str(k): int(v) for k, v in heard.items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        heard = {}
+    last = heard.pop(session, None)
+    speak = tokens > threshold and (last is None or tokens >= last + STEP or tokens < last - STEP)
+    now = tokens if speak else last if tokens > threshold else None
+    if now != last:
+        kept = dict(list(heard.items())[-19:], **({session: now} if now is not None else {}))   # the last twenty sessions
+        path.write_text(json.dumps(kept) + "\n", encoding="utf-8")
+    return speak
+
+
 def reply(told: dict, threshold: int = DEFAULT) -> str:
     """Write price.json (the state file and the price layer); return the line for the context, or "" when there is
     nothing to say."""
@@ -204,14 +227,17 @@ def reply(told: dict, threshold: int = DEFAULT) -> str:
     root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".") / ".claude"
     for folder, body in ((root / "state", found), (root / "layers", dict(found, layer="price"))):
         folder.mkdir(parents=True, exist_ok=True)
+        if not (folder / ".gitignore").exists():         # its files are never the repo's own work, whoever runs this script
+            (folder / ".gitignore").write_text("*\n", encoding="utf-8")
         (folder / "price.json").write_text(json.dumps(body) + "\n", encoding="utf-8")
-    if told.get("hook_event_name") != "UserPromptSubmit" or "context_tokens" not in found or found["context_tokens"] <= threshold:
+    if told.get("hook_event_name") != "UserPromptSubmit" or "context_tokens" not in found or not again(
+            root / "state", str(told.get("session_id") or ""), found["context_tokens"], threshold):
         return ""
     cost = found["next_turn_usd_at_read_price"]
     price = f"at least ${cost:.2f} (list price, all of it read from a warm cache)" if cost != UNKNOWN else f"a price not known ({UNKNOWN})"
     return (f"budget.meter: this conversation is {found['context_tokens']:,} tokens; every further turn re-reads it, "
-            f"{price}, and many times that after a pause lets the cache go cold. The cheaper road: write a "
-            f"handoff of what is done and what is next, /clear, and go on from the handoff.")
+            f"{price}, and many times that after a pause lets the cache go cold. The cheaper road, at the next good "
+            f"stop: write a handoff of what is done and what is next, and tell the owner to /clear and go on from it.")
 
 
 if __name__ == "__main__":

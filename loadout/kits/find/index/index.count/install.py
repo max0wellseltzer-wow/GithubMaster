@@ -62,6 +62,12 @@ def selftest() -> int:
     skewed = count.fit(texts, [c * (3 if i == 4 else 1) for i, c in enumerate(exact)])
     bad += ["a file that counts three times the others did not raise the worst miss"] * (skewed["worst_pct"] <= 3)
 
+    kinds = [f"# Part {i}\n\n" + "".join(f"The {'very ' * (n % 4)}long-winded {w} costs {n * i},00 (see `{w}_{n}`).\n" for n in range(9 + i))
+             for i, w in enumerate(("tokenisation", "of", "internationalisation", "a", "row", "misunderstandings", "ab", "store", "x", "counter", "it", "responsibilities"))]
+    quarter = count.fit(kinds + ["ok\n", "a b\n"], [round(len(t) / 4) for t in kinds + ["ok\n", "a b\n"]])
+    bad += [f"files that count one token for four bytes were fitted with a worst miss of {quarter['worst_pct']}%"] * (quarter["worst_pct"] > 3)
+    bad += ["texts too short to tell anything were counted into the fit"] * (quarter["files"] != 12)
+
     def estimate(*args: str) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-S", "-B", str(tool), "estimate", "a.txt", *args], cwd=repo, capture_output=True, text=True)
 

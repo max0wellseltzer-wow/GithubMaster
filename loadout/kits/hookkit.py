@@ -437,6 +437,13 @@ def transcript(ev: dict) -> list:
     return rows
 
 
+def transcripts_home() -> Path:
+    """Where Claude Code keeps the transcripts of the project this is run in: every sign of its path but letters and
+    digits becomes `-` in the folder's name."""
+    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+
+
 def stopping(ev: dict) -> list:
     """The transcript rows of what is stopping: the helper's own at SubagentStop (the event's transcript_path is still the
     main session's there), with the last message added when the file does not hold it yet. Raises OSError when unreadable."""

@@ -4,14 +4,16 @@
     python watch_design.py --selftest
 
 The system is the colours named by CSS custom properties in the workspace (index.design reads them). An edit to a
-style-bearing file that writes a raw colour is answered once per colour: the token that holds that exact value
-(use var(--name)), or, when none does, the nearest token and how far it is (use it, or add the new colour to the
-system on purpose). Silent when the workspace has no colour tokens, for files that carry no style, and for colours
+style-bearing file that writes a raw colour (as a value: after a style property, a colour attribute or name, or in a
+bracketed class; never a link's #target, an issue number, an #id or a comment) is answered once per colour: the
+token that holds that exact value (use var(--name)), or, when none does, the nearest token and how far it is (use
+it, or add the new colour to the system on purpose). Silent when the workspace has no colour tokens, for files that carry no style, and for colours
 written as var(--...). It refuses nothing: the edit is already made; the next one can use the token.
 """
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -29,12 +31,26 @@ def written(ask: dict) -> str:
     return "\n".join(parts)
 
 
+SHEETS = {".css", ".scss", ".sass", ".less"}
+NOISE = re.compile(r"/\*.*?\*/|<!--.*?-->|\burl\([^)]*\)", re.S)
+VALUE = re.compile(r":([^;{}]*)(?=[;}]|$)")                                   # in a style sheet: what a property is set to
+STYLE = re.compile(r"(?:[\w-]*(?:colou?r|background|border|shadow|fill|stroke|outline|accent|gradient|\bbg)[\w-]*|--[\w-]+)[\"']?"
+                   r"\s*[:=]\s*\{?\s*[\"'`]?([^;{}<>\n\"'`]*)|\[(#[0-9a-fA-F]{3,8})\]", re.I)     # in a page or a component
+
+
+def colours(text: str, suffix: str) -> set:
+    """Each raw colour the text gives something, one spelling each."""
+    text = NOISE.sub(" ", text)
+    values = VALUE.findall(text) if suffix in SHEETS else [a or b for a, b in STYLE.findall(text)]
+    return {design.canon(c) for value in values for c in design.COLOUR.findall(value)}
+
+
 def reply(ev: dict) -> dict | None:
     ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
     name = str(ask.get("file_path") or "")
     if Path(name).suffix.lower() not in design.STYLED:
         return None
-    raw = {design.canon(c) for c in design.COLOUR.findall(written(ask))}
+    raw = colours(written(ask), Path(name).suffix.lower())
     tokens = design.scan(kit.root(ev))["tokens"] if raw else {}
     if not tokens or not raw:
         return None
@@ -67,6 +83,16 @@ def selftest() -> int:
     bad += ["missed the near one"] * ("#e2462e is in no token; nearest --brand" not in said)
     multi = say(reply(ev("b.html", edits=[{"new_string": "<p style='color:rgb(17,17,17)'>"}])))
     bad += ["missed a MultiEdit rgb"] * ("--ink" not in multi)
+    # a # that is no colour: a link's target, an issue number, an id, a comment; honest pages are full of them
+    quiet = {"p.html": "<a href=\"#abc\">x</a> <a href='#facade'>y</a> <p>Fixed: issue #123, see: #456</p><b id=\"#add\">",
+             "a.css": "#facade { margin: 0 } a:hover #abc { top: 0 } /* color: #123 is gone */ i{ fill:url(#fade) }",
+             "b.jsx": "const to = '#abc'; // color of #123\n<Link to=\"#dad\">", "c.vue": "<a href=\"#bed\">background</a>"}
+    for path, text in quiet.items():
+        bad += [f"called no colour a colour in {path}: {say(reply(ev(path, new_string=text)))}"] * (reply(ev(path, new_string=text)) is not None)
+    for path, text in {"p.html": "<p style=\"border: 1px solid #e0442c\">", "q.html": "<style>h1{color:#e0442c}</style>", "s.html": "<svg fill='#e0442c'>",
+                       "b.jsx": "<p style={{color: '#e0442c'}}>", "d.jsx": "const brandColor = \"#e0442c\"", "e.tsx": "<p className=\"bg-[#e0442c]\">",
+                       "c.vue": "  background: linear-gradient(#e0442c, #fff);", "t.scss": "$accent: #e0442c;", "a.css": "h1 {\n  box-shadow:\n    0 0 1px #e0442c\n}"}.items():
+        bad += [f"missed the token's colour in {path}"] * ("is the token --brand" not in say(reply(ev(path, new_string=text))))
     (top / "tokens.css").unlink()
     bad += ["spoke with no system"] * (reply(ev("a.css", new_string="h1{color:#123456}")) is not None)
     return kit.report("watch.design", bad)

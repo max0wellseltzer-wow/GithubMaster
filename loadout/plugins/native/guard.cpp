@@ -6,16 +6,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <set>
 
 using kit::Json;
 
 namespace {
 
 std::string path_of(const Json& ev) { return ev["tool_input"]["file_path"].text(); }   // str(... or "")
-
-bool word_char(char c, const char* extra) {
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || std::strchr(extra, c);
-}
 
 }  // namespace
 
@@ -659,32 +656,19 @@ GHM_HOOK(secrets_write) {
                      "env var or a git-ignored file and write only the variable's name here.");
 }
 
-// ---- kits/limit/dry/dry.switch ----------------------------------------------------------------------------
+// ---- kits/limit/scope/scope.path --------------------------------------------------------------------------
 namespace {
-bool writes(const std::string& command) {
-    static const std::regex quiet(R"(\d*>&\d+|&?\d*>>?\s*/dev/null)");
-    static const std::regex rest(R"(\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|reset|checkout)\b)"
-                                 R"(|\bsed\s+(?:-\w+\s+)*-i|\b(?:pip3?|npm)\s+install\b|>)");
-    std::string text = std::regex_replace(py::shadow(command), quiet, "");     // \w \d \s \b as Python's re
-    for (const char* verb : {"tee", "rm", "mv", "cp", "mkdir", "touch"}) {     // (?<![\w./-])verb(?![\w/.-])
-        size_t n = std::strlen(verb);
-        for (size_t at = text.find(verb); at != std::string::npos; at = text.find(verb, at + 1)) {
-            bool before = at > 0 && word_char(text[at - 1], "./-");
-            bool after = at + n < text.size() && word_char(text[at + n], "/.-");
-            if (!before && !after) return true;
-        }
-    }
-    return std::regex_search(text, rest);
+std::string drop_right(std::string s, const std::string& chars) {                       // str.rstrip(chars)
+    while (!s.empty() && chars.find(s.back()) != std::string::npos) s.pop_back();
+    return s;
+}
+bool there(const fs::path& top, const std::string& word) {                       // (top / word).exists()
+    std::error_code e;
+    if (word.empty()) return true;
+    return !kit::unencodable(word) && fs::exists(top / kit::pathlib(word), e) && !e;
 }
 }  // namespace
 
-GHM_HOOK(dry_switch) {
-    if (!fs::is_regular_file(kit::root(ev) / ".claude" / "dry")) return Json();
-    if (ev["tool_name"].str == "Bash" && !writes(kit::command(ev))) return Json();
-    return kit::deny("dry mode: read-only. `python .claude/hooks/dry_switch.py off` ends it (the owner decides)");
-}
-
-// ---- kits/limit/scope/scope.path --------------------------------------------------------------------------
 GHM_HOOK(scope_path) {
     static const std::regex said(R"(^\s*scope:\s*(\S+))", std::regex::icase);
     fs::path top = kit::root(ev);
@@ -693,8 +677,16 @@ GHM_HOOK(scope_path) {
     if (ev["hook_event_name"].str == "UserPromptSubmit") {
         std::vector<std::string> m;                          // \s and \S as Python's re reads them
         if (!py::search(said, kit::prompt(ev), &m)) return Json();
+        std::string word = drop_right(m[1], "`'\"");
+        word.erase(0, std::min(word.find_first_not_of("`'\""), word.size()));
+        if (!there(top, word)) word = drop_right(word, ".,;");
+        bool off = py::lower(word) == "off";
+        if (!off && (word.empty() || !there(top, word)))
+            return kit::context("UserPromptSubmit", "[scope.path] No such path here: " + word + ". Tell the owner: " +
+                (scopes.has(sid) ? "edits stay limited to " + py::str_of(scopes[sid]) + "."
+                                 : std::string("nothing is limited yet.")));
         scopes.erase(sid);
-        if (m[1] != "off") scopes.set(sid, m[1]);
+        if (!off) scopes.set(sid, word);
         kit::save(top, "scope-path.json", scopes);
         return kit::context("UserPromptSubmit", "[scope.path] " + (scopes.has(sid)
             ? "Edits are limited to " + scopes[sid].str + ". `scope: off` lifts it."
@@ -718,20 +710,34 @@ GHM_HOOK(wip_cap) {
     fs::path top = kit::root(ev);
     long long cap = 0;                               // int(GHM_WIP or 12): where int() raises, the hook says nothing
     if (!py::to_int(kit::getenv_or("GHM_WIP", "12"), &cap)) return Json();
-    std::vector<std::string> files;
+    std::set<std::string> now;
     std::istringstream lines(kit::git(top, "status --porcelain -uall"));
     for (std::string line; std::getline(lines, line);) {
-        if (line.size() < 3) { files.push_back(""); continue; }
+        if (line.size() < 3) { now.insert(""); continue; }
         std::string name = line.substr(3);
         size_t arrow = name.rfind(" -> ");
         if (arrow != std::string::npos) name = name.substr(arrow + 4);
         while (!name.empty() && name.front() == '"') name.erase(0, 1);
         while (!name.empty() && name.back() == '"') name.pop_back();
-        if (std::find(files.begin(), files.end(), name) == files.end()) files.push_back(name);
+        now.insert(name);
+    }
+    std::string sid = ev["session_id"].text();       // what was loose at the session's first edit is the owner's
+    std::set<std::string> files = now;
+    if (!sid.empty()) {
+        Json state = kit::load(top, "wip-cap.json");
+        if (state["sid"].kind != Json::Str || state["sid"].str != sid) {
+            Json before = Json::array();
+            for (const std::string& name : now) before.arr.push_back(name);
+            state = Json::object();
+            state.set("sid", sid);
+            state.set("before", before);
+            kit::save(top, "wip-cap.json", state);
+        }
+        for (const Json& name : state["before"].arr) files.erase(name.str);
     }
     bool inside = false;
     std::string rel = kit::rel_to(fs::path(path).is_absolute() ? fs::path(path) : top / path, top, &inside);
-    if (!inside || (long long)files.size() <= cap || std::find(files.begin(), files.end(), rel) != files.end()) return Json();
+    if (!inside || (long long)files.size() <= cap || now.count(rel)) return Json();
     return kit::deny("[wip.cap] " + std::to_string(files.size()) + " files are uncommitted: commit a savepoint before "
                      "touching another file.");
 }
