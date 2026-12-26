@@ -395,10 +395,12 @@ GHM_HOOK(mainpush_refuse) {
     std::map<std::string, std::string> on, spots;      // checkout -> the branch the line stepped onto; folder -> its checkout
     std::map<std::string, Argv> told;                  // checkout -> the push settings the line made
     fs::path here = cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd));        // where `cd` has taken the line
+    // here / "" would end in a separator, and on Windows `-C "C:\\x\\"` keeps its closing quote from git
+    auto inside = [&](const std::string& where) { return where.empty() ? here : here / fs::path(kit::fs_bytes(where)); };
     auto spot = [&](const fs::path& at) -> const std::string& {
-        std::string& known = spots[at.string()];
+        std::string& known = spots[at.u8string()];
         if (known.empty()) known = py::strip(kit::git(at, "rev-parse --show-toplevel"));
-        if (known.empty()) known = fs::absolute(at / "x").lexically_normal().parent_path().string();
+        if (known.empty()) known = fs::absolute(at / "x").lexically_normal().parent_path().u8string();
         return known;
     };
     auto branch_at = [&](const fs::path& at) {
@@ -412,7 +414,7 @@ GHM_HOOK(mainpush_refuse) {
         if (!pushes(w, got)) {
             GitWords g;
             if (gitwords(w, g)) {
-                fs::path at = here / fs::path(kit::fs_bytes(g.where));
+                fs::path at = inside(g.where);
                 auto now = [&] { return branch_at(at); };
                 std::string said = settings(w, now);
                 if (!said.empty()) told[spot(at)].push_back(said);
@@ -426,7 +428,7 @@ GHM_HOOK(mainpush_refuse) {
             continue;
         }
         if (dry(w)) continue;
-        fs::path dir = here / fs::path(kit::fs_bytes(got.where));
+        fs::path dir = inside(got.where);
         auto branch = [&] { return branch_at(dir); };
         auto local = [&] { return py::split(kit::git(dir, "branch --format=" + kit::arg("%(refname:short)"))); };
         Argv names;
