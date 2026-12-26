@@ -1,6 +1,6 @@
 """guard.running: refuses a Bash kill, pkill, taskkill, systemctl stop or crontab -r that would stop work this session did not start.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_running.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_running.py --hook
     python guard_running.py --selftest
 
 Why: card 302, bred from running-guard x the guard.envdump pattern (crossover). running-guard checks that a task is
@@ -258,6 +258,7 @@ def answered(ev: dict) -> bool:
 
 
 def reply(ev: dict, session: int = 0) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash" or not targets(kit.command(ev)):
         return None
     why = judge(kit.command(ev), session or session_pid(proc_table(), os.getppid()), str(ev.get("session_id") or ""))
