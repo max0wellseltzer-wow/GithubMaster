@@ -16,7 +16,7 @@ that does not match costs no process and no word. Two kinds:
 
 `when`, all must hold: prompt, command, path, output, reply (regexes, case ignored: the owner's own words, the shell
 command, the file's path, the tool's answer, Claude's last message), not_prompt, not_command, not_path, bytes (the answer
-is at least this long), has (one of these files or globs is in the checkout), helper (true: only inside a helper agent).
+is at least this long), has and not_has (one of these files or globs is, or none is, in the checkout), helper (true: only inside a helper agent).
 Rules that hold for every row, so a crowd of pieces stays quiet:
     a piece another hook of this workspace already runs is left to that hook
     a piece that fails, or that writes no answer, is as if it were not there (its error goes to `list`)
@@ -127,6 +127,9 @@ class Scene:
         for key, want in when.items():
             if key == "has":
                 if not any(self.has(p) for p in want):
+                    return False
+            elif key == "not_has":
+                if any(self.has(p) for p in want):
                     return False
             elif key == "helper":
                 if bool(self.ev.get("agent_id")) != want:
