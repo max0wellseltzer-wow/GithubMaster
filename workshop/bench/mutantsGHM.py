@@ -7,6 +7,10 @@ can be an equivalent mutant (the same behaviour), which only a person can judge.
         [--sample N] [--seed S] [--json FILE]     # N=0 tries every site; default N=25
     python -B workshop/bench/mutantsGHM.py --all [--sample 25] [--seed 1] [--budget SECONDS] [--jobs 4] [--json FILE]
                                                   # every piece that has a selftest; one table
+    python -B workshop/bench/mutantsGHM.py --changed [--base REF] [--sample 25]
+                                                  # only the lines you changed since REF (default: where your branch left
+                                                  # origin/master), committed or not: which of them could be wrong with
+                                                  # every selftest still green? exit 1 when any could
     python -B workshop/bench/mutantsGHM.py --selftest
 
 Mutants (ast finds each site; the source text is changed at the site's own position, so the rest of the file is
@@ -52,7 +56,9 @@ from __future__ import annotations
 
 import argparse
 import ast
+import contextlib
 import hashlib
+import io
 import json
 import os
 import random
@@ -284,10 +290,20 @@ def stage(unit: Path, root: Path) -> list[Path]:
     """Copy into root (a `loadout` folder) what a unit's selftest needs; returns the copy of the unit, first. A unit
     under loadout/ gets all of loadout/ (about 4 MB): pieces read the files beside them (stacks, presets, the
     settings_merge library), and a copy of the piece alone fails for those. Only the unit's files are ever planted.
-    A unit outside loadout/ (the selftest's own fixture) is copied alone, with settings_merge."""
+    A tool elsewhere in GithubMaster gets loadout/ and the files of its own folder. Anything else (the selftest's own
+    fixture) is copied alone, with settings_merge."""
     if unit.resolve().is_relative_to(LOADOUT.resolve()):
         shutil.copytree(LOADOUT, root, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
         return [root / rel_of(unit)]
+    top = LOADOUT.parent.resolve()
+    if unit.is_file() and unit.resolve().is_relative_to(top):     # a workshop tool: it finds loadout/ and the tools beside it
+        shutil.copytree(LOADOUT, root, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"), dirs_exist_ok=True)
+        folder = root.parent / unit.resolve().parent.relative_to(top)
+        folder.mkdir(parents=True, exist_ok=True)
+        for path in unit.parent.iterdir():
+            if path.is_file():
+                shutil.copy2(path, folder / path.name)
+        return [folder / unit.name]
     shutil.copy2(LOADOUT / "settings_merge.py", root / "settings_merge.py")
     dest = root / rel_of(unit)
     if unit.is_file():
@@ -339,8 +355,27 @@ def shown(text: str, limit: int = 60) -> str:
     return (first[:limit] + "...") if len(first) > limit else first
 
 
-def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> dict:
-    """Plant mutants in a copy of one unit and run its selftests on each. See the docstring."""
+def lines_since(repo: Path, base: str = "") -> dict[Path, set[int]]:
+    """Each .py file changed since base, and the numbers of its new or changed lines as it is now. An untracked file is
+    new whole."""
+    def git(*words):
+        return subprocess.run(["git", "-C", str(repo), "-c", "core.quotePath=false", *words], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
+    base = base or git("merge-base", "HEAD", "origin/master").strip() or "HEAD"
+    out, path = {}, None
+    for line in git("diff", "-U0", "--no-color", "--no-ext-diff", "--no-prefix", base, "--", "*.py").splitlines():
+        if line.startswith("+++ "):
+            path = None if line == "+++ /dev/null" else repo / line[4:].rstrip("\t")
+        elif line.startswith("@@ ") and path:
+            first, _, many = re.search(r"\+(\d+)(,(\d+))?", line).groups()
+            out.setdefault(path, set()).update(range(int(first), int(first) + int(many if many is not None else 1)))
+    for name in git("ls-files", "--others", "--exclude-standard", "--", "*.py").splitlines():
+        out[repo / name] = set(range(1, len((repo / name).read_text(encoding="utf-8", errors="replace").splitlines()) + 1))
+    return {p: lines for p, lines in out.items() if lines and p.is_file()}
+
+
+def score(unit: Path, sample: int, seed: int, deadline: float | None = None, only: dict[Path, set[int]] | None = None) -> dict:
+    """Plant mutants in a copy of one unit and run its selftests on each; with `only`, just on those lines of its files.
+    See the docstring."""
     name = rel_of(unit)
     result = {"piece": name, "status": "scored", "tried": 0, "caught": 0, "timeouts": 0, "invalid": 0, "sites": 0,
               "partial": False, "base_secs": 0.0, "survivors": [], "mutants": []}
@@ -374,8 +409,10 @@ def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> 
         result["canary"] = "pass"
         pool = []
         for path in sorted(texts, key=lambda q: q.as_posix()):
+            lines = None if only is None else {n for p, ns in only.items() if copy_of.get(p) == path for n in ns}
             for a, b, kind, repl in sites_of(texts[path]):
-                pool.append((path, a, b, kind, repl))
+                if lines is None or texts[path].count("\n", 0, a) + 1 in lines:
+                    pool.append((path, a, b, kind, repl))
         result["sites"] = len(pool)
         order = random.Random(f"{seed}/{name}").sample(pool, len(pool))   # the same seed gives the same draw
         chosen = []
@@ -400,7 +437,8 @@ def score(unit: Path, sample: int, seed: int, deadline: float | None = None) -> 
             path.write_text(original, encoding="utf-8", newline="")
             caught = verdict != "pass"
             line = original.count("\n", 0, a) + 1
-            where = (("loadout/" if unit.is_dir() or unit.parent == LOADOUT else "") + path.relative_to(root).as_posix())
+            where = (("loadout/" if unit.is_dir() or unit.parent == LOADOUT else "") + path.relative_to(root).as_posix()
+                     if path.is_relative_to(root) else path.relative_to(root.parent).as_posix())
             mutant = {"file": where, "line": line, "kind": kind, "orig": shown(original[a:b]) or "(nothing)",
                       "mutant": shown(repl) if repl else "(deleted)", "before": original.split("\n")[line - 1].rstrip("\r"),
                       "after": new.split("\n")[line - 1].rstrip("\r"), "verdict": verdict, "caught": caught,
@@ -666,6 +704,27 @@ def selftest() -> int:
             problems.append(f"guard_sites: {kinds}")
         if top_alternatives(r"a(b|c)|[x|y]|\|z") != ["a(b|c)", "[x|y]", r"\|z"]:
             problems.append("top_alternatives cut inside a group, a class or an escape")
+        # --changed: only lines that changed since the base, in a tool of its own beside the pieces and in a new file
+        repo = tmp / "changed"
+        repo.mkdir()
+        tail = "\n\ndef selftest():\n    return 0 if old(1) == 2 and new(1) == 2 else 1\n\n\nif __name__ == '__main__':\n    raise SystemExit(selftest())\n"
+        (repo / "tool.py").write_text("def old(x):\n    return x + 1\n\n\ndef new(x):\n    return 2" + tail, encoding="utf-8")
+        (repo / "same.py").write_text("y = 1\n", encoding="utf-8")
+        for words in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/nonexistent", "commit", "-qm", "a"]):
+            subprocess.run(["git", "-C", str(repo), *words], check=True, capture_output=True)
+        (repo / "tool.py").write_text("def old(x):\n    return x + 1\n\n\ndef new(x):\n    spare = 7\n    return x + 1" + tail, encoding="utf-8")
+        (repo / "added.py").write_text("a = 1\nb = 2\n", encoding="utf-8")
+        lines = {p.name: n for p, n in lines_since(repo).items()}
+        if lines != {"tool.py": {6, 7}, "added.py": {1, 2}}:
+            problems.append(f"--changed read the lines wrong: {lines}")
+        only = score(repo / "tool.py", 0, 1, None, {repo / "tool.py": lines.get("tool.py", set())})
+        if {m["line"] for m in only["mutants"]} != {6, 7} or {m["line"] for m in only["survivors"]} != {6}:
+            problems.append(f"--changed planted outside the changed lines, or judged them wrong: {only['mutants']}")
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = score_changed(repo, argparse.Namespace(base="", sample=0, seed=1, jobs=1, json=None))
+        if code != 1 or "no selftest  added.py" not in said.getvalue() or "SURVIVED tool.py:6" not in said.getvalue():
+            problems.append(f"--changed said {code}: {said.getvalue()[-300:]}")
         print("mutantsGHM selftest: the fixture's good() is caught, its loose() survives, the file is untouched")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -674,10 +733,38 @@ def selftest() -> int:
     return 1 if problems else 0
 
 
+def score_changed(repo: Path, a: argparse.Namespace) -> int:
+    """--changed: every unit under loadout/ with a changed line, and only those lines. 0: every planted bug was caught."""
+    touched, units = lines_since(repo, a.base), {}
+    for path, lines in touched.items():
+        unit = unit_of(path) if path.is_relative_to(LOADOUT) else path
+        units.setdefault(unit, {})[path] = lines
+    ready = {u: only for u, only in units.items() if any(has_selftest(p) for p in py_files(u))}
+    for unit in units.keys() - ready.keys():
+        print(f"no selftest  {rel_of(unit)}: nothing would notice a mistake in what you changed there")
+    with ThreadPoolExecutor(max(1, a.jobs)) as pool:
+        results = list(pool.map(lambda u: score(u, a.sample, a.seed, None, ready[u]), sorted(ready)))
+    results = [r for r in results if r["sites"] or r["status"] != "scored"]
+    for res in results:
+        report(res)
+    missed, tried = sum(len(r["survivors"]) for r in results), sum(r["tried"] for r in results)
+    print(f"your changed lines: {tried} small bugs planted, {tried - missed} caught, {missed} missed" + (
+        ". Each one missed is a line that could be wrong with every selftest green: add the case that tells them apart, "
+        "or drop the code if nothing can." if missed else "") if tried else "your changed lines: nothing there to plant a bug in")
+    unread = [r["piece"] for r in results if r["status"] != "scored"]
+    if unread:
+        print(f"NOT CHECKED: {', '.join(unread)} (why is on its line above)")
+    if a.json:
+        Path(a.json).write_text(json.dumps(results, indent=1), encoding="utf-8")
+    return 1 if missed or unread or units.keys() - ready.keys() else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Plant bugs in a piece and see which its selftest misses.")
     ap.add_argument("piece", nargs="?", help="a piece's folder, a file, or its name (lift.decider)")
     ap.add_argument("--all", action="store_true", help="every piece that has a selftest")
+    ap.add_argument("--changed", action="store_true", help="only the lines changed since --base")
+    ap.add_argument("--base", default="", help="--changed: compare with this commit (default: the merge base with origin/master)")
     ap.add_argument("--sample", type=int, default=25, help="mutants per piece; 0 tries every site")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--budget", type=float, default=1500, help="--all: seconds for the whole run")
@@ -690,6 +777,8 @@ def main(argv: list[str] | None = None) -> int:
     if a.all:
         results = score_every_piece(a.sample, a.seed, a.budget, a.jobs)
         table(results)
+    elif a.changed:
+        return score_changed(HERE.parents[1], a)
     elif a.piece:
         try:
             unit = resolve(a.piece)
