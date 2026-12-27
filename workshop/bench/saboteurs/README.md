@@ -20,13 +20,13 @@ After a new round of repairs: `--range A..B` plants those. A new line in `proofs
 | | whole broken versions | single faults | all |
 |---|---|---|---|
 | planted | 91 | 238 | 329 |
-| caught | 88 | 193 | 281 |
+| caught | 89 | 195 | 284 |
 | of those, only because the old code no longer fits today's tests (a crash) | 18 | 56 | 74 |
-| missed | 3 | 45 | 48 |
-| missed, and shown to do harm by a reproducer | 2 | 22 | **24** |
+| missed | 2 | 43 | 45 |
+| missed, and shown to do harm by a reproducer | 1 | 21 | **22** |
 
 Left out before planting: 9 files whose piece the smaller GHM does not have, 48 that a later change has overwritten, 113
-that changed words only. The other 24 misses change wording, an unused import or a case nobody could build a reproducer for.
+that changed words only. The other 23 misses change wording, an unused import, or something no reproducer was found for.
 Three of the 22 (`nap_stale.py:1`, `blindspot.py:1`, `mcpgate.py:3`) are cuts that never stood alone in history: the hole
 they show (nothing runs that command) is real, the fault itself is made.
 
@@ -34,28 +34,41 @@ they show (nothing runs that command) is real, the fault itself is made.
 
 | | Piece | Damage nobody would have noticed | Saboteur |
 |---|---|---|---|
-| 1 | gate.still | a failing check that prints a fresh temp folder sends the session back for ever | `327a05157:still_gate.py:0` |
-| 2 | watch.retro, watch.todos, watch.reverts | in a partial clone git fetches every old file, one by one | `fa9838488:watch_retro.py:0`, `a13aed946:watch_todos.py:0`, `37c3bc8d8:watch_reverts.py:1` |
-| 3 | trim.jsonkeys | an answer cut inside an emoji ends the hook, so the whole of it is read | `194d9fe05:trim_jsonkeys.py:2` |
-| 4 | spend.abort | the owner's limit on helpers is never reached when the tool is called Task | `69f71caa4:spend_abort.py:1` |
-| 5 | lift.numbers | a plain answer is sent back because of a command run for an earlier message | `d7677a535:lift_numbers.py:2` |
-| 6 | pharmacist.base | for a project with its own .venv it hands out `pip install`, which changes another Python | `937794af9:pharmacistGHM.py:3` |
-| 7 | nap.links | links that work (`My%20File.md`, `/top.md`, `[[notes/plan]]`) are told as dead | `06d46819b:nap_links.py:1`, `:3` |
-| 8 | recall.blindspot, nap.stale, tools.mcpgate, budget.price | the command the owner is offered ends in an error or a refusal | `c8cc3723e:blindspot.py:1`, `9380e0df7:nap_stale.py:1`, `23733d0c8:tools_mcpgate.py:3`, `46f9d3333:price_tag.py:1` |
-| 9 | assay.order | a test whose setup breaks when the order is turned round is not named | `46024f7d0:assay_order.py:2` |
-| 10 | guard.running | a process that has ended counts as running, so stopping it is refused | `3391b2540:guard_running.py:3` |
-| 11 | budget.meter | its price files stand in git status as new work | `380ddd478:budget_meter.py:1` |
-| 12 | compact.lossdiff | 1,234,567 is told as lost in splinters | `fc0f748b1:compact_lossdiff.py:1` |
-| 13 | pharmacist.base | one package with damaged metadata ends the whole check | `937794af9:pharmacistGHM.py:2` |
-| 14 | watch.reverts, watch.retro, page.cta | an answer that sounds sure when half the history is not there; a wrong count | `37c3bc8d8:watch_reverts.py:2`, `fa9838488:watch_retro.py:1`, `e48aa6828:page_cta.py:4` |
+| 1 | watch.retro, watch.todos, watch.reverts | in a partial clone git fetches every old file, one by one | `fa9838488:watch_retro.py:0`, `a13aed946:watch_todos.py:0`, `37c3bc8d8:watch_reverts.py:1` |
+| 2 | trim.jsonkeys | an answer cut inside an emoji ends the hook, so the whole of it is read | `194d9fe05:trim_jsonkeys.py:2` |
+| 3 | spend.abort | the owner's limit on helpers is never reached when the tool is called Task | `69f71caa4:spend_abort.py:1` |
+| 4 | lift.numbers | a plain answer is sent back because of a command run for an earlier message | `d7677a535:lift_numbers.py:2` |
+| 5 | pharmacist.base | for a project with its own .venv it hands out `pip install`, which changes another Python | `937794af9:pharmacistGHM.py:3` |
+| 6 | nap.links | links that work (`My%20File.md`, `/top.md`, `[[notes/plan]]`) are told as dead | `06d46819b:nap_links.py:1`, `:3` |
+| 7 | recall.blindspot, nap.stale, tools.mcpgate, budget.price | the command the owner is offered ends in an error or a refusal | `c8cc3723e:blindspot.py:1`, `9380e0df7:nap_stale.py:1`, `23733d0c8:tools_mcpgate.py:3`, `46f9d3333:price_tag.py:1` |
+| 8 | assay.order | a test whose setup breaks when the order is turned round is not named | `46024f7d0:assay_order.py:2` |
+| 9 | guard.running | a process that has ended counts as running, so stopping it is refused | `3391b2540:guard_running.py:3` |
+| 10 | budget.meter | its price files stand in git status as new work | `380ddd478:budget_meter.py:1` |
+| 11 | compact.lossdiff | 1,234,567 is told as lost in splinters | `fc0f748b1:compact_lossdiff.py:1` |
+| 12 | pharmacist.base | one package with damaged metadata ends the whole check | `937794af9:pharmacistGHM.py:2` |
+| 13 | watch.reverts, watch.retro, page.cta | an answer that sounds sure when half the history is not there; a wrong count | `37c3bc8d8:watch_reverts.py:2`, `fa9838488:watch_retro.py:1`, `e48aa6828:page_cta.py:4` |
+
+The 43 single faults were then planted together, one a file, and the whole of the gate's selftests, `checkup`, `surface`, `noargs`, `blocks`,
+`strain` and the two duplicate checks were run on them: `strain` caught one more (`69f71caa4:install.py:0`, and with it the
+whole version of that repair), which does no shown harm. None of the 22 was seen. The `speed` and `start` proofs were left out.
+
+## Is the smaller GHM just as good?
+
+For the pieces both versions have, yes, and not because of the tests. The 122 files planted here are the same bytes in both. 301
+installers are in both, 53 files of `loadout/` were rewritten for the smaller one, and each installer was run on a fresh project from both
+versions: 278 put down exactly the same files, and 23 refused in both the same way (a tool or another piece was missing). A
+control with one changed script was seen. So the 22 blind spots are blind spots of both versions.
+
+Not proven: those 23 installers, Windows and macOS, whether anyone misses the pieces that were left out, and what comes back
+off the shelf, which only its own selftest looks at.
 
 ## A test that nothing ran
 
 Ten more saboteurs, all in installers, were caught by one test only: `moments.base`'s installer, which installs all 127 pieces and
 compares the result. **GHM's own gate never ran it.** `benchGHM --selftests` runs a file for its `def selftest(`, and this one
-kept its test under `if "--selftest"` (so did `trim.diff`, `trim.quiet` and `trim.shell`). So for a commit those ten were missed
-too. On the newest master (5f1ef7cb3) that test was failing, with CI green: the table of moments no longer matched
-`guard.running`'s installer. Now all four have a `def selftest(`, the table is built again, and `blindGHM.py` names the next
+kept its test under `if "--selftest"` (so did `trim.diff`, `trim.quiet` and `trim.shell`). Nine of the ten were planted
+again under everything the gate does run: it saw one. Five of the ten are shown to do harm. On the newest master (5f1ef7cb3)
+that test was failing, with CI green: the table of moments no longer matched `guard.running`'s installer. Now all four have a `def selftest(`, the table is built again, and `blindGHM.py` names the next
 such file (`unheard`).
 
 ## Five checks for five kinds of hole (`blindGHM.py`)
@@ -68,7 +81,7 @@ A third of the pieces was held back, and the checks were frozen (sha256 4fd07dbf
 
 | | harmful misses | found by the five checks |
 |---|---|---|
-| pieces the checks were written from | 16 | 10 |
+| pieces the checks were written from | 14 | 8 |
 | pieces nobody had looked at | 8 | 2 |
 
 So they close kinds of hole, not most holes: one kind they were not written for goes past them.
@@ -87,10 +100,10 @@ nothing. Two more things seen, not mended here:
 
 | | guessed | was |
 |---|---|---|
-| whole versions missed | 3 | 3 |
-| single faults missed | 70 | 45 |
-| of those harmful | 35 | 22 |
-| catches only another piece's test made | 5 or fewer | 10, all by `moments.base`'s installer test |
+| whole versions missed | 3 | 2 |
+| single faults missed | 70 | 43 |
+| of those harmful | 35 | 21 |
+| catches only another piece's test made | 5 or fewer | 10, all by `moments.base`'s installer test, and 1 by `strain` |
 | unseen harmful misses the new checks find | 30% | 25% (2 of 8) |
 | where the harmful misses sit | installers, then pieces that remember between sessions, git history, hand-run commands | git history (5) and hand-run commands (5) first; installers none |
 
@@ -103,4 +116,5 @@ comparing the result is why none of them hides a fault.
 pass, lets the network in...) and each must be noticed. The first time two were not: a copy that kept its saboteur, and a
 locked room that could not start. A hostile saboteur in a made-up repo tries to overwrite the real files, kill the script,
 call out and leave a process behind. In real use the script voided its own first run, because one guard's test failed with
-nothing planted: that is how the read-only finding above came up.
+nothing planted: that is how the read-only finding above came up. Its room was once kinder than the gate's too: with a plain
+temp folder it called two faults missed that the gate, which hands out a folder with a space behind a link, does see.
