@@ -62,6 +62,10 @@ and `tests.syntax` (not for Python in a project with tests/, where `tests.autote
 | `dupes.graph`, `rebuild.notice` | need graphify installed: they cannot be on everywhere |
 | `rtk.base`, `reads.fence` | tested, and did not help |
 | `renameGHM` with names built from pieces | needed (Haiku broke callers in 16 of 16 runs) and written in pull request 580; wants its own moment once that merges |
+| `rescue.reflog`, `recall.ledger`, `compact.rejected` | next in line, by need: the way back after work was thrown away; the files already read, and the ideas already turned down, after a compaction. Each adds words where Claude hears none now, and none had a fair test of what that is worth |
+
+Pull request 648 lists every piece with no moment. Their one-line descriptions were read for this page, not their code; the ones not named here seem to answer a need the core has
+an answer to already, need another program, or are for one way of working.
 
 Switched off by Max on purpose (`.claude/switchboard.json`, 2026-12-19, in GithubMaster's own folder) and left off. The ones with a case:
 `read_ledger` (files read twice), `rejected` (options already turned down come back after a compaction; fired in a live session), `trim_same`
