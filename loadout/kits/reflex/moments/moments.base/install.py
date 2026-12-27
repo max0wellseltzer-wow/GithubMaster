@@ -156,8 +156,8 @@ def selftest() -> int:                                   # under this name, sinc
         repo.mkdir()
         who = {k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_PROJECT_DIR"} | {
             f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
-        git = lambda *a: subprocess.run(["git", *a], cwd=repo, env=who, capture_output=True, text=True, check=True)  # noqa: E731
-        git("init", "-q")
+        git = lambda *a: subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.hooksPath=.none", *a], cwd=repo, env=who, capture_output=True, text=True, check=True)  # noqa: E731
+        git("init", "-q", "--template=")
         for n in range(5):
             (repo / "a.py").write_text(f"x = {n}\n", encoding="utf-8")
             (repo / "test_a.py").write_text(f"assert {n} == {n}\n", encoding="utf-8")
@@ -182,7 +182,7 @@ def selftest() -> int:                                   # under this name, sinc
         for what, got in (("a session's start", tell("SessionStart", source="startup")), ("an ordinary prompt", tell("UserPromptSubmit", prompt="fix the failing test")),
                           ("a harmless command", tell("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}))):
             bad += [f"{what} is not silent: {got[:200]!r}"] * bool(got)
-        left = git("status", "--short", "-uall").stdout.splitlines()
+        left = git("status", "--porcelain", "-uall").stdout.splitlines()
         bad += [f"it left {line}" for line in left if "/.claude/" not in "/" + line[3:]]
         for item in bad:
             print("  " + item)

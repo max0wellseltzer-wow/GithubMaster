@@ -188,12 +188,16 @@ def carried(base: str, today: str, broken: str) -> str | None:
         return done.stdout.decode("utf-8") if done.returncode == 0 else None
 
 
+PLAIN = [x for key in ("core.autocrlf=false", "core.safecrlf=false", "commit.gpgsign=false", "core.hooksPath=.none", "color.ui=false", "log.showSignature=false",
+                       "gc.auto=0", "user.name=t", "user.email=t@t.invalid") for x in ("-c", key)]        # whatever this machine's git is set to
+
+
 def is_held(piece: str) -> bool:
     return int(hashlib.sha256(("saboteurs/" + piece).encode()).hexdigest(), 16) % 3 == 0
 
 
 def git(top: Path, *args: str) -> str:
-    done = subprocess.run(["git", "-C", str(top), *args], capture_output=True)
+    done = subprocess.run(["git", *PLAIN, "-C", str(top), *args], capture_output=True)
     if done.returncode:
         raise SystemExit(f"REFUSED: git {' '.join(args[:3])} in {top}: {done.stderr.decode('utf-8', 'replace').strip()[-200:]}\n"
                          "next: the repairs are in the history; a shallow clone needs `git fetch --unshallow`")
@@ -280,14 +284,15 @@ done
 mount -t tmpfs -o size=2g,mode=1777 none /tmp
 mount -o remount,bind,ro /
 mount -o remount,ro /mnt
-mkdir /tmp/home
+mkdir /tmp/home "/tmp/real dir"; ln -s "/tmp/real dir" "/tmp/a link"
 cd /mnt/ghm
 ulimit -f 262144; ulimit -d 6291456; ulimit -c 0
 exec setpriv --no-new-privs --bounding-set=-all --inh-caps=-all -- "$@"
 """
 # Our end of its stdin closes when this script is gone, however it went: then the room goes too, and unshare takes all in it along.
 KEEPER = 'exec 3<&0; "$@" 3<&- </dev/null & room=$!; (read -r _ <&3; kill -9 $room) 2>/dev/null & keep=$!; wait $room; code=$?; kill $keep; exit $code'
-ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/tmp/home", "TMPDIR": "/tmp", "LANG": "C.UTF-8",
+# as the gate runs them (benchGHM.in_scratch): a temp folder with a space in its name, reached through a link
+ENV = {"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "HOME": "/tmp/home", "TMPDIR": "/tmp/a link", "LANG": "C.UTF-8",
        "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0", "PYTHONDONTWRITEBYTECODE": "1"}
 
 
@@ -340,8 +345,8 @@ def copied_tree(tree: Path, dest: Path) -> Path:
             continue
         (dest / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest / name)
-    for args in (["init", "-q"], ["add", "-A", "-f"], ["-c", "user.name=t", "-c", "user.email=t@t.invalid", "commit", "-qm", "a copy", "--no-verify"]):
-        subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "gc.auto=0", *args], cwd=dest, check=True, capture_output=True)
+    for args in (["init", "-q", "--template="], ["add", "-A", "-f"], ["commit", "-qm", "a copy", "--no-verify"]):
+        subprocess.run(["git", *PLAIN, *args], cwd=dest, check=True, capture_output=True)
     return dest
 
 
@@ -665,8 +670,7 @@ def selftest(deep: bool = False) -> int:
     bad, locked = [], can_lock()
     with tempfile.TemporaryDirectory(prefix="saboteur-selftest-") as tmp:
         repo = Path(tmp).resolve() / "ghm"
-        who = ["-c", "user.name=t", "-c", "user.email=t@t.invalid"]
-        run = lambda *a: subprocess.run(["git", *who, *a], cwd=repo, check=True, capture_output=True)  # noqa: E731
+        run = lambda *a: subprocess.run(["git", *PLAIN, *a], cwd=repo, check=True, capture_output=True)  # noqa: E731
 
         def commit(say: str, files: dict) -> None:
             for rel, text in files.items():
@@ -675,7 +679,7 @@ def selftest(deep: bool = False) -> int:
             run("add", "-A")
             run("commit", "-qm", say)
         (repo / "loadout").mkdir(parents=True)
-        run("init", "-q", "-b", "main")
+        run("init", "-q", "--template=", "-b", "main")
         add, sly, slow = "loadout/k/x/x.add/add.py", "loadout/k/x/x.sly/sly.py", "loadout/k/x/x.slow/slow.py"
         door = socket.create_server(("127.0.0.1", 0))
         door.settimeout(.2)
