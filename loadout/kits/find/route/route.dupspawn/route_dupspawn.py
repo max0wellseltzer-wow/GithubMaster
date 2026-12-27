@@ -34,7 +34,7 @@ TOOLS = ("Agent", "Task")
 
 def key(brief: str) -> str:
     bare = re.sub(r"\s+", "", TAG.sub("", brief))
-    return hashlib.sha256(bare.encode("utf-8")).hexdigest()
+    return hashlib.sha256(bare.encode("utf-8", "replace")).hexdigest()
 
 
 def may_repeat(ev: dict, digest: str) -> bool:
