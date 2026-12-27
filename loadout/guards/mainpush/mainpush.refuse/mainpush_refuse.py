@@ -1,6 +1,6 @@
 """Refuses a `git push` that targets main or master: named in the refspec, or bare while that branch is checked out.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/mainpush_refuse.py
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/mainpush_refuse.py
     python mainpush_refuse.py --selftest
 
 Seen: `git push origin main`, `HEAD:main`, `x:refs/heads/master`, `+main`, a bare `git push` or `git push origin`
@@ -14,11 +14,14 @@ nor the environment sets goes to "ask". `heads/main` is main. A bare push asks g
 on a branch that tracks main, and matching, are seen, set by -c or in the config. Also read: an alias being set to such a
 push, a shell script the command runs (`./x.sh`, `bash x.sh`, `. x.sh`: refused only when it names main itself), python,
 node, perl or ruby code given with -c or -e, or in a file, that spells the push out, and `gh api` writing refs/heads/main.
+A PowerShell line, a .ps1 the line runs, and what Bash hands to pwsh, powershell or cmd are put in Bash words first (kit.posix), so
+`iex "git push origin main"`, `Start-Process git -ArgumentList ...`, `git @args` and `& $git push` are read as the pushes they are.
 The line is read in order: after `git checkout main`, `git switch main` or `git branch -M main`, a later `git push`,
 `git push origin HEAD` or `@` of the same line is judged from there, and after `git checkout -b feat` from feat; so are
 `git config push.default upstream` and `git branch -u origin/main`, and `cd` into another checkout. A push with --dry-run or -n sends nothing and passes.
 Not seen: a push in a compiled program, or in a script that a script runs; a script the same line writes and
-then runs; `git config alias.up push && git up origin main`; a worktree the same line adds and pushes from.
+then runs; `git config alias.up push && git up origin main`; a worktree the same line adds and pushes from; in PowerShell
+a function's own parameters, a .NET Process.Start, and a script block made from text and called by a variable.
 """
 
 from __future__ import annotations
@@ -57,7 +60,7 @@ def gitwords(words: list) -> tuple | None:
     """(the words from `git` on, index of the git subcommand, its -C directory, the -c settings), or None if not git."""
     while words[:1] == ["rtk"] or words[:2] == ["rtk", "proxy"]:        # rtk runs the command that follows
         words = words[2 if words[1:2] == ["proxy"] else 1:]
-    if not words or re.sub(r"\.exe$", "", words[0].replace("\\", "/").rsplit("/", 1)[-1], flags=re.I) != "git":
+    if not words or re.sub(r"\.exe$", "", words[0].replace("\\", "/").rsplit("/", 1)[-1], flags=re.I).lower() != "git":
         return None
     i, where, config = 1, "", []
     while i < len(words) and words[i].startswith("-"):
@@ -119,6 +122,8 @@ MOST = 200_000          # bytes of a script that are read
 def ran_code(words: list) -> tuple:
     """(kind, code or None, file or ""): `shell` for a file a shell runs, `code` for an interpreter's -c text or file."""
     name = words[0].replace("\\", "/").rsplit("/", 1)[-1]
+    if re.fullmatch(r"(?:pwsh|powershell)(?:\.exe)?", name, re.I):       # its -Command text: kit.as_bash reads it
+        return "powershell", None, next((w for w in words[1:] if w.lower().endswith(".ps1")), "")
     if name in SHELLS or name in ("source", "."):
         rest = [w for w in words[1:] if not w.startswith("-")]
         return ("shell", None, rest[0]) if rest and not any(re.fullmatch(r"-\w*c", w) for w in words[1:]) else ("", None, "")
@@ -164,6 +169,8 @@ def in_script(words: list, top: Path) -> bool:
             code = path.read_text(encoding="utf-8", errors="replace")
         except (OSError, ValueError):
             return False
+        if name.lower().endswith(".ps1"):
+            kind = "powershell"
         if kind == "file":
             first = code.split("\n", 1)[0]
             kind = "shell" if first.startswith("#!") and re.search(r"\b(?:ba|z|da)?sh\b", first) or name.endswith(".sh") else \
@@ -172,9 +179,9 @@ def in_script(words: list, top: Path) -> bool:
         return False
     if kind == "code":                          # ["git", "push", "origin", "main"] reads as the words it holds
         return bool(SPELLED.search(re.sub(r"""[\[\]'",()]+""", " ", code)))
-    if kind != "shell":
+    if kind not in ("shell", "powershell"):
         return False
-    found = [pushes(w) for w in kit.commands(code)]
+    found = [pushes(w) for w in kit.commands(kit.posix(code) if kind == "powershell" else code)]
     return any(target(s) in TRUNKS for got in found if got for s in map(spelled, got[1]) if s)
 
 
@@ -285,7 +292,7 @@ def spelled(spec: str) -> str | None:
     """A refspec with its variables filled in from the environment and `$(git branch --show-current)` read as HEAD;
     None when what it names cannot be read (any other $(...) or `...`, an unset variable)."""
     spec = HERE_BRANCH.sub("HEAD", spec)
-    if "$(" in spec or "`" in spec:
+    if "$(" in spec or "`" in spec or re.search(r"\$(?:_\b|\{_\})", spec):       # $_ is each thing a PowerShell pipe hands on
         return None
     spec = re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: os.environ.get(m.group(1) or m.group(2)) or (os.environ.get("USERPROFILE") if "HOME" in m.groups() else None) or "\0", spec)
     return None if "$" in spec or "\0" in spec else spec
@@ -295,8 +302,18 @@ def ask(text: str) -> dict:
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason": text}}
 
 
+def lines(ev: dict) -> list:
+    """[(Bash words, whether a \\ in them separates folders)]: a PowerShell line in Bash words, and after a Bash line the
+    code it hands to pwsh, powershell or cmd. Only a line typed in Bash holds Windows paths as they are."""
+    line, read = kit.command(ev), kit.command(kit.as_bash(ev))
+    if ev.get("tool_name") == "PowerShell":
+        return [(read, False)]
+    return [(line, os.name == "nt")] + [(read[len(line) + 1:], False)] * (read != line)
+
+
 def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
+    said = lines(ev)
     forced_seen, deleted_seen, unread_seen = False, False, False
     on: dict = {}                             # directory -> the branch the words before these stepped onto
     told: dict = {}                           # directory -> the push settings they made
@@ -311,9 +328,9 @@ def reply(ev: dict) -> dict | None:
     def branch(at: Path) -> str:
         return on and on.get(spot(at)) or kit.git(at, "rev-parse", "--abbrev-ref", "HEAD").strip()
 
-    if any(in_script(words, Path(str(ev.get("cwd") or top))) for words in typed(kit.command(ev))):
+    if any(in_script(words, Path(str(ev.get("cwd") or top))) for line, _ in said for words in typed(line)):
         return kit.deny("[mainpush.refuse] The script or code this runs pushes to main or master. Push a branch and open a pull request.")
-    for words in kit.commands(kit.command(ev), slashes=os.name == "nt"):   # through ( ), eval, bash -c, | bash...
+    for words in (words for line, slashes in said for words in kit.commands(line, slashes=slashes)):   # through ( ), eval, bash -c, | bash...
         if words[:1] == ["cd"] and len(words) == 2 and (here / words[1]).is_dir():      # `cd -`, `cd $X`, a folder made by the line: not followed
             here = here / words[1]
         got = pushes(words)
@@ -354,6 +371,31 @@ def reply(ev: dict) -> dict | None:
     if forced_seen:
         return ask("[mainpush.refuse] A force push (or --mirror) rewrites history on the remote. Confirm this is wanted.")
     return None
+
+
+def powershell(top: Path) -> list:
+    """The selftest's PowerShell lines, asked on the branch feat: until 2026-12-26 each was read as if it were Bash."""
+    (top / "land.ps1").write_text("$b = 'main'\ngit push origin $b\n", encoding="utf-8")
+    (top / "fine.ps1").write_text("# git push origin main\ngit push origin feat\n", encoding="utf-8")
+    land = ("git push origin main", "& 'git' push origin main", "GIT push origin main", '& "C:\\Program Files\\Git\\cmd\\git.exe" push origin main',
+            "git push `\n  origin `\n  main", "iex 'git push origin main'", "'git push origin main' | iex", "$c = 'git push'; iex \"$c origin main\"",
+            "Start-Process git -ArgumentList 'push','origin','main'", "saps git 'push origin main'", 'pwsh -c "git push origin main"',
+            'powershell "git push origin main"', "cmd /c git push origin main", "wsl git push origin main", "$r = git push origin main 2>&1",
+            "try { git push origin main } catch { 'x' }", "if (Test-Path x) { ls } else { git push origin main }", "Start-Job { git push origin main }",
+            "'main' | % { git push origin $_ }", "git push origin ('ma' + 'in')", "$a = @('push', 'origin', 'main'); git @a", "return git push origin main",
+            "$a = 'push','origin'; $a += 'main'; & git $a", "$g = (Get-Command git).Source; & $g push origin main", "$b='main'; git push origin $b",
+            ".\\land.ps1", '& "$PWD\\land.ps1"', ". .\\land.ps1", "$r = .\\land.ps1", "pwsh -NoProfile -File .\\land.ps1", "<# it's #> git push origin main",
+            'Write-Host "C:\\x\\"; git push origin main', "git commit -m @'\ndon't\n'@; git push origin main", 'Write-Host "$(ls) $(git push origin main)"',
+            "git push --force origin feat", "git push origin :feat")
+    fine = ("git push", "$b='feat'; git push origin $b", "git push -u origin (git branch --show-current)", "$b = git branch --show-current; git push origin $b",
+            "$b = (git rev-parse --abbrev-ref HEAD).Trim(); git push origin $b", "git push origin feat *> $null", "'git push origin main'",
+            "Write-Host 'git push origin main'", "git commit -m @'\ngit push origin main\n'@", "'git push origin main' | Set-Content n.md",
+            "<# git push origin main #>", ".\\fine.ps1", "pwsh -File fine.ps1", "Get-Content .\\land.ps1", "$x = 'main'; git push origin feat",
+            "$a = 'push','origin','feat'; git @a", "gh pr create --base main --head feat", "Write-Host 'C:\\x\\'; git push origin feat")
+    ask_ = lambda tool, line: reply({"cwd": str(top), "tool_name": tool, "tool_input": {"command": line}})      # noqa: E731
+    return [f"passed in PowerShell: {c}" for c in land if ask_("PowerShell", c) is None] \
+        + [f"refused in PowerShell: {c}" for c in fine if ask_("PowerShell", c) is not None] \
+        + [f"passed in Bash: {c}" for c in ("pwsh -c 'iex \"git push origin main\"'", "pwsh -File land.ps1", "cmd /c 'git push origin main'") if ask_("Bash", c) is None]
 
 
 def selftest() -> int:
@@ -466,6 +508,7 @@ def selftest() -> int:
                 "git push --force --force-with-lease origin feat", "rtk git push -f origin feat",
                 "git push origin +:feat"):
         bad += [f"passed: {cmd}"] * (not asks(cmd))
+    bad += powershell(top)
     bad += ["pushed on feat to main"] * (not asks("git push origin feat:main"))
     return kit.report("MAINPUSH.REFUSE", bad)
 

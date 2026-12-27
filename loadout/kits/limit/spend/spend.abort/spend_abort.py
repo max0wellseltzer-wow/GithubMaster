@@ -32,14 +32,15 @@ CONF = Path(".claude") / "abort.json"
 STATE = "spend-abort.json"
 
 
-DEFAULTS = {"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Agent": 40}
+DEFAULTS = {"Bash": 40_000, "WebFetch": 8_000, "WebSearch": 8_000, "Agent": 4_000}     # very high on purpose (Max, 2026-12-26)
+FORMER = {"Bash": 400, "WebFetch": 80, "WebSearch": 80, "Agent": 40}      # what the installer wrote before: replaced, being nobody's choice
 PROBE_TOOLS = ("Task", "Agent")
 
 
 def probe_check(top: Path, ev: dict, opt: dict) -> dict | None:
     """Adds this spawn's prompt tokens to the session's probe total; denies it when the total would pass its share."""
     try:
-        cap = int(opt.get("total", 500000)) * min(100, max(0, int(opt.get("share", 20)))) // 100
+        cap = int(opt.get("total", 50_000_000)) * min(100, max(0, int(opt.get("share", 20)))) // 100
     except (TypeError, ValueError):
         return None
     state = kit.load(top, STATE)
@@ -90,8 +91,9 @@ def selftest() -> int:
     top = kit.sandbox()
     ev = lambda tool, sid="s": {"hook_event_name": "PreToolUse", "cwd": str(top), "session_id": sid, "tool_name": tool}
     bad = []
-    bad += ["spoke with no abort.json"] * any(reply(ev(tool, "none")) is not None for tool in ["Bash"] * 401 + ["Agent"] * 40)
-    bad += ["with no abort.json a 41st helper was started"] * ("deny" not in json.dumps(reply(ev("Agent", "none"))))
+    kit.save(top, STATE, {"sid": "none", "n": {"Bash": DEFAULTS["Bash"], "Agent": DEFAULTS["Agent"] - 1}})
+    bad += ["spoke with no abort.json"] * any(reply(ev(tool, "none")) is not None for tool in ("Bash", "Agent"))
+    bad += ["with no abort.json a helper past the limit was started"] * ("deny" not in json.dumps(reply(ev("Agent", "none"))))
     (top / CONF).parent.mkdir(parents=True)
     (top / CONF).write_text(json.dumps({"Bash": 2}), encoding="utf-8")
     bad += ["refused under the limit"] * (reply(ev("Bash")) is not None or reply(ev("Bash")) is not None)

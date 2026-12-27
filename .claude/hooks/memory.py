@@ -824,10 +824,10 @@ def state_selftest() -> list[str]:
         if quiet([], True, True)[0] != 1 or quiet(["memory/facts/none.md"], False, False)[0] != 1:
             problems.append("--trust did not run the proof, or a note that is not there passed")
         # --when: the title is kept as a cue every clone reads, and a cue that is none is refused with no note written
-        if note("failures", "bad cue", "x", when="when:x") != "REFUSED" or note("facts", "stage by name", "x", when="cmd:git add -A") == "REFUSED":
+        if cues() and note("failures", "bad cue", "x", when="when:x") != "REFUSED" or cues() and note("facts", "stage by name", "x", when="cmd:git add -A") == "REFUSED":
             problems.append("--when took a cue that is none, or refused one that is")
-        said = [(c["cue"], c["text"]) for c in cues().capsules(ROOT)]
-        if len(said) != 1 or said[0][0] != "cmd:git add -A" or not said[0][1].startswith("stage by name (memory/facts/"):
+        said = [(c["cue"], c["text"]) for c in cues().capsules(ROOT)] if cues() else None   # no capsule.cue in this workspace
+        if said is not None and (len(said) != 1 or said[0][0] != "cmd:git add -A" or not said[0][1].startswith("stage by name (memory/facts/")):
             problems.append(f"--when did not share its cue: {said}")
         # order: a note sessions act on rises above a newer one they never act on
         first = [n for n in notes("facts") if n["path"] in (still, moved)]
