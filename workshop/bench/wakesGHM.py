@@ -43,8 +43,9 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 GM = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(GM / "loadout" / "kits"))
+sys.path[:0] = [str(GM / "loadout"), str(GM / "loadout" / "kits")]
 import ears  # noqa: E402
+import settings_merge  # noqa: E402  its unsigned(): commits in a throwaway repo, whatever this machine's git is told
 
 BASE = "loadout/kits/reflex/moments/moments.base"
 AWAKE = ("auto", "request")
@@ -245,9 +246,9 @@ def prove(names: list | None = None, top: Path = GM) -> list:
             for rel, text in {"README.md": "# probe\n", **example.get("files", {})}.items():
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
                 (repo / rel).write_text(text, encoding="utf-8")
-            env = {**{k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "CLAUDE_"))}, "CLAUDE_PROJECT_DIR": str(repo), "GHM_DATA": str(Path(tmp) / "data"),
+            env = {**{k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_CODE_CHILD_SESSION"}, "CLAUDE_PROJECT_DIR": str(repo), "GHM_DATA": str(Path(tmp) / "data"),
                    **{f"GIT_{r}_{p}": "t@t.invalid" for r in ("AUTHOR", "COMMITTER") for p in ("NAME", "EMAIL")}}
-            for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "probe"]):
+            for args in (["init", "-q"], ["config", "core.autocrlf", "false"], ["config", "core.hooksPath", ".git/none"], ["add", "-A"], ["commit", "-qm", "probe"]):
                 subprocess.run(["git", *args], cwd=repo, env=env, capture_output=True)
             subprocess.run([sys.executable, "-B", str(top / BASE / "install.py"), str(repo)], env=env, capture_output=True)
             page = repo / ".claude/moments/moments.json"

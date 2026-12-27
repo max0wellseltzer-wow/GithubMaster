@@ -21,7 +21,9 @@ ideas 1 and 4 of the seven. Two parts: `workshop/bench/wakesGHM.py` and `loadout
 
 - 108 of 347 pieces have no moment (`wakesGHM.py asleep`): only a stack or preset someone must know by name holds them, or nothing does.
 - `ghm prune` counted a piece as heard when its name stood anywhere in a transcript: the same mistake as the idle count of 2026-12-24.
-- master's `moments.json` was behind `guard.running` (its Monitor matcher), so the default setup did not wake it before a Monitor call. Built anew.
+- The gate never ran the selftest of moments.base: it looks for a function named `selftest`, and that one stood under `__main__` alone. So
+  its `moments.json` had fallen behind `guard.running` (the Monitor matcher) on master and nobody was told. A commit with a piece that has no moment
+  went through on the first try for the same reason; now the gate runs it. Both mended.
 
 ## Measured
 
