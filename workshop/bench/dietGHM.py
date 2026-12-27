@@ -113,7 +113,7 @@ def hears(matcher: str, value: str) -> bool:
     return matcher in ("", "*") or bool(re.fullmatch(matcher, value))
 
 
-def script_of(command: str) -> str:
+def ledger_name(command: str) -> str:
     """The hook's name in the ledger: its script's (no two hook files share one), or its first word."""
     found = re.findall(r"([\w.+-]+)\.(?:py|sh|js)\b", command)
     return found[-1] if found else (command.split() or ["?"])[0]
@@ -151,10 +151,10 @@ def day(repo: Path, home: dict | None = None, heard: list | None = None) -> dict
                                   errors="replace", cwd=repo, env=env, timeout=300)
             text = told(event, done.returncode, done.stdout, done.stderr)
             if heard is not None:
-                heard.append((moment, script_of(command), done.returncode, done.stdout, done.stderr))
+                heard.append((moment, ledger_name(command), done.returncode, done.stdout, done.stderr))
             for form in {str(repo), repo.as_posix(), str(LOADOUT.parent), LOADOUT.parent.as_posix()}:      # a longer temp folder is no growth
                 text = text.replace(form, "<at>")
-            cell = row.setdefault(script_of(command), [0, 0, 0])
+            cell = row.setdefault(ledger_name(command), [0, 0, 0])
             sleeper = ASLEEP.match(command)                       # its setting is off: the shell ended the line, no program started
             cell[0], cell[1], cell[2] = cell[0] + (not (sleeper and not env.get(sleeper[1]))), cell[1] + len(text.strip().encode("utf-8")), cell[2] + round((spent() - began) * 1000)
     script.unlink(missing_ok=True)
@@ -173,7 +173,7 @@ def spent() -> float:
 
 def standing(repo: Path) -> dict:
     """What is there without any hook: listings and pages in bytes, the tools denied whole, the limits set."""
-    page = lambda path: len(path.read_bytes()) if path.is_file() else 0  # noqa: E731
+    page = lambda path: len(path.read_bytes().replace(b"\r\n", b"\n")) if path.is_file() else 0  # noqa: E731
     heads = [match.group(1) for path in sorted((repo / ".claude" / "agents").glob("*.md"))
              if (match := re.match(r"\A\ufeff?---\r?\n(.*?)\n---", path.read_text(encoding="utf-8", errors="replace"), re.S))]
     denied, limits = set(), {}
