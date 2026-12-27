@@ -10,7 +10,7 @@ What it adds: maps.py, graph_fresh.py (graphify.base's, which keeps graphify's g
 in .claude/hooks/, and hooks on five events. The map is one database in the git folder, never tracked.
 nearest: graphify.base+map (the whole map, at start); delta: nothing at start, only the slice the moment asks for. nearest:
 index.defs (one name's file, needs dupes.graph); delta: uses, words, notes and freshness, at five moments.
-Cost every session: 0 bytes at start. At most 900 bytes a moment, each thing said once a session. No model call: Haiku as a
+Cost every session: 0 bytes at start. At most 700 bytes a moment, each thing said once a session. No model call: Haiku as a
 tie-breaker is built and off (GHM_MAPS_JUDGE=1), until a paid test shows it earns its price.
 Measured: workshop/research/2026-12-26_maps-at-their-moment/README.md. Not measured: whether a session goes better for it.
 

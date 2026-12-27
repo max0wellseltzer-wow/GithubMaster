@@ -48,7 +48,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
 import hookkit as kit  # noqa: E402
 
-VERSION = "1"                                  # raise it when a file is read differently: every map is made again
+VERSION = "2"                                  # raise it when a file is read differently: every map is made again
 STORE, STATE, LOCK = "ghm-maps.db", "ghm-maps", "ghm-maps.lock"
 LATE = 1.5                                     # seconds a hook may think; past it, silence
 BATCH, MANY = 60, 40_000                       # files a hook reads again itself; files in a repo past which there is no map
@@ -190,6 +190,7 @@ TABLES = """
 CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT) WITHOUT ROWID;
 CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, stem TEXT, at INTEGER, size INTEGER, code INTEGER, does TEXT);
 CREATE TABLE words(word TEXT, file INTEGER, src INTEGER, weight REAL, PRIMARY KEY(word, file, src)) WITHOUT ROWID;
+CREATE TABLE lengths(file INTEGER PRIMARY KEY, much REAL);
 CREATE TABLE facts(path TEXT, says TEXT, src INTEGER);
 CREATE TABLE called(path TEXT, words TEXT, src INTEGER);
 CREATE TABLE defs(name TEXT, file INTEGER, line INTEGER, does TEXT);
@@ -295,6 +296,12 @@ def settle(db) -> None:
     db.executemany("INSERT OR REPLACE INTO words VALUES(?,?,?,?)", [(*key, much) for key, much in rows.items()])
 
 
+def weigh(db) -> None:
+    """How many words each file has, so that a file of a thousand words is not the answer to everything."""
+    db.execute("DELETE FROM lengths")
+    db.execute("INSERT INTO lengths SELECT file, SUM(weight) FROM words GROUP BY file")
+
+
 def take_history(db, top: Path) -> None:
     """The words people used when they changed a file: the first lines of the last commits, for commits that touch a few files."""
     said: Counter = Counter()
@@ -387,6 +394,7 @@ def make(top: Path) -> bool:
         settle(db)
         take_history(db, top)
         take_graph(db, top)
+        weigh(db)
         db.executemany("INSERT OR REPLACE INTO meta VALUES(?, ?)", [("version", VERSION), ("index", index)])
         db.execute("COMMIT")
         db.close()
@@ -427,6 +435,7 @@ def opened(top: Path, batch: int = BATCH, whole: bool = True, also: tuple = ()):
                 learn(db, top, p, now[p])
             if any(NOTE.search(p) for p in moved + gone):
                 settle(db)
+            weigh(db)
             db.execute("INSERT OR REPLACE INTO meta VALUES('index', ?)", (index if whole else meta.get("index"),))
             db.execute("COMMIT")
         return db
@@ -470,22 +479,32 @@ def where(db, name: str) -> list:
     return db.execute("SELECT f.path, d.line, d.does FROM defs d JOIN files f ON f.id=d.file WHERE d.name=? ORDER BY f.path", (name,)).fetchall()
 
 
+# what is asked of every project alike: these words help to choose a file, and never make a request sure by themselves
+CHORES = frozenset(stems("""merge branch pull request rebase commit push origin conflict green squash github action workflow run test every setup
+install venv requirement package import unused variable config settings json server connect env token project repo script file folder add fix
+fail build error output report local remote check status data function duplicate helper"""))
+
+
 def ranked(db, text: str, most: int = 5) -> list:
     """[(score, share of the words' weight it holds, words it holds, path, does)], best first. BM25's idea in a few lines: a rare word
-    counts for more, a word said often on a page counts little more, and the share holds back a page that repeats one word."""
+    counts for more, a word said often on a page counts little more, and the share holds back a page that repeats one word.
+    A page that holds fewer than three words beyond everyday chores counts as holding two: never clear, at most a tie."""
     asked = list(dict.fromkeys(stems(text)))[:40]
     count = db.execute("SELECT COUNT(*) FROM files WHERE code=1").fetchone()[0] or 1
-    score, held, hits, whole = Counter(), Counter(), Counter(), 0.0
+    length = dict(db.execute("SELECT file, much FROM lengths"))
+    usual = sum(length.values()) / max(1, len(length)) or 1.0
+    score, held, hits, special, whole = Counter(), Counter(), Counter(), Counter(), 0.0
     for word in asked:
         rows = db.execute("SELECT file, SUM(weight) FROM words WHERE word=? GROUP BY file", (word,)).fetchall()
         rare = math.log(1 + (count - len(rows) + 0.5) / (len(rows) + 0.5)) if rows and len(rows) < count else 0.0 if rows else 3.0
         whole += rare
         for me, much in rows:
-            score[me] += rare * much * 2.2 / (much + 1.2)
+            score[me] += rare * much * 2.2 / (much + 0.6 + 0.6 * min(8.0, length.get(me, usual) / usual))
             held[me] += rare
             hits[me] += 1
+            special[me] += word not in CHORES
     even = 7.6 / math.log(1 + max(count, 20))                             # a word is rarer among 2,000 files than among 50: one scale for both
-    out = sorted(((even * score[me] * math.sqrt(held[me] / whole), held[me] / whole, hits[me], me) for me in score), reverse=True)[:most * 4] if whole else []
+    out = sorted(((even * score[me] * math.sqrt(held[me] / whole), held[me] / whole, hits[me] if special[me] >= 3 else min(hits[me], 2), me) for me in score), reverse=True)[:most * 4] if whole else []
     named = []
     for points, share, n, me in out:
         path, does = db.execute("SELECT path, does FROM files WHERE id=?", (me,)).fetchone()
@@ -502,12 +521,12 @@ def ranked(db, text: str, most: int = 5) -> list:
 
 def clear(row: tuple) -> bool:
     """Whether the best row is an answer: set on half of 1,312 real commit messages and 2,002 ordinary prompts, tried on the other half."""
-    return row[0] >= 14 and row[1] >= 0.6 and (row[2] >= 4 or row[2] == 3 and row[1] >= 0.8)
+    return row[0] >= 11 and row[1] >= 0.6 and (row[2] >= 4 or row[2] == 3 and row[1] >= 0.8)
 
 
 def close(row: tuple) -> bool:
     """Whether it is a coin's toss: too good to drop, too weak to say. Only these are ever put to Haiku."""
-    return not clear(row) and row[0] >= 9 and row[1] >= 0.4 and row[2] >= 2
+    return not clear(row) and row[0] >= 7 and row[1] >= 0.4 and row[2] >= 2
 
 
 def answers(rows: list, most: int = 3) -> list:
@@ -522,7 +541,7 @@ WORLD = frozenset("GitHub GitLab JavaScript TypeScript PostgreSQL PowerShell Web
 PASTED = re.compile(r"(?m)^\s*(?:Traceback .*|File \".*|at \S+ ?\(.*|\d+[:|] .*)$|\b\w*(?:Error|Exception|Warning)\b:?[^\n]*")
 
 
-def names_in(text: str, most: int = 6) -> list:
+def names_it_says(text: str, most: int = 6) -> list:
     """The names a text gives outright: in backticks, a file's, called with (), written_so or writtenSo. Never a plain word."""
     out = []
     for ticked, file, called, shaped in NAMED.findall(text[:6000]):
@@ -608,7 +627,7 @@ def shelf_kept(top: Path, hear) -> tuple:
 
 def tools(top: Path, text: str) -> tuple:
     """(the line for GithubMaster's one command or piece for this, whether the words alone are sure of it); ("", False) for none."""
-    about = bool(ABOUT.search(text))
+    about = bool(ABOUT.search(re.sub(r"(?i)\bearlier in this (session|chat)\b", " ", text)))
     loadout = github_master() if about or judge_on() else None            # words that are about something else are never sure: do not even look
     if not loadout or len(text) > 1200:
         return "", False
@@ -622,6 +641,8 @@ def tools(top: Path, text: str) -> tuple:
             return "", False
         entry = rows[0][2]
         says = own(entry["says"], 100)
+        if entry["name"] == "ghm help":                                       # the list of everything answers nothing
+            return "", False
         if entry["kind"] == "command":
             return f"GithubMaster has `{hearGHM.filled(entry['run'])}`: {says}", about
         if any(entry["name"].replace(".", "_") in h["command"] or f"/{entry['name']}/" in h["command"] for h in kit.hooks_in_force(top)):
@@ -713,11 +734,14 @@ class Session:
 
 
 def on_task(db, top: Path, me: Session, ev: dict) -> str:
+    given = ev.get("prompt")
+    if isinstance(given, str) and len(given) > 6_000:                     # a long paste: what is wanted stands before it or after it
+        ev = {**ev, "prompt": given[:3_000] + "\n" + given[-2_900:]}
     text = kit.asked(ev).strip()
     me.held.update({"asked": text[:600], "row": 0, "patterns": [], "tie": False})
     if len(text.split()) < 3 or text.startswith("/"):
         return ""
-    lines = [placed(db, name) for name in names_in(text)] if db else []
+    lines = [placed(db, name) for name in names_it_says(text)] if db else []
     lines = [line for line in lines if line and me.once("name", line.split(",")[0])][:4]
     big = db and db.execute("SELECT COUNT(*) FROM files WHERE code=1").fetchone()[0] >= SMALL
     rows = ranked(db, PASTED.sub(" ", text)[:1500], 6) if big else []     # an error's own words say where it was met, not what is wanted
@@ -781,6 +805,8 @@ def on_lost(db, top: Path, me: Session, ev: dict) -> str:
     me.held["row"] = me.held.get("row", 0) + 1
     me.add("patterns", [pattern[:80]], 8)
     names = [name for name in re.findall(r"[A-Za-z_]\w{3,}", re.sub(r"\\[a-zA-Z]", " ", pattern)) if name not in ("class", "function", "func", "type", "import", "from")]
+    file = re.search(r"([\w@+-][\w.@+-]*\.[A-Za-z]{1,5})\$?$", pattern.replace("\\.", "."))
+    names = ([file[1]] if file else []) + names                           # looked for by its file name, and it is somewhere else
     if none:
         lines = []
         for name in names[:3]:
@@ -857,7 +883,7 @@ def on_build(db, top: Path, me: Session, ev: dict) -> tuple:
             lines += [line] if line and any(os.path.splitext(p)[1] == end for p, _, _ in where(db, name)) else []
     lines = ["a name you define is here already: " + line for line in lines[:3]]
     about = (ast.get_docstring(ast.parse(text)) or "") if defs or end == ".py" and _parses(text) else top_words(text)
-    rows = [row for row in ranked(db, rel.rsplit(".", 1)[0].rsplit("/", 1)[-1] + " " + about.split("\n\n")[0][:500], 6) if row[3].rsplit("/", 1)[0] != rel.rpartition("/")[0] or row[0] >= 18]
+    rows = [row for row in ranked(db, rel.rsplit(".", 1)[0].rsplit("/", 1)[-1] + " " + about.split("\n\n")[0][:500], 6) if row[3].rsplit("/", 1)[0] != rel.rpartition("/")[0] or row[0] >= 14]
     fits = [row for row in answers(rows, 2) if not any(row[3] in line for line in lines)]
     if fits:
         lines.append("already here for the same words, extend it if it is the same job: " + shown(fits))
@@ -1027,7 +1053,7 @@ def reply(ev: dict) -> dict | None:
 
 # ---------------------------------------------------------------- by hand
 
-def by_hand(words: list) -> int:
+def from_shell(words: list) -> int:
     top = kit.root({"cwd": os.getcwd()})
     db = opened(top, MANY) or (make(top) and opened(top, MANY))
     if not db:
@@ -1042,6 +1068,8 @@ def by_hand(words: list) -> int:
 
 def main(argv: list) -> int:
     if argv[:1] == ["--hook"]:
+        if os.environ.get("GHM_MAPS") == "0":                             # off for one session, or for the arm of a test without maps
+            return 0
         kit.run(reply)
     if argv[:1] == ["--fresh"]:
         return 0 if fresh(Path(argv[1]).resolve() if argv[1:] else kit.root({"cwd": os.getcwd()})) else 1
@@ -1058,7 +1086,7 @@ def main(argv: list) -> int:
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
-    return by_hand(argv)
+    return from_shell(argv)
 
 
 if __name__ == "__main__":

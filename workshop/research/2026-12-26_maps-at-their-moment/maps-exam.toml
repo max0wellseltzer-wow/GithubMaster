@@ -1,0 +1,75 @@
+# Does the map at the right moment save looking? Twelve where-is questions in the owner's kind of words; code grades each answer.
+# Not run yet: it is paid, and waits for the owner's yes. The two arms differ in one thing, GHM_MAPS:
+#   python -B workshop/bench/benchGHM.py --exam . --questions <this file> --model haiku --arm keel --arm keel@GHM_MAPS=0
+
+[[q]]
+id = "off-switch"
+ask = "which script is it that turns hooks on and off one by one without breaking the folder's settings? path from root"
+key = "python -c \"import pathlib; p = 'loadout/kits/limit/switchboard/switchboard.base/switchboard.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "spent"
+ask = "i want the thing that works out what my chats cost me. which python file? path from root"
+key = "python -c \"import pathlib; p = 'loadout/usageGHM.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "rewind"
+ask = "there was a tool that replays old finished chats with one setting changed. which file"
+key = "python -c \"import pathlib; p = 'workshop/bench/rewindGHM.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "smallest"
+ask = "what did we use to find the fewest pieces that still stop everything the full set stops? the python file, path from root"
+key = "python -c \"import pathlib; p = 'workshop/bench/smallestGHM.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "bug-planter"
+ask = "which script breaks a piece on purpose, one tiny bug at a time, to see if its own test notices? path from root"
+key = "python -c \"import pathlib; p = 'workshop/bench/mutantsGHM.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "undo-setup"
+ask = "what file merges a piece's hooks into somebody's existing settings and takes them out again? path from root"
+key = "python -c \"import pathlib; p = 'loadout/settings_merge.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "machine-turns"
+ask = "several claudes on one pc fight over cpu and git. which file makes them take turns? path from root"
+key = "python -c \"import pathlib; p = 'loadout/kits/limit/run/run.cpu/run_cpu.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "words-finder"
+ask = "where does ghm turn plain words i type into the right command? the python file, path from root"
+key = "python -c \"import pathlib; p = 'loadout/hearGHM.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "haiku-helper"
+ask = "the haiku that wakes by itself in five ways, which file is it? path from root"
+key = "python -c \"import pathlib; p = 'loadout/kits/guide/chorus/chorus.five/chorus_five.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "copy-check"
+ask = "the check that says nothing in the repo may exist twice. path from root"
+key = "python -c \"import pathlib; p = 'loadout/checks/dupes/dupes.clones/dupes_check.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "before-compact"
+ask = "what writes down what must survive right before the chat gets squeezed? the python file of compact.base, path from root"
+key = "python -c \"import pathlib; p = 'loadout/kits/remember/compact/compact.base/compact_keep.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
+
+[[q]]
+id = "push-stop"
+ask = "which python file refuses a push straight to main? path from root"
+key = "python -c \"import pathlib; p = 'loadout/guards/mainpush/mainpush.refuse/mainpush_refuse.py'; print('at', p if pathlib.Path(p).is_file() else '')\""
+pick = '^at (\S+)$'
