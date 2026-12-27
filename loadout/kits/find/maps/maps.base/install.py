@@ -29,7 +29,7 @@ EVENTS = {"SessionStart": "", "UserPromptSubmit": "", "PreToolUse": "Edit|MultiE
 
 
 def install(repo: Path) -> None:
-    settings_merge.place(LOADOUT / "kits/find/graphify/graphify.base", repo, "graph_fresh.py")
+    settings_merge.place(settings_merge.find_piece("graphify.base"), repo, "graph_fresh.py")
     settings_merge.kit(HERE, repo, "maps.py", EVENTS, f'--hook "{LOADOUT.as_posix()}"')
 
 

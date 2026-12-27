@@ -645,6 +645,60 @@
       "timeout": 1800,
       "mode": "on",
       "cap": 0
+    },
+    {
+      "id": "PreToolUse:maps",
+      "event": "PreToolUse",
+      "matcher": "Edit|MultiEdit|Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/maps/maps.base/maps.py\" --hook",
+      "timeout": 10,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUse:maps",
+      "event": "PostToolUse",
+      "matcher": "Grep|Glob|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/maps/maps.base/maps.py\" --hook",
+      "timeout": 10,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "PostToolUseFailure:maps",
+      "event": "PostToolUseFailure",
+      "matcher": "Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/maps/maps.base/maps.py\" --hook",
+      "timeout": 10,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "UserPromptSubmit:maps",
+      "event": "UserPromptSubmit",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/maps/maps.base/maps.py\" --hook",
+      "timeout": 10,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:maps",
+      "event": "SessionStart",
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/loadout/kits/find/maps/maps.base/maps.py\" --hook",
+      "timeout": 10,
+      "mode": "on",
+      "cap": 0
+    },
+    {
+      "id": "SessionStart:mapGHM.start",
+      "event": "SessionStart",
+      "matcher": "startup",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/workshop/bench/mapGHM.py\" --start",
+      "timeout": 10,
+      "mode": "on",
+      "cap": 0
     }
   ]
 }
