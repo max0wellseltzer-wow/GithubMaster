@@ -70,6 +70,7 @@ DAY = (
     ("end", "SessionEnd", "", {"reason": "other"}),
     ("the next start", "SessionStart", "", {"source": "startup", "session_id": "diet-2"}),
 )
+ASLEEP = re.compile(r'\[ -z "\$(\w+)" \] \|\| ')      # settings_merge.ASLEEP
 MATCHED = {"SessionStart": "source", "PreCompact": "trigger", "PostCompact": "trigger", "SessionEnd": "reason"}
 
 
@@ -123,7 +124,7 @@ def day(repo: Path, home: dict | None = None) -> dict:
     repo = repo.resolve()
     hooks, out = wired(repo), {}
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GHM_OWNER"))}
-    env.update(CLAUDE_PROJECT_DIR=repo.as_posix(), PYTHONIOENCODING="utf-8", **(home or {}))
+    env.update(CLAUDE_PROJECT_DIR=repo.as_posix(), CLAUDECODE="1", CLAUDE_CODE_SESSION_ID="diet-1", **(home or {}))   # as the CLI hands them (2.1.358)
     script = repo.parent / "diet-transcript.jsonl"
     script.write_text("", encoding="utf-8")
     for moment, event, tool, more in DAY:
@@ -151,7 +152,8 @@ def day(repo: Path, home: dict | None = None) -> dict:
             for form in {str(repo), repo.as_posix(), str(LOADOUT.parent), LOADOUT.parent.as_posix()}:      # a longer temp folder is no growth
                 text = text.replace(form, "<at>")
             cell = row.setdefault(script_of(command), [0, 0, 0])
-            cell[0], cell[1], cell[2] = cell[0] + 1, cell[1] + len(text.strip().encode("utf-8")), cell[2] + round((spent() - began) * 1000)
+            sleeper = ASLEEP.match(command)                       # its setting is off: the shell ended the line, no program started
+            cell[0], cell[1], cell[2] = cell[0] + (not (sleeper and not env.get(sleeper[1]))), cell[1] + len(text.strip().encode("utf-8")), cell[2] + round((spent() - began) * 1000)
     script.unlink(missing_ok=True)
     return out
 
@@ -354,7 +356,7 @@ def table(name: str, got: dict, was: dict | None = None) -> str:
     lines = [f"{name}: one small day, hook by hook", f"{'moment':22}{'hooks':>6}{'cpu ms':>8}{'told':>7}  who"]
     for moment, row in got["day"].items():
         if row:
-            who = ", ".join(f"{hook}{f' ({cell[1]} B)' if cell[1] else ''}" for hook, cell in row.items())
+            who = ", ".join(f"{hook}{f' ({cell[1]} B)' if cell[1] else '' if cell[0] else ' (asleep)'}" for hook, cell in row.items())
             lines.append(f"{moment:22}{sum(c[0] for c in row.values()):>6}{sum((c + [0])[2] for c in row.values()):>8}{sum(c[1] for c in row.values()):>7}  {who}")
     starts, size, ms = totals(got)
     stand = got["standing"]

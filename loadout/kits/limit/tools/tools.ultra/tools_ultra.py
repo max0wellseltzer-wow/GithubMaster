@@ -28,7 +28,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]   # any kind: kits, guards, checks
-import hookkit as kit  # noqa: E402
+if __name__ != "__main__":        # run as the hook, it is imported below, only for an event that needs it
+    import hookkit as kit
 
 TOOLS = ("Workflow", "Agent", "Task")
 STALE = 6 * 3600      # an ultra session silent this long no longer holds the rules open; its next event lifts them again
@@ -278,5 +279,25 @@ def selftest() -> int:
     return kit.report("tools.ultra", bad)
 
 
+def light(raw: bytes) -> bool:
+    """The commonest event, a call to any other tool, answered without hookkit: reply() uses none of it there once the
+    script is installed, and importing it was most of the hook's time on every tool call. False: the whole way, please."""
+    try:
+        ev = json.loads(raw)
+        if ev["hook_event_name"] != "PreToolUse" or ev["tool_name"] in TOOLS or HERE.name != "hooks" or HERE.parent.name != ".claude":
+            return False
+        return reply(ev) is None
+    except Exception:                                  # noqa: BLE001 run() names the error in the workspace's own log
+        return False
+
+
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)
+    test = sys.argv[1:2] == ["--selftest"]
+    if not test and sys.stdin is not None and not sys.stdin.isatty():
+        given = sys.stdin.buffer.read()
+        if light(given):
+            sys.exit(0)
+        import io
+        sys.stdin = io.TextIOWrapper(io.BytesIO(given), encoding="utf-8")
+    import hookkit as kit
+    sys.exit(selftest()) if test else kit.run(reply)
