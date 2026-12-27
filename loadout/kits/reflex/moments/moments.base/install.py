@@ -44,6 +44,11 @@ def rows() -> list:
     return [json.loads(line) for line in (HERE / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def lf(path: Path) -> bytes:
+    """A file with Linux line ends: a copy that differs in those alone is the same file."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
 def installed(piece: str) -> dict:
     """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
@@ -69,7 +74,7 @@ def installed(piece: str) -> dict:
         base = G.as_posix()
         hooks = {event: [{"matcher": group.get("matcher", ""), "command": hook["command"].replace(base, "$GHM/loadout")}
                          for group in groups for hook in group["hooks"]] for event, groups in held.items()}
-        files = {path.relative_to(repo).as_posix(): path.read_bytes() for folder in ("hooks", "bin")
+        files = {path.relative_to(repo).as_posix(): lf(path) for folder in ("hooks", "bin")
                  for path in sorted((repo / ".claude" / folder).glob("*")) if path.is_file()}
         noted = repo / ".gitignore"
         lines = [x for x in noted.read_text(encoding="utf-8").splitlines() if x and x[0] != "#"] if noted.is_file() else []
@@ -90,7 +95,7 @@ def build() -> dict:
     for row, got in zip(awake, made):
         events = {on["event"] for on in row["on"]}
         for rel, data in got["files"].items():
-            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes() == data), None)
+            home = next((p for p in sources.get(Path(rel).name, []) if lf(p) == data), None)
             if rel.endswith(".sha256"):
                 continue
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
