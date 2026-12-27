@@ -675,7 +675,7 @@ def selftest(deep: bool = False) -> int:
         def commit(say: str, files: dict) -> None:
             for rel, text in files.items():
                 (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-                (repo / rel).write_text(text, encoding="utf-8")
+                (repo / rel).write_text(text, encoding="utf-8", newline="")
             run("add", "-A")
             run("commit", "-qm", say)
         (repo / "loadout").mkdir(parents=True)
@@ -747,7 +747,7 @@ def selftest(deep: bool = False) -> int:
             bad += ["killed, it leaves its test running"] * (f"sleep 40.{os.getpid()}" in subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout)
             Bench(repo, 1, locked).folder.cleanup()
             bad += ["the copies of a killed run stay for ever"] * copies.exists()
-        (repo / add).write_text(fine.replace("x + x", "x + 1"), encoding="utf-8")
+        (repo / add).write_text(fine.replace("x + x", "x + 1"), encoding="utf-8", newline="")
         red = score(repo, [b for b in found if sly in b["files"]] + [{**found[0], "files": {add: "import sys\nsys.exit(1)\n"}}], 2, locked)
         bad += ["tests that fail before anything is planted did not void the run"] * (not any("nothing planted" in v for v in red["void"]))
     if deep:
@@ -761,7 +761,7 @@ def selftest(deep: bool = False) -> int:
             with tempfile.TemporaryDirectory(prefix="saboteur-broken-") as tmp:
                 page = Path(tmp) / "a" / "b" / "saboteurGHM.py"
                 page.parent.mkdir(parents=True)
-                page.write_text(me[:body].replace(old, new) + me[body:], encoding="utf-8")
+                page.write_text(me[:body].replace(old, new) + me[body:], encoding="utf-8", newline="")
                 try:
                     done = subprocess.run([sys.executable, "-B", str(page), "--selftest"], capture_output=True, text=True, timeout=45)
                 except subprocess.TimeoutExpired:

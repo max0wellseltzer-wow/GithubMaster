@@ -87,7 +87,8 @@ def build() -> dict:
     for row, got in zip(awake, made):
         events = {on["event"] for on in row["on"]}
         for rel, data in got["files"].items():
-            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes() == data), None)
+            data = data.replace(b"\r\n", b"\n")              # the line ends a machine writes are no other script
+            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes().replace(b"\r\n", b"\n") == data), None)
             if rel.endswith(".sha256"):
                 continue
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
