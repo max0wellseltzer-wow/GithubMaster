@@ -37,7 +37,7 @@ def selftest() -> int:
         repo = Path(tmp).resolve()
         who = {**settings_merge.unsigned(), **{f"GIT_{r}_{p}": "t@t.invalid" for r in ("AUTHOR", "COMMITTER") for p in ("NAME", "EMAIL")}}
         run = lambda *a: subprocess.run(["git", *a], cwd=repo, env=who, capture_output=True)  # noqa: E731
-        run("init", "-q"), run("commit", "-qm", "first", "--allow-empty")
+        run("init", "-q", "--template="), run("commit", "-qm", "first", "--allow-empty", "--no-verify")
         settings_merge.kit(HERE, repo, "save_ladder.py", {"Stop": "", "UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash"})
         install(repo)
         install(repo)

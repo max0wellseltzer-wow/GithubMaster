@@ -119,8 +119,9 @@ def script_of(command: str) -> str:
     return found[-1] if found else (command.split() or ["?"])[0]
 
 
-def day(repo: Path, home: dict | None = None) -> dict:
-    """{moment: {hook: [times started, bytes told, processor ms]}} for one DAY in the folder."""
+def day(repo: Path, home: dict | None = None, heard: list | None = None) -> dict:
+    """{moment: {hook: [times started, bytes told, processor ms]}} for one DAY in the folder. `heard` is filled with each
+    hook's whole answer (moment, hook, exit code, stdout, stderr): lensproofGHM compares two workspaces by it."""
     repo = repo.resolve()
     hooks, out = wired(repo), {}
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GHM_OWNER"))}
@@ -149,6 +150,8 @@ def day(repo: Path, home: dict | None = None) -> dict:
             done = subprocess.run(hook_argv(line), input=json.dumps(put), capture_output=True, text=True, encoding="utf-8",
                                   errors="replace", cwd=repo, env=env, timeout=300)
             text = told(event, done.returncode, done.stdout, done.stderr)
+            if heard is not None:
+                heard.append((moment, script_of(command), done.returncode, done.stdout, done.stderr))
             for form in {str(repo), repo.as_posix(), str(LOADOUT.parent), LOADOUT.parent.as_posix()}:      # a longer temp folder is no growth
                 text = text.replace(form, "<at>")
             cell = row.setdefault(script_of(command), [0, 0, 0])
@@ -197,21 +200,22 @@ def folder(tmp: Path) -> Path:
 
 
 def commit(repo: Path, why: str) -> None:
-    who = {**settings_merge.unsigned(), **{f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}}
+    who = {**settings_merge.unsigned(), "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z", **{f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}}
     for args in (["init", "-q", "--template="], ["add", "-A"], ["commit", "-qm", why, "--no-verify"]):
         subprocess.run(["git", *args], cwd=repo, env=who, capture_output=True)
 
 
-def put_on(name: str, repo: Path, home: dict) -> str:
-    """Install a preset, `stack:NAME` or one piece; "" or why not. A piece that needs another first gets it."""
-    preset = LOADOUT / "presets"
+def put_on(name: str, repo: Path, home: dict, loadout: Path = LOADOUT) -> str:
+    """Install a preset, `stack:NAME` or one piece; "" or why not. A piece that needs another first gets it. `loadout`:
+    from another GithubMaster, a small one (lensproofGHM)."""
+    preset = loadout / "presets"
     if name.startswith("stack:"):
-        command = [str(LOADOUT / "applyGHM.py"), str(repo), name[6:]]
+        command = [str(loadout / "applyGHM.py"), str(repo), name[6:]]
     elif any(preset.rglob(f"{name}.json")):
         command = [str(preset / "presetGHM.py"), "apply", name, str(repo)]
     else:
         try:
-            command = [str(settings_merge.find_piece(name) / "install.py"), str(repo)]
+            command = [str(settings_merge.find_piece(name, loadout) / "install.py"), str(repo)]
         except LookupError as error:
             return str(error).partition(" under ")[0]
     for _ in range(4):
@@ -221,7 +225,7 @@ def put_on(name: str, repo: Path, home: dict) -> str:
         needs = re.search(r"needs (\S+) installed first", said) if done.returncode else None
         if not needs:
             break
-        put_on(needs[1].strip(".,`'"), repo, home)
+        put_on(needs[1].strip(".,`'"), repo, home, loadout)
     return "" if not done.returncode else (said.strip().splitlines() or ["no output"])[-1][:160]
 
 

@@ -431,7 +431,7 @@ def start(preset: str, without: list[str], folder: Path, home: Path | None = Non
             if before is None or (set(before) == set(left) and not stale):
                 return f"everywhere: {news}" if news else ""
         with quiet(logfile):
-            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)):
+            for line in presetGHM.apply_local(preset, folder, without=tuple(p for p in left if p in pieces)) + presetGHM.settled(folder):
                 print(line)
         state.write_text(json.dumps({"folder": str(folder), "preset": preset, "left": left}) + "\n", encoding="utf-8")
         return (f"everywhere: {preset} applied to {folder}" + (f"; left out: {', '.join(left)}" if left else "")

@@ -318,7 +318,10 @@ def find_piece(name: str, root: Path = LOADOUT) -> Path:
             return hits[0]
         if len(hits) > 1:
             raise LookupError(f"{name}: {len(hits)} pieces carry that name: " + ", ".join(h.relative_to(root).as_posix() for h in hits))
-    raise LookupError(f"{name}: no piece of that name under {root}")
+    card = root.parent / "lens.json"
+    whole = f" (a small GithubMaster, made for {', '.join(json.loads(card.read_text(encoding='utf-8'))['for'])}: this piece was left out of it. " \
+            f"The whole one: {json.loads(card.read_text(encoding='utf-8'))['source']})" if card.is_file() else ""
+    raise LookupError(f"{name}: no piece of that name under {root}{whole}")
 
 
 def piece(path: Path):
