@@ -392,7 +392,8 @@ def begin() -> tuple:
                 time.sleep(0.05)
             else:                      # the rebuild is told its checkout: started alone it would take this file's
                 quiet = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-                flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+                # not DETACHED_PROCESS: with no console at all, each git or graphify it runs opens its own window (Windows)
+                flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
                 subprocess.Popen([sys.executable, "-S", "-B", str(HERE), "--rebuild", str(ROOT)], cwd=ROOT, creationflags=flags, **quiet)
                 break
     return why, first

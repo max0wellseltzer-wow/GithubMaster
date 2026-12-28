@@ -12,7 +12,7 @@ once made 14 of them before anyone saw it. Two refusals:
     in a loop       the command also has a loop: for/while/until/select ... do, a PowerShell loop, a function that calls
                     itself, or a tool that starts its command again and again (xargs, parallel, watch, entr, find -exec);
                     in brackets, in $( ), inside bash -c too. Nobody can see how many calls it makes, so it is refused on sight
-    past the fuse   this would be the LIMIT-th (5; GHM_PAIDFUSE_LIMIT in the environment sets it) paid call since the
+    past the fuse   this would be the LIMIT-th (500; GHM_PAIDFUSE_LIMIT in the environment sets it) paid call since the
                     person last spoke, counted from the transcript, each call in one line counted. The person's next message resets the count
 
 Not paid, let through: a loop with no claude call, `claude mcp list` and other non -p commands, a word that only
@@ -238,9 +238,9 @@ def looped(command: str) -> bool:
 
 def limit() -> int:
     try:
-        return max(1, int(os.environ.get("GHM_PAIDFUSE_LIMIT", "5")))
+        return max(1, int(os.environ.get("GHM_PAIDFUSE_LIMIT", "500")))
     except ValueError:
-        return 5
+        return 500
 
 
 def asked(command: str) -> int:
@@ -332,7 +332,8 @@ def selftest() -> int:
         'claude -p "wait while you do it"', "claude -p 'for each file (all of them) do a check'", "claude() { command claude --model haiku \"$@\"; }; claude -p x",
         "(claude -p x)", "bash -c 'claude -p \"until it is done, do it\"'", "cat notes.md | claude -p 'watch this'", "gh run watch 12 && claude -p x",
         "pwsh -Command 'claude -p hi'", "f() { claude -p x; }; f", "claude -p x < find.txt") if ask(line) is not None]
-    bad += ["five calls in one line passed the fuse"] * (ask(" & ".join(["claude -p x"] * 5)) is None or ask(" & ".join(["claude -p x"] * 4)) is not None)
+    bad += ["500 calls in one line passed the fuse"] * (ask(" & ".join(["claude -p x"] * 500)) is None or ask(" & ".join(["claude -p x"] * 499)) is not None)
+    bad += ["five calls in one line passed a fuse of 5"] * (ask(" & ".join(["claude -p x"] * 5), fuse=5) is None or ask(" & ".join(["claude -p x"] * 4), fuse=5) is not None)
     bad += [f"no paid call, refused: {line}" for line in ("watch -n1 git status", "seq 3 | parallel echo", "find . -exec grep claude {} \\;",
                                                            "pwsh -Command 'while ($true) { git status }'") if ask(line, fuse=1) is not None]
     bad += ["npm x or an upper-case API host let through"] * any(ask(c, two, 3) is None for c in (

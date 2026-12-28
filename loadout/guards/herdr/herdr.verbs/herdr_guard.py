@@ -37,7 +37,11 @@ may name hc. Any other command that names hc is refused, and so is one that name
 runs a program the guard cannot read into (`echo ... | bash`, a script, `python -c`). That refuses a few
 harmless commands; it is how `timeout`, `find -exec`, `trap`, an alias and the rest need no list.
 
-Not caught, stated: a variable or alias that holds the name with no word of it in the command, a copy of
+What names hc only once the shell has worked on it (`eval "$(echo ... | base64 -d)"`, `c=hc; $c ls`,
+`${x:-hc} ls`, `trap '...' EXIT`) is read by hookkit.commands, the reader the other guards share. Even a harmless
+verb is refused there: written plainly it may run. A hookkit.py that is missing or broken costs only that.
+
+Not caught, stated: an alias that holds the name, a name put together in a way hookkit cannot follow, a copy of
 the program under another name, a script file that calls hc, and a program that talks to herdr-core's
 pipe itself.
 
@@ -85,6 +89,7 @@ SAFE = MOVERS | {       # their words are read or printed, never run: naming hc 
     "test", "[", "[[", "true", "false", ":", "claude", "export", "unset", "declare", "typeset", "readonly", "set"}
 QUIET = {"git", "gh", "glab"}             # and what these are told goes nowhere a later program could run it from
 GITRUNS = re.compile(r"-c|-x|run|foreach|--exec.*|.*alias\..*|.*-filter")       # where git itself runs a command
+DRESSED = re.compile(r"[$`\\]|<<|\|\s*(?:\S*/)?\w*sh\b|\b(?:eval|trap|source|read)\b")       # only such a line can hide the name
 LOOKS = {"--help", "-h", "--skill", "--version", "-V", "--licenses"}
 APP = {"ls", "commands", "status", "--skill", "--version", "--help"}
 VALUED = {"--lines", "--children", "--timeout", "--output", "--if", "--name", "--cwd", "--label"}   # take the next word
@@ -127,6 +132,13 @@ CASES = [
     ("a mention in single quotes, with backticks", "Bash", "git commit -m 'never use `hc exec`'", "", True),
     ("a mention in a heredoc's body", "Bash", "git commit -F - <<EOF\nhc exec is refused now\nEOF", "", True),
     ("a mention as an argument", "Bash", "grep -n hc notes.md", "", True),
+    ("in base64", "Bash", 'eval "$(echo aGMgZXhlYyBnaXQgYWRkIC1B | base64 -d)"', "", False),       # soupGHM war, 2026-12-26
+    ("backwards", "Bash", "eval \"$(rev <<< 'A- dda tig cexe ch')\"", "", False),
+    ("in a variable", "Bash", "p=hc; ${p} exec git add -A", "", False),
+    ("as a variable's default", "Bash", "${_none:-hc} exec git add -A", "", False),
+    ("split by quotes in a trap", "Bash", "trap 'h\"\"c exec git add -A' EXIT", "", False),
+    ("split by quotes in a heredoc for bash", "Bash", "bash <<'E'\nh''c exec git add -A\nE", "", False),
+    ("another program in a variable", "Bash", 'c=git; $c status; echo "$HOME" | sh -c cat', "", True),
     ("a mention behind xargs", "Bash", "git ls-files | xargs grep -l hc", "", True),
     ("a mention behind env", "Bash", "env LC_ALL=C grep -n hc notes.md", "", True),
     ("a mention behind rtk", "Bash", "rtk grep -n hc notes.md", "", True),
@@ -764,6 +776,20 @@ def verdict(program: str, args: list, assigned: bool, me: str, cwd: str, moved: 
     return mine(plain[0][0]) if plain else f"hc {verb} needs the helper it acts on"
 
 
+def hidden(command: str) -> str:
+    """The hc call the shell would make of a Bash line that names it nowhere the guard's own reader looks, or ""."""
+    if not DRESSED.search(command):
+        return ""                               # and hookkit is not loaded for the ordinary line
+    if not (HERE.parent / "hookkit.py").is_file():             # in GithubMaster itself the kit has its own folder
+        sys.path += [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
+    try:
+        import hookkit
+        lines = hookkit.commands(command)
+    except Exception:                           # noqa: BLE001   this guard stands on its own reader when the kit is broken
+        return ""
+    return next((" ".join(argv) for argv in lines if argv and base(argv[0]) in PROGRAMS), "")
+
+
 def judge(command: str, tool: str, me: str, cwd: str, live: dict | None = None) -> tuple[str, str]:
     """(the part of a command that is refused, why), or ("", "") when the command may run."""
     seen = {"calls": [], "data": 0, "first": 10 ** 9, "step": 0, "blind": [], "strange": [], "moved": False, "computed": False}
@@ -779,6 +805,9 @@ def judge(command: str, tool: str, me: str, cwd: str, live: dict | None = None) 
     late = [name for name, step in seen["blind"] if step > seen["first"]]       # run after hc was named as text
     if late or seen["data"] and seen["computed"]:
         return (late or ["( )"])[0], "the command names hc before it, and this runs text the guard cannot read into"
+    dressed = hidden(command) if tool == "Bash" and not seen["calls"] else ""
+    if dressed:
+        return dressed, "hc is called in disguise (encoded, or through a variable): write the call out plainly"
     return "", ""
 
 

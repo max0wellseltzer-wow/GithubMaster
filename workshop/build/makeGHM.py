@@ -52,7 +52,7 @@ import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs ar
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
-PRESET_KEYS = ("name", "for", "pieces", "env", "settings", "judged", "workflow", "outside", "leaves_out", "measured")
+PRESET_KEYS = ("name", "for", "pieces", "env", "settings", "judged", "workflow", "outside", "leaves_out", "measured", "dropped")
 PRESET_NEEDS = ("name", "for", "pieces", "env", "workflow", "leaves_out")     # presetGHM --selftest needs these too
 WORKFLOW_MAX = 900                                    # bytes of steps fractal.base shows at start (presetGHM.py)
 TODO = "TODO"
