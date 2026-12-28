@@ -126,9 +126,9 @@ def selftest() -> int:
     for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "cd 'Max'\"'\"'s x' && cat big.py",
                     "cd 'Max'\\''s x' && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
                     "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
-        got = ask(command)
+        got, file = ask(command), shlex.quote(shell_words(command.split("&& ")[-1])[-1])
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
-        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {shlex.quote(shell_words(command.split("&& ")[-1])[-1])}, or" not in told)
+        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {file}, or" not in told)
     sub = tmp / "sub"
     sub.mkdir()
     (sub / "big.py").write_text(body.replace("def f", "def g"), encoding="utf-8")

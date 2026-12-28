@@ -92,7 +92,7 @@ def main(argv: list[str]) -> int:
         folder, slug, question = Path(argv[1]), argv[2], argv[3]
         blocked = argv[argv.index("--blocked-by") + 1] if "--blocked-by" in argv else "none"
         kind = argv[argv.index("--type") + 1] if "--type" in argv else "research"
-        num = f"{max([t["number"] for t in tickets(folder).values()] or [0]) + 1:02d}"
+        num = f"{max([t['number'] for t in tickets(folder).values()] or [0]) + 1:02d}"
         path = folder / f"{num}-{slug}.md"
         text = (f"type: {kind}\nstatus: open\nblocked-by: {blocked}\n\n## Question\n\n{question}\n")
         print(f"PLANNED: {path}\n{text}")
