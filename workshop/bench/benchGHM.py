@@ -989,8 +989,11 @@ def selftests_in() -> list[tuple[str, bool]]:
     LEFT_OUT = ("evals", "research", "lab", "wayfinder", "archived")
     plugins += sorted(p for root in ("workshop", ".claude/bin", "cloud-environment/nightshift") for p in (G.parent / root).rglob("*.py")
                       if p.stem not in ASKED and not set(p.relative_to(G.parent).parts) & set(LEFT_OUT))
+    # the bench's and the build's tools say it in main(), three of them with no `def selftest(`: clearGHM, lineageGHM and
+    # modelsGHM were left out by that word alone (2026-12-28)
+    asks = lambda path, text: "def selftest(" in text or (path.parent.name in ("bench", "build") and '"--selftest"' in text)  # noqa: E731
     paths = [path for path in sorted(p for p in G.rglob("*.py") if "evals" not in p.parts) + plugins
-             if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
+             if asks(path, path.read_text(encoding="utf-8", errors="replace"))]
     if CHANGED is not None:
         paths = [path for path in paths if touched(path, CHANGED)]
     env = machine                                  # (CLAUDE_PROJECT_DIR is left out of it: a session's project dir would aim a selftest's hooks at the real repo)
