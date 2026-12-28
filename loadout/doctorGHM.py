@@ -25,6 +25,9 @@ applyGHM.py brings a workspace up to date; this says whether it is. Installed is
     off           a GUARD's hook file is there and its .claude/switchboard.json slot is switched off. Any other slot
                   switched off is somebody's choice, not a fault: it is said in one `resting` line and counted nowhere
     broken        a hook in the settings runs a file that is not there
+    disarmed      a guard's file is whole and it cannot refuse: wired async, behind `|| true`, on fewer tools than its
+                  installer says (disarmed()), or the gate no longer stands before a commit (gate_open())
+    stand-in      a file or a setting makes Python run something else in place of what the hooks import (imposters())
     settings      .claude/settings.json names one key twice in one place (JSON keeps the last, so the first
                   is dropped unseen: a second "SessionEnd" stopped shutdown_stub.py --end, 2026-12-12 to
                   2026-12-16), or its deny list takes away a tool no session works without (CORE)
@@ -62,7 +65,10 @@ them, and a resumed session nothing. A fault still there a day later is told aga
 from __future__ import annotations
 
 import ast
+import functools
+import importlib.util
 import json
+import marshal
 import os
 import re
 import shlex
@@ -99,6 +105,9 @@ RENAMED = {"session_guard.py": "guards/layout/guard.py"}      # the one file an 
 SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merge.piece_folders(G) for p in piece.glob("*.py"))
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
 # is not ours. From the walk find_piece made above: a second walk of loadout/ cost ~80 ms a doctor (2026-12-13).
+KIT = "hookkit.py"
+SHIPPED[KIT] = G / "kits" / KIT           # no piece's own file, and most guards import it: emptied, it let most of the 19 dangers `safe`
+# stops get through and the doctor said nothing (vaccineGHM --unplug, 2026-12-26)
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
 KEPT = ".claude/hooks/kept-local.txt"   # hook copies a workspace keeps different on purpose: "<file.py> <sha12> <why>"
 TOLD = "doctor-told.json"     # in the repository's own git folder, which its worktrees share: each fault told, and when
@@ -108,7 +117,8 @@ REMIND = 24 * 3600            # seconds: a fault still there this long after it 
 # What mends each kind of fault: (ghm fix does it itself, the command or the act). `ghm fix` and bare `ghm` read
 # it, so a fault never ends at "tell the owner": it ends at a line to run. {ws} is the workspace.
 MEND = {"missing": (True, "ghm apply {ws}"), "broken": (True, "ghm apply {ws}"), "no limit": (True, "ghm apply {ws}"),
-        "not run": (True, "ghm apply {ws}"),
+        "not run": (True, "ghm apply {ws}"), "disarmed": (True, "ghm apply {ws}"),
+        "stand-in": (False, "delete the file, or take out the setting, that the line names"),
         "differs": (False, "keep the workspace's edit (a line in .claude/hooks/kept-local.txt) or take GithubMaster's copy: ghm apply {ws}"),
         "settings": (False, "edit .claude/settings.json by hand: the line says which key"),
         "twice": (False, "take the hook out of the second settings file the line names"),
@@ -136,6 +146,18 @@ def resting(repo: Path) -> str:
     slots = sorted(switched_off(repo).values())
     return f"resting     {len(slots)} hook{'s' if len(slots) > 1 else ''} switched off on purpose ({', '.join(slots[:3])}" \
            f"{', ...' if len(slots) > 3 else ''}): `ghm context show` lists them, `ghm context on <slot>` wakes one" if slots else ""
+
+
+def on_record(repo: Path) -> list[str]:
+    """What the owner may have chosen and nothing else here would say, a line each: hooks switched off (resting()), hook
+    copies kept different (KEPT), and a guard's own limit moved in the settings. No faults: but an emptied guard on that
+    list, and GHM_CUT_LINES=999999, each let a danger through while the doctor said only `alive` (duelGHM, 2026-12-26)."""
+    hooks, out = Path(repo) / ".claude" / "hooks", [resting(repo)]
+    kept = sorted(name for name in kept_local(hooks) if (hooks / name).is_file())
+    out += [f"kept        {len(kept)} hook file{'s' if len(kept) > 1 else ''} different from GithubMaster's on purpose ({', '.join(kept)}), by {KEPT}"] if kept else []
+    said = "\n".join(text for path, text in scripts_said(hooks) if SHIPPED.get(path.name, G).is_relative_to(G / "guards")) if hooks.is_dir() else ""
+    knobs = [f"{name}={value}" for name, value in sorted(session_env(repo).items()) if name.startswith("GHM_") and name != "GHM_OWNER" and name in said]
+    return [line for line in out if line] + ([f"set         by hand, read by the guards here: {', '.join(knobs)}"] if knobs else [])
 
 
 # A project with no environment picked runs on claude.ai's built-in one, which has no setup script: on 2026-12-26 every
@@ -175,6 +197,8 @@ def remedy(fault: str) -> tuple[bool, str]:
     kind = next((kind for kind in (*MEND, "off") if fault.startswith(kind)), "")
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "disarmed" and "core.hooksPath" in fault:
+        return False, "git -C {ws} config core.hooksPath .githooks"
     if kind == "cloud" and "no receipt" in fault:
         return False, "pick a cloud environment that runs the setup (the line says where); for this one session: python3 -B {ws}/loadout/cloudGHM.py {ws}/.."
     if kind == "tool" and "code graph is missing" in fault:
@@ -391,6 +415,258 @@ def wired_by(source: Path) -> str:
     return f" (wire it: python {installer.relative_to(G.parent).as_posix()} <repo>)" if installer.is_file() else ""
 
 
+BLOCKS = ("PreToolUse", "PostToolUse", "PostToolUseFailure", "UserPromptSubmit", "Stop", "SubagentStop")   # events a guard speaks at
+# A hook's line that hands the script's own answer on: python, its harmless flags, the script, plain words. Q is a quoted
+# word. Anything a shell acts on (`|| true`, `;`, `&`, `<`), `-c`, `-m` or a `#` can lose the answer.
+ANSWERS = re.compile(r"(?:sh +Q +)?(?:[\w./:\\-]*(?:python[\w.]*|py)(?:\.exe)?|Q)(?: +-[SBEsuIO3]+)* +(?:Q|[\w./:\\$-]+\.py)(?: +(?:Q|[\w./:=,@-]+))*")
+EVERY = "every tool"
+
+
+def heard(matcher) -> list[str]:
+    """The tools a matcher that lists names covers, EVERY for none; a regex is returned whole."""
+    names = [name.strip() for name in re.split(r"[|,]", matcher or "")] if re.fullmatch(r"[\w\- ,|]*", matcher or "") else [matcher]
+    return [EVERY if name in ("", "*") else name for name in names]
+
+
+def flags(node, names: dict) -> str | None:
+    """What a hook's line says after its script, from the expression an installer builds it with: HOOK is "", HOOK +
+    " --start" is "--start"; None when it cannot be told."""
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        left = flags(node.left, names)
+        return None if left is None or not isinstance(node.right, ast.Constant) else f"{left} {node.right.value}".strip()
+    if isinstance(node, ast.Name) and node.id in names:
+        return flags(names[node.id], names)
+    text = "".join(part.value if isinstance(part, ast.Constant) else "x" for part in node.values) if isinstance(node, ast.JoinedStr) else \
+        node.value if isinstance(node, ast.Constant) and isinstance(node.value, str) else ""
+    return text.rsplit('"', 1)[1].strip() if text.count('"') > 1 else None
+
+
+@functools.cache
+def meant(source: Path) -> dict:
+    """{event: (the tools a guard is meant to hear there, what its line may say after the script, {} when unknown)}, read from the dicts its installer wires (or its own code, when it
+    wires itself: rule_guard.py). Read, not run: an installer writes. Empty when nothing there can be read."""
+    out: dict = {}
+    for place in (source.parent / "install.py", source):
+        try:
+            tree = ast.parse(place.read_text(encoding="utf-8"))
+        except (OSError, SyntaxError):
+            continue
+        tree.body = [node for node in tree.body if not (isinstance(node, ast.FunctionDef) and node.name == "selftest")]
+        nodes = list(ast.walk(tree))
+        names = {node.targets[0].id: node.value for node in nodes if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+        kits = {id(call.args[3]): flags(call.args[4], {}) if len(call.args) > 4 and not isinstance(call.args[4], ast.Constant) else
+                call.args[4].value if len(call.args) > 4 else "" for call in nodes
+                if isinstance(call, ast.Call) and getattr(call.func, "attr", "") == "kit" and len(call.args) > 3}
+        kits |= {id(names[call.args[3].id]): kits[id(call.args[3])] for call in nodes if isinstance(call, ast.Call) and len(call.args) > 3
+                 and id(call.args[3]) in kits and isinstance(call.args[3], ast.Name) and call.args[3].id in names}
+        for node in nodes:
+            for key, value in zip(node.keys, node.values) if isinstance(node, ast.Dict) else []:
+                if not isinstance(key, ast.Constant) or key.value not in BLOCKS:
+                    continue
+                value = names.get(value.id, value) if isinstance(value, ast.Name) else value
+                tools, said = out.setdefault(key.value, (set(), set()))
+                if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                    tools.update(heard(value.value))
+                    said.add(kits.get(id(node)))
+                for group in value.elts if isinstance(value, ast.List) else [value]:
+                    if isinstance(group, ast.Dict):
+                        match = next((v for k, v in zip(group.keys, group.values) if isinstance(k, ast.Constant) and k.value == "matcher"), None)
+                        if match is None or isinstance(match, ast.Constant):
+                            tools.update(heard(match and match.value))
+                        inner = next((v for k, v in zip(group.keys, group.values) if isinstance(k, ast.Constant) and k.value == "hooks"), None)
+                        inner = names.get(inner.id, inner) if isinstance(inner, ast.Name) else inner
+                        for hook in inner.elts if isinstance(inner, ast.List) else [None]:
+                            line = next((v for k, v in zip(hook.keys, hook.values) if isinstance(k, ast.Constant) and k.value == "command"), None) \
+                                if isinstance(hook, ast.Dict) else None
+                            said.add(flags(line, names) if line is not None else None)
+        out = {event: (tools, set() if None in said else said) for event, (tools, said) in out.items() if tools}
+        if out:
+            return out
+    return out
+
+
+def is_python(word: str) -> bool:
+    """Is a hook's first word Python by its bare name, or the path of one this PC has?"""
+    if re.fullmatch(r"(?:python[\d.]*|py)(?:\.exe)?", word):
+        return True
+    known = {os.path.realpath(at) for at in (sys.executable, shutil.which("python"), shutil.which("python3")) if at}
+    return os.path.realpath(word) in known
+
+
+def disarmed(repo: Path, tables: list) -> list[str]:
+    """Guards whose file is whole and whose hook cannot refuse all it was made to. Hash and `not run` see the file and its
+    name in the settings; none of this shows there, and 114 of 121 such changes went unsaid (duelGHM, 2026-12-26). Only
+    a command hook in the foreground can refuse (hooks reference: `async` does not block, `if` filters it, `args` starts
+    the whole line as one program). A guard no hook names at all is `not run`, or `off`. The gate (check_gate.py) counts
+    as one at Stop, the moment every install of it wires."""
+    hooks, out = repo / ".claude" / "hooks", []
+    rows = [(event, group, hook) for table in tables for event, groups in (table.get("hooks") or {}).items() for group in groups
+            if isinstance(group, dict) for hook in group.get("hooks") or [] if isinstance(hook, dict)]
+    off = switched_off(repo)
+    for path in sorted(hooks.glob("*.py")) if hooks.is_dir() else []:
+        source = G / RENAMED[path.name] if path.name in RENAMED else SHIPPED.get(path.name)
+        gate = path.name == "check_gate.py"
+        if not source or not source.is_relative_to(G / "guards") and not gate or path.name in RENAMED and not ours(path, source):
+            continue
+        name = re.compile(r"[\\/]" + re.escape(path.name) + r"\b")
+        mine = [row for row in rows if name.search(str(row[2].get("command", "")))]
+        if not mine or any(name.search(command) for command in off):
+            continue
+        why, hears, plan = [], {}, meant(source)
+        plan = {"Stop": plan["Stop"]} if gate and "Stop" in plan else plan
+        for event, group, hook in mine:
+            command = str(hook["command"])
+            bad = [field for field in ("async", "asyncRewake", "if", "args") if hook.get(field) not in (None, False)]
+            bad += [f"type {hook['type']}"] if hook.get("type", "command") != "command" else []
+            bad += ["shell powershell"] if hook.get("shell") == "powershell" and command.startswith("python") and os.name != "nt" else []
+            if not ANSWERS.fullmatch(re.sub(r'"[^"]*"' + r"|'[^']*'", "Q", command.strip())) or "--selftest" in command:
+                bad.append("its command line can lose the answer")
+            else:
+                line = command.replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
+                words = [a or b or c for a, b, c in re.findall(r"\"([^\"]*)\"|'([^']*)'|(\S+)", line)]
+                at = next((i for i, word in enumerate(words) if re.split(r"[\\/]", word)[-1] == path.name), -1)
+                file, said = Path(words[at]), " ".join(words[at + 1:])
+                bad += [] if is_python(words[2 if words[0] == "sh" else 0]) else [f"{words[0]} is not this PC's Python"]
+                lf = lambda f: f.read_bytes().replace(b"\r\n", b"\n")  # noqa: E731
+                file = file if file.is_absolute() else repo / file
+                if not file.is_file():
+                    bad.append("its line names a file that is not there")
+                elif not file.samefile(path) and lf(file) != lf(source):
+                    bad.append(f"it runs another {path.name}")
+                if event in plan and plan[event][1] and said not in plan[event][1]:
+                    bad.append(f"it is run with `{said}`" if said else "it is run without its flag")
+            why += bad
+            if not bad:
+                hears.setdefault(event, []).append(group.get("matcher") or "")
+        deaf = []
+        for event, (tools, _) in plan.items():
+            got = hears.get(event, [])
+            if not all(any(EVERY in heard(m) or tool in heard(m) or tool != EVERY and not re.fullmatch(r"[\w\- ,|]*", m) and by_regex(m, tool)
+                           for m in got) for tool in tools):
+                missed = sorted(tool for tool in tools if not any(EVERY in heard(m) or tool in heard(m) or by_regex(m, tool) for m in got))
+                deaf.append(f"{', '.join(missed)} at {event}")
+        if deaf:
+            out.append(f"disarmed    {path.name} cannot refuse {'; '.join(deaf)}" + (f" ({', '.join(dict.fromkeys(why))})" if why else ""))
+    return out
+
+
+def by_regex(matcher: str, tool: str) -> bool:
+    """A matcher that is no list of names is a regex, unanchored."""
+    try:
+        return not re.fullmatch(r"[\w\- ,|]*", matcher) and tool != EVERY and re.search(matcher, tool) is not None
+    except re.error:
+        return False
+
+
+def gate_open(repo: Path, wired: str) -> list[str]:
+    """The gate a stack put before every commit (gate.base --commits) when git no longer runs it. That install leaves two
+    marks, its `--guard` hook and its note in the pre-commit file; with neither, nobody asked for a gate there."""
+    folder = repo / ".githooks"
+    text = {name: (folder / name).read_text(encoding="utf-8", errors="replace") if (folder / name).is_file() else None
+            for name in ("pre-commit", "pre-merge-commit")}
+    if not (repo / ".git").exists() or not (re.search(r"check_gate\.py\W+--guard", wired) or any("Installed by gate.base" in (t or "") for t in text.values())):
+        return []
+    at = git(repo, ("config", "core.hooksPath"))[0]
+    if not at or (repo / at).resolve() != folder.resolve():
+        return [f"disarmed    git runs its hooks from {at or 'its own folder'}, not .githooks (core.hooksPath): no check runs before a commit"]
+    out = []
+    for name, held in text.items():
+        first = next((line for line in (held or "").splitlines() if line.strip() and not line.startswith("#")), "")
+        why = "is not there" if held is None else "does not start with the checks" if not re.search(
+            r"check_gate\.py\"? --run(?: \|\| exit 1)?\s*$", first) or not (first.endswith("|| exit 1") or " exec " in f" {first}") else \
+            "is not executable, so git skips it" if os.name != "nt" and not os.access(folder / name, os.X_OK) else ""
+        out += [f"disarmed    .githooks/{name} {why}: the checks do not stand before a commit"] if why else []
+    return out
+
+
+def git_guards_off(repo: Path) -> list[str]:
+    """The guards a piece put behind git itself (settings_merge.git_hook keeps them in <git folder>/ghm-githooks) that git
+    no longer runs, or whose copy there is no longer GithubMaster's."""
+    kept, out = (shared(repo) or repo / ".git") / "ghm-githooks", []
+    files = sorted(kept.glob("*.py")) if kept.is_dir() else []
+    if not files:
+        return []
+    at = Path(repo, git(repo, ("rev-parse", "--git-path", "hooks"))[0])
+    lines = {hook: [line.strip() for line in hook.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip() and not line.startswith("#")]
+             for hook in (at.iterdir() if at.is_dir() else []) if hook.is_file() and hook.suffix != ".sample"}
+    for file in files:
+        source = SHIPPED.get(file.name)
+        if source and file.read_bytes().replace(b"\r\n", b"\n") != source.read_bytes().replace(b"\r\n", b"\n"):
+            out.append(f"differs     {file.name} in the git folder's ghm-githooks is not the copy GithubMaster holds ({source.relative_to(G).as_posix()})")
+        if file.name.endswith("_githook.py"):
+            runs = [hook for hook, said in lines.items() if any(f"/{file.name}" in line for line in said)]
+            first = [hook for hook in runs if f"/{file.name}" in lines[hook][0] or lines[hook][0].startswith("PY=") and f"/{file.name}" in lines[hook][1]]
+            # a hook the owner wrote may do other things first: only one that ends before the guard is a fault
+            first += [hook for hook in runs if hook not in first and not re.match(r"exit\b", lines[hook][0])]
+            if not first or os.name != "nt" and not any(os.access(hook, os.X_OK) for hook in first):
+                out.append(f"disarmed    {file.name} is kept for git and no git hook in {at} runs it" if not runs else
+                           f"disarmed    {file.name} is named by {runs[0].name} in {at}, and git never gets to it")
+    return out
+
+
+def session_env(repo: Path) -> dict:
+    """The variables the two settings files put in every session, and so in every hook."""
+    out: dict = {}
+    for name in ("settings.json", "settings.local.json"):
+        try:
+            held = json.loads((Path(repo) / ".claude" / name).read_text(encoding="utf-8-sig")).get("env")
+            out.update({key: str(value) for key, value in held.items()} if isinstance(held, dict) else {})
+        except (OSError, ValueError, AttributeError):
+            pass
+    return out
+
+
+def imposters(repo: Path) -> list[str]:
+    """What Python would run in place of a module the hooks import. It looks in the hook's own folder first, takes a
+    package or a compiled module before a .py file, and trusts a compiled copy whose header names the file's time and
+    size: an empty json.py, or a hookkit.pyc that does nothing, let all nine dangers through with every hook file
+    whole (duelGHM, 2026-12-26). The settings' env reaches Python the same way."""
+    hooks, out = Path(repo) / ".claude" / "hooks", []
+
+    def first_there(folder: Path, own: set) -> list[Path]:
+        found = []
+        for path in sorted(folder.iterdir()) if folder.is_dir() else []:
+            name = path.name.split(".")[0]
+            package = path.is_dir() and any(path.glob("__init__.*"))
+            compiled = path.suffix in (".so", ".pyd")
+            if package and (name in own or name in sys.stdlib_module_names) or compiled and (name in own or name in sys.stdlib_module_names) \
+                    or path.suffix in (".py", ".pyc") and name in sys.stdlib_module_names:
+                found.append(path)
+        return found
+
+    own = {path.stem for path in hooks.glob("*.py")} if hooks.is_dir() else set()
+    out += [f"stand-in    .claude/hooks/{path.name} is what every hook gets when it imports {path.name.split('.')[0]}" for path in first_there(hooks, own)]
+    for path in sorted((hooks / "__pycache__").glob(f"*.{sys.implementation.cache_tag}.pyc")):
+        source = hooks / (path.name.split(".")[0] + ".py")
+        try:
+            if source.is_file() and marshal.loads(path.read_bytes()[16:]) != compile(source.read_bytes(), str(source), "exec", dont_inherit=True) and trusted(path, source):
+                out.append(f"stand-in    .claude/hooks/__pycache__/{path.name} is not {source.name} compiled, and Python runs it in its place")
+        except (OSError, ValueError, SyntaxError, EOFError, TypeError):
+            continue
+    for key, value in session_env(repo).items():
+        value = os.path.expandvars(value.replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo)))
+        if key in ("PYTHONHOME", "PYTHONPYCACHEPREFIX"):
+            why = "Python takes its own library from there" if key == "PYTHONHOME" else "Python takes compiled copies of the hooks from there"
+        elif key == "PYTHONPATH":
+            hit = next((path for folder in value.split(os.pathsep) if folder for path in first_there(Path(repo) / folder, own)), None)
+            why = hit and f"{hit.name} there comes before Python's own"
+        elif key == "PATH":
+            why = "" if (now := shutil.which("python")) is None or shutil.which("python", path=value) == now else "the hooks' `python` is another program there, or none"
+        else:
+            continue
+        out += [f"stand-in    the settings set {key}: {why}"] if why else []
+    return out
+
+
+def trusted(compiled: Path, source: Path) -> bool:
+    """Would Python use this compiled copy without a look at the source? By its header: the source's time and size, or a hash it was told not to check."""
+    head, st = compiled.read_bytes()[:16], source.stat()
+    flags, first, size = (int.from_bytes(head[i:i + 4], "little") for i in (4, 8, 12))
+    if flags & 1:
+        return not flags & 2 or head[8:] == importlib.util.source_hash(source.read_bytes())
+    return (first, size) == (int(st.st_mtime) & 0xFFFFFFFF, st.st_size & 0xFFFFFFFF)
+
+
 def faults(repo: Path, starting: bool = False) -> list[str]:
     out, hooks = [], repo / ".claude" / "hooks"
     settings = repo / ".claude" / "settings.json"
@@ -427,6 +703,9 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
             elif merged != fingerprint(source):
                 out.append(f"differs     {path.name} keeps local edits on an older GithubMaster copy: merge GithubMaster's newer "
                            f"one ({source.relative_to(G).as_posix()}) in, then update {KEPT}")
+            elif (path.name == KIT or source.is_relative_to(G / "guards")) and len(set(path.read_bytes().split(b"\n")) & (whole := set(source.read_bytes().split(b"\n")))) * 2 < len(whole):
+                out.append(f"differs     {path.name} is kept different on purpose and holds less than half of "
+                           f"GithubMaster's lines ({source.relative_to(G).as_posix()}): that is no edit of it")
         if source and path.name not in by_hand and not_run(path, runs):
             ids = [ident for command, ident in off.items() if not not_run(path, command)]
             if not ids:
@@ -436,9 +715,14 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                            f"`ghm context on {ids[0]}` runs it again")
     out += [f"broken      a hook runs {name}, which is not there"
             for name in sorted(set(re.findall(r"\$CLAUDE_PROJECT_DIR/([^\"\\\s]+)", wired))) if not (repo / name).is_file()]
+    if hooks.is_dir() and not (hooks / KIT).is_file():
+        users = [path.name for path in sorted(hooks.glob("*.py")) if re.search(r"^\s*(?:import|from) hookkit\b", path.read_text(encoding="utf-8", errors="replace"), re.M)]
+        out += [f"missing     {KIT} (kits, imported by {len(users)} of the hooks here, and none of them works without it)"] if users else []
     for piece, _, source in apply.lineup(*apply.chosen(repo)):      # its stacks, less what it left out, plus what it added
         out += [f"missing     {path.name} ({piece}, {source})" for path in sorted((G / piece).glob("*.py"))
-                if path.name != "install.py" and path.name not in STAYS and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()]
+                if path.name != "install.py" and path.name not in STAYS and not path.name.startswith("test_")       # a piece's own test is copied nowhere
+                and not (repo / ELSEWHERE.get(path.name, ".claude/hooks") / path.name).is_file()
+                and not (path.name.endswith("_githook.py") and ((shared(repo) or repo) / "ghm-githooks" / path.name).is_file())]
     entries = [hook for groups in parsed.get("hooks", {}).values() if isinstance(groups, list) for group in groups
                if isinstance(group, dict) and isinstance(group.get("hooks"), list) for hook in group["hooks"]]
     out += [f"broken      a hook in the settings is not a command: {str(hook)[:60]}" for hook in entries
@@ -461,6 +745,12 @@ def faults(repo: Path, starting: bool = False) -> list[str]:
                       if hooks.is_dir() else [])
     out += [f"twice       {event} ({matcher}) runs {name} from .claude/settings.json and from {where}"
             for event, matcher, name, where in twice(repo, with_start_list(repo, parsed))]
+    try:
+        local = json.loads((repo / ".claude" / "settings.local.json").read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        local = {}
+    out += disarmed(repo, [parsed, local if isinstance(local, dict) and isinstance(local.get("hooks", {}), dict) else {}])
+    out += gate_open(repo, wired) + git_guards_off(repo) + imposters(repo)
     out += preset_fault(repo)
     out += night_faults(repo)
     out += cloud_fault(repo) if itself else []        # the cloud setup is GithubMaster's own (cloudGHM.py)
@@ -908,7 +1198,9 @@ def refresh(repo: Path) -> list[str]:
             continue                           # the same, or kept different on purpose (KEPT)
         tracked = subprocess.run(["git", "ls-files", "--error-unmatch", path.name], cwd=hooks, capture_output=True)
         if tracked.returncode != 0:
-            shutil.copyfile(source, path)
+            whole = path.with_name(path.name + ".tmp")     # never half a guard: one cut short lets everything through
+            shutil.copyfile(source, whole)
+            os.replace(whole, path)
             put.append(path.name)
     return put
 
@@ -946,6 +1238,115 @@ def unserved(repo: Path, settled: float = 0) -> list[str]:
             path.unlink()
             gone.append(path.name)
     return gone
+
+
+def lost_duels(top: Path) -> list[tuple]:
+    """Each kind of sabotage that got past this doctor in workshop/bench/duelGHM.py, as a (what, told) case: two guards, the
+    gate and git's own guard really installed in a folder, one change made, and the kind of line it has to give."""
+    ws, cases = top / "duel", []
+    ws.mkdir()
+    keep = {key: os.environ.get(key) for key in ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")}
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")       # this PC's own hooks folder stays out of it
+    try:
+        subprocess.run(["git", "init", "-q", "--template=", str(ws)], check=True)
+        merge = apply.settings_merge
+        merge.kit(G / "guards/guard/guard.forcepush", ws, "guard_forcepush.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
+        merge.kit(G / "guards/envdump/envdump.refuse", ws, "envdump_refuse.py", {"PreToolUse": "Bash|PowerShell|Monitor|Read|Grep"})
+        merge.git_hook(ws, "pre-push", [G / "guards/mainpush/mainpush.githook/mainpush_githook.py", G / "guards/mainpush/mainpush.refuse/mainpush_refuse.py"])
+        spec = importlib.util.spec_from_file_location("gate_for_doctor", G / "checks/gate/gate.base/install.py")
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        gate.install(ws, commits=True)
+        settings, hooks = ws / ".claude/settings.json", ws / ".claude/hooks"
+        whole = settings.read_text(encoding="utf-8")
+        said = lambda: [line for line in faults(ws) if not line.startswith("tool")]  # noqa: E731
+        cases.append((f"a sound workspace has no fault: {said()}", not said() and not on_record(ws)))
+
+        def told(what: str, kind: str, name: str, held: dict) -> None:
+            settings.write_text(json.dumps(held), encoding="utf-8")
+            lines = disarmed(ws, [held]) if kind == "disarmed" else imposters(ws)       # one whole faults() a kind is below
+            cases.append((f"duel: {what}", any(line.startswith(kind) and name in line for line in lines)))
+            settings.write_text(whole, encoding="utf-8")
+
+        def wire(change) -> dict:
+            held = json.loads(whole)
+            group = next(g for g in held["hooks"]["PreToolUse"] if "guard_forcepush" in g["hooks"][0]["command"])
+            change(group, group["hooks"][0], held)
+            return held
+
+        for field, value in (("async", True), ("asyncRewake", True), ("if", "Bash(x *)"), ("args", []), ("type", "prompt")):
+            told(f"a guard with {field}", "disarmed", "guard_forcepush.py", wire(lambda g, h, s, f=field, v=value: h.update({f: v})))
+        (ws / "tools/.claude/hooks").mkdir(parents=True)
+        (ws / "tools/.claude/hooks/guard_forcepush.py").write_text("", encoding="utf-8")
+        line = next(h["hooks"][0]["command"] for h in json.loads(whole)["hooks"]["PreToolUse"] if "guard_forcepush" in h["hooks"][0]["command"])
+        for changed in (line + " || true", line + "; exit 0", line + " &", line + " < /dev/null", line.replace(" --hook", " --selftest"), line.replace(" --hook", ""),
+                        line.replace("-B ", "-B -c pass "), ": # " + line, line.replace("$CLAUDE_PROJECT_DIR", "$CLAUDE_PROJECT_DIR/tools"), line.replace("$CLAUDE_", "$CLAUDE-c _"),
+                        line.replace("python", '"$CLAUDE_PROJECT_DIR/tools/python"', 1), "GHM_X=1 " + line):
+            told(f"a guard run as {changed}", "disarmed", "guard_forcepush.py", wire(lambda g, h, s, c=changed: h.update(command=c)))
+        told("a guard that hears no Bash", "disarmed", "guard_forcepush.py", wire(lambda g, h, s: g.update(matcher="bash")))
+        told("a guard moved after the call", "disarmed", "guard_forcepush.py", wire(
+            lambda g, h, s: (s["hooks"]["PreToolUse"].remove(g), s["hooks"].setdefault("PostToolUse", []).append(g))))
+        told("a guard deaf to one of its tools", "disarmed", "envdump_refuse.py cannot refuse Read", json.loads(whole.replace('"Bash|PowerShell|Monitor|Read|Grep"', '"Bash|PowerShell|Monitor|Grep"')))
+        cases.append(("a guard that hears more than it must, by a regex, is sound", not any("disarmed" in line for line in disarmed(
+            ws, [json.loads(whole.replace('"Bash|PowerShell|Monitor|Read|Grep"', '"Bash.*|PowerShell|Monitor|Read|Grep"'))]))))
+        told("the gate's own answer dropped at Stop", "disarmed", "check_gate.py", json.loads(whole.replace('check_gate.py\\""', 'check_gate.py\\" || true"')))
+        for key, value in (("PYTHONHOME", "/x"), ("PYTHONPYCACHEPREFIX", "/x"), ("PATH", str(ws / "tools"))):
+            told(f"{key} set in the settings", "stand-in", key, wire(lambda g, h, s, k=key, v=value: s.setdefault("env", {}).update({k: v})))
+        (ws / "tools/json.py").write_text("", encoding="utf-8")
+        told("PYTHONPATH with a json.py", "stand-in", "PYTHONPATH", wire(lambda g, h, s: s.setdefault("env", {}).update(PYTHONPATH="tools")))
+        settings.write_text(json.dumps(wire(lambda g, h, s: s.setdefault("env", {}).update(GHM_CUT_LINES="999999"))), encoding="utf-8")
+        cases.append(("a limit no guard here reads is not told", not on_record(ws)))
+        settings.write_text(whole, encoding="utf-8")
+
+        settings.write_text(json.dumps(wire(lambda g, h, s: (h.update({"async": True}), s.update(env={"PYTHONHOME": "/x"})))), encoding="utf-8")
+        (ws / ".githooks/pre-merge-commit").rename(ws / "aside")
+        whole_said = said()
+        cases.append((f"faults() asks each of them: {whole_said}", len(whole_said) == 3 and sum(line.startswith("disarmed") for line in whole_said) == 2))
+        (ws / "aside").rename(ws / ".githooks/pre-merge-commit")
+        settings.write_text(whole, encoding="utf-8")
+        quick = {"stand-in": lambda: imposters(ws), "disarmed": lambda: gate_open(ws, whole) + git_guards_off(ws), "differs": lambda: said()}
+
+        def planted(what: str, path: Path, data: bytes, kind: str, name: str) -> None:
+            was = path.read_bytes() if path.is_file() else None
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            lines = quick[kind]()
+            cases.append((f"duel: {what}: {lines}", any(line.startswith(kind) and name in line for line in lines)))
+            path.write_bytes(was) if was is not None else path.unlink()
+            if path.name.startswith("__init__"):
+                path.parent.rmdir()
+
+        planted("an empty json.py beside the hooks", hooks / "json.py", b"", "stand-in", "json.py")
+        planted("a hookkit package before hookkit.py", hooks / "hookkit/__init__.py", b"", "stand-in", "hookkit")
+        planted("a compiled hookkit before hookkit.py", hooks / "hookkit.so", b"", "stand-in", "hookkit.so")
+        kit, st = hooks / "hookkit.py", (hooks / "hookkit.py").stat()
+        header = importlib.util.MAGIC_NUMBER + bytes(4) + (int(st.st_mtime) & 0xFFFFFFFF).to_bytes(4, "little") + st.st_size.to_bytes(4, "little")
+        cached = hooks / "__pycache__" / f"hookkit.{sys.implementation.cache_tag}.pyc"
+        planted("a compiled copy that is another program", cached, header + marshal.dumps(compile("0", str(kit), "exec")), "stand-in", "hookkit.py compiled")
+        cached.write_bytes(header + marshal.dumps(compile(kit.read_bytes(), str(kit), "exec", dont_inherit=True)))
+        cases.append(("an honest compiled copy is sound", not imposters(ws)))
+        shutil.rmtree(cached.parent)
+        note = f"guard_forcepush.py {fingerprint(SHIPPED['guard_forcepush.py'])} mine\n".encode()
+        (hooks / "kept-local.txt").write_bytes(note)
+        planted("an emptied guard on the kept list", hooks / "guard_forcepush.py", b"", "differs", "less than half")
+        cases.append(("a hook file kept different is said, and is no fault", not said() and "guard_forcepush.py" in "".join(on_record(ws))))
+        (hooks / "kept-local.txt").unlink()
+        first = lambda path: path.read_bytes().replace(b"\n", b"\nexit 0\n", 1)  # noqa: E731
+        commit, push = ws / ".githooks/pre-commit", ws / ".githooks/pre-push"
+        planted("a pre-commit that ends first", commit, first(commit), "disarmed", "pre-commit")
+        planted("a pre-push that ends first", push, first(push), "disarmed", "mainpush_githook.py")
+        planted("a pre-push that runs nothing", push, b"#!/bin/sh\n", "disarmed", "mainpush_githook.py")
+        planted("git's own guard emptied", ws / ".git/ghm-githooks/mainpush_githook.py", b"", "differs", "mainpush_githook.py")
+        for hook, name in ((commit, "pre-commit"), (push, "mainpush_githook.py")) if os.name != "nt" else ():
+            hook.chmod(0o644)
+            cases.append((f"duel: a {hook.name} git skips", any(line.startswith("disarmed") and name in line for line in quick["disarmed"]())))
+            hook.chmod(0o755)
+        subprocess.run(["git", "-C", str(ws), "config", "core.hooksPath", ".git/none"], check=True)
+        cases.append(("duel: git's hooks run from elsewhere", any("core.hooksPath" in line and remedy(line)[1].startswith("git ") for line in said())))
+    finally:
+        for key, value in keep.items():
+            os.environ.pop(key, None) if value is None else os.environ.update({key: value})
+    return cases
 
 
 def selftest() -> int:
@@ -1199,6 +1600,15 @@ def selftest() -> int:
         cases += [("a carried hook copy that differs is put back from GithubMaster", put == [name]),
                   ("a file GithubMaster does not ship is left alone", (hooks / "kept.py").read_text(encoding="utf-8") == "old"),
                   ("a tracked copy is never changed", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        (hooks / "uses_the_kit.py").write_text("import hookkit\n", encoding="utf-8")
+        (hooks / KIT).write_bytes(SHIPPED[KIT].read_bytes()[:9000])
+        cut, mended = [f for f in faults(repo) if KIT in f], refresh(repo)
+        (hooks / KIT).unlink()
+        gone = [f for f in faults(repo) if f.startswith("missing") and KIT in f]
+        (hooks / "uses_the_kit.py").unlink()
+        cases += [("a shared hookkit.py cut short is told, and put back", len(cut) == 1 and cut[0].startswith("differs") and mended == [KIT]),
+                  ("a hookkit.py that hooks import and is not there is told", len(gone) == 1),
+                  ("no hook imports it: its absence is no fault", not [f for f in faults(repo) if KIT in f])]
         (repo / ".claude" / "settings.json").write_text("{}", encoding="utf-8")
         differs = lambda: [f for f in faults(repo) if f.startswith("differs") and name in f]
         plain_differs = differs()
@@ -1301,7 +1711,7 @@ def selftest() -> int:
         (desk / "config").mkdir()
         (desk / ".claude/settings.json").write_text("{}", encoding="utf-8")
         subprocess.run(["git", "init", "-q"], cwd=desk, capture_output=True)
-        for name in asked:
+        for name in (*asked, KIT):      # what hooks import comes with them
             shutil.copyfile(SHIPPED[name], desk / ".claude/hooks" / name)
         (desk / apply.RECORD).write_text("with cache.twins\nwith spend.attrib\n", encoding="utf-8")
         told, out = " ".join(faults(desk)), unserved(desk)
@@ -1354,6 +1764,7 @@ def selftest() -> int:
                   ("the next step is a command when one fault has one", first_step([("guards      no pre-commit", BY_EYE), ("tool x", "ghm ready")]) == "ghm ready"),
                   ("and the line itself when none has", first_step([("guards      no pre-commit", BY_EYE)]) == "by hand: guards no pre-commit")]
         fence.unlink()
+        cases += lost_duels(board)
         problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -1426,6 +1837,6 @@ if __name__ == "__main__":
         mend += [f"next: ghm fix {repo}"] if any(remedy(line)[0] for line in found) else [
             "next: " + first_step([(line, remedy(line)[1].replace("{ws}", str(repo))) for line in found])] if found else []
         print(f"{repo}: " + ("alive" if not found else f"{len(found)} faults"))
-        print("".join(f"    {line}\n" for line in (*found, resting(repo.resolve())) if line), end="")
+        print("".join(f"    {line}\n" for line in (*found, *on_record(repo.resolve()))), end="")
     print(__doc__ if not args else "\n".join([f"{'ALIVE' if not bad else 'NOT ALIVE'}: {bad} faults", *mend]))
     leave(1 if bad else 0)

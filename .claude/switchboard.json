@@ -72,7 +72,7 @@
     {
       "id": "PreToolUse:edit_near",
       "event": "PreToolUse",
-      "matcher": "Edit|MultiEdit",
+      "matcher": "Edit|MultiEdit|Bash",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_near.py\" --hook",
       "timeout": 15,
       "mode": "on",
