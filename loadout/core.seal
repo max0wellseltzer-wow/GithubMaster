@@ -10,7 +10,7 @@ deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the f
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 secrets.githook	8bd86268167faeb4	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
-secrets.write	db3a7687c8c1c338	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
+secrets.write	b9ac4a7fc20f8dd3	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
 envdump.refuse	2986c4cfe993cd6d	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.rmroot	24d501aa76e55a98	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
 guard.forcepush	ba4a643d14a99174	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
@@ -19,11 +19,11 @@ guard.injection	1e278d5dc18ea5fc	2026-12-28	PENDING	the owner, 2026-12-28: finis
 rules.base	ee1e4254701b1fcb	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
 rebuild.near	07d118b05e116f8f	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
 nap.outside	af655a362cfad821	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
-route.near	5ace9001eb604abb	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
-breaker.trip	236d9f2d4c872501	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+route.near	8a5566d6f5a35491	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
+breaker.trip	395ba48dd11da2ad	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
 loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 edit.near	db30fc39ffa0130f	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
 tests.syntax	900627e7fdb98f20	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.shortcut	ab6d570f1e742136	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
-claims.tests	6b64ffd990b0ac04	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
+claims.tests	2623470f3c41c992	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
 claims.files	5ccf55beae97b5f1	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked

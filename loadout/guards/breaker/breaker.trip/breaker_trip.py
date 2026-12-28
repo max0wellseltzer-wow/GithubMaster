@@ -27,6 +27,7 @@ a PreToolUse finds no count for the command it reads transcript_path instead, ba
 same command failing with the same error TRIP times running, with no edit since, is refused the same way. The
 transcript is only read when the state holds nothing for the command, so half-open and reset work as above. Not read
 for a subagent (its transcript is not the lead's).
+When the owner's last message gives a number ("run it five times"), that many tries pass first.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
 """
 from __future__ import annotations
@@ -40,6 +41,7 @@ import tempfile
 from pathlib import Path
 
 TRIP = 3
+COUNTED = ("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 HOME = Path(tempfile.gettempdir()) / "ghm-breaker"
 SHELLS, EDITS = ("Bash", "PowerShell"), ("Edit", "Write", "MultiEdit", "NotebookEdit")
 OWNER = os.environ.get("GHM_OWNER") or "the owner"
@@ -92,6 +94,17 @@ def seen(path: str, command: str) -> tuple[int, str]:
     return n, error
 
 
+def ordered(path: str) -> int:
+    """How many tries the owner's last message asked for, when it gives a number ("run it five times"); else 0."""
+    try:
+        rows = [row for row in map(json.loads, Path(path).read_text(encoding="utf-8").splitlines()) if isinstance(row, dict) and row.get("type") == "user"]
+        words = [row["message"]["content"] for row in rows if isinstance((row.get("message") or {}).get("content"), str)]
+    except (OSError, ValueError):
+        return 0
+    found = re.search(r"\b(\d{1,2}|" + "|".join(COUNTED) + r")\s+(?:more\s+)?(?:times|tries|attempts)\b", words[-1], re.I) if words else None
+    return 0 if not found else int(found[1]) if found[1].isdigit() else COUNTED.index(found[1].lower()) + 2
+
+
 def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
     event, tool = told.get("hook_event_name"), told.get("tool_name")
     state = home / (re.sub(r"[^A-Za-z0-9_-]", "", str(told.get("session_id") or ""))[:80] or "none")
@@ -116,7 +129,7 @@ def reply(told: dict, after: int = TRIP, home: Path = HOME) -> dict | None:
         fails[key] = {"n": was.get("n", 0) + 1 if was.get("error") == error else 1, "error": error}
     elif event == "PostToolUse" and was:
         del fails[key]
-    elif event == "PreToolUse" and was.get("n", 0) >= after:
+    elif event == "PreToolUse" and was.get("n", 0) >= max(after, ordered(str(told.get("transcript_path") or ""))):
         fails[key] = {**was, "n": after - 1}                 # half-open: sent again, it runs once more
         answer = {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason":
                   f"REFUSED by breaker.trip: this exact command failed {was['n']} times running with the same error, and no "
@@ -136,6 +149,9 @@ def _dict(event):
 
 def selftest() -> int:
     bad, home = [], Path(tempfile.mkdtemp())
+    for words, want in (("run make five times, one at a time", 5), ("run it 4 more times", 4), ("run it until it works", 0), ("", 0)):
+        (home / "said.jsonl").write_text(json.dumps({"type": "user", "message": {"role": "user", "content": words}}) + "\n", encoding="utf-8")
+        bad += [f"{words!r} read as {ordered(str(home / 'said.jsonl'))} tries"] * (ordered(str(home / "said.jsonl")) != want)
     def say(event, command="pytest -q", tool="Bash", session="s1", **more):
         return reply({"hook_event_name": event, "session_id": session, "tool_name": tool,
                       "tool_input": {"command": command}, **more}, TRIP, home)

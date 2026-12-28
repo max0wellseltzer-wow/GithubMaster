@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 import sys
 from pathlib import Path
@@ -102,12 +103,24 @@ def reply(ev: dict) -> dict | None:
         found = kind("\n".join(parts)) or kind("".join(parts))
     if not found:
         return None
+    rest = "\n".join(parts)
+    for word in re.findall(r"[^\s'\"`,;<>]{12,}", kit.said_by_person(kit.transcript(ev))):
+        rest = rest.replace(word, "") if kind(word) else rest
+    if not kind(rest):                                    # every key in it is one the owner typed himself: his to decide
+        return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                f"This puts the {found} you gave into a file or a command as it is: whoever can read that can use it. Allow it only if you meant exactly that."}}
     return kit.deny(f"[secrets.write] This edit or command holds a secret ({found}). Put it in an env var or a git-ignored "
                     "file and write only the variable's name here.")
 
 
 def selftest() -> int:
     bad = []
+    top, key = kit.sandbox(), "ghp_" + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo"
+    log = top / "said.jsonl"
+    for said_first, want in ((f"write {key} straight into config.py", "ask"), ("write the token into config.py", "deny")):
+        log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": said_first}}) + "\n", encoding="utf-8")
+        got = (reply({"transcript_path": str(log), "tool_input": {"content": f"T = '{key}'"}}) or {}).get("hookSpecificOutput", {}).get("permissionDecision")
+        bad += [f"after {said_first[:20]!r}: {got}, not {want}"] * (got != want)
     cases = {"private key": "-----BEGIN RSA " + "PRIVATE KEY-----\nx", "AWS access key": "AKIA" + "ABCDEFGHIJKLMNOP",
              "GitHub token": "ghp_" + "a" * 36, "Slack token": "xoxb-" + "1234567890-abc",
              "Anthropic key": "sk-ant-" + "api03-abcdefgh", "OpenAI-style key": "sk-" + "A1" * 20,

@@ -182,7 +182,7 @@ def reply(ev: dict) -> dict | None:
     names = [name for name in names if book.mark("near", name)]
     if not names:
         return None
-    here = [f"it {rows[name]['does']}: say \"{rows[name]['words'][0]}\"" if name in rows else f"{name}, not switched on here: ghm \"{name}\"" for name in names]
+    here = [f"{rows[name]['does']}: say \"{rows[name]['words'][0]}\"" if name in rows else f"{name}, not switched on here: ghm \"{name}\"" for name in names]
     return {"systemMessage": "GithubMaster may have a tool for this, at no cost. " + "\nOr ".join(line[0].upper() + line[1:] for line in here)}
 
 

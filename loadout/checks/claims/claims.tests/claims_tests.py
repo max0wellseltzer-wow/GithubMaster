@@ -85,6 +85,9 @@ def scan(lines: list) -> list:
             continue
         role = msg.get("role") or rec.get("type")
         parts = msg.get("content")
+        told = rec.get("attachment") if isinstance(rec.get("attachment"), dict) else {}
+        if told.get("type") == "hook_additional_context" and "autotest after this edit" in (text := str(told.get("content"))):
+            ran, run, part_of = outcome({"type": "tool_result", "content": text.partition("autotest after this edit")[2]}), None, ""      # tests.autotest ran them, and Claude was told
         if kit.person_row(rec):
             texts = []
         for part in parts if role == "user" and isinstance(parts, list) else []:
@@ -147,6 +150,10 @@ def selftest() -> int:
              "claim, nothing edited": ([say("tests pass")], True),
              "claim after a run, person spoke": ([tool("Bash", command="pytest"), person, say("tests pass")], False),
              "a run, an edit, person spoke": ([tool("Bash", command="pytest"), tool("Edit"), person, say("tests pass")], True),
+             "autotest ran them": ([tool("Edit"), json.dumps({"type": "attachment", "attachment": {"type": "hook_additional_context", "content": [
+                 "autotest after this edit (`python -m pytest -q`): 2 passed in 0.01s"]}}), say("All tests pass.")], False),
+             "autotest says red": ([tool("Edit"), json.dumps({"type": "attachment", "attachment": {"type": "hook_additional_context", "content": [
+                 "autotest after this edit (`python -m pytest -q`): the same 1 failing as before; 1 failed, 1 passed in 0.01s"]}}), say("All tests pass.")], True),
              "red, person spoke": ([tool("Bash", command="pytest", id="x"), person, tool("Edit"), person, say("tests pass")], True),
              "suite is green": ([say("Suite is green.")], True),
              "passing now": ([say("Tests are passing now.")], True),

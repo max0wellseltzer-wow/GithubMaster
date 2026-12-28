@@ -1447,8 +1447,8 @@
    "how": "offer",
    "does": "breaks one line in a copy of the project and says KILLED (the test noticed) or SURVIVED (it did not)",
    "words": [
-    "would test_store even notice a wrong result?",
     "do these tests actually catch anything",
+    "would test_store even notice a wrong result?",
     "are the tests any good"
    ]
   },
@@ -1633,8 +1633,8 @@
    "how": "offer",
    "does": "names each test that passed at the save and fails or is gone now",
    "words": [
-    "split store.py in two without breaking any tests",
     "which tests stopped passing",
+    "split store.py in two without breaking any tests",
     "what did we break?"
    ]
   },
