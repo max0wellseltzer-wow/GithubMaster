@@ -7,7 +7,8 @@ a part it cannot read (no network, no gh, no transcripts) is named on the page a
     python <GithubMaster>/loadout/weeklyGHM.py --selftest
 
 Where it reads. Landed: git log of master (local, works offline). Waiting: open pull requests through `gh api` (REST
-only), handoff lines in workshop/vaults/perm handoffs/, and the pieces sleep.rent proposes for removal (its night list). Sessions: scoreGHM.py's own board, not recounted here.
+only), handoff lines in workshop/vaults/perm handoffs/, and the pieces sleep.rent proposes for removal (its night list). Sessions: scoreGHM.py's own board, not recounted here,
+and what run.cpu (`ghm cpu score`) and dupes.graph (its question before something new) say of their own refusals.
 """
 
 from __future__ import annotations
@@ -108,6 +109,21 @@ def read_rent(repo: Path) -> list[str]:
     return [line.strip() for line in listed.read_text(encoding="utf-8").splitlines()[1:] if line.strip()] if listed.is_file() else []
 
 
+def read_grades(repo: Path) -> list[str]:
+    """What the pieces that refuse things say of themselves: run.cpu's verdict on this PC, and how often dupes.graph's question
+    about something new changed anything in this repo. Nothing from one that never ran."""
+    out, said = [], run([sys.executable, "-B", str(HERE / "kits/limit/run/run.cpu/run_cpu.py"), "score"], repo).splitlines()
+    if " 0 hooks" not in said[0]:
+        out.append(f"Sessions taking turns on this PC (run.cpu): {said[-1]}.")
+    kept = Path(run(["git", "rev-parse", "--absolute-git-dir"], repo).strip()) / "dupes-asked.json"
+    asked = json.loads(kept.read_text(encoding="utf-8")) if kept.is_file() else []
+    if asked:
+        made = sum(key.endswith(" =") for key in asked)
+        out.append(f"Before something new was made, sessions were shown what exists {len(asked)} times (the last 200 are kept). "
+                   f"{made} times they made it anyway.")
+    return out
+
+
 def part(read, *args):
     """(value, None) or (None, why): one unreadable part never stops the page."""
     try:
@@ -135,7 +151,7 @@ def sentence(rows: list[str]) -> str:
     return text + "."
 
 
-def page(log, prs, handoffs, score, days: int = 7, rent=((), None)) -> str:
+def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), None)) -> str:
     """Each argument is (value, why-not). Plain short sentences."""
     out = ["# Your week", "", "## What landed this week", ""]
     if log[1]:
@@ -176,6 +192,10 @@ def page(log, prs, handoffs, score, days: int = 7, rent=((), None)) -> str:
         out += [sentence(rows), ""]
         out.append(rows[-1] if rows and rows[-1].startswith("Week of") else "Only one week has sessions so far, so there is nothing to compare.")
         out += ["", "Full table:", ""] + rows[2:-2] if len(rows) > 3 and rows[-1].startswith("Week of") else []
+    if grades[1]:
+        out += ["", f"I could not read how the guards grade themselves. ({grades[1]})"]
+    elif grades[0]:
+        out += [""] + [f"- {line}" for line in grades[0]]
     return "\n".join(out) + "\n"
 
 
@@ -235,6 +255,17 @@ def selftest() -> int:
         (repo / ".git" / "ghm-night" / "rent.txt").write_text("Proposed for removal:\na: no receipt\nb: old\n", encoding="utf-8")
         if none != [] or read_rent(repo) != ["a: no receipt", "b: old"]:
             problems.append(f"sleep.rent's list was read as {none} and {read_rent(repo)}")
+        import os
+        before = os.environ.get("GHM_DATA")
+        os.environ["GHM_DATA"] = str(repo / "data")
+        quiet = read_grades(repo)
+        (repo / "data").mkdir(exist_ok=True)
+        (repo / "data" / "cpu.json").write_text('{"score": {"hooks": 5, "since": 1, "kinds": {"file": {"refused": 2, "right": 2}}}}', encoding="utf-8")
+        (repo / ".git" / "dupes-asked.json").write_text('["s1 lib", "s1 lib2 ="]', encoding="utf-8")
+        said = page(log, prs, hand, score, grades=part(read_grades, repo))
+        os.environ.pop("GHM_DATA") if before is None else os.environ.update(GHM_DATA=before)
+        if quiet or "EARNS ITS PLACE: 2 collisions stopped." not in said or "exists 2 times" not in said or "1 times they made it" not in said:
+            problems.append(f"the guards' own grades came out {quiet} and {said[-400:]!r}")
     bad = page(log, (None, "gh failed"), hand, (None, "no transcripts"))
     for want in ("I could not read the open pull requests. (gh failed)", "I could not read the sessions.", "- Merge PR 152"):
         if want not in bad:
@@ -259,7 +290,7 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=7)
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
-    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days, part(read_rent, repo))
+    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days, part(read_rent, repo), part(read_grades, repo))
     out = Path(a.out) if a.out else repo / "weekly.md"
     out.write_text(text, encoding="utf-8")
     print(out.as_posix())

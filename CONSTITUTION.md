@@ -26,7 +26,7 @@ Each holder is one line: how strongly it holds, the file, the name in that file,
 An article is as strong as its strongest holder. The tally below is checked against the articles, so this page
 cannot claim more enforcement than it has.
 
-Tally: 18 articles. 5 refused, 7 built, 6 checked, 0 told, 0 promised. 4 promises inside held articles.
+Tally: 19 articles. 6 refused, 7 built, 6 checked, 0 told, 0 promised. 5 promises inside held articles.
 
 ## The articles
 
@@ -186,6 +186,17 @@ advantage".)
 - checked `workshop/bench/surfaceGHM.py` `sweep`: each pinned `ghm` command runs in a throwaway sandbox and must print its saved snapshot, exit code included.
 - checked `workshop/bench/checkupGHM.py` `contract`: a `ghm` command with no row in CONTRACT.md, a case named in no row, a case with no snapshot or a snapshot with no case is a fault.
 - told `CLAUDE.md` `USING GHM (not changing it)`: a session using GHM, not changing it, reads that page and not `loadout/` or `workshop/`.
+
+### 18. Use the folder that is there.
+
+Nothing gets a new folder, command, setting or dependency until the ones that exist were looked at, and complexity is added only where it cannot be
+avoided. A folder that fits well enough is the right one. (Max, 2026-12-26: "You do not get to make new folders before
+checking if a fitting enough folder already exists, that needs to be a hook or locked into GHM as a principal".)
+
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_folder`: a new folder, by a write or by mkdir, is refused once with the existing folders that fit it best; only sent again is it made.
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_names`: so is a new command or environment variable that shares a telling word with one that exists.
+- refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_packages`: so is a package no manifest listed.
+- promised: that the session looked inside them before it sent it again is its word; no code reads that.
 
 ## Amending
 

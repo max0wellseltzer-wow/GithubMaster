@@ -44,4 +44,4 @@ function kitHome(k,x){const own=x.mods.filter(n=>!pieceOf(n)),n=slugOf(x.n),line
  sheet('Take it home',para(`Paste these in your GithubMaster folder. They add one file, loadout/stacks/${n}.txt, and then use it in the project you name.`),box,btn('Copy the lines',async()=>{if(await copy(lines))toast('Copied');else{box.focus();box.select();toast('Copy was blocked. Select the text and copy it.')}},'go'),own.length?para(`Not in the file: ${own.map(nameOf).join(', ')}. ${own.length>1?'They are':'It is'} not among GHM’s own pieces today. The whole rack, with those in it, goes home from File.`):null)}
 const b64j=x=>{let s='';for(const c of new TextEncoder().encode(JSON.stringify(x)))s+=String.fromCharCode(c);return btoa(s)};
 /* the lines that fetch the toy's own helper, until it is part of GHM */
-const getLines=()=>[`git fetch origin ${BR}`,'git checkout FETCH_HEAD -- apps/modular'];
+const getLines=()=>[`git fetch origin ${BR}`,'git checkout FETCH_HEAD -- apps/modular loadout/mirrorGHM.py'];

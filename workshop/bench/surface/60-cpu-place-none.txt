@@ -1,0 +1,3 @@
+# command: ghm cpu zebra
+no running session edited such a file: start a fresh one (commands: map, score, wait, tell, halt, go)
+[exit 0]

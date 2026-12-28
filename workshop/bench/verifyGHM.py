@@ -45,7 +45,8 @@ PROOFS = (
 )
 TAIL = 15   # lines of a failed proof's output shown
 NEXT = {    # what to do when a proof fails
-    "gate": "each `FAILED` line above names a config/checks.txt command: run that one alone, fix what it says",
+    "gate": "each `FAILED` line above names a config/checks.txt command: run that one alone, fix what it says "
+            "(a selftest: provenGHM.py --quick checks each fix in seconds)",
     "checkup": "each fault line names the file and what is untrue there: fix that file (or the page that says it)",
     "surface": "a ghm command prints something new: on purpose, run surfaceGHM.py update <case> and fix CONTRACT.md; "
                "else fix the code",
@@ -57,7 +58,7 @@ NEXT = {    # what to do when a proof fails
              "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
-    "strain": "ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
+    "strain": "EMPTY: make the installer bring its file; ASLEEP: name the tool as Claude Code does today, beside the old name; BREAKS: feed the named hook that shape "
               "(strainGHM.py <piece>) and make it answer within ten seconds",
 }
 

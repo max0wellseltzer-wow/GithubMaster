@@ -12,6 +12,7 @@ Each kit is a folder `<kit>/<kit>.<variant>/` with its code and `install.py`. In
 | why a file exists, from git history | `guide.why` | run by hand |
 | why some lines exist, from git blame | `guide.whyline` | run by hand |
 | a yes given without reading kept harmless | `guide.yes` | on a bare yes, a plan or a question |
+| Haiku helping by itself: where you left off, the piece for a trouble, a correction kept as a rule, fresh eyes on a stuck command, asks a reply left out | `chorus.five` | at start, on a prompt, when a command fails again, at stop; small calls in the background; `ghm haiku try`, `ghm haiku off` |
 | a big ask split into 3-7 blocks, one clean burst each | `flow.split` | on a prompt of 150+ words or a 3+ item list of 40+ words, or one that starts `flow:` |
 | a proven workflow offered when the words fit it | `flow.works` | on a prompt, or `works: <words>` |
 | guards on duty for one step of a flow, gone when it ends | `flow.guards` | while a run stands on a step with `guards:` |
