@@ -8,11 +8,12 @@ met no guard. Here the lines being added to the commit (`git diff --cached -U0`,
 a file is never refused) go through secrets_write.py's own `kind`: one list of patterns, nothing copied. The refusal names
 the file and the kind and never echoes the secret. Kinds: private key, AWS key, GitHub token, Slack token, Anthropic key,
 OpenAI-style key, Google API key, Stripe live key. Not seen: a secret in a form those patterns miss, one in a binary file, and `git commit --no-verify`,
-which skips every git hook. A history that already holds a secret is not scanned: this is the next commit, not an audit.
+which skips every git hook. GithubMaster's own scripts under .claude/ are not read. A history that already holds a secret is not scanned: this is the next commit, not an audit.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -23,12 +24,17 @@ sys.path[:0] = [str(HERE)] + ([str(LOADOUT / "kits"), str(HERE.parent / "secrets
 import secrets_write as secret  # noqa: E402
 
 
+OURS = re.compile(r"\.claude/(?:[\w.-]+/)*\w+\.py$")      # GithubMaster's own scripts hold made-up keys to test themselves with
+
+
 def githook_found(diff: str) -> list:
     """(file, kind) for every added line of a unified diff that holds a secret, once per file and kind."""
     out, name = [], ""
     for line in diff.splitlines():
         if line.startswith("+++ "):
             name = line[4:].removeprefix("b/")
+        elif OURS.match(name):
+            continue
         elif line.startswith("+") and (kind := secret.kind(line[1:])) and (name, kind) not in out:
             out.append((name, kind))
     return out
@@ -54,6 +60,8 @@ def selftest() -> int:
     diff = f"+++ b/a.py\n@@ -0,0 +1 @@\n+KEY = '{token}'\n+++ b/b.py\n+x = 1\n--- a/c.py\n-OLD = '{token}'\n"
     got = githook_found(diff)
     bad += [f"read {got}"] * (got != [("a.py", "GitHub token")])
+    bad += ["GithubMaster's own script was refused"] * (githook_found(diff.replace("b/a.py", "b/.claude/moments/secrets_write.py")) != [])
+    bad += ["a secret in .claude/settings.json was let through"] * (githook_found(diff.replace("b/a.py", "b/.claude/settings.json")) == [])
     bad += ["a removed secret was refused"] * (githook_found(f"+++ b/c.py\n-OLD = '{token}'\n") != [])
     with tempfile.TemporaryDirectory() as tmp:               # end to end: a real pre-commit hook, a real commit
         spec = importlib.util.spec_from_file_location("githook_install", HERE / "install.py")

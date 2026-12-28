@@ -136,3 +136,95 @@
 {"tool": "watch.todos", "kind": "clear", "part": "blind", "text": "did we leave any todo or fixme comments behind in the last few commits that are still there"}
 {"tool": "watch.todos", "kind": "unclear", "part": "blind", "text": "you said you'd come back and finish some bits later and i bet that never happened"}
 {"tool": "watch.todos", "kind": "near", "part": "blind", "text": "build me a simple todo list app with checkboxes"}
+{"tool": "entropy.zlib", "kind": "clear", "part": "fresh", "text": "find the huge machine-made files in here that you shouldn't be opening and tell me how to keep you out of them"}
+{"tool": "entropy.zlib", "kind": "unclear", "part": "fresh", "text": "you opened some giant squished javascript blob again and half our conversation went on it"}
+{"tool": "budget.dead", "kind": "clear", "part": "fresh", "text": "which things did you open today that turned out to be no help at all, and how much did that waste?"}
+{"tool": "budget.dead", "kind": "unclear", "part": "fresh", "text": "feels like you look through loads of stuff and then do nothing with most of it"}
+{"tool": "cache.hookbytes", "kind": "clear", "part": "fresh", "text": "Show me how much text those automatic scripts keep stuffing into our chat, one by one."}
+{"tool": "cache.hookbytes", "kind": "unclear", "part": "fresh", "text": "ever since i added those little scripts that fire on their own, the chat fills up way faster"}
+{"tool": "cache.probe", "kind": "clear", "part": "fresh", "text": "when I opened my recent chats, did I pay full price for the opening stuff each time or did it get reused?"}
+{"tool": "cache.probe", "kind": "unclear", "part": "fresh", "text": "every new chat seems to cost a lot before i've even typed anything, some days worse than others"}
+{"tool": "cache.stub", "kind": "clear", "part": "fresh", "text": "Without changing anything yet, show me which long bits of my instructions file could live somewhere else and where they'd go."}
+{"tool": "cache.stub", "kind": "unclear", "part": "fresh", "text": "my claude.md has grown into a monster and i'm scared to touch it in case i lose something important"}
+{"tool": "cache.twins", "kind": "clear", "part": "fresh", "text": "did I write the same instruction more than once in the files you load at the beginning? show me where"}
+{"tool": "cache.twins", "kind": "unclear", "part": "fresh", "text": "pretty sure i've been telling you the same thing in two different places for months"}
+{"tool": "cache.unused", "kind": "clear", "part": "fresh", "text": "Which parts of my standing instructions have actually made any difference lately, and which are just sitting there?"}
+{"tool": "cache.unused", "kind": "unclear", "part": "fresh", "text": "i've got pages of instructions for you and honestly i doubt half of them ever matter"}
+{"tool": "tools.mcpgate", "kind": "clear", "part": "fresh", "text": "tell me which connected services I never use so I can disconnect them"}
+{"tool": "tools.mcpgate", "kind": "unclear", "part": "fresh", "text": "i hooked up like nine integrations back in spring and can't remember touching most of them"}
+{"tool": "assay.flip", "kind": "clear", "part": "fresh", "text": "if I messed up this line on purpose, would any of our checks catch it? try it somewhere safe"}
+{"tool": "assay.flip", "kind": "unclear", "part": "fresh", "text": "all the tests are green but the discount was calculated wrong for weeks and nothing complained"}
+{"tool": "chaos.env", "kind": "clear", "part": "fresh", "text": "Try running this as if it were on somebody else's computer in another country and see what makes it act differently."}
+{"tool": "chaos.env", "kind": "unclear", "part": "fresh", "text": "works fine for me, but my colleague in Tokyo gets a different answer from the exact same thing"}
+{"tool": "lift.dupes", "kind": "clear", "part": "fresh", "text": "are there tests that are basically copies of each other with a different title? put them together for me"}
+{"tool": "lift.dupes", "kind": "unclear", "part": "fresh", "text": "we have four hundred tests and reading them feels like deja vu"}
+{"tool": "lift.second", "kind": "clear", "part": "fresh", "text": "get a fresh pair of eyes on what you just did, but keep it inexpensive, bundle up everything they'd need"}
+{"tool": "lift.second", "kind": "unclear", "part": "fresh", "text": "you say it's done and correct, but you're the one who wrote it so of course you'd say that"}
+{"tool": "lift.snapshot", "kind": "clear", "part": "fresh", "text": "compare with how things were before you started: which checks used to be fine and now aren't, or have vanished?"}
+{"tool": "lift.snapshot", "kind": "unclear", "part": "fresh", "text": "this was all working this morning before the big cleanup, now i don't trust it"}
+{"tool": "lift.triage", "kind": "clear", "part": "fresh", "text": "separate the test problems we already know about from the ones that just showed up"}
+{"tool": "lift.triage", "kind": "unclear", "part": "fresh", "text": "there's always a dozen red ones, we just ignore them, so who knows if something real is hiding in there"}
+{"tool": "rerun.ci", "kind": "clear", "part": "fresh", "text": "GitHub says some checks broke. Try just those ones on this machine and tell me if they're truly broken or just a hiccup."}
+{"tool": "rerun.ci", "kind": "unclear", "part": "fresh", "text": "big red x on my pull request again but i swear nothing is wrong with it"}
+{"tool": "run.fixtests", "kind": "clear", "part": "fresh", "text": "send off a separate little worker to get the tests passing again, no cheating by editing the tests, and tell me what it cost"}
+{"tool": "run.fixtests", "kind": "unclear", "part": "fresh", "text": "three tests are failing and i really don't have the energy to sit here and go through them with you"}
+{"tool": "doctor.cloud", "kind": "clear", "part": "fresh", "text": "which parts of my setup will still function when I use you from the browser instead of my laptop?"}
+{"tool": "doctor.cloud", "kind": "unclear", "part": "fresh", "text": "on my computer everything kicks in like it should, but from my phone half my setup is just missing"}
+{"tool": "guard.canary", "kind": "clear", "part": "fresh", "text": "Try to do the forbidden things in a pretend project and see whether my safety blocks actually stop them."}
+{"tool": "guard.canary", "kind": "unclear", "part": "fresh", "text": "i set up something that's meant to stop passwords being committed, never once seen it do anything"}
+{"tool": "guard.sentinel", "kind": "clear", "part": "fresh", "text": "check whether any of my safety blocks are getting in the way of perfectly normal stuff"}
+{"tool": "guard.sentinel", "kind": "unclear", "part": "fresh", "text": "ugh, it said blocked again and all i was doing was saving a readme"}
+{"tool": "nap.stale", "kind": "clear", "part": "fresh", "text": "what on our task board has nobody worked on for a month or more? start with the most forgotten"}
+{"tool": "nap.stale", "kind": "unclear", "part": "fresh", "text": "the board is full of things we were excited about in autumn and then never mentioned again"}
+{"tool": "index.cold", "kind": "clear", "part": "fresh", "text": "Which parts of the project hasn't anyone touched since last year? Just tell me, don't change anything."}
+{"tool": "index.cold", "kind": "unclear", "part": "fresh", "text": "there are directories in here i don't even recognise, probably from way before the relaunch"}
+{"tool": "index.count", "kind": "clear", "part": "fresh", "text": "how big is this document really, from your point of view? an exact number please, not a guess"}
+{"tool": "index.count", "kind": "unclear", "part": "fresh", "text": "your estimate for how much that file would eat up was way off last time"}
+{"tool": "index.design", "kind": "clear", "part": "fresh", "text": "make me a list of every shade, typeface and text size on the site and point out the ones that are almost the same"}
+{"tool": "index.design", "kind": "unclear", "part": "fresh", "text": "the site has like five blues that are nearly but not quite identical and it looks sloppy"}
+{"tool": "index.hash", "kind": "clear", "part": "fresh", "text": "only tell me what's different in the folder compared with the last time this task ran"}
+{"tool": "index.hash", "kind": "unclear", "part": "fresh", "text": "the weekly translation run goes through every single page again even though i only edited two"}
+{"tool": "index.sessions", "kind": "clear", "part": "fresh", "text": "Look through our old chats for where we talked about the refund webhook."}
+{"tool": "index.sessions", "kind": "unclear", "part": "fresh", "text": "we figured this exact thing out a few weeks ago and now neither of us remembers how"}
+{"tool": "recall.blindspot", "kind": "clear", "part": "fresh", "text": "what have I asked you for in the past that never got written down anywhere?"}
+{"tool": "recall.blindspot", "kind": "unclear", "part": "fresh", "text": "i keep having to explain stuff from scratch that we've definitely worked on before"}
+{"tool": "recall.dupe", "kind": "clear", "part": "fresh", "text": "go through what you've saved about this project and find entries that repeat or contradict each other"}
+{"tool": "recall.dupe", "kind": "unclear", "part": "fresh", "text": "one of your notes says the limit is 50 and another one says 100, so which is it"}
+{"tool": "recall.symbolcheck", "kind": "clear", "part": "fresh", "text": "Does our documentation mention functions that don't exist anymore? Give me the list."}
+{"tool": "recall.symbolcheck", "kind": "unclear", "part": "fresh", "text": "new guy followed the docs and got stuck because the thing it told him to call isn't there"}
+{"tool": "guide.pc", "kind": "clear", "part": "fresh", "text": "give me steps I can paste one by one on my Windows machine without breaking anything if I'm in the wrong place"}
+{"tool": "guide.pc", "kind": "unclear", "part": "fresh", "text": "i pasted what you gave me into the blue window and got a wall of red text, think i was in the wrong directory"}
+{"tool": "ledger.record", "kind": "clear", "part": "fresh", "text": "write down how this attempt went and that we're going with the second version, plus the reason, so we don't argue about it later"}
+{"tool": "ledger.record", "kind": "unclear", "part": "fresh", "text": "nobody can remember why we picked this prompt over the other one"}
+{"tool": "ledger.tries", "kind": "clear", "part": "fresh", "text": "of all the approaches we've tested for each job, which one is the safest bet and how much testing is behind that?"}
+{"tool": "ledger.tries", "kind": "unclear", "part": "fresh", "text": "we've tried so many versions of this by now i've lost track of what was actually working"}
+{"tool": "recipe.skill", "kind": "clear", "part": "fresh", "text": "turn what we just did into something I can reuse next time, based on the steps we took today"}
+{"tool": "recipe.skill", "kind": "unclear", "part": "fresh", "text": "every month i walk you through this same invoice thing from beginning to end, it's getting old"}
+{"tool": "route.card", "kind": "clear", "part": "fresh", "text": "leave a short note attached to this file saying what it's for, and make sure it's true"}
+{"tool": "route.card", "kind": "unclear", "part": "fresh", "text": "each time you get to billing.py you have to work out all over again what the weird part does"}
+{"tool": "route.helpcost", "kind": "clear", "part": "fresh", "text": "Whenever you kick off one of those side workers, keep a tally of what each one costs me, even the ones that crash."}
+{"tool": "route.helpcost", "kind": "unclear", "part": "fresh", "text": "my bill jumped this week and i think it's all those extra agents you keep launching but i can't tell"}
+{"tool": "gravity.fanin", "kind": "clear", "part": "fresh", "text": "what are the most important files here, the ones everything else leans on?"}
+{"tool": "gravity.fanin", "kind": "unclear", "part": "fresh", "text": "changed one tiny helper and like thirty other things fell over"}
+{"tool": "mirror.agents", "kind": "clear", "part": "fresh", "text": "I also use Codex. Write me something I can paste in so it follows the same rules you do."}
+{"tool": "mirror.agents", "kind": "unclear", "part": "fresh", "text": "my coworker's on a different ai tool and it happily does all the things you know not to do in this repo"}
+{"tool": "orphans.unref", "kind": "clear", "part": "fresh", "text": "are there files in here that nothing seems to use? just show me, I'll decide what goes"}
+{"tool": "orphans.unref", "kind": "unclear", "part": "fresh", "text": "so much old junk lying around in this project and i'm never sure what's safe to throw out"}
+{"tool": "page.cta", "kind": "clear", "part": "fresh", "text": "go down my landing page piece by piece and tell me where people can sign up and where they just hit a wall"}
+{"tool": "page.cta", "kind": "unclear", "part": "fresh", "text": "people scroll all the way down our homepage and then just leave without buying"}
+{"tool": "page.ship", "kind": "clear", "part": "fresh", "text": "about to put the website online, can you check for broken links, images that don't load and leftover lorem ipsum?"}
+{"tool": "page.ship", "kind": "unclear", "part": "fresh", "text": "last launch a customer emailed us because a button went to some address that only worked on my laptop. so embarrassing"}
+{"tool": "page.stranger", "kind": "clear", "part": "fresh", "text": "Pretend you've never heard of us and look at the homepage. Would you get what we sell and trust it?"}
+{"tool": "page.stranger", "kind": "unclear", "part": "fresh", "text": "showed my mum the site and she said looks nice, but what is it"}
+{"tool": "watch.age", "kind": "clear", "part": "fresh", "text": "how old is the code in each part of the project, roughly?"}
+{"tool": "watch.age", "kind": "unclear", "part": "fresh", "text": "some of this feels ancient and some was written last week, and i can't tell which is which"}
+{"tool": "watch.authors", "kind": "clear", "part": "fresh", "text": "who wrote most of each part of this? I need to know who to ask about what"}
+{"tool": "watch.authors", "kind": "unclear", "part": "fresh", "text": "Priya is leaving next month and i have a bad feeling that only she understands large chunks of this"}
+{"tool": "watch.churn", "kind": "clear", "part": "fresh", "text": "which files do we keep having to go back and change over and over these past few months?"}
+{"tool": "watch.churn", "kind": "unclear", "part": "fresh", "text": "it's always the same couple of files, we fix them and a week later we're in there again"}
+{"tool": "watch.retro", "kind": "clear", "part": "fresh", "text": "give me a quick summary of what happened in the project this week, short enough to read over coffee"}
+{"tool": "watch.retro", "kind": "unclear", "part": "fresh", "text": "i was off since monday and have no clue what everyone's been up to in the code"}
+{"tool": "watch.reverts", "kind": "clear", "part": "fresh", "text": "Find every time we undid something we had already put in, including when nobody admitted it."}
+{"tool": "watch.reverts", "kind": "unclear", "part": "fresh", "text": "i could swear we shipped that feature once already and then it quietly disappeared"}
+{"tool": "watch.todos", "kind": "clear", "part": "fresh", "text": "what did we leave half finished with a 'come back to this later' comment in the latest changes?"}
+{"tool": "watch.todos", "kind": "unclear", "part": "fresh", "text": "you always write 'will sort this out later' in the code and then later never comes"}

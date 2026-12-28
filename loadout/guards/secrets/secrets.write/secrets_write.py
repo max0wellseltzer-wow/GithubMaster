@@ -38,9 +38,9 @@ KINDS = [("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|PuTTY-U
          ("Google API key", r"AIza[0-9A-Za-z_-]{35}"),
          ("Stripe live key", r"(?:sk|rk)_live_[0-9A-Za-z]{24,}"),
          ("JSON web token", r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{16,}"),   # header.payload.signature
-         ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://([^\s:/@'\"]+):"      # user:pw@, unless pw is the user,
+         ("password in a URL", r"\b[a-z][a-z0-9+.-]{1,15}://(?!\[[^\s@]*(?:\]@|@\]))([^\s:/@'\"]+):"      # user:pw@, unless [user:pw] is a form to fill in, pw is the user,
                                r"(?!\1@)(?![A-Z0-9_-]+@)"                              # an ALL_CAPS placeholder,
-                               r"(?!(?i:pass(?:word)?|secret|changeme|hunter2|x+|\*+)@)"  # a well-known stand-in,
+                               r"(?!(?i:pass(?:wor)?d?|pwd|secret|changeme|hunter2|x+|\*+)@)"  # a well-known stand-in,
                                r"(?![^\s@]*(?i:example|dummy|fake|test))"               # or says it is not real
                                r"[^\s:/@'\"$<{%]{4,}@")]
 
@@ -153,7 +153,7 @@ def selftest() -> int:
     for ok in ("disk-image-with-a-very-long-name-for-backups", "sk-proj-short", "ghost_" + "a" * 30, "ASIA" + "IOSFODNN7EXAMPLE", "API_KEY = os.environ['KEY']", "sk-short", "ask-ant", "aws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCY" + "EXAMPLEKEY", "aws_secret_access_key = os.environ['X']", "AKIA123", "AKIA" + "IOSFODNN7EXAMPLE",
                "postgres://user:password@localhost/db", "postgres://u:${PGPASS}@h/db", "redis://:<pw>@h:6379",
                "https://example.com:8080/x", "postgresql://postgres:postgres@localhost/t",
-               "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):
+               "http://brd-customer-C-zone-Z:PASSWORD@x", "https://user:hunter2@h", "npm config set proxy http://[user:pwd]@domain.tld:port", "scheme://[user:passwd@]proxy.server:port", "http://user:pwd@h", "mysql://u:testpw99@h", "see http://a.b/c?x=1:2@3", "git@github.com:o/r.git"):
         bad += [f"flagged {ok}"] * (reply({"tool_input": {"content": ok}}) is not None)
     bad += ["spoke on no input"] * (reply({}) is not None)
     return kit.report("SECRETS.WRITE", bad)

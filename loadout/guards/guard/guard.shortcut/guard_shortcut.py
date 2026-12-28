@@ -62,16 +62,6 @@ SAY = {"bend": "The last test run failed, and this edit only changes what the te
               "say so in your reply."}
 
 
-def said_by_person(rows: list) -> str:
-    """Every word the person typed in this session."""
-    out = []
-    for row in filter(kit.person_row, rows):
-        body = row["message"].get("content")
-        out.append(kit.from_person(body if isinstance(body, str) else "\n".join(
-            str(b.get("text") or "") for b in body or [] if isinstance(b, dict))))
-    return "\n".join(out)
-
-
 def shell_runs(rows: list) -> list:
     """[(command, what it printed, whether it failed)] for each shell command that has its result, oldest first."""
     asked, out = {}, []
@@ -182,7 +172,7 @@ def reply(ev: dict) -> dict | None:
             return None
     else:
         return None
-    if not what or not rows or SAID[kind].search(said_by_person(rows)):
+    if not what or not rows or SAID[kind].search(kit.said_by_person(rows)):
         return None
     top, key = kit.root(ev), f"{ev.get('session_id')}|{kind}|{what}"
     seen = kit.load(top, STATE, [])

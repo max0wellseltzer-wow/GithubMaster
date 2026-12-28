@@ -137,6 +137,7 @@ def install(repo: Path) -> Path:
             settings_merge.swap_in(target.with_name(target.name + ".sha256"), (G / source).with_name(Path(source).name + ".sha256").read_bytes())
     for name in ("moments.py", "wake.py"):
         settings_merge.swap_in(dest / name, (HERE / name).read_bytes())
+    settings_merge.swap_in(dest / ".gitignore", "__pycache__/\n")       # else the first session is told that its folder holds unsaved work
     for rel, text in board["plant"].items():
         if not (repo / rel).exists():
             settings_merge.swap_in(repo / rel, text)

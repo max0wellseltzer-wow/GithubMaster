@@ -9,7 +9,8 @@
   "tools.ultra",
   "trim.pointer",
   "compact.window",
-  "keel.os"
+  "keel.os",
+  "secrets.githook"
  ],
  "dropped": ["budget.tide+hold"],
  "env": {

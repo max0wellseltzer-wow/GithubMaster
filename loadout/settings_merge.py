@@ -508,10 +508,11 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     for n in scripts:
         shutil.copyfile(n, kept / n.name)
     shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
-    body = ('#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
-            f'PY=$(command -v python3 || command -v python) || exit 0\nexec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\n')
+    ours = '#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
+    # tried before it is trusted: on Windows `python3` is often a stub that only opens the Store, and would stop every commit
+    body = ours + (f'for PY in python3 python py; do\n  "$PY" -S -c "" 2>/dev/null && exec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\ndone\nexit 0\n')
     hook = hooks / name
-    if hook.is_file() and hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != body:
+    if hook.is_file() and not hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").startswith(ours):
         return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
     hooks.mkdir(parents=True, exist_ok=True)
     hook.write_text(body, encoding="utf-8", newline="\n")

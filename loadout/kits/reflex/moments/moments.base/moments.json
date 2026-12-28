@@ -8,10 +8,18 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor"
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*[\\w+/=-]{20})(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
     }
    ],
    "does": "refuses to write it, and says which kind of key it is",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -28,7 +36,10 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Bash|PowerShell|Monitor"
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
     },
     {
      "event": "PreToolUse",
@@ -36,6 +47,7 @@
     }
    ],
    "does": "refuses it",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -52,10 +64,14 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Bash|PowerShell|Monitor"
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
     }
    ],
    "does": "refuses a delete of home, a system folder or another checkout, however it is spelled",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -79,6 +95,7 @@
     }
    ],
    "does": "refuses a push that rewrites or deletes remote history",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -95,10 +112,14 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Bash|PowerShell|Monitor"
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
     }
    ],
    "does": "refuses it; a download to a file goes through",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -122,6 +143,7 @@
     }
    ],
    "does": "says in one line that it is data",
+   "inline": true,
    "hooks": {
     "PostToolUse": [
      {
@@ -134,22 +156,46 @@
   {
    "piece": "rules.base",
    "kind": "auto",
-   "moment": "an edit of .claude/settings.json",
+   "moment": "an edit of .claude/settings.json, CLAUDE.md or another rule file",
    "on": [
     {
      "event": "PreToolUse",
      "matcher": "Edit|Write|MultiEdit|NotebookEdit",
      "when": {
-      "path": "settings(\\.local)?\\.json$"
+      "path": "(?i)(settings(\\.local)?\\.json|(claude(\\.local)?|agents?|gemini|copilot-instructions)\\.md|\\.(cursor|windsurf|cline)rules)$|\\.(claude|cursor)/rules/|\\.github/instructions/|\\.clinerules/"
      }
     }
    ],
-   "does": "asks before one that leaves fewer hooks or fewer rules",
+   "does": "asks before one that leaves fewer hooks or rules, and before an edit of a rule file the owner did not ask for",
    "hooks": {
     "PreToolUse": [
      {
       "matcher": "Edit|Write|MultiEdit|NotebookEdit",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "rebuild.near",
+   "kind": "auto",
+   "moment": "a new file is named like a version of the one beside it, or a new src package holds an old one's name",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write",
+     "when": {
+      "path": "(?i)(\\d|new|old|copy|backup|bak|final|fixed|improved|updated|rewrite|rewritten|refactored|te?mp)\\.\\w+$|(^|/)src/[^/]+/[^/]+"
+     }
+    }
+   ],
+   "does": "asks the owner, unless his own words name it",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rebuild_near.py\" --hook"
      }
     ]
    }
@@ -167,6 +213,7 @@
     }
    ],
    "does": "names up to five of the files that changed while the session was idle",
+   "inline": true,
    "hooks": {
     "Stop": [
      {
@@ -191,7 +238,8 @@
      "event": "UserPromptSubmit"
     }
    ],
-   "does": "runs it when sure; when only likely, tells the owner alone, which costs no token",
+   "does": "runs it when sure; when only likely, names two to the owner alone, which costs no token",
+   "inline": true,
    "hooks": {
     "UserPromptSubmit": [
      {
@@ -220,6 +268,7 @@
     }
    ],
    "does": "refuses it until something changes",
+   "inline": true,
    "hooks": {
     "PostToolUse": [
      {
@@ -256,6 +305,7 @@
     }
    ],
    "does": "refuses it once",
+   "inline": true,
    "hooks": {
     "PostToolUse": [
      {
@@ -289,6 +339,7 @@
     }
    ],
    "does": "hands back the file's own lines",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -322,6 +373,7 @@
     }
    ],
    "does": "gives the error with its line",
+   "inline": true,
    "hooks": {
     "PostToolUse": [
      {
@@ -352,6 +404,7 @@
     }
    ],
    "does": "refuses it once and says what to do instead",
+   "inline": true,
    "hooks": {
     "PreToolUse": [
      {
@@ -374,6 +427,7 @@
     }
    ],
    "does": "sends it back once",
+   "inline": true,
    "hooks": {
     "Stop": [
      {
@@ -396,6 +450,7 @@
     }
    ],
    "does": "sends it back once with the names",
+   "inline": true,
    "hooks": {
     "Stop": [
      {
@@ -3718,6 +3773,7 @@
   ".claude/hooks/read_outline.py": "kits/shrink/trim/trim.shell/read_outline.py",
   ".claude/hooks/read_search.py": "kits/find/reads/reads.search/read_search.py",
   ".claude/hooks/reads_hash.py": "kits/find/reads/reads.hash/reads_hash.py",
+  ".claude/hooks/rebuild_near.py": "guards/rebuild/rebuild.near/rebuild_near.py",
   ".claude/hooks/recall_cited.py": "kits/find/recall/recall.cited/recall_cited.py",
   ".claude/hooks/recall_diffnote.py": "kits/find/recall/recall.diffnote/recall_diffnote.py",
   ".claude/hooks/recall_focus.py": "kits/find/recall/recall.focus/recall_focus.py",

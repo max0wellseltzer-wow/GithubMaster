@@ -1,10 +1,10 @@
 """nearGHM: how often route.near hears a request right, how often an ordinary prompt wakes it, and its word table made anew.
 
     python -B workshop/bench/nearGHM.py                    the marks, then what passes them: ordinary prompts, near.txt's own lines
-                                                           each heard without itself, and requests.jsonl, half of it never tuned on
+                                                           each heard without itself, and requests.jsonl, whose blind and fresh parts were never tuned on
     python -B workshop/bench/nearGHM.py words FILE.json    the word table from the public vectors of the npm package
                                                            wink-embeddings-sg-100d (MIT; needs numpy); a new line needs only `route_near.py build`
-    python -B workshop/bench/nearGHM.py --selftest         no blind request may wake the wrong tool, nor fewer than 15 the right one
+    python -B workshop/bench/nearGHM.py --selftest         no request nobody tuned on may wake the wrong tool, and 85 of those 138 must be heard
 
 No model, no tokens, about 6 seconds. Writes nothing but the table, with `words`.
 """
@@ -27,9 +27,7 @@ EAR = near.Ear(near.table())
 
 
 def hears_one(job: tuple) -> tuple:
-    text, leave = job
-    close, name = EAR.near(text, leave)[0]
-    return (close, name) if name != near.ORDINARILY else (0.0, "")
+    return EAR.near(*job)
 
 
 def learn(page: Path, most: int = 8000) -> dict:
@@ -56,7 +54,7 @@ def learn(page: Path, most: int = 8000) -> dict:
 
 
 def marks_and_misses() -> dict:
-    """Prints the exam; {"right", "wrong"}: the blind requests that pass SURE."""
+    """Prints the exam; {"heard", "wrong"}: the requests nobody tuned on that are heard right, and those that wake a wrong tool."""
     read = lambda page: [json.loads(line) for line in page.read_text(encoding="utf-8").splitlines() if line.strip()]  # noqa: E731
     plain = {part: [row["prompt"] for page in sorted(CORPUS.glob("*.jsonl")) if ("test" in page.name) == (part == "unseen")
                     for row in read(page) if len(row["prompt"]) <= near.LONG and len(near.telling(row["prompt"])) >= near.FEW] for part in ("set", "unseen")}
@@ -66,30 +64,40 @@ def marks_and_misses() -> dict:
         run = lambda jobs: list(pool.map(hears_one, jobs, chunksize=32))  # noqa: E731
         ordinary = {part: run([(text, ()) for text in texts]) for part, texts in plain.items()}
         alone, blind = run([(line, leave) for line, leave, _ in own]), run([(row["text"], ()) for row in asked])
-    blind_sure = {"right": 0, "wrong": 0}
-    marks = sorted((close for close, _ in ordinary["set"]), reverse=True)
-    print("marks for 3 and 10 in 1,000 ordinary prompts:", " ".join(f"{marks[int(len(marks) * share)]:.3f}" for share in (0.003, 0.01)),
+    marks = [sorted((got[which] for got in ordinary["set"]), reverse=True) for which in (0, 2)]
+    print("marks: sure at 3 in 1,000 ordinary prompts, likely at 10:", " ".join(f"{mark[int(len(mark) * share)]:.3f}" for mark, share in zip(marks, (0.003, 0.01))),
           f"(in use: {near.SURE} {near.LIKELY})")
-    for word, mark in (("sure", near.SURE), ("likely or sure", near.LIKELY)):
-        print(f"{word}:")
-        for part, got in ordinary.items():
-            print(f"  ordinary prompts, {part}: {sum(close >= mark for close, _ in got)} of {len(got)} wake it")
-        print(f"  near.txt's lines, each heard without itself: {sum(close >= mark and name == want for (close, name), (_, _, want) in zip(alone, own))} of {len(own)} right")
+    total = {"heard": 0, "wrong": 0}
+
+    def tell(what: str, got: list, wants: list) -> dict:
+        """One line: how many were answered, told to the owner, or met with silence, and how many of each were wrong."""
+        out = {"sure": 0, "told": 0, "wrong": 0, "told wrong": 0}
+        for (clear, name, close, names), want in zip(got, wants):
+            if clear >= near.SURE:
+                out["sure" if name == want else "wrong"] += 1
+            elif close >= near.LIKELY:
+                out["told" if want in names else "told wrong"] += 1
+        print(f"  {what}: {out['sure']} answered, {out['told']} told to the owner; {out['wrong']} answered wrong, {out['told wrong']} told wrong; of {len(got)}")
+        return out
+
+    for part, got in ordinary.items():
+        tell(f"ordinary prompts, {part}", got, [""] * len(got))
+    tell("near.txt's lines, each heard without itself", alone, [want for _, _, want in own])
+    for part in ("seen", "blind", "fresh"):
         for kind in ("clear", "unclear", "near"):
-            for part in ("seen", "blind"):
-                rows = [(got, row) for got, row in zip(blind, asked) if row["kind"] == kind and row["part"] == part]
-                right = sum(got[0] >= mark and got[1] == row["tool"] for got, row in rows)
-                wrong = sum(got[0] >= mark and (kind == "near" or got[1] != row["tool"]) for got, row in rows)
-                if part == "blind" and mark == near.SURE:
-                    blind_sure = {"right": blind_sure["right"] + right, "wrong": blind_sure["wrong"] + wrong}
-                print(f"  requests, {kind}, {part}: {right} right, {wrong} wrong, of {len(rows)}")
-    return blind_sure
+            rows = [(got, row) for got, row in zip(blind, asked) if row["kind"] == kind and row["part"] == part]
+            if rows:
+                out = tell(f"requests, {kind}, {part}", [got for got, _ in rows], [row["tool"] if kind != "near" else "" for _, row in rows])
+                if part != "seen":
+                    total = {"heard": total["heard"] + out["sure"] + out["told"], "wrong": total["wrong"] + out["wrong"]}
+    return total
 
 
 def main(a: list) -> int:
     if a[:1] == ["words"] and len(a) == 2:
         made = learn(Path(a[1]))
         (PIECE / near.TABLE).write_text(json.dumps(made, ensure_ascii=False) + "\n", encoding="utf-8")
+        (PIECE / near.TABLE).write_text(json.dumps(near.build(), ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"{near.TABLE}: {len(made['rare'])} words")
         return 0
     if a and a != ["--selftest"]:
@@ -97,7 +105,7 @@ def main(a: list) -> int:
         return 0 if a[0] in ("-h", "--help") else 2
     got = marks_and_misses()
     if a:
-        held = got["wrong"] == 0 and got["right"] >= 15
+        held = got["wrong"] == 0 and got["heard"] >= 85
         print("NEAR OK" if held else f"NEAR FAILED: {got}")
         return int(not held)
     return 0
