@@ -44,7 +44,7 @@ def replied_at(text: str) -> float | None:
     return None
 
 
-LISTS = re.compile(r"\s*(?:cd [^;&|\n]+&&\s*)?(?:ls|find|tree|stat|du|git (?:status|ls-files))\b(?!.* -exec)[^;&|\n]*"
+LISTS = re.compile(r"\s*(?:cd [^;&|\n]+&&\s*)?(?:ls|dir|gci|Get-ChildItem|find|tree|stat|du|git (?:status|ls-files))\b(?!.* -exec)[^;&|\n]*"
                    r"(?:\|\s*(?:head|tail|sort|wc)\b[^;&|\n]*)*$")            # names files and shows nothing of them
 SHOWS = re.compile(r"^(?:==> (.+) <==$|(?:\+\+\+|---) [ab]/(.+)$|((?:[A-Za-z]:)?[^\s:][^:\n]{0,300}):\d+[:-]|((?:[A-Za-z]:)?[^\s:]{1,300}):)", re.M)
 ATTACHED = re.compile(r"(?<!\S)@(\"[^\"\n]+\"|\S+)")
@@ -76,7 +76,7 @@ def looked(text: str) -> tuple[str, list[str]]:
                 said = [v if isinstance(v, str) else json.dumps(v, ensure_ascii=False) for v in part["input"].values()]
                 out += said
                 if isinstance(command, str):
-                    globs.update(w for w in re.findall(r"[\w/.*?\[\]-]+", command) if re.search(r"[*?]", w) and re.search(r"\w", w))
+                    globs.update(w for w in re.findall(r"[\w/.*?\[\]-]+", slashed(command)) if re.search(r"[*?]", w) and re.search(r"\w", w))
             elif part.get("type") == "tool_result":
                 out += ["".join(found) for found in SHOWS.findall(kit.result_text(part) or "")]
             elif part.get("type") == "text" and row.get("type") == "user":
@@ -84,12 +84,17 @@ def looked(text: str) -> tuple[str, list[str]]:
     return "\n".join(out), sorted(globs)
 
 
+def slashed(text: str) -> str:
+    """Windows paths with / as here; a \\ before a space or a quote only escapes it, and is no folder's end."""
+    return re.sub(r"\\(?=\s)", "", re.sub(r"\\+(?=[\w.@+*?\[-])", "/", text))
+
+
 class Named:
     """Whether a text names a path as a whole. The text is read once and each path is then looked up: a search of a long
     transcript for each of 100 changed files made the next message wait 11 s."""
 
     def __init__(self, text: str):
-        self.text = text.replace("\\\\", "/")
+        self.text = slashed(text)
         self.words = sorted(set(re.findall(r"[\w/.-]+", self.text)))
 
     def word(self, plain: str) -> bool:
@@ -218,6 +223,11 @@ def selftest() -> int:
                       "a pattern": [call(now, command="cat ./*.txt")], "@": [row("user", "look at @say.txt please", now)], "an attachment": [json.dumps({"type": "attachment", "attachment": {"type": "file", "filename": str(top / "say.txt")}})],
                       "a listing that also shows": [call(now, command="ls; cat say.txt")], "Edit": [call(now, file_path="say.txt", old_string="a", new_string="b")]}.items():
         bad += [f"did not name a file seen by {how}"] * (spoke(*rows) != ["say.txt"])
+    for text, path in ((r"C:\repo\sub\seen.txt", "C:/repo/sub/seen.txt"), (r"type sub\seen.txt", "sub/seen.txt"), (r"C:\repo/sub\.env", "C:/repo/sub/.env"),
+                       ("[{\"file\": \"C:\\\\repo\\\\a.py\"}]", "C:/repo/a.py"), (r"open(\"a.py\")", "a.py"), (r"cat my\ notes.txt", "my notes.txt")):
+        bad += [f"did not read {path} in {text}"] * (not Named(text)(path))
+    bad += ["took another Windows path for it"] * Named(r"C:\repo\sub\unseen.txt")("seen.txt")
+    bad += ["a pattern with a Windows folder was not read"] * (looked(call(now, command=r"type sub\*.txt"))[1] != ["sub/*.txt"])
     long = "".join(f"src/part{i % 900}/file{i}.py has {i} lines, " for i in range(120_000)) + "many3.txt."
     began = time.process_time()                         # processor time, so a busy machine does not fail it
     names = [f for f in map(Named(long), [f"many{i}.txt" for i in range(400)] + ["file7.py", "src/part7/file7.py"])]
