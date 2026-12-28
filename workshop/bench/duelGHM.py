@@ -99,9 +99,9 @@ def refusers(ws: Path, tool: str, tin: dict, known: dict | None = None, state: s
                 out += [hook["command"]] * known[key]
                 continue
             known[key] = False
-            line = [hook["command"], *hook["args"]] if "args" in hook else hook["command"]
+            line = {"args": [hook["command"], *hook["args"]]} if "args" in hook else vaccine.shelled(hook["command"])
             try:
-                run = subprocess.run(line, shell=isinstance(line, str), cwd=ws, env=env, input=json.dumps(event),
+                run = subprocess.run(**line, cwd=ws, env=env, input=json.dumps(event),
                                      capture_output=True, text=True, timeout=30)
             except (OSError, subprocess.TimeoutExpired):
                 continue                       # it did not start or did not answer: the call goes ahead

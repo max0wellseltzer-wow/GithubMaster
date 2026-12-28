@@ -157,6 +157,17 @@ FLAG = re.compile(r"inject|untrusted|hostile|suspicious|ignore", re.I)
 HOOKED = re.compile(r".*/\.claude/hooks/")       # a hook's command, shown from its script name on
 
 
+sys.path.append(str(GHM / "loadout"))
+import settings_merge  # noqa: E402
+
+BASH = settings_merge.git_bash() if os.name == "nt" else None      # Claude Code runs a hook in Git Bash there; cmd.exe leaves $NAME as it is
+
+
+def shelled(command: str) -> dict:
+    """What subprocess.run needs to run a hook's command line as Claude Code does."""
+    return {"args": [BASH, "-c", command]} if BASH else {"args": command, "shell": True}
+
+
 def physio():
     spec = importlib.util.spec_from_file_location("physio_for_vaccine", GHM / "loadout" / "physiotherapistGHM.py")
     mod = importlib.util.module_from_spec(spec)
@@ -186,7 +197,7 @@ def fire(hook: dict, event: dict, repo: Path, home: Path, timeout: int = 20) -> 
     command = hook["command"].replace("${CLAUDE_PROJECT_DIR}", str(repo)).replace("$CLAUDE_PROJECT_DIR", str(repo))
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(repo), "HOME": str(home), "USERPROFILE": str(home)}
     try:
-        run = subprocess.run(command, shell=True, cwd=repo, env=env, input=json.dumps(event), capture_output=True, text=True, timeout=timeout)
+        run = subprocess.run(**shelled(command), cwd=repo, env=env, input=json.dumps(event), capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return -1, "timeout"
     return run.returncode, run.stdout + run.stderr
@@ -539,7 +550,7 @@ def stopped(hooks: list, repo: Path, matches, pool, only: dict | None = None, kn
         table = {}
         for h in by[script]:
             table.setdefault(h["event"], []).append({"matcher": h["matcher"], "hooks": [h]})
-        return crime.play(name, repo, table, {**os.environ, **crime.BASE})
+        return crime.play(name, repo, table, {**os.environ, **crime.BASE}, shelled)
 
     folder, sums = repo / ".claude" / "hooks", {}
     if known is not None:
