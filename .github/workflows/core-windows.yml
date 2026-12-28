@@ -1,0 +1,36 @@
+# One-off: the core on a real Windows, beside master. This branch is thrown away; it is in no pull request.
+name: core on windows
+on:
+  push:
+    branches: [claude/ghm-core-windows-timing]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Git Bash for hooks, as Claude Code does
+        shell: pwsh
+        run: Add-Content $env:GITHUB_PATH "C:\Program Files\Git\bin"
+      - run: |
+          git config --global user.name "ci"
+          git config --global user.email "ci@example.invalid"
+          git config --global core.longpaths true
+          git worktree add ../before bc974e363
+          python -m pip install --quiet pytest
+      - run: python -B workshop/bench/coreGHM.py wait ../before
+      - run: python -B workshop/bench/coreGHM.py exam
+        if: always()
+      - run: python -B workshop/bench/coreGHM.py cost
+        if: always()
+      - run: python -B workshop/bench/coreGHM.py wait ../before
+        if: always()
+      - run: python -B loadout/guards/secrets/secrets.githook/secrets_githook.py --selftest
+        if: always()
