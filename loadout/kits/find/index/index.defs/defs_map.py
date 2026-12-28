@@ -152,14 +152,14 @@ def _labels(nodes: list) -> dict:
 
 
 def _defines(path) -> set:
-    """guard.defined_names() of one file, made once per file date (indexed() asked defined() once per label)."""
+    """guard.outer_names() of one file, made once per file date (indexed() asked defined() once per label)."""
     held = _stamped(path)
     if held is None:
         return set()
     while len(held) < 4:
         held.append(None)
     if held[3] is None:
-        held[3] = guard.defined_names(held[1])
+        held[3] = guard.outer_names(str(path), held[1])
     return held[3]
 
 

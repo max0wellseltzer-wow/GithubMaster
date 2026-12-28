@@ -161,6 +161,12 @@ def defined_names(text: str) -> set:
     return set(DEFINES.findall(text))
 
 
+def outer_names(source: str, text: str) -> set:
+    """The names a graph's file defines that another file could call. In Python a function inside a function is not one of them: with a graph
+    present the check named five such pairs in GithubMaster and no commit passed; without one it named none (2026-12-28)."""
+    return set(TOP.findall(text)) if source.endswith(".py") else defined_names(text)
+
+
 def index() -> dict[str, set]:
     """name -> the live files that define it. The graph first, then every code file the graph does not
     hold or that is newer than it (a moved file keeps its date, so the date alone is not enough)."""
@@ -178,7 +184,7 @@ def index() -> dict[str, set]:
             name = label[:-2] if label.endswith("()") else label
             if node.get("file_type") == "code" and re.fullmatch(r"[A-Za-z_]\w*", name) \
                     and not set(source.split("/")) & SKIP and not any(p.startswith(".") for p in source.split("/")) \
-                    and name in (names.get(source) if source in names else names.setdefault(source, defined_names(read(ROOT / source)))):
+                    and name in (names.get(source) if source in names else names.setdefault(source, outer_names(source, read(ROOT / source)))):
                 found[name].add(source)
                 held.add(source)
     root = str(ROOT) + os.sep

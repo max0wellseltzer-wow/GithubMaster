@@ -82,8 +82,10 @@ A hint of 400 bytes is about 110 tokens, read again on every later turn. It pays
 
 ### How hard it is to break
 
-About 65 cases in the selftest: broken, missing, half-written, stale and huge graphs; a corrupt or locked map; file names and docstrings
-that read as orders; paths outside plain characters or the repo; odd events; eight hooks at once; a clock past its limit. MUTANTS
+About 140 cases in the selftest: broken, missing, half-written, stale and huge graphs; a corrupt or locked map; file names and docstrings
+that read as orders; paths outside plain characters or the repo; odd events; eight hooks at once; a clock past its limit.
+`mutantsGHM.py maps.base` planted 150 small bugs: the selftest caught 98 (65%; GithubMaster's own pieces: 72% pooled). About twenty tests were added for
+what got past, and the count was not taken again. Much of what is left changes nothing a session sees: a cut one letter later, a temporary file not swept.
 
 ## Ties
 
@@ -105,5 +107,8 @@ only if it names a right file more often than the free rule and answers "none" t
 
 ## Left open
 
+- Windows and Mac: only what GitHub's own checks run there. No real Claude session has used it.
+- `maps.task` can offer a tool from `hearGHM.py`; the core's `route.near` (draft 649) answers vague requests for tools too. When both are in, one of them should do it.
 - Python gets who uses what from the files. Other languages get it from graphify's graph, or not at all.
-- With graphify's graph present, `dupes_check.py --all` counts functions inside functions and names five twins that are already on master.
+- Mended on the way: with graphify's graph present, the check for double names counted functions inside functions, named five pairs, and let no commit
+  through on a computer that has graphify. It now reads only names another file could call.

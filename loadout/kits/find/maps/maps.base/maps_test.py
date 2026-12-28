@@ -419,6 +419,57 @@ def selftest() -> int:
     db.close()
     shutil.rmtree(top / "graphify-out")
 
+    fill(top, {"root_level.py": '"""At the root."""\nimport shop.tax_rules\n', "root.js": "import { slot } from './web/slots'\n", "data/huge.tsv": "a\tb\n", "docs/notes.txt": "x\n", "slim/edge.py": "#" * (maps.BIG_FILE + 1)})
+    had = maps.listed(top)
+    says("a table or a text of any folder was mapped, or a file too long", not {"data/huge.tsv", "docs/notes.txt", "slim/edge.py"} & set(had) and "root_level.py" in had)
+    maps.make(top)
+    db = maps.opened(top)
+    says("a file at the root loses its relative imports", "root.js" in maps.users(db, "web/slots.js"))
+    says("an import by its whole path is no use of the file", "root_level.py" in maps.users(db, "shop/tax_rules.py"))
+    says("a name in every web address is taken for one of ours", maps.names_it_says("GitHub and `$(rm -rf /)` and load_prices and load_prices") == ["load_prices"])
+    db.close()
+    says("three words that are nearly all of the request do not count", maps.clear((12, 0.85, 3, "", "")) and not maps.clear((12, 0.75, 3, "", "")) and not maps.clear((12, 0.95, 2, "", ""))
+         and not maps.clear((10.9, 1.0, 9, "", "")) and maps.clear((11, 0.6, 4, "", "")))
+    says("a tie is not a tie", maps.close((8, 0.5, 2, "", "")) and not maps.close((6, 0.5, 2, "", "")) and not maps.close((8, 0.3, 2, "", "")) and not maps.close((12, 0.85, 3, "", "")))
+    fill(top, {"shop/parse_one.py": "def parse_invoice_lines():\n    pass\n\n\ndef parse_invoice_lids():\n    pass\n"})
+    maps.make(top)
+    says("the nearer of two names is not taken", "parse_invoice_lines" in find("parse_invoice_linez"))
+    got = words(tell(hook_event_name="PreToolUse", tool_name="MultiEdit", tool_input={"file_path": str(top / "shop/price_store.py"), "edits": [{"old_string": "x", "new_string": "y"}, {"old_string": "def basket_total(items, prices):", "new_string": "def basket_total(items):"}]}))
+    says("the second of several edits is not read", "basket_total" in got)
+    says("a definition the edit keeps was called changed", "changes its own line" not in edit("shop/price_store.py", "def basket_total(items, prices):\n    total = 0", "def basket_total(items, prices):\n    total = 1"))
+    edit("shop/tax_rules.py", sid="single")
+    says("one file is too few to be told of after a compaction", words(tell("single", hook_event_name="SessionStart", source="compact")) == "")
+    for rel in ("shop/tax_rules.py", "shop/gone_away.py", "web/slots.js"):
+        edit(rel, sid="pair")
+    got = words(tell("pair", hook_event_name="SessionStart", source="compact"))
+    says(f"after a compaction a file is told wrong: {got!r}", "web/slots.js, used by" in got and "gone_away" not in got and "None" not in got)
+    says("a shell command that searches nothing was read", shell("cat loadPrices", "") == "" and shell("python x.py --find loadPrices", "") == "")
+    says("a whole file written over an old one is held as new", "permissionDecision" not in write("shop/tax_rules.py", "import os\n\n\n" + body).get("hookSpecificOutput", {}))
+
+    # the finder's shelf: read once, and again when a file it is made of changes
+    class Hear:
+        HERE, reads = kit.scratch(), 0
+        settings_merge = type("S", (), {"piece_folders": staticmethod(lambda: [])})
+
+        @classmethod
+        def shelf(cls):
+            cls.reads += 1
+            return [{"name": "a", "phrases": [{"x", "y"}]}], [{"x": 2}], None, 5.0
+    fill(Hear.HERE, {"hear.txt": "a"})
+    got = [maps.shelf_kept(top, Hear), maps.shelf_kept(top, Hear)]
+    says(f"the shelf is not kept, or comes back changed: {got}", Hear.reads == 1 and got[0] == got[1] == ([{"name": "a", "phrases": [{"x", "y"}]}], [{"x": 2}], {"x": 1}, 5.0))
+    os.utime(Hear.HERE / "hear.txt", (1, 1))
+    maps.shelf_kept(top, Hear)
+    says("a shelf that is old was kept", Hear.reads == 2)
+
+    # a process of its own: started, and quiet
+    flag = kit.scratch() / "flag.txt"
+    real_apart([sys.executable, "-c", f"print('noise'); open({str(flag)!r}, 'w').write('x')"], top)
+    until = time.monotonic() + 30
+    while not flag.is_file() and time.monotonic() < until:
+        time.sleep(0.05)
+    says("the background maker never starts", flag.is_file())
+
     # a start that finds the map old, and one that finds it good
     maps.make(top)
     (kit.home(top) / maps.LOCK).unlink(missing_ok=True)
