@@ -107,7 +107,8 @@ only if it names a right file more often than the free rule and answers "none" t
 
 ## Left open
 
-- Windows and Mac: only what GitHub's own checks run there. No real Claude session has used it.
+- Windows and Mac: only GitHub's own runners. The first Windows run found a real fault: a map that another session had open could not be replaced. It is
+  now written into instead, and nothing leaves it open. No real Claude session has used it anywhere.
 - `maps.task` can offer a tool from `hearGHM.py`; the core's `route.near` (draft 649) answers vague requests for tools too. When both are in, one of them should do it.
 - Python gets who uses what from the files. Other languages get it from graphify's graph, or not at all.
 - Mended on the way: with graphify's graph present, the check for double names counted functions inside functions, named five pairs, and let no commit

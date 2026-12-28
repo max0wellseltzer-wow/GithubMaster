@@ -363,7 +363,11 @@ def take_graph(db, top: Path) -> None:
 
 def connect(path: Path, wait: float = 0.3):
     db = sqlite3.connect(str(path), timeout=wait, isolation_level=None)
-    db.execute("PRAGMA synchronous=OFF")
+    try:
+        db.execute("PRAGMA synchronous=OFF")
+    except sqlite3.Error:                                                 # broken or held: not left open, or Windows could not replace it
+        db.close()
+        raise
     return db
 
 
@@ -375,6 +379,30 @@ def home(top: Path) -> Path:
 
 def store(top: Path) -> Path:
     return home(top) / STORE
+
+
+def put(temp: Path, final: Path) -> bool:
+    """The new map in the old one's place. Windows refuses that while any session has the old one open: tried for two seconds, then the
+    new map is copied into the old file page by page, under sqlite's own locks. False: the old map stays, and the next start tries again."""
+    for _ in range(20):
+        try:
+            os.replace(temp, final)
+            return True
+        except PermissionError:
+            time.sleep(0.1)
+    try:
+        new = connect(temp)
+        try:
+            old = connect(final, 5)
+            try:
+                new.backup(old)
+                return True
+            finally:
+                old.close()
+        finally:
+            new.close()
+    except sqlite3.Error:
+        return False
 
 
 def make(top: Path) -> bool:
@@ -398,8 +426,7 @@ def make(top: Path) -> bool:
         db.executemany("INSERT OR REPLACE INTO meta VALUES(?, ?)", [("version", VERSION), ("index", index)])
         db.execute("COMMIT")
         db.close()
-        os.replace(temp, final)
-        return True
+        return put(temp, final)
     finally:
         temp.unlink(missing_ok=True)
 
@@ -1015,6 +1042,8 @@ def reply(ev: dict) -> dict | None:
         try:
             db = opened(top, MANY) if path.is_file() and time.time() - path.stat().st_mtime < 7 * 86400 else None
             same = bool(db) and (db.execute("SELECT value FROM meta WHERE key='graph'").fetchone() or [""])[0] == built and not worn(db, built)
+            if db:
+                db.close()
         except (OSError, sqlite3.Error):
             same = False
         if not same:
@@ -1043,6 +1072,9 @@ def reply(ev: dict) -> dict | None:
                 text = text or said("a guess by Haiku among what the map holds", [own(pick["pick"], 260) or pick["pick"].split(":")[0]])
     except sqlite3.Error:                                                 # out of time, or the file broke under it
         text, refuse = "", ""
+    finally:
+        if db is not None:
+            db.close()                                                    # Windows replaces no file that is open
     if time.monotonic() - began > LATE:                                   # git or the disk was slow: the session has moved on
         return None
     me.keep()
