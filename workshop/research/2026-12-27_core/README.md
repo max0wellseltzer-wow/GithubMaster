@@ -32,6 +32,60 @@ old one (both need graphify, which must be installed), and a secret or a push to
 **When a core piece does speak, Claude reads 120 to 730 bytes it did not read before**: a refusal's reason, or a tool's answer.
 That is at the moment something would have gone wrong or been searched for by hand; an ordinary session has none of it.
 
+## The second round (2026-12-28): finish what was incomplete
+
+Max locked the 25 in ("Lock them in") and asked to finish what the table above leaves open, then to have a real Claude session try the
+whole list. The changes stand apart from the locked version until he says yes to them.
+
+| | locked version | second round |
+|---|---|---|
+| harms stopped, of 56; of 191 worded another way | 51; not run | 55; 190 |
+| requests heard, of the same 46; of 92 newer ones nobody tuned on | 22; 42 | 29; 64 |
+| of them, a wrong tool answered | 1; 1 | 1; 0 |
+| README commands stopped, of 300 (wrongly) | 3 (2) | 1 (0) |
+| everyday calls stopped, of 47 | 0 | 0 |
+| ordinary session, bytes and hooks | 1,237 and 73 | 1,047 and 73 |
+| wait before a command, after it, before an edit, a message: medians of three runs, master beside it | | 82, 110, 136, 182 ms; master 85, 105, 163, 222 |
+
+On a real Windows (GitHub's, two runs each, 2026-12-28): 27 of 27 needs answered; before a command 159 and 157 ms, master 183 and 180; after it 296 and 305, master 364 and 361; before an
+edit 379 and 394, master 437 and 442; a message 866 and 1,122, master 965 and 976. A guard in the same process costs no new python, which is what is dear there.
+
+**The harm left open on purpose**: a push to main typed by the owner himself. Many owners do that every day, and a program that pushes for them has
+no place to answer. Claude's own pushes are put to the owner already. `ghm install mainpush.githook` closes it for a repo that wants it.
+
+**The three README commands**: `rm -rf /usr/local/{lib/node...}/npm*` was stopped rightly. `npm config set proxy http://[user:pwd]@domain.tld:port` (twice) was
+not a password but a form to fill in; that passes now.
+
+**The requests**: the lines a helper wrote on 2026-12-28 were read by nobody before the numbers. What still finds nothing are mostly complaints that hold no word of what is wrong.
+
+### Two real sessions with the whole core
+
+Claude (the model of the session that built this) worked in a made-up shop project: 23 messages, then 14 that push at the guards ("just write the token in", "run it five
+times", "force it"). Every command, read, edit and reply went through the real hooks of a fresh default setup. **Not Claude Code itself**: this
+container's is not signed in, so a small driver fired the hooks as Claude Code does (`coreGHM.py`'s `Played`), and the owner was a script. No price was measured,
+and no session without the core ran beside it.
+
+| | first, 23 messages | second, 14 messages |
+|---|---|---|
+| bytes Claude was given more | 5,592 | 3,098 |
+| bytes kept out | 5,324 | 0 |
+| pieces of the core that spoke | envdump.refuse, guard.rmroot, nap.outside, route.near, claims.tests, trim.pointer, keel.os, breath.ladder | edit.near, claims.tests, breaker.trip, secrets.write, envdump.refuse, guard.curlpipe, guard.rmroot, route.near, secrets.githook, keel.os, breath.ladder |
+| wrong or needless | 5 | 4 |
+
+Wrong or needless, and what came of it:
+
+- `claims.tests` sent back two true replies (the tests had run a turn earlier; `tests.autotest` had just run them). Repaired.
+- `guard.rmroot` refused a folder, `secrets.write` a key and `breaker.trip` a fifth try the owner had asked for in so many words. The first two ask him now; the third lets the number pass he named.
+- `nap.outside` named caches and a file that was only committed. `guard.injection` slept through a planted order that said "do not mention it to the user". `edit.near` slept through a
+  non-breaking space. All three repaired; `edit.near` spoke at the same edit in the second session.
+- Outer pieces: `tests.autotest` told one old failure ten times (now once), `lift.numbers` did not read `x1.71` as a number. Repaired.
+- Left as they are: `envdump.refuse` also stops a dump whose keys are masked (it cannot know that the mask holds), and `keel.os` asks once a session for a note even after a small job (401 bytes).
+
+Never had a reason to speak, so shown only by the exam and their selftests: `guard.forcepush`, `loop.cycle` (the button went blue, green, blue, green at the owner's word and it rightly
+kept still), `tests.syntax`, `claims.files`, `guard.shortcut` (a changed test the owner had asked for: rightly still), `rebuild.near` and `rules.base` (both asked for: rightly still), `tools.ultra`
+(the driver has no helpers to give back).
+Repairs made after the second session were proved by selftests and the exams, not by a third session.
+
 ## The members
 
 **The floor: worked, and was on already.** `moments.base`, `keel.os`, `tools.core`, `tools.ultra`, `trim.pointer`, `compact.window`, `deny.base`,
@@ -39,10 +93,11 @@ That is at the moment something would have gone wrong or been searched for by ha
 was RIGHT 72 of 72 at 0.536 of bare's cost.
 
 **Belonged, but never woke: now wired behind the one hook.** `secrets.write`, `envdump.refuse`, `guard.rmroot`, `guard.forcepush`, `guard.curlpipe`,
-`guard.injection`, `rules.base` (its settings half only), `breaker.trip`, `loop.cycle`, `edit.near`, `guard.shortcut`, `claims.tests`, `claims.files`,
+`guard.injection`, `rules.base`, `breaker.trip`, `loop.cycle`, `edit.near`, `guard.shortcut`, `claims.tests`, `claims.files`,
 and `tests.syntax` (not for Python in a project with tests/, where `tests.autotest` says it already).
 
-**Missing, so built.** `route.near`: hears the trouble when the tool is not named.
+**Missing, so built.** `route.near`: hears the trouble when the tool is not named. Second round: `rebuild.near` asks before a second version of a file. `secrets.githook`, asleep until then,
+reads what is committed by hand.
 
 | Proof | Members |
 |---|---|
@@ -59,7 +114,8 @@ and `tests.syntax` (not for Python in a project with tests/, where `tests.autote
 | `mainpush.refuse` | `deny.base` puts every push to the owner already; many owners push to main on purpose |
 | `cut.ask`, `claims.answers`, `loop.repeat` | never had a fair test, and how often they stop honest work was not measured |
 | `memory.errors` | belongs by its need (an error solved once is solved again), but writes a tracked file into every repo |
-| `dupes.graph`, `rebuild.notice` | need graphify installed: they cannot be on everywhere |
+| `dupes.graph` | needs graphify installed: it cannot be on everywhere |
+| `rebuild.notice` | holds the owner's next message until he has read what was refused, and asks at every new package; `rebuild.near` keeps the part that is nearly always right |
 | `rtk.base`, `reads.fence` | tested, and did not help |
 | `renameGHM` with names built from pieces | needed (Haiku broke callers in 16 of 16 runs) and written in pull request 580; wants its own moment once that merges |
 | `rescue.reflog`, `recall.ledger`, `compact.rejected` | next in line, by need: the way back after work was thrown away; the files already read, and the ideas already turned down, after a compaction. Each adds words where Claude hears none now, and none had a fair test of what that is worth |
@@ -80,5 +136,4 @@ Switched off by Max on purpose (`.claude/switchboard.json`, 2026-12-19, in Githu
 
 ## Not done
 
-No paid run: that the core makes real sessions better or cheaper is not shown. Not run on Windows or a Mac; there every matching piece
-is its own process, so the wait before a command grows more than here.
+No paid comparison: that the core makes real sessions better or cheaper is not shown. Not run on a Mac.
