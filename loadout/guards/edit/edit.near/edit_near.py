@@ -99,6 +99,15 @@ def wording(rows: list, want: list) -> tuple | None:
     return (best[1], best[2], best[0]) if best[0] >= NEAR and best[0] - rival >= MARGIN else None
 
 
+def inside(text: str, old: str) -> str:
+    """The one stretch of `text`, not whole lines, that is `old` but for the kind or number of its spaces; else ""."""
+    words = old.split()
+    if len("".join(words)) < 8:
+        return ""
+    found = list(re.finditer(r"\s+".join(map(re.escape, words)), text))
+    return found[0].group() if len(found) == 1 else ""
+
+
 def moved(new: str, old: list, real: list) -> str:
     """new_string with the file's indent: each line keeps its own depth against the old text's first line."""
     pair = next(((o, r) for o, r in zip(old, real) if o.strip() and r.strip()), None)
@@ -132,6 +141,11 @@ def near(text: str, old: str, new: str) -> str:
         why = "carries Read's line numbers" if numbered and "\n".join(want) in text else "differs from the file only in spaces or tabs"
         return (f"old_string {why} (line {found[0] + 1}). Nothing was changed. Send the Edit again with exactly:\n"
                 f"old_string:\n" + "\n".join(real) + f"\nnew_string:\n{fixed}")
+    real = inside(text, "\n".join(want))
+    if real:
+        odd = sorted({f"U+{ord(ch):04X}" for ch in real if ch.isspace() and ch not in " \t\r\n"})
+        return (f"old_string differs from the file only in its spaces{' (the file holds ' + ', '.join(odd) + ')' if odd else ''}. Nothing was changed. "
+                f"Send the Edit again with this old_string, copied exactly:\n{real}")
     guess = wording(rows, want)
     if not guess:
         return ""
@@ -237,6 +251,10 @@ def selftest() -> int:
     bad += [f"the near block not given: {said!r}"] * ("lines 11-12" not in said or not said.endswith("def area(width, height):\n    return width * height"))
     bad += ["two blocks as close: it chose one"] * bool(edit("    def h(self, x):\n        total = x + 3\n        return total"))
     bad += ["text that is nowhere near was answered"] * bool(edit("import os\nimport sys\nfrom pathlib import Path, PurePath"))
+    odd = top / "label.py"
+    odd.write_text("def label(price):\n    return '\u20ac\u00a0' + price  # shown on the shelf\n", encoding="utf-8")
+    said = edit("return '\u20ac ' + price ", "x", odd)
+    bad += [f"a space of another kind in the middle of a line was not seen: {said!r}"] * ("U+00A0" not in said or not said.endswith("return '\u20ac\u00a0' + price"))
     bad += ["a short word was matched to something"] * bool(edit("heigt"))
     tabs = top / "t.go"
     tabs.write_text("func f() {\n\tif a {\n\t\treturn 1\n\t}\n}\n", encoding="utf-8")

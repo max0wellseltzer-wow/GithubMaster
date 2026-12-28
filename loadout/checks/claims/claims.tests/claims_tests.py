@@ -12,7 +12,8 @@ not a run. What the run printed counts too (ideas 49 nullgreen and 50's red half
 found no tests ("collected 0 items", "Ran 0 tests") backs nothing, and a run that failed backs nothing unless the same
 reply says so (fail, red, broke, except). A run of only some of the tests (one file, `-k`, `a::b`) backs no claim
 about all of them ("all tests pass", "the whole suite") unless the reply names what ran; two such runs since the last
-edit, or a checkout with one test file, are let be. A result it cannot read, a background run's too, still backs the claim. A claim with no run since the person spoke is unbacked, edit or not; an edit (or a shell write) after a run makes that run stale. The transcript record's
+edit, or a checkout with one test file, are let be. A result it cannot read, a background run's too, still backs the claim. A run in an earlier turn still backs the claim while nothing was edited since; an edit (or a shell write) after a run makes that run stale
+(until 2026-12-28 every message of the person did, and a true summary of a day's work was sent back). The transcript record's
 type stands in when the message has no role. Silent when the event says stop_hook_active (never blocks twice in a
 row) or the transcript cannot be read. Not caught: the same send-back is not remembered across stops (only
 stop_hook_active stops the loop).
@@ -52,7 +53,7 @@ NONE = re.compile(r"\bcollected 0 items\b|\bno tests ran\b|\bRan 0 tests\b|\bNo 
                   r"|\brunning 0 tests\b", re.I)
 RED = re.compile(r"\b[1-9]\d* (?:failed|failing|failures?|errors?)\b|^FAILED\b|^FAIL\b|\b(?:failures|errors)=[1-9]", re.M)
 OWNED = re.compile(r"\b(?:fail\w*|red|brok\w*|except|errors?)\b", re.I)
-WHY = {False: "none ran since the person last spoke", "none": "the last run found no tests to run", "red": "the last run failed"}
+WHY = {False: "none ran since the last edit", "none": "the last run found no tests to run", "red": "the last run failed"}
 
 # "part": a run of one test file or fewer, told from its command; whole() reads a claim about every test there is
 PART = re.compile(r"\b(?:pytest|jest|vitest|rspec|phpunit)\b[^|;&\n]*?\s(?:-k\s|--lf\b|--last-failed\b|(?:\S*/)?[\w.-]+\.(?:py|js|ts|jsx|tsx|rb|php)\b)"
@@ -72,8 +73,8 @@ def outcome(block: dict):
 
 
 def scan(lines: list) -> list:
-    """[(text, backed)] for each assistant text since the person last spoke: backed when a test ran after the person
-    spoke and after the last edit before that text; "none" or "red" when that run found no tests or failed. A claim is judged when it is made, so a true "tests pass"
+    """[(text, backed)] for each assistant text since the person last spoke: backed when a test ran after
+    the last edit before that text, in this turn or an earlier one; "none" or "red" when that run found no tests or failed. A claim is judged when it is made, so a true "tests pass"
     followed by a later edit is not sent back for the edit (that edit's own claim, if any, is judged on its own)."""
     texts, ran, run, part_of = [], False, None, ""
     for line in lines:
@@ -85,7 +86,7 @@ def scan(lines: list) -> list:
         role = msg.get("role") or rec.get("type")
         parts = msg.get("content")
         if kit.person_row(rec):
-            texts, ran, run, part_of = [], False, None, ""
+            texts = []
         for part in parts if role == "user" and isinstance(parts, list) else []:
             if isinstance(part, dict) and part.get("type") == "tool_result" and run and part.get("tool_use_id") == run:
                 ran, run = outcome(part), None
@@ -144,7 +145,9 @@ def selftest() -> int:
              "edit, ls, claim": ([tool("Edit"), tool("Bash", command="ls"), say("checks pass")], True),
              "no claim": ([tool("Edit"), say("Done.")], False),
              "claim, nothing edited": ([say("tests pass")], True),
-             "claim after a run, person spoke": ([tool("Bash", command="pytest"), person, say("tests pass")], True),
+             "claim after a run, person spoke": ([tool("Bash", command="pytest"), person, say("tests pass")], False),
+             "a run, an edit, person spoke": ([tool("Bash", command="pytest"), tool("Edit"), person, say("tests pass")], True),
+             "red, person spoke": ([tool("Bash", command="pytest", id="x"), person, tool("Edit"), person, say("tests pass")], True),
              "suite is green": ([say("Suite is green.")], True),
              "passing now": ([say("Tests are passing now.")], True),
              "ls tests is no run": ([tool("Bash", command="ls tests/"), say("All tests pass.")], True),
