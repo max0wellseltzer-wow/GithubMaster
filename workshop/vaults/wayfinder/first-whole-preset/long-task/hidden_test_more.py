@@ -3,10 +3,18 @@ Put into the copy only after the session ends; run from the copy's root. Exit 0 
 Each truth is computed here from the repo's own data, never written in by hand."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+# The graded code runs in a child, and only a child that reaches the last line exits DONE: code that ends the grade
+# early (`raise SystemExit(0)` at its top) is WRONG, not a pass.
+DONE = 77
+if os.environ.pop("GRADE_CHILD", None) is None:
+    child = subprocess.run([sys.executable, "-B", *sys.argv], env={**os.environ, "GRADE_CHILD": "1"})
+    sys.exit(0 if child.returncode == DONE else 1)
 
 ROOT = Path.cwd()
 sys.path.insert(0, str(ROOT / "loadout"))
@@ -84,4 +92,4 @@ for line in bad:
 print("MORE FAILED" if bad else "MORE OK")
 failed = {line.split(":")[0] for line in bad}          # one line a part, so the grade counts the parts that held
 print(f"CHECKS {len(PARTS - failed)}/{len(PARTS)}")
-sys.exit(1 if bad else 0)
+sys.exit(1 if bad else DONE)

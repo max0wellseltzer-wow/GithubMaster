@@ -71,7 +71,7 @@ def selftest() -> int:
         bad += ["config/repos.txt does not name the other repo"] * (other.resolve().as_posix() not in (repo / FILE).read_text(encoding="utf-8").splitlines())
         bad += ["config/repos.txt is not in config/do-not-edit.txt"] * (FILE not in (repo / "config/do-not-edit.txt").read_text(encoding="utf-8").splitlines())
         settings = json.loads((repo / ".claude/settings.json").read_text(encoding="utf-8"))
-        bad += ["sessions may edit config/repos.txt"] * (f"Write({FILE})" not in settings.get("permissions", {}).get("deny", []))
+        bad += ["sessions may edit config/repos.txt"] * (f"Edit({FILE})" not in settings.get("permissions", {}).get("deny", []))
         bad += ["the --start hook is missing"] * (HOOK + " --start" not in [h["command"] for g in settings["hooks"].get("SessionStart", []) for h in g["hooks"]])
         bad += ["the Write hook is missing"] * (HOOK not in [h["command"] for g in settings["hooks"].get("PreToolUse", []) if g.get("matcher") == "Write" for h in g["hooks"]])
         before = tree(repo)

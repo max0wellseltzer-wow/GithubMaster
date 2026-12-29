@@ -1058,8 +1058,8 @@ def standing(repo: Path) -> dict:
         found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
     record = repo / ".claude" / "preset.txt"
     out["preset"] = (record.read_text(encoding="utf-8").split() or [None])[0] if record.is_file() else None
-    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line)[0],
-                      "remedy": said(doctor.remedy(line)[1], repo)} for line in found]
+    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line, repo)[0],
+                      "remedy": said(doctor.remedy(line, repo)[1], repo)} for line in found]
     out["alive"] = not found
     if any(fault["fix_does_it"] for fault in out["faults"]):
         out["next"], out["next_why"] = said("ghm fix {ws}", repo), "repairs what it can, then says what is left"
@@ -1244,8 +1244,8 @@ def fix(argv: list) -> int:
     if not before:
         print(f"{repo.as_posix()}: alive\nNOTHING TO FIX")
         return 0
-    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line)[0] else 'yours'}: "  # noqa: E731
-                                  f"{said(doctor.remedy(line)[1], repo)}\n" for line in found)
+    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line, repo)[0] else 'yours'}: "  # noqa: E731
+                                  f"{said(doctor.remedy(line, repo)[1], repo)}\n" for line in found)
     if plan:
         print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}\n{lines(before)}PLAN ONLY: nothing was changed")
         return 0
@@ -1254,7 +1254,7 @@ def fix(argv: list) -> int:
     did += [f"took the twin hook {name} out of .claude/settings.local.json" for name in doctor.untwin(repo)]
     again = (["applyGHM.py", str(repo)], "stack") if apply.chosen(repo)[0] else \
             (["presets/presetGHM.py", *recorded_preset(repo)], "preset") if recorded_preset(repo) else None
-    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and again:
+    if any(doctor.remedy(line, repo)[0] for line in doctor.faults(repo)) and again:
         done = subprocess.run([sys.executable, "-B", str(tool(again[0][0])), *again[0][1:]], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
         last = ((done.stdout if not done.returncode else done.stderr or done.stdout).strip().splitlines() or ["no output"])[-1]

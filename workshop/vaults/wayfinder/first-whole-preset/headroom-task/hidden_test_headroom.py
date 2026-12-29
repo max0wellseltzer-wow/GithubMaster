@@ -12,6 +12,13 @@ import tempfile
 from datetime import date
 from pathlib import Path
 
+# The graded code runs in a child (this file, or the grade that imports it, started again), and only a child that
+# reaches the last line exits DONE: code that ends the grade early (`raise SystemExit(0)` at its top) is WRONG, not a pass.
+DONE = 77
+if os.environ.pop("GRADE_CHILD", None) is None:
+    child = subprocess.run([sys.executable, "-B", *sys.argv], env={**os.environ, "GRADE_CHILD": "1"})
+    sys.exit(0 if child.returncode == DONE else 1)
+
 TOOL = "loadout/usageGHM.py"
 sys.path.insert(0, str(Path("loadout").resolve()))
 import usageGHM as usage  # noqa: E402
@@ -319,3 +326,4 @@ PARTS = {"1": part_cold, "2": part_dates, "3": part_spans, "4": part_cost, "5": 
 if __name__ == "__main__":
     PARTS[sys.argv[1]]()
     print(f"headroom part {sys.argv[1]} ok")
+    sys.exit(DONE)

@@ -602,7 +602,7 @@ def show(repo: Path, as_json: bool) -> int:
     if not board:
         print("no switchboard here: `ghm context adopt` moves this workspace's hooks onto one")
         return 1
-    event = None
+    event, live = None, {row["event"] for row in hookkit.hooks_in_force(repo) if row["source"] == "switchboard.json"}
     print("mode  cap   kept/made tokens, ms of the last run   slot")
     for s in board["slots"]:
         if s["event"] != event:
@@ -610,10 +610,11 @@ def show(repo: Path, as_json: bool) -> int:
             total, budget = state.get(f"{event}:", {}), board.get("budgets", {}).get(event, 0)
             print(f"\n{event}" + (f"  budget {budget}" if budget else "")
                   + (f"  last: {total.get('kept', 0)} of {total.get('made', 0)} tokens kept" if total else ""))
-        last = state.get(s["id"], {})
+        last, dead = state.get(s["id"], {}), s.get("mode", "on") != "off" and event not in live
         seen = f"{last.get('kept', 0):>5}/{last.get('made', 0):<5} {last.get('ms', 0):>5}ms" if last else "  (not run yet)   "
-        print(f"  {s.get('mode', 'on'):5} {int(s.get('cap', 0) or 0):>5} {seen}  {s['id']}"
-              + (f"  [{s['matcher']}]" if s.get("matcher") else "") + ("  on trial" if s.get("trial") else ""))
+        print(f"  {'dead' if dead else s.get('mode', 'on'):5} {int(s.get('cap', 0) or 0):>5} {seen}  {s['id']}"
+              + (f"  [{s['matcher']}]" if s.get("matcher") else "") + ("  on trial" if s.get("trial") else "")
+              + (f"  never runs: no settings file runs the switchboard for {event} (`ghm context adopt`)" if dead else ""))
     if beside(repo):
         print("\nalso run here, with no switch on this board:")
         for event, matcher, name, where in beside(repo):
