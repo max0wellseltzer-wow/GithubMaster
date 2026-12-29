@@ -44,6 +44,7 @@ import subprocess
 import sys
 import tempfile
 import tokenize
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -277,11 +278,22 @@ def github(ctx):
             token = p.stdout.strip() if p.returncode == 0 else ""
 
         def get(path):
-            req = urllib.request.Request("https://api.github.com/repos/" + slug + path,
-                                         headers={"Accept": "application/vnd.github+json", "User-Agent": "agentsGHM",
-                                                  **({"Authorization": "Bearer " + token} if token else {})})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return json.loads(r.read().decode())
+            try:
+                req = urllib.request.Request("https://api.github.com/repos/" + slug + path,
+                                             headers={"Accept": "application/vnd.github+json", "User-Agent": "agentsGHM",
+                                                      **({"Authorization": "Bearer " + token} if token else {})})
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    return json.loads(r.read().decode())
+            except (OSError, ValueError) as error:
+                # Python's own TLS can fail where gh's works: on Max's PC urlopen said "certificate has expired"
+                # while gh pr create went through (2026-12-29). gh brings its own certificates and its login.
+                if not shutil.which("gh"):
+                    raise
+                p = subprocess.run(["gh", "api", "repos/" + slug + path], capture_output=True, text=True,
+                                   encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+                if p.returncode != 0:
+                    raise RuntimeError(f"{error}; gh api: {(p.stderr or p.stdout).strip()[:200]}") from error
+                return json.loads(p.stdout)
         try:
             prs = get("/pulls?state=open&per_page=100")
             out = []
@@ -776,6 +788,31 @@ def signals(ctx) -> list:
 
 # ---------------------------------------------------------------- selftest
 
+def github_falls_back_to_gh() -> bool:
+    """urlopen fails as it did on Max's PC (certificate has expired); a stand-in gh answers. The PRs come through."""
+    g = globals()
+    real = (g["git"], shutil.which, subprocess.run, urllib.request.urlopen)
+
+    def tls_fails(*args, **kwargs):
+        raise urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate has expired")
+
+    def fake_gh(cmd, **kwargs):
+        if cmd[:2] != ["gh", "api"]:
+            return subprocess.CompletedProcess(cmd, 1, "", "")
+        path = cmd[2].split("/", 3)[3]
+        body = ([{"number": 7, "draft": False}] if path.startswith("pulls?") else
+                [{"body": CARD_MARK + " MERGE"}] if path.startswith("issues/") else {"mergeable_state": "dirty"})
+        return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
+    try:
+        g["git"] = lambda root, *args: "https://github.com/o/r.git"
+        shutil.which, subprocess.run, urllib.request.urlopen = (lambda name: "gh"), fake_gh, tls_fails
+        ctx = context(Path("."))
+        prs, note = github(ctx)
+    finally:
+        g["git"], shutil.which, subprocess.run, urllib.request.urlopen = real
+    return prs == [{"number": 7, "draft": False, "state": "dirty", "card": True}] and note == "o/r"
+
+
 def selftest() -> int:
     problems = []
 
@@ -793,6 +830,7 @@ def selftest() -> int:
     check(holds(5, ("<=", 5)) and not holds(6, ("<=", 5)) and holds(75, (">=", 75)) and not holds(None, ("<=", 5)),
           "targets")
     check(holds(4, ("<=", "20%"), 20) and not holds(5, ("<=", "20%"), 20) and not holds(1, ("<=", "20%")), "relative targets")
+    check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api")
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
         (t / "c.py").write_text('"""reads LIVE.md in a docstring only"""\n# and LIVE.md in a comment\nx = 1\n', encoding="utf-8")
