@@ -45,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tokenize
 import urllib.error
 import urllib.request
@@ -304,6 +305,18 @@ def github(ctx):
                 full = get(f"/pulls/{pr['number']}")
                 out.append({"number": pr["number"], "draft": pr.get("draft"), "state": full.get("mergeable_state"),
                             "card": any(CARD_MARK in (c.get("body") or "") for c in comments)})
+            # GitHub works mergeability out only when asked: a first read says "unknown" and a later one "dirty".
+            # Counted as clean, that read prs.conflicting 0 where 11 conflicted (Max's PC, 2026-12-29), and could
+            # judge pr-lander DONE right after its own pushes. Ask again; what stays unknown is no number at all.
+            for _ in range(5):
+                unsure = [p for p in out if p["state"] in (None, "unknown")]
+                if not unsure:
+                    break
+                time.sleep(3)
+                for p in unsure:
+                    p["state"] = get(f"/pulls/{p['number']}").get("mergeable_state")
+            if any(p["state"] in (None, "unknown") for p in out):
+                return None, "GitHub has not worked out whether every open PR conflicts yet: measure again in a minute"
             return out, slug
         except Exception as error:
             return None, f"GitHub not read: {error}"
@@ -667,7 +680,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     if not dry_run and runner is None:
         ensure_sdk(list(argv))
     since = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume)
+    wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again))
     caps = f"{cfg['max_turns']} turns, ${cfg['max_usd']:.0f} for this session, {cfg['max_minutes']} minutes"
     caps += (f", ${cfg['bench_usd']:.0f} of bench runs (enforced from usage.d rows)" if cfg.get("bench_usd") else ", no bench runs")
     values = {"NAME": name, "GOAL": cfg["goal"], "BRANCH": branch, "WORKTREE": wt, "GHM": wt,
@@ -715,7 +728,26 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     print(board_text(after, targets))
     print(f"{status}: {name}, ${rec['cost_usd']} model, ${rec['bench_usd']} bench, {rec['turns']} turns; receipt "
           f"workshop/agents/receipts/{name}.json on {branch}")
+    if status != "DONE":
+        print(why_stopped(rec))
     return 0 if status == "DONE" else 1
+
+
+def why_stopped(rec: dict) -> str:
+    """The stop reason and the session's last words, said where the launch was typed (a FAILED after one turn once said
+    nothing more than "FAILED"), with the one step that fixes the usual causes."""
+    said = f"{rec.get('stop') or ''} {rec.get('last_words') or ''}".strip()
+    lines = [f"why: {said[-600:] or 'the session gave no reason'}"]
+    low, who = said.lower(), rec.get("agent", "AGENT")
+    if os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing", low):
+        lines.append("fix: the session used ANTHROPIC_API_KEY. Top up that key's credits, or to use your Claude login "
+                     "clear it in this window ($env:ANTHROPIC_API_KEY = $null in PowerShell), then: launch "
+                     f"{who} --resume")
+    elif re.search(r"not logged in|/login|authenticat", low):
+        lines.append(f"fix: run claude once and log in, then: launch {who} --resume")
+    else:
+        lines.append(f"next: launch {who} --resume goes on in the same worktree")
+    return "\n".join(lines)
 
 
 def write_receipt(cfg: dict, root: Path, rec: dict) -> None:
@@ -791,9 +823,11 @@ def signals(ctx) -> list:
 # ---------------------------------------------------------------- selftest
 
 def github_falls_back_to_gh() -> bool:
-    """urlopen fails as it did on Max's PC (certificate has expired); a stand-in gh answers. The PRs come through."""
+    """urlopen fails as it did on Max's PC (certificate has expired); a stand-in gh answers, first with GitHub's
+    "unknown" mergeability, then "dirty". The PRs come through, the conflict counted."""
     g = globals()
-    real = (g["git"], shutil.which, subprocess.run, urllib.request.urlopen)
+    real = (g["git"], shutil.which, subprocess.run, urllib.request.urlopen, time.sleep)
+    asked = []
 
     def tls_fails(*args, **kwargs):
         raise urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate has expired")
@@ -803,15 +837,19 @@ def github_falls_back_to_gh() -> bool:
             return subprocess.CompletedProcess(cmd, 1, "", "")
         path = cmd[2].split("/", 3)[3]
         body = ([{"number": 7, "draft": False}] if path.startswith("pulls?") else
-                [{"body": CARD_MARK + " MERGE"}] if path.startswith("issues/") else {"mergeable_state": "dirty"})
+                [{"body": CARD_MARK + " MERGE"}] if path.startswith("issues/") else None)
+        if body is None:
+            asked.append(path)
+            body = {"mergeable_state": "unknown" if len(asked) == 1 else "dirty"}
         return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
     try:
         g["git"] = lambda root, *args: "https://github.com/o/r.git"
         shutil.which, subprocess.run, urllib.request.urlopen = (lambda name: "gh"), fake_gh, tls_fails
+        time.sleep = lambda s: None
         ctx = context(Path("."))
         prs, note = github(ctx)
     finally:
-        g["git"], shutil.which, subprocess.run, urllib.request.urlopen = real
+        g["git"], shutil.which, subprocess.run, urllib.request.urlopen, time.sleep = real
     return prs == [{"number": 7, "draft": False, "state": "dirty", "card": True}] and note == "o/r"
 
 
@@ -832,7 +870,10 @@ def selftest() -> int:
     check(holds(5, ("<=", 5)) and not holds(6, ("<=", 5)) and holds(75, (">=", 75)) and not holds(None, ("<=", 5)),
           "targets")
     check(holds(4, ("<=", "20%"), 20) and not holds(5, ("<=", "20%"), 20) and not holds(1, ("<=", "20%")), "relative targets")
-    check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api")
+    check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api; unknown is asked again")
+    check("why: is_error: Not logged in" in why_stopped({"agent": "wake", "stop": "is_error:", "last_words": "Not logged in"})
+          and "claude once and log in" in why_stopped({"agent": "wake", "last_words": "Not logged in · Please run /login"}),
+          "a stopped launch says why and the fix")
     check(next_agent([("a", "DONE"), ("b", ""), ("c", "")])[0] == "b" and next_agent([("a", "CAPPED"), ("b", "")])[0] == ""
           and next_agent([("a", "NOTHING TO DO")])[1].startswith("ALL DONE"), "next: launch order, a stopped agent waits")
     with tempfile.TemporaryDirectory() as tmp:
