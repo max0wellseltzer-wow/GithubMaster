@@ -466,6 +466,9 @@ def main(words: list) -> int:
         return 0
     if words == ["--selftest"]:
         return selftest()
+    if words[:1] in (["--help"], ["-h"]):
+        print(__doc__)
+        return 0
     if words[:1] == ["brief"] and len(words) == 2:
         print(brief(words[1]))
         return 0
