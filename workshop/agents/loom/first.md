@@ -10,9 +10,14 @@ What I already found, so you do not re-read it:
   fulluseGHM into evolverGHM; ladderGHM and hearGHM into ghmGHM.
 - This branch (claude/agent-architect) wired 9 more, 16 of 27: weeklyGHM reads the agents' receipts and the vows, UNDONE
   and ASKED counts (read_agents, through agentsGHM.measure); nightshift/task.md step 4d takes `agentsGHM.py signals --json`.
-- Still open, 11: LIVE.md -> ladderGHM; vows and crownGHM -> nextGHM; UNDONE and agentsGHM -> factory.line;
-  fleetGHM and doctorGHM -> weeklyGHM; stampGHM and metabolismGHM -> checkupGHM; manual.py -> verifyGHM;
-  agentsGHM -> ghmGHM (a `ghm agents` row needs a CONTRACT.md line and a surface case, or the surface fails).
+- Wired after that (2026-12-29, 22 of 27): nextGHM prints "Owed first" from vows.py and crownGHM.py; weeklyGHM has a
+  health part (doctorGHM over the folders fleetGHM counts as the fleet); checkupGHM WARNs from stampGHM check and
+  metabolismGHM check (warnings, never faults, run beside the checks).
+- Still open, 5: LIVE.md -> ladderGHM (it changes what a rung means: say so in the report); UNDONE and agentsGHM ->
+  factory.line (factory.py is a piece installed in other repos: read GHM's files only when they exist, never require
+  them); manual.py -> verifyGHM (4 dead references would fail verify today: land door-keeper's fixes first, or make it
+  a line that informs, not a proof); agentsGHM -> ghmGHM (`ghm` already answers "agents": a new word needs a
+  CONTRACT.md row and a surface case in the same commit, or the surface fails).
 - weeklyGHM wraps each reader as `part(read, ...)`, so an unreadable part is named on the page and never fails it. Add
   new readers the same way and extend selftest()'s fake_run.
 - The 2026-12-26 wave-system finding: "Changes do not ripple". 30% of a changed script's users change later, almost

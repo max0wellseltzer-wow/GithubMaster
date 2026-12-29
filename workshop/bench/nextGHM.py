@@ -1,4 +1,5 @@
-"""nextGHM.py: which bench run to pay for next, and where to stop paying. Reads usage.txt only. No session, no tokens.
+"""nextGHM.py: which bench run to pay for next, and where to stop paying. Reads usage.txt, and the runs already promised
+from vows.py and crownGHM.py. No session, no tokens.
 
     python -B workshop/bench/nextGHM.py                  the exam sheets as they are now: a verdict each, then the next runs
     python -B workshop/bench/nextGHM.py headroom         only sheets whose name holds this
@@ -50,7 +51,9 @@ import importlib.util
 import json
 import math
 import random
+import re
 import statistics
+import subprocess
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -324,6 +327,38 @@ def report(rows: list[dict], want: str = "", every: bool = False, shas: dict | N
     return head + [""] + lines
 
 
+WAVES = GM / "workshop" / "research" / "2026-12-26_wave-system"
+
+
+def promised(vows_text: str, crown_text: str, preset: str) -> list[str]:
+    """The runs already promised, read from the two tools that keep the promises: vows.py's owed lines (a piece said it
+    would be measured) and crownGHM.py's missing lines (runs the default preset still lacks for its crown). A promise
+    is bought before an optional run: until 2026-12-29 this page ranked only the optional ones, and 6 vows and 11 crown
+    lines waited 15 to 21 days beside it."""
+    owed = [line.split(None, 4) for line in vows_text.splitlines() if line.startswith("owed")]
+    crown = [line for line in crown_text.splitlines() if re.match(r"^\d+ more:", line)]
+    if not owed and not crown:
+        return []
+    out = [f"## Owed first: runs already promised ({len(owed)} vows owed, {len(crown)} crown lines for {preset})", ""]
+    out += [f"- {p[3]}: promised {p[1]} days ago. {p[4][:110] if len(p) > 4 else ''}".rstrip() for p in owed if len(p) > 3]
+    out += [f"- crown {preset}: {line}" for line in crown]
+    return out + [""]
+
+
+def promised_now() -> list[str]:
+    """promised() over this checkout: the default preset as everywhereGHM names it. A tool that cannot run adds no line."""
+    found = re.search(r'^DEFAULT = "([^"]+)"', (GM / "loadout/presets/everywhereGHM.py").read_text(encoding="utf-8"), re.M)
+    preset = found.group(1) if found else "keel"
+
+    def said(*cmd) -> str:
+        try:
+            return subprocess.run([sys.executable, "-B", *map(str, cmd)], cwd=GM, capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace", timeout=300).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            return ""
+    return promised(said(WAVES / "vows.py"), said(HERE / "crownGHM.py", "missing", preset), preset)
+
+
 def cat_beside():
     """itemsGHM's adaptive-testing pick for (model, arm, sheet), fitted once on usage.txt's rows: the clause nextGHM
     prints under each Learn pick. None (nothing printed) when itemsGHM cannot load."""
@@ -392,6 +427,13 @@ def selftest() -> int:
              if x[:3] in ("1. ", "2. ", "3. ") and "removes" in x]),
         "a crashed API call is no verdict": len(_graded_text('{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 0, "stop": "api_error"}\n'
                                                          '{"verdict": "WRONG", "arm": "a", "sheet": "s", "cost_list_usd": 1, "stop": "completed"}')) == 1,
+        "the promised runs come first, each from its own tool": promised(
+            "7 promises\nkept, unsaid   21 days  20 rows    budget.fresh   x\nowed           17 days             skills.lang  Not yet measured",
+            "6 more: python3 -B workshop/bench/benchGHM.py --exam . --arm keel\nnoise", "keel") == [
+            "## Owed first: runs already promised (1 vows owed, 1 crown lines for keel)", "",
+            "- skills.lang: promised 17 days ago. Not yet measured",
+            "- crown keel: 6 more: python3 -B workshop/bench/benchGHM.py --exam . --arm keel", ""]
+            and promised("nothing owed", "", "keel") == [],
         "an arm run on two repo copies says so": arms_of([dict(r, repo=f"/c{i % 2}") for i, r in enumerate(rows)
                                                           if r["sheet"] == "clear"])["lean"].get("copies") == 2,
     }
@@ -408,5 +450,5 @@ if __name__ == "__main__":
     found = graded()
     names, sha = presets_now()
     shas = {a: sha(a) for a in {r["arm"] for r in found} if a in names} if sha else {}
-    print("\n".join(report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args, shas,
-                            cat=cat_beside())))
+    print("\n".join(promised_now() + report(found, next((a for a in args if not a.startswith("--")), ""), "--all" in args,
+                                            shas, cat=cat_beside())))
