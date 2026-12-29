@@ -59,6 +59,14 @@ WAVES = "workshop/research/2026-12-26_wave-system"
 SIBLINGS = ("skill-maestro", "maestro-companions", "science-personas")   # GHM workspaces beside GHM (frugal)
 PROTECTED = ("CLAUDE.md", "CONSTITUTION.md", "config/checks.txt", "config/twins-allowed.txt", "config/renames.txt",
              ".claude/settings.json", ".githooks/", ".mcp.json", "workshop/agents/", "workshop/archived/")
+# The meters that judge the agents. "Judged by code, never by the agent" means nothing if the agent may edit the code
+# (found 2026-12-29: every meter below was writable, so forged.py could be taught to plant fewer faults, hear.txt to
+# ask easier held-out questions, checkupGHM's DESC_CAP to grow, collect.py to count fewer waits). Writes are refused,
+# and a branch that changed one anyway (sed -i, a script) ends VOID, never DONE.
+JUDGES = (WAVES + "/forged.py", WAVES + "/manual.py", WAVES + "/vows.py", "workshop/bench/ladderGHM.py",
+          "workshop/bench/crownGHM.py", "workshop/bench/stampGHM.py", "workshop/bench/checkupGHM.py",
+          "workshop/build/lookGHM.py", "loadout/hear.txt", "workshop/vaults/sessions/collect.py")
+PROTECTED = PROTECTED + JUDGES
 WRITERS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 BENCH_RE = re.compile(r"benchGHM\.py[^|;&]*--exam|seriesGHM\.py(?![^|;&]*--grade)|swe_arms\.py[^|;&]*\brun\b|"
                       r"liveGHM\.py\s+(?!--selftest)\S|evolverGHM\.py[^|;&]*--cap|fleetGHM\.py[^|;&]*--go|jobGHM\.py[^|;&]*\brace\b")
@@ -329,7 +337,9 @@ def m_prs(ctx, which):
         return None, note
     if which == "undecided":
         return sum(not p["card"] for p in prs), f"open PRs in {note} with no pr-lander card, of {len(prs)}"
-    return sum(p["state"] == "dirty" for p in prs), f"open PRs in {note} that conflict with the base"
+    # drafts are left out: Max's drafts are not touched until he says so, so their conflicts are no agent's to clear
+    return (sum(p["state"] == "dirty" and not p.get("draft") for p in prs),
+            f"open non-draft PRs in {note} that conflict with the base ({sum(p['state'] == 'dirty' for p in prs)} with drafts)")
 
 
 def m_undone(ctx, which):
@@ -715,7 +725,11 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     ctx_after["force"] = set(targets)
     after = measure(list(targets), ctx_after)
     met = {k: holds(after[k]["value"], t, before[k]["value"]) for k, t in targets.items()}
-    if all(met.values()) and result.get("status") in ("ENDED", "CAPPED", "STOPPED"):
+    touched = judge_touched(wt, name)
+    if touched:
+        status = "VOID"
+        result["stop"] = f"changed what judges it: {', '.join(touched)}. " + str(result.get("stop") or "")
+    elif all(met.values()) and result.get("status") in ("ENDED", "CAPPED", "STOPPED"):
         status = "DONE"
     else:
         status = {"ENDED": "STOPPED"}.get(result.get("status"), result.get("status", "FAILED"))
@@ -739,7 +753,7 @@ def why_stopped(rec: dict) -> str:
     said = f"{rec.get('stop') or ''} {rec.get('last_words') or ''}".strip()
     lines = [f"why: {said[-600:] or 'the session gave no reason'}"]
     low, who = said.lower(), rec.get("agent", "AGENT")
-    if os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing", low):
+    if os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing|workspace", low):
         lines.append("fix: the session used ANTHROPIC_API_KEY. Top up that key's credits, or to use your Claude login "
                      "clear it in this window ($env:ANTHROPIC_API_KEY = $null in PowerShell), then: launch "
                      f"{who} --resume")
@@ -748,6 +762,14 @@ def why_stopped(rec: dict) -> str:
     else:
         lines.append(f"next: launch {who} --resume goes on in the same worktree")
     return "\n".join(lines)
+
+
+def judge_touched(wt: Path, name: str) -> list:
+    """Protected files and meters the agent's branch changed, committed or not, since it left master."""
+    changed = set(git(wt, "diff", "--name-only", "origin/master...HEAD").splitlines())
+    changed |= {line[3:].strip().strip('"') for line in git(wt, "status", "--porcelain").splitlines() if len(line) > 3}
+    own = {f"workshop/agents/reports/{name}.md", f"workshop/agents/receipts/{name}.json"}
+    return sorted(f for f in changed - own if any(f == p or f.startswith(p) for p in PROTECTED))
 
 
 def write_receipt(cfg: dict, root: Path, rec: dict) -> None:
@@ -899,6 +921,8 @@ def selftest() -> int:
         check(not ok("Bash", {"command": "git commit --no-verify -m x"}), "no-verify")
         check(not ok("Bash", {"command": "echo x >> CLAUDE.md"}), "redirect into CLAUDE.md")
         check(not ok("Bash", {"command": "echo x > workshop/agents/agentsGHM.py"}), "redirect into the judge")
+        check(not ok("Edit", {"file_path": str(t / WAVES / "forged.py")}) and not ok("Write", {"file_path": str(t / "loadout/hear.txt")})
+              and not ok("Bash", {"command": "echo x >> loadout/hear.txt"}), "the meters that judge the agents are not theirs to edit")
         check(not ok("Bash", {"command": "python -B workshop/bench/benchGHM.py --exam . --arm keel"}), "bench with no budget")
         check(not ok("Bash", {"command": "git push origin feature/x"}), "push outside prefixes")
         check(ok("Bash", {"command": "git push -u origin agents/pr-lander-20261229"}), "push to own prefix")

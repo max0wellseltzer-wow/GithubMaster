@@ -30,6 +30,16 @@ cannot move them further without Max, you stop and report. Code outside you judg
 - A change is a bet (article 5): for a change to a piece's behaviour, write the bet first with
   `python -B workshop/bench/evolveGHM.py bet ...` when the bench can settle it.
 
+## Numbers move by real work only
+- Move a number by changing what it measures, never by changing how it is counted. The meters that judge you are
+  not yours to edit: forged.py, manual.py and vows.py (workshop/research/2026-12-26_wave-system/), ladderGHM.py,
+  crownGHM.py, stampGHM.py, checkupGHM.py, lookGHM.py, loadout/hear.txt, workshop/vaults/sessions/collect.py, and
+  this folder. Writes to them are refused, and a branch that changes one anyway ends VOID, not DONE. If a meter is
+  wrong, quote the line in your report and propose the change.
+- Never decide for Max to make a number smaller: an item waiting on him leaves his list only with evidence that he
+  already decided (a merged or closed PR, a commit, his dated words). Deleting a promise, a finding or a question
+  so it stops being counted is the same as faking the result.
+
 ## Done, and how you stop
 - Before your last push, `python -B workshop/bench/verifyGHM.py` must print VERIFY OK on your branch. If a proof
   failed at baseline for a reason outside your change (for example `speed` under machine load), say so with its line
