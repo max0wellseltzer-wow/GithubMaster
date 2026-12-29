@@ -1059,10 +1059,10 @@ def idle_pieces() -> list:
 
 
 def bench_meters() -> list:
-    """Start stampGHM check and metabolismGHM check beside the checks (each runs in its own process, so the checkup
-    waits no longer). Until 2026-12-29 both ran only when asked: 13 of 13 verdict pages unstamped and 29 unread saves
-    sat unseen."""
-    tools = (("stampGHM.py", "check"), ("metabolismGHM.py", "check"))
+    """Start stampGHM check beside the checks (its own process, 0.2 s, so the checkup waits no longer). Until 2026-12-29
+    it ran only when asked, and 13 of 13 verdict pages sat unstamped unseen. metabolismGHM check was tried here too and
+    left out: at 6.7 s it was the checkup's long pole (6.0 s -> 7.5 s); nightshift's task reads it instead."""
+    tools = (("stampGHM.py", "check"),)
     return [subprocess.Popen([sys.executable, "-B", str(GM / "workshop/bench" / name), arg], cwd=GM, stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
                              errors="replace") for name, arg in tools]
@@ -1070,22 +1070,18 @@ def bench_meters() -> list:
 
 def bench_warns(jobs: list) -> list:
     """WARNINGS, not faults, from the jobs bench_meters started: research verdict pages with no pieces_sha stamp (their
-    verdict may be about pieces that changed since), and saves nothing reads that metabolism.txt does not explain."""
+    verdict may be about pieces that changed since)."""
     out = []
     try:
-        stamp, meta = (job.communicate(timeout=120)[0] for job in jobs)
+        stamp, = (job.communicate(timeout=120)[0] for job in jobs)
     except subprocess.TimeoutExpired:
         for job in jobs:
             job.kill()
-        return ["the stamp and metabolism checks passed 120 s: run them alone"]
+        return ["the stamp check passed 120 s: run it alone"]
     m = re.search(r"(\d+) print a verdict table; (\d+) of those are stamped", stamp)
     if m and int(m.group(1)) > int(m.group(2)):
         out.append(f"{int(m.group(1)) - int(m.group(2))} of {m.group(1)} research verdict pages carry no pieces_sha stamp "
                    "(`python -B workshop/bench/stampGHM.py check`): a verdict may be about pieces that changed since")
-    new = sum(line.startswith(("NEW", "GONE")) for line in meta.splitlines())
-    if new:
-        out.append(f"{new} saved files nothing reads, or rows that went stale, that workshop/bench/metabolism.txt does not "
-                   "explain (`python -B workshop/bench/metabolismGHM.py check`): give each a reader, a row, or remove it")
     return out
 
 

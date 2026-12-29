@@ -11,8 +11,9 @@ What I already found, so you do not re-read it:
 - This branch (claude/agent-architect) wired 9 more, 16 of 27: weeklyGHM reads the agents' receipts and the vows, UNDONE
   and ASKED counts (read_agents, through agentsGHM.measure); nightshift/task.md step 4d takes `agentsGHM.py signals --json`.
 - Wired after that (2026-12-29, 22 of 27): nextGHM prints "Owed first" from vows.py and crownGHM.py; weeklyGHM has a
-  health part (doctorGHM over the folders fleetGHM counts as the fleet); checkupGHM WARNs from stampGHM check and
-  metabolismGHM check (warnings, never faults, run beside the checks).
+  health part (doctorGHM over the folders fleetGHM counts as the fleet); checkupGHM WARNs from stampGHM check (a
+  warning, never a fault, run beside the checks); nightshift's step 4d takes metabolismGHM check's NEW lines (in the
+  checkup it cost 1.5 s of 6, so it went to nightshift instead).
 - Still open, 5: LIVE.md -> ladderGHM (it changes what a rung means: say so in the report); UNDONE and agentsGHM ->
   factory.line (factory.py is a piece installed in other repos: read GHM's files only when they exist, never require
   them); manual.py -> verifyGHM (4 dead references would fail verify today: land door-keeper's fixes first, or make it

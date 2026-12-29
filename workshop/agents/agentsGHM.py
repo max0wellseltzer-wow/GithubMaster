@@ -178,7 +178,7 @@ PAIRS = (
     ("agentsGHM", "loadout/kits/loom/factory/factory.line"), ("receipts", "loadout/weeklyGHM.py"),
     ("agentsGHM", "loadout/weeklyGHM.py"), ("UNDONE", "loadout/weeklyGHM.py"), ("vows", "loadout/weeklyGHM.py"),
     ("ASKED", "loadout/weeklyGHM.py"), ("fleetGHM", "loadout/weeklyGHM.py"), ("doctorGHM", "loadout/weeklyGHM.py"),
-    ("stampGHM", "workshop/bench/checkupGHM.py"), ("metabolismGHM", "workshop/bench/checkupGHM.py"),
+    ("stampGHM", "workshop/bench/checkupGHM.py"), ("metabolismGHM", "cloud-environment/nightshift/task.md"),
     ("manual.py", "workshop/bench/verifyGHM.py"), ("agentsGHM", "loadout/ghmGHM.py"),
 )
 
