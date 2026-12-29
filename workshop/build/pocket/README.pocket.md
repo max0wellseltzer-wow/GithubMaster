@@ -18,7 +18,7 @@ Stacks to start with: `lean`, `guarded`, `full`, `max`. Files: `loadout/stacks/*
 
 ## Make something (3 recipes; run from this repo's root)
 **A stack** (a named list of pieces)
-1. `python -B workshop/build/makeGHM.py stack mystack "pick it when ..."` makes `loadout/stacks/mystack.txt`.
+1. `python -B workshop/build/makeGHM.py stack mystack "pick it when ..."` makes `loadout/stacks/<name>.txt` (here mystack.txt).
 2. Open that file. One piece per line (names: `python -B loadout/applyGHM.py`). Keep the `#` lines.
 3. `python -B loadout/applyGHM.py <tmp folder> mystack --plan` lists what it would install.
 
