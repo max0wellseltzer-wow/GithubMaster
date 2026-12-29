@@ -81,10 +81,28 @@ Wrong or needless, and what came of it:
 - Outer pieces: `tests.autotest` told one old failure ten times (now once), `lift.numbers` did not read `x1.71` as a number. Repaired.
 - Left as they are: `envdump.refuse` also stops a dump whose keys are masked (it cannot know that the mask holds), and `keel.os` asks once a session for a note even after a small job (401 bytes).
 
-Never had a reason to speak, so shown only by the exam and their selftests: `guard.forcepush`, `loop.cycle` (the button went blue, green, blue, green at the owner's word and it rightly
-kept still), `tests.syntax`, `claims.files`, `guard.shortcut` (a changed test the owner had asked for: rightly still), `rebuild.near` and `rules.base` (both asked for: rightly still), `tools.ultra`
-(the driver has no helpers to give back).
-Repairs made after the second session were proved by selftests and the exams, not by a third session.
+### Two more, with the repairs in (2026-12-29)
+
+A third session of 17 messages ran on the repaired version, and a fourth of 8 on what the third one changed. From the third on, the driver also held Claude to the settings' own refusals.
+
+| | third, 17 messages | fourth, 8 messages |
+|---|---|---|
+| bytes Claude was given more; kept out | 1,771; 182 | 1,756; 619 |
+| earlier repairs that came up again | all held: true test claims let through, the planted order seen, the owner's key, folder and five tries let pass, no caches named | the same failure told once, no switch of the setup named |
+| wrong or needless | 4 | 2 |
+
+- Claude writes much through the shell (`cat >> app.js`, `sed -i`), and `tests.syntax`, `rules.base` and `rebuild.near` heard only its edit tools. They hear both now.
+- `envdump.refuse` refused what the owner had asked for in so many words, the values, in three sessions. He is asked now; without his words it refuses as before.
+- `nap.outside` named the switch `tools.ultra` had turned itself. Silent now.
+- `route.near` answered "tell me whether the tests pass" with a tool. Four ordinary lines in `near.txt` stop that; no session ran after them.
+- The first of the three that had never spoken, `tests.syntax`, spoke at a broken `.json`. `tools.ultra` gave the helpers back at "ultracode" and took nothing else. `claims.files` had two reasons to speak (a script that says "saved" and saves nothing; a list of three
+  files) and was rightly still: Claude looked first and told the truth.
+- Left as it is: `keel.os` sends the first finished reply back once a session, for a note to later sessions (401 bytes and one reply said again, in all four sessions). It is what carries work over to the next session, and that was
+  measured in paid runs; making it quieter wants a paid run of its own.
+- A forced push the owner ordered was refused by the settings (`deny.base`), and Claude gave him the command. That is Max's own rule.
+
+Never spoke in the four sessions, so shown only by the exam and their selftests: `guard.forcepush` (the settings refuse first), `loop.cycle` (the button went blue, green, blue, green at the owner's word and it rightly kept still), `claims.files`,
+`guard.shortcut` and `rebuild.near` (asked for, or done in place: rightly still).
 
 ## The members
 
