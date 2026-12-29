@@ -50,6 +50,7 @@ Exit code 1 if a cell in EXPECT comes out differently, a named stack fails, or a
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import io
 import json
@@ -2837,11 +2838,38 @@ def start_bytes(repo: Path) -> dict:
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
     """(lines, faults): each preset applied to a throwaway repo and its `start_bytes` set against the budget its json
     names (`"start_bytes": N`; ticket 19, card 011). A preset over its budget is a fault; one with no budget is
-    listed with what it measures, so a budget can be written from a number. No session, no tokens."""
+    listed with what it measures, so a budget can be written from a number. No session, no tokens.
+    A program a piece needs and this machine lacks (rtk, graphify) gets a stand-in that does nothing, so the preset is
+    still laid and measured without what that program would say. Until 2026-12-29 the proof said ok over 1 preset of 20
+    here: the others stopped at the missing program and were only mentioned."""
     tool = preset_tool()
     apply, known = apply or tool.apply, tool.presets() if known is None else known
-    lines, faults = [], []
-    for name in names or sorted(known):
+    lines, faults, unmeasured = [], [], []
+    with lent_programs() as lent:
+        startgate_each(names or sorted(known), apply, known, lines, faults, unmeasured)
+    if lent:
+        lines.append(f"not on this machine, stood in for: {', '.join(lent)}; what they would add at a start is not counted")
+    tried = len(names or known)
+    lines.append(f"measured {tried - len(unmeasured)} of {tried} presets" + (f"; NOT measured: {', '.join(unmeasured)}" if unmeasured else ""))
+    return lines, faults
+
+
+@contextlib.contextmanager
+def lent_programs():
+    """ghmGHM.stand_ins on PATH while the block runs, a real program still first. Yields the names this machine lacks."""
+    import ghmGHM
+    path, gone = os.environ.get("PATH", ""), [name for name in ghmGHM.ready_tool().PROGRAMS if not shutil.which(name)]
+    with tempfile.TemporaryDirectory(prefix="stand-ins-", ignore_cleanup_errors=True) as tmp:
+        os.environ["PATH"] = ghmGHM.stand_ins(Path(tmp))
+        try:
+            yield gone
+        finally:
+            os.environ["PATH"] = path
+
+
+def startgate_each(names, apply, known: dict, lines: list, faults: list, unmeasured: list) -> None:
+    """startgate's loop: adds to `lines`, `faults` and `unmeasured`."""
+    for name in names:
         if name not in known:
             faults.append(f"{name}: no such preset (bare is no preset: it adds nothing)")
             continue
@@ -2855,6 +2883,7 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
                 apply(name, repo)
             except SystemExit as stop:
                 lines.append(f"{name:22} could not be applied here: {(str(stop).splitlines() or ['?'])[0][:80]}")
+                unmeasured.append(name)
                 continue
             finally:
                 sys.stdout.flush()
@@ -2874,7 +2903,6 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
             faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
         else:
             lines.append(said + f" | within its budget of {budget:,}")
-    return lines, faults
 
 
 def child_selftest() -> bool:
@@ -2931,11 +2959,17 @@ def startgate_selftest() -> bool:
         (repo / ".claude" / "hooks" / "say.py").write_text("import time\nprint(time.time_ns())\n", encoding="utf-8")   # a clock
         clock = start_bytes(repo)["unstable"]
     made = lambda name, repo: (repo / "CLAUDE.md").write_text("q" * 300, encoding="utf-8")  # noqa: E731
+
+    def stopped() -> list:                       # a preset that cannot be laid is counted out by name, not passed over
+        def halts(name, repo):
+            if name == "stops":
+                raise SystemExit("STOPPED at a piece")
+        return startgate(["goes", "stops"], apply=halts, known={"goes": {}, "stops": {}})[0]
     lines, faults = startgate(["over", "within", "open"], apply=made, known={"over": {"start_bytes": 299}, "within": {"start_bytes": 300}, "open": {}})
     return (first == 100 and parts == {"hooks": 100, "skills": 9 + 27, "agents": 7 + 19, "rules": 40, "claude_md": 7, "total": 209,
                                          "unstable": []} and listed == ["a"] and len(clock) == 1 and "say.py" in clock[0]
             and len(faults) == 1 and faults[0].startswith("over: 300 start bytes, 1 over its budget of 299")
-            and "within its budget of 300" in lines[1] and "no budget set" in lines[2])
+            and "within its budget of 300" in lines[1] and "no budget set" in lines[2] and stopped()[-1] == "measured 1 of 2 presets; NOT measured: stops")
 
 
 ALPHA = 0.05     # a paired difference this unlikely under "no difference" is called a WIN or a LOSS; anything else is a TIE
