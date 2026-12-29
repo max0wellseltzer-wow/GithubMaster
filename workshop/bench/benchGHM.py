@@ -313,10 +313,46 @@ def split_arm(arm: str) -> tuple[str, str, str] | None:
     return (head, key, value) if at and eq and key and value else None
 
 
+def split_plus(arm: str) -> tuple[str, list[str]] | None:
+    """`<preset>+<piece>[+<piece>...]` -> (preset, [pieces]); None for any other arm. `x` as the preset is no preset:
+    `x+<piece>` is the piece alone, the arm ladderGHM's P3 rung ("rowed") and atlasGHM's receipts compare with bare.
+    Until 2026-12-29 no arm could add a piece, so 217 pieces sat at P2 with advice the bench refused to run."""
+    if "~" in arm or "@" in arm or "+" not in arm:
+        return None
+    base, *words = arm.split("+")
+    add = []
+    for word in words:      # a piece may carry a + in its own name (unsaved.push+ask): joined when that piece exists
+        if add and add[-1] and word and plus_piece(add[-1] + "+" + word):
+            add[-1] += "+" + word
+        else:
+            add.append(word)
+    return (base, add) if base and add and all(add) else None
+
+
+def plus_piece(name: str) -> bool:
+    """True when a piece folder carries exactly this name (find_piece alone would fall back to the part before a +)."""
+    try:
+        return APPLY.settings_merge.find_piece(name, G).name == name
+    except LookupError:
+        return False
+
+
 def arm_preset(arm: str) -> str:
-    """The preset an arm is made from: `p`, `p~piece` and `p@KEY=value` all give `p`. Every lookup by preset name
-    goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
-    return re.split("[~@]", arm)[0]
+    """The preset an arm is made from: `p`, `p~piece`, `p+piece` and `p@KEY=value` all give `p`. Every lookup by preset
+    name goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
+    return re.split("[~@+]", arm)[0]
+
+
+def arm_sha(arm: str) -> str | None:
+    """pieces_sha for any arm: a `+` arm hashes its preset's set (none for `x`) and the code of each piece it adds."""
+    plus = split_plus(arm)
+    if not plus:
+        return pieces_sha(arm_preset(arm))
+    base, add = plus
+    digest = hashlib.sha256(("" if base == "x" else pieces_sha(base) or "").encode())
+    for name in add:
+        tree_digest(digest, APPLY.settings_merge.find_piece(name, G))
+    return digest.hexdigest()[:12]
 
 
 def arm_unknown(arm: str, known: dict) -> bool:
@@ -324,7 +360,15 @@ def arm_unknown(arm: str, known: dict) -> bool:
     limit = split_arm(arm)
     if limit:
         return limit[0] not in known or limit[1] not in known[limit[0]].get("env", {})
-    if "@" in arm:
+    plus = split_plus(arm)
+    if plus:
+        if plus[0] != "x" and plus[0] not in known:
+            return True
+        try:
+            return not all(APPLY.settings_merge.find_piece(name, G) for name in plus[1])
+        except LookupError:
+            return True
+    if "@" in arm or "+" in arm:
         return True
     name, *drop = arm.split("~")
     if name not in known:
@@ -334,7 +378,8 @@ def arm_unknown(arm: str, known: dict) -> bool:
 
 
 def apply_arm(arm: str, copy: Path) -> None:
-    """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>@<KEY>=<value>` applies the preset,
+    """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>+<piece>...` adds them after the preset
+    (`x+<piece>`: the piece alone, what it needs first); `<preset>@<KEY>=<value>` applies the preset,
     then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written).
     A copy that is a pinned GithubMaster snapshot with no file for the arm's preset keeps its own .claude/preset.txt:
     the record naming a preset the snapshot lacks failed the snapshot's own cloudGHM selftest, so every preset arm lost
@@ -366,8 +411,31 @@ def apply_arm_now(arm: str, copy: Path) -> None:
         data.setdefault("env", {})[key] = value
         local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return
+    plus = split_plus(arm)
+    if plus:
+        base, add = plus
+        if arm_unknown(arm, preset_tool().presets()):
+            raise SystemExit(f"REFUSED: no preset {base} or no piece among {', '.join(add)}")
+        if base != "x":
+            preset_tool().apply(base, copy)
+        for name in add:
+            install_piece(name, copy)
+        return
     name, *drop = arm.split("~")
     preset_tool().apply(name, copy, without=tuple(drop))
+
+
+def install_piece(name: str, copy: Path, seen: tuple = ()) -> None:
+    """Install one piece in a copy by its own install.py, as applyGHM.py does, after the pieces it refuses to go without
+    (applyGHM.needed reads them from its installer). Installers only add, so a need installed twice changes nothing."""
+    folder = APPLY.settings_merge.find_piece(name, G)
+    for need in APPLY.needed(folder.relative_to(G).as_posix()):
+        if need not in seen and need != folder.name:
+            install_piece(need, copy, seen + (folder.name,))
+    done = subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(copy)], capture_output=True, text=True,
+                          timeout=1800)
+    if done.returncode:
+        raise SystemExit(f"STOPPED at {folder.relative_to(G).as_posix()}: {(done.stderr or done.stdout).strip()[-400:]}")
 
 
 def arm_selftest() -> bool:
@@ -376,8 +444,21 @@ def arm_selftest() -> bool:
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
         return False
-    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
+    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v", "deep+a")} != {"deep"}:
         return False
+    if split_plus("x+rtk.base") != ("x", ["rtk.base"]) or split_plus("deep+a+b") != ("deep", ["a", "b"]) \
+            or split_plus("x+unsaved.push+ask") != ("x", ["unsaved.push+ask"]) \
+            or split_plus("deep~a") is not None or split_plus("deep+") is not None or split_plus("deep@K=1") is not None:
+        return False
+    if arm_unknown("x+rtk.base", known) or arm_unknown("deep+rtk.base", known) or not arm_unknown("x+no.such.piece", known) \
+            or not arm_unknown("nope+rtk.base", known) or arm_sha("x+rtk.base") == arm_sha("x+trim.diff"):
+        return False
+    with tempfile.TemporaryDirectory() as d:          # x+<piece>: the piece alone, its hook in the copy's settings
+        copy = Path(d) / "copy"
+        copy.mkdir()
+        apply_arm("x+trim.diff", copy)
+        if "trim" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
             or arm_unknown("deep~b", known) or not arm_unknown("deep~c", known):
@@ -1053,7 +1134,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("hooks_selftest", "checkup hook paths")))]
     tools += [(f"workshop {path.stem}", [sys.executable, "-B", str(path), "--selftest"], {"capture_output": True})
               for path in ungated(here.parent, {Path(word).stem for _, command, _ in tools if "--dying" not in command for word in command})]
-    inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
+    inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
@@ -2176,7 +2257,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     apply_arm(arm, copy)
-                    own = copy / "loadout/presets/use" / f"{re.split('[~@]', arm)[0]}.json"
+                    own = copy / "loadout/presets/use" / f"{arm_preset(arm)}.json"
                     if own.parent.is_dir() and not own.is_file():
                         # A copy of GithubMaster at the sheet's base cannot know a preset made since: its pieces stay,
                         # the record naming it goes, else the copy's own cloudGHM selftest fails on it (frugal, made
@@ -2320,7 +2401,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm_preset(arm)),
+                       "pieces_sha": arm_sha(arm),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
@@ -4733,7 +4814,7 @@ def build_parser() -> argparse.ArgumentParser:
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
                     "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
-                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
+                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>+<piece>` (the preset and that piece; `x+<piece>`: the piece alone), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
     ap.add_argument("--no-preflight", action="store_true", help="with --exam --arm: skip running each arm's commit "
                     "gate on its copy before the first session (the exam refuses to start when it fails)")
