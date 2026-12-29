@@ -59,7 +59,7 @@ Every command is run from this folder.
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | all at once: `ghm clinic <repo>`; one at a time, the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
-| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B <GithubMaster>/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -74,7 +74,7 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `judged` | rebuilds have happened there: `guarded` plus a reviewer, once before a pull request merges: does it redo something, could it be simpler. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 | `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
-| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever `config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
+| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever the workspace's `<repo>/config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |

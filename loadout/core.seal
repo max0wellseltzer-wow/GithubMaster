@@ -18,7 +18,7 @@ guard.injection	6cb0fa89da153364	2026-12-28	Lock them in (the owner, 2026-12-27)
 rules.base	a53ff11966359f64	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 nap.outside	b0c17ab2ef00902f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 route.near	cab64f5db8b2bb0b	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-breaker.trip	236d9f2d4c872501	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+breaker.trip	cca61ce891ef9a0d	2026-12-29	PENDING	master's fix bdcd41b37: the same command in another folder is no repeat
 loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 edit.near	244e9ef783543566	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tests.syntax	900627e7fdb98f20	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked

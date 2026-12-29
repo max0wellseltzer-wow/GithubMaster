@@ -63,6 +63,12 @@ def normal(value):
     return " ".join(re.sub(r"^\s*cd\s+\S+\s*&&\s*|\s2>&1|[\s;]+$", " ", value).split()) if isinstance(value, str) else value
 
 
+def folder(value) -> str:
+    """The folder a leading `cd X &&` goes to, or "": the same words there are another call than in another folder."""
+    went = re.match(r"\s*cd\s+(\S+)\s*&&", str(value.get("command") or "")) if isinstance(value, dict) else None
+    return went.group(1).rstrip("/") if went else ""
+
+
 def print_of(value) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
@@ -81,11 +87,12 @@ def reply(ev: dict) -> dict | None:
         return None
     else:
         call = print_of([ev.get("tool_name"), normal({k: v for k, v in ev["tool_input"].items() if k != "description"})])   # a reworded description is the same call
+        where = folder(ev["tool_input"])
         if name == "PreToolUse":
-            if row.get("call") == call:
-                row["count"] = row.get("count", 0) + 1
+            if row.get("call") == call and where in ("", row.get("where") or where):
+                row.update(count=row.get("count", 0) + 1, where=where or row.get("where") or "")
             else:
-                row = {"call": call, "count": 1, "answers": []}
+                row = {"call": call, "count": 1, "answers": [], "where": where}
             seen = row.get("answers", [])
             moved = len(set(seen)) > 1
             if row["count"] >= after() and not moved:
@@ -124,6 +131,9 @@ def selftest() -> int:
     bad += ["trailing space made a new call"] * ([pre("w", "make"), pre("w", "make  "), pre("w", " make")] != [None, None, "deny"])
     bad += ["a trailing ;, 2>&1 or cd prefix made a new call"] * ([pre("x", "make"), pre("x", "make;"), pre("x", "cd /a && make 2>&1")] != [None, None, "deny"])
     bad += ["a different command after cd was the same call"] * ([pre("y", "cd /a && make"), pre("y", "cd /a && make"), pre("y", "cd /a && make test")] != [None, None, None])
+    for n, repo in enumerate("abcd"):                    # one command in each of several repos, each with the same short answer
+        bad += [f"the same command in repo {n + 1} was refused as a repeat"] * (pre("r", f"cd /{repo} && git pull") is not None)
+        post("r", f"cd /{repo} && git pull", "Already up to date.")
     # the hybrid: same answers is a loop, moving answers is a poll
     for i in range(2):
         pre("s", "gh run view 1")
