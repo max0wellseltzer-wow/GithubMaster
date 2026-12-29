@@ -5,7 +5,7 @@
 Silent when the owner's own words in the session name the new thing. It refuses nothing: the owner says yes or no.
 Why: `parser_v2.py` beside `parser.py` is how a repo grows two of everything, and the pieces that saw it needed a graph
 (dupes.graph) or asked about every new package (rebuild.notice).
-Cost every session: no bytes at start; one PreToolUse run on Write, silent when clean.
+Cost every session: no bytes at start; one PreToolUse run on Write, Bash and PowerShell, silent when clean.
 Measured: workshop/research/2026-12-27_core/README.md (what it would ask in installed packages).
 Copies the script and kits/hookkit.py to .claude/hooks/. Stacks on anything.
 """
@@ -19,7 +19,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "rebuild_near.py", {"PreToolUse": "Write"}, "--hook")
+    settings_merge.kit(HERE, repo, "rebuild_near.py", {"PreToolUse": "Write|Bash|PowerShell"}, "--hook")
 
 
 if __name__ == "__main__":

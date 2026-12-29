@@ -35,7 +35,7 @@ def snapshot(top: Path) -> dict:
     """{path: [mtime_ns, size]} for each tracked file that still exists."""
     out = {}
     for path in kit.git(top, "ls-files", "-z").split("\0"):
-        if not path or path.endswith((".pyc", ".pyo")):         # a cache a test run wrote is no news to anybody
+        if not path or path.endswith((".pyc", ".pyo", ".claude/settings.local.json")):      # a cache, or a switch the setup itself turned: no news
             continue
         try:
             st = os.stat(top / path)

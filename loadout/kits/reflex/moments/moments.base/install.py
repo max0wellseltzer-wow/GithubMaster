@@ -99,6 +99,8 @@ def build() -> dict:
         line = {k: v for k, v in row.items() if k not in CASE}
         if row["kind"] == "auto":
             line["hooks"] = {event: got["hooks"][event] for event in sorted(events) if event in got["hooks"]}
+            if row.get("wide"):                    # it hears more tools here than where it is installed alone: `on` says which
+                line["hooks"] = {event: [{**hook, "matcher": ""} for hook in held] for event, held in line["hooks"].items()}
             bad += [f"{row['piece']}: its installer wires nothing on {event}" for event in sorted(events - set(got["hooks"]))]
         out.append(line)
     if bad:

@@ -164,13 +164,21 @@
      "when": {
       "path": "(?i)(settings(\\.local)?\\.json|(claude(\\.local)?|agents?|gemini|copilot-instructions)\\.md|\\.(cursor|windsurf|cline)rules)$|\\.(claude|cursor)/rules/|\\.github/instructions/|\\.clinerules/"
      }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(claude(\\.local)?|agents?|gemini|copilot-instructions)\\.md|\\.(cursor|windsurf|cline)rules|\\.claude/(settings|rules)|\\.cursor/rules|\\.github/instructions"
+     }
     }
    ],
    "does": "asks before one that leaves fewer hooks or rules, and before an edit of a rule file the owner did not ask for",
+   "wide": true,
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+      "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py\""
      }
     ]
@@ -187,6 +195,13 @@
      "when": {
       "path": "(?i)(\\d|new|old|copy|backup|bak|final|fixed|improved|updated|rewrite|rewritten|refactored|te?mp)\\.\\w+$|(^|/)src/[^/]+/[^/]+"
      }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(\\d|new|old|copy|backup|bak|final|fixed|improved|updated|rewrite|rewritten|refactored|te?mp)\\.(py|m?js|cjs|tsx?|jsx|go|rs|java|kt|rb|php|cc?|cpp|h|hpp|cs|swift|sh|ps1|vue|svelte|css|html)\\b|>\\s*(\\S*/)?src/[^/\\s]+/"
+     }
     }
    ],
    "does": "asks the owner, unless his own words name it",
@@ -194,7 +209,7 @@
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Write",
+      "matcher": "Write|Bash|PowerShell",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rebuild_near.py\" --hook"
      }
     ]
@@ -370,14 +385,22 @@
        "tests/"
       ]
      }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(>|\\btee\\b|\\bsed\\b.*\\s-i|\\bcp\\b|\\bmv\\b)[^\\n]*\\.(py|json|toml|m?js|cjs|sh|bash)\\b|\\.(py|json|toml|m?js|cjs|sh)\\b[^\\n]*<<"
+     }
     }
    ],
    "does": "gives the error with its line",
    "inline": true,
+   "wide": true,
    "hooks": {
     "PostToolUse": [
      {
-      "matcher": "Edit|Write|MultiEdit",
+      "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\""
      }
     ]

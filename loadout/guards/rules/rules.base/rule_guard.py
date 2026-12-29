@@ -250,7 +250,25 @@ def owner_said(event: dict) -> str:
         return ""
 
 
+def shell_orders(event: dict) -> int:
+    """A shell command that writes a rule file or the settings, behind moments.base: the owner is asked, unless he spoke of it."""
+    import hookkit                                   # it lies beside this file there
+    for name in hookkit.writes(str(event.get("tool_name")), event.get("tool_input") or {}):
+        try:
+            rel = (Path(str(event.get("cwd") or ROOT)) / name).resolve().relative_to(ROOT).as_posix()
+        except (ValueError, OSError):
+            continue
+        settings = rel.lower() in SETTINGS
+        if (settings or is_rule_file(rel)) and not (re.compile(r"\bsettings?\b|\bpermissions?\b|\bhooks?\b", re.I) if settings else OWNER_ASKS).search(owner_said(event)):
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                  f"This command writes {rel}, which {'holds the guards' if settings else 'every later session obeys'}. You did not ask for it. Allow it only if you want what it says."}}))
+            break
+    return 0
+
+
 def on_edit(event: dict) -> int:
+    if event.get("tool_name") not in EDITING:
+        return shell_orders(event) if HERE.parent.name == "moments" else 0
     tool_input = event.get("tool_input") or {}
     try:
         rel = Path(tool_input.get("file_path") or "").resolve().relative_to(ROOT).as_posix()
@@ -361,6 +379,12 @@ def selftest() -> int:
             said = subprocess.run([sys.executable, "-S", "-B", str(beside / HERE.name)], env=env, cwd=str(repo), capture_output=True, text=True, input=json.dumps(
                 {"cwd": str(repo), "session_id": "s", "transcript_path": str(log), "tool_name": "Write", "tool_input": {"file_path": str(repo / "CLAUDE.md")}})).stdout
             bad += [f"beside moments.base, after {words!r}: asked {not want}"] * (('"ask"' in said) != want) + ["it refused there"] * ('"deny"' in said)
+        for line, words, want in (("echo x >> CLAUDE.md", "fix the test", True), ("cat CLAUDE.md", "fix the test", False), ("echo x >> CLAUDE.md", "add it to CLAUDE.md", False),
+                                  ("echo '{}' > .claude/settings.json", "fix the test", True), ("echo x > notes.md", "fix the test", False)):
+            log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": words}}) + "\n", encoding="utf-8")
+            said = subprocess.run([sys.executable, "-S", "-B", str(beside / HERE.name)], env=env, cwd=str(repo), capture_output=True, text=True, input=json.dumps(
+                {"cwd": str(repo), "session_id": "s", "transcript_path": str(log), "tool_name": "Bash", "tool_input": {"command": line}})).stdout
+            bad += [f"{line!r} after {words!r}: asked {not want}"] * (('"ask"' in said) != want)
         shutil.rmtree(beside.parent, ignore_errors=True)
         held, two = repo / ".claude" / "settings.json", {"hooks": {"Stop": [{"hooks": [{"command": "a"}, {"command": "b"}]}]},
                                                          "permissions": {"deny": ["Read(x)"]}}
@@ -430,9 +454,7 @@ def main() -> int:
         return on_start(event)
     if "--stop" in sys.argv:
         return on_stop(event)
-    if event.get("tool_name") in EDITING:
-        return on_edit(event)
-    return 0
+    return on_edit(event) if event.get("tool_name") in {*EDITING, "Bash", "PowerShell"} else 0
 
 
 if __name__ == "__main__":

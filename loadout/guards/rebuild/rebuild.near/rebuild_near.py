@@ -1,6 +1,6 @@
 """rebuild.near: is this new file a second version of the one beside it? The owner is asked before it is written.
 
-    PreToolUse hook (Write):  python -S -B .claude/hooks/rebuild_near.py --hook
+    PreToolUse hook (Write, Bash, PowerShell):  python -S -B .claude/hooks/rebuild_near.py --hook
     python rebuild_near.py --selftest
 
     version   `parser_v2.py`, `parser_new.py` or `parser2.py`, new, in a folder that holds `parser.py`
@@ -9,7 +9,7 @@
 Two of a thing drift apart, and the next session does not know which one runs. Claude makes them when an edit looks
 risky. The owner alone knows whether a second one is wanted, so he is asked, and only when his own words in this session
 do not already name it. Allowed, Claude is told nothing: no bytes. It needs no graph and no model. Not seen: a second
-copy under an unlike name (dupes.graph), and a file a shell command makes.
+copy under an unlike name (dupes.graph), and one made with cp or by a program.
 """
 
 from __future__ import annotations
@@ -50,7 +50,12 @@ def twin_of(path: Path) -> str:
 
 def reply(ev: dict) -> dict | None:
     given = ev.get("tool_input")
-    if ev.get("hook_event_name") != "PreToolUse" or ev.get("tool_name") != "Write" or not isinstance(given, dict) or not given.get("file_path"):
+    if ev.get("hook_event_name") != "PreToolUse" or not isinstance(given, dict):
+        return None
+    if ev.get("tool_name") in kit.SHELL_TOOLS:               # `cat > parser_v2.py`; a copy beside it (cp) is a backup more often than a rewrite
+        asks = (reply({**ev, "tool_name": "Write", "tool_input": {"file_path": name}}) for name in kit.writes(ev["tool_name"], given)[:5])
+        return None if re.search(r"\b(?:cp|mv|copy|move)\b", str(given.get("command"))) else next(filter(None, asks), None)
+    if ev.get("tool_name") != "Write" or not given.get("file_path"):
         return None
     path = Path(str(ev.get("cwd") or ".")) / str(given["file_path"])
     try:
@@ -80,6 +85,10 @@ def selftest() -> int:
         got = reply({"hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": str(top), "transcript_path": str(log),
                      "tool_input": {"file_path": str(top / name), "content": "x"}})
         bad += [f"{name} after {said!r}: asked {bool(got)}, not {want}"] * (bool(got) != want)
+    for line, want in (("cat > src/shop/shop_v2.py <<'E'\nx = 2\nE", True), ("cp src/shop/shop.py src/shop/shop_old.py", False), ("cat src/shop/shop.py", False)):
+        log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": "make status faster"}}) + "\n", encoding="utf-8")
+        got = reply({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(top), "transcript_path": str(log), "tool_input": {"command": line}})
+        bad += [f"{line[:40]!r}: asked {bool(got)}, not {want}"] * (bool(got) != want)
     return kit.report("rebuild.near", bad)
 
 
