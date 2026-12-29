@@ -63,6 +63,7 @@ sys.path.insert(0, str(HERE))
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import cost, whole_sessions  # noqa: E402  the one definition of a run's whole cost (lead plus helpers), and of a run
 from evolveGHM import qname  # noqa: E402  a question with its phase, as the bets name it
+from receiptsGHM import void_row  # noqa: E402  why a row can decide nothing
 
 GM = HERE.parents[1]
 USAGE = HERE / "usage.txt"
@@ -91,7 +92,7 @@ def _graded_text(text: str) -> list[dict]:
         except ValueError:
             continue
         if (row.get("verdict") in GRADED and row.get("arm") and row.get("sheet") and row.get("cost_list_usd") is not None
-                and row.get("stop") != "api_error"):
+                and row.get("stop") != "api_error" and not void_row(row)):
             rows.append(row)
     return rows
 
@@ -258,7 +259,7 @@ def groups(rows: list[dict], want: str = "", every: bool = False, now: dict | No
     labels = {label: path for label, path in (sheets_now() if now is None else now).values()}
     by = defaultdict(list)
     for row in rows:
-        if want in row["sheet"]:
+        if row.get("sheet") and want in row["sheet"]:       # a job's or a live run's row names no sheet: soupGHM hands in every row
             by[(row["sheet"], row.get("model", "?"))].append(row)
     return [(sheet, model, rs, labels.get(sheet))
             for (sheet, model), rs in sorted(by.items(), key=lambda kv: max(r.get("t", "") for r in kv[1]), reverse=True)
@@ -420,6 +421,7 @@ def selftest() -> int:
         "cheap and wrong loses": cw["lead"] == "bare" and cw["arms"]["cheap"]["best"] < 0.2,
         "a changed leader is refreshed, even settled": changed[5].startswith("1. lean on clear (m): leads"),
         "a sheet nobody answers is not priced": one("nobody")["state"] == "NOTHING RIGHT" and not any("on nobody" in x for x in lines),
+        "a row that names no sheet (a job's, a live run's) is passed over": groups([{"arm": "bare", "t": "9"}, *rows], now=now) == groups(rows, now=now),
         "same rows, same lines": lines == report(rows, now=now),
         "itemsGHM's CAT pick sits beside each Learn pick": (lambda said: bool(said) and all(
             x.split("\n")[1] == f"   beside it: CAT m/{x.split()[1]} {x.split()[3]}" for x in said))(
@@ -434,6 +436,9 @@ def selftest() -> int:
             "- skills.lang: promised 17 days ago. Not yet measured",
             "- crown keel: 6 more: python3 -B workshop/bench/benchGHM.py --exam . --arm keel", ""]
             and promised("nothing owed", "", "keel") == [],
+        "a void run (its copy held the answers, or it worked in the real repo) is no verdict":
+            _graded_text('{"verdict": "RIGHT", "arm": "a", "sheet": "wide-exam.toml b3d04fd9397b", "cost_list_usd": 1}\n'
+                         '{"verdict": "RIGHT", "arm": "a", "sheet": "s", "cost_list_usd": 1, "escaped": 2}') == [],
         "an arm run on two repo copies says so": arms_of([dict(r, repo=f"/c{i % 2}") for i, r in enumerate(rows)
                                                           if r["sheet"] == "clear"])["lean"].get("copies") == 2,
     }
@@ -444,6 +449,8 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     args = sys.argv[1:]
     if "--selftest" in args:
         sys.exit(selftest())

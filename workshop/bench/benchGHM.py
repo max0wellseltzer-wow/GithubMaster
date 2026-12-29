@@ -943,6 +943,7 @@ def crlf_selftests() -> int:
 
 
 CHANGED: set | None = None     # --changed: the repo-relative files the working tree touches; None runs everything
+ONLY: str = ""                 # --one: the one check to run, by the name the list gives it
 
 
 def changed_files() -> set:
@@ -1107,6 +1108,7 @@ def selftests_in() -> list[tuple[str, bool]]:
     here = Path(__file__).resolve().parent
     checkup = "import sys; sys.path.insert(0, sys.argv[1]); import checkupGHM; sys.exit(not checkupGHM.{}())"
     tools = [("names freeze (staged)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"], {"cwd": G.parent}),
+             ("organ donors (donorsGHM)", [sys.executable, "-B", str(here / "donorsGHM.py"), "--dying"], {"cwd": G.parent, "capture_output": True}),
              ("homes (HOMES.txt)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"], {"cwd": G.parent}),
              *((label, [sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"], {"capture_output": True})
                for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
@@ -1131,7 +1133,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
     tools += [(f"workshop {path.stem}", [sys.executable, "-B", str(path), "--selftest"], {"capture_output": True})
-              for path in ungated(here.parent, {Path(word).stem for _, command, _ in tools for word in command})]
+              for path in ungated(here.parent, {Path(word).stem for _, command, _ in tools if "--dying" not in command for word in command})]
     inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
@@ -1158,7 +1160,21 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench: a start hook folded into another is no drop", folded_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
+    if ONLY:
+        paths = [path for path in paths if ONLY in (path.relative_to(G.parent).as_posix(), path.relative_to(G.parent).as_posix().removeprefix("loadout/"))]
+        order = [path for path in order if path in paths]
+        tools, inproc = [t for t in tools if t[0] == ONLY], [c for c in inproc if c[0] == ONLY]
     now_env = dict(os.environ)
+
+    def held_up(check) -> bool:
+        """A check of the bench's own. One that raises or exits has failed, and the others still run: two blackouts
+        (2026-12-27: trim.install asleep, compact.window asleep) ended the whole gate there, with no verdict on the other 757."""
+        try:
+            return check[1]()
+        except (Exception, SystemExit):                     # Ctrl-C still stops it
+            import traceback
+            print(f"--- {check[0]} ---\n" + "\n".join(traceback.format_exc().strip().splitlines()[-6:]), file=sys.stderr, flush=True)
+            return False
 
     said: dict = {}                               # a tool's last words, shown if it also fails run alone
 
@@ -1170,11 +1186,11 @@ def selftests_in() -> list[tuple[str, bool]]:
         pieces = pool.map(timed, order)                     # every piece is queued here, before the tools
         tool_ok = list(pool.map(tool_passes, tools)) if jobs == 1 else [pool.submit(tool_passes, tool) for tool in tools]
         # GHM_SELFTEST_JOBS=1 keeps one thing at a time: the in-process checks wait for the pool
-        inproc_ok = [fn() for _, fn in inproc] if jobs > 1 else None
+        inproc_ok = [held_up(check) for check in inproc] if jobs > 1 else None
         done_by = dict(zip(order, pieces))
         tool_ok = [ok if jobs == 1 else ok.result() for ok in tool_ok]
     if inproc_ok is None:
-        inproc_ok = [fn() for _, fn in inproc]
+        inproc_ok = [held_up(check) for check in inproc]
     ran = [done_by[path] for path in paths]
     try:
         took_file.parent.mkdir(parents=True, exist_ok=True)
@@ -1191,7 +1207,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                 print(f"note: {path.name} failed beside the others and passed alone (load-sensitive)", file=sys.stderr, flush=True)
             ran[i] = (path, alone)
     # the same rule for the bench's own checks that ran beside the pool: a failure there is run once more, alone
-    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_passes), ("check", inproc, inproc_ok, lambda check: check[1]())):
+    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_passes), ("check", inproc, inproc_ok, held_up)):
         for i, check in enumerate(checks):
             if not oks[i] and jobs > 1:
                 oks[i] = again(check)
@@ -1213,9 +1229,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                   + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt;
     # homes at commit time: every file in a home of workshop/maps/HOMES.txt fits its name rule, every home's README block is fresh
-    out += [(label, ok) for (label, _, _), ok in zip(tools[:2], tool_ok[:2])]
+    out += [(label, ok) for (label, _, _), ok in zip(tools[:3], tool_ok[:3])]
     out += [(label, ok) for (label, _), ok in zip(inproc, inproc_ok)]
-    out += [(label, ok) for (label, _, _), ok in zip(tools[2:], tool_ok[2:])]
+    out += [(label, ok) for (label, _, _), ok in zip(tools[3:], tool_ok[3:])]
     return out
 
 
@@ -4774,6 +4790,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--changed", action="store_true", help="with --selftests: only the selftests the working tree "
                     "touches (a piece's whole folder; presetGHM for any preset), on the same hostile machine: seconds, "
                     "run before a commit so the gate's full pass does not find it 20 minutes later")
+    ap.add_argument("--one", metavar="NAME", default="", help="with --selftests: one check, by the name the list gives it "
+                    "(a script's path, or a label such as `bench --rent, --startload`)")
     ap.add_argument("--crlf", action="store_true", help="with --selftests: every Path.write_text writes \\r\\n, as on "
                     "Windows, so a Linux run finds the newline bugs only Windows showed (deep.check, 2026-12-02)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
@@ -4925,10 +4943,14 @@ def exam_main(a) -> int:
 
 
 def selftests_main() -> int:
-    """--selftests: every piece's --selftest, one line each, the verdict last."""
+    """--selftests: every piece's --selftest, the verdict last. In CI one line each; in a session only what failed or
+    skipped a part, because 758 lines of `ok` were 36 KB for whoever ran it by hand."""
     tests = selftests()
-    print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
-                    for path, ok in tests))
+    print("".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "") + "\n"
+                  for path, ok in tests if not ok or path in SKIPS or os.environ.get("CI")), end="")
+    if CHANGED is None and not ONLY:
+        import scarsGHM                                      # a red that another piece caused, once repaired, is kept as a scar
+        print("".join(line + "\n" for line in scarsGHM.saw(tests, G.parent)), end="")
     # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
     # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
     failed = [path for path, ok in tests if not ok]
@@ -5093,6 +5115,8 @@ def main() -> int:
         global CHANGED
         CHANGED = changed_files()
         print(f"changed: {len(CHANGED)} files; only the selftests they reach", flush=True)
+    global ONLY
+    ONLY = a.one
     if a.selftests and a.crlf:
         return crlf_selftests()
     if a.selftests:

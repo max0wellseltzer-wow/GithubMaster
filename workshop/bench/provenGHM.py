@@ -196,7 +196,7 @@ class Subprocess:
     def name(self, cmd) -> str | None:
         if not isinstance(cmd, list) or not cmd or cmd[0] != sys.executable: return None
         rest = [str(c) for c in cmd[1:]]
-        if "--selftest" in rest or "-c" in rest and any("checkupGHM" in c for c in rest) or "--names-staged" in rest or "--homes" in rest:
+        if "--selftest" in rest or "-c" in rest and any("checkupGHM" in c for c in rest) or "--names-staged" in rest or "--homes" in rest or "--dying" in rest:
             return " ".join(c.replace(str(self.memory.repo) + "/", "") for c in rest)
         return None
 

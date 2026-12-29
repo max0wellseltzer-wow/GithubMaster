@@ -288,3 +288,4 @@ PARTS = {"7": part_zone, "8": part_prices, "9": part_least, "10": part_rates, "1
 if __name__ == "__main__":
     PARTS[sys.argv[1]]()
     print(f"headroom part {sys.argv[1]} ok")
+    sys.exit(h.DONE)

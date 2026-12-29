@@ -198,7 +198,7 @@ def store_path(cwd=None) -> Path:
 
 def transcripts_folder(root: Path) -> Path:
     """Claude Code names a project's folder after its path, every character that is not a letter or digit as '-'."""
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
 
 
 def transcripts_in(paths) -> list:
@@ -1951,7 +1951,7 @@ def selftest() -> int:
         use = [{"type": "tool_use", "name": "Bash", "input": {"command": command}}] + [{"type": "tool_use", "name": "Read", "input": {"file_path": f}} for f in also]
         return [head, {"type": "assistant", "message": {"content": use}}]
     # attack round 12: a card followed through the shell, or by a path this code cannot place, was a miss
-    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), (f"python '{repo / 'billing.py'}';", ()),
+    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), ("python '" + str(repo / "billing.py").replace("'", "'\"'\"'") + "';", ()),
                                          ("cd src && cat billing.py", ()), ('cat "my billing.py"', ()), ("ls", ("/elsewhere/link/billing.py",)),
                                          ("cat billing.pyc other_billing.py.txt; ls", ()), ("ls", ("/elsewhere/auth.py",)),
                                          ("python " + str(repo / "billing.py").replace("/", "\\"), ()))):

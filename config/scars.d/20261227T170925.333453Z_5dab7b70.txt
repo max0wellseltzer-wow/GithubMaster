@@ -1,0 +1,1 @@
+link:loadout/kits/shrink/trim/trim.install/* | bench --hindsight: AttributeError: module 'hindsight_trim_install' has no attribute 'reply' | python -B workshop/bench/benchGHM.py --selftests --one "bench --hindsight" | gate 2026-12-27
