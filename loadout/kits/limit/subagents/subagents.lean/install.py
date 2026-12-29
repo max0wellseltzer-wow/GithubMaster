@@ -23,7 +23,8 @@ VERIFIED (Max, 2026-12-26: the cheapest preset "is what we will use on haiku bot
 possible to be done by them"): the two descriptions send Haiku only the kinds of task it was never WRONG on under x-apex,
 on the current sheet, in 5 runs or more; `python -B loadout/skills/bench/model-router/model_route.py --verified` prints
 them from the bench's rows (--selftest here fails when a kind named below is no longer verified). Read 2026-12-26: a
-change to one named file with a test 108/108 (hard2 48, headroom 60, $0.005 and $0.015 a run; sonnet $0.049 and $0.096),
+change to one named file with a test: hard2 48/48 ($0.005 a run; sonnet $0.049), but headroom 72/78 once the rows of
+2026-12-15 were added (one session of six steps failed its last one), so headroom is off the list below. Also on it:
 find where a thing is defined or held 20/20, count callers 5/5; four files changed at once 9/13, so not Haiku. x-apex has
 the worst memory of the ranked presets, so the brief carries every fact. The runs were whole sessions under the preset;
 apex-reader has its effort (low), tool habits and steps, not its hooks. A description guides the lead; it blocks nothing.
@@ -43,7 +44,7 @@ APEX = ("apex-reader.md", "apex-worker.md")
 LEAN = ("lean-reader.md", "lean-worker.md")
 AGENTS = APEX + LEAN
 PAST = {"02e27eb1f2a9", "d37e5b4911eb"}       # what this piece wrote before 2026-12-26: replaced, as nobody edited it
-HAIKU = ("hard2", "headroom", "where-forms", "where-replay", "where-find-piece", "where-rule-names", "calls-merge")
+HAIKU = ("hard2", "where-forms", "where-replay", "where-find-piece", "where-rule-names", "calls-merge")
 
 
 def past(path: Path) -> bool:

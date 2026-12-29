@@ -9,7 +9,8 @@ huge unit re-read every turn); Max's own D201 sets a 180k handoff threshold and 
 switch; Anthropic's context-engineering note and Chroma's context-rot study both say less context also answers
 better. The ski rule replaces the fixed 180k with a number that pays for itself, from the session's own turns.
 On real data (2026-11-25, split.py replays, re-priced by a skeptic): a 144-turn session -17% at 5-minute cache
-prices, -7% at the 1-hour cache it used with its helpers counted; with a 46k smaller start -20%. Short sessions are never told. Not measured yet: a bench row
+prices, -7% at the 1-hour cache it used with its helpers counted; with a 46k smaller start -20%. Short sessions are never told. Replayed on 7 more
+(2026-12-03, 22-race.md): +0%, +12%, +16%, so the line says "may pay". Not measured yet: a bench row
 where a told session really restarts (the handoff's quality decides whether the saving holds).
 Cost: one hook run per reply; no tokens (a systemMessage). Safe to run again.
 """
@@ -68,7 +69,8 @@ def selftest() -> int:
     import fresh_start as f
     grow = [40_000 + 2_000 * i for i in range(120)]          # a session growing 2k a turn
     speak, line = f.verdict(grow)
-    assert speak and "FRESH START PAYS NOW" in line, line
+    assert speak and "FRESH START MAY PAY" in line, line
+    assert "PAYS NOW" not in line and "Every turn from here costs" not in line, line     # the replays did not bear it out (22-race.md)
     assert not f.verdict(grow[:10])[0]                        # a short one is never told
     assert not f.verdict([60_000] * 300)[0]                   # nor a flat one, however long
     compacted = grow[:60] + [45_000 + 1_000 * i for i in range(10)]
