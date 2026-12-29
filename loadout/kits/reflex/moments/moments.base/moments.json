@@ -959,14 +959,14 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Write|Edit|MultiEdit"
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit"
     }
    ],
    "does": "refuses it until a savepoint is committed",
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Write|Edit|MultiEdit",
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/wip_cap.py\""
      }
     ]

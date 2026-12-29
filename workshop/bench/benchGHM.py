@@ -1113,7 +1113,7 @@ def selftests_in() -> list[tuple[str, bool]]:
              *((label, [sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"], {"capture_output": True})
                for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
                                    ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
-                                   ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
+                                   ("stampGHM", "bench stamp (stampGHM)"), ("twinGHM", "blind twins (twinGHM)"), ("heardGHM", "bench heard (heardGHM)"),
                                    ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
                                    ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
                                    ("smallestGHM", "bench smallest set (smallestGHM)"),

@@ -33,6 +33,7 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `scarsGHM.py` | what broke far away when something was touched (`config/scars.d/`). Said by a hook before the edit, written by the gate after a repair; `PATH` asks by hand, `--json` for maps |
 | `blackoutGHM.py` | some pieces switched off in a throwaway copy: who notices? Runs by itself every Monday on GitHub; `--run --pieces a,b` asks now |
 | `donorsGHM.py` | what only a dying piece holds. The gate runs it; `NAME` asks before a delete |
+| `twinGHM.py` | a Claude that never saw a piece rebuilds it from its tests alone (`brief`, `judge`); where the two part, the tests never said. A kept twin (`twins.d/`) answers again in the gate when its piece changes |
 | `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts, from the runs there are; `--pairs`, `--parasites`, `--shapley [PRESET]`; names the next run that settles a tangle |
 | `wakesGHM.py` | what wakes each piece (`asleep`: nothing does) and what Claude did after one spoke (`ears`); the gate runs `check` and `prove` on new pieces |
 | `retireGHM.py` | which pieces the bench says COST and the lines that would take each out; `unheard [--days 30]` pieces a tracked workspace installs that woke and changed nothing, or never spoke, in N days (a proposal); `simplify PRESET PIECE` Fishtest's simplification test (no worse without it?), `--gsprt` / `--penta` the generalized SPRT with ties counted (trinomial) or pairs of rounds (pentanomial) |

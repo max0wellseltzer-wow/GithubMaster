@@ -4,7 +4,7 @@
     python install.py --selftest
 
 Copies wip_cap.py and kits/hookkit.py to .claude/hooks/ and adds it as a PreToolUse hook on Write, Edit and
-MultiEdit. One git status per edit; no tokens unless it refuses. GHM_WIP in the environment sets the cap (12).
+MultiEdit and NotebookEdit. One git status per edit; no tokens unless it refuses. GHM_WIP in the environment sets the cap (12).
 Stacks on anything. Safe to run again.
 """
 
@@ -17,7 +17,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "wip_cap.py", {"PreToolUse": "Write|Edit|MultiEdit"})
+    settings_merge.kit(HERE, repo, "wip_cap.py", {"PreToolUse": "Write|Edit|MultiEdit|NotebookEdit"})
 
 
 
