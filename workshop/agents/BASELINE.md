@@ -30,7 +30,7 @@ regression is marked as a guard, not a gain.
 | Sibling workspaces healthy | fleet.faults | doctorGHM.py per sibling | 21 | 21 | 4 or fewer | 5.3x fewer | fleet-keeper |
 | Vendored skill-maestro current | fleet.maestro_behind | CHANGELOG versions | 1 (v20.1.6 vs v20.2.2) | 1 | 0 | all | fleet-keeper |
 | Findings reach a consumer (glue) | glue.unrouted | agentsGHM PAIRS | 20 of 27 | 11 | 4 or fewer | 5x fewer | loom |
-| The gate holds | verify.failed | verifyGHM.py --json | 1 (speed) | not re-run | 0 | guard | wake, loom, sharpen, door-keeper, skill-tuner |
+| The gate holds | verify.failed | verifyGHM.py --json | 1 (speed) | 0 (VERIFY OK, 8 proofs) | 0 | guard | wake, loom, sharpen, door-keeper, skill-tuner |
 | Workspace clinic | clinic.findings | ghm clinic over ghm list | Max's PC only | Max's PC only | 20% of launch | 5x fewer | clinic-rounds |
 | Max's asks answered | asked.open | ASKED.md | 14 | 14 | shown on the weekly page | none | (routed, not owned) |
 
@@ -40,7 +40,8 @@ Notes on the numbers.
   merge time 2.1 h over the last 97 merged. The sandbox that built this branch gets HTTP 403 from GitHub's REST API,
   so board prints "GitHub not read" there. On Max's PC, or with GH_TOKEN set, it reads them.
 - verify failed only `speed` at baseline: doctorGHM's selftest ran at 4.0x its budget while the machine was busy
-  (547 s in total). Run it alone before reading it as a regression. The selftests passed (139 s), checkup gave 45
+  (547 s in total). On this branch, with the machine quieter, speed passed and verify printed VERIFY OK. Run it
+  alone before reading a speed failure as a regression. The selftests passed (139 s), checkup gave 45
   checks and 0 faults, noargs held 428.
 - fleet.faults is 7 per sibling with the cloud path symlink in place, and 9 per sibling without it.
 - Other context, not targets: fulluse 87.7% stacked and 56.6% benched; hearGHM tune 93/110, fresh 25/30, real 42/56;
