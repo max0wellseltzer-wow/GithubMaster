@@ -41,7 +41,12 @@ python -B workshop/agents/agentsGHM.py board                     # every meter n
 python -B workshop/agents/agentsGHM.py launch wake --dry-run     # prompts and caps; spends nothing, makes no worktree
 python -B workshop/agents/agentsGHM.py launch wake               # one bounded session in its own worktree
 python -B workshop/agents/agentsGHM.py check wake                # exit 0 when every target holds
+python -B workshop/agents/agentsGHM.py next                      # the next agent in launch order, one per call
 ```
+
+`next` launches the first agent in the order above that has no DONE receipt. An agent that stopped short waits
+for `launch <agent> --resume`, so `next` never relaunches one on its own. Each agent finishes its whole briefing and,
+only when its targets hold with caps to spare, takes up to 3 small extra items from `signals` (RULES.md).
 
 A launch works in .claude/worktrees/agent-NAME on the branch agents/NAME-YYYYMMDD and ends in a pull request plus a
 receipt (workshop/agents/receipts/NAME.json, before and after, cost, stop reason) and a report
