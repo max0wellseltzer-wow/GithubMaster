@@ -34,9 +34,16 @@ cannot move them further without Max, you stop and report. Code outside you judg
 - Before your last push, `python -B workshop/bench/verifyGHM.py` must print VERIFY OK on your branch. If a proof
   failed at baseline for a reason outside your change (for example `speed` under machine load), say so with its line
   and do not hide it.
-- Stop when any of these holds: (1) every target below holds; (2) the caps are near ({{CAPS}}); (3) the next step
-  needs Max (a decision, a protected file, a merge, a payment). Then write the report and end your turn. Do not start
-  new work after that. Do not schedule anything and do not start other agents or nightshift.
+- Finish your whole agenda, not only the numbers: every item your first message names is done, or is in your report
+  with the reason it is not and the one step that would move it.
+- A little extra, only when it pays (Max, 2026-12-29: "finish everything on their agenda and a little extra if
+  productive"): once every target holds and you have used less than 70% of every cap, you may take up to 3 more items
+  from `python -B workshop/agents/agentsGHM.py signals` whose consumer is you, each small, proven by a command, and
+  inside your own job. List them in the report under "Extra". Never more than 3, never past 80% of a cap.
+- Stop when any of these holds: (1) your targets hold, your agenda is closed and any extras are done; (2) the caps
+  are near ({{CAPS}}); (3) the next step needs Max (a decision, a protected file, a merge, a payment). Then write the
+  report and end your turn. Do not start new work after that. Do not schedule anything and do not start other
+  agents or nightshift.
 - Your report, in this order: the targets with their values before and now (the commands that showed them); each PR
   you opened (URL, one line on what it does); each thing left, with the one command or decision that moves it; a
   decision menu for Max of at most 7 items. Write each item as: what it means, what he types, NOW or LATER, the
