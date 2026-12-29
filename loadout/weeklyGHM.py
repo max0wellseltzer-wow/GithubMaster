@@ -11,6 +11,7 @@ only), handoff lines in workshop/vaults/perm handoffs/, and the pieces sleep.ren
 and what run.cpu (`ghm cpu score`) and dupes.graph (its question before something new) say of their own refusals.
 Agents: each bounded agent's receipt (workshop/agents/receipts/, what it moved), and the counts agentsGHM.py measures
 that only the owner can lower (UNDONE.md items waiting on him, ASKED.md asks answered partly or not, vows still owed).
+Health: doctorGHM on this repo and on each workspace fleetGHM counts as the fleet, one line each with its first fault.
 """
 
 from __future__ import annotations
@@ -176,6 +177,30 @@ def read_agents(repo: Path, measured: dict | None = None) -> list[str]:
     return out
 
 
+def doctor_line(name: str, said: str) -> str | None:
+    """doctorGHM's answer as one plain line: None for an alive workspace, else its fault count and the first fault."""
+    lines = said.strip().splitlines()
+    found = re.search(r":\s*(\d+) faults?", lines[0]) if lines else None
+    if not found:
+        return None if lines and re.search(r"\balive\b", lines[0]) else f"{name}: the doctor gave no answer"
+    first = next((" ".join(l.split()) for l in lines[1:] if l.startswith(" ") and not l.split()[0] == "resting"), "")
+    return f"{name}: {found.group(1)} fault{'s' if found.group(1) != '1' else ''}" + (f" (first: {first[:140]})" if first else "")
+
+
+def read_health(repo: Path, folders: list | None = None, doctor=None) -> list[str]:
+    """Is each workspace alive: doctorGHM on this repo and on every folder fleetGHM counts as the fleet (the workspaces
+    ghm tracks, else the repos beside this one), at most 12. Reads only. `folders` and `doctor` stand in for the selftest."""
+    if folders is None:
+        import fleetGHM
+        folders = [f for f in fleetGHM.fleet_of([]) if Path(f).resolve() != repo.resolve()]
+    doctor = doctor or (lambda folder: subprocess.run([sys.executable, "-B", str(HERE / "doctorGHM.py"), str(folder)],
+                                                      capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                                      timeout=120).stdout)
+    seen = [Path(f) for f in [repo, *folders][:12]]
+    bad = [line for line in (doctor_line(p.name or str(p), doctor(p)) for p in seen) if line]
+    return bad or [f"All {len(seen)} workspace{'s' if len(seen) != 1 else ''} the doctor looked at are alive."]
+
+
 def part(read, *args):
     """(value, None) or (None, why): one unreadable part never stops the page."""
     try:
@@ -203,7 +228,8 @@ def sentence(rows: list[str]) -> str:
     return text + "."
 
 
-def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), None), agents=((), None)) -> str:
+def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), None), agents=((), None),
+         health=((), None)) -> str:
     """Each argument is (value, why-not). Plain short sentences."""
     out = ["# Your week", "", "## What landed this week", ""]
     if log[1]:
@@ -252,6 +278,10 @@ def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), 
         out += ["", f"I could not read how the guards grade themselves. ({grades[1]})"]
     elif grades[0]:
         out += [""] + [f"- {line}" for line in grades[0]]
+    if health[1]:
+        out += ["", "## Are the workspaces alive", "", f"I could not ask the doctor. ({health[1]})"]
+    elif health[0]:
+        out += ["", "## Are the workspaces alive", ""] + [f"- {line}" for line in health[0]]
     return "\n".join(out) + "\n"
 
 
@@ -342,6 +372,15 @@ def selftest() -> int:
                 problems.append(f"the agents part does not say {want!r}")
         if "ASKED.md" in said or "broken" in said:
             problems.append("a zero count or an unreadable receipt reached the page")
+    told = {"a": ".: 1 faults\n    tool        RTK is off\n", "b": "../b: alive\n",
+            "c": "../c: 7 faults\n    resting     18 hooks off\n    differs     guard.py is older\n"}
+    well = page(log, prs, hand, score, health=part(read_health, Path("a"), ["b", "c"], lambda p: told[p.name]))
+    for want in ("## Are the workspaces alive", "- a: 1 fault (first: tool RTK is off)",
+                 "- c: 7 faults (first: differs guard.py is older)"):
+        if want not in well:
+            problems.append(f"the health part does not say {want!r}")
+    if "- b:" in well or read_health(Path("b"), [], lambda p: told[p.name]) != ["All 1 workspace the doctor looked at are alive."]:
+        problems.append("an alive workspace was listed, or all-alive was not said")
     bad = page(log, (None, "gh failed"), hand, (None, "no transcripts"))
     for want in ("I could not read the open pull requests. (gh failed)", "I could not read the sessions.", "- Merge PR 152"):
         if want not in bad:
@@ -367,7 +406,7 @@ def main() -> int:
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
     text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days, part(read_rent, repo), part(read_grades, repo),
-                part(read_agents, repo))
+                part(read_agents, repo), part(read_health, repo))
     out = Path(a.out) if a.out else repo / "weekly.md"
     out.write_text(text, encoding="utf-8")
     print(out.as_posix())

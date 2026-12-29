@@ -45,6 +45,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import tokenize
 import urllib.error
 import urllib.request
@@ -58,6 +59,14 @@ WAVES = "workshop/research/2026-12-26_wave-system"
 SIBLINGS = ("skill-maestro", "maestro-companions", "science-personas")   # GHM workspaces beside GHM (frugal)
 PROTECTED = ("CLAUDE.md", "CONSTITUTION.md", "config/checks.txt", "config/twins-allowed.txt", "config/renames.txt",
              ".claude/settings.json", ".githooks/", ".mcp.json", "workshop/agents/", "workshop/archived/")
+# The meters that judge the agents. "Judged by code, never by the agent" means nothing if the agent may edit the code
+# (found 2026-12-29: every meter below was writable, so forged.py could be taught to plant fewer faults, hear.txt to
+# ask easier held-out questions, checkupGHM's DESC_CAP to grow, collect.py to count fewer waits). Writes are refused,
+# and a branch that changed one anyway (sed -i, a script) ends VOID, never DONE.
+JUDGES = (WAVES + "/forged.py", WAVES + "/manual.py", WAVES + "/vows.py", "workshop/bench/ladderGHM.py",
+          "workshop/bench/crownGHM.py", "workshop/bench/stampGHM.py", "workshop/bench/checkupGHM.py",
+          "workshop/build/lookGHM.py", "loadout/hear.txt", "workshop/vaults/sessions/collect.py")
+PROTECTED = PROTECTED + JUDGES
 WRITERS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 BENCH_RE = re.compile(r"benchGHM\.py[^|;&]*--exam|seriesGHM\.py(?![^|;&]*--grade)|swe_arms\.py[^|;&]*\brun\b|"
                       r"liveGHM\.py\s+(?!--selftest)\S|evolverGHM\.py[^|;&]*--cap|fleetGHM\.py[^|;&]*--go|jobGHM\.py[^|;&]*\brace\b")
@@ -169,7 +178,7 @@ PAIRS = (
     ("agentsGHM", "loadout/kits/loom/factory/factory.line"), ("receipts", "loadout/weeklyGHM.py"),
     ("agentsGHM", "loadout/weeklyGHM.py"), ("UNDONE", "loadout/weeklyGHM.py"), ("vows", "loadout/weeklyGHM.py"),
     ("ASKED", "loadout/weeklyGHM.py"), ("fleetGHM", "loadout/weeklyGHM.py"), ("doctorGHM", "loadout/weeklyGHM.py"),
-    ("stampGHM", "workshop/bench/checkupGHM.py"), ("metabolismGHM", "workshop/bench/checkupGHM.py"),
+    ("stampGHM", "workshop/bench/checkupGHM.py"), ("metabolismGHM", "cloud-environment/nightshift/task.md"),
     ("manual.py", "workshop/bench/verifyGHM.py"), ("agentsGHM", "loadout/ghmGHM.py"),
 )
 
@@ -303,11 +312,33 @@ def github(ctx):
                 comments = get(f"/issues/{pr['number']}/comments?per_page=100")
                 full = get(f"/pulls/{pr['number']}")
                 out.append({"number": pr["number"], "draft": pr.get("draft"), "state": full.get("mergeable_state"),
-                            "card": any(CARD_MARK in (c.get("body") or "") for c in comments)})
+                            "conflict": conflict_of(full), "card": any(CARD_MARK in (c.get("body") or "") for c in comments)})
+            # GitHub works mergeability out only when asked: a first read says null/"unknown", a later one the answer.
+            # Counted as clean, that read prs.conflicting 0 where 11 conflicted (Max's PC, 2026-12-29), and could
+            # judge pr-lander DONE right after its own pushes. Ask again; what stays unknown gives prs.conflicting no
+            # number (m_prs), while the card count still reads.
+            for _ in range(5):
+                unsure = [p for p in out if p["conflict"] is None]
+                if not unsure:
+                    break
+                time.sleep(3)
+                for p in unsure:
+                    full = get(f"/pulls/{p['number']}")
+                    p["state"], p["conflict"] = full.get("mergeable_state"), conflict_of(full)
             return out, slug
         except Exception as error:
             return None, f"GitHub not read: {error}"
     return cached(ctx, "github", fetch)
+
+
+def conflict_of(full: dict):
+    """True when GitHub says the PR conflicts with its base, False when it says it does not, None while GitHub is still
+    working it out (`mergeable` null). `mergeable` is read first: a draft's mergeable_state says "draft", not "dirty"."""
+    if full.get("mergeable") is False or full.get("mergeable_state") == "dirty":
+        return True
+    if full.get("mergeable") is None and full.get("mergeable_state") in (None, "unknown", "draft"):
+        return None
+    return False
 
 
 def m_prs(ctx, which):
@@ -316,7 +347,13 @@ def m_prs(ctx, which):
         return None, note
     if which == "undecided":
         return sum(not p["card"] for p in prs), f"open PRs in {note} with no pr-lander card, of {len(prs)}"
-    return sum(p["state"] == "dirty" for p in prs), f"open PRs in {note} that conflict with the base"
+    # drafts are left out: Max's drafts are not touched until he says so, so their conflicts are no agent's to clear
+    mine = [p for p in prs if not p.get("draft")]
+    unsure = [str(p["number"]) for p in mine if p.get("conflict") is None]
+    if unsure:
+        return None, f"GitHub has not worked out yet whether #{', #'.join(unsure)} conflict: measure again in a minute"
+    return (sum(bool(p["conflict"]) for p in mine),
+            f"open non-draft PRs in {note} that conflict with the base ({sum(bool(p.get('conflict')) for p in prs)} with drafts)")
 
 
 def m_undone(ctx, which):
@@ -667,7 +704,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     if not dry_run and runner is None:
         ensure_sdk(list(argv))
     since = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume)
+    wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again))
     caps = f"{cfg['max_turns']} turns, ${cfg['max_usd']:.0f} for this session, {cfg['max_minutes']} minutes"
     caps += (f", ${cfg['bench_usd']:.0f} of bench runs (enforced from usage.d rows)" if cfg.get("bench_usd") else ", no bench runs")
     values = {"NAME": name, "GOAL": cfg["goal"], "BRANCH": branch, "WORKTREE": wt, "GHM": wt,
@@ -702,7 +739,11 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     ctx_after["force"] = set(targets)
     after = measure(list(targets), ctx_after)
     met = {k: holds(after[k]["value"], t, before[k]["value"]) for k, t in targets.items()}
-    if all(met.values()) and result.get("status") in ("ENDED", "CAPPED", "STOPPED"):
+    touched = judge_touched(wt, name)
+    if touched:
+        status = "VOID"
+        result["stop"] = f"changed what judges it: {', '.join(touched)}. " + str(result.get("stop") or "")
+    elif all(met.values()) and result.get("status") in ("ENDED", "CAPPED", "STOPPED"):
         status = "DONE"
     else:
         status = {"ENDED": "STOPPED"}.get(result.get("status"), result.get("status", "FAILED"))
@@ -715,7 +756,35 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     print(board_text(after, targets))
     print(f"{status}: {name}, ${rec['cost_usd']} model, ${rec['bench_usd']} bench, {rec['turns']} turns; receipt "
           f"workshop/agents/receipts/{name}.json on {branch}")
+    if status != "DONE":
+        print(why_stopped(dict(rec, agent=name)))
     return 0 if status == "DONE" else 1
+
+
+def why_stopped(rec: dict) -> str:
+    """The stop reason and the session's last words, said where the launch was typed (a FAILED after one turn once said
+    nothing more than "FAILED"), with the one step that fixes the usual causes."""
+    stop = "" if rec.get("stop") == "success" else rec.get("stop") or ""    # the SDK says "success" for an error turn too
+    said = f"{stop} {rec.get('last_words') or ''}".strip()
+    lines = [f"why: {said[-600:] or 'the session gave no reason'}"]
+    low, who = said.lower(), rec.get("agent", "AGENT")
+    if os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing|workspace", low):
+        lines.append("fix: the session used ANTHROPIC_API_KEY. Top up that key's credits, or to use your Claude login "
+                     "clear it in this window ($env:ANTHROPIC_API_KEY = $null in PowerShell), then: launch "
+                     f"{who} --again \"key fixed\"")
+    elif re.search(r"not logged in|/login|authenticat", low):
+        lines.append(f"fix: run claude once and log in, then: launch {who} --again \"logged in\"")
+    else:
+        lines.append(f"next: launch {who} --resume goes on in the same worktree")
+    return "\n".join(lines)
+
+
+def judge_touched(wt: Path, name: str) -> list:
+    """Protected files and meters the agent's branch changed, committed or not, since it left master."""
+    changed = set(git(wt, "diff", "--name-only", "origin/master...HEAD").splitlines())
+    changed |= {line[3:].strip().strip('"') for line in git(wt, "status", "--porcelain").splitlines() if len(line) > 3}
+    own = {f"workshop/agents/reports/{name}.md", f"workshop/agents/receipts/{name}.json"}
+    return sorted(f for f in changed - own if any(f == p or f.startswith(p) for p in PROTECTED))
 
 
 def write_receipt(cfg: dict, root: Path, rec: dict) -> None:
@@ -791,9 +860,11 @@ def signals(ctx) -> list:
 # ---------------------------------------------------------------- selftest
 
 def github_falls_back_to_gh() -> bool:
-    """urlopen fails as it did on Max's PC (certificate has expired); a stand-in gh answers. The PRs come through."""
+    """urlopen fails as it did on Max's PC (certificate has expired); a stand-in gh answers, first with GitHub's
+    "unknown" mergeability, then "dirty". The PRs come through, the conflict counted."""
     g = globals()
-    real = (g["git"], shutil.which, subprocess.run, urllib.request.urlopen)
+    real = (g["git"], shutil.which, subprocess.run, urllib.request.urlopen, time.sleep)
+    asked = []
 
     def tls_fails(*args, **kwargs):
         raise urllib.error.URLError("[SSL: CERTIFICATE_VERIFY_FAILED] certificate has expired")
@@ -803,16 +874,21 @@ def github_falls_back_to_gh() -> bool:
             return subprocess.CompletedProcess(cmd, 1, "", "")
         path = cmd[2].split("/", 3)[3]
         body = ([{"number": 7, "draft": False}] if path.startswith("pulls?") else
-                [{"body": CARD_MARK + " MERGE"}] if path.startswith("issues/") else {"mergeable_state": "dirty"})
+                [{"body": CARD_MARK + " MERGE"}] if path.startswith("issues/") else None)
+        if body is None:
+            asked.append(path)
+            body = ({"mergeable": None, "mergeable_state": "unknown"} if len(asked) == 1 else
+                    {"mergeable": False, "mergeable_state": "dirty"})
         return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
     try:
         g["git"] = lambda root, *args: "https://github.com/o/r.git"
         shutil.which, subprocess.run, urllib.request.urlopen = (lambda name: "gh"), fake_gh, tls_fails
+        time.sleep = lambda s: None
         ctx = context(Path("."))
         prs, note = github(ctx)
     finally:
-        g["git"], shutil.which, subprocess.run, urllib.request.urlopen = real
-    return prs == [{"number": 7, "draft": False, "state": "dirty", "card": True}] and note == "o/r"
+        g["git"], shutil.which, subprocess.run, urllib.request.urlopen, time.sleep = real
+    return prs == [{"number": 7, "draft": False, "state": "dirty", "conflict": True, "card": True}] and note == "o/r"
 
 
 def selftest() -> int:
@@ -832,7 +908,23 @@ def selftest() -> int:
     check(holds(5, ("<=", 5)) and not holds(6, ("<=", 5)) and holds(75, (">=", 75)) and not holds(None, ("<=", 5)),
           "targets")
     check(holds(4, ("<=", "20%"), 20) and not holds(5, ("<=", "20%"), 20) and not holds(1, ("<=", "20%")), "relative targets")
-    check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api")
+    check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api; unknown is asked again")
+    check(conflict_of({"mergeable": False, "mergeable_state": "draft"}) is True
+          and conflict_of({"mergeable": None, "mergeable_state": "unknown"}) is None
+          and conflict_of({"mergeable": True, "mergeable_state": "unstable"}) is False, "conflict read from mergeable first")
+    ctx = context(Path("."))
+    ctx["cache"]["github"] = ([{"number": 1, "draft": False, "conflict": None, "card": True},
+                               {"number": 2, "draft": True, "conflict": True, "card": False}], "o/r")
+    check(m_prs(ctx, "dirty")[0] is None and "#1" in m_prs(ctx, "dirty")[1] and m_prs(ctx, "undecided")[0] == 1,
+          "a PR GitHub has not worked out leaves the conflict count unknown, never 0; the card count still reads")
+    ctx["cache"]["github"] = ([{"number": 1, "draft": False, "conflict": False, "card": True},
+                               {"number": 2, "draft": True, "conflict": True, "card": False}], "o/r")
+    check(m_prs(ctx, "dirty")[0] == 0 and "1 with drafts" in m_prs(ctx, "dirty")[1], "a draft's conflict is shown, not counted")
+    check(why_stopped({"agent": "wake", "stop": "success", "last_words": "Not logged in · Please run /login"}).startswith(
+          "why: Not logged in") and "launch wake --again" in why_stopped({"agent": "wake", "last_words": "Not logged in"})
+          and "why: is_error: Not logged in" in why_stopped({"agent": "wake", "stop": "is_error:", "last_words": "Not logged in"})
+          and "claude once and log in" in why_stopped({"agent": "wake", "last_words": "Not logged in · Please run /login"}),
+          "a stopped launch says why and the fix")
     check(next_agent([("a", "DONE"), ("b", ""), ("c", "")])[0] == "b" and next_agent([("a", "CAPPED"), ("b", "")])[0] == ""
           and next_agent([("a", "NOTHING TO DO")])[1].startswith("ALL DONE"), "next: launch order, a stopped agent waits")
     with tempfile.TemporaryDirectory() as tmp:
@@ -858,6 +950,8 @@ def selftest() -> int:
         check(not ok("Bash", {"command": "git commit --no-verify -m x"}), "no-verify")
         check(not ok("Bash", {"command": "echo x >> CLAUDE.md"}), "redirect into CLAUDE.md")
         check(not ok("Bash", {"command": "echo x > workshop/agents/agentsGHM.py"}), "redirect into the judge")
+        check(not ok("Edit", {"file_path": str(t / WAVES / "forged.py")}) and not ok("Write", {"file_path": str(t / "loadout/hear.txt")})
+              and not ok("Bash", {"command": "echo x >> loadout/hear.txt"}), "the meters that judge the agents are not theirs to edit")
         check(not ok("Bash", {"command": "python -B workshop/bench/benchGHM.py --exam . --arm keel"}), "bench with no budget")
         check(not ok("Bash", {"command": "git push origin feature/x"}), "push outside prefixes")
         check(ok("Bash", {"command": "git push -u origin agents/pr-lander-20261229"}), "push to own prefix")
