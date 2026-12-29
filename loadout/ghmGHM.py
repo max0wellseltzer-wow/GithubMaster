@@ -34,7 +34,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm moments [<words>|off <piece>|on <piece>]   the pieces asleep in this workspace, and the moment each wakes at
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
-    ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm prune [--days N]             pieces that woke and changed nothing, or never spoke, in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
@@ -1490,6 +1490,7 @@ REPORTS = {
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
+    "wakes": ("bench/wakesGHM.py", "what wakes each piece, and what Claude did next (wakes asleep, wakes ears)"),
     "ladder": ("bench/ladderGHM.py", "every piece on a ladder of proof, and which to prove next"),
     "lineage": ("bench/lineageGHM.py", "the pieces' family tree: tree, or stale for what has no recent proof"),
     "metabolism": ("bench/metabolismGHM.py", "what each piece saves to disk and who reads it back"),

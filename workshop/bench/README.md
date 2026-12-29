@@ -34,7 +34,8 @@ Programs are named `<thing>GHM.py`. Start with these:
 | `blackoutGHM.py` | some pieces switched off in a throwaway copy: who notices? Runs by itself every Monday on GitHub; `--run --pieces a,b` asks now |
 | `donorsGHM.py` | what only a dying piece holds. The gate runs it; `NAME` asks before a delete |
 | `creditGHM.py` | which PIECE inside the presets saves, costs, helps or hurts, from the runs there are; `--pairs`, `--parasites`, `--shapley [PRESET]`; names the next run that settles a tangle |
-| `retireGHM.py` | which pieces the bench says COST and the lines that would take each out; `unheard [--days 30]` pieces a tracked workspace installs that no transcript of N days names (a proposal); `simplify PRESET PIECE` Fishtest's simplification test (no worse without it?), `--gsprt` / `--penta` the generalized SPRT with ties counted (trinomial) or pairs of rounds (pentanomial) |
+| `wakesGHM.py` | what wakes each piece (`asleep`: nothing does) and what Claude did after one spoke (`ears`); the gate runs `check` and `prove` on new pieces |
+| `retireGHM.py` | which pieces the bench says COST and the lines that would take each out; `unheard [--days 30]` pieces a tracked workspace installs that woke and changed nothing, or never spoke, in N days (a proposal); `simplify PRESET PIECE` Fishtest's simplification test (no worse without it?), `--gsprt` / `--penta` the generalized SPRT with ties counted (trinomial) or pairs of rounds (pentanomial) |
 | `fitGHM.py` | `fitGHM.py <repo>`: reads a repo (languages, size, tests, CI, commits) and names the stacks that fit it, a reason and the measured start bytes a line, then the `ghm apply` line |
 | `minerGHM.py` | the incident miner: corrections, admissions, undos and reruns in real transcripts as candidate `incidents.txt` rows (`--write` appends) |
 | `touchGHM.py` | `touchGHM.py <file or function>`: which pieces touch it, by graphify's graph.json (`graphify affected`, `--depth`), and the stacks that hold them |

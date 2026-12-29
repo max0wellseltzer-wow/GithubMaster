@@ -26,7 +26,7 @@ Each holder is one line: how strongly it holds, the file, the name in that file,
 An article is as strong as its strongest holder. The tally below is checked against the articles, so this page
 cannot claim more enforcement than it has.
 
-Tally: 19 articles. 6 refused, 7 built, 6 checked, 0 told, 0 promised. 5 promises inside held articles.
+Tally: 20 articles. 6 refused, 8 built, 6 checked, 0 told, 0 promised. 6 promises inside held articles.
 
 ## The articles
 
@@ -197,6 +197,18 @@ checking if a fitting enough folder already exists, that needs to be a hook or l
 - refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_names`: so is a new command or environment variable that shares a telling word with one that exists.
 - refused `loadout/guards/dupes/dupes.graph/dupes_guard.py` `ask_packages`: so is a package no manifest listed.
 - promised: that the session looked inside them before it sent it again is its word; no code reads that.
+
+### 19. No piece is born without a moment.
+
+A good piece that nothing wakes helps nobody: of the 282 pieces a smaller copy cut, 154 worked or wanted only a repair, and each
+had waited for someone to know its name. So a new piece says what wakes it, code checks that it does, and what counts as use is a
+wake that Claude acted on, not a mention. (Max, 2026-12-26: "all seven need to get used automatically or semi automatically at key points".)
+
+- built `workshop/build/makeGHM.py` `birth_row`: a piece is not made until it is said when it wakes.
+- checked `workshop/bench/wakesGHM.py` `check`: in the commit gate (moments.base's selftest) and the checkup, a new piece nothing wakes, or an old one that lost its moment, is a fault.
+- checked `workshop/bench/wakesGHM.py` `prove`: a new row's own example is played in a fresh install; silence there, or an answer to ordinary work, is a fault.
+- built `loadout/kits/ears.py` `settle`: what Claude did after a piece spoke is counted on this computer, and the checkup and `ghm prune` read that count.
+- promised: the 108 pieces of 2026-12-26 that nothing wakes are listed (`wakesGHM.py asleep`), not yet woken; and `acted on` is a sign, not a proof that the piece helped.
 
 ## Amending
 
