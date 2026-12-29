@@ -11,7 +11,7 @@ Moved out of the front `README.md` so a new session reads less first. Read a sec
 | `checks/dupes/dupes.clones` | session end, commit | a twin that arrived by any other route; a copied function body |
 | `checks/rebuild/rebuild.island` | session end, commit | a block of new code that uses nothing the repo had and that nothing uses |
 | `checks/rebuild/rebuild.judge` | a session merges a pull request or marks it ready | code that does an existing file's job under new names, or could be simpler. One model call on the changed lines. In no start: install it where rebuilds hurt |
-| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in `config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
+| `kits/find/graphify/graphify.base+repos` | session start, before a new file | building what another repo already has: the repos in the workspace's `<repo>/config/repos.txt` are kept as one graph, and a name another repo defines is pointed at |
 
 A deliberate twin or second build is Max's decision: one line in the workspace's `config/twins-allowed.txt`,
 or for a whole workspace in `C:/Program Files/ClaudeCode/sacred/rebuilds-allowed.txt`. That second file is not

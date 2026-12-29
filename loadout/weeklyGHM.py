@@ -9,6 +9,8 @@ a part it cannot read (no network, no gh, no transcripts) is named on the page a
 Where it reads. Landed: git log of master (local, works offline). Waiting: open pull requests through `gh api` (REST
 only), handoff lines in workshop/vaults/perm handoffs/, and the pieces sleep.rent proposes for removal (its night list). Sessions: scoreGHM.py's own board, not recounted here,
 and what run.cpu (`ghm cpu score`) and dupes.graph (its question before something new) say of their own refusals.
+Agents: each bounded agent's receipt (workshop/agents/receipts/, what it moved), and the counts agentsGHM.py measures
+that only the owner can lower (UNDONE.md items waiting on him, ASKED.md asks answered partly or not, vows still owed).
 """
 
 from __future__ import annotations
@@ -124,6 +126,46 @@ def read_grades(repo: Path) -> list[str]:
     return out
 
 
+AGENT_WORDS = {"undone.waits_max": "items in UNDONE.md wait on you",
+               "asked.open": "of your asks in ASKED.md are answered partly or not at all",
+               "vows.owed": "written promises (vows) are still owed their measurement"}
+
+
+def agents_tool(repo: Path):
+    """workshop/agents/agentsGHM.py of the repo read (this GithubMaster's when that repo has none), loaded by its path."""
+    import importlib.util
+    path = repo / "workshop" / "agents" / "agentsGHM.py"
+    path = path if path.is_file() else HERE.parent / "workshop" / "agents" / "agentsGHM.py"
+    spec = importlib.util.spec_from_file_location("agentsGHM", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def read_agents(repo: Path, measured: dict | None = None) -> list[str]:
+    """One line per agent receipt (what it moved, from before to after), then the counts only the owner can lower.
+    `measured` stands in for agentsGHM's own meters in the selftest."""
+    out = []
+    for path in sorted((repo / "workshop" / "agents" / "receipts").glob("*.json")):
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            continue
+        before, after = rec.get("before") or {}, rec.get("after") or {}
+        moved = [f"{key} {before[key].get('value')} to {after[key].get('value')}" for key in rec.get("targets") or {}
+                 if isinstance(before.get(key), dict) and isinstance(after.get(key), dict)]
+        out.append(f"Agent {rec.get('agent', path.stem)} ended {rec.get('status', 'with no status')}"
+                   + (f" ({'; '.join(moved)})" if moved else "") + (f", on {rec['branch']}" if rec.get("branch") else "") + ".")
+    if measured is None:
+        tool = agents_tool(repo)
+        measured = tool.measure(list(AGENT_WORDS), tool.context(repo))
+    for key, words in AGENT_WORDS.items():
+        value = (measured.get(key) or {}).get("value")
+        if value:
+            out.append(f"{value} {words}.")
+    return out
+
+
 def part(read, *args):
     """(value, None) or (None, why): one unreadable part never stops the page."""
     try:
@@ -151,7 +193,7 @@ def sentence(rows: list[str]) -> str:
     return text + "."
 
 
-def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), None)) -> str:
+def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), None), agents=((), None)) -> str:
     """Each argument is (value, why-not). Plain short sentences."""
     out = ["# Your week", "", "## What landed this week", ""]
     if log[1]:
@@ -184,6 +226,10 @@ def page(log, prs, handoffs, score, days: int = 7, rent=((), None), grades=((), 
         many = "s have no fresh proof that they help" if len(rent[0]) != 1 else " has no fresh proof that it helps"
         out += ["", f"{len(rent[0])} installed piece{many}. "
                 "Nothing was removed; you decide.", ""] + [f"- {line}" for line in rent[0]]
+    if agents[1]:
+        out.append(f"I could not read the agents' receipts. ({agents[1]})")
+    elif agents[0]:
+        out += ["", "From the agents and the lists only you can shorten:", ""] + [f"- {line}" for line in agents[0]]
     out += ["", "## How sessions are going", ""]
     if score[1]:
         out.append(f"I could not read the sessions. ({score[1]})")
@@ -266,6 +312,20 @@ def selftest() -> int:
         os.environ.pop("GHM_DATA") if before is None else os.environ.update(GHM_DATA=before)
         if quiet or "EARNS ITS PLACE: 2 collisions stopped." not in said or "exists 2 times" not in said or "1 times they made it" not in said:
             problems.append(f"the guards' own grades came out {quiet} and {said[-400:]!r}")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        folder = Path(tmp) / "workshop" / "agents" / "receipts"
+        folder.mkdir(parents=True)
+        (folder / "wake.json").write_text(json.dumps({"agent": "wake", "status": "DONE", "branch": "agents/wake-1",
+            "targets": {"ladder.p3plus": [">=", 75]}, "before": {"ladder.p3plus": {"value": 15}},
+            "after": {"ladder.p3plus": {"value": 80}}}), encoding="utf-8")
+        (folder / "broken.json").write_text("{", encoding="utf-8")
+        said = page(log, prs, hand, score, agents=part(read_agents, Path(tmp), {"undone.waits_max": {"value": 165},
+                                                                              "asked.open": {"value": 0}}))
+        for want in ("- Agent wake ended DONE (ladder.p3plus 15 to 80), on agents/wake-1.", "- 165 items in UNDONE.md wait on you."):
+            if want not in said:
+                problems.append(f"the agents part does not say {want!r}")
+        if "ASKED.md" in said or "broken" in said:
+            problems.append("a zero count or an unreadable receipt reached the page")
     bad = page(log, (None, "gh failed"), hand, (None, "no transcripts"))
     for want in ("I could not read the open pull requests. (gh failed)", "I could not read the sessions.", "- Merge PR 152"):
         if want not in bad:
@@ -290,7 +350,8 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=7)
     a = ap.parse_args()
     repo = Path(a.repo).resolve()
-    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days, part(read_rent, repo), part(read_grades, repo))
+    text = page(part(read_log, repo, a.days), part(read_prs, repo), part(read_handoffs, repo), part(read_score, repo), a.days, part(read_rent, repo), part(read_grades, repo),
+                part(read_agents, repo))
     out = Path(a.out) if a.out else repo / "weekly.md"
     out.write_text(text, encoding="utf-8")
     print(out.as_posix())
