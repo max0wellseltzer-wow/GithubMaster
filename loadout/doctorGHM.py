@@ -106,6 +106,7 @@ SHIPPED = {path.name: path for path in sorted(p for piece in apply.settings_merg
            if path.name != "install.py"}   # only files a piece's installer copies, at any depth: a workspace's own alive.py
 # is not ours. From the walk find_piece made above: a second walk of loadout/ cost ~80 ms a doctor (2026-12-13).
 KIT = "hookkit.py"
+SHIPPED["ears.py"] = G / "kits" / "ears.py"       # imported by switchboard.py, which works without it but counts nothing
 SHIPPED[KIT] = G / "kits" / KIT           # no piece's own file, and most guards import it: emptied, it let most of the 19 dangers `safe`
 # stops get through and the doctor said nothing (vaccineGHM --unplug, 2026-12-26)
 TOOLS = ("python", *ready.PROGRAMS)       # every program a piece runs: readyGHM.PROGRAMS is the one list
@@ -1206,6 +1207,9 @@ def refresh(repo: Path) -> list[str]:
             shutil.copyfile(source, whole)
             os.replace(whole, path)
             put.append(path.name)
+    if "switchboard.py" in put and not (hooks / "ears.py").is_file():      # one set up before 2026-12-26 has none
+        shutil.copyfile(SHIPPED["ears.py"], hooks / "ears.py")
+        put.append("ears.py")
     return put
 
 
@@ -1611,7 +1615,12 @@ def selftest() -> int:
         cut, mended = [f for f in faults(repo) if KIT in f], refresh(repo)
         (hooks / KIT).unlink()
         gone = [f for f in faults(repo) if f.startswith("missing") and KIT in f]
+        (hooks / "switchboard.py").write_text("# an older one\n", encoding="utf-8")
+        deaf = refresh(repo)
+        for fresh_copy in deaf:
+            (hooks / fresh_copy).unlink()
         (hooks / "uses_the_kit.py").unlink()
+        cases += [("an older switchboard is put back without its ears", sorted(set(deaf) & {"switchboard.py", "ears.py"}) == ["ears.py", "switchboard.py"])]
         cases += [("a shared hookkit.py cut short is told, and put back", len(cut) == 1 and cut[0].startswith("differs") and mended == [KIT]),
                   ("a hookkit.py that hooks import and is not there is told", len(gone) == 1),
                   ("no hook imports it: its absence is no fault", not [f for f in faults(repo) if KIT in f])]

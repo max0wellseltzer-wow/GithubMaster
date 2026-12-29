@@ -2331,6 +2331,16 @@ def main_refusal(relative: str, session: str, exists: bool, main: Path | None = 
             "`git worktree add .claude/worktrees/<name> -b <name>`, edit and commit there, then here `git merge <name>`.")
 
 
+def no_moment(piece: str) -> str:
+    """What a new piece written by hand is told when no row says what wakes it. The commit gate refuses it (wakesGHM.py
+    check, in moments.base's selftest); said here, where it still costs one line to put right."""
+    table = ROOT / "loadout/kits/reflex/moments/moments.base/rows.jsonl"
+    if not table.is_file() or f'"piece": "{piece}"' in table.read_text(encoding="utf-8", errors="replace"):
+        return ""
+    return (f"(layout) {piece} is new and nothing says what wakes it: the commit gate refuses that. Give it a row in {table.relative_to(ROOT).as_posix()}, "
+            "or have something awake start it (python -B workshop/bench/wakesGHM.py check).")
+
+
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
     if protected(relative) and relative.lower() == "claude.md":
         return deny(CLAUDE_MD_LOCKED)
@@ -2345,6 +2355,10 @@ def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = Fa
         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
                     + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
                     "the owner's call.")
+    born = re.match(r"loadout/(?:kits/[^/]+|guards|checks)/[^/]+/([^/]+\.[^/]+)/install\.py$", relative) if MASTER and not path.exists() else None
+    if born and (said := no_moment(born[1])):
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": said}}))
+        return 0
     allowance = startup_allowance(relative)
     if allowance is None:
         return 0
