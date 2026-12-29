@@ -22,7 +22,7 @@ is graded by a test, a recall question by its check. Each run appends one line t
    ```bash
    python3 -B {{GHM}}/workshop/bench/benchGHM.py --exam <repo> --questions <sheet.toml> --model haiku
    ```
-   If the repo has `config/exam.toml`, leave out `--questions`.
+   If the repo has `<repo>/config/exam.toml`, leave out `--questions`.
 3. Read the summary line: right answers out of the questions, and the cost.
 4. Read the wrong answers: a WRONG answer on a recall question is what the repo's memory got wrong.
 5. The line is appended to `workshop/bench/exams.d/`. Do not edit it.
