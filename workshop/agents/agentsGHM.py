@@ -312,23 +312,33 @@ def github(ctx):
                 comments = get(f"/issues/{pr['number']}/comments?per_page=100")
                 full = get(f"/pulls/{pr['number']}")
                 out.append({"number": pr["number"], "draft": pr.get("draft"), "state": full.get("mergeable_state"),
-                            "card": any(CARD_MARK in (c.get("body") or "") for c in comments)})
-            # GitHub works mergeability out only when asked: a first read says "unknown" and a later one "dirty".
+                            "conflict": conflict_of(full), "card": any(CARD_MARK in (c.get("body") or "") for c in comments)})
+            # GitHub works mergeability out only when asked: a first read says null/"unknown", a later one the answer.
             # Counted as clean, that read prs.conflicting 0 where 11 conflicted (Max's PC, 2026-12-29), and could
-            # judge pr-lander DONE right after its own pushes. Ask again; what stays unknown is no number at all.
+            # judge pr-lander DONE right after its own pushes. Ask again; what stays unknown gives prs.conflicting no
+            # number (m_prs), while the card count still reads.
             for _ in range(5):
-                unsure = [p for p in out if p["state"] in (None, "unknown")]
+                unsure = [p for p in out if p["conflict"] is None]
                 if not unsure:
                     break
                 time.sleep(3)
                 for p in unsure:
-                    p["state"] = get(f"/pulls/{p['number']}").get("mergeable_state")
-            if any(p["state"] in (None, "unknown") for p in out):
-                return None, "GitHub has not worked out whether every open PR conflicts yet: measure again in a minute"
+                    full = get(f"/pulls/{p['number']}")
+                    p["state"], p["conflict"] = full.get("mergeable_state"), conflict_of(full)
             return out, slug
         except Exception as error:
             return None, f"GitHub not read: {error}"
     return cached(ctx, "github", fetch)
+
+
+def conflict_of(full: dict):
+    """True when GitHub says the PR conflicts with its base, False when it says it does not, None while GitHub is still
+    working it out (`mergeable` null). `mergeable` is read first: a draft's mergeable_state says "draft", not "dirty"."""
+    if full.get("mergeable") is False or full.get("mergeable_state") == "dirty":
+        return True
+    if full.get("mergeable") is None and full.get("mergeable_state") in (None, "unknown", "draft"):
+        return None
+    return False
 
 
 def m_prs(ctx, which):
@@ -338,8 +348,12 @@ def m_prs(ctx, which):
     if which == "undecided":
         return sum(not p["card"] for p in prs), f"open PRs in {note} with no pr-lander card, of {len(prs)}"
     # drafts are left out: Max's drafts are not touched until he says so, so their conflicts are no agent's to clear
-    return (sum(p["state"] == "dirty" and not p.get("draft") for p in prs),
-            f"open non-draft PRs in {note} that conflict with the base ({sum(p['state'] == 'dirty' for p in prs)} with drafts)")
+    mine = [p for p in prs if not p.get("draft")]
+    unsure = [str(p["number"]) for p in mine if p.get("conflict") is None]
+    if unsure:
+        return None, f"GitHub has not worked out yet whether #{', #'.join(unsure)} conflict: measure again in a minute"
+    return (sum(bool(p["conflict"]) for p in mine),
+            f"open non-draft PRs in {note} that conflict with the base ({sum(bool(p.get('conflict')) for p in prs)} with drafts)")
 
 
 def m_undone(ctx, which):
@@ -743,22 +757,23 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     print(f"{status}: {name}, ${rec['cost_usd']} model, ${rec['bench_usd']} bench, {rec['turns']} turns; receipt "
           f"workshop/agents/receipts/{name}.json on {branch}")
     if status != "DONE":
-        print(why_stopped(rec))
+        print(why_stopped(dict(rec, agent=name)))
     return 0 if status == "DONE" else 1
 
 
 def why_stopped(rec: dict) -> str:
     """The stop reason and the session's last words, said where the launch was typed (a FAILED after one turn once said
     nothing more than "FAILED"), with the one step that fixes the usual causes."""
-    said = f"{rec.get('stop') or ''} {rec.get('last_words') or ''}".strip()
+    stop = "" if rec.get("stop") == "success" else rec.get("stop") or ""    # the SDK says "success" for an error turn too
+    said = f"{stop} {rec.get('last_words') or ''}".strip()
     lines = [f"why: {said[-600:] or 'the session gave no reason'}"]
     low, who = said.lower(), rec.get("agent", "AGENT")
     if os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing|workspace", low):
         lines.append("fix: the session used ANTHROPIC_API_KEY. Top up that key's credits, or to use your Claude login "
                      "clear it in this window ($env:ANTHROPIC_API_KEY = $null in PowerShell), then: launch "
-                     f"{who} --resume")
+                     f"{who} --again \"key fixed\"")
     elif re.search(r"not logged in|/login|authenticat", low):
-        lines.append(f"fix: run claude once and log in, then: launch {who} --resume")
+        lines.append(f"fix: run claude once and log in, then: launch {who} --again \"logged in\"")
     else:
         lines.append(f"next: launch {who} --resume goes on in the same worktree")
     return "\n".join(lines)
@@ -862,7 +877,8 @@ def github_falls_back_to_gh() -> bool:
                 [{"body": CARD_MARK + " MERGE"}] if path.startswith("issues/") else None)
         if body is None:
             asked.append(path)
-            body = {"mergeable_state": "unknown" if len(asked) == 1 else "dirty"}
+            body = ({"mergeable": None, "mergeable_state": "unknown"} if len(asked) == 1 else
+                    {"mergeable": False, "mergeable_state": "dirty"})
         return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
     try:
         g["git"] = lambda root, *args: "https://github.com/o/r.git"
@@ -872,7 +888,7 @@ def github_falls_back_to_gh() -> bool:
         prs, note = github(ctx)
     finally:
         g["git"], shutil.which, subprocess.run, urllib.request.urlopen, time.sleep = real
-    return prs == [{"number": 7, "draft": False, "state": "dirty", "card": True}] and note == "o/r"
+    return prs == [{"number": 7, "draft": False, "state": "dirty", "conflict": True, "card": True}] and note == "o/r"
 
 
 def selftest() -> int:
@@ -893,7 +909,20 @@ def selftest() -> int:
           "targets")
     check(holds(4, ("<=", "20%"), 20) and not holds(5, ("<=", "20%"), 20) and not holds(1, ("<=", "20%")), "relative targets")
     check(github_falls_back_to_gh(), "a TLS failure of urlopen is read again through gh api; unknown is asked again")
-    check("why: is_error: Not logged in" in why_stopped({"agent": "wake", "stop": "is_error:", "last_words": "Not logged in"})
+    check(conflict_of({"mergeable": False, "mergeable_state": "draft"}) is True
+          and conflict_of({"mergeable": None, "mergeable_state": "unknown"}) is None
+          and conflict_of({"mergeable": True, "mergeable_state": "unstable"}) is False, "conflict read from mergeable first")
+    ctx = context(Path("."))
+    ctx["cache"]["github"] = ([{"number": 1, "draft": False, "conflict": None, "card": True},
+                               {"number": 2, "draft": True, "conflict": True, "card": False}], "o/r")
+    check(m_prs(ctx, "dirty")[0] is None and "#1" in m_prs(ctx, "dirty")[1] and m_prs(ctx, "undecided")[0] == 1,
+          "a PR GitHub has not worked out leaves the conflict count unknown, never 0; the card count still reads")
+    ctx["cache"]["github"] = ([{"number": 1, "draft": False, "conflict": False, "card": True},
+                               {"number": 2, "draft": True, "conflict": True, "card": False}], "o/r")
+    check(m_prs(ctx, "dirty")[0] == 0 and "1 with drafts" in m_prs(ctx, "dirty")[1], "a draft's conflict is shown, not counted")
+    check(why_stopped({"agent": "wake", "stop": "success", "last_words": "Not logged in · Please run /login"}).startswith(
+          "why: Not logged in") and "launch wake --again" in why_stopped({"agent": "wake", "last_words": "Not logged in"})
+          and "why: is_error: Not logged in" in why_stopped({"agent": "wake", "stop": "is_error:", "last_words": "Not logged in"})
           and "claude once and log in" in why_stopped({"agent": "wake", "last_words": "Not logged in · Please run /login"}),
           "a stopped launch says why and the fix")
     check(next_agent([("a", "DONE"), ("b", ""), ("c", "")])[0] == "b" and next_agent([("a", "CAPPED"), ("b", "")])[0] == ""
