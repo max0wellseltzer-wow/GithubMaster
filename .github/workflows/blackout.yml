@@ -1,0 +1,67 @@
+# Every Monday some of GithubMaster's pieces go dark in a throwaway copy, and every selftest says who missed them
+# (workshop/bench/blackoutGHM.py has the how). No model and no tokens: only a GitHub machine, free for a public repo.
+# No news: the run ends green and nobody hears of it. News: a draft pull request that adds the new scars to
+# config/scars.d/, or an issue when there is nothing to add or this repo lets no workflow open pull requests. It never merges.
+name: blackout
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      pieces:
+        description: "these pieces instead of this week's draw, with commas"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: blackout
+
+jobs:
+  dark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: git identity
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global init.defaultBranch main
+      - run: python -m pip install --quiet pytest
+      - name: switch them off and look
+        id: dark
+        env:
+          PIECES: ${{ github.event.inputs.pieces }}
+        run: |
+          set -- --run --write --out "$RUNNER_TEMP/report.md"
+          if [ -n "$PIECES" ]; then set -- "$@" --pieces "$PIECES"; fi
+          python -B workshop/bench/blackoutGHM.py "$@"
+          cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: tell only news
+        if: steps.dark.outputs.news == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "Blackout ${{ steps.dark.outputs.week }}: ${{ steps.dark.outputs.scars }} new scars, ${{ steps.dark.outputs.asleep }} pieces nobody missed"
+          BRANCH: blackout/${{ steps.dark.outputs.week }}-${{ github.run_id }}
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          if [ -n "$(git status --porcelain config/scars.d)" ]; then
+            git switch -q -c "$BRANCH"
+            git add config/scars.d
+            git commit -q -m "$TITLE"
+            git push -q origin "$BRANCH"
+            gh pr create --draft --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "$TITLE" --body-file "$report" && exit 0
+            printf '\nThe scars wait on branch `%s`: this repo lets no workflow open a pull request.\n' "$BRANCH" >> "$report"
+          fi
+          gh issue create --title "$TITLE" --body-file "$report"

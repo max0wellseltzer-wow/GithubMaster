@@ -239,3 +239,4 @@ PARTS = {"1": iana_zone, "2": iso_weeks, "3": iso_periods, "4": exact_cost, "5":
 if __name__ == "__main__":
     PARTS[sys.argv[1]]()
     print(f"edge part {sys.argv[1]} ok")
+    sys.exit(h.DONE)

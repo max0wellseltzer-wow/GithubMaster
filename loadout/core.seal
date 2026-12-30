@@ -1,10 +1,10 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	de050dcfaf7701fc	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-moments.base	d692cdc1ab3821d0	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+shared	8bdd75f03e3e72af	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
+moments.base	d0e23ed54a6504e8	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 keel.os	0030131d513b78ef	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-trim.pointer	ae1ca34f81cec3ce	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+trim.pointer	389a1b73b280cbbb	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 compact.window	7ecc782450843d0f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
@@ -16,7 +16,7 @@ guard.forcepush	ba4a643d14a99174	2026-12-28	Lock them in (the owner, 2026-12-27)
 guard.curlpipe	9b189a213896b859	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.injection	6cb0fa89da153364	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 rules.base	a53ff11966359f64	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-nap.outside	b0c17ab2ef00902f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+reads.changed	8cdb913b2880af09	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 route.near	cab64f5db8b2bb0b	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 breaker.trip	cca61ce891ef9a0d	2026-12-29	PENDING	master's fix bdcd41b37: the same command in another folder is no repeat
 loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked

@@ -17,6 +17,7 @@ What I already found, so you do not re-read it:
   memory-exam and first-bad-commit skills). Still open, 4: CLAUDE.md:4 (workshop/archived/: CLAUDE.md is Max's, leave it
   and say so); CONTRACT.md:127 config/cpu.txt (the surface case 30-contract prints CONTRACT.md: change the row and
   re-record that snapshot in the same commit); mutation-plants.grow and .run SKILL.md (tests/plants.py is the user's
-  repo file: reword, or teach manual.py that a skill's fenced commands run in the user's repo).
+  repo file: reword the skill, or propose in the report that manual.py learn that a skill's fenced commands run in
+  the user's repo; manual.py is a meter that judges you, so the launcher voids a branch that changes it).
 - hearGHM --exam at 7ee64536: tune 93/110 first, fresh 25/30, real 42/56, held 32/70 (shown 44/70). With Haiku on
   unsure questions (research 2026-12-26), held went to 51/70 first. Word search alone is the floor.

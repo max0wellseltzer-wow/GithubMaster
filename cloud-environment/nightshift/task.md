@@ -12,7 +12,8 @@ Tonight's shift on GithubMaster. Steps, in order:
    c. an OPEN line in `workshop/bench/incidents.txt` that one small change to an existing guard or check answers;
    d. one item from `python -B workshop/agents/agentsGHM.py signals --json` (every meter's open findings: ladderGHM
       rungs, forged faults a selftest misses, unread glue links) that 3 files can close, or an ASKED.md line marked
-      `answered: partly` that one small change completes. Skip an item an open `agents/<name>-*` branch already covers.
+      `answered: partly` that one small change completes, or a NEW line of `python -B workshop/bench/metabolismGHM.py check`
+      (a saved file nothing reads: give it its reader or its row). Skip an item an open `agents/<name>-*` branch covers.
 5. Fix it in at most 3 files. Show the proof: the failing proof now passes, or
    `python -B workshop/bench/mutantsGHM.py <piece> --sample 0` no longer lists the survivor, or the incident's replay now
    gives the answer Max wants. Then run `verifyGHM.py` again: no proof that held at baseline may fail now.

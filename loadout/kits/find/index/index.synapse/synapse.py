@@ -198,7 +198,7 @@ def store_path(cwd=None) -> Path:
 
 def transcripts_folder(root: Path) -> Path:
     """Claude Code names a project's folder after its path, every character that is not a letter or digit as '-'."""
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
+    return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(root))
 
 
 def transcripts_in(paths) -> list:
@@ -1488,7 +1488,10 @@ def selftest() -> int:
         bad += [f"-k {k} was accepted: {got.returncode} {got.stdout!r}"] * (got.returncode != 2 or "Traceback" in got.stderr)
     victim = tmp / "victim.txt"
     victim.write_text("mine", encoding="utf-8")
-    os.symlink(victim, tmp / "linked.tmp") if hasattr(os, "symlink") else None
+    try:
+        os.symlink(victim, tmp / "linked.tmp")
+    except (OSError, AttributeError):
+        print("synapse selftest: NOT RUN here: a planted link beside the store (this account cannot make links: Windows without Developer Mode)")
     cli("--store", str(tmp / "linked.json"), "--root", str(repo), "learn", str(tmp / "four"))
     bad += ["learn wrote through a planted link beside the store"] * (victim.read_text(encoding="utf-8") != "mine")
     lead = tmp / "lead"                      # the "common" set must come from earlier episodes only: late.py is in every LATER episode
@@ -1893,10 +1896,13 @@ def selftest() -> int:
     bad += [f"an episode's files are not cut at MAX_TARGETS, or a name over MAX_NAME was kept: {got}"] * (
         got != [(MAX_TARGETS, f"m{MAX_TARGETS - 1:03}.py", 7), (1, "n" * 8, MAX_NAME)])
 
-    if hasattr(os, "symlink"):               # the store itself a link to someone's file: replaced, never written through
-        victim2, link = tmp / "victim2.txt", tmp / "store-link.json"
-        victim2.write_text("mine", encoding="utf-8")
+    victim2, link = tmp / "victim2.txt", tmp / "store-link.json"
+    victim2.write_text("mine", encoding="utf-8")
+    try:                                     # the store itself a link to someone's file: replaced, never written through
         os.symlink(victim2, link)
+    except (OSError, AttributeError):
+        print("synapse selftest: NOT RUN here: a store that is a link (this account cannot make links: Windows without Developer Mode)")
+    else:
         cli("--store", str(link), "--root", str(repo), "learn", str(tmp / "four"))
         bad += ["learn wrote through a store that is a link"] * (victim2.read_text(encoding="utf-8") != "mine" or link.is_symlink() or not link.is_file())
     if hasattr(os, "mkfifo"):                # a pipe given as an explicit path is not a transcript
@@ -1951,7 +1957,7 @@ def selftest() -> int:
         use = [{"type": "tool_use", "name": "Bash", "input": {"command": command}}] + [{"type": "tool_use", "name": "Read", "input": {"file_path": f}} for f in also]
         return [head, {"type": "assistant", "message": {"content": use}}]
     # attack round 12: a card followed through the shell, or by a path this code cannot place, was a miss
-    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), (f"python '{repo / 'billing.py'}';", ()),
+    for n, (command, also) in enumerate((("cat billing.py", ()), ("sed -i s/x/y/ ./billing.py && echo ok", ()), ("python '" + str(repo / "billing.py").replace("'", "'\"'\"'") + "';", ()),
                                          ("cd src && cat billing.py", ()), ('cat "my billing.py"', ()), ("ls", ("/elsewhere/link/billing.py",)),
                                          ("cat billing.pyc other_billing.py.txt; ls", ()), ("ls", ("/elsewhere/auth.py",)),
                                          ("python " + str(repo / "billing.py").replace("/", "\\"), ()))):

@@ -1,0 +1,1 @@
+link:loadout/settings_merge.py | loadout/applyGHM.py: when pieces were packed, a stack as big as max unpacked beside itself and failed from a read-only folder, or on a Python without zstd | the smaller copy, 2026-12-24; nothing is packed here today | cut 2026-12-24

@@ -4,7 +4,8 @@
     python watch_mood.py --selftest
 
 Frustration: phrases like "still broken", "doesn't work", "again", "wtf", "why does", "not working",
-"same error"; "!!"; two or more ALL CAPS words; or the same prompt as one of the last 3. Prompts are kept per
+"same error"; "!!"; two or more ALL CAPS words, all in the person's own words (hookkit.own_words: not in a long paste);
+or the same prompt as one of the last 3. Prompts are kept per
 session_id in the git folder (watch-mood.json). Speaks at most once per 3 prompts; silent otherwise.
 """
 
@@ -35,7 +36,8 @@ def reply(ev: dict) -> dict | None:
     book = kit.load(top, STATE)
     mine = book.get(sid) or {"seen": [], "gap": 3}
     norm = " ".join(text.lower().split())
-    upset = bool(SIGNS.search(text)) or len(SHOUT.findall(text)) >= 2 or norm in mine["seen"]
+    own = kit.own_words(text)
+    upset = bool(SIGNS.search(own)) or len(SHOUT.findall(own)) >= 2 or norm in mine["seen"]
     gap = min(mine["gap"] + 1, 9)
     speak = upset and gap >= 3
     book.pop(sid, None)
@@ -59,6 +61,9 @@ def selftest() -> int:
     bad += ["missed shouting"] * (ask("NOTHING WORKS HERE", "s3") is None)
     bad += ["one shouted word spoke"] * (ask("BUILD quietly please", "s5") is not None)
     bad += ["two shouted words missed"] * (ask("BUILD FAILED so check", "s6") is None)
+    paste = "\n".join(f"- again: NOTHING WORKS, same error {n}" for n in range(50))
+    bad += ["words in a pasted list were read as the owner's mood"] * (ask("Please sort these.\n\n" + paste, "s7") is not None)
+    bad += ["frustration above a pasted list was missed"] * (ask("This is still broken.\n\n" + paste, "s8") is None)
     bad += ["sessions mixed"] * (ask("fine, thanks", "s4") is not None)
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():

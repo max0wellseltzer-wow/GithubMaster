@@ -155,34 +155,6 @@
    }
   },
   {
-   "piece": "nap.outside",
-   "kind": "auto",
-   "moment": "the owner sends a message and files changed since Claude last stopped",
-   "on": [
-    {
-     "event": "Stop"
-    },
-    {
-     "event": "UserPromptSubmit"
-    }
-   ],
-   "does": "names up to five of the files that changed while the session was idle",
-   "hooks": {
-    "Stop": [
-     {
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_outside.py\" --hook"
-     }
-    ],
-    "UserPromptSubmit": [
-     {
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_outside.py\" --hook"
-     }
-    ]
-   }
-  },
-  {
    "piece": "route.near",
    "kind": "auto",
    "moment": "the owner asks for a sleeping tool in words its own row does not know",
@@ -3705,7 +3677,6 @@
   ".claude/hooks/loop_cycle.py": "guards/loop/loop.cycle/loop_cycle.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
-  ".claude/hooks/nap_outside.py": "checks/nap/nap.outside/nap_outside.py",
   ".claude/hooks/nap_stale.py": "checks/nap/nap.stale/nap_stale.py",
   ".claude/hooks/orphans_unref.py": "kits/find/orphans/orphans.unref/orphans_unref.py",
   ".claude/hooks/owner_todo.py": "kits/remember/owner/owner.todo/owner_todo.py",

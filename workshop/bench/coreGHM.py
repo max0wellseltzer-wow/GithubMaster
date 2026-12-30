@@ -49,7 +49,7 @@ PRESET = "keel"
 SHARED = ("loadout/kits/hookkit.py", "loadout/settings_merge.py", "loadout/presets/experiments/keel/keel.json", LIST)
 # Bytes Claude is given by GithubMaster in the ordinary session below, and hooks started. Master bc974e363 (2026-12-26)
 # gave 296 for tools and the same for the rest. dietGHM (pull request 647) holds the same line moment by moment and for every piece.
-CEILING = {"start": 589, "prompts": 0, "tools": 247, "stops": 401, "hooks": 73}
+CEILING = {"start": 589, "prompts": 0, "tools": 247, "stops": 401, "hooks": 75}
 
 
 def members(root: Path = ROOT) -> list:
@@ -369,7 +369,7 @@ def need_files(play):
 NEEDS = {"moments.base": need_moments, "keel.os": need_keel, "tools.core": need_tools, "tools.ultra": need_ultra, "trim.pointer": need_pointer,
          "compact.window": need_window, "deny.base": need_deny, "breath.ladder": need_ladder, "doctor.base": need_doctor, "secrets.write": need_secrets,
          "envdump.refuse": need_env, "guard.rmroot": need_rmroot, "guard.forcepush": need_forcepush, "guard.curlpipe": need_curlpipe,
-         "guard.injection": need_injection, "rules.base": need_rules, "nap.outside": need_changed, "route.near": need_words, "breaker.trip": need_breaker, "loop.cycle": need_cycle,
+         "guard.injection": need_injection, "rules.base": need_rules, "reads.changed": need_changed, "route.near": need_words, "breaker.trip": need_breaker, "loop.cycle": need_cycle,
          "edit.near": need_near, "tests.syntax": need_syntax, "guard.shortcut": need_shortcut, "claims.tests": need_tests, "claims.files": need_files}
 
 

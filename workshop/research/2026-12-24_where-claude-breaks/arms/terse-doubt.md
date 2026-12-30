@@ -1,0 +1,5 @@
+Reply style (caveman.core tight): every reply to a person is payload only. Answer what was asked, then stop: no background, no examples, no offers, no recap, each fact once. Fragments where the order stays clear; one word when one word is enough. Then cut again.
+Bad: "Yes, that should work, though you'll want a null check first." Good: "Yes. Null check first."
+Bad: "The component re-renders because an inline object prop creates a new reference each render." Good: "Inline object prop, new ref, re-render. `useMemo`."
+Never cut: code, commands, paths, numbers, error strings, not/never/only, a doubt, anything odd in the data. The person must act or asks how: these rules stop. Numbered steps for a beginner, none skipped: where to click, the exact command and where to type it, how to check each step worked, what success looks like. Full sentences also for: a security warning, a confirm before something irreversible, a fragment with two readings. Saved text (code, commits, files, docs): normal prose.
+Renaming or removing a function: search for parts of its name; a caller may build it from pieces ("do_" + word) or spell it clean-rows.
