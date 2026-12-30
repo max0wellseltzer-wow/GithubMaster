@@ -13,6 +13,7 @@ import contextlib
 import datetime as dt
 import io
 import json
+import re
 import subprocess
 import sys
 
@@ -21,7 +22,11 @@ def gh(path: str):
     done = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode != 0:
         raise SystemExit(f"pr_census: gh api {path} failed: {done.stderr.strip()[:200]}")
-    return json.loads(done.stdout or "null")
+    got = json.loads(done.stdout or "null")
+    if isinstance(got, list) and len(got) == 100 and "per_page=100" in path:      # a full page: there may be more
+        page = int((re.search(r"&page=(\d+)", path) or [0, 1])[1])
+        got += gh(re.sub(r"&page=\d+", "", path) + f"&page={page + 1}")
+    return got
 
 
 def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
@@ -29,6 +34,7 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
     checks, behind, state, age = pr["checks"], pr["behind"], pr["state"], pr["tip_hours"]
     red = checks.get("failure", 0) + checks.get("cancelled", 0) + checks.get("timed_out", 0)
     running = checks.get("in_progress", 0) + checks.get("queued", 0)
+    never = set(checks) == {"skipped"} if checks else pr.get("ci", True)      # all skipped: nothing was tested
     if state == "dirty":     # a conflict wins over age: a fresh PR that cannot merge is not LIVE (GithubMaster #441, 2026-12-19)
         young = f" (tip is {age:.1f} h old: ask its session first)" if age < live_hours else ""
         return "STALE", "conflicts with the base: merge the base in (a worktree, keep both sides' value), verify, push; or close if superseded" + young
@@ -38,7 +44,9 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
         return "STALE", "merge the base in (a worktree, keep both sides' value), verify, push; or close if superseded"
     if red or behind:
         why = f"{red} red check(s)" if red else f"{behind} behind"
-        return "ONE MORE PASS", f"{why}: merge the base in, or fix the red check's root cause"
+        return "ONE MORE PASS", f"{why}: merge the base in, or fix the red check's root cause" + "; no checks ran on this commit" * never
+    if never:
+        return "ONE MORE PASS", "no checks ran on this commit: waiting starts none; look at the workflow's triggers, then push or reopen it"
     if running:
         return "DONE", "checks still running: wait for them, then the readiness check" + (" (draft: mark ready)" if pr["draft"] else "")
     return "DONE", "mark ready" if pr["draft"] else "ready: run the merge readiness check, then the owner merges"
@@ -47,6 +55,14 @@ def classify(pr: dict, live_hours: float = 2.0) -> tuple[str, str]:
 def github_default_branch(repo: str) -> str:
     """The repo's own default branch (6 of Max's 7 repos use main, not master: 2026-12-19)."""
     return gh(f"repos/{repo}")["default_branch"]
+
+
+def has_workflows(repo: str) -> bool:
+    """Does the repo have checks to miss? Without a workflow, a PR with none is fine. No answer reads as yes: said, not hidden."""
+    try:
+        return bool(gh(f"repos/{repo}/actions/workflows")["total_count"])
+    except (SystemExit, KeyError, TypeError):
+        return True
 
 
 def facts(repo: str, number: int, base: str) -> dict:
@@ -61,16 +77,20 @@ def facts(repo: str, number: int, base: str) -> dict:
     when = dt.datetime.fromisoformat(gh(f"repos/{repo}/commits/{sha}")["commit"]["committer"]["date"].replace("Z", "+00:00"))
     hours = (dt.datetime.now(dt.timezone.utc) - when).total_seconds() / 3600
     return {"number": number, "title": pr["title"], "draft": pr["draft"], "state": pr.get("mergeable_state") or "unknown",
-            "behind": cmp["behind_by"], "ahead": cmp["ahead_by"], "checks": checks, "tip_hours": hours}
+            "behind": cmp["behind_by"], "ahead": cmp["ahead_by"], "checks": checks, "tip_hours": hours,
+            "ci": bool(checks) or has_workflows(repo)}
 
 
 def selftest() -> int:
     base = {"draft": False, "state": "clean", "behind": 0, "checks": {"success": 5}, "tip_hours": 30.0}
     cases = [({}, "DONE"), ({"draft": True}, "DONE"), ({"tip_hours": 0.5}, "LIVE"), ({"state": "dirty"}, "STALE"), ({"state": "dirty", "tip_hours": 0.5}, "STALE"),
              ({"behind": 300, "tip_hours": 100.0}, "STALE"), ({"behind": 71, "tip_hours": 12.0}, "ONE MORE PASS"), ({"behind": 3}, "ONE MORE PASS"), ({"checks": {"failure": 1, "success": 4}}, "ONE MORE PASS"),
-             ({"checks": {"queued": 2, "success": 3}}, "DONE")]
+             ({"checks": {"queued": 2, "success": 3}}, "DONE"),
+             ({"checks": {}}, "ONE MORE PASS"), ({"checks": {"skipped": 4}}, "ONE MORE PASS"), ({"checks": {}, "draft": True}, "ONE MORE PASS"), ({"checks": {}, "ci": False}, "DONE")]
     bad = [f"{change} gave {classify({**base, **change})[0]}, not {want}" for change, want in cases if classify({**base, **change})[0] != want]
     bad += ["a fresh conflicting PR is not told it conflicts"] * ("conflicts" not in classify({**base, "state": "dirty", "tip_hours": 0.5})[1])
+    bad += ["a PR without checks is not told that none ran"] * any("no checks ran" not in classify({**base, "checks": {}, **more})[1]
+                                                                    for more in ({}, {"behind": 3}))
     bad += ["a draft that is done is not told to mark ready"] * ("mark ready" not in classify({**base, "draft": True})[1])
     shown = io.StringIO()
     with contextlib.redirect_stdout(shown):

@@ -28,6 +28,7 @@ Cost every session: none. Reads two files and runs no model.
 from __future__ import annotations
 
 import json
+import re
 import runpy
 import sys
 import types
@@ -184,9 +185,12 @@ def preset_standing(bench, rows: list[dict]) -> dict:
 
 
 def use_presets() -> dict:
-    """{name: set of short piece names} for every preset in loadout/presets/use/."""
-    out = {}
-    for path in sorted((REPO / "loadout" / "presets" / "use").glob("*.json")):
+    """{name: set of short piece names} for every preset in loadout/presets/use/, and the default every session gets,
+    which may stand elsewhere (keel is in experiments/: until 2026-12-24 its pieces read `in no preset in use`)."""
+    out, home = {}, REPO / "loadout" / "presets"
+    said = re.search(r'^DEFAULT = "([\w.+-]+)"', (home / "everywhereGHM.py").read_text(encoding="utf-8"), re.M) if (home / "everywhereGHM.py").is_file() else None
+    default = [p for p in home.rglob(f"{said[1]}.json") if "archive" not in p.parts][:1] if said else []
+    for path in sorted({*(home / "use").glob("*.json"), *default}):
         preset = json.loads(path.read_text(encoding="utf-8"))
         out[preset.get("name", path.stem)] = {str(p).split()[0] for p in preset.get("pieces") or []}
     return out

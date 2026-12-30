@@ -19,6 +19,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+# The graded code runs in a child, and only a child that reaches the last line exits DONE: code that ends the grade
+# early (`raise SystemExit(0)` at its top) is WRONG, not a pass.
+DONE = 77
+if os.environ.pop("GRADE_CHILD", None) is None:
+    child = subprocess.run([sys.executable, "-B", *sys.argv], env={**os.environ, "GRADE_CHILD": "1"})
+    sys.exit(0 if child.returncode == DONE else 1)
+
 ROOT = Path.cwd()
 FILES = {"where": "loadout/presets/presetGHM.py", "programs": "loadout/readyGHM.py", "stacks": "loadout/applyGHM.py",
          "hooks": "loadout/settings_merge.py", "cold": "loadout/usageGHM.py", "pct": "loadout/usageGHM.py",
@@ -523,4 +530,4 @@ for name, check in chosen.items():
             with open(os.environ["HARD_LOG"], "a", encoding="utf-8") as log:
                 log.write(f"{name} FAILED: {type(error).__name__}: {str(error)[:1500]}\n")
 print(f"CHECKS {len(chosen) - len(bad)}/{len(chosen)}")
-sys.exit(1 if bad else 0)
+sys.exit(1 if bad else DONE)

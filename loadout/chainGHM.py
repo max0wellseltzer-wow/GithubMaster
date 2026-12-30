@@ -400,8 +400,12 @@ def verdict(done: list, steps: list) -> str:
     return "stopped" if "stopped" in states or len(done) < len(steps) else "findings" if "findings" in states else "ok"
 
 
+UNREAD = re.compile(r"\bno (?:Claude Code )?transcripts? found\b|: no manifest\b")     # a clinician's own words for it
+
+
 def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
-    """Every clinician on one workspace: `name  clear|findings|broke`, and under it what a finding one printed."""
+    """Every clinician on one workspace: `name  clear|findings|unread|broke`, and under it what a finding one printed.
+    `unread`: it had nothing to look at (no session of this workspace, no manifest), which is not the same as clear."""
     runner = runner or (lambda name: subprocess.run(
         [sys.executable, "-B", str(LOADOUT / f"{name}GHM.py"), str(folder)], capture_output=True, text=True,
         encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=STEP_TIMEOUT))
@@ -412,18 +416,20 @@ def clinic(folder: Path, only: list, show_all: bool, runner=None) -> int:
     if unknown:
         raise SystemExit(f"REFUSED: no clinician named {', '.join(unknown)}. They are: "
                          + ", ".join(f"{plain} ({name})" for plain, name in PLAIN.items()))
-    worst = 0
+    worst, unread = 0, 0
     width = max(map(len, CLINICIANS)) + 2   # the longest name (gastroenterologist) still gets a gap
     for name in only or CLINICIANS:
         done = runner(name)
         text = (done.stdout + done.stderr).strip()
         failed = done.returncode not in (0, 1) or broke(text)
-        said = "broke" if failed else "findings" if done.returncode else "clear"
+        said = "broke" if failed else "findings" if done.returncode else "unread" if UNREAD.search(text) else "clear"
+        unread += said == "unread"
         worst = max(worst, 2 if failed else done.returncode)
         print(f"{name:<{width}}{said:<10}({OF[name]})")
-        if text and (said != "clear" or show_all):
+        if text and (said not in ("clear", "unread") or show_all):
             print("".join(f"    {line}\n" for line in text.splitlines()), end="")
-    print("CLINIC " + ("CLEAR" if not worst else "FOUND SOMETHING" if worst == 1 else "A CLINICIAN BROKE"))
+    print("CLINIC " + ("CLEAR" if not worst else "FOUND SOMETHING" if worst == 1 else "A CLINICIAN BROKE")
+          + (f" ({unread} of {len(only or CLINICIANS)} had nothing to read here: --all says what)" if unread else ""))
     return worst
 
 
@@ -839,6 +845,12 @@ def selftest() -> int:
         with contextlib.redirect_stdout(out):
             codes = [clinic(ws, ["acupuncturist"], False, answer), clinic(ws, ["acupuncturist", "pharmacist"], False, answer),
                      clinic(ws, ["optometrist"], False, answer)]
+        nothing = io.StringIO()
+        with contextlib.redirect_stdout(nothing):
+            clinic(ws, ["coroner", "acupuncturist"], False, lambda name: argparse.Namespace(
+                returncode=0, stdout=f"{ws}: no transcript found" if name == "coroner" else "FLOWING: 0 points", stderr=""))
+        if "coroner             unread" not in nothing.getvalue() or "CLINIC CLEAR (1 of 2 had nothing to read" not in nothing.getvalue():
+            problems.append(f"a clinician with nothing to read was called clear: {nothing.getvalue()!r}")
         if codes != [0, 1, 2] or "all flows" in out.getvalue() or "    unused: requests (STOPPED at x)" not in out.getvalue():
             problems.append(f"the clinic's verdicts or what it shows are wrong: {codes} {out.getvalue()!r}")
         out = io.StringIO()

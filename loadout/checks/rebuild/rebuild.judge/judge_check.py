@@ -56,6 +56,7 @@ DIFF_CHARS = 60000    # of the change in one call
 CALLS = 3             # a review; what is left after them is said, not read
 MAP_CHARS = 6000      # the existing-files list, cut here
 MERGE = re.compile(r"\bpr\s+(?:merge|ready)\b|/pulls/\S+/(?:merge|\S*ready_for_review|\S*auto_merge)\b")
+READABLE = re.compile(r"\bFINE\b|^[`*\s-]*(?:REDOES|SIMPLER)\b.*:", re.M)    # what SYSTEM asks for; anything else is no answer
 TESTS = re.compile(r"(^|[/_.-])tests?([/_.-]|$)")
 VERDICTS = "judge-verdicts.json"
 SYSTEM = """You review one change to a codebase for avoidable complexity. You see the change and a list of files that already exist.
@@ -206,7 +207,7 @@ def review(number: str = "", repo: str = "{owner}/{repo}", show: bool = False) -
         if show:
             return [f"{SYSTEM}\n\n{text}\n\n{len(SYSTEM + text)} characters to {MODEL}, the first call"]
         answer = ask(text)
-        if answer is None:
+        if answer is None or not READABLE.search(answer):    # no verdict is no review: these lines are asked about again
             break
         sent = {m for rel in batch for m in marks(rel, parts[rel])} - seen
         seen |= sent
@@ -281,6 +282,7 @@ def selftest() -> int:
         quiet = [run(redoes, line) for line in ("git push", "gh pr view 3", "echo 'gh pr merge 3'", "gh api repos/a/b/pulls/3", "git merge main")]
         cases = [("only a merge is reviewed", (quiet, len(calls)), ([""] * 5, 0)),
                  ("the model cannot be reached", run(None), ""),
+                 ("an answer that cannot be read is no review", run("Sorry, I cannot tell."), ""),
                  ("a finding refuses the merge", "does the job of src/price_store.py: both" in run(redoes), True)]
         asked = len(calls)
         cases += [("once, and the same lines are not paid for again", (run(redoes), len(calls)), ("", asked))]

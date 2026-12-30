@@ -18,7 +18,11 @@ followed kept the branch's OLD copies of files master had changed, silently reve
 parents P1 (ours) and P2 (theirs): every file P2 changed since merge-base(P1, P2) that P1 did not change must be the
 same in M as in P2. Each file that is not is named.
 """
+import contextlib
+import fnmatch
 import hashlib
+import io
+import json
 import os
 import re
 import subprocess
@@ -26,7 +30,9 @@ import sys
 import tempfile
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
 RETIRED = {"18ca26f6798d3e937be83666ba42664d2bd6e64aa75bb93a7d0bff2306c80455"}   # rewritten out on 2026-11-30
+REDO = "git reset --keep <ours> && git merge <theirs>"     # --keep: --hard is refused by the deny rules, and loses unsaved work
 ZERO = re.compile(r"^0+$")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 
@@ -59,15 +65,16 @@ def changed(repo, a, b) -> set[str]:
     return {f for f in git(repo, "diff", "--no-renames", "--name-only", "-z", a, b).split("\0") if f}
 
 
-def lost_files(repo, merge) -> list[str]:
-    """Files theirs changed and ours did not, that the merge commit does not carry as theirs has them."""
+def lost_files(repo, merge) -> list[str] | None:
+    """Files theirs changed and ours did not, that the merge commit does not carry as theirs has them. None when this
+    copy holds only recent history (a shallow clone) and the two sides' common commit is not in it: nobody can tell."""
     parents = git(repo, "rev-list", "--parents", "-n", "1", merge).split()[1:]
     if len(parents) < 2:
         return []
     ours, theirs = parents[0], parents[1]
     base = git(repo, "merge-base", ours, theirs).strip()
     if not base:
-        return []
+        return None if git(repo, "rev-parse", "--is-shallow-repository").strip() == "true" else []
     only_theirs = changed(repo, base, theirs) - changed(repo, base, ours)
     return sorted(only_theirs & changed(repo, theirs, merge))
 
@@ -76,7 +83,11 @@ def lossy(repo, span: list[str]) -> list[str]:
     """'<short sha>: <file>' for every file lost by a merge commit in the rev-list span."""
     out = []
     for merge in git(repo, "rev-list", "--merges", *span).split():
-        out += [f"{merge[:7]}: {f}" for f in lost_files(repo, merge)]
+        lost = lost_files(repo, merge)
+        if lost is None:
+            print(f"pushcheck: cannot tell whether merge {merge[:7]} lost files: this copy holds only recent history "
+                  "(git fetch --unshallow, then push)", file=sys.stderr)
+        out += [f"{merge[:7]}: {f}" for f in lost or []]
     return out
 
 
@@ -94,7 +105,7 @@ def report_lossy(found) -> int:
     if not found:
         return 0
     print("push refused: lossy merge, these files lost the other side's changes (see loadout/pushcheckGHM.py):\n  "
-          + "\n  ".join(found) + "\nRedo the merge: git reset --hard <ours> && git merge <theirs>.", file=sys.stderr)
+          + "\n  ".join(found) + f"\nRedo the merge: {REDO}.", file=sys.stderr)
     return 1
 
 
@@ -130,8 +141,22 @@ def lossy_selftest() -> bool:
         run("merge", "-q", "--no-verify", "--no-edit", bad)                              # a branch that merges it in
         tip = git(repo, "rev-parse", "HEAD").strip()
         theirs_old = spans(tip, other) == [] and spans(tip, "0" * 40) == []              # not this push's to redo
+        # the advice works as it is written, and no rule of this repo refuses it
+        run("checkout", "-q", "-B", "again", bad)
+        for part in REDO.replace("<ours>", f"{bad}^1").replace("<theirs>", f"{bad}^2").split(" && "):
+            run(*part.split()[1:], *["--no-edit", "--no-verify"] * (" merge " in part))
+        rules = json.loads((HERE.parent / ".claude" / "settings.json").read_text(encoding="utf-8"))["permissions"]["deny"] if (
+            HERE.parent / ".claude" / "settings.json").is_file() else []
+        advice = lost_files(repo, "HEAD") == [] and not any(fnmatch.fnmatchcase(f"Bash({part})", rule.replace("[", "[[]"))
+                                                            for part in REDO.split(" && ") for rule in rules)
+        # a copy cut short before the two sides part: "cannot tell", said, not "nothing lost"
+        run("branch", "lossy", bad)
+        run("clone", "-q", "--depth", "2", "--branch", "lossy", repo.resolve().as_uri(), str(repo / "short"))
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            untold = lost_files(repo / "short", bad) is None and lossy(repo / "short", ["HEAD"]) == []
+        untold = untold and f"cannot tell whether merge {bad[:7]}" in said.getvalue()
         return (lost_files(repo, good) == [] and lost_files(repo, bad) == ["a.py", "new.md"]
-                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"] and mine and theirs_old)
+                and lossy(repo, [f"{bad}~1..{bad}"]) == [f"{bad[:7]}: a.py", f"{bad[:7]}: new.md"] and mine and theirs_old and untold and advice)
 
 
 def selftest() -> bool:
@@ -180,4 +205,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(main())
