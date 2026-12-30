@@ -502,13 +502,18 @@ def selftest() -> int:
         main([str(bad), "safe", "--plan"]), main([str(bad), "safe"])
         if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
             problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
-        out.mkdir(), (Path(tmp) / "link").mkdir(), (Path(tmp) / "link" / ".claude").symlink_to(out)
+        out.mkdir(), (Path(tmp) / "link").mkdir()
         try:
-            main([str(Path(tmp) / "link"), "safe"])
-            problems.append("an install went through a .claude link out of the repo")
-        except SystemExit:
-            if any(out.iterdir()):
-                problems.append("an install wrote through a .claude link out of the repo")
+            (Path(tmp) / "link" / ".claude").symlink_to(out)
+        except OSError:
+            print("applyGHM selftest: NOT RUN here: an install through a .claude link (this account cannot make links: Windows without Developer Mode)")
+        else:
+            try:
+                main([str(Path(tmp) / "link"), "safe"])
+                problems.append("an install went through a .claude link out of the repo")
+            except SystemExit:
+                if any(out.iterdir()):
+                    problems.append("an install wrote through a .claude link out of the repo")
         for line in ("/etc", "\\\\etc", "C:/x", "C:\\x", "C:x", "../../x", "kits/../../x"):   # rooted as Windows reads it, on every OS
             (STACKS / "zz-selftest.txt").write_text(line + "\n", encoding="utf-8")
             try:

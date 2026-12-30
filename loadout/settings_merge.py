@@ -1763,15 +1763,21 @@ def selftest() -> int:
             problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
     with tempfile.TemporaryDirectory() as tmp:
         out, repo = Path(tmp) / "out", Path(tmp) / "repo"
-        out.mkdir(), repo.mkdir(), (repo / ".claude").symlink_to(out)
-        for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
-            try:
-                write()
-                problems.append("a .claude link out of the repo was written through")
-            except SystemExit:
-                pass
-        (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
-        merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
+        out.mkdir(), repo.mkdir()
+        try:
+            (repo / ".claude").symlink_to(out)
+        except OSError:
+            print("settings_merge selftest: NOT RUN here: a .claude link out of the repo, a link inside it (this account cannot make links: Windows without Developer Mode)")
+            (repo / ".claude").mkdir()
+        else:
+            for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
+                try:
+                    write()
+                    problems.append("a .claude link out of the repo was written through")
+                except SystemExit:
+                    pass
+            (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
+            merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
         quote = os.name != "nt"                          # Windows forbids " in a file name; $ and backticks stay
         odd = Path(tmp) / ('a$(x)`y`"z' if quote else "a$(x)`y`z") / "tool.py"
         odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
