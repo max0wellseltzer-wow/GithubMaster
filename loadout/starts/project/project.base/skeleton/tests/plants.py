@@ -1,7 +1,7 @@
 """Plant one bug at a time in a copy of PROJNAME and require the tests to go red for each.
 
 A test that stays green over a planted bug tests nothing. Prints caught or MISSED per plant; exits 1 if any was
-missed or could not be planted. The copies live in a temp folder; no file here is ever changed.
+missed or could not be planted, or if the tests are red with nothing planted. The copies live in a temp folder; no file here is ever changed.
 Run: python -I -B tests/plants.py
 """
 import pathlib
@@ -18,6 +18,9 @@ PLANTS = [
     ("no value reported as OK", 'return "NO VALUE"', 'return "OK"'),
 ]
 
+if subprocess.run([sys.executable, "-I", "-B", str(ROOT / TEST)], capture_output=True).returncode:
+    print(f"PLANTS FAIL (nothing planted yet, and {TEST} is already red: mend that first)")
+    sys.exit(1)
 bad = 0
 for name, old, new in PLANTS:
     with tempfile.TemporaryDirectory() as tmp:

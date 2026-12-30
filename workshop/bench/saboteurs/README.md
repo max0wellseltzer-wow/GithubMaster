@@ -67,9 +67,10 @@ off the shelf, which only its own selftest looks at.
 Ten more saboteurs, all in installers, were caught by one test only: `moments.base`'s installer, which installs all 127 pieces and
 compares the result. **GHM's own gate never ran it.** `benchGHM --selftests` runs a file for its `def selftest(`, and this one
 kept its test under `if "--selftest"` (so did `trim.diff`, `trim.quiet` and `trim.shell`). Nine of the ten were planted
-again under everything the gate does run: it saw one. Five of the ten are shown to do harm. On the newest master (5f1ef7cb3)
-that test was failing, with CI green: the table of moments no longer matched `guard.running`'s installer. Now all four have a `def selftest(`, the table is built again, and `blindGHM.py` names the next
-such file (`unheard`).
+again under everything the gate does run: it saw one. Five of the ten are shown to do harm. On master 5f1ef7cb3
+that test was failing, with CI green: the table of moments no longer matched `guard.running`'s installer. #648 found the same
+hole on its own and closed it for `moments.base`; the other three got their `def selftest(` here, and `blindGHM.py` names the
+next such file (`unheard`).
 
 ## Five checks for five kinds of hole (`blindGHM.py`)
 

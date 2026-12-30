@@ -92,6 +92,8 @@ def selftest() -> int:
     tagged = reply(ev("Task", prompt="Read src/a.py. [d:0a1b2c3d]"))
     bad += ["a repeat with an id tag was let through"] * (tagged is None)
     bad += ["a different brief was refused"] * (reply(ev("Task", prompt="Read src/b.py.")) is not None)
+    bad += ["a repeat sent through the tool's new name, Agent, was let through"] * (
+        reply(ev("Agent", prompt="Read src/c.py.")) is not None or reply(ev("Agent", prompt="Read src/c.py.")) is None)
     bad += ["a non-Task tool was judged"] * (reply(ev("Bash", command="ls")) is not None)
     bad += ["a repeat by the tool's name of today, Agent, was let through"] * (reply(ev("Agent", prompt="Read src/a.py.")) is None)
     bad += ["another session was refused its first helper"] * (reply({**ev("Agent", prompt="Read src/a.py."), "session_id": "s2"}) is not None)

@@ -38,7 +38,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 import usageGHM  # noqa: E402
 
 TOLD = "coroner-told.json"      # in the repository's shared git folder
-LIMIT = re.compile(r"usage limit|rate limit|overloaded|API Error|credit balance", re.I)
+LIMIT = re.compile(r"usage limit|rate limit|hit your [\w -]{1,30}limit\b|overloaded|API Error|credit balance", re.I)
 FRESH = 5 * 60                  # seconds
 # a reply that closes with one of these asks nothing: "Done. Anything else?" is a clean end
 COURTESY = re.compile(r"\b(?:any(?:thing)? (?:else|more|other)|any questions|how else can I|can I help|what(?:'s| is| would you like) next|does (?:that|this) "
@@ -305,6 +305,9 @@ def selftest() -> int:
         cases.append(("answered tool_use is not cut", names([use("a", "Bash", command="ls"), res("a"), say("ok")]) == []))
         lim = autopsy(write(t / "l.jsonl", [ask, say("You have hit your usage limit")]), repo)
         cases.append(("limit quotes the last request", len(lim) == 1 and lim[0].startswith("limit") and "fix the parser" in lim[0]))
+        for said in ("You've hit your session limit \u00b7 resets 9:50am (UTC)", "You\u2019ve hit your weekly limit", "You've hit your Fable limit, resets 2pm"):
+            cases.append((f"limit: {said}", names([say(said)]) == ["limit"]))
+        cases.append(("a limit in the code is no plan limit", names([say("The list now stops when you hit the page limit.")]) == []))
         lim = autopsy(write(t / "l2.jsonl", [ask, line("user", "This session is being continued", isCompactSummary=True),
                                              say("You have hit your usage limit")]), repo)
         cases.append(("a compaction summary is not the last request", len(lim) == 1 and "fix the parser" in lim[0]))

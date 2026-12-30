@@ -109,13 +109,26 @@ def newest(transcript: str) -> tuple[str, int]:
     for row in rows(transcript, 2_000_000):
         if row.get("type") in ("assistant", "user"):
             last = str(row.get("uuid") or last)
-            use = (row.get("message") or {}).get("usage") or {}
+            use = {} if row.get("isSidechain") else (row.get("message") or {}).get("usage") or {}   # a helper's context is not this one
             size = sum(use.get(key) or 0 for key in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) or size
     return last, size
 
 
+def typed_no(content) -> str:
+    """What the owner typed while turning down a tool or a plan: it arrives inside that tool's error, not as a message."""
+    for block in content if isinstance(content, list) else []:
+        if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error"):
+            text = block.get("content")
+            if isinstance(text, list):
+                text = "\n".join(str(b.get("text") or "") for b in text if isinstance(b, dict))
+            head, _, words = str(text or "").partition("To tell you how to proceed, the user said:\n")
+            if head.startswith("The user doesn't want to proceed with this tool use.") and not words.startswith("[From the app, not the user"):
+                return words.partition("\n\nNote: The user's next message may contain")[0]
+    return ""
+
+
 def session_facts(transcript: str) -> tuple[list[str], list[str], str]:
-    """Everything Max typed, in order; the files the session edited; when it began."""
+    """Everything Max typed, in order, his reasons for a No included; the files the session edited; when it began."""
     typed, edited, began = [], [], ""
     for row in rows(transcript):
         began = began or str(row.get("timestamp") or "")
@@ -123,6 +136,8 @@ def session_facts(transcript: str) -> tuple[list[str], list[str], str]:
         content = message.get("content")
         if row.get("type") == "attachment" and (row.get("attachment") or {}).get("type") == "queued_command":
             text = str(row["attachment"].get("prompt") or "")
+        elif row.get("type") == "user" and typed_no(content):
+            text = typed_no(content)
         elif row.get("type") == "user" and not row.get("isMeta") and not row.get("isCompactSummary") and "toolUseResult" not in row:
             text = content if isinstance(content, str) else "\n".join(           # a message may hold system text beside his own
                 b.get("text", "") for b in content or [] if isinstance(b, dict) and b.get("type") == "text"
@@ -359,6 +374,10 @@ def selftest() -> int:
         "file_path": (Path(tempfile.gettempdir()) / "scratch.txt").as_posix()}}, {"type": "tool_use", "name": "Write",
         "input": {"file_path": "$S/items.txt"}}]}}) + "\n"
     told = {"session_id": "selftest-" + tmp.name, "transcript_path": str(log), "cwd": str(tmp)}
+    no = lambda uuid, words, **more: json.dumps({"type": "user", "uuid": uuid, "toolUseResult": "Error", "message": {"content": [{  # noqa: E731
+        "type": "tool_result", "tool_use_id": "t", "is_error": True, "content": "The user doesn't want to proceed with this tool use. The tool "
+        "use was rejected. To tell you how to proceed, the user said:\n" + words, **more}]}}) + "\n"
+    noise += no("r", "not in blue, ever") + no("s", "[From the app, not the user: a chat message closed these questions]") + no("q", "a file that quotes one", is_error=False)
     log.write_text(asked + noise + row("a", 50000), encoding="utf-8")
     bad += ["a small conversation was held at the size check"] * (at_stop(told) is not None)
     bad += ["a small idle conversation was woken"] * (when_idle(told, 60, lambda s: None) is not None)
@@ -372,6 +391,8 @@ def selftest() -> int:
     bad += ["the note does not hold what Max typed"] * ('1. "keep the red one"' not in body)
     bad += ["a system notice was listed as Max's words"] * ("not his" in body or "nor this" in body)
     bad += ["his words beside a system notice were lost"] * ('2. "and the green one"' not in body)
+    bad += ["what he typed with a No was lost"] * ('3. "not in blue, ever"' not in body)
+    bad += ["words that were not typed with a No were listed as his"] * ("From the app" in body or "quotes one" in body)
     bad += ["the first line after the front matter does not start `Next:`"] * (not first_line(body).startswith("Next:"))
     bad += ["a scratch file was listed as edited work"] * ("scratch.txt" in body or "$S/" in body)
     bad += ["First commands is not the first section"] * (body.find("## ") != body.find("## First commands"))

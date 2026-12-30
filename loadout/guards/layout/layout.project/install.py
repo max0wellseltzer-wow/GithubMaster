@@ -63,7 +63,7 @@ def selftest() -> int:
         bad += [f"the PreToolUse hooks are {matchers}"] * (matchers != ["Edit|Write|MultiEdit|NotebookEdit", "Bash", "Read"])
         deny = settings.get("permissions", {}).get("deny", [])
         bad += ["sessions may edit the guard or config/do-not-edit.txt"] * (not {"Edit(.claude/hooks/session_guard.py)",
-                                                                            "Write(config/do-not-edit.txt)"} <= set(deny))
+                                                                            "Edit(config/do-not-edit.txt)"} <= set(deny))
         before = tree(repo)
         install(repo)
         bad += ["a second install changed the workspace"] * (tree(repo) != before)

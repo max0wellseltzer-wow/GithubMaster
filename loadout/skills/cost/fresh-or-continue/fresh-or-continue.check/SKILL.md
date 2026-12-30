@@ -27,7 +27,7 @@ fresh start. The rule is the one `fresh_start.py` uses; this skill runs its chec
    print(line if speak else 'continue: the rent has not yet reached the price of a fresh start')
    " "<transcript>"
    ```
-3. If the verdict says the fresh start pays now, write the handoff the verdict names, then start a new session with
+3. If the verdict says the fresh start may pay, write the handoff the verdict names, then start a new session with
    it. Writing a handoff is a file change: ask first.
 4. If the verdict says continue, say how far the rent is from the price. Do not change anything.
 
