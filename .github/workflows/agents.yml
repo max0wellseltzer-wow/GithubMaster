@@ -63,8 +63,11 @@ jobs:
           git config --global user.email "ghm-agent@users.noreply.github.com"
           git config --global init.defaultBranch main
           git config core.hooksPath .githooks
-      - name: the Agent SDK and pytest
-        run: python -m pip install --quiet claude-agent-sdk pytest
+      - name: the Agent SDK, pytest, and Claude Code (wake and bench-buyer start claude sessions of their own)
+        run: |
+          python -m pip install --quiet claude-agent-sdk pytest
+          npm install -g --silent @anthropic-ai/claude-code
+          claude --version
       - name: ${{ matrix.agent }}, once, under its caps (wall clock held to 320 minutes, inside this job's limit)
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
