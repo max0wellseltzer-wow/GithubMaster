@@ -1,5 +1,5 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	8bdd75f03e3e72af	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
+shared	939901d4bcbbe9b6	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, put in the default there, waits behind the one hook: two hooks fewer a session
 moments.base	d0e23ed54a6504e8	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 keel.os	0030131d513b78ef	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked

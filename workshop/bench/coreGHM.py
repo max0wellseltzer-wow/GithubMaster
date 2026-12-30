@@ -49,7 +49,7 @@ PRESET = "keel"
 SHARED = ("loadout/kits/hookkit.py", "loadout/settings_merge.py", "loadout/presets/experiments/keel/keel.json", LIST)
 # Bytes Claude is given by GithubMaster in the ordinary session below, and hooks started. Master bc974e363 (2026-12-26)
 # gave 296 for tools and the same for the rest. dietGHM (pull request 647) holds the same line moment by moment and for every piece.
-CEILING = {"start": 589, "prompts": 0, "tools": 247, "stops": 401, "hooks": 75}
+CEILING = {"start": 589, "prompts": 0, "tools": 247, "stops": 401, "hooks": 73}
 
 
 def members(root: Path = ROOT) -> list:

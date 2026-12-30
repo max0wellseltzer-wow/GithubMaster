@@ -155,6 +155,25 @@
    }
   },
   {
+   "piece": "reads.changed",
+   "kind": "auto",
+   "moment": "the owner sends a message and a file this session has seen was changed by somebody else",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "names the files to read again",
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/reads_changed.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
    "piece": "route.near",
    "kind": "auto",
    "moment": "the owner asks for a sleeping tool in words its own row does not know",
@@ -3688,6 +3707,7 @@
   ".claude/hooks/prices.json": "kits/limit/budget/budget.bill/prices.json",
   ".claude/hooks/read_outline.py": "kits/shrink/trim/trim.shell/read_outline.py",
   ".claude/hooks/read_search.py": "kits/find/reads/reads.search/read_search.py",
+  ".claude/hooks/reads_changed.py": "kits/find/reads/reads.changed/reads_changed.py",
   ".claude/hooks/reads_hash.py": "kits/find/reads/reads.hash/reads_hash.py",
   ".claude/hooks/recall_cited.py": "kits/find/recall/recall.cited/recall_cited.py",
   ".claude/hooks/recall_diffnote.py": "kits/find/recall/recall.diffnote/recall_diffnote.py",
