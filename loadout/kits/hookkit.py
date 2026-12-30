@@ -18,7 +18,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     code_of(command)                 the command as it runs: heredoc bodies written to a file (cat, tee) taken out,
                                      ones fed to an interpreter (python -, node, bash) kept
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
-    stopping(ev)                     the transcript's raw lines at Stop, a helper's own at SubagentStop
+    stopping(ev)                     the transcript's raw lines at Stop, a helper's own at SubagentStop and when it hands
+                                     its report back (PreToolUse of SubagentHandback), the report as its last text
+    send_back(ev, tag, text, lines)  refuse what stopping() read, once: a block at a stop, a deny at a hand-back
     result_text(block)               the text of one tool_result block (a string, or its text parts joined); None if none
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
@@ -444,15 +446,50 @@ def transcripts_home() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
 
 
+HAND_BACK = "SubagentHandback"     # auto mode: a helper gives its report to this tool, and no text of its own holds it
+
+
 def stopping(ev: dict) -> list:
     """The transcript rows of what is stopping: the helper's own at SubagentStop (the event's transcript_path is still the
-    main session's there), with the last message added when the file does not hold it yet. Raises OSError when unreadable."""
-    helper = ev.get("hook_event_name") == "SubagentStop"
-    lines = Path(str(ev.get("agent_transcript_path" if helper else "transcript_path"))).read_text(encoding="utf-8").splitlines()
+    main session's there), with the last message added when the file does not hold it yet. A helper in auto mode gives its
+    report to the SubagentHandback tool before it stops, so at SubagentStop it is out already: at that call (PreToolUse)
+    the report is the last message. The call names no agent_transcript_path; the file is subagents/agent-<id>.jsonl
+    beside the main one (Claude Code's hooks page, 2026-12-26). Raises OSError when unreadable, and at any other tool call."""
+    helper, own = ev.get("hook_event_name") in ("SubagentStop", "PreToolUse"), ev.get("agent_transcript_path")
     last = ev.get("last_assistant_message") if helper else None
+    if ev.get("hook_event_name") == "PreToolUse":
+        if ev.get("tool_name") != HAND_BACK:
+            raise OSError("not a hand-back: nothing is stopping")
+        last = (ev.get("tool_input") or {}).get("message")
+        main, who = Path(str(ev.get("transcript_path"))), str(ev.get("agent_id") or "").removeprefix("agent-")
+        own = own or main.with_suffix("") / "subagents" / f"agent-{who}.jsonl"
+    lines = Path(str(own if helper else ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
     if isinstance(last, str) and last.strip() and not any(json.dumps(last.strip()[-60:])[1:-1] in x for x in lines[-3:]):
         lines.append(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": last}]}}))
     return lines
+
+
+def send_back(ev: dict, tag: str, text: str, lines: list) -> dict | None:
+    """What stopping() read, refused with "[tag] text". A stop is blocked (stop_hook_active keeps that to once). A hand-back
+    is denied, and its event says nothing of an earlier refusal, so one is looked for in the helper's rows (the tag in what
+    it was told, or a hand-back that failed): a helper refused at every try ends with no report at all."""
+    if ev.get("hook_event_name") != "PreToolUse":
+        return block(f"[{tag}] {text}")
+    calls = set()
+    for line in lines:
+        try:
+            row = json.loads(line)
+            body = (row.get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        if row.get("type") != "assistant" and f"[{tag}]" in line:
+            return None
+        for part in body if isinstance(body, list) else []:
+            if isinstance(part, dict) and part.get("name") == HAND_BACK:
+                calls.add(part.get("id"))
+            elif isinstance(part, dict) and part.get("is_error") and part.get("tool_use_id") in calls:
+                return None
+    return deny(f"[{tag}] {text}")
 
 
 def result_text(block: dict) -> str | None:
