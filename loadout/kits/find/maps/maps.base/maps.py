@@ -1050,6 +1050,8 @@ def reply(ev: dict) -> dict | None:
             behind(top)
         return None
     db = opened(top, whole=event in ("UserPromptSubmit", "SessionStart"), also=tuple(me.held.get("files", [])))
+    if db is None and not store(top).exists() and 0 < len(listed(top)) <= SMALL and make(top):
+        db = opened(top)                                                  # a few files: made at once, in less than the wait for a process
     if db is None:
         behind(top)
     else:

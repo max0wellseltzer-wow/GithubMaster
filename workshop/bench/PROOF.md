@@ -7,7 +7,7 @@ and stacks). The per-piece ladder, always current: the `proofmap` offshoot (belo
 
 ## Round 2026-12-26 (branch claude/maps-at-their-moment): the right map comes up by itself
 
-`maps.base`, woken by five rows of `moments.base`. No model called; no real session measured. `workshop/research/2026-12-26_maps-at-their-moment/`.
+`maps.base`, woken by one row of `moments.base`. No model called; no real session measured. `workshop/research/2026-12-26_maps-at-their-moment/`.
 
 - `python -B workshop/research/2026-12-26_maps-at-their-moment/replay.py held`: 202 later commits as requests, spoke on 150, a right file named in 125; 999 ordinary
   requests about other projects, spoke on 31 (3.1%). The held half was scored three times while two faults were mended on the other half.

@@ -26,13 +26,17 @@ regression is marked as a guard, not a gain.
 | Open PRs brought to a decision | prs.undecided | GitHub API, card marker | 29 | 29 | 5 or fewer | 5.8x fewer | pr-lander |
 | Open PRs conflict-free | prs.conflicting | GitHub mergeable_state | 4 | 4 | 0 | all | pr-lander |
 | Undone items sorted | undone.triage | UNDONE.md headers | 94 | 94 | 19 or fewer | 5x fewer | undone-sweeper |
-| Undone items waiting on Max | undone.waits_max | UNDONE.md headers | 165 | 165 | 33 or fewer | 5x fewer | undone-sweeper |
+| Undone items waiting on Max | undone.waits_max | UNDONE.md headers | 165 | 165 | none: Max decides | shown, not targeted | weekly page, undone-sweeper's menu |
 | Sibling workspaces healthy | fleet.faults | doctorGHM.py per sibling | 21 | 21 | 4 or fewer | 5.3x fewer | fleet-keeper |
 | Vendored skill-maestro current | fleet.maestro_behind | CHANGELOG versions | 1 (v20.1.6 vs v20.2.2) | 1 | 0 | all | fleet-keeper |
 | Findings reach a consumer (glue) | glue.unrouted | agentsGHM PAIRS | 20 of 27 | 11 | 4 or fewer | 5x fewer | loom |
 | The gate holds | verify.failed | verifyGHM.py --json | 1 (speed) | 0 (VERIFY OK, 8 proofs) | 0 | guard | wake, loom, sharpen, door-keeper, skill-tuner |
 | Workspace clinic | clinic.findings | ghm clinic over ghm list | Max's PC only | Max's PC only | 20% of launch | 5x fewer | clinic-rounds |
 | Max's asks answered | asked.open | ASKED.md | 14 | 14 | shown on the weekly page | none | (routed, not owned) |
+
+Why two numbers have no target. A target of 33 on the items waiting on Max (the first draft had one) could only be
+met by an agent closing his decisions for him, and an agent editing a meter could meet any target. So the waits are
+shown on the weekly page and in undone-sweeper's menu, and the meters are protected (RULES.md, JUDGES in agentsGHM.py).
 
 Notes on the numbers.
 

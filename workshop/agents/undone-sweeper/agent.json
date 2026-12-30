@@ -28,10 +28,6 @@
     "undone.triage": [
       "<=",
       19
-    ],
-    "undone.waits_max": [
-      "<=",
-      33
     ]
   },
   "synergy": "The 199 'a session could do it' items become factory tickets through loom's route, and the decision menu is what the weekly page shows. Closing stale waits keeps pr-lander and bench-buyer from redoing settled work.",

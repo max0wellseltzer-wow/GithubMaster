@@ -5,6 +5,9 @@ Targets:
 {{TARGETS}}
 Caps: {{CAPS}}. Report: {{REPORT}}.
 
+Start from `python -B workshop/bench/nextGHM.py`: its first section, "Owed first", lists every owed vow and every
+crown line for the default preset with the command that buys it; the risk ranking below it is for what is left.
+
 What I already found, so you do not re-read it:
 - crownGHM missing keel (11 lines): 6 more each of hard-cloud (haiku) for keel, bone-ledger and spark-long; long-cloud
   (sonnet) for keel and bone-ledger; recall (haiku) for keel and bone-ledger; SWE-bench Verified (swe_arms.py run) for

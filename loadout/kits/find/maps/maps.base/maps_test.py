@@ -320,6 +320,12 @@ def selftest() -> int:
     bare.mkdir(parents=True)
     says("a folder without git was answered", maps.reply({"hook_event_name": "UserPromptSubmit", "prompt": "make `load_prices` faster", "cwd": str(bare)}) is None)
 
+    little = kit.scratch() / "little"
+    fill(little, {"a_price.py": "def price_of_pear():\n    pass\n"})
+    kit.git(little, "init", "-q")
+    got = words(maps.reply({"hook_event_name": "UserPromptSubmit", "prompt": "why is `price_of_pear` wrong", "session_id": "l", "cwd": str(little)}) or {})
+    says(f"a repo of a few files waits for its map: {got!r}", "a_price.py:1" in got)
+
     # the tie-breaker: off by itself, never believed beyond its list
     options = ["shop/a.py: one", "shop/b.py: two"]
     says("Haiku's word is taken beyond the list", [maps.picked(a, options) for a in ("2", " 1.", "0", "3", "both 1 and 2", "rm -rf /", None, "shop/b.py")] == [options[1], options[0], "", "", "", "", "", ""])

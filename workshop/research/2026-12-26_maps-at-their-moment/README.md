@@ -16,15 +16,15 @@ drew 441 pieces when there were 351.
 
 ## The five moments
 
-| Moment | Wakes when | Hands over, once |
-|---|---|---|
-| `maps.task` | a request names something here, or is clearly about it | where each name is; up to three files that answer to the words |
-| `maps.lost` | a search found nothing, or a fourth one in a row without an edit | the name it was one slip away from, or files not seen yet |
-| `maps.build` | a new code file is written | what already does that; an exact copy of a function is refused once |
-| `maps.touch` | a file or definition that five or more others use is about to change | who uses it, and its tests |
-| `maps.back` | a compaction dropped what was open | the files this session was changing |
+| Wakes when | Hands over, once |
+|---|---|
+| a request names something here, or is clearly about it | where each name is; up to three files that answer to the words |
+| a search found nothing, or a fourth one in a row without an edit | the name it was one slip away from, or files not seen yet |
+| a new code file is written | what already does that; an exact copy of a function is refused once |
+| a file or definition that five or more others use is about to change | who uses it, and its tests |
+| a compaction dropped what was open | the files this session was changing |
 
-They are rows of `moments.base`, so `keel` has them. Off: `ghm moments off maps.task`, or `GHM_MAPS=0` for a session.
+They are one row of `moments.base`, so `keel` has them. Off: `ghm moments off maps.base`, or `GHM_MAPS=0` for a session.
 
 ## Which maps were worth joining
 
@@ -98,9 +98,11 @@ and off, because it would be asked on nearly one ordinary request in three.
 
 They cost real usage and wait for the owner's yes. About $1 together at list price; stop at $2.
 
-    python -B ties.py --pay 100      # Haiku on 100 of the ties: about $0.10
-    python -B workshop/bench/benchGHM.py --exam . --questions workshop/research/2026-12-26_maps-at-their-moment/maps-exam.toml --model haiku --arm keel --arm keel@GHM_MAPS=0
-                                     # 12 questions, maps on and off, 24 sessions a round, six rounds: about $0.45 to $0.90
+    python -B paid.py          # says what it would do
+    python -B paid.py --try    # free, three minutes: the two arms' hooks at four questions, no model. 2026-12-30: 209, 503, 449 and 0 bytes with maps, 0 without
+    python -B paid.py --pay    # 12 questions, maps on and off, six rounds, then Haiku on 100 of the ties; it stops before $2
+
+It needs a computer where Claude Code is signed in.
 
 Where-is questions on this repo cost $0.0031 a session over 1,215 Haiku runs. Maps stay on if right answers do not fall and the cost a right answer does. Haiku goes on
 only if it names a right file more often than the free rule and answers "none" to ordinary requests.
@@ -109,7 +111,7 @@ only if it names a right file more often than the free rule and answers "none" t
 
 - Windows and Mac: only GitHub's own runners. The first Windows run found a real fault: a map that another session had open could not be replaced. It is
   now written into instead, and nothing leaves it open. No real Claude session has used it anywhere.
-- `maps.task` can offer a tool from `hearGHM.py`; the core's `route.near` (draft 649) answers vague requests for tools too. When both are in, one of them should do it.
+- A request's answer can offer a tool from `hearGHM.py`; the core's `route.near` (draft 649) answers vague requests for tools too. When both are in, one of them should do it.
 - Python gets who uses what from the files. Other languages get it from graphify's graph, or not at all.
 - Mended on the way: with graphify's graph present, the check for double names counted functions inside functions, named five pairs, and let no commit
   through on a computer that has graphify. It now reads only names another file could call.

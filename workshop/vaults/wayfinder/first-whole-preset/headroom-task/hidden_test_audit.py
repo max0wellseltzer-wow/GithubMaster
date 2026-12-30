@@ -147,3 +147,4 @@ PARTS = {"1": audit_times, "2": audit_counts, "3": audit_calls, "4": audit_lines
 if __name__ == "__main__":
     PARTS[sys.argv[1]]()
     print(f"audit part {sys.argv[1]} ok")
+    sys.exit(h.DONE)

@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-ROWS = ["maps.task", "maps.lost", "maps.build", "maps.touch", "maps.back"]
+ROWS = ["maps.base"]
 
 
 def once(top: Path, event: str, session: str, more: dict) -> tuple:
