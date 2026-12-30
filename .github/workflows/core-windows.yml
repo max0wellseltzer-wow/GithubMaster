@@ -2,7 +2,7 @@
 name: core on windows
 on:
   push:
-    branches: [claude/ghm-core-windows-timing]
+    branches: [claude/ghm-core-windows-2]
 permissions:
   contents: read
 jobs:
