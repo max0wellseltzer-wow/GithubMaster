@@ -7,8 +7,15 @@
     python -B workshop/agents/agentsGHM.py signals [--json] [--slow]  each meter's open findings as work items, each named
                                                                       with the consumer that should act on it (the glue bus)
     python -B workshop/agents/agentsGHM.py launch AGENT [--dry-run] [--max-usd N] [--resume] [--again "WHY"]
+    python -B workshop/agents/agentsGHM.py brief AGENT [--resume] [--again "WHY"]
+                                                                      the same agent for plain Claude Code (no SDK, no
+                                                                      API key): its task is written into its worktree
+    python -B workshop/agents/agentsGHM.py check AGENT --record       after a by-hand session: the judged receipt
     python -B workshop/agents/agentsGHM.py next [--dry-run] [--max-usd N]   the first agent in launch order with no DONE
                                                                       receipt: one bounded launch per call
+    python -B workshop/agents/agentsGHM.py seed > workshop/agents/SEED.svg
+                                                                      the constitution's centre and the six articles
+                                                                      this work wrote, drawn as a Seed of Life
     python -B workshop/agents/agentsGHM.py --selftest                 policy, parsers, targets and a stand-in launch: no tokens
 
 An agent is a folder beside this file: agent.json (model, tools, caps, metrics with targets, what it may push),
@@ -611,8 +618,41 @@ def ensure_sdk(argv: list) -> None:
                  "pip install claude-agent-sdk")
 
 
-def worktree(cfg: dict, resume: bool) -> tuple[Path, str]:
+OWN_FILES = ("workshop/agents/receipts/", "workshop/agents/reports/")    # what a launch itself writes: not the agent's work
+
+
+def holds_work(path: Path) -> list:
+    """The files in an agent's worktree that are the agent's work: changed since it left master, committed or not,
+    other than the launch's own receipt and report. [] for a worktree a failed launch left behind."""
+    changed = git(path, "diff", "--name-only", "origin/master...HEAD").splitlines()
+    # -uall: an untracked folder is listed file by file (plain --porcelain says "?? workshop/" for a new receipt, which
+    # looked like work and kept a failed launch's worktree on an old master: seen on Max's PC 2026-12-30)
+    changed += [line[3:].strip().strip('"') for line in git(path, "status", "--porcelain", "-uall").splitlines()
+                if len(line) > 3]
+    return sorted({f for f in changed if f and not f.startswith(OWN_FILES)})
+
+
+def own_checkout(path: Path) -> bool:
+    """True when PATH is a git worktree of its own. A folder whose .git is gone is not: git would quietly act on the
+    checkout around it (seen 2026-12-30 on Max's PC: 'validation failed ... agent-pr-lander/.git does not exist')."""
+    top = git(path, "rev-parse", "--show-toplevel")
+    return bool(top) and Path(top).resolve() == path.resolve()
+
+
+def worktree(cfg: dict, resume: bool, again: bool = False) -> tuple[Path, str]:
     path = ROOT / ".claude/worktrees" / f"agent-{cfg['name']}"
+    if path.exists() and not own_checkout(path):
+        aside = path.with_name(f"{path.name}.stale-{dt.datetime.now():%Y%m%d-%H%M%S}")
+        path.rename(aside)                      # set aside, never deleted: whatever is in it stays readable
+        subprocess.run(["git", "-C", str(ROOT), "worktree", "prune"], stdin=subprocess.DEVNULL, capture_output=True)
+        print(f"note: {path} was no git worktree any more; moved to {aside.name}, a fresh one is made")
+    elif path.exists() and again and not resume and not holds_work(path):
+        old = git(path, "rev-parse", "--abbrev-ref", "HEAD")
+        subprocess.run(["git", "-C", str(ROOT), "worktree", "remove", "--force", str(path)], stdin=subprocess.DEVNULL,
+                       capture_output=True)
+        if old.startswith("agents/"):
+            subprocess.run(["git", "-C", str(ROOT), "branch", "-D", old], stdin=subprocess.DEVNULL, capture_output=True)
+        print(f"note: {path.name} held no work (a failed launch's receipt at most): made fresh from today's master")
     if path.exists():
         if not resume:
             raise SystemExit(f"REFUSED: {path} exists from an earlier launch. --resume to go on there, or remove it "
@@ -632,7 +672,8 @@ def worktree(cfg: dict, resume: bool) -> tuple[Path, str]:
 
 async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str, log: Path, since: str) -> dict:
     """One Agent SDK session under the caps; returns {status, cost, turns, session_id, result, stop}."""
-    from claude_agent_sdk import ClaudeAgentOptions, ClaudeSDKClient, HookMatcher, ResultMessage, SystemMessage
+    from claude_agent_sdk import (AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, HookMatcher, ResultMessage,
+                                  SystemMessage)
 
     async def guard(event, tool_use_id, context):
         ok, why = policy(cfg, event.get("tool_name", ""), event.get("tool_input") or {}, cwd, since)
@@ -654,6 +695,7 @@ async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str,
         env={"GHM_AGENT": cfg["name"], "GHM_AGENT_SINCE": since, "GHM_HOME": str(cwd)},
     )
     out = {"status": "FAILED", "cost": None, "turns": None, "session_id": resume_id, "result": "", "stop": ""}
+    began = time.monotonic()
     log.parent.mkdir(parents=True, exist_ok=True)
     with log.open("a", encoding="utf-8") as fh:
         async with ClaudeSDKClient(options=options) as client:
@@ -662,6 +704,9 @@ async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str,
                 fh.write(json.dumps({"type": type(msg).__name__, "data": getattr(msg, "__dict__", str(msg))},
                                     default=str) + "\n")
                 data = getattr(msg, "data", None)
+                if isinstance(msg, AssistantMessage):
+                    for line in progress(msg.content, time.monotonic() - began):
+                        print(line, flush=True)
                 if isinstance(msg, SystemMessage) and isinstance(data, dict) and data.get("session_id"):
                     out["session_id"] = data["session_id"]
                 if isinstance(msg, ResultMessage):
@@ -672,7 +717,128 @@ async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str,
     return out
 
 
-def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=(), runner=None) -> int:
+def progress(blocks, seconds: float) -> list:
+    """One short line per tool the agent uses, so the window where it was launched shows it is alive and what it does
+    (it said nothing for hours before). Blocks are read by their fields, so a stand-in needs no SDK."""
+    lines = []
+    for block in blocks or []:
+        name, args = getattr(block, "name", None), getattr(block, "input", None)
+        if not name or not isinstance(args, dict):
+            continue
+        what = args.get("command") or args.get("file_path") or args.get("pattern") or args.get("description") or ""
+        what = " ".join(str(what).split())
+        lines.append(f"  [{int(seconds // 60):>3} min] {name}: {what[:90] + ('...' if len(what) > 90 else '')}".rstrip(": "))
+    return lines
+
+
+BRIEF = ".claude/agent-brief.md"        # where `brief` puts an agent's whole task for a plain Claude Code session
+
+
+def write_brief(cfg: dict, wt: Path, branch: str, system: str, first: str, before: dict) -> int:
+    """The plain-Claude-Code way to run an agent: no SDK, no API key, no helper. The task (rules, role, first message)
+    goes into the agent's worktree, git is told to ignore it, and the steps are printed. `check NAME --record` judges
+    the work afterwards exactly as a launch would."""
+    name = cfg["name"]
+    (wt / ".claude").mkdir(exist_ok=True)
+    (wt / BRIEF).write_text(
+        f"# Your task in this session: agent {name}\n\n"
+        "You were started by hand in plain Claude Code (no Agent SDK), so nothing enforces your caps for you: keep them\n"
+        "yourself. Stop when the targets hold, when a cap is reached, or when nothing more can be done; then write your\n"
+        "report and end the session.\n\n" + system + "\n\n---\n\n# First message\n\n" + first + "\n", encoding="utf-8")
+    exclude = Path(git(wt, "rev-parse", "--git-common-dir") or ROOT / ".git")
+    exclude = (exclude if exclude.is_absolute() else wt / exclude) / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    have = exclude.read_text(encoding="utf-8") if exclude.exists() else ""
+    if BRIEF not in have.splitlines():
+        exclude.write_text(have + ("" if not have or have.endswith("\n") else "\n") + BRIEF + "\n", encoding="utf-8")
+    write_receipt(cfg, ROOT, tree=False, rec={
+        "status": "BRIEFED", "branch": branch, "worktree": str(wt), "model": "plain claude code", "before": before,
+        "targets": cfg["targets"], "report": f"workshop/agents/reports/{name}.md"})
+    print(f"BRIEF READY: {wt / BRIEF}\n"
+          f"1. cd \"{wt}\"\n"
+          f"2. claude \"Read {BRIEF} and do the task it gives you, to the end.\"\n"
+          f"3. when that session has ended, back in {ROOT}:\n"
+          f"   python -B workshop/agents/agentsGHM.py check {name} --record")
+    return 0
+
+
+def record_check(name: str, ok: bool, res: dict) -> str:
+    """`check NAME --record`: the judged result of a by-hand run becomes the agent's receipt, so `next` moves on."""
+    cfg, old = agent(name), receipt_of(name)
+    wt = Path(old.get("worktree") or ROOT)
+    wt = wt if wt.is_dir() else ROOT
+    touched = judge_touched(wt, name) if wt != ROOT else []
+    status = "VOID" if touched else "DONE" if ok else "STOPPED"
+    write_receipt(cfg, wt, {**old, "status": status, "after": res, "targets": cfg["targets"],
+                            "stop": f"changed what judges it: {', '.join(touched)}" if touched else "checked by hand"})
+    return status
+
+
+SEED = (16, 20, 21, 22, 23, 24, 25)     # the centre article, then the six this work wrote, clockwise from the top
+PETALS = ("a run ends, and ends honest", "no number is made up", "the stop says what it knows",
+          "a finding that stops someone reaches someone", "anyone can act on it", "caps kept by hand too")
+
+
+def seed_centres(r: float, c: float = 0.0) -> list:
+    """The Seed of Life: one circle and six of the same size around it, each through the centre and its two
+    neighbours' centres (the six centres are a regular hexagon of side r)."""
+    import math
+    return [(c, c)] + [(round(c + r * math.cos(math.radians(60 * k - 90)), 3),
+                        round(c + r * math.sin(math.radians(60 * k - 90)), 3)) for k in range(6)]
+
+
+def seed_svg(text: str) -> str:
+    """CONSTITUTION.md drawn as a Seed of Life: Max's words (article 16) in the centre, the six articles born from the
+    agents' work around it, the six petals where neighbours overlap named below. Made from the page, never by hand:
+    the selftest fails when workshop/agents/SEED.svg no longer matches it."""
+    import html
+    import math
+    titles = {int(n): t.strip().rstrip(".") for n, t in re.findall(r"^### (\d+)\. (.+)$", text, re.M)}
+    missing = [n for n in SEED if n not in titles]
+    if missing:
+        raise SystemExit(f"REFUSED: CONSTITUTION.md has no article {missing[0]}")
+
+    def lines(words: str, width: int) -> list:
+        out = [""]
+        for word in words.split():
+            out[-1:] = [out[-1] + " " + word] if len(out[-1]) + len(word) < width else [out[-1], word]
+        return [line.strip() for line in out if line.strip()]
+
+    def say(x, y, size, words, more="") -> str:
+        """A line of text over a halo of the page's colour, drawn as two layers so every viewer shows it."""
+        at = f'x="{x:.1f}" y="{y:.1f}" font-size="{size}"{more}'
+        return (f'<text {at} fill="#fbf8f1" stroke="#fbf8f1" stroke-width="3" stroke-linejoin="round">{html.escape(words)}'
+                f'</text><text {at}>{html.escape(words)}</text>')
+
+    def label(x, y, n, size, width) -> str:
+        rows = [f"{n}."] + lines(titles[n], width)
+        top = y - (len(rows) - 1) * size * 0.6
+        return "".join(say(x, top + i * size * 1.2, size, row, ' font-weight="bold"' if i == 0 else "")
+                       for i, row in enumerate(rows))
+    r, c, wide = 110, 2 * 110 + 24, 600
+    centres = [(x + wide / 2 - c, y) for x, y in seed_centres(r, c)]
+    foot = c + 2 * r + 36
+    parts = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{wide}" height="{foot + 150}" viewBox="0 0 {wide} {foot + 150}"'
+             ' font-family="Georgia, serif" text-anchor="middle" fill="#222">',
+             '<rect width="100%" height="100%" fill="#fbf8f1"/>',
+             f'<circle cx="{wide / 2}" cy="{c}" r="{2 * r}" fill="none" stroke="#8a7a52" stroke-width="2"/>']
+    for i, (x, y) in enumerate(centres):
+        hue = "#c9a227" if i == 0 else "#2f5d8a"
+        parts.append(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{hue}" fill-opacity="0.10" stroke="{hue}" stroke-width="1.5"/>')
+    parts.append(label(wide / 2, c, SEED[0], 12, 18))
+    for k, n in enumerate(SEED[1:]):
+        a = math.radians(60 * k - 90)
+        parts.append(label(wide / 2 + 1.5 * r * math.cos(a), c + 1.5 * r * math.sin(a), n, 11.5, 19))
+    parts.append(say(wide / 2, foot, 13, "Where neighbours overlap", ' font-weight="bold"'))
+    for k, words in enumerate(PETALS):
+        a, b = SEED[1 + k], SEED[1 + (k + 1) % 6]
+        parts.append(say(wide / 2, foot + 22 + k * 18, 12, f"{a} + {b}: {words}"))
+    parts.append(f'<text x="{wide / 2}" y="{foot + 138}" font-size="10" fill="#777">made by agentsGHM.py seed from CONSTITUTION.md'
+                 '; every article is held by code the checkup verifies</text></svg>')
+    return "\n".join(parts) + "\n"
+
+
+def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=(), runner=None, plain=False) -> int:
     cfg = agent(name)
     if max_usd is not None:
         cfg["max_usd"] = float(max_usd)
@@ -684,7 +850,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
         print(f"REFUSED: {name} is {old['status']} ({old.get('ended', '?')}). An agent runs once; "
               f"--again \"<why>\" for one more bounded run.")
         return 1
-    if old.get("status") in ("CAPPED", "STOPPED", "FAILED") and not (resume or again):
+    if old.get("status") in ("CAPPED", "STOPPED", "FAILED", "BRIEFED", "VOID") and not (resume or again):
         print(f"REFUSED: {name} stopped {old['status']} at {old.get('ended', '?')}: --resume goes on in the same session, "
               f"--again \"<why>\" starts a new one.")
         return 1
@@ -701,10 +867,10 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
         if not dry_run:
             write_receipt(cfg, ROOT, {"status": "NOTHING TO DO", "before": before, "after": before, "targets": cfg["targets"]})
         return 0
-    if not dry_run and runner is None:
+    if not dry_run and runner is None and not plain:
         ensure_sdk(list(argv))
     since = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
-    wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again))
+    wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again), bool(again))
     caps = f"{cfg['max_turns']} turns, ${cfg['max_usd']:.0f} for this session, {cfg['max_minutes']} minutes"
     caps += (f", ${cfg['bench_usd']:.0f} of bench runs (enforced from usage.d rows)" if cfg.get("bench_usd") else ", no bench runs")
     values = {"NAME": name, "GOAL": cfg["goal"], "BRANCH": branch, "WORKTREE": wt, "GHM": wt,
@@ -714,6 +880,8 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
               "BENCH": f"{cfg.get('bench_usd', 0):.0f}"}
     system = fill((HERE / "RULES.md").read_text(encoding="utf-8") + "\n\n" + (cfg["dir"] / "system.md").read_text(encoding="utf-8"), values)
     first = fill((cfg["dir"] / "first.md").read_text(encoding="utf-8"), values)
+    if plain:
+        return write_brief(cfg, wt, branch, system, first, before)
     if dry_run:
         print(f"DRY RUN {name}: model {cfg['model']} effort {cfg.get('effort')}, tools {', '.join(cfg['tools'])}, caps {caps}"
               + (f"\nmissing on PATH: {', '.join(missing)}" if missing else "")
@@ -768,7 +936,14 @@ def why_stopped(rec: dict) -> str:
     said = f"{stop} {rec.get('last_words') or ''}".strip()
     lines = [f"why: {said[-600:] or 'the session gave no reason'}"]
     low, who = said.lower(), rec.get("agent", "AGENT")
-    if os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing|workspace", low):
+    if "not scoped to a workspace" in low or "anthropic-workspace-id" in low:
+        lines.append("fix: this API key needs its workspace's ID sent along. Set it in this window: "
+                     "$env:ANTHROPIC_CUSTOM_HEADERS = \"anthropic-workspace-id: wrkspc_...\" (console.anthropic.com > "
+                     f"Settings > Workspaces), or use a key made inside a workspace. Then: launch {who} --again \"key fixed\"")
+    elif re.search(r"hit your .*limit|usage limit|rate limit", low):
+        lines.append("fix: the Claude plan's usage limit is reached. Wait for the time it names, or pay by API key "
+                     f"(ANTHROPIC_API_KEY). Then: launch {who} --again \"limit reset\"")
+    elif os.environ.get("ANTHROPIC_API_KEY") and re.search(r"credit|api key|x-api-key|401|403|billing", low):
         lines.append("fix: the session used ANTHROPIC_API_KEY. Top up that key's credits, or to use your Claude login "
                      "clear it in this window ($env:ANTHROPIC_API_KEY = $null in PowerShell), then: launch "
                      f"{who} --again \"key fixed\"")
@@ -787,11 +962,13 @@ def judge_touched(wt: Path, name: str) -> list:
     return sorted(f for f in changed - own if any(f == p or f.startswith(p) for p in PROTECTED))
 
 
-def write_receipt(cfg: dict, root: Path, rec: dict) -> None:
+def write_receipt(cfg: dict, root: Path, rec: dict, tree: bool = True) -> None:
     rec = {"agent": cfg["name"], "ended": dt.datetime.now().isoformat(), **rec}
     text = json.dumps(rec, indent=2, default=str) + "\n"
     DATA.mkdir(parents=True, exist_ok=True)
     (DATA / f"{cfg['name']}.json").write_text(text, encoding="utf-8")
+    if not tree:                        # a brief's receipt: kept beside the others, written into no checkout
+        return
     target = root / "workshop/agents/receipts" / f"{cfg['name']}.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
@@ -799,8 +976,11 @@ def write_receipt(cfg: dict, root: Path, rec: dict) -> None:
         report = root / rec.get("report", "")
         paths = [str(target)] + ([str(report)] if rec.get("report") and report.is_file() else [])
         subprocess.run(["git", "-C", str(root), "add", *paths], stdin=subprocess.DEVNULL, capture_output=True)
-        subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", f"agents: {cfg['name']} receipt ({rec['status']})"],
-                       stdin=subprocess.DEVNULL, capture_output=True)
+        done = subprocess.run(["git", "-C", str(root), "commit", "-q", "-m", f"agents: {cfg['name']} receipt ({rec['status']})"],
+                              stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if done.returncode != 0:        # said, never swallowed: on Max's PC the gate refused these commits unseen
+            said = " ".join((done.stdout + done.stderr).split())[-300:] or f"exit {done.returncode}"
+            print(f"note: the receipt was not committed on its branch ({said}); it is kept at {target} and in {DATA}")
 
 
 # ---------------------------------------------------------------- the glue bus
@@ -925,6 +1105,41 @@ def selftest() -> int:
           and "why: is_error: Not logged in" in why_stopped({"agent": "wake", "stop": "is_error:", "last_words": "Not logged in"})
           and "claude once and log in" in why_stopped({"agent": "wake", "last_words": "Not logged in · Please run /login"}),
           "a stopped launch says why and the fix")
+    check("anthropic-workspace-id: wrkspc_" in why_stopped({"agent": "wake", "last_words": "API Error: 400 This API key is not "
+                                                             "scoped to a workspace, so this request must include ..."})
+          and "usage limit is reached" in why_stopped({"agent": "wake", "last_words": "You've hit your weekly limit · resets "
+                                                        "Dec 31, 9am (America/New_York)"}),
+          "a key without its workspace and a used-up plan each get their own fix, not 'top up credits'")
+    import math
+    pts = seed_centres(1.0)
+    ring = pts[1:]
+    check(all(abs(math.dist(pts[0], p) - 1) < 1e-3 for p in ring)
+          and all(abs(math.dist(ring[k], ring[(k + 1) % 6]) - 1) < 1e-3 for k in range(6)),
+          "the Seed of Life: six circles through the centre and through their neighbours' centres")
+    page = (ROOT / "CONSTITUTION.md").read_text(encoding="utf-8")
+    drawn = HERE / "SEED.svg"
+    check(seed_svg(page).count("<circle") == 8 and (not drawn.exists() or drawn.read_text(encoding="utf-8") == seed_svg(page)),
+          "SEED.svg is drawn from CONSTITUTION.md as it is now (redraw: agentsGHM.py seed > workshop/agents/SEED.svg)")
+    tool = type("Block", (), {"name": "Bash", "input": {"command": "git   fetch origin " + "x" * 200}})()
+    said = progress([tool, type("Text", (), {"text": "thinking"})()], 754)
+    check(len(said) == 1 and said[0].startswith("  [ 12 min] Bash: git fetch origin xx") and said[0].endswith("...")
+          and len(said[0]) < 130, "each tool the agent uses is one short line in the launch window")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "r"
+        for args in (["init", "-q", str(repo)], ["-C", str(repo), "commit", "-q", "--allow-empty", "-m", "base"]):
+            subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", *args], capture_output=True)
+        wt = repo / "wt"
+        subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", "-b", "agents/t", str(wt)], capture_output=True)
+        subprocess.run(["git", "-C", str(wt), "update-ref", "refs/remotes/origin/master", "HEAD"], capture_output=True)
+        (wt / "workshop/agents/receipts").mkdir(parents=True)
+        (wt / "workshop/agents/receipts/t.json").write_text("{}")
+        empty = holds_work(wt) == [] and own_checkout(wt)
+        (wt / "fix.py").write_text("x")
+        work = holds_work(wt) == ["fix.py"]
+        stray = repo / "stray"
+        stray.mkdir()
+        check(empty and work and not own_checkout(stray),
+              "a failed launch's receipt is no work; a real file is; a folder without its .git is no worktree")
     check(next_agent([("a", "DONE"), ("b", ""), ("c", "")])[0] == "b" and next_agent([("a", "CAPPED"), ("b", "")])[0] == ""
           and next_agent([("a", "NOTHING TO DO")])[1].startswith("ALL DONE"), "next: launch order, a stopped agent waits")
     with tempfile.TemporaryDirectory() as tmp:
@@ -1039,11 +1254,17 @@ def main(argv: list) -> int:
     c = sub.add_parser("check")
     c.add_argument("agent")
     c.add_argument("--root", default="")
+    c.add_argument("--record", action="store_true")
+    br = sub.add_parser("brief")
+    br.add_argument("agent")
+    br.add_argument("--resume", action="store_true")
+    br.add_argument("--again", default="")
     s = sub.add_parser("signals")
     s.add_argument("--json", action="store_true")
     s.add_argument("--slow", action="store_true")
     s.add_argument("--root", default="")
     sub.add_parser("list")
+    sub.add_parser("seed")
     la = sub.add_parser("launch")
     la.add_argument("agent")
     la.add_argument("--dry-run", action="store_true")
@@ -1073,6 +1294,8 @@ def main(argv: list) -> int:
         print(board_text(res, targets))
         ok = all(holds(res[k]["value"], t, (start.get(k) or {}).get("value")) for k, t in targets.items())
         print(("DONE" if ok else "NOT DONE") + f": {a.agent}")
+        if a.record:
+            print(f"receipt: {record_check(a.agent, ok, res)}")
         return 0 if ok else 1
     if a.cmd == "signals":
         items = signals(context(a.root or None, slow=a.slow))
@@ -1092,6 +1315,11 @@ def main(argv: list) -> int:
         return 0
     if a.cmd == "launch":
         return launch(a.agent, a.dry_run, a.max_usd, a.resume, a.again, argv)
+    if a.cmd == "seed":
+        sys.stdout.write(seed_svg((ROOT / "CONSTITUTION.md").read_text(encoding="utf-8")))
+        return 0
+    if a.cmd == "brief":
+        return launch(a.agent, resume=a.resume, again=a.again, plain=True)
     if a.cmd == "next":
         name, why = next_agent([(cfg["name"], receipt_of(cfg["name"]).get("status", "")) for cfg in agents()])
         print(why)
@@ -1105,6 +1333,9 @@ def next_agent(ranked: list) -> tuple[str, str]:
     for name, status in ranked:
         if status in ("DONE", "NOTHING TO DO"):
             continue
+        if status == "BRIEFED":
+            return "", (f"WAITING: {name} is being done by hand in Claude Code. When that session has ended: "
+                        f"agentsGHM.py check {name} --record")
         if status:
             return "", (f"WAITING: {name} stopped {status}. Go on with: agentsGHM.py launch {name} --resume, "
                         f"or start it fresh with --again \"<why>\"")
