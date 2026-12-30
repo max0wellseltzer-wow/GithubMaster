@@ -34,7 +34,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm moments [<words>|off <piece>|on <piece>]   the pieces asleep in this workspace, and the moment each wakes at
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
-    ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm prune [--days N]             pieces that woke and changed nothing, or never spoke, in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
     ghm lens [make|check|need ...]   small GithubMasters made from this one, each only what one folder needs (lensGHM)
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
@@ -1059,8 +1059,8 @@ def standing(repo: Path) -> dict:
         found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
     record = repo / ".claude" / "preset.txt"
     out["preset"] = (record.read_text(encoding="utf-8").split() or [None])[0] if record.is_file() else None
-    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line)[0],
-                      "remedy": said(doctor.remedy(line)[1], repo)} for line in found]
+    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line, repo)[0],
+                      "remedy": said(doctor.remedy(line, repo)[1], repo)} for line in found]
     out["alive"] = not found
     if any(fault["fix_does_it"] for fault in out["faults"]):
         out["next"], out["next_why"] = said("ghm fix {ws}", repo), "repairs what it can, then says what is left"
@@ -1245,8 +1245,8 @@ def fix(argv: list) -> int:
     if not before:
         print(f"{repo.as_posix()}: alive\nNOTHING TO FIX")
         return 0
-    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line)[0] else 'yours'}: "  # noqa: E731
-                                  f"{said(doctor.remedy(line)[1], repo)}\n" for line in found)
+    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line, repo)[0] else 'yours'}: "  # noqa: E731
+                                  f"{said(doctor.remedy(line, repo)[1], repo)}\n" for line in found)
     if plan:
         print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}\n{lines(before)}PLAN ONLY: nothing was changed")
         return 0
@@ -1255,7 +1255,7 @@ def fix(argv: list) -> int:
     did += [f"took the twin hook {name} out of .claude/settings.local.json" for name in doctor.untwin(repo)]
     again = (["applyGHM.py", str(repo)], "stack") if apply.chosen(repo)[0] else \
             (["presets/presetGHM.py", *recorded_preset(repo)], "preset") if recorded_preset(repo) else None
-    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and again:
+    if any(doctor.remedy(line, repo)[0] for line in doctor.faults(repo)) and again:
         done = subprocess.run([sys.executable, "-B", str(tool(again[0][0])), *again[0][1:]], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
         last = ((done.stdout if not done.returncode else done.stderr or done.stdout).strip().splitlines() or ["no output"])[-1]
@@ -1492,6 +1492,7 @@ REPORTS = {
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
+    "wakes": ("bench/wakesGHM.py", "what wakes each piece, and what Claude did next (wakes asleep, wakes ears)"),
     "ladder": ("bench/ladderGHM.py", "every piece on a ladder of proof, and which to prove next"),
     "lensproof": ("bench/lensproofGHM.py", "whether a small GithubMaster does what the whole one does: <preset or piece>"),
     "lineage": ("bench/lineageGHM.py", "the pieces' family tree: tree, or stale for what has no recent proof"),

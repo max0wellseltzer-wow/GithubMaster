@@ -10,13 +10,15 @@
 
 A cue is one of
     file:GLOB     a Read, Edit or Write of a path that matches (src/pay/*.py, *.sql, conftest.py)
+    edit:GLOB     the same when it is about to be written, moved or deleted, by a tool or a shell command; never a Read
     cmd:REGEX     a shell command that matches              (written without spaces: \\s for one)
     fail:REGEX    the output of a shell command that failed, or printed an error line
     prompt:REGEX  the person's own words
 The model reads `[cue o1, set 2026-12-24] <reminder>` beside that very call, once a session. A capsule ends after
 DAYS (30, or --days), after one showing with --once, or with drop. Kept in the clone's git folder
 (capsule-cue.json); --share writes it to config/cues.txt instead, a tracked file every clone reads, cloud ones too
-(`<cue> | <reminder>` a line; edit it by hand to end one).
+(`<cue> | <reminder>` a line; edit it by hand to end one). A repo that keeps scars (config/scars.d/, one file a row, written
+by code: GithubMaster's workshop/bench/scarsGHM.py) has them said the same way, at most SCARS of them a call.
 
 Why: a reminder that matters at one moment is either read at every start, where it is rent on every turn, or in a
 note nobody opens at that moment. Prospective memory in people works the same way: a cue that is part of the work
@@ -24,12 +26,13 @@ brings the intention back with nothing to monitor (McDaniel and Einstein, 2000).
 hookkit 2026-12-24 (workshop/research/2026-12-24_deck-ideas/). capsule.date is the same for a day; memory.graph shows a
 file's memory notes, whatever they say; this says one line somebody asked for, on commands, failures and prompts too.
 Cost: 0 tokens until a cue comes up; one python -S run per matched tool call. Never refuses, never rewrites a call.
-Not caught: a file touched by a shell command under another cue than cmd:. Standard library only.
+Not caught: a file read by a shell command (cmd: sees the command). Standard library only.
 """
 
 from __future__ import annotations
 
 import fnmatch
+import os
 import re
 import sys
 import time
@@ -41,10 +44,10 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-STATE, TOLD, SHARED = "capsule-cue.json", "capsule-cue-told.json", "config/cues.txt"
-DAYS, TEXT, MOST, SESSIONS = 30, 400, 100, 20
+STATE, TOLD, SHARED, SCARRED = "capsule-cue.json", "capsule-cue-told.json", "config/cues.txt", "config/scars.d"
+DAYS, TEXT, MOST, SESSIONS, SCARS = 30, 400, 100, 20, 2
 ASK = re.compile(r"^capsule:\s*when\s+(\S+)\s+(\S.*)$", re.S | re.I)
-KINDS = ("file", "cmd", "fail", "prompt")
+KINDS = ("file", "edit", "cmd", "fail", "prompt")
 FILES = ("Read", "Edit", "Write", "MultiEdit", "NotebookEdit")
 ERROR = re.compile(r"^\s*(?:Traceback|\w*Error\b|error\b|fatal:|FAILED|E\s{3})|\b[1-9]\d* (?:failed|errors?)\b", re.M | re.I)
 
@@ -55,7 +58,7 @@ def wrong(cue: str) -> str:
     if kind not in KINDS or not pattern:
         return f"a cue is one of {', '.join(k + ':...' for k in KINDS)}, not {cue!r}"
     try:
-        re.compile(fnmatch.translate(pattern) if kind == "file" else pattern)
+        re.compile(fnmatch.translate(pattern) if kind in ("file", "edit") else pattern)
     except re.error as error:
         return f"{cue!r} is not a pattern: {error}"
     return ""
@@ -74,6 +77,32 @@ def capsules(top) -> list:
         if bar and not line.lstrip().startswith("#") and text and not wrong(cue):
             mine.append({"id": f"s{n}", "cue": cue, "text": text[:TEXT], "made": "", "shared": True})
     return mine
+
+
+def scars(top) -> list:
+    """The repo's hidden links, as cues: a row is `edit:<glob> | <what broke> | <proof> | <how> <date>`."""
+    out = []
+    try:
+        rows = sorted(p for p in (Path(top) / SCARRED).iterdir() if p.suffix == ".txt")
+        lines = [line for p in rows for line in p.read_text(encoding="utf-8", errors="replace").splitlines()]
+    except OSError:
+        return out
+    for line in lines:
+        bits = [b.strip() for b in line.split(" | ")]
+        if len(bits) == 4 and bits[0].startswith("edit:") and bits[1] and not wrong(bits[0]):
+            out.append({"id": "scar", "cue": f"{bits[0]} {bits[1]}", "glob": bits[0][5:], "text": bits[1][:TEXT], "made": ""})
+    return out
+
+
+def shell_touches(command: str) -> list:
+    """The paths a command writes, moves or deletes, as it spells them."""
+    found = list(kit.shell_writes(command))
+    for part in re.split(r"[;&|\n]+", command):
+        words = part.split()
+        words = words[1:] if words[:1] == ["git"] else words
+        if words[:1] in (["rm"], ["mv"]):
+            found += [w.strip("'\"") for w in words[1:] if not w.startswith("-")]
+    return found
 
 
 def add(top, cue: str, text: str, days: float = DAYS, once: bool = False) -> dict:
@@ -101,6 +130,15 @@ def drop(top, ids: set) -> list:
     return gone
 
 
+def inside(path: str, top) -> str:
+    """A path as the repo spells it, however its folder was reached (macOS hands out /var for /private/var), and also when
+    it lies in a worktree of this checkout."""
+    if os.path.isabs(path):
+        real, home = (os.path.realpath(p).replace("\\", "/") for p in (path, top))
+        path = real.removeprefix(home.rstrip("/") + "/")
+    return re.sub(r"^\.claude/worktrees/[^/]+/", "", path.replace("\\", "/").removeprefix("./")).rstrip("/")
+
+
 def subject(ev: dict, top) -> dict:
     """kind -> what this event offers a cue of that kind."""
     name, tool, inp = ev.get("hook_event_name"), ev.get("tool_name"), ev.get("tool_input")
@@ -108,11 +146,11 @@ def subject(ev: dict, top) -> dict:
     if name == "UserPromptSubmit":
         return {"prompt": kit.asked(ev)}
     if name == "PreToolUse" and tool in FILES:
-        path = str(inp.get("file_path") or inp.get("notebook_path") or "").replace("\\", "/")
-        root = str(Path(top).resolve()).replace("\\", "/").rstrip("/") + "/"
-        return {"file": path[len(root):] if path.startswith(root) else path}
+        path = inside(str(inp.get("file_path") or inp.get("notebook_path") or ""), top)
+        return {"file": path} if tool == "Read" else {"file": path, "edit": [path]}
     if name == "PreToolUse" and tool in kit.SHELL_TOOLS:
-        return {"cmd": str(inp.get("command") or "")}
+        command = str(inp.get("command") or "")
+        return {"cmd": command, "edit": [inside(p, top) for p in shell_touches(command)]}
     if name in ("PostToolUse", "PostToolUseFailure") and tool in kit.SHELL_TOOLS:
         got = ev.get("tool_response")
         text = "\n".join(str(v) for v in got.values() if isinstance(v, str)) if isinstance(got, dict) else str(got or "")
@@ -126,8 +164,8 @@ def hits(capsule: dict, offered: dict) -> bool:
     text = offered.get(kind)
     if not text:
         return False
-    if kind == "file":
-        return fnmatch.fnmatch(text, pattern) or fnmatch.fnmatch(text, "*/" + pattern)
+    if kind in ("file", "edit"):
+        return any(fnmatch.fnmatch(t, pattern) or fnmatch.fnmatch(t, "*/" + pattern) for t in ([text] if kind == "file" else text))
     try:
         return re.search(pattern, text, re.I) is not None
     except re.error:
@@ -143,19 +181,25 @@ def reply(ev: dict) -> dict | None:
             return kit.context(name, f"[capsule.cue] nothing stored: {why}. Tell the person.")
         item = add(top, asked.group(1), asked.group(2))
         return kit.context(name, f"[capsule.cue] stored as {item['id']}: when {item['cue']}, say: {item['text']}")
-    live = capsules(top)
-    found = [c for c in live if hits(c, subject(ev, top))] if live else []
+    live, offered = capsules(top), subject(ev, top)
+    found = [c for c in live if hits(c, offered)]
+    if offered.get("edit"):         # a folder that is moved or deleted touches all that is in it
+        found += [c for c in scars(top) if any(fnmatch.fnmatch(p, c["glob"]) or c["glob"].startswith(p + "/") for p in offered["edit"] if p)]
     if not found:
         return None
     who, told = f"{ev.get('session_id') or 'x'}|{ev.get('agent_id') or ''}", kit.load(top, TOLD)
     before = told.pop(who, [])
     new = [c for c in found if [c["id"], c["cue"]] not in before]
+    more, seen = len([c for c in new if c["id"] == "scar"]) - SCARS, new
+    new = [c for c in new if c["id"] != "scar"] + [c for c in new if c["id"] == "scar"][:SCARS]
     if not new:
         return None
-    told[who] = before + [[c["id"], c["cue"]] for c in new]
+    told[who] = before + [[c["id"], c["cue"]] for c in seen]
     kit.save(top, TOLD, dict(list(told.items())[-SESSIONS:]))
     drop(top, {c["id"] for c in new if c.get("once")})
-    return kit.context(name, "\n".join(f"[cue {c['id']}{', set ' + c['made'] if c['made'] else ''}] {c['text']}" for c in new))
+    said = [f"[scar] a change here broke {c['text']}" if c["id"] == "scar" else
+            f"[cue {c['id']}{', set ' + c['made'] if c['made'] else ''}] {c['text']}" for c in new]
+    return kit.context(name, "\n".join(said + [f"[scar] {more} more: {SCARRED}/"] * (more > 0)))
 
 
 def cli(args: list) -> int:
@@ -190,7 +234,7 @@ def cli(args: list) -> int:
         else:
             print(f"stored as {add(top, cue, text, days, once)['id']}")
         return 0
-    print("usage: capsule_cue.py add file:GLOB|cmd:RE|fail:RE|prompt:RE \"<reminder>\" [--once] [--days N] [--share] | list | drop ID", file=sys.stderr)
+    print("usage: capsule_cue.py add file:GLOB|edit:GLOB|cmd:RE|fail:RE|prompt:RE \"<reminder>\" [--once] [--days N] [--share] | list | drop ID", file=sys.stderr)
     return 2
 
 
@@ -231,6 +275,21 @@ def selftest() -> int:
     (top / "config").mkdir()
     (top / SHARED).write_text("# file:x | not one\nfile:*.sql | ask before a DROP\nbroken line\n", encoding="utf-8")
     bad += ["a shared cue was not read"] * ("[cue s2] ask before a DROP" != tool("s8", "Write", file_path=str(top / "db/x.sql")))
+    add(top, "edit:lib/*", "it is copied into the app")
+    bad += ["an edit cue spoke on a Read"] * bool(tool("e1", "Read", file_path=str(top / "lib/a.py")))
+    for given in ({"name": "Write", "file_path": str(top / "lib/a.py")}, *({"name": "Bash", "command": c} for c in (
+            "sed -i s/a/b/ lib/a.py", "rm -f lib/a.py", "cd . && git mv lib/a.py lib/b.py", f"echo x > '{top}/lib/a.py'"))):
+        bad += [f"an edit cue was silent on {given}"] * ("copied into" not in tool(str(given), **given))
+    bad += ["an edit cue spoke on a command that reads"] * bool(tool("e2", "Bash", command="cat lib/a.py | grep rm"))
+    (top / SCARRED).mkdir()
+    for n, row in enumerate(("edit:kit/* | far/one.py: no words found | run it | gate 2026-12-26", "link:kit/* | far/open.py: named | x | cut 2026-12-26",
+                             "edit:kit/* | far/two.py: empty | x | cut 2026-12-26", "edit:kit/* | far/three.py: empty | x | cut 2026-12-26", "torn row")):
+        (top / SCARRED / f"{n}.txt").write_text(row + "\n", encoding="utf-8")
+    for given in ({"name": "Edit", "file_path": str(top / "kit/a.py")}, {"name": "Edit", "file_path": str(top / ".claude/worktrees/w/kit/a.py")}, {"name": "Bash", "command": "git rm -r kit"}):
+        got = tool(f"k{given}", **given)
+        bad += [f"scars said wrong on {given}: {got!r}"] * (got.count("[scar]") != SCARS + 1 or "far/one.py: no words found" not in got or "open.py" in got or "run it" in got)
+        bad += ["a scar was said twice in a session"] * ("[scar]" in tool(f"k{given}", **given))
+    bad += ["a scar spoke on a Read or another folder"] * bool(tool("k9", "Read", file_path=str(top / "kit/a.py")) or tool("k9", "Edit", file_path=str(top / "kitchen/a.py")))
     kit.save(top, STATE, {"items": [{"id": "o9", "cue": "file:*", "text": "old", "made": "2020-01-01", "until": 1}]})
     bad += ["an expired capsule was said"] * bool(tool("s9", "Read", file_path="z.txt"))
     kit.save(top, STATE, {"items": ["junk", 5]})

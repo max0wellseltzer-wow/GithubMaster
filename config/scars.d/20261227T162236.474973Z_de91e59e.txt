@@ -1,0 +1,1 @@
+edit:loadout/presets/experiments/rhythm/* | loadout/kits/limit/goal/goal.word/install.py: reads this folder by glob; moved or packed, words like `plan` or `review` switched nothing, and no selftest failed | move the folder in a clone, install goal.word in an empty repo, read .claude/hooks/session_types.json | cut 2026-12-24

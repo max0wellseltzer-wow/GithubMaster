@@ -27,7 +27,7 @@ Every command is run from the GithubMaster folder.
 |---|---|---|
 | see everything this can make | `python -B workshop/build/makeGHM.py` | |
 | a whole new workflow, idea to preset | `python -B workshop/build/makeGHM.py steps workflow` | follow its 9 steps |
-| a piece (a guard, check or kit) | `python -B workshop/build/makeGHM.py piece kits/<group>/<thing>/<thing>.<variant> "<what it does>"` | the steps it prints |
+| a piece (a guard, check or kit) | `python -B workshop/build/makeGHM.py piece kits/<group>/<thing>/<thing>.<variant> "<what it does>"` and when it wakes: `--hook <events> --wakes "<moment>"`, `--asked "<words>"` or `--by "<what starts it>"` | the steps it prints |
 | a piece that is a hook (on `hookkit.py`) | the same, plus `--hook UserPromptSubmit,SessionStart:startup` | the steps it prints |
 | a stack (a list of pieces anyone can add to) | `python -B workshop/build/makeGHM.py stack <name> "<pick it when>"` | the steps it prints |
 | a preset (a whole fixed way of working) | `python -B workshop/build/makeGHM.py preset <name> "<for>" [--from <preset>]` | the steps it prints |

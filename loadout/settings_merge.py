@@ -208,9 +208,13 @@ def runs_where_it_lives(group: dict) -> bool:
 
 def forms(rules: list) -> list:
     """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
-    shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
+    shells, and each git rule also as `git -C <folder> ...`. `Write(<path>)` beside its `Edit(<path>)` is left out:
+    Claude Code matches no Write rule, only the Edit one, for every tool that edits, and says so in a line per rule at
+    every start. Any other rule is returned as it is."""
     out = []
     for rule in rules:
+        if rule.startswith("Write(") and "Edit" + rule[5:] in rules:
+            continue
         typed = rule[5:-1] if rule.startswith("Bash(") else ""
         spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
         out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
@@ -1601,6 +1605,8 @@ def selftest() -> int:
             problems.append("env changed a variable already set, or did not add a new one")
         if out["permissions"]["allow"] != ["Bash(ls)"]:
             problems.append("permissions.allow changed")
+        if forms(["Edit(a/b)", "Write(a/b)", "Write(c)", "Write"]) != ["Edit(a/b)", "Write(c)", "Write"]:
+            problems.append("a Write(path) rule that its Edit twin covers was written: Claude Code warns of it at every start")
         if out["permissions"]["deny"] != ["Read(.env)", "Bash(rm -rf*)", "PowerShell(rm -rf*)"]:
             problems.append("deny is not the union in order: " + str(out["permissions"]["deny"]))
         if [g["hooks"][0]["command"] for g in out["hooks"]["Stop"]] != ["a", "b"]:
@@ -1762,15 +1768,21 @@ def selftest() -> int:
             problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
     with tempfile.TemporaryDirectory() as tmp:
         out, repo = Path(tmp) / "out", Path(tmp) / "repo"
-        out.mkdir(), repo.mkdir(), (repo / ".claude").symlink_to(out)
-        for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
-            try:
-                write()
-                problems.append("a .claude link out of the repo was written through")
-            except SystemExit:
-                pass
-        (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
-        merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
+        out.mkdir(), repo.mkdir()
+        try:
+            (repo / ".claude").symlink_to(out)
+        except OSError:
+            print("settings_merge selftest: NOT RUN here: a .claude link out of the repo, a link inside it (this account cannot make links: Windows without Developer Mode)")
+            (repo / ".claude").mkdir()
+        else:
+            for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
+                try:
+                    write()
+                    problems.append("a .claude link out of the repo was written through")
+                except SystemExit:
+                    pass
+            (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
+            merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
         quote = os.name != "nt"                          # Windows forbids " in a file name; $ and backticks stay
         odd = Path(tmp) / ('a$(x)`y`"z' if quote else "a$(x)`y`z") / "tool.py"
         odd.parent.mkdir(), odd.write_text("", encoding="utf-8")
