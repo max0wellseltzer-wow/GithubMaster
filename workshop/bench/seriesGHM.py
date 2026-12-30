@@ -34,6 +34,7 @@ with a fake bench: no session, no tokens.
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -121,7 +122,8 @@ def series(sheet: str, arms: list[str], runs: int, since: str, run_one, exams: P
 
 def series_runs(usage: Path, sheet: str, arms: list[str], since: str, model: str = "") -> list[list[dict]]:
     """usage.txt rows of the sheet after `since`, cut into runs. A run is a stretch of rows of one arm; a build exam's
-    rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm."""
+    rows carry `phase` (1, 2, 3 ... per turn), so a phase that does not rise starts the next run of the same arm; a
+    question sheet's rows carry none, so there a question the run has already asked does."""
     name, runs, prev = Path(sheet).name, [], None
     try:
         lines = rowsGHM.lines(usage)
@@ -136,7 +138,8 @@ def series_runs(usage: Path, sheet: str, arms: list[str], since: str, model: str
         if not isinstance(r, dict) or r.get("stop") == "api_error" or r.get("arm") not in arms or str(r.get("t", "")) <= since \
                 or str(r.get("sheet", "")).split(" ")[0] != name or (model and r.get("model") != model):
             continue
-        if prev is None or r["arm"] != prev["arm"] or ("phase" in r and r["phase"] <= prev.get("phase", 0)):
+        if prev is None or r["arm"] != prev["arm"] or ("phase" in r and r["phase"] <= prev.get("phase", 0)) \
+                or ("phase" not in r and any(r.get("q") == x.get("q") for x in runs[-1])):
             runs.append([])
         runs[-1].append(r)
         prev = r
@@ -148,8 +151,10 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
     """The series' grade, by code: per arm, its runs, how many count, the score and the compactions of each run.
     The score is the late questions (rows with `late_q`) where the sheet has them, else every row's verdict.
     A run of an arm not in `ceilings` with fewer than `min_compactions` compactions is void (it says nothing about
-    compaction). Returns the report's lines and {arm: (right, asked, counted runs)}."""
-    out, table = [], {}
+    compaction). Only runs of the newest version count (the sheet's text and the arm's pieces, as nextGHM reads them): an
+    older one measured something else. Returns the report's lines and {arm: (right, asked, counted runs)}."""
+    out, table, older = [], {}, {}
+    version = lambda run: (run[0].get("sheet"), run[0].get("pieces_sha") or "")  # noqa: E731
     for arm in arms:
         mine = [run for run in series_runs(usage, sheet, [arm], since, model) if run[0]["arm"] == arm]
         counted, right, asked, notes, missed = 0, 0, 0, [], {}
@@ -158,8 +163,10 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
             scored = [(r.get("late_verdict") == "RIGHT") for r in late] if late else [(r.get("verdict") == "RIGHT") for r in run]
             comp = sum(int(r.get("compactions") or 0) for r in run)
             void = arm not in ceilings and comp < min_compactions
-            notes.append(f"{sum(scored)}/{len(scored)} c{comp}" + (" VOID" if void else ""))
-            if not void:
+            old = version(run) != version(mine[-1])
+            older[arm] = str(run[-1].get("t")) if old else older.get(arm)
+            notes.append(f"{sum(scored)}/{len(scored)} c{comp}" + (" VOID" if void else "") + (" OLDER" if old else ""))
+            if not void and not old:
                 counted, right, asked = counted + 1, right + sum(scored), asked + len(scored)
                 for r in (late or run):
                     if (r.get("late_verdict") if late else r.get("verdict")) != "RIGHT":
@@ -172,7 +179,9 @@ def grade(usage: Path, sheet: str, arms: list[str], since: str, need: int = 5, m
             out.append("    missed: " + ", ".join(f"{q} x{n}" for q, n in sorted(missed.items(), key=lambda kv: -kv[1])))
     short = [a for a, (_, _, n) in table.items() if n < need]
     if short:
-        out.append(f"NO VERDICT YET: under {need} counted runs for " + ", ".join(short) + " (rule 2)")
+        out.append(f"NO VERDICT YET: under {need} counted runs for " + ", ".join(short) + " (rule 2)"
+                   + "".join(f"; {a} has runs of older pieces or an older sheet: buy the missing with --arm {a} --since {older[a]}"
+                             for a in short if older.get(a)))
     else:
         best = max(table, key=lambda a: (table[a][0] / table[a][1]) if table[a][1] else -1)
         tied = [a for a in table if table[a][1] and table[a][0] * table[best][1] == table[best][0] * table[a][1]]
@@ -258,6 +267,19 @@ def selftest() -> bool:
         lines, table = grade(usage, "x.toml", ["a", "c"], "2026-05-01", need=1, min_compactions=1, ceilings=("c",))
         graded = table == {"a": (1, 2, 1), "c": (2, 2, 1)} and "VOID" in lines[0] and lines[1] == "    missed: late-x x1" \
             and lines[-1] == "VERDICT: c leads"
+        asked = Path(tmp) / "asked.txt"                     # a question sheet's rows have no phase: 3 runs of 2 questions
+        asked.write_text("\n".join(json.dumps({"t": "2026-06-02T00:00", "arm": "a", "sheet": "x.toml abc", "q": q, "verdict": v})
+                                   for q, v in (("q1", "RIGHT"), ("q2", "WRONG")) * 3) + "\n", encoding="utf-8")
+        graded = graded and grade(asked, "x.toml", ["a"], "", need=3)[1] == {"a": (3, 6, 3)}
+        # runs of older pieces do not count toward the verdict, and the line says how to buy the missing ones
+        mixed = Path(tmp) / "mixed.txt"
+        mixed.write_text("\n".join(json.dumps({"t": f"2026-06-0{i}T00:00", "arm": "a", "sheet": "x.toml abc", "q": "q1",
+                                               "verdict": v, "pieces_sha": sha})
+                                   for i, (v, sha) in enumerate((("WRONG", "old"), ("RIGHT", "new"), ("RIGHT", "new")), 1)) + "\n",
+                         encoding="utf-8")
+        said, table = grade(mixed, "x.toml", ["a"], "", need=3)
+        graded = graded and table == {"a": (2, 2, 2)} and said[-1].endswith("--arm a --since 2026-06-01T00:00") \
+            and grade(mixed, "x.toml", ["a"], "", need=2)[0][-1] == "VERDICT: a leads"
         # wait_for, with a fake clock: counts change on the 3rd look; a runner gone; nothing happening until timeout
         now, looks = [0.0], iter([{"a": 0}, {"a": 0}, {"a": 0}, {"a": 1}])
         tick = lambda seconds: now.__setitem__(0, now[0] + seconds)
@@ -335,6 +357,30 @@ def selftest() -> bool:
             and (done, order[:3], resumed, stopped, order[3:]) == (0, ["a", "a", "b"], 0, 1, ["broken"])
 
 
+def fooled_graders(vault: Path = HERE.parent / "vaults" / "wayfinder" / "first-whole-preset") -> tuple[list[str], int]:
+    """(the exams' hidden graders that call a file RIGHT when it only ends the grade early, how many were tried). Every
+    program a grader names is replaced by `raise SystemExit(0)`: imported into the grader, it ended nine of ten graders
+    with exit 0, which the bench reads as RIGHT (2026-12-24)."""
+    fooled, tried = [], 0
+    for grader in sorted(vault.glob("*/hidden_test_*.py")):
+        beside = [*grader.parent.glob("hidden_test_*.py"), vault / "read-task" / "hidden_test_rent_csv.py"]
+        named = {p for g in beside for p in re.findall(r"(?:loadout|workshop)/[\w./-]+\.py", g.read_text(encoding="utf-8"))}
+        part = re.search(r'PARTS = (?:set\(sys\.argv\[1:\]\) or )?\{"(\w+)"', grader.read_text(encoding="utf-8"))
+        if grader.name == "hidden_test_momentum.py":       # a pytest file of another repo: pytest itself says how it ended
+            continue
+        with tempfile.TemporaryDirectory(prefix="graders-") as tmp:
+            for g in beside:
+                (Path(tmp) / g.name).write_bytes(g.read_bytes())
+            for name in named:
+                (Path(tmp) / name).parent.mkdir(parents=True, exist_ok=True)
+                (Path(tmp) / name).write_text("raise SystemExit(0)\n", encoding="utf-8")
+            done = subprocess.run([sys.executable, "-B", grader.name, *([part.group(1)] if part else [])], cwd=tmp,
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        tried += 1
+        fooled += [grader.name] if done.returncode == 0 else []
+    return fooled, tried
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--sheet", required=True, help="the exam sheet (.toml)")
@@ -393,7 +439,7 @@ def costs(exams: Path, sheet: str, arm: str, since: str, model: str = "") -> lis
 
 def status(text: str, usage: Path = USAGE, exams: Path = EXAMS) -> tuple:
     """(the status block, every series done?) from usage.txt and exams.txt: nothing in it is typed by hand."""
-    lines, done = [STATUS[0], "status at " + time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + "Z"], True
+    lines, done, open_ = [STATUS[0], "status at " + time.strftime("%Y-%m-%dT%H:%M", time.gmtime()) + "Z"], True, False
     for a in tournament_series(text):
         have = count(exams, a.sheet, a.arm, a.since, a.model)
         done = done and all(have[arm] >= a.runs for arm in a.arm)
@@ -404,7 +450,9 @@ def status(text: str, usage: Path = USAGE, exams: Path = EXAMS) -> tuple:
                          f" cost {', '.join(costs(exams, a.sheet, arm, a.since, a.model)) or '-'}")
         lines += ["  " + line for line in grade(usage, a.sheet, a.arm, a.since, a.runs, a.min_compactions,
                                                 tuple(a.ceiling), a.model)[0][-1:]]
-    lines.append("DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/"
+        open_ = open_ or "NO VERDICT YET" in lines[-1]
+    lines.append("DONE: every run is in, but a line above says NO VERDICT YET and why: that first" if done and open_ else
+                 "DONE: write the verdict block in PROOF.md, then git mv this file to tournaments/done/"
                  if done else "OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>")
     return "\n".join(lines + [STATUS[1]]), done
 
@@ -688,7 +736,9 @@ def tournament(path: Path, run=True, repo: str = ".", extra=(), sit=None, cap: f
 
 def main() -> int:
     if "--selftest" in sys.argv:
-        ok = selftest()
+        fooled, tried = fooled_graders()
+        print("\n".join(f"{name}: a file that ends the grade early is graded RIGHT" for name in fooled) or f"{tried} graders not fooled")
+        ok = selftest() and tried >= 10 and not fooled
         print("SERIES OK" if ok else "SERIES FAILED")
         return 0 if ok else 1
     argv, extra = (sys.argv[1:], [])

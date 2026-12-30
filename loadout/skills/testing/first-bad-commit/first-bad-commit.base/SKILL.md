@@ -10,7 +10,7 @@ checks out or resets the folder you work in. No model is used: it costs only the
 
 ## Steps
 
-1. Write the command exactly as it runs in the repo, e.g. `python -m pytest -q tests/test_cart.py`.
+1. Write the command exactly as it runs in the repo, e.g. `python -m pytest -q tests/<test_file>.py`.
    It must exit 0 when good and non-zero when broken.
 2. Check it is stable: run it twice at HEAD. If the result flips, stop: a flaky command gives a wrong commit.
    Fix the flakiness first.

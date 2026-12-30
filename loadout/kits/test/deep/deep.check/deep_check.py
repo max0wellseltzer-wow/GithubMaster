@@ -19,7 +19,8 @@ What it does, at a stop:
    none are needed. Nothing found: silent.
 Each test run has a cap, so that a file's runs fit in what is left of the budget; a run past its cap is stopped
 with its whole process group. Before the flips, a copy of the file goes to the git folder (ghm-deep-check-backup/);
-if the check is killed mid-way, the next stop puts the file back from it and says so.
+if the check is killed mid-way, the next stop puts the file back from it and says so. A file changed since then is
+kept as it is, and named only when a flipped line is still in it.
 The same changes are never checked twice (state: ghm-deep-check.json in the git folder, keyed by a hash of the
 diff), and it stops starting new work after BUDGET seconds, well inside the Stop hook's limit (1800 s, settings_merge.LIMIT). Silent when the event says
 stop_hook_active, or when pytest is not installed.
@@ -72,17 +73,44 @@ def changed(top: Path) -> dict:
 BACKUP = "ghm-deep-check-backup"
 
 
+def left_flipped(was: bytes, now: bytes) -> str | None:
+    """'' when `now` is `was` with one operator flipped, or cut empty in the middle of a write: nobody's work is in it.
+    None when it is something else, so it was changed since; or the flipped line that is still in it."""
+    if not now:
+        return ""
+    still, rows = None, now.splitlines()
+    try:
+        found = mutate_flip.sites(was)
+    except (SyntaxError, ValueError):
+        found = []
+    for at, op, _ in found:
+        flipped = was[:at] + mutate_flip.SWAP[op].encode() + was[at + len(op):]
+        if now == flipped:
+            return ""
+        row = was[:at].count(b"\n")
+        old, new = was.split(b"\n")[row].rstrip(b"\r"), flipped.split(b"\n")[row].rstrip(b"\r")
+        if new in rows and old not in rows:
+            still = f"`{new.decode('utf-8', 'replace').strip()}` was `{old.decode('utf-8', 'replace').strip()}`"
+    return still
+
+
 def restore(top: Path) -> list:
-    """Put back any file a killed check left flipped: its copy, taken before the flips, is in the git folder."""
-    folder, back = kit.home(top) / BACKUP, []
+    """Put back any file a killed check left flipped: its copy, taken before the flips, is in the git folder. A file
+    that someone changed since is never overwritten; a flipped line still in it is named. One line each."""
+    folder, said = kit.home(top) / BACKUP, []
     for copy in sorted(folder.rglob("*")) if folder.is_dir() else []:
         if copy.is_file():
-            target = top / copy.relative_to(folder)
-            if target.is_file() and target.read_bytes() != copy.read_bytes():
-                target.write_bytes(copy.read_bytes())
-                back.append(str(copy.relative_to(folder)))
+            rel = copy.relative_to(folder)
+            target, was = top / rel, copy.read_bytes()
+            now = target.read_bytes() if target.is_file() else was
+            flipped = left_flipped(was, now) if now != was else None
+            if flipped == "":
+                target.write_bytes(was)
+                said.append(f"put back from its copy: {rel}")
+            elif flipped:
+                said.append(f"{rel} was changed since, so it is kept; undo the flip still in it: {flipped}")
             copy.unlink()
-    return back
+    return said
 
 
 def stamp(top: Path, files: list) -> str:
@@ -169,7 +197,7 @@ def reply(ev: dict) -> dict | None:
     top = kit.root(ev)
     back = restore(top)
     if back:
-        return kit.block(f"[deep.check] An earlier check was stopped mid-way; put back from its copy: {', '.join(back)}. "
+        return kit.block(f"[deep.check] An earlier check was stopped mid-way; {'; '.join(back)}. "
                          "Check those files are as you left them.")
     files = changed(top)
     if not files:
@@ -237,10 +265,17 @@ def selftest() -> int:
     bad += ["a backup copy was left behind"] * any((kit.home(top) / BACKUP).rglob("*.py"))
     (kit.home(top) / BACKUP).mkdir(exist_ok=True)       # a check killed mid-flip: copy kept, file left flipped
     (kit.home(top) / BACKUP / "calc.py").write_bytes(changed_bytes)
-    (top / "calc.py").write_text("broken\n", encoding="utf-8")
+    (top / "calc.py").write_bytes(changed_bytes.replace(b"x > 10", b"x <= 10"))
     back = str((reply(ev) or {}).get("reason") or "")
     bad += ["a flipped file left by a killed check was not put back"] * (
         "put back" not in back or (top / "calc.py").read_bytes() != changed_bytes)
+    for left, named in ((changed_bytes, False), (changed_bytes.replace(b"x > 10", b"x <= 10"), True)):
+        (kit.home(top) / BACKUP / "calc.py").write_bytes(changed_bytes)      # and one that was worked on since
+        (top / "calc.py").write_bytes(left + b"\nMY_NEW_WORK = 2\n")
+        told = " ".join(restore(top))
+        bad += ["work done since a killed check was overwritten"] * (b"MY_NEW_WORK" not in (top / "calc.py").read_bytes())
+        bad += [f"the flip still in a changed file: {told!r}"] * (("`return x <= 10` was `return x > 10`" in told) != named)
+    (top / "calc.py").write_bytes(changed_bytes)
     kit.git(top, "add", "my dir/spaced.py")
     kit.git(top, "commit", "-q", "--no-verify", "-m", "spaced")
     (top / "test_calc.py").write_text((top / "test_calc.py").read_text() + "\ndef test_edges():\n    from calc import small\n"

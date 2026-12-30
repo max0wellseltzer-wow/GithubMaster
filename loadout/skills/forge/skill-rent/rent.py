@@ -30,7 +30,8 @@ def transcripts(repo: Path, every: bool) -> list[Path]:
         folders = [p for p in projects.iterdir() if p.is_dir()] if projects.is_dir() else []
     else:
         safe = re.sub(r"[^A-Za-z0-9]", "-", str(repo.resolve()))
-        folders = [p for p in projects.glob(safe + "*") if p.is_dir()] if projects.is_dir() else []
+        folders = [p for p in projects.glob(safe + "*") if p.is_dir()      # the repo and its worktrees, not a neighbour with a longer name
+                   and (p.name == safe or p.name.startswith(safe + "--claude-worktrees-"))] if projects.is_dir() else []
     return [f for folder in folders for f in folder.rglob("*.jsonl")]
 
 
