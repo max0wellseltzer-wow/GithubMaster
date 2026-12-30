@@ -15,7 +15,7 @@ None. Reads the source files you name, does the arithmetic.
 
 ## Steps
 
-1. For each lever, find the measurement: the bench's own file (for example `workshop/bench/usage.txt` via
+1. For each lever, find the measurement: the bench's own file (for example `workshop/bench/usage.d/` via
    `benchGHM.py --rent` or `--odds`), or a research page with its numbers and the run count.
 2. Write each lever as `NAME:SAVE:ON:SOURCE`, where SOURCE is that file's path, from the repo root.
 3. Run it:

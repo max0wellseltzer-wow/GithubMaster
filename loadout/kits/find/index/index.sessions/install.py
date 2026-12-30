@@ -6,6 +6,7 @@
 Copies sessions.py (and trigram_index.py, whose trigram it reuses) to <repo>/.claude/hooks/ and adds the index file
 .claude/sessions.sqlite to .gitignore. Only adds; safe to run again. Its docstring says how it works and what it
 prints. A session names a line it saw 30 turns ago and gets back the turn it entered, not a re-read of the file.
+`find` works without an index too: it reads this project's transcripts that are in none.
 Cost every session: nothing at start, no hook; it runs when a rule or a person names it.
 Quality floor (the card's): 20 lines seen 30 turns before the end of a transcript, each found at its own turn,
 20 of 20. Kill test: under 20 of 20. A transcript with fewer than 20 usable lines is never a pass.
@@ -119,6 +120,27 @@ def selftest() -> int:
         os.umask(old)
     mode = (repo / "k" / "sessions.sqlite").stat().st_mode & 0o077 if (repo / "k" / "sessions.sqlite").is_file() else 0
     bad += ["the index of transcript lines is readable by other users"] * (mode != 0 and os.name == "posix")
+    fresh, person = Path(tempfile.mkdtemp()).resolve(), Path(tempfile.mkdtemp())      # a project with past sessions and no index
+    past = person / ".claude" / "projects" / __import__("re").sub(r"[^A-Za-z0-9]", "-", str(fresh))
+    past.mkdir(parents=True)
+    tool2 = install(fresh)
+    says = lambda sid, text: (past / f"{sid}.jsonl").write_text("".join(json.dumps(e) + "\n" for e in (  # noqa: E731
+        {"type": "user", "message": {"content": "look at the exporter"}}, {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}})), encoding="utf-8")
+    says("aaaaaaaa-1", "the exporter drops umlauts in latin-1"), says("bbbbbbbb-2", "the exporter drops umlauts, asked again")
+    ask = lambda *words: subprocess.run([sys.executable, "-S", "-B", str(tool2), "find", *words], cwd=fresh, capture_output=True, encoding="utf-8",  # noqa: E731
+                                        env={**{k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR", "CLAUDE_CONFIG_DIR")}, "HOME": str(person),
+                                             "USERPROFILE": str(person), "CLAUDE_CODE_SESSION_ID": "bbbbbbbb-2"})
+    got = ask("exporter", "umlauts")
+    bad += [f"with no index, a past session's line was not found, or the running session's was: {got.stdout!r} {got.stderr!r}"] * (
+        "aaaaaaaa turn 1 answer x1: the exporter drops umlauts in latin-1" not in got.stdout or "asked again" in got.stdout)
+    bad += ["find wrote something"] * (fresh / ".claude" / "sessions.sqlite").exists()
+    bad += [f"the words of the question itself were searched for: {ask('what', 'did', 'the', 'last', 'session', 'say', 'umlauts').stdout!r}"] * (
+        "in latin-1" not in ask("what", "did", "the", "last", "session", "say", "umlauts").stdout)
+    subprocess.run([sys.executable, "-S", "-B", str(tool2), "build", str(past / "aaaaaaaa-1.jsonl")], cwd=fresh, capture_output=True)
+    says("cccccccc-3", "the importer keeps umlauts")
+    os.utime(past / "cccccccc-3.jsonl", (__import__("time").time() + 5,) * 2)
+    both = ask("umlauts").stdout
+    bad += [f"a session newer than the index was not looked at: {both!r}"] * ("importer keeps" not in both or both.count("in latin-1") != 1)
     bad += ["a line with a key was not found (index too strict)"] * ("AKIAIOSFODNN7EXAMPLE" not in cli("find", "AKIAIOSFODNN7EXAMPLE", "--db", "k/sessions.sqlite").stdout)
     real = sorted(Path.home().glob(".claude/projects/*/*.jsonl"), key=lambda p: p.stat().st_size)
     note = "no real transcript on this machine"

@@ -1,8 +1,9 @@
 ---
 name: apex-reader
-description: DEFAULT read-only helper (x-apex rules). Use for any reading, searching, counting or summarising of files that returns a short report, unless the task needs the web, MCP or another agent's special skill.
+description: Haiku helper (x-apex). Use to find where a named thing is defined, held or called, or to count what one grep counts (bench-verified for Haiku). For any other read-only job pass model sonnet. Knows only its brief.
 tools: Read, Grep, Glob, Bash
 model: haiku
+effort: low
 ---
 x-apex rules (cheapest per right answer on the 2026-11-28/29 bench).
 Write terse: no preamble, no narration between tool calls, no recap. Think in short notes.

@@ -23,7 +23,7 @@ runner gets a factor above 1 and does not flap.
 
 Fails only on a large regression: a time more than TIMES x its budget (after the factor) AND more than SECONDS
 over it. Each offender is named with its time, its budget and the factor. A selftest or hook with no budget yet is
-counted and not failed (`update` gives it one). Exit 0 held, 1 an offender, 2 the budget could not be read.
+counted and not failed (`update` gives it one). Exit 0 held, 1 an offender or a kind with nothing timed, 2 the budget could not be read.
 """
 
 from __future__ import annotations
@@ -194,6 +194,10 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
         print(f"SPEED FAILED: {', '.join(name for _, name, _, _ in offenders)} "
               f"(over {rule['times']:g}x budget and {rule['seconds']:g} s; {counts})")
         return 1
+    unseen = [kind for kind in ("selftests", "hooks") if budget.get(kind) and not measured.get(kind)]
+    if unseen:                                  # it timed 0 hooks for a while and said OK (after the switchboard)
+        print(f"SPEED FAILED: no {' and no '.join(unseen)} timed, though the budget holds some ({counts})")
+        return 1
     print(f"SPEED OK ({counts}; none over {rule['times']:g}x budget and {rule['seconds']:g} s)")
     return 0
 
@@ -210,18 +214,29 @@ def measure(budget: dict, since: float, done: Path, wait: float, every_hook: boo
     return {"selftests": selftests, "hooks": hooks}, sampler.seconds(), note
 
 
+@contextlib.contextmanager
+def alongside(command: list, cwd: Path = ROOT):
+    """`command` running beside the block; yields a file that appears once it has ended. Leaving the block waits
+    for the command and for the thread that writes the file: left running, that thread wrote the file into the
+    temp folder while it was being removed, and the check died with `Directory not empty` (2026-12-25: 50 of 300
+    rounds with a child that ends at once, and once in a real `check`)."""
+    with tempfile.TemporaryDirectory(prefix="speed-") as tmp:
+        done = Path(tmp) / "done"
+        child = subprocess.Popen(command, cwd=cwd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        writer = threading.Thread(target=lambda: (child.wait(), done.touch()), daemon=True)
+        writer.start()
+        try:
+            yield done
+        finally:
+            child.wait()
+            writer.join()
+
+
 def measure_live(budget: dict, every_hook: bool = False) -> tuple[dict, float, str]:
     """measure(), with `benchGHM --selftests` started here beside it, as the gate runs it in verify."""
     since = time.time() - 1
-    with tempfile.TemporaryDirectory(prefix="speed-") as tmp:
-        done = Path(tmp) / "done"
-        bench = subprocess.Popen([sys.executable, "-B", str(HERE / "benchGHM.py"), "--selftests"], cwd=ROOT,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        threading.Thread(target=lambda: (bench.wait(), done.touch()), daemon=True).start()
-        try:
-            return measure(budget, since, done, 1800, every_hook)
-        finally:
-            bench.wait()
+    with alongside([sys.executable, "-B", str(HERE / "benchGHM.py"), "--selftests"]) as done:
+        return measure(budget, since, done, 1800, every_hook)
 
 
 def check(args) -> int:
@@ -287,7 +302,8 @@ if __name__ == "__main__":
 
 def selftest() -> bool:
     """A deliberately slow selftest is planted and flagged by name; a normal one passes; the rule's two edges and
-    the machine factor hold; a name with no budget is counted, not failed; the committed budget reads."""
+    the machine factor hold; a name with no budget is counted, not failed; the bench's done file never races its
+    folder's removal; the committed budget reads."""
     ok = True
     with tempfile.TemporaryDirectory(prefix="speed-self-") as tmp:
         took = {}
@@ -308,6 +324,13 @@ def selftest() -> bool:
     if normal != 0:
         print(f"FAIL a normal run did not pass: {took}")
         ok = False
+    held = {**budget, "hooks": {"h": 0.3}}
+    for nothing in ({}, {"selftests": {"fast_piece.py": 0.1}, "hooks": {}}, {"hooks": {"h": 0.1}}):
+        with contextlib.redirect_stdout(io.StringIO()):
+            blind = report(held, nothing, 1.0)
+        if blind != 1:
+            print(f"FAIL a run that timed no selftest or no hook passed: {nothing}")
+            ok = False
     with tempfile.TemporaryDirectory(prefix="speed-alone-") as tmp:       # the pool's load, then the same pieces alone
         for name, sleep in (("loaded_piece.py", 0.0), ("slow_piece.py", 3.0)):
             Path(tmp, name).write_text(PLANT.format(sleep=sleep), encoding="utf-8")
@@ -347,6 +370,15 @@ def selftest() -> bool:
         ok = False
     if filled["selftests"].get("new.py") != math.ceil(1.0 * 2.0 * HEADROOM * 10) / 10 or "h2" not in filled["hooks"]:
         print(f"FAIL update --missing did not add the new names on the old machine's scale: {filled}")
+        ok = False
+    try:                    # a command that ends at once: its done file is written before the folder goes, every round
+        for _ in range(40):
+            with alongside([sys.executable, "-S", "-c", "pass"]) as done:
+                pass
+            if done.parent.exists():
+                raise OSError(f"{done.parent} was left behind")
+    except OSError as error:
+        print(f"FAIL alongside(): the done file's writer raced the temp folder's removal: {error}")
         ok = False
     with Sampler(gap=0.0) as sampler:
         time.sleep(0.3)

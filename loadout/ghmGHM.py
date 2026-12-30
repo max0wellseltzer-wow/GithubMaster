@@ -26,17 +26,21 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      what each adds to the context, cut, quieted or turned off (kits/limit/switchboard)
     ghm context trial start SLOT..|read|stop SLOT..   does a hook earn its place? half the ordinary sessions run without
                                      it, by a coin, and `read` says what it saves or costs; no paid run (switchboard.trial)
+    ghm cpu [<files>|map|score|wait|tell|halt|go]   the sessions on this machine as programs on one CPU: who holds which file,
+                                     who waits for the cores, an interrupt to a running one (kits/limit/run/run.cpu)
     ghm tune [<repo>] [--json]       the newest session's hook output ranked by what it cost, each with its switch and what the
                                      bench measured it is worth; proposes off only what the bench calls SIMPLIFY; changes nothing
+    ghm do "<what you want to know>" one of the workspace's sleeping tools, found by plain words and run now (moments.base)
+    ghm moments [<words>|off <piece>|on <piece>]   the pieces asleep in this workspace, and the moment each wakes at
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
-    ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm prune [--days N]             pieces that woke and changed nothing, or never spoke, in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
     ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
     ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
-    ghm do <chore> ...               a simple job done by code, no model asked: replace, move, bump, tidy, tables, sum...; `ghm do list` (route.hands)
+    ghm hands <chore> ...            a simple job done by code, no model asked: replace, move, bump, tidy, tables, sum...; `ghm hands list` (route.hands)
     ghm blocked ["<refusal>"|--paste]   what blocked me: who said no, why and the proper way on; bare: the newest refusal here (blockedGHM)
     ghm compare <repoA> <repoB> [--all]   why sessions act differently in two workspaces: every difference in
                                      start text, hooks, permissions, settings, skills, agents, MCP, stack (compareGHM);
@@ -53,7 +57,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      in the path, CRLF, many at once, killed part way, python3) (gauntletGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
-    ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
+    ghm away "<task>" [--repo <folder>] [--max-usd 500] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
     ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
                                      factory worked by capped runs, proved by code, landed as PRs (kits/loom/factory)
@@ -77,6 +81,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm run bench [...]              the bench (only where GithubMaster is a clone)
     ghm run lab <trials.txt> ...     the lab: test anything from trial files, `--list` its plug-ins (only in a clone)
     ghm run flow check <name>|list   a workflow script linted and dry-run for 0 tokens (only in a clone)
+    ghm run [<tool> [...]]           bare: the bench's own reports, one line each; then one of them (reads only, no tokens; only in a clone)
     ghm "<what you want>"            plain words in; the commands and pieces that answer them out, nothing run (hearGHM)
     ghm haiku [on|off]               whether a question word search is unsure of may make one small Claude call (hearGHM)
     ghm brief                        the brief to fill in before a task: effort, goal, done when, where, don't, then
@@ -1054,8 +1059,8 @@ def standing(repo: Path) -> dict:
         found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
     record = repo / ".claude" / "preset.txt"
     out["preset"] = (record.read_text(encoding="utf-8").split() or [None])[0] if record.is_file() else None
-    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line)[0],
-                      "remedy": said(doctor.remedy(line)[1], repo)} for line in found]
+    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line, repo)[0],
+                      "remedy": said(doctor.remedy(line, repo)[1], repo)} for line in found]
     out["alive"] = not found
     if any(fault["fix_does_it"] for fault in out["faults"]):
         out["next"], out["next_why"] = said("ghm fix {ws}", repo), "repairs what it can, then says what is left"
@@ -1240,8 +1245,8 @@ def fix(argv: list) -> int:
     if not before:
         print(f"{repo.as_posix()}: alive\nNOTHING TO FIX")
         return 0
-    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line)[0] else 'yours'}: "  # noqa: E731
-                                  f"{said(doctor.remedy(line)[1], repo)}\n" for line in found)
+    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line, repo)[0] else 'yours'}: "  # noqa: E731
+                                  f"{said(doctor.remedy(line, repo)[1], repo)}\n" for line in found)
     if plan:
         print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}\n{lines(before)}PLAN ONLY: nothing was changed")
         return 0
@@ -1250,7 +1255,7 @@ def fix(argv: list) -> int:
     did += [f"took the twin hook {name} out of .claude/settings.local.json" for name in doctor.untwin(repo)]
     again = (["applyGHM.py", str(repo)], "stack") if apply.chosen(repo)[0] else \
             (["presets/presetGHM.py", *recorded_preset(repo)], "preset") if recorded_preset(repo) else None
-    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and again:
+    if any(doctor.remedy(line, repo)[0] for line in doctor.faults(repo)) and again:
         done = subprocess.run([sys.executable, "-B", str(tool(again[0][0])), *again[0][1:]], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
         last = ((done.stdout if not done.returncode else done.stderr or done.stdout).strip().splitlines() or ["no output"])[-1]
@@ -1325,11 +1330,11 @@ def bench_worth(pieces: set, holders: dict, margin: float = WORTH_MARGIN) -> dic
     its `<preset>`: SIMPLIFY (no worse without it), KEEP, MORE RUNS. It reads rows the bench already has (no run, no
     token): ~3 s for every arm on 2026-12-18 (retireGHM simplify --all: 3.4 s CPU, 14 arms), where rent() and odds(),
     which judge cost alone, took 30 s. `holders` is {piece: [presets naming it]}, for the arm a piece never had.
-    No bench (a package without workshop/bench/usage.txt): every piece UNMEASURED, and `needs` says so."""
+    No bench (a package without workshop/bench/usage.d): every piece UNMEASURED, and `needs` says so."""
     bench = home() / "workshop" / "bench"
     out = {piece: {"verdict": "UNMEASURED", "arms": [], "needs": ""} for piece in pieces if piece}
     rows = []
-    if out and (bench / "retireGHM.py").is_file() and (bench / "usage.txt").is_file():
+    if out and (bench / "retireGHM.py").is_file() and ((bench / "usage.d").is_dir() or (bench / "usage.txt").is_file()):
         import importlib.util
         sys.path.insert(0, str(bench))
         spec = importlib.util.spec_from_file_location("retire_for_tune", bench / "retireGHM.py")
@@ -1475,6 +1480,36 @@ def tune(argv: list) -> int:
     return 0
 
 
+# The workshop's reports that no other command reached (2026-12-24: built, tested, and only their README named them).
+# {name: (path under workshop/, what it says)}. Only a tool that starts no session: one that spends tokens
+# (clearGHM, trialGHM, hook_canary) is run by its path, by someone who read its page.
+REPORTS = {
+    "arena": ("bench/arenaGHM.py", "the presets ranked by head-to-head exam wins (--cost: by price)"),
+    "breakeven": ("bench/breakevenGHM.py", "when a fresh session would have been cheaper: <transcript>, or --scan"),
+    "claims": ("bench/claimGHM.py", "which session is building what: list, claim, release"),
+    "contractdiff": ("bench/contractdiffGHM.py", "CONTRACT.md's rows against what each command printed"),
+    "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
+    "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
+    "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
+    "wakes": ("bench/wakesGHM.py", "what wakes each piece, and what Claude did next (wakes asleep, wakes ears)"),
+    "ladder": ("bench/ladderGHM.py", "every piece on a ladder of proof, and which to prove next"),
+    "lineage": ("bench/lineageGHM.py", "the pieces' family tree: tree, or stale for what has no recent proof"),
+    "metabolism": ("bench/metabolismGHM.py", "what each piece saves to disk and who reads it back"),
+    "miner": ("bench/minerGHM.py", "mistakes in past sessions, as rows for incidents.txt"),
+    "models": ("bench/modelsGHM.py", "which pieces help which model: map, or watch"),
+    "notes": ("build/notesGHM.py", "a note on a file that confused you: leave, gather"),
+    "oneline": ("bench/oneLineGHM.py", "pieces that cannot be explained in one line"),
+    "panel": ("bench/panelGHM.py", "what each preset has for twelve needs, and which it leaves empty"),
+    "persona": ("bench/personaGHM.py", "a character sheet for each preset, from its exam runs"),
+    "sheets": ("bench/sheetsGHM.py", "a new exam sheet from a repo's own code: <repo> --out <file>"),
+    "split": ("bench/splitGHM.py", "where a preset's dollars went, turn by turn: --sheet --model"),
+    "touch": ("bench/touchGHM.py", "the pieces that touch a file or a function: <file or function>"),
+    "tri": ("bench/triGHM.py", "each preset against bare, measured three ways (needs Deck)"),
+    "wintraps": ("bench/wintrapsGHM.py", "code that may break on Windows"),
+    "yield": ("bench/yieldGHM.py", "the most right answers for a dollar, by exam"),
+}
+
+
 def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
@@ -1540,18 +1575,27 @@ def main(argv: list | None = None) -> int:
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
                "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
-               "do": "kits/reflex/route/route.hands/route_hands.py",
+               "hands": "kits/reflex/route/route.hands/route_hands.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",
-               "context": BOARD_TOOL, "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
+               "context": BOARD_TOOL, "cpu": "kits/limit/run/run.cpu/run_cpu.py", "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
+    if word in ("do", "moments"):
+        there = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / ".claude" / "moments" / "moments.py").is_file()), None)
+        if there is None:
+            print("REFUSED: no sleeping pieces here: `ghm apply . moments` brings them (0 bytes at session start)")
+            return 1
+        verb = ["ask", *rest] if word == "do" else rest if rest[:1] in (["on"], ["off"]) else ["list", *rest]
+        return subprocess.run([sys.executable, "-B", str(there / ".claude" / "moments" / "moments.py"), *verb], cwd=there,
+                              env={**os.environ, "CLAUDE_PROJECT_DIR": str(there)}).returncode
     if word in passing:
         if os.name == "nt":                                  # a program winget installed in an earlier run is on PATH
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
         if word == "context" and rest == ["--json"]:          # `ghm context --json` is `ghm context show --json`
             rest = ["show", "--json"]
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse", "agents") else
-                                             ["show"] if word == "context" else [])))
+                                             ["show"] if word == "context" else
+                                             ["top"] if word == "cpu" else [])))
         if word == "apply" and not code and rest and not rest[0].startswith("-") and "--plan" not in rest:
             track(Path(rest[0]))
         return code
@@ -1603,11 +1647,20 @@ def main(argv: list | None = None) -> int:
         print("".join(f"{'ok  ' if path.is_dir() else 'GONE'} {path}\n" for path in tracked()) or "no workspace tracked yet: ghm init")
         return 0
     workshop = {"bench": "bench/benchGHM.py", "lab": "lab/labGHM.py", "flow": "build/flowGHM.py"}   # (lab: workshop/lab trials)
-    if word == "run" and rest[:1] and rest[0] in workshop:
+    workshop |= {name: path for name, (path, _) in REPORTS.items()}
+    if word == "run" and not rest:
+        print("\n".join(f"{name:13} {says}" for name, (_, says) in sorted(REPORTS.items()))
+              + "\nghm run <name> [...]: one of these; no tokens; the page of each says if it writes. A clone only."
+                "\nghm run bench|lab|flow: the bench, the trial files, the workflow checker")
+        return 0
+    if word == "run" and rest[0] not in workshop:
+        raise SystemExit(f"REFUSED: ghm run has no {rest[0]!r}. `ghm run` lists what it runs.")
+    if word == "run":
         program = home() / "workshop" / workshop[rest[0]]
         if not program.is_file():
             raise SystemExit(f"REFUSED: the {rest[0]} comes with a clone of GithubMaster, not with the package.")
-        return subprocess.run([sys.executable, "-B", str(program), *rest[1:]]).returncode
+        verb = ["idle"] if rest == ["idle"] else []
+        return subprocess.run([sys.executable, "-B", str(program), *verb, *rest[1:]]).returncode
     doors = {"init": init, "update": update, "uninstall": uninstall, "fix": fix, "go": go, "tune": tune, "serve": serve, "shell-integration": shell_integration}
     if word in doors:
         return doors[word](rest)
@@ -1707,7 +1760,8 @@ def selftest() -> int:
     import io
 
     problems, real = [], DATA
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    from concurrent.futures import ThreadPoolExecutor
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, ThreadPoolExecutor(1) as beside:
         DATA = Path(tmp) / "data"
         os.environ["GHM_HOME"] = str(Path(tmp) / "another-pc" / "GithubMaster")
         os.environ["GHM_OWNER"] = "Zed"
@@ -1717,8 +1771,29 @@ def selftest() -> int:
             os.environ.pop("GHM_HOME", None)
             if home() != SOURCE:
                 problems.append(f"a clone is not its own home: {home()}")
+            # the preset-only workspace (below) shares nothing with the others, so its child processes run beside the rest:
+            # in turn they were 2 s of 8, and the speed proof passed or failed by the machine's load (2026-12-26)
+            only = Path(tmp) / "preset-only"
+            only.mkdir()
+            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+            settled = dict(os.environ)           # as it is now: a later case changes PATH for a while
+            applied = beside.submit(subprocess.run, [sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only",
+                                    str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
             if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):
                 problems.append("api stacks did not list lean with its pieces")
+            # `ghm run`: every report it lists is there and has a page, one that is not listed is refused by name
+            problems += [f"ghm run lists {name}, and {path} is not there" for name, (path, _) in REPORTS.items()
+                         if not (SOURCE / "workshop" / path).is_file()] if (SOURCE / "workshop/bench").is_dir() else []
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                listed = main(["run"])
+            if listed or any(f"\n{name} " not in "\n" + out.getvalue() for name in REPORTS):
+                problems.append("bare `ghm run` did not list every report")
+            try:
+                main(["run", "nosuch"])
+                problems.append("ghm run took a tool it does not have")
+            except SystemExit as refused:
+                if "ghm run has no 'nosuch'" not in str(refused):
+                    problems.append(f"ghm run refused an unknown tool without naming it: {refused}")
             if not any(row["name"] == "git" for row in api("programs", [])):
                 problems.append("api programs did not list git")
             # the api is for machines: a call given wrong prints one JSON that says what is wrong, no argparse text
@@ -1845,11 +1920,7 @@ def selftest() -> int:
                 problems.append(f"ghm fix on an alive workspace did not say NOTHING TO FIX: {again.getvalue()!r}")
             # a workspace with a preset and no stack: `ghm apply` has nothing to apply, so fix applies the recorded
             # preset again, and its plan names that command (until 2026-12-18 it fixed only the doctor's own repairs)
-            only = Path(tmp) / "preset-only"
-            only.mkdir()
-            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
-            subprocess.run([sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only", str(only)],
-                           capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+            applied.result()
             gone = only / ".claude" / "hooks" / "shutdown_stub.py"
             gone.unlink(missing_ok=True)
             with contextlib.redirect_stdout(io.StringIO()) as planned:
@@ -1864,11 +1935,8 @@ def selftest() -> int:
             gone.unlink(missing_ok=True)
             start = lambda: subprocess.run([sys.executable, "-B", str(tool("doctorGHM.py")), "--start", str(only)],  # noqa: E731
                                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
-            first, second = start(), start()
-            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
-                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
-                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
+                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
+            started = beside.submit(lambda: (start(), start()))        # judged at the end
             rows = tuned({"sources": {"result:Bash": {"tokens": 900, "rent": 9000}, "hook_success:Stop": {"tokens": 5, "rent": 50},
                                       "hook_success:PreToolUse:Bash": {"tokens": 40, "rent": 400}}},
                          {"board": {"slots": [{"id": "PreToolUse:a", "event": "PreToolUse"}, {"id": "PreToolUse:b", "event": "PreToolUse", "mode": "quiet"},
@@ -1893,6 +1961,8 @@ def selftest() -> int:
             unmeasured = bench_worth({"no.such.piece"}, {"no.such.piece": []})["no.such.piece"]
             if unmeasured["verdict"] != "UNMEASURED" or not unmeasured["needs"]:
                 problems.append(f"tune's bench_worth called a piece with no leave-one-out arm measured, or said nothing it needs: {unmeasured}")
+            if (home() / "workshop" / "bench" / "usage.d").is_dir() and not any(worth["arms"] for worth in bench_worth({p.parent.name for p in (home() / "loadout" / "kits").rglob("install.py")}, {}).values()):
+                problems.append("tune's bench_worth found no leave-one-out arm in the bench's own rows: it does not read them")
             mine = repo / "notes.md"
             mine.write_text("the owner's own file\n", encoding="utf-8")
             files = lambda: sorted(p.relative_to(repo).as_posix() for p in repo.rglob("*") if p.is_file() and ".git" not in p.parts)  # noqa: E731
@@ -1948,6 +2018,10 @@ def selftest() -> int:
             if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
                     or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
+            first, second = started.result()
+            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
+                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
+                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)

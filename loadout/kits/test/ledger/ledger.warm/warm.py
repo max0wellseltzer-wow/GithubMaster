@@ -63,7 +63,7 @@ if __name__ == "__main__":
     ap.add_argument("usage", type=Path)
     ap.add_argument("--usd-in", type=float, default=0.0, help="dollars a million input tokens, for the cost in dollars")
     a = ap.parse_args()
-    if not a.usage.is_file():
+    if not ledger.has_rows(a.usage):
         sys.exit(f"REFUSED: no usage file at {a.usage}")
     out, n = rounds(a.usage, a.usd_in)
     print("\n".join(out + [f"{n} arm(s) paid a cold start"]))

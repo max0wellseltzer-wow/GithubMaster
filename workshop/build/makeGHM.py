@@ -8,6 +8,10 @@ its README.md row.
     python -B workshop/build/makeGHM.py piece kits/<group>/<thing>/<thing>.<variant> "<what it does, one sentence>"
     python -B workshop/build/makeGHM.py piece guards/<thing>/<thing>.<variant> "<...>"     (or checks/...)
     python -B workshop/build/makeGHM.py piece <...> "<...>" --hook UserPromptSubmit,SessionStart:startup   a hook on hookkit
+        and one of these, or it is refused: no piece is born without a moment (wakesGHM.py)
+        --wakes "<the moment, in words>"     with --hook: it wakes by itself, from its row in moments.base's rows.jsonl
+        --asked "<the owner's own words>"    it answers when they ask; without --hook
+        --by "<what starts it>"              a stack `ghm go` picks, a ghm command, a piece that is awake: the gate looks
     python -B workshop/build/makeGHM.py stack <name> "<pick it when ...>"
     python -B workshop/build/makeGHM.py preset <name> "<for ...>" [--family drafts] [--from <preset>]
     python -B workshop/build/makeGHM.py map <slug> "<where the map ends>"
@@ -52,7 +56,7 @@ import flowGHM  # noqa: E402   lint: a made workflow fails it until its TODOs ar
 
 KINDS = ("kits", "guards", "checks")
 TICKET_TYPES = ("research", "prototype", "grilling", "task", "brief", "experiment", "spec")
-PRESET_KEYS = ("name", "for", "pieces", "env", "settings", "judged", "workflow", "outside", "leaves_out", "measured")
+PRESET_KEYS = ("name", "for", "pieces", "env", "settings", "judged", "workflow", "outside", "leaves_out", "measured", "dropped")
 PRESET_NEEDS = ("name", "for", "pieces", "env", "workflow", "leaves_out")     # presetGHM --selftest needs these too
 WORKFLOW_MAX = 900                                    # bytes of steps fractal.base shows at start (presetGHM.py)
 TODO = "TODO"
@@ -90,14 +94,18 @@ STEPS = {
      Use loadout/settings_merge.py (merge, env, plugins, check, start_hook...), never write settings by hand.
      Hooks: standard library only. A program it needs (rtk, graphify) is NOT shipped: a row in loadout/README.md,
      and the piece refuses without it.
+     Its row in loadout/kits/reflex/moments/moments.base/rows.jsonl says when it wakes: fill `when` and the `example`
+     (events that must wake it, a word of its answer), then: python -B workshop/bench/wakesGHM.py check
+     and, after `python -B loadout/kits/reflex/moments/moments.base/install.py build`,   wakesGHM.py prove <piece>
   2. python -B <piece folder>/install.py --selftest              must print OK and exit 0
-  3. python -B workshop/bench/checkupGHM.py                        29 checks, ~2 s, must print no fault
+  3. python -B workshop/bench/checkupGHM.py                        every check, ~20 s, must end "0 faults"
      python -B workshop/bench/strainGHM.py <piece>                 is it asleep, does a huge input break it, does it
                                                                   answer the same twice: ends STRAIN OK
   4. python -B workshop/bench/benchGHM.py --map                    rebuilds workshop/maps/PIECES.md from your docstring (not committed)
   5. python -B workshop/bench/benchGHM.py --stack <piece> <a piece it will sit beside>     proves the pair
      If install.py needs arguments, add them to ARGS in workshop/bench/benchGHM.py.
-  6. Put it in a stack (makeGHM.py steps stack) or a preset (makeGHM.py steps preset) so someone can get it.
+  6. Without a row: put it in a stack that `ghm go` picks, or have something awake start it. A stack someone must know
+     by name is no moment (makeGHM.py steps stack).
   7. python -S -B loadout/checks/gate/gate.base/check_gate.py --run      the commit gate; then commit.""",
     "stack": """A NEW STACK, finished:
   1. Open loadout/stacks/<name>.txt. Keep the # lines: applyGHM.py shows them as what the stack is for.
@@ -220,7 +228,25 @@ def steps(kind: str) -> int:
 # ------------------------------------------------------------------ makers
 
 
-def make_piece(where: str, says: str, new_family: bool = False, hook: str | None = None) -> int:
+ROWS = "loadout/kits/reflex/moments/moments.base/rows.jsonl"
+
+
+def birth_row(piece: str, says: str, hook: str | None, wakes: str | None, asked: str | None, by: str | None) -> dict | None:
+    """The row that says when a new piece wakes; None when something else starts it (--by). No moment: no piece."""
+    if [bool(wakes), bool(asked), bool(by)].count(True) != 1 or bool(wakes) and hook is None or bool(asked) and hook is not None:
+        raise SystemExit('REFUSED: when does it wake? One of: --hook <events> --wakes "<the moment>", --asked "<the owner\'s words>", '
+                         '--by "<what starts it>". 160 good pieces went unused because nothing woke them.')
+    if by:
+        return None
+    row = {"piece": piece, "kind": "auto" if wakes else "request", "moment": wakes or "the owner asks " + TODO}
+    if wakes:
+        on = [{"event": event, **({"matcher": matcher} if matcher else {}), "when": {}} for event, matcher in hook_events(hook or "").items()]
+        return {**row, "on": on, "does": says, "example": {"files": {}, "events": [{"event": on[0]["event"], TODO: "the event that wakes it"}], "says": TODO}}
+    return {**row, "on": [{"event": "UserPromptSubmit", "when": {"prompt": TODO}}], "run": f"python3 .claude/hooks/{TODO}.py", "how": "answer", "does": says, "words": [asked]}
+
+
+def make_piece(where: str, says: str, new_family: bool = False, hook: str | None = None, wakes: str | None = None,
+               asked: str | None = None, by: str | None = None) -> int:
     """Two shapes. Plain: install.py does the work and holds the selftest (lift.snapshot). With --hook: a hook script
     on loadout/kits/hookkit.py holds the work and the selftest, and install.py is two lines (decide.log)."""
     parts = where.replace("\\", "/").strip("/").removeprefix("loadout/").split("/")
@@ -248,6 +274,7 @@ def make_piece(where: str, says: str, new_family: bool = False, hook: str | None
     except LookupError:
         pass
     folder, says = loadout.joinpath(*parts), docstring_safe(says.rstrip("."))
+    row, table = birth_row(piece, says, hook, wakes, asked, by), ROOT / ROWS
     if hook is None:
         write_new(folder / "install.py", fill("install.py.tmpl", PIECE=piece, SAYS=says, DATE=today()))
         test = folder / "install.py"
@@ -259,6 +286,10 @@ def make_piece(where: str, says: str, new_family: bool = False, hook: str | None
         write_new(folder / script, fill("hook.py.tmpl", **values))
         write_new(folder / "install.py", fill("install_kit.py.tmpl", **values))
         test = folder / script
+    if row and table.is_file():
+        old = table.read_text(encoding="utf-8")
+        table.write_text(old + "\n" * (not old.endswith("\n")) + json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+        print(f"its row is the last of {ROWS}")
     print("\n" + STEPS["piece"].replace("<piece folder>/install.py", test.relative_to(ROOT).as_posix())
           .replace("<piece>", piece))
     return 0
@@ -340,7 +371,7 @@ def make_map(slug: str, ends: str) -> int:
     return 0
 
 
-CLOSED_WORDS = ("closed", "done")        # status words that mean finished; past sessions wrote both
+CLOSED_WORDS = ("closed", "done", "measured")   # status words that mean finished, as ticket.py reads them; past sessions wrote all
 
 
 def tickets(slug: str) -> dict[str, dict]:
@@ -593,11 +624,12 @@ def main(args: list[str]) -> int:
     family, start_from = option(args, "--family", "drafts"), option(args, "--from")
     kind, blocked = option(args, "--type", "research"), option(args, "--blocked-by", "none")
     hook = option(args, "--hook")
+    birth = {name: option(args, f"--{name}") for name in ("wakes", "asked", "by")}
     pattern = option(args, "--pattern", "fan-verify")
     verb, rest = args[0], args[1:]
     commands = {
         "steps": (1, steps),
-        "piece": (2, lambda *a: make_piece(*a, new_family=new_family, hook=hook)),
+        "piece": (2, lambda *a: make_piece(*a, new_family=new_family, hook=hook, **birth)),
         "stack": (2, make_stack),
         "preset": (2, lambda *a: make_preset(*a, family=family, start_from=start_from, new_family=new_family)),
         "map": (2, make_map),
@@ -650,15 +682,19 @@ def selftest() -> int:
                 except SystemExit:
                     return False
 
-        bad += ["piece was not made"] * (not runs("piece", "kits/find/reads/reads.slim", "Trims reads."))
+        (ROOT / ROWS).parent.mkdir(parents=True)
+        (ROOT / ROWS).write_text('{"piece": "reads.search"}', encoding="utf-8")
+        bad += ["a piece was born without a moment"] * (runs("piece", "kits/find/reads/reads.slim", "x") or runs("piece", "kits/find/reads/reads.slim", "x", "--hook", "Stop")
+                                                        or runs("piece", "kits/find/reads/reads.slim", "x", "--wakes", "at a stop"))
+        bad += ["piece was not made"] * (not runs("piece", "kits/find/reads/reads.slim", "Trims reads.", "--by", "stack frugal"))
         made = ROOT / "loadout/kits/find/reads/reads.slim/install.py"
         bad += ["the new piece does not compile"] * (not made.is_file() or not _compiles(made))
         bad += ["the new piece's install() does not refuse with TODO"] * (made.is_file() and TODO not in made.read_text())
-        bad += ["a piece was made twice"] * runs("piece", "kits/find/reads/reads.slim", "again")
-        bad += ["a taken piece name was allowed"] * runs("piece", "kits/find/reads/reads.search", "x")
-        bad += ["a new family was made without --new-family"] * runs("piece", "kits/find/zap/zap.base", "x")
-        bad += ["a bad piece folder name was allowed"] * runs("piece", "kits/find/reads/slim", "x")
-        bad += ["a missing kit group was allowed"] * runs("piece", "kits/nope/reads/reads.y", "x")
+        bad += ["a piece was made twice"] * runs("piece", "kits/find/reads/reads.slim", "again", "--by", "x")
+        bad += ["a taken piece name was allowed"] * runs("piece", "kits/find/reads/reads.search", "x", "--by", "x")
+        bad += ["a new family was made without --new-family"] * runs("piece", "kits/find/zap/zap.base", "x", "--by", "x")
+        bad += ["a bad piece folder name was allowed"] * runs("piece", "kits/find/reads/slim", "x", "--by", "x")
+        bad += ["a missing kit group was allowed"] * runs("piece", "kits/nope/reads/reads.y", "x", "--by", "x")
         bad += ["stack was not made"] * (not runs("stack", "tiny", "a test"))
         bad += ["a stack was made twice"] * runs("stack", "tiny", "a test")
         bad += ["preset was not made"] * (not runs("preset", "draft-one", "testing"))
@@ -712,14 +748,16 @@ def selftest() -> int:
         bad += ["a ticket with no head lines was read as open"] * ("05-nohead" in frontier("trial", False))
         bad += ["the decision is not in MAP.md"] * ("Max said yes" not in (vault / "trial" / "MAP.md").read_text())
         bad += ["hook piece was not made"] * (not runs("piece", "kits/find/reads/reads.hooked", "Says hi.",
-                                                        "--hook", "UserPromptSubmit,SessionStart:startup|clear"))
+                                                        "--hook", "UserPromptSubmit,SessionStart:startup|clear", "--wakes", "a prompt"))
+        born = [json.loads(line) for line in (ROOT / ROWS).read_text(encoding="utf-8").splitlines()]
+        bad += [f"the hook piece's row is {born[1:]}"] * ([(r["piece"], r.get("kind"), len(r.get("on", []))) for r in born[1:]] != [("reads.hooked", "auto", 2)])
         hooked = ROOT / "loadout/kits/find/reads/reads.hooked"
         both = [hooked / "install.py", hooked / "reads_hooked.py"]
         bad += ["a hook piece's two files are not both made and compiling"] * (not all(f.is_file() and _compiles(f) for f in both))
         bad += ["the hook piece's install does not wire its events"] * (
             both[0].is_file() and "{'UserPromptSubmit': '', 'SessionStart': 'startup|clear'}" not in both[0].read_text())
         bad += ["the hook piece's selftest does not fail on TODO"] * (both[1].is_file() and "TODO" not in both[1].read_text())
-        bad += ["a made-up hook event was allowed"] * runs("piece", "kits/find/reads/reads.odd", "x", "--hook", "OnLunch")
+        bad += ["a made-up hook event was allowed"] * runs("piece", "kits/find/reads/reads.odd", "x", "--hook", "OnLunch", "--wakes", "x")
         bad += ["an unmeasured preset was promoted"] * runs("promote", "draft-one", "when testing")
         moved = json.loads(draft.read_text())
         moved.update(pieces=["reads.search"], workflow=["ok"], measured="sheet s, arm draft-one: -20% against bare, 6/6 RIGHT",

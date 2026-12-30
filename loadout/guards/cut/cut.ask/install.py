@@ -11,7 +11,7 @@ interpretive and wrong sometimes", then "sometimes big chunks of code have to go
 lots of alert emojis and proceed with putting it into the hands of the user".
 
 Copies cut_ask.py and kits/hookkit.py to .claude/hooks/ and adds it as a UserPromptSubmit hook (reads `cut: ok`)
-and a PreToolUse hook on Write, Edit, MultiEdit and Bash. Cost every session: nothing read at start; one hook run
+and a PreToolUse hook on Write, Edit, MultiEdit and the shell tools. Cost every session: nothing read at start; one hook run
 per prompt and per matching tool call, no output while nothing is cut. Measured: not measured. Stacks on anything.
 Safe to run again.
 """
@@ -25,7 +25,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "cut_ask.py", {"UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|Bash"})
+    settings_merge.kit(HERE, repo, "cut_ask.py", {"UserPromptSubmit": "", "PreToolUse": "Write|Edit|MultiEdit|Bash|PowerShell|Monitor"})
 
 
 def selftest() -> int:

@@ -1,13 +1,14 @@
-"""SessionStart hook: prints the memory changelog rows dated after the last look, then moves the mark to today.
+"""SessionStart hook: prints the memory changelog rows added since the last look, then moves the mark to now.
 
     SessionStart hook:  python -S -B .claude/hooks/recall_diffnote.py --hook     startup|clear: the new rows, else silent
     python recall_diffnote.py --selftest
 
 Card 215 (recall.diffnote), bred from memory.changelog (dated rows of what changed) x recall.again (what was shown
 before): a new session sees only what changed since it last looked, not the whole memory again. A changelog row is a
-line `YYYY-MM-DD|item|field|old>new|reason` (memory.changelog's L2 form) found in any note. The mark is the date of the
-last look, kept as JSON in <git folder>/scratch/seen_at.json. The first run only sets the mark and prints nothing,
-since there is no earlier look to compare with. The mark is a day, not a time: a row written today is shown tomorrow.
+line `YYYY-MM-DD|item|field|old>new|reason` (memory.changelog's L2 form; its tool writes `YYYY-MM-DDThh:mm:ss|`) found in
+any note. The mark is the day of the last look and the rows of that day already there, kept as JSON in <git
+folder>/scratch/seen_at.json: a row written later that same day is new to the next look. The first run only sets the
+mark and prints nothing, since there is no earlier look to compare with.
 Core only: no changelog file is read, only rows in notes. Prints at most 6 rows, 400 bytes.
 Cost every session: under 400 bytes at start; one note scan. Measured: not measured.
 """
@@ -24,7 +25,7 @@ sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][
 import hookkit as kit  # noqa: E402
 
 MARK = "scratch/seen_at.json"
-ROW = re.compile(r"^(\d{4}-\d{2}-\d{2})\|.+$")
+ROW = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:T[\d:.]+(?:Z|[+-][\d:]+)?)?\|.+$")
 SHOW, CAP = 6, 400
 SKIP = {".git", ".claude", "node_modules", "archive", ".venv"}
 
@@ -42,11 +43,13 @@ def diffnote_rows(top: Path) -> list[tuple[str, str]]:
 
 
 def diffnote_text(top: Path) -> str:
-    mark = kit.load(top, MARK, "")
-    kit.save(top, MARK, datetime.date.today().isoformat())
+    kept = kit.load(top, MARK, {}) or {"day": kit.load(top, MARK, ""), "seen": []}     # a bare day: an older copy's mark
+    mark, seen = str(kept.get("day") or ""), set(kept.get("seen") or [])
+    today, rows = datetime.date.today().isoformat(), diffnote_rows(top)
+    kit.save(top, MARK, {"day": today, "seen": [line for day, line in rows if day >= today]})
     if not mark:
         return ""
-    new = sorted(row for row in diffnote_rows(top) if row[0] > mark)
+    new = sorted(row for row in rows if row[0] >= mark and row[1] not in seen)
     if not new:
         return ""
     lines = [f"[recall] memory changed since {mark}:"] + [line for _, line in new[-SHOW:]]
@@ -70,6 +73,12 @@ def selftest() -> int:
     bad += ["the row after the mark was not shown"] * ("2001-02-01|budget" not in said)
     bad += ["a row from before the mark was shown"] * ("2000-01-01|budget" in said)
     bad += ["a second look with nothing new said something"] * (diffnote_text(top) != "")
+    day = datetime.date.today().isoformat()
+    with (top / "changelog.md").open("a", encoding="utf-8") as log:
+        log.write(f"{day}T06:41:00|port|value|80>81|written by changelog.py\n{day}|host|value|a>b|written by hand today\n")
+    said = diffnote_text(top)
+    bad += [f"rows written later on the day of the last look were not shown: {said!r}"] * ("|port|" not in said or "|host|" not in said)
+    bad += ["a row already shown today was shown again"] * (diffnote_text(top) != "")
     return kit.report("RECALL.DIFFNOTE", bad)
 
 

@@ -6,16 +6,13 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <set>
 
 using kit::Json;
 
 namespace {
 
 std::string path_of(const Json& ev) { return ev["tool_input"]["file_path"].text(); }   // str(... or "")
-
-bool word_char(char c, const char* extra) {
-    return std::isalnum(static_cast<unsigned char>(c)) || c == '_' || std::strchr(extra, c);
-}
 
 }  // namespace
 
@@ -82,7 +79,7 @@ bool gitwords(Argv w, GitWords& got) {                 // false: not git
     if (w.empty()) return false;
     std::string name = base_name(w[0]);
     if (name.size() > 4 && py::lower(name.substr(name.size() - 4)) == ".exe") name.resize(name.size() - 4);
-    if (name != "git") return false;
+    if (py::lower(name) != "git") return false;
     size_t i = 1;
     while (i < w.size() && begins(w[i], "-")) {
         bool next = i + 1 < w.size();
@@ -126,7 +123,7 @@ bool pushes(const Argv& words, Push& got) {
             if (f.size() > 2) f = longname(f);
             if (next && one_of(f, {"--exec", "--push-option", "--receive-pack", "--repo"})) ++j;   // takes the next word
             repo = repo || begins(f, "--repo");
-            got.forced = got.forced || begins(f, "--force") || begins(f, "--mirror");
+            got.forced = got.forced || f == "--force" || f == "--mirror";   // --force-with-lease: git refuses to lose work
             got.deleted = got.deleted || f == "--delete";
             every = every || one_of(f, {"--all", "--branches", "--mirror"});
         } else {                                       // -fu, -d: letters of short flags
@@ -168,8 +165,9 @@ bool spelled(std::string spec, std::string& out) {     // false: what it names c
                    {"git branch --show-current", "git rev-parse --abbrev-ref HEAD", "git symbolic-ref --short HEAD"}))
             spec.replace(i, end + 1 - i, "HEAD"), i += 3;
     }
-    if (spec.find("$(") != ALL || spec.find('`') != ALL) return false;
+    if (spec.find("$(") != ALL || spec.find('`') != ALL || spec.find("${_}") != ALL) return false;
     Cps t = py::decode(spec);
+    for (size_t i = 0; i < t.size(); ++i) if (lit(t, i, "$_") && !wordy(t, i + 2)) return false;   // $_: each thing a PowerShell pipe hands on
     out.clear();
     for (size_t i = 0; i < t.size();) {                // \$\{(\w+)\}|\$(\w+)
         size_t a = i + 1 + (chr(t, i + 1) == '{'), b = a;
@@ -235,9 +233,12 @@ bool sh_line(const std::string& first) {               // #! and \b(?:ba|z|da)?s
 
 bool in_script(const Argv& words, const fs::path& top) {               // ran_code() and in_script()
     std::string name = base_name(words[0]), file, code;
-    enum { None, Shell, Code, File } kind = None;
+    enum { None, Shell, Code, File, Power } kind = None;
     auto script = [&] { for (size_t i = 1; i < words.size(); ++i) if (!begins(words[i], "-")) return words[i]; return std::string(); };
-    if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
+    if (one_of(py::lower(name), {"pwsh", "powershell", "pwsh.exe", "powershell.exe"})) {   // its -Command text: kit::lines reads it
+        kind = Power;
+        for (size_t i = 1; i < words.size() && file.empty(); ++i) if (ends(py::lower(words[i]), ".ps1")) file = words[i];
+    } else if (one_of(name, {"bash", "sh", "zsh", "dash", "source", "."})) {
         for (size_t i = 1; i < words.size(); ++i) {    // -\w*c: the code is an argument, kit::commands reads it
             Cps t = py::decode(words[i]);
             if (t.size() > 1 && t[0] == '-' && t.back() == 'c' && std::all_of(t.begin() + 1, t.end(), py::word)) return false;
@@ -265,13 +266,14 @@ bool in_script(const Argv& words, const fs::path& top) {               // ran_co
             else if (i + 1 >= code.size() || code[i + 1] != '\n') lines += '\n';
         }
         code = lines;
+        if (ends(py::lower(file), ".ps1")) kind = Power;
         if (kind == File) {
             std::string first = code.substr(0, code.find('\n'));
             kind = sh_line(first) || ends(file, ".sh") ? Shell : begins(first, "#!") ? Code : None;
         }
     }
     if (code.find("push") == ALL) return false;
-    return kind == Code ? spelled_out(py::decode(code)) : kind == Shell && any_names_trunk(code);
+    return kind == Code ? spelled_out(py::decode(code)) : kind == Power ? any_names_trunk(kit::posix(code)) : kind == Shell && any_names_trunk(code);
 }
 
 bool api_write(const Argv& w) {                        // gh api that moves refs/heads/main on the server
@@ -305,34 +307,171 @@ bool alias_push(const Argv& w) {                       // git config alias.x "pu
     if (rest.empty() || !begins(py::lower(rest[0]), "alias.")) return false;
     return any_names_trunk(begins(rest[1], "!") ? rest[1].substr(1) : "git " + rest[1]);
 }
+
+Argv after_verb(const Argv& w, std::string& verb) {    // the words after git's subcommand, flags kept
+    GitWords g;
+    verb.clear();
+    if (!gitwords(w, g) || g.verb >= g.words.size()) return {};
+    verb = g.words[g.verb];
+    return Argv(g.words.begin() + g.verb + 1, g.words.end());
+}
+
+bool dry(const Argv& w) {                              // git push --dry-run (or -n) sends nothing
+    std::string verb;
+    Argv rest = after_verb(w, verb);
+    bool said = false;
+    for (size_t i = 0; i < rest.size(); ++i) {
+        const std::string& f = rest[i];
+        if (f == "--" || begins(f, "--no-d")) return false;
+        if (i && one_of(rest[i - 1], {"-o", "--push-option", "--receive-pack", "--exec", "--repo"})) continue;     // its value
+        if (begins(f, "--")) { said = said || longname(f) == "--dry-run"; continue; }
+        said = said || (begins(f, "-") && f.find('n') != ALL && f.find('o') == ALL &&
+            std::all_of(f.begin() + 1, f.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }));
+    }
+    return said;
+}
+
+void swap_all(std::string& text, const std::string& from, const std::string& to) {
+    for (size_t k = 0; (k = text.find(from, k)) != ALL; k += to.size()) text.replace(k, from.size(), to);
+}
+
+bool sure(std::string line, size_t steps) {            // must every step work before the last push runs? (mainpush_refuse.py: sure)
+    swap_all(line, "\\\n", " ");
+    std::string text;
+    char quote = 0;
+    for (size_t i = 0; i < line.size(); ++i) {         // what stands in quotes becomes q
+        char c = line[i];
+        if (quote) { if (c == '\\' && quote == '"') ++i; else if (c == quote) quote = 0; }
+        else if (c == '\'' || c == '"') quote = c, text += 'q';
+        else text += c;
+    }
+    size_t last = text.rfind("push");
+    if (quote || last == ALL) return false;
+    text.resize(last);
+    for (const char* quiet : {"2>&1", "&>/dev/null", "2>/dev/null"}) swap_all(text, quiet, " ");
+    swap_all(text, "&&", " ");
+    if (text.find_first_of(";|&\n\r(){}`$!#\\") != ALL) return false;
+    Argv words = py::split(text);
+    return size_t(std::count_if(words.begin(), words.end(), [](const std::string& x) { return one_of(x, {"checkout", "switch", "branch", "config"}); })) >= steps;
+}
+
+using Now = std::function<std::string()>;
+std::string after_slash(const std::string& s) { size_t k = s.find('/'); return k == ALL ? s : s.substr(k + 1); }
+
+std::string settings(const Argv& w, const Now& now) {  // git config push.default x, git branch -u origin/x; else ""
+    std::string verb;
+    Argv rest = after_verb(w, verb), names;
+    for (const std::string& a : rest) if (!begins(a, "-")) names.push_back(a);
+    if (verb == "config") {
+        if (!names.empty() && names[0] == "set") names.erase(names.begin());
+        if (names.size() < 2) return "";
+        std::string key = py::lower(names[0]);
+        bool ours = key == "push.default" || (key.size() > 13 && begins(key, "branch.") && ends(key, ".merge") && key.find('\n') == ALL);
+        return ours ? key + "=" + names[1] : "";
+    }
+    if (verb != "branch") return "";
+    for (size_t i = 0; i < rest.size(); ++i) {
+        std::string up = one_of(rest[i], {"-u", "--set-upstream-to"}) && i + 1 < rest.size() ? rest[i + 1]
+                       : begins(rest[i], "--set-upstream-to=") ? rest[i].substr(18) : "";
+        if (up.empty()) continue;
+        auto other = std::find_if(names.begin(), names.end(), [&](const std::string& n) { return n != up; });
+        return "branch." + py::lower(other != names.end() ? *other : now()) + ".merge=" + after_slash(up);
+    }
+    return "";
+}
+
+std::string stands(const Argv& w, const fs::path& where, const Now& now) {     // the branch these words step onto, else ""
+    std::string verb;
+    Argv rest = after_verb(w, verb), names;
+    for (const std::string& a : rest) if (!begins(a, "-") || a == "-") names.push_back(a);
+    auto has = [&](std::initializer_list<const char*> all) {
+        return std::any_of(rest.begin(), rest.end(), [&](const std::string& a) { return one_of(a, all); });
+    };
+    if (verb == "branch") {
+        if (names.empty() || names.size() > 2 || !has({"-m", "-M", "--move"})) return "";
+        return names.size() == 1 || names[0] == now() ? names.back() : "";
+    }
+    if (verb != "checkout" && verb != "switch") return "";
+    for (size_t i = 0; i + 1 < rest.size(); ++i) if (rest[i] == "--") return "";       // `checkout main -- a.txt` takes a file
+    for (size_t i = 0; i < rest.size(); ++i) {
+        if (one_of(rest[i], {"-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create"}) && i + 1 < rest.size()) return rest[i + 1];
+        for (const char* o : {"--orphan=", "--create=", "--force-create="}) if (begins(rest[i], o)) return rest[i].substr(std::strlen(o));
+    }
+    if (names.size() != 1 || has({"-p", "--patch"})) return "";                // `checkout -p main` takes pieces of files
+    const std::string& name = names[0];
+    if (name == "-") return py::strip(kit::git(where, "rev-parse --abbrev-ref " + kit::arg("@{-1}")));
+    if (has({"-d", "--detach"})) return "HEAD";
+    if (has({"-t", "--track"})) return after_slash(name);                      // checkout -t origin/main makes the local main
+    std::error_code e;
+    if (verb == "checkout" && fs::exists(where / fs::path(kit::fs_bytes(name)), e)) {
+        Argv local = py::split(kit::git(where, "branch --format=" + kit::arg("%(refname:short)")));
+        if (std::find(local.begin(), local.end(), name) == local.end()) return "";     // a file or folder put back
+    }
+    return target(name);
+}
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
-#ifdef _WIN32
-    const bool slashes = true;                          // os.name == "nt"
-#else
-    const bool slashes = false;
-#endif
     fs::path found_top;
     auto top = [&]() -> const fs::path& { if (found_top.empty()) found_top = kit::root(ev); return found_top; };
     auto refuse = [&](const char* why) { top(); return kit::deny(std::string("[mainpush.refuse] ") + why); };
     std::string line = kit::command(ev), cwd = ev["cwd"].text();
     if (line.find_first_not_of(" \n") == ALL) return Json();
-    for (const Argv& words : kit::typed(line))
-        if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
-            return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
+    const auto said = kit::lines(ev);
+    for (const auto& [read, slashes] : said)
+        for (const Argv& words : kit::typed(read))
+            if (in_script(words, cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd))))
+                return refuse("The script or code this runs pushes to main or master. Push a branch and open a pull request.");
     bool forced_seen = false, deleted_seen = false, unread_seen = false;
-    for (const Argv& w : kit::commands(line, slashes)) {   // through ( ), eval, bash -c, | bash...
+    std::map<std::string, Argv> on;                    // checkout -> the branches it may stand on: where it began, then each step
+    std::map<std::string, std::string> spots;          // folder -> its checkout
+    size_t steps = 0;
+    std::map<std::string, Argv> told;                  // checkout -> the push settings the line made
+    fs::path here = cwd.empty() ? top() : fs::path(kit::fs_bytes(cwd));        // where `cd` has taken the line
+    // here / "" would end in a separator, and on Windows `-C "C:\\x\\"` keeps its closing quote from git
+    auto inside = [&](const std::string& where) { return where.empty() ? here : here / fs::path(kit::fs_bytes(where)); };
+    auto spot = [&](const fs::path& at) -> const std::string& {
+        std::string& known = spots[at.u8string()];
+        if (known.empty()) known = py::strip(kit::git(at, "rev-parse --show-toplevel"));
+        if (known.empty()) known = fs::absolute(at / "x").lexically_normal().parent_path().u8string();
+        return known;
+    };
+    auto branches = [&](const fs::path& at) {
+        Argv stood = on.empty() ? Argv() : on[spot(at)];
+        return stood.empty() ? Argv{py::strip(kit::git(at, "rev-parse --abbrev-ref HEAD"))} : stood;
+    };
+    std::vector<Argv> runs;
+    for (const auto& [read, slashes] : said) for (Argv& w : kit::commands(read, slashes)) runs.push_back(std::move(w));
+    for (const Argv& w : runs) {                       // through ( ), eval, bash -c, | bash...
+        std::error_code e;
+        if (w.size() == 2 && w[0] == "cd" && fs::is_directory(here / fs::path(kit::fs_bytes(w[1])), e)) here /= fs::path(kit::fs_bytes(w[1]));
         Push got;
         if (!pushes(w, got)) {
+            GitWords g;
+            if (gitwords(w, g)) {
+                fs::path at = inside(g.where);
+                auto now = [&] { return branches(at).back(); };
+                std::string said = settings(w, now);
+                if (!said.empty()) told[spot(at)].push_back(said);
+                std::string step = stands(w, at, now);
+                if (!step.empty()) {
+                    Argv stood = branches(at);
+                    stood.push_back(step);
+                    on[spot(at)] = stood;
+                }
+                steps += size_t(!said.empty()) + size_t(!step.empty());
+            }
             if (api_write(w)) return refuse("Writing refs/heads/main or master through gh api is a push to it. Push a branch and open a pull request.");
             if (alias_push(w)) return refuse("An alias that pushes to main or master is refused: using it would land there.");
             if (trunk(target(pushconfig(w))))
                 return refuse("Setting a remote's push refspec to main or master is refused: the next `git push` would land there.");
             continue;
         }
-        fs::path dir = got.where.empty() ? top() : top() / got.where;
-        auto branch = [&] { return py::strip(kit::git(dir, "rev-parse --abbrev-ref HEAD")); };
+        if (dry(w)) continue;
+        fs::path dir = inside(got.where);
+        bool held = !steps || sure(line, steps);       // else a step may have failed, and the push still runs
+        Argv stood = branches(dir), set = told.empty() ? Argv() : told[spot(dir)];
+        if (held) stood = Argv{stood.back()};
         auto local = [&] { return py::split(kit::git(dir, "branch --format=" + kit::arg("%(refname:short)"))); };
         Argv names;
         for (const std::string& spec : got.specs) {
@@ -341,19 +480,30 @@ GHM_HOOK(mainpush_refuse) {
             std::string t = target(s);
             if (s == EVERY) { for (auto& n : local()) names.push_back(n); }
             else if (t.find('*') != ALL) { for (auto& n : local()) if (kit::fits(n, t)) names.push_back(n); }
-            else names.push_back(t == "HEAD" || t == "@" ? branch() : t);
+            else if (t == "HEAD" || t == "@") names.insert(names.end(), stood.begin(), stood.end());
+            else names.push_back(t);
         }
-        if (names.empty()) {                           // bare_lands(): git's own push.default, a -c wins
-            std::string way, here = branch();
-            bool set = false;
-            for (const std::string& c : got.config) if (begins(c, "push.default=")) way = c.substr(13), set = true;
-            if (!set) way = py::lower(py::strip(kit::git(dir, "config --get push.default")));
-            if (way == "matching") names = local();
-            else if (way == "upstream" || way == "tracking") {
-                std::string to = target(py::strip(kit::git(dir, "config --get " + kit::arg("branch." + here + ".merge"))));
-                names.push_back(to.empty() ? here : to);
-            } else names.push_back(here);
-        }
+        auto bare_lands = [&](const std::string& here, Argv config) {      // git's own push.default, a -c wins
+            std::string way;
+            config.insert(config.end(), got.config.begin(), got.config.end());
+            bool given = false;
+            for (const std::string& c : config) if (begins(c, "push.default=")) way = c.substr(13), given = true;
+            if (!given) way = py::lower(py::strip(kit::git(dir, "config --get push.default")));
+            if (way == "matching") { for (auto& n : local()) names.push_back(n); return; }
+            if (way != "upstream" && way != "tracking") { names.push_back(here); return; }
+            std::string key = "branch." + py::lower(here) + ".merge=", to;
+            for (const std::string& c : config) if (begins(c, key.c_str())) to = c.substr(key.size());
+            to = target(to.empty() ? py::strip(kit::git(dir, "config --get " + kit::arg("branch." + here + ".merge"))) : to);
+            names.push_back(to.empty() ? here : to);
+        };
+        if (names.empty())
+            for (const std::string& b : stood) {
+                bare_lands(b, set);                    // with what the line set before
+                if (!held && !set.empty()) bare_lands(b, Argv());
+            }
+        if (!held && std::any_of(names.begin(), names.end(), trunk))
+            return refuse("If a git step before this push fails, the push lands on main or master. Join them with && "
+                          "or name the branch: git push -u origin <branch>.");
         if (std::any_of(names.begin(), names.end(), trunk))
             return refuse("Pushing to main or master is refused. Push a branch and open a pull request.");
         forced_seen = forced_seen || got.forced;
@@ -372,17 +522,16 @@ GHM_HOOK(mainpush_refuse) {
 
 // ---- guards/bigwrite/bigwrite.cap -------------------------------------------------------------------------
 GHM_HOOK(bigwrite_cap) {
-    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, edits[].new_string
+    const Json& ask = ev["tool_input"];              // same body as the Python guard: content, new_string, new_source, edits[].new_string
     if (!ask.is_obj()) return Json();
     std::string body;
-    if (ask["content"].is_str()) body += ask["content"].str;
-    if (ask["new_string"].is_str()) body += ask["new_string"].str;
+    for (const char* k : {"content", "new_string", "new_source"}) if (ask[k].is_str()) body += ask[k].str;
     for (auto& e : ask["edits"].arr) if (e.is_obj() && e["new_string"].is_str()) body += e["new_string"].str;
     size_t size = kit::encoded(body).size();         // encode("utf-8", "replace"): a lone surrogate is one "?"
     std::string why = size > 1000000 ? "over 1,000,000 bytes"
                     : body.find('\0') != std::string::npos ? "with NUL bytes" : "";
     if (why.empty()) return Json();
-    fs::path top = kit::root(ev), path = path_of(ev);
+    fs::path top = kit::root(ev), path = path_of(ev).empty() ? ask["notebook_path"].text() : path_of(ev);
     bool inside = false;
     std::string rel = kit::rel_to(path.is_absolute() ? path : top / path, top, &inside);
     std::string first = rel.substr(0, rel.find('/'));
@@ -541,6 +690,14 @@ bool made_up(const Cps& t, size_t from_, size_t end) {   // MADE_UP: abcdefgh|12
     return false;
 }
 
+bool stand_in(const Cps& t, size_t from_, size_t end) {  // STAND_IN: ([xX0])\1{11}
+    for (size_t i = from_, n = 0; i < end; ++i) {
+        n = !of(t[i], "xX") && t[i] != '0' ? 0 : n && t[i] == t[i - 1] ? n + 1 : 1;
+        if (n == 12) return true;
+    }
+    return false;
+}
+
 int hex_digit(int32_t c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; }
 
 std::vector<Cps> hidden(const Cps& t) {                // string pieces joined, \x escapes read, base64 and hex runs decoded
@@ -625,11 +782,15 @@ std::vector<Cps> hidden(const Cps& t) {                // string pieces joined, 
 const char* secret_kind(const Cps& text) {
     Cps bare;                                          // a key a shell joins from quotes: AKIA"ABC"DEF
     for (int32_t c : text) if (c != '"' && c != '\'') bare.push_back(c);
-    for (auto& [name, at] : KINDS) {
-        for (size_t i = 0; i < text.size(); ++i) if (at(text, i)) return name;
-        if (bare.size() == text.size()) continue;
-        for (size_t i = 0; i < bare.size(); ++i) if (at(bare, i)) return name;
-    }
+    for (auto& [name, at] : KINDS)
+        for (const Cps* t : std::initializer_list<const Cps*>{&text, &bare}) {
+            if (t == &bare && bare.size() == text.size()) continue;
+            for (size_t i = 0; i < t->size();) {       // re.finditer: the next match starts after this one
+                size_t n = at(*t, i);
+                if (n && !stand_in(*t, i, i + n)) return name;
+                i += n ? n : 1;
+            }
+        }
     for (const Cps& shown : hidden(text))
         for (auto& [name, at] : KINDS) {
             if (at == url_password) continue;
@@ -659,32 +820,19 @@ GHM_HOOK(secrets_write) {
                      "env var or a git-ignored file and write only the variable's name here.");
 }
 
-// ---- kits/limit/dry/dry.switch ----------------------------------------------------------------------------
+// ---- kits/limit/scope/scope.path --------------------------------------------------------------------------
 namespace {
-bool writes(const std::string& command) {
-    static const std::regex quiet(R"(\d*>&\d+|&?\d*>>?\s*/dev/null)");
-    static const std::regex rest(R"(\bgit\s+(?:-C\s+\S+\s+)?(?:commit|push|add|reset|checkout)\b)"
-                                 R"(|\bsed\s+(?:-\w+\s+)*-i|\b(?:pip3?|npm)\s+install\b|>)");
-    std::string text = std::regex_replace(py::shadow(command), quiet, "");     // \w \d \s \b as Python's re
-    for (const char* verb : {"tee", "rm", "mv", "cp", "mkdir", "touch"}) {     // (?<![\w./-])verb(?![\w/.-])
-        size_t n = std::strlen(verb);
-        for (size_t at = text.find(verb); at != std::string::npos; at = text.find(verb, at + 1)) {
-            bool before = at > 0 && word_char(text[at - 1], "./-");
-            bool after = at + n < text.size() && word_char(text[at + n], "/.-");
-            if (!before && !after) return true;
-        }
-    }
-    return std::regex_search(text, rest);
+std::string drop_right(std::string s, const std::string& chars) {                       // str.rstrip(chars)
+    while (!s.empty() && chars.find(s.back()) != std::string::npos) s.pop_back();
+    return s;
+}
+bool there(const fs::path& top, const std::string& word) {                       // (top / word).exists()
+    std::error_code e;
+    if (word.empty()) return true;
+    return !kit::unencodable(word) && fs::exists(top / kit::pathlib(word), e) && !e;
 }
 }  // namespace
 
-GHM_HOOK(dry_switch) {
-    if (!fs::is_regular_file(kit::root(ev) / ".claude" / "dry")) return Json();
-    if (ev["tool_name"].str == "Bash" && !writes(kit::command(ev))) return Json();
-    return kit::deny("dry mode: read-only. `python .claude/hooks/dry_switch.py off` ends it (the owner decides)");
-}
-
-// ---- kits/limit/scope/scope.path --------------------------------------------------------------------------
 GHM_HOOK(scope_path) {
     static const std::regex said(R"(^\s*scope:\s*(\S+))", std::regex::icase);
     fs::path top = kit::root(ev);
@@ -693,8 +841,16 @@ GHM_HOOK(scope_path) {
     if (ev["hook_event_name"].str == "UserPromptSubmit") {
         std::vector<std::string> m;                          // \s and \S as Python's re reads them
         if (!py::search(said, kit::prompt(ev), &m)) return Json();
+        std::string word = drop_right(m[1], "`'\"");
+        word.erase(0, std::min(word.find_first_not_of("`'\""), word.size()));
+        if (!there(top, word)) word = drop_right(word, ".,;");
+        bool off = py::lower(word) == "off";
+        if (!off && (word.empty() || !there(top, word)))
+            return kit::context("UserPromptSubmit", "[scope.path] No such path here: " + word + ". Tell the owner: " +
+                (scopes.has(sid) ? "edits stay limited to " + py::str_of(scopes[sid]) + "."
+                                 : std::string("nothing is limited yet.")));
         scopes.erase(sid);
-        if (m[1] != "off") scopes.set(sid, m[1]);
+        if (!off) scopes.set(sid, word);
         kit::save(top, "scope-path.json", scopes);
         return kit::context("UserPromptSubmit", "[scope.path] " + (scopes.has(sid)
             ? "Edits are limited to " + scopes[sid].str + ". `scope: off` lifts it."
@@ -718,20 +874,34 @@ GHM_HOOK(wip_cap) {
     fs::path top = kit::root(ev);
     long long cap = 0;                               // int(GHM_WIP or 12): where int() raises, the hook says nothing
     if (!py::to_int(kit::getenv_or("GHM_WIP", "12"), &cap)) return Json();
-    std::vector<std::string> files;
+    std::set<std::string> now;
     std::istringstream lines(kit::git(top, "status --porcelain -uall"));
     for (std::string line; std::getline(lines, line);) {
-        if (line.size() < 3) { files.push_back(""); continue; }
+        if (line.size() < 3) { now.insert(""); continue; }
         std::string name = line.substr(3);
         size_t arrow = name.rfind(" -> ");
         if (arrow != std::string::npos) name = name.substr(arrow + 4);
         while (!name.empty() && name.front() == '"') name.erase(0, 1);
         while (!name.empty() && name.back() == '"') name.pop_back();
-        if (std::find(files.begin(), files.end(), name) == files.end()) files.push_back(name);
+        now.insert(name);
+    }
+    std::string sid = ev["session_id"].text();       // what was loose at the session's first edit is the owner's
+    std::set<std::string> files = now;
+    if (!sid.empty()) {
+        Json state = kit::load(top, "wip-cap.json");
+        if (state["sid"].kind != Json::Str || state["sid"].str != sid) {
+            Json before = Json::array();
+            for (const std::string& name : now) before.arr.push_back(name);
+            state = Json::object();
+            state.set("sid", sid);
+            state.set("before", before);
+            kit::save(top, "wip-cap.json", state);
+        }
+        for (const Json& name : state["before"].arr) files.erase(name.str);
     }
     bool inside = false;
     std::string rel = kit::rel_to(fs::path(path).is_absolute() ? fs::path(path) : top / path, top, &inside);
-    if (!inside || (long long)files.size() <= cap || std::find(files.begin(), files.end(), rel) != files.end()) return Json();
+    if (!inside || (long long)files.size() <= cap || now.count(rel)) return Json();
     return kit::deny("[wip.cap] " + std::to_string(files.size()) + " files are uncommitted: commit a savepoint before "
                      "touching another file.");
 }

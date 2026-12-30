@@ -1,11 +1,12 @@
-"""Folders no commit has touched in a year, kept out of a session's Glob and Grep through ripgrep's own .ignore.
+"""Folders no commit has touched in a year, kept out of a session's Grep through ripgrep's own .ignore, and named in CLAUDE.md.
 
     python <GithubMaster>/loadout/kits/find/index/index.cold/install.py <repo>
     python install.py --selftest
 
 Copies cold_files.py to .claude/hooks/ and prints its plan for <repo>: the cold folders it would hide. It writes no
 .ignore: that is `python .claude/hooks/cold_files.py . --write`, run when the owner has read the plan, and taken back
-with `--undo`. Refuses, before writing, a folder that is not a git repository. Cost every session: nothing; no hook.
+with `--undo`. Refuses, before writing, a folder that is not a git repository. Cost every session: nothing, no hook; after
+--write, the one line in CLAUDE.md that says which folders a Grep skips.
 Safe to run again.
 """
 

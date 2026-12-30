@@ -1,4 +1,4 @@
-"""A price meter: once a conversation is long, each prompt is told what the next turn costs and that a /clear is cheaper.
+"""A price meter: once a conversation is long, the session is told what the next turn costs and that a /clear is cheaper.
 
     python <GithubMaster>/loadout/kits/limit/budget/budget.meter/install.py <repo> [--threshold <tokens>]
     python install.py --selftest
@@ -10,7 +10,8 @@ workspace's settings (150000 tokens; --threshold changes it, a threshold the wor
 one that is not a whole number counts as 150000, to the hook as well) and has git ignore .claude/state/.
 Cost per session: nothing read at start. Two hook runs per turn, each reading the transcript's last 400,000 bytes and
 writing .claude/state/price.json (about 250 bytes). Into context: nothing under the threshold; over it, one line of
-about 310 bytes at every prompt. Dollar figures are list prices in prices.json, to be checked against the pricing
+about 340 bytes, once, and again each time the context grew by another 50,000 tokens (until 2026-12-24 at every
+prompt). Dollar figures are list prices in prices.json, to be checked against the pricing
 page; a model not in it gives "unknown-model", with a "fault" in the file that says why. Refuses, before writing, a
 repo that is not a folder and a threshold under 1. Stacks on anything; packet.state writes the handoff the line asks
 for. Safe to run again.
@@ -45,7 +46,7 @@ def install(repo: Path, threshold: int | None = None) -> int:
     repo = Path(repo).resolve()
     settings_merge.repo_folder(repo)
     if threshold is not None and threshold < 1:
-        raise SystemExit(f"REFUSED: a threshold of {threshold} tokens would speak at every prompt; give 1 or more.")
+        raise SystemExit(f"REFUSED: a threshold of {threshold} tokens is no threshold; give 1 or more.")
     dest = repo / ".claude" / "hooks" / "budget_meter.py"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "budget_meter.py", dest)
@@ -167,6 +168,18 @@ def cases(repo: Path) -> list:
             not run(turn(150001), limit=limit)[1] or run(turn(150000), limit=limit)[1:] != ("", {
                 "context_tokens": 150000, "next_turn_usd_at_read_price": 0.03, "next_turn_usd_cold": 2.4,
                 "write_lifetime": "1h", "turn": 2}))
+
+    def prompt(tokens: int, session: str = "s1") -> str:
+        """The line at one prompt of a session whose context is `tokens`."""
+        (repo / "talk.jsonl").write_text(said(tokens, "claude-opus-5-6"), encoding="utf-8")
+        return subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "budget_meter.py")], input=json.dumps(
+            {"hook_event_name": "UserPromptSubmit", "cwd": str(repo), "session_id": session, "transcript_path": str(repo / "talk.jsonl")}),
+            capture_output=True, text=True, env={**os.environ, "CLAUDE_PROJECT_DIR": str(repo), "GHM_PRICE_THRESHOLD": "150000"}).stdout
+    spoke = [bool(prompt(n)) for n in (160000, 161000, 209000, 210000, 215000, 40000, 160000)]
+    bad += [f"at 160, 161, 209, 210, 215, 40 (compacted) and 160 thousand tokens it spoke {spoke}"] * (
+        spoke != [True, False, False, True, False, False, True])
+    bad += ["another session was not told"] * (not prompt(160000, "s2"))
+    bad += ["Opus 5.6 has no price"] * ("$0.03" not in prompt(160000, "s3"))
 
     # The tail: only the last 400,000 bytes are read. A transcript over that size is priced from its latest request;
     # one whose only request lies further back has none in what is read, and says so, where a whole-file read finds it.

@@ -13,7 +13,7 @@ a TODO left in a docstring, an install.py that needed a second argument, a selft
 1. **Pick parents.** `python -B workshop/build/breedGHM.py crosses --suggest 10`: the crosses bred or culled so far,
    and untried crosses of two families in one group, on the parents bred least.
 2. **Breed a wave of cards** (by hand; a model cannot be replaced here). In
-   `workshop/vaults/wayfinder/first-whole-preset/cards/wave-NN.md`, ten cards under `### NNN \`family.name\``, each
+   `workshop/vaults/wayfinder/first-whole-preset/cards/wave-<NN>.md`, ten cards under `### NNN \`family.name\``, each
    with the fields of `waves-of-cards.md` plus `- bred: \`a\` x \`b\`, <operator>` (crossover, graft, heterosis,
    mutation, cofix). Then a table `## Culled in wave NN`: every candidate cut, its parents, and why (sterile,
    depression, mimicry, duplicate of X, not buildable).

@@ -46,10 +46,10 @@ connector, and a usage limit that every message eats into. GHM Jr is laid out fo
 
 ## Switches, from least to most effort
 
-- per chat: start it with `ghm` (the default since 3.3: short chats were 20 to 37% dearer with ghm loaded, and
+- per chat: start it with `ghm` (the default since 3.3: a one-question chat was about 24% dearer with ghm loaded, and
   only pasted handoffs save usage, so ghm loads only where a project needs them)
 - every chat: `ghm always` (saves the memory line `At the start of every chat, load the ghm skill from ghm-free`;
-  the default from v3 to 3.2: with the packet in the reply it cost 61% less on a 24-turn project)
+  the default from v3 to 3.2: with the packet in the reply it used 31% fewer tokens on a 24-turn project)
 - per goal: workspace room puts the same line in a Project's instructions
 
 ## How it is checked

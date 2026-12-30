@@ -1,4 +1,4 @@
-# command: ghm do list
+# command: ghm hands list
 38 chores. `--dry` tries without writing; `then` chains; `undo [N]`; `log`; `help <chore>` shows one
 replace <old> <new> [<file, folder or glob>...] [--word] [--count N]: the exact text <old> becomes <new> everywhere (--word: whole words only; --count N: refused unless there are exactly N)
 insert <file> before|after <text of one line> <new line(s)>: new lines beside the one line that holds a text

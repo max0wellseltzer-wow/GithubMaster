@@ -53,7 +53,7 @@ def alive() -> str:
                     "env": {**part.get("env", {}), **settings.get("env", {})}}
     if not found:
         return "RTK WAS NOT CHECKED: this folder has no .claude/settings.json or settings.local.json. Tell " + OWNER + "."
-    rows = pre_hooks(SOURCES[0].parent.parent)
+    rows = hooks_before(SOURCES[0].parent.parent)
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []) if rows is None else rows)   # no hookkit: the settings alone
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
@@ -69,7 +69,7 @@ def alive() -> str:
     return pytest_raw().strip()
 
 
-def pre_hooks(top: Path) -> list | None:
+def hooks_before(top: Path) -> list | None:
     """The PreToolUse commands the workspace runs, from hookkit.hooks_in_force: the one reader of the settings, the
     switchboard's slots that are not off and the start list. Read alone, the settings said RTK IS OFF at every
     session start and the installer ran again each time (2026-12-18). hookkit.py is beside this file where it was

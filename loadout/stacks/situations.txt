@@ -1,0 +1,6 @@
+# Standing orders that fit the job, to stack on any other stack: a hook reads each prompt, and when it is sure which
+# of 12 kinds of job it is (debug, review, plan, refactor ...) gives that kind's 430 to 720 bytes, once; unsure, it
+# gives none. `harness:off` stops it, `harness:debug` names one. No model is asked. How often it picks right is
+# measured (its README); whether the orders make a session better or cheaper is not. Built 2026-11-28, in no stack
+# until 2026-12-24.
+kits/limit/situations/situations.router

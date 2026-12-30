@@ -1,0 +1,6 @@
+# Work done after a session ends, while nobody waits, to stack on any other stack. sleep.runner runs config/night.txt
+# at each session's end, every job under its own time limit and none calling a model; the jobs are the owner's lines.
+# Nothing is put into the next session by itself: `python .claude/hooks/sleep_cards.py` prints the questions asked
+# most. Built 2026-12-04, in no stack until 2026-12-24 (only the runner was, in `lab`). No saving measured.
+kits/remember/sleep/sleep.runner
+kits/remember/sleep/sleep.cards

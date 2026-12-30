@@ -1,0 +1,1 @@
+link:loadout/settings_merge.py | workshop/bench/panelGHM.py: finds pieces by install.py on disk; a packed or generated piece is not counted | python -B workshop/bench/panelGHM.py --selftest | cut 2026-12-24

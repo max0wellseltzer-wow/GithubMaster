@@ -4,8 +4,10 @@
     python lift_tests.py --selftest
 
 The command is GHM_TEST_CMD (settings env) or the first line of .claude/test-command that is not blank or a # comment.
-With neither it is silent. It runs in the checkout (shell, GHM_TEST_SECS seconds at most, 300 unset). Exit 0: silent.
-Otherwise it blocks with the command, its exit code and the last 25 lines of output (at most 2,000 characters). When
+With neither it is silent, and also when nothing changed since the session began or since its last check here (no
+changed or new file written, no commit or checkout: a question about red tests is not a false "done"). It runs in the checkout (shell, GHM_TEST_SECS seconds at most, 300 unset). Exit 0: silent.
+Otherwise it blocks with the command, its exit code, the lines that name failing tests and the last 25 lines of output
+(at most 2,500 characters). When
 the Stop is itself the result of a block (stop_hook_active) it stays silent, so it costs at most one extra turn.
 When the command passes it also reads each changed or new test_*.py (one `git status`) and blocks once, naming test
 functions with no assert, pytest.raises or assert* method call (unittest assertEqual, mock assert_called_once).
@@ -16,8 +18,11 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import subprocess
 import sys
+import time
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -33,6 +38,29 @@ def wanted(top: Path, env: dict) -> str:
     except OSError:
         return ""
     return next((x.strip() for x in lines if x.strip() and not x.lstrip().startswith("#")), "")
+
+
+STATE = "lift-tests.json"
+
+
+def untouched(top: Path, ev: dict) -> bool:
+    """True when no changed or new file was written, and HEAD did not move, since the session began or was last checked."""
+    stamp = ""
+    try:
+        with open(str(ev.get("transcript_path") or ""), encoding="utf-8", errors="replace") as rows:
+            stamp = next((m[1] for m in (re.search(r'"timestamp":\s*"([^"]+)"', row) for row in rows) if m), "")
+        since = datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except (OSError, ValueError):
+        return False                                # no transcript to say when it began: check, as before
+    since = max(since, float(kit.load(top, STATE).get(str(ev.get("session_id") or "")) or 0))
+    for line in kit.git(top, "status", "--porcelain", "-uall").splitlines():
+        path = top / line[3:].split(" -> ")[-1].strip('"')
+        while not path.exists():                    # a deleted file: its folder was written
+            path = path.parent
+        if path.stat().st_mtime > since and ".claude" not in path.relative_to(top).parts[:1]:
+            return False
+    log = kit.git_path(top, "logs/HEAD")
+    return not (log and log.is_file() and log.stat().st_mtime > since)
 
 
 def assertless(top: Path) -> list:
@@ -61,8 +89,16 @@ def assertless(top: Path) -> list:
 def reply(ev: dict, env: dict | None = None) -> dict | None:
     env, top = os.environ if env is None else env, kit.root(ev)
     cmd = wanted(top, env)
-    if not cmd or ev.get("stop_hook_active") or ev.get("hook_event_name") != "Stop":
+    if not cmd or ev.get("stop_hook_active") or ev.get("hook_event_name") != "Stop" or untouched(top, ev):
         return None
+    try:
+        return checked(top, cmd, env)
+    finally:
+        kit.save(top, STATE, {str(ev.get("session_id") or ""): time.time()})
+
+
+def checked(top: Path, cmd: str, env: dict) -> dict | None:
+    """The answer to one run of the command: None when it passes and every changed test asserts something."""
     try:
         secs = int(env.get("GHM_TEST_SECS") or 300)
         done = subprocess.run(cmd, shell=True, cwd=top, capture_output=True, text=True, encoding="utf-8",
@@ -75,7 +111,9 @@ def reply(ev: dict, env: dict | None = None) -> dict | None:
         bare = assertless(top)
         return kit.block("lift.tests: tests pass, but these changed tests have no assert (they cannot fail): "
                          + ", ".join(bare[:10]) + ". Add an assert, or say why not, before stopping.") if bare else None
-    tail = "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:])[-2000:]
+    said = (done.stdout + done.stderr).strip().splitlines()
+    named = [x[:200] for x in said[:-25] if re.match(r"(?:FAIL|FAILED|ERROR)\b[: ]", x)][:5]
+    tail = "\n".join([*named, *["..."] * bool(named), "\n".join(said[-25:])[-2000 + min(500, sum(map(len, named))):]])
     return kit.block(f"lift.tests: `{cmd}` failed (exit {done.returncode}). Fix it, or say what is left, before stopping:\n{tail}")
 
 
@@ -105,6 +143,21 @@ def selftest() -> int:
     (top / "test_unit.py").write_text("import unittest\nclass T(unittest.TestCase):\n    def test_a(self):\n"
                                       "        self.assertEqual(1, 1)\n", encoding="utf-8")
     bad += ["unittest assertEqual counted as no assert"] * (reply(ev, ok) is not None)
+    # 2026-12-24: a question was answered with "fix it" for tests that were red before; the failing test's name was cut off
+    kit.git(top, "add", "-A")
+    kit.git(top, "commit", "-qm", "t")
+    note = kit.home(top) / "t.jsonl"
+    note.write_text('{"type": "mode"}\n{"type": "user", "timestamp": "2099-01-01T00:00:00.000Z"}\n', encoding="utf-8")
+    now = {**ev, "transcript_path": str(note), "session_id": "s"}
+    bad += ["spoke of red tests in a session that changed nothing"] * (reply(now, fail) is not None)
+    note.write_text(note.read_text(encoding="utf-8").replace("2099", "2001"), encoding="utf-8")
+    bad += ["a commit made in the session was not checked"] * (reply(now, fail) is None)
+    bad += ["the same failure was told again with nothing changed since"] * (reply(now, fail) is not None)
+    (top / "a.py").write_text("x = 1\n", encoding="utf-8")
+    bad += ["a new file was not checked"] * (reply(now, fail) is None)
+    long = {"GHM_TEST_CMD": f"{py} -c \"print('FAIL: test_far (t.T.test_far)'); print('x' * 90 + chr(10)) ; [print('line', i, 'y' * 80) for i in range(60)]; raise SystemExit(1)\""}
+    got = (reply(ev, long) or {}).get("reason", "")
+    bad += [f"the failing test's name was cut off: {got[:200]!r}"] * ("test_far" not in got or "line 59" not in got or len(got) > 2600)
     return kit.report("lift.tests", bad)
 
 

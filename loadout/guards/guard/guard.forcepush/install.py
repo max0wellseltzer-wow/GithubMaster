@@ -2,7 +2,7 @@
 
     python <GithubMaster>/loadout/guards/guard/guard.forcepush/install.py <repo>
 
-PreToolUse on Bash. Refuses a force, a +refspec, a delete or a mirror push; --force-with-lease is allowed. Copies the
+PreToolUse on the shell tools (Bash, PowerShell, Monitor). Refuses a force, a +refspec, a delete or a mirror push; --force-with-lease is allowed. Copies the
 script and kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 
@@ -15,7 +15,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "guard_forcepush.py", {"PreToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "guard_forcepush.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
 
 
 if __name__ == "__main__":

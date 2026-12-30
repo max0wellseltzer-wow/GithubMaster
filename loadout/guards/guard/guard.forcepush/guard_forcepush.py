@@ -1,6 +1,6 @@
 """guard.forcepush: refuses a git push that rewrites or deletes remote history: a force, a +refspec, a delete, a mirror.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_forcepush.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_forcepush.py --hook
     python guard_forcepush.py --selftest
 
 Why: card 306, bred from mainpush x wardsmith (heterosis). mainpush refuses one branch; this refuses the force on every
@@ -80,11 +80,31 @@ def rewrites(command: str) -> str:
     return ""
 
 
+def loses_nothing(command: str, ev: dict) -> bool:
+    """True when every push in the line only deletes branches whose commits another ref also holds (a merged branch tidied up).
+    A trunk is never one of them, and a push read any other way than plainly is not judged harmless."""
+    names = []
+    for argv in kit.commands(command, slashes=os.name == "nt"):
+        args = push_args(argv)
+        if args is None:
+            continue
+        if argv[1:2] != ["push"] or any(w.startswith("-") and w not in ("-d", "--delete", "-q", "--quiet") for w in args):
+            return False
+        specs, dropped = [w for w in args if not w.startswith("-")][1:], {"-d", "--delete"} & set(args)
+        if not specs or not dropped and any(refusal([s]) and not s.startswith(":") for s in specs):
+            return False
+        names += [re.sub(r"^:?(refs/heads/)?", "", s) for s in specs if dropped or s.startswith(":")]
+    top = kit.root(ev)
+    return bool(names) and not {"main", "master"} & set(names) and all(kit.kept_elsewhere(top, n, remote=True) for n in names)
+
+
 def reply(ev: dict) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash":
         return None
-    why = rewrites(kit.command(ev))
-    if not why:
+    line = kit.command(ev)
+    why = rewrites(line)
+    if not why or loses_nothing(line, ev):
         return None
     return kit.deny(f"guard.forcepush: {why} would rewrite or delete remote history. Push a new commit instead, "
                     "or use --force-with-lease once Max says yes.")
@@ -109,6 +129,7 @@ def selftest() -> int:
     bad = [f"not refused: {line}" for line in refused if not rewrites(line)]
     bad += [f"refused: {line}" for line in allowed if rewrites(line)]
     bad += ["a force after the branch was not refused"] * (not rewrites("git push origin main --force"))
+    bad += kit.refuses(reply, "git push -f origin main", "git push origin feature")
     return kit.report("guard.forcepush", bad)
 
 

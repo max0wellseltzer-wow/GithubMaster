@@ -63,10 +63,33 @@ def first(path: Path) -> str:
     return text.splitlines()[0] if text else ""
 
 
+def owners() -> tuple:
+    """(script: the piece that ships it, script: the piece whose start hook runs it where GithubMaster keeps it). The second
+    kind copies nothing (doctor.base wires loadout/doctorGHM.py), so by shipped() alone those hooks were nobody's."""
+    started = {}
+    for name, folder in index().items():
+        for s in re.findall(r'start_hook\([^\n]*?G / "([\w.]+\.py)"', (folder / "install.py").read_text(encoding="utf-8-sig", errors="replace")):
+            started.setdefault(s, name)
+    return {s: n for n, f in index().items() for s in shipped(f)}, started
+
+
+def whose_hook(cmd: str, owned: tuple) -> str | None:
+    """The piece a hook command belongs to, or None. `owned`: owners()."""
+    shipped_by, started = owned
+    if cmd.split()[:2] == ["rtk", "hook"]:           # the one hook of a piece that runs a program and no script
+        return shipped_by.get("rtk_guard.py")
+    for s in SCRIPT.findall(cmd):
+        if s in shipped_by and (sm.runs({"command": cmd}, s) or f"$CLAUDE_PROJECT_DIR/.claude/bin/{s}" in cmd):
+            return shipped_by[s]
+        if s in started and re.search(r"loadout/" + re.escape(s), cmd):
+            return started[s]
+    return None
+
+
 def reads(repo: Path) -> list:
     """What a workspace runs: (event, matcher, command, piece or None), hooks in file order then gate lines."""
-    owner = {s: n for n, f in index().items() for s in shipped(f)}
-    rows = []
+    owned, rows = owners(), []
+    owner = owned[0]
     sys.path[:0] = [p for p in [str(HERE / "kits")] if p not in sys.path]
     import hookkit
     # settings.json, and what its switchboard and startpack lines run: read alone it showed those two lines and no
@@ -74,7 +97,7 @@ def reads(repo: Path) -> list:
     for hook in hookkit.hooks_in_force(repo):
         if hook["source"] != "settings.local.json":
             cmd = hook["command"]
-            rows.append((hook["event"], hook["matcher"], cmd, next((owner[s] for s in SCRIPT.findall(cmd) if s in owner and sm.runs({"command": cmd}, s)), None)))
+            rows.append((hook["event"], hook["matcher"], cmd, whose_hook(cmd, owned)))
     checks = Path(repo) / sm.CHECKS
     for line in checks.read_text(encoding="utf-8").splitlines() if checks.is_file() else []:
         if line.strip() and not line.startswith("#"):
@@ -260,6 +283,11 @@ def selftest() -> int:
     (hand / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "python x.py"}]}]}}), encoding="utf-8")
     if "unknown hook: Stop" not in said(adopt, hand):
         bad.append("adopt must name an unknown hook")
+    owned = owners()
+    for cmd, piece in (('python -B "$CLAUDE_PROJECT_DIR/loadout/doctorGHM.py" --start "$CLAUDE_PROJECT_DIR"', "doctor.base"), ("rtk hook claude", "rtk.base"),
+                       ('python -S -B "$CLAUDE_PROJECT_DIR/.claude/bin/ship.py" --stop', "breath.ship"), ("python tools/doctorGHM.py", None), ("python tools/ship.py", None)):
+        if whose_hook(cmd, owned) != piece:
+            bad.append(f"whose_hook {cmd}: {whose_hook(cmd, owned)}, not {piece}")
     out = said(diff, one, two)
     if "only in A: conflict.markers" not in out or "watch_since.py" not in out:
         bad.append("diff: " + out)

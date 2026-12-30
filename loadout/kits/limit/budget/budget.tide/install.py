@@ -6,8 +6,9 @@
 Card 060 (limit/budget; bred from budget.meter, whose file prices the cold turn, and the far parent tiche; S1: a
 1-hour cache write is 2 times input). Why: after a pause the cache is gone and the next turn writes the whole
 context again; a packet and a fresh start may cost far less. Advice only, in one line of context at that prompt.
-Needs budget.meter for its file; without it, silent. Cost every session: one hook run a prompt (a small file read and
-write); 0 at start. Measured: not measured (the card's kill test, a planted 70-minute pause, has not been run).
+Its file comes from budget.meter, which this installer puts in too (alone it was silent). Cost every session: one hook run a prompt (a small file read and
+write); 0 at start. Seen 2026-12-24 in Claude Code with a planted
+two-hour pause: at 200,000 tokens it names the fresh start, at 24,000 it is silent.
 """
 
 import subprocess
@@ -20,6 +21,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
+    settings_merge.piece(HERE.parent / "budget.meter" / "install.py").install(repo)
     settings_merge.kit(HERE, repo, "budget_tide.py", {"UserPromptSubmit": ""}, "--hook")
 
 

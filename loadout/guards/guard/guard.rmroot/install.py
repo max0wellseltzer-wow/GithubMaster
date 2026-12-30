@@ -1,8 +1,8 @@
-"""guard.rmroot: refuses a rm, mv or find -delete that lands on the root, home, or outside the checkout (guard_rmroot.py).
+"""guard.rmroot: refuses a delete that lands on the root, home, a system folder or another checkout (guard_rmroot.py).
 
     python <GithubMaster>/loadout/guards/guard/guard.rmroot/install.py <repo>
 
-PreToolUse on Bash. Refuses only a delete or move that lands outside the checkout; silent otherwise. Copies the script
+PreToolUse on the shell tools (Bash, PowerShell, Monitor). Asks about another file outside the checkout; silent on scratch files, caches and everything inside. Copies the script
 and kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 
@@ -15,7 +15,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "guard_rmroot.py", {"PreToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "guard_rmroot.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
 
 
 if __name__ == "__main__":

@@ -288,6 +288,7 @@ def put(path, text):
 
 size_now = [24000, "claude-opus-5-6"]      # what Claude has read so far, in tokens, and which Claude
 wait_for = [0]
+yes = [False]             # True while a step runs that the person has said yes to: a hook that asks has its answer
 asis = [False]            # True while an old recording is played: what was done then stays done, whatever a hook says now
 
 
@@ -473,7 +474,9 @@ def fire(event, extra):
             t = time.perf_counter()
             got = one(c, ev, m.get("env"), m.get("far"))
             if got is None: continue
-            r = read(*got, event); r.update(m=m["name"], e=event, ms=round((time.perf_counter() - t) * 1000, 1)); rows.append(r)
+            r = read(*got, event)
+            if yes[0] and r["v"] == "ask": r.update(v="quiet", text="You said yes.")
+            r.update(m=m["name"], e=event, ms=round((time.perf_counter() - t) * 1000, 1)); rows.append(r)
             if r["v"] in ("refuse", "ask"): stop = True
             if r["v"] in ("swap", "rewrite"):
                 if r["v"] in kept: kept[r["v"]].update(v="lost", by=m["name"])
@@ -487,11 +490,14 @@ def size(x): return len(x.get("stdout", "") if isinstance(x, dict) else str(x or
 def step(s):
     """One thing that happens in a session, sent through every hook that listens for it."""
     global deep
-    k = s["k"]; turn[0] += 1; rows = []
+    k = s["k"]; turn[0] += 1; rows = []; yes[0] = bool(s.get("yes"))
     if k == "grow": size_now[0] = s["tokens"]; return rows
     if k == "later": later(s["hours"]); return rows
     if k == "env": os.environ.update(s["set"]); return rows
-    if k == "bash": was, deep = deep, True; shell(s["text"], WS, dict(os.environ)); deep = was; os.chdir("/"); return rows
+    if k == "bash":
+        was, deep = deep, True
+        try: shell(s["text"], WS, dict(os.environ)); return rows
+        finally: deep = was; os.chdir("/")
     if k == "old": put(HOME + "/.claude/projects/-ws/" + s["id"] + ".jsonl", "".join(json.dumps(x) + "\n" for x in s["rows"])); return rows
     if k == "home": put(HOME + "/" + s["path"], s["text"]); return rows
     if k == "tool":
@@ -553,7 +559,7 @@ def step(s):
     else:
         before = size(resp); more, _, ev = fire("PostToolUse", {"tool_name": tool, "tool_input": given, "tool_response": resp, "tool_use_id": tid})
         for r in more:
-            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); r["new"] = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"])[:1500]
+            if r["v"] in ("swap", "lost"): r["from"], r["to"] = before, size(r["new"]); new = str(r["new"].get("stdout", "") if isinstance(r["new"], dict) else r["new"]); r["picked"] = len(re.findall(r"^\d+: ", new, re.M)); r["new"] = new[:1500]
     say("user", [{"type": "tool_result", "tool_use_id": tid, **({"is_error": True} if failed else {}), "content": s.get("out", "") or s.get("text", "")[:2000]}])
     return rows + more
 

@@ -1,6 +1,3 @@
 # command: ghm agents {ws}
-<!-- mirror.agents:start -->
-## Rules every agent here follows (the same ones Claude Code is held to)
-
-<!-- mirror.agents:end -->
+[mirror.agents] no rules to mirror: no CLAUDE.md, no .claude/rules, no deny or ask rule in .claude/settings.json, no config/checks.txt, no git hook that refuses
 [exit 0]

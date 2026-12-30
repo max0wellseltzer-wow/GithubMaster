@@ -13,7 +13,7 @@ Variance is large: lean-long's long-task cost was $0.211 in one run and $0.545 i
 2. Run arms against bare on the same sheet and model:
    `python -B workshop/bench/benchGHM.py --exam <repo> --questions <FILE> --arm bare --arm <preset>`
    An arm `<preset>~<piece>` is the preset WITHOUT that piece (leave-one-out).
-   Rows land in `workshop/bench/usage.txt` (never edit it by hand).
+   Rows land in `workshop/bench/usage.d/` (never edit it by hand).
 3. Rank: `python -B workshop/bench/armsGHM.py <sheet>`. An arm wins only if EVERY run was RIGHT;
    a cheap WRONG run is a loss, never a saving.
 4. What each piece is worth inside its preset: `benchGHM.py --rent`.

@@ -6,7 +6,7 @@
 .claude/antigram.tsv holds one incident a line: `command<TAB>lesson`. The signature of an incident is the set of
 three-character pieces (trigrams) of its lowercased, space-collapsed command that no OTHER incident's command has (all
 of them when fewer than 4 are left). A command matches when 80% of a signature is in it; the lesson is then given as context
-and nothing else is: no match, no tokens. A signature that has not fired in GHM_ANTIGRAM_N sessions (50 unset) after it was
+and nothing else is, once a session for each incident: no match, no tokens. A signature that has not fired in GHM_ANTIGRAM_N sessions (50 unset) after it was
 first seen is dropped (kept in antigram-state.json in the git folder; the tsv is not edited). Silent on any other tool.
 """
 
@@ -62,13 +62,15 @@ def reply(ev: dict, env: dict | None = None) -> dict | None:
     seen = state.setdefault("seen", [])
     if sid not in seen:
         seen.append(sid)
+    told = state["told"] = (state.get("told") or {}) if sid in (state.get("told") or {}) else {sid: []}   # this session's lessons
     born, fired, mine = state.setdefault("born", {}), state.setdefault("fired", {}), grams(cmd)
     out = None
     for key, sig, lesson in sigs:
         born.setdefault(key, len(seen))
         if len(seen) - born[key] >= keep and not fired.get(key):
             continue                                   # dropped: never fired in N sessions
-        if out is None and len(sig & mine) >= SHARE * len(sig):
+        if out is None and key not in told[sid] and len(sig & mine) >= SHARE * len(sig):
+            told[sid].append(key)
             fired[key], out = fired.get(key, 0) + 1, kit.context("PreToolUse", f"antigram: {lesson}")
     kit.save(top, "antigram-state.json", state)
     return out
@@ -83,6 +85,7 @@ def selftest() -> int:
                                            "session_id": sid, "tool_input": {"command": cmd}}
     got = reply(ev("git push --force origin main"))
     bad = ["the incident's own command did not match"] * (not got or "lost a day's commits" not in str(got))
+    bad += ["the same lesson twice in a session"] * (reply(ev("git push --force origin main")) is not None)
     bad += ["an ordinary command matched"] * any(reply(ev(c)) is not None for c in (
         "git status", "ls -la", "python -m pytest tests/", "git push origin feature", "rm -rf build/"))
     bad += ["spoke on a non-Bash tool"] * (reply(ev("git push --force origin main", tool="Write")) is not None)

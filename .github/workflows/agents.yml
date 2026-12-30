@@ -1,0 +1,88 @@
+# GHM's bounded agents on GitHub's Linux runners, started by hand only (Actions > agents > Run workflow).
+# Never on a schedule or an event. Each agent runs once, one after another, in its own job, under its own caps.
+# The commit gate passes here as in ci.yml, so an agent can save its work. Nothing merges.
+name: agents
+
+on:
+  workflow_dispatch:
+    inputs:
+      agent:
+        description: "all (in launch order), or one agent"
+        type: choice
+        default: all
+        options: [all, wake, loom, sharpen, bench-buyer, door-keeper, skill-tuner, undone-sweeper, pr-lander]
+      again:
+        description: "only for an agent that ran before: why it runs again"
+        default: ""
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: agents
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      agents: ${{ steps.pick.outputs.agents }}
+    steps:
+      - id: pick
+        env:
+          PICK: ${{ inputs.agent }}
+        run: |
+          order='["wake","loom","sharpen","bench-buyer","door-keeper","skill-tuner","undone-sweeper"]'
+          case "$PICK" in
+            all) echo "agents=$order" >> "$GITHUB_OUTPUT" ;;
+            wake|loom|sharpen|bench-buyer|door-keeper|skill-tuner|undone-sweeper|pr-lander) echo "agents=[\"$PICK\"]" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::no agent $PICK"; exit 1 ;;
+          esac
+  run:
+    needs: plan
+    name: ${{ matrix.agent }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        agent: ${{ fromJSON(needs.plan.outputs.agents) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: git identity, and the gate switched on as in a set-up clone
+        run: |
+          git config --global user.name "ghm-agent"
+          git config --global user.email "ghm-agent@users.noreply.github.com"
+          git config --global init.defaultBranch main
+          git config core.hooksPath .githooks
+      - name: the Agent SDK and pytest
+        run: python -m pip install --quiet claude-agent-sdk pytest
+      - name: ${{ matrix.agent }}, once, under its caps (wall clock held to 320 minutes, inside this job's limit)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          WORKSPACE: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
+          GH_TOKEN: ${{ github.token }}
+          AGENT: ${{ matrix.agent }}
+          AGAIN: ${{ inputs.again }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "::error::add the repository secret ANTHROPIC_API_KEY"; exit 1; fi
+          if [ -n "$WORKSPACE" ]; then export ANTHROPIC_CUSTOM_HEADERS="anthropic-workspace-id: $WORKSPACE"; fi
+          python -c "import json, pathlib, sys; p = pathlib.Path('workshop/agents', sys.argv[1], 'agent.json'); d = json.loads(p.read_text()); d['max_minutes'] = min(d['max_minutes'], 320); p.write_text(json.dumps(d, indent=2))" "$AGENT"
+          set -- launch "$AGENT"
+          if [ -n "$AGAIN" ]; then set -- "$@" --again "$AGAIN"; fi
+          python -B workshop/agents/agentsGHM.py "$@"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-${{ matrix.agent }}
+          path: ~/.githubmaster/agents/
+          if-no-files-found: ignore
+          retention-days: 30

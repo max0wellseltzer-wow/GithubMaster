@@ -13,9 +13,12 @@ code in the file is read (``` blocks and `inline` spans), and two kinds of line 
     steps run in the workspace it is used in, so a path GithubMaster installs there also holds when this runs from
     GithubMaster: `.claude/hooks/<name>` when a piece ships a file of that name, and any path a piece ships at the
     end of its own (`tests/plants.py`, from a start's skeleton). An .md in an eval case's `files/` folder is a
-    fixture the eval reads as it is, and is not checked.
+    fixture the eval reads as it is, and is not checked. A `cd DIR` above is followed: later lines are looked up from there,
+    and once a page changes into a folder that is not here (one the reader makes) the paths after it in that block are
+    not judged. After `git clone` of this repo and a `cd` into it the page is at the repo root; after a clone of another
+    repo the rest of the page is not judged.
 At most 5 findings per edit, each told once per session (state: docs-commands.json in the git folder). Never
-blocks: Claude is told what is wrong and where, and fixes it.
+blocks: Claude is told what looks wrong and where, and checks it.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ STATE, MOST = "docs-commands.json", 5
 FENCE = re.compile(r"^\s*```[^\n]*\n(.*?)^\s*```", re.S | re.M)
 INLINE = re.compile(r"`([^`\n]+)`")
 SCRIPT = re.compile(r"(?:python3?(?:\s+-[A-Za-z]+)*|sh)\s+(\S+\.(?:py|sh))\b")
-PLUGIN = re.compile(r"(?<![\w/])/plugin(?=\s|$)[^\n`]*")   # not /plugin:skill
+PLUGIN = re.compile(r"^\s*(?:[$>#]\s+)?(/plugin(?=\s|$)[^\n`]*)")   # what is typed; not /plugin:skill, not a word in a sentence
 NAME = r"[\w.-]+(?:@[\w.-]+)?"
 # a subcommand named alone ("`/plugin uninstall` removes it") is prose about the command, not a broken line
 FORMS = [re.compile(f) for f in (r"/plugin", r"/plugin marketplace( (add|remove|update) \S+| list)?",
@@ -77,25 +80,61 @@ def code_lines(text: str) -> list:
     return sorted(out)
 
 
+def names(top: Path) -> set:
+    """What this repo is called: by its folder here and by its remote."""
+    return {top.name, Path(kit.git(top, "remote", "get-url", "origin").strip().removesuffix(".git")).name} - {""}
+
+
+CD = re.compile(r"(?:^|&&|;|\|\||\(|[$>#%]\s)\s*(?:cd|pushd)\s+(\"[^\"]+\"|'[^']+'|[^\s;&|)]+)")
+
+
+CLONE = re.compile(r"\bgit clone\s+(?:-\S+\s+)*\S*?([\w.-]+?)(?:\.git)?/?(?=\s|$|;|&)")
+
+
+def walk(line: str, at: list | None) -> list | None:
+    """The folders a reader may be in after the line's `cd`s, from the folders `at`; None when they cannot be known."""
+    for folder in CD.findall(line):
+        folder = folder.strip("\"'")
+        if at is None or folder.startswith(("/", "~", "-")) or any(c in folder for c in "<$*{["):
+            return None
+        at = list(dict.fromkeys(p for p in ((base / folder).resolve() for base in at) if p.is_dir())) or None
+    return at
+
+
 def problems(md: Path, top: Path) -> list:
     """What is wrong with the commands in `md`, one line each."""
     found = []
     if fixture(md):
         return found
+    # from the repo root, the .md's folder, or the folder that holds the repo ("python Repo/x.py")
+    start = [top, md.parent, top.parent]
+    at, been, before, cloned = start, [], None, ""
     for n, line in code_lines(md.read_text(encoding="utf-8", errors="replace")):
+        if n != (before or 0) + 1 and cloned != "gone":        # another block, or an inline span: the reader starts over
+            at = start
+        got = CLONE.search(line)
+        cloned = got.group(1) if got and cloned != "gone" else cloned
+        before = n
+        if cloned and cloned in CD.findall(line):
+            at, cloned = ([top], "") if cloned in names(top) else (None, "gone")
+        elif cloned != "gone":
+            at = walk(line, at)
+        been += at or []
         for cmd in PLUGIN.findall(line):
             cmd = " ".join(cmd.split()).rstrip(".,;")
             if " --" in cmd or cmd.startswith("/plugin --"):
                 found.append(f"line {n}: `{cmd}`: the /plugin slash command takes no --options")
-            elif not any(f.fullmatch(cmd) for f in FORMS):
+            elif not any(f.fullmatch(re.sub(r"<[^>]*>", "x", cmd)) for f in FORMS):       # <name>: the reader's to fill in
                 found.append(f"line {n}: `{cmd}` is not a /plugin form (marketplace add|remove|update|list, "
                              "install|uninstall|enable|disable <name>[@<marketplace>])")
         for path in SCRIPT.findall(line):
             path = path.strip("\"'")
-            if "/" not in path or path.startswith(("/", "~")) or re.match(r"[A-Za-z]:[/\\]", path) or any(c in path for c in "<$*{") or TEMPLATE.search(path):
+            if "/" not in path or path.startswith(("/", "~")) or re.match(r"[A-Za-z]:[/\\]", path) or any(c in path for c in ("<", "$", "*", "{", "...", "\u2026")) or TEMPLATE.search(path):
                 continue
-            # from the repo root, the .md's folder, or the folder that holds the repo ("python Repo/x.py")
-            if not any((base / path).exists() for base in (top, md.parent, top.parent)) and not shipped(path):
+            if at is None or any((base / path).exists() for base in (*start, *been)) or shipped(path):
+                continue
+            first, _, rest = path.partition("/")        # "python Repo/x.py" where the folder here has another name (a worktree)
+            if not (first.lower() in {n.lower() for n in names(top)} and (top / rest).exists()):
                 found.append(f"line {n}: `{path}` does not exist (from the repo root or from {md.name}'s folder)")
     return found
 
@@ -117,8 +156,8 @@ def reply(ev: dict) -> dict | None:
     state["told"] += [f"{md}:{p}" for p in new]
     kit.save(top, STATE, state)
     where = md.relative_to(top) if md.is_relative_to(top) else md
-    return kit.context("PostToolUse", f"[docs.commands] {where} has a command that will not work for a reader:\n"
-                       + "\n".join(f"  {p}" for p in new) + "\nFix it in the file now.")
+    return kit.context("PostToolUse", f"[docs.commands] {where} has a command that may not work for a reader:\n"
+                       + "\n".join(f"  {p}" for p in new) + "\nCheck each, and correct the ones that are wrong.")
 
 
 def _md(folder: Path, text: str) -> Path:
@@ -152,6 +191,23 @@ def selftest() -> int:
     md.write_text("".join(f"`python a/m{i}.py`\n" for i in range(9)), encoding="utf-8")
     got = str((reply(ev) or {}).get("hookSpecificOutput", {}).get("additionalContext"))
     bad += [f"more than {MOST} at once"] * (got.count("does not exist") != MOST)
+    (top / "examples" / "demo").mkdir(parents=True)
+    (top / "examples" / "demo" / "run.py").write_text("", encoding="utf-8")
+    right = {"after a cd": "```\ncd examples\npython demo/run.py\n```", "after a cd on the same line": "```\ncd examples && python demo/run.py\n```",
+             "in the block after the cd": "```\ncd examples\n```\nthen\n```\npython demo/run.py\n```", "back up again": "```\ncd examples/demo\ncd ..\npython demo/run.py\n```",
+             "in a folder the reader makes": "```\ngit clone https://example.com/other\ncd other\npython a/b.py\n```",
+             "after a cd to a placeholder": "```\ncd <your project>\npython a/b.py\n```", "behind a prompt sign": "```\n$ cd examples\n$ python demo/run.py\n```",
+             "in a subshell's cd": "```\n(cd examples && python demo/run.py)\npython3 tools/run.py\n```"}
+    bad += [f"a right command {name} is named: {problems(_md(top, text), top)}"  for name, text in right.items() if problems(_md(top, text), top)]
+    kit.git(top, "remote", "add", "origin", "https://example.com/acme/mine.git")
+    clone = "```\ngit clone https://example.com/acme/%s\ncd %s\npython a/b.py\n```\nthen\n```\npython a/c.py\n```"
+    bad += ["paths in a clone of another repo are judged by this one"] * bool(problems(_md(top, clone % ("other.git", "other")), top))
+    bad += ["paths in a clone of this repo are not judged"] * (len(problems(_md(top, clone % ("mine", "mine")), top)) != 2)
+    bad += ["a shortened path, prose about /plugin or this repo by its remote's name is named"] * bool(problems(_md(top,
+            "`/plugin install <name>@acme` `python Mine/tools/run.py` `python .../b.py` `python x/\u2026/b.py`\n```\n{\"step\": \"type /plugin and look\"}\npython mine/tools/run.py\n```"), top))
+    wrong = problems(_md(top, "```\ncd examples\npython demo/gone.py\n```"), top)
+    bad += [f"a missing script after a cd is not named: {wrong}"] * (len(wrong) != 1 or "line 3: `demo/gone.py` does not exist" not in wrong[0])
+    bad += ["an advice to check is given as an order"] * ("Fix it in the file now" in got or "check" not in got.lower())
     bad += ["a hook GithubMaster installs is named missing"] * bool(LOADOUT and problems(_md(top, "`python .claude/hooks/docs_commands.py`"), top))
     bad += ["a hook nothing ships is not named"] * (not problems(_md(top, "`python .claude/hooks/no_such_hook.py`"), top))
     bad += ["an eval fixture is checked"] * bool(problems(_md(top / "evals" / "case" / "files", "`python gone/x.py`"), top))

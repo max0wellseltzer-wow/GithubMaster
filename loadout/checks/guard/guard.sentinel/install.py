@@ -1,9 +1,9 @@
-"""guard.sentinel: feeds a fake key to every guard hook and names each guard that lets it through (sentinel.py).
+"""guard.sentinel: gives every guard hook ordinary work and names each guard that refuses it (sentinel.py).
 
     python <GithubMaster>/loadout/checks/guard/guard.sentinel/install.py <repo>
 
-Adds nothing to settings: it copies sentinel.py to .claude/hooks/ so a workspace can run it on demand against a guards
-folder it names. Stacks on anything. Safe to run again.
+Adds nothing to settings: it copies sentinel.py to .claude/hooks/ so a workspace can run it on demand
+(`python -B .claude/hooks/sentinel.py`: the PreToolUse hooks its own settings run). Stacks on anything. Safe to run again.
 """
 
 import sys

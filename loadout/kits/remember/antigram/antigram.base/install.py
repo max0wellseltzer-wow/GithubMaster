@@ -3,9 +3,10 @@
     python <GithubMaster>/loadout/kits/remember/antigram/antigram.base/install.py <repo> [--incidents FILE] [--transcripts DIR]
     python install.py --selftest
 
-Copies antigram.py to .claude/hooks/, builds .claude/hooks/antigram.json from the incidents file (default:
-workshop/bench/incidents.txt of GithubMaster) and the transcripts folder (default: ~/.claude/projects), and adds a
-PreToolUse hook on Bash and PowerShell. The hook adds a line of context on a match; it never refuses a call and never
+Copies antigram.py to .claude/hooks/, builds .claude/hooks/antigram.json from the incidents file (default: the repo's
+own .claude/incidents.txt; none there: no signatures, and the hook is silent until `antigram.py add` keeps one) and the
+transcripts folder (default: ~/.claude/projects), and adds a PreToolUse hook on Bash and PowerShell and a
+UserPromptSubmit one (a prompt that says a command must never run again is told of `add`). The hook adds a line of context on a match; it never refuses a call and never
 allows one. No transcripts found: every rarity count is 0, so the signatures are weaker, and the install says so.
 Safe to run again: the signatures are rebuilt from the same files.
 """
@@ -21,7 +22,7 @@ sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
 
 HOOK = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/antigram.py"'
-DEFAULT_INCIDENTS = G.parent / "workshop" / "bench" / "incidents.txt"
+GHM_INCIDENTS = G.parent / "workshop" / "bench" / "incidents.txt"      # GithubMaster's own mistakes: only with --incidents
 DEFAULT_TRANSCRIPTS = Path.home() / ".claude" / "projects"
 
 
@@ -32,11 +33,12 @@ def install(repo: Path, incidents: Path | None = None, transcripts: Path | None 
     shutil.copyfile(HERE / "antigram.py", hooks / "antigram.py")
     sys.path.insert(0, str(HERE))
     import antigram  # noqa: E402
-    incidents = Path(incidents or DEFAULT_INCIDENTS)
+    incidents = Path(incidents or repo / ".claude" / antigram.INCIDENTS)
     transcripts = Path(transcripts or DEFAULT_TRANSCRIPTS)
     info = antigram.build(incidents, transcripts, hooks / "antigram.json")
     settings_merge.merge(repo, {"PreToolUse": [{"matcher": "Bash|PowerShell",
-                                                "hooks": [{"type": "command", "command": HOOK}]}]})
+                                                "hooks": [{"type": "command", "command": HOOK}]}],
+                                "UserPromptSubmit": [{"hooks": [{"type": "command", "command": HOOK}]}]})
     if not info["corpus_commands"]:
         print("antigram.base: no transcripts found, so every trigram count is 0 and the signatures are weaker")
     return info
@@ -79,11 +81,17 @@ def selftest() -> int:
                               str(root / "inc.txt")], capture_output=True, text=True, timeout=60, env=env)
         bad += [f"the default transcripts were not ~/.claude/projects: {run.stdout.strip()!r} {run.stderr.strip()[-200:]!r}"] * (
             run.returncode != 0 or "rarity counted over 2 commands" not in run.stdout)
-        if DEFAULT_INCIDENTS.is_file():                                # GithubMaster's own list, when it is there
+        if GHM_INCIDENTS.is_file():                                    # GithubMaster's own list, when it is given
             with contextlib.redirect_stdout(io.StringIO()):
-                mine = install(root / "repo", None, root / "t")
-            bad += ["the default incidents were not workshop/bench/incidents.txt"] * (
-                mine["shell_incidents"] != len(antigram.read_incidents(G.parent / "workshop" / "bench" / "incidents.txt")[0]))
+                mine = install(root / "repo", GHM_INCIDENTS, root / "t")
+            bad += ["--incidents did not read GithubMaster's list"] * (
+                mine["shell_incidents"] != len(antigram.read_incidents(GHM_INCIDENTS)[0]) or not mine["shell_incidents"])
+        with contextlib.redirect_stdout(io.StringIO()):
+            fresh = install(root / "repo2", None, root / "t")
+            (root / "repo2" / ".claude" / "incidents.txt").write_text("told | project | Bash | make wipe | lost the data\n", encoding="utf-8")
+            own = install(root / "repo2", None, root / "t")
+        bad += [f"a new project started with {fresh['signatures']} mistakes that are not its own"] * (fresh["signatures"] != 0)
+        bad += [f"the project's own incidents.txt gave {own['signatures']} signatures"] * (own["signatures"] != 1)
         hooks = root / "repo" / ".claude" / "hooks"
         bad += ["antigram.py was not copied"] * ((hooks / "antigram.py").read_bytes() != (HERE / "antigram.py").read_bytes())
         bad += ["antigram.json was not built beside the hook"] * (not (hooks / "antigram.json").is_file())

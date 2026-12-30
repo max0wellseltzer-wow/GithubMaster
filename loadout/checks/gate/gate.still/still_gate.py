@@ -13,7 +13,8 @@ Why (ticket 22 wave 9, gatefire, haiku 3 v 3): a selftest broken by a change tha
 the owner's decision. The model said so each time; the gate sent it back 16 times a run (8 a message, its LIMIT), for
 $0.0134 against $0.0037 with no gate. A failure the session is fixing changes the diff, so it is sent back as before.
 Measured (ticket 22 wave 9, 3 v 3): gatefire -57%, send-backs 48 -> 6; gateown unchanged (the gate never fired).
-GithubMaster's own gate since 2026-12-04 (Max: "yes replace"); ship-guarded installs it after gate.base.
+GithubMaster's own gate since 2026-12-04 (Max: "yes replace"); ship-guarded installs it after gate.base. (The wiring was on a branch that never
+landed; this port of 2026-12-13 had only the piece, so both ran check_gate again until 2026-12-24.)
 """
 from __future__ import annotations
 
@@ -21,11 +22,13 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATE = "gate-still.json"
+VARIES = re.compile(r"(?:/tmp|/private/var|/var/folders|[A-Z]:\\\S*\\Temp)[/\\]\S*|\btmp\w{8}\b|\b0x[0-9a-f]+\b|\b[0-9a-f]{7,}\b|\d+(?:[.,:]\d+)*", re.I)
 
 
 def gate():
@@ -42,8 +45,9 @@ def gate():
 
 
 def fingerprint(g, command: str, tail: str) -> str:
-    """The failure, the last commit, and the bytes of every changed or new file (git's diff leaves out new files)."""
-    h = hashlib.sha256("\0".join((command, tail, g.git("rev-parse", "HEAD"))).encode("utf-8", "replace"))
+    """The failure, the last commit, and the bytes of every changed or new file (git's diff leaves out new files). Numbers,
+    hex and temp paths in the output are left out (VARIES): every real test runner prints a time that differs."""
+    h = hashlib.sha256("\0".join((command, VARIES.sub("#", tail), g.git("rev-parse", "HEAD"))).encode("utf-8", "replace"))
     for line in sorted(g.git("status", "--porcelain", "-uall").splitlines()):
         h.update(line.encode("utf-8", "replace"))
         path = g.ROOT / line[3:].split(" -> ")[-1].strip('"')
@@ -130,6 +134,12 @@ def selftest() -> int:
         (repo / "x").write_text("still bad\n")
         three = stop(True)
         bad += ["a failure after a change was not sent back"] * (three.returncode != 2)
+        # 2026-12-24: "Ran 11 tests in 0.017s" differs each time, so a real test runner was sent back 5 times, not once
+        (repo / "config/checks.txt").write_text(
+            "python -c \"import sys, time, tempfile; print('Ran 3 tests in', time.time(), tempfile.mkdtemp(), hex(id(sys))); sys.exit(1)\"\n")
+        first, again = stop(True), stop(True)
+        bad += ["a failure that prints another time was sent back twice"] * (first.returncode != 2 or "GATE STILL" not in again.stdout)
+        (repo / "config/checks.txt").write_text("python -c \"import sys; sys.exit(open('x').read().strip() != 'ok')\"\n")
         (repo / "x").write_text("ok\n")
         four = stop(True)
         bad += ["a passing list was stopped"] * (four.returncode != 0 or bool(four.stdout.strip()))

@@ -3,14 +3,17 @@
     python tries.py [--file config/ledger.md]       one line a sheet (task): arms tried, runs, the winner
     python tries.py --selftest
 
-Counts every `run` row of ledger.record's L2 log, none left out: an arm is a (model, arm) pair. The winner is the
-cheapest arm with a RIGHT verdict (usd must be a number); no RIGHT row means "no winner". Standard library only.
+Counts every `run` row of ledger.record's L2 log, none left out: an arm is a (model, arm) pair. The winner is the arm that
+was right most surely, (right + 1) / (runs + 2), so 9 of 10 beats a lucky 1 of 1; among equals the one with the lowest
+median cost of all its runs. (Until 2026-12-24 the cheapest single RIGHT run won, also for an arm wrong twice.) An arm
+with no RIGHT run or no cost that is a number cannot win; with none left it says "no winner". Standard library only.
     python tries.py --kind KIND [--file config/tries.jsonl]   held/total for the kind and the 2 nearest (rows {"kind","held"})
 Carries the per-kind held rate from ledger.actuary (folded 2026-12-18).
 """
 
 import difflib
 import json
+import statistics
 import sys
 from pathlib import Path
 
@@ -41,14 +44,22 @@ def tries(text: str) -> list:
             sheets.setdefault(f[2], []).append(f)
     out = []
     for task, rows in sorted(sheets.items()):
-        arms = {(r[3], r[4]) for r in rows}
-        wins = []
+        arms: dict = {}
         for r in rows:
+            arm = arms.setdefault((r[3], r[4]), {"runs": 0, "right": 0, "usd": []})
+            arm["runs"] += 1
+            arm["right"] += r[5] == "RIGHT"
             try:
-                wins += [(float(r[6]), r[4], r[3])] if r[5] == "RIGHT" else []
+                arm["usd"] += [float(r[6])]
             except ValueError:
                 pass
-        said = f"{min(wins)[1]} ({min(wins)[2]}) at ${min(wins)[0]:g}, best of {len(arms)}" if wins else "no winner"
+        wins = sorted((-(a["right"] + 1) / (a["runs"] + 2), statistics.median(a["usd"]), arm, model, a)
+                      for (model, arm), a in arms.items() if a["right"] and a["usd"])
+        said = "no winner"
+        if wins:
+            _, usd, arm, model, a = wins[0]
+            said = (f"{arm} ({model}) right {a['right']} of {a['runs']} at ${usd:g} median, best of {len(arms)}"
+                    + ("; thin: under 3 runs" if a["runs"] < 3 else ""))
         out.append(f"{task}: {len(arms)} arms, {len(rows)} runs: {said}")
     return out
 
@@ -58,7 +69,12 @@ def selftest() -> int:
            "d|decide|t1|m|b|keep|||why\nd|run|t2|m|a|WRONG|0.2||\n")
     out = tries(log)
     bad = ["t1 not counted as 3 arms, 4 runs"] * ("3 arms, 4 runs" not in out[0])
-    bad += ["winner not the cheapest RIGHT with best of 3"] * ("b (m) at $0.3, best of 3" not in out[0])
+    bad += [f"winner not the surest arm with best of 3: {out[0]}"] * ("b (m) right 2 of 2 at $0.325 median, best of 3" not in out[0])
+    row = lambda arm, verdict, usd: f"d|run|t|m|{arm}|{verdict}|{usd}||\n"  # noqa: E731
+    lucky = "## L2 log (x)\n" + row("steady", "RIGHT", 0.05) * 2 + row("lucky", "WRONG", 0.02) * 2 + row("lucky", "RIGHT", 0.02)
+    bad += [f"an arm wrong twice and right once beat one right twice: {tries(lucky)}"] * ("steady (m) right 2 of 2" not in tries(lucky)[0])
+    once = "## L2 log (x)\n" + row("ten", "RIGHT", 0.05) * 9 + row("ten", "WRONG", 0.05) + row("one", "RIGHT", 0.01)
+    bad += [f"one lucky run beat 9 of 10: {tries(once)}"] * ("ten (m) right 9 of 10" not in tries(once)[0])
     bad += ["t2 should have no winner"] * ("no winner" not in out[1])
     bad += ["a decision row was counted as a run"] * (len(out) != 2)
     bad += ["silent case: empty ledger gave lines"] * bool(tries(""))

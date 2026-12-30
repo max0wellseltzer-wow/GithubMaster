@@ -222,6 +222,7 @@ def selftest() -> int:
     assert deck_counts({"mcp": {"deck_brief:1": 1}, "braces": {"twins": 2}, "cmds": {"brief": 3, "(other)": 1},
                         "never": {"mcp": ["a"], "braces": ["b", "c"], "cmds": ["d"]}}) == (3, 7)
     with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()       # a transcript's cwd is the real path; the gate's temp folder is behind a link
         repo, proj = Path(tmp) / "repo", Path(tmp) / "proj"
         (repo / ".claude" / "skills" / "foo").mkdir(parents=True)
         (repo / ".claude" / "skills" / "foo" / "SKILL.md").write_text("x")
@@ -292,4 +293,6 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(main(sys.argv[1:]))

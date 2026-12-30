@@ -3,7 +3,7 @@
     python <GithubMaster>/loadout/kits/remember/recipe/recipe.bash/install.py <repo>
     python install.py --selftest
 
-PostToolUse Bash records. Tool: recipe_bash.py [session_id|last] prints the script. Copies the script and kits/hookkit.py to
+PostToolUse on Bash, Edit and Write records; a UserPromptSubmit hook names the tool when a script of the session is asked for. Tool: recipe_bash.py [session_id|last] prints the script. Copies the script and kits/hookkit.py to
 .claude/hooks/. State lives in the git folder, never tracked. Stacks on anything. Safe to run again.
 """
 
@@ -16,7 +16,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "recipe_bash.py", {"PostToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "recipe_bash.py", {"PostToolUse": "Bash|Edit|Write", "UserPromptSubmit": ""}, "--hook")
 
 
 def selftest() -> int:
@@ -30,7 +30,7 @@ def selftest() -> int:
         assert (hooks / 'recipe_bash.py').read_bytes() == (HERE / 'recipe_bash.py').read_bytes()
         settings = (repo / ".claude" / "settings.json").read_text()
         wired = json.loads(settings)["hooks"]
-        assert sorted(wired) == ['PostToolUse'], sorted(wired)
+        assert sorted(wired) == ['PostToolUse', 'UserPromptSubmit'], sorted(wired)
         for event, groups in wired.items():
             cmds = [h["command"] for g in groups for h in g["hooks"]]
             assert len([c for c in cmds if 'recipe_bash.py' in c]) == 1, (event, cmds)

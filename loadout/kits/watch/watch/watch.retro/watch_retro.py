@@ -28,7 +28,7 @@ def render(top, days) -> str:
         return f"[watch.retro] no commits in the last {days} days"
     files = Counter(f for c in found for f in c["files"]).most_common(5)
     sizes, sha = Counter(), ""
-    for row in kit.git(top, "log", f"--since={days}.days", "--numstat", "--format=%x01%h %s").splitlines():
+    for row in kit.git(top, "log", f"--since={days}.days", "--numstat", "--format=%x01%h %s", given=churn.HERE_ONLY).splitlines():
         if row.startswith("\x01"):
             sha = row[1:]
         elif row.count("\t") == 2 and row.split("\t")[0].isdigit():
@@ -41,11 +41,11 @@ def render(top, days) -> str:
     reverts = [c for c in found if c["subject"].startswith("Revert") or "This reverts commit" in c["body"]]
     out = [f"[watch.retro] last {days} days: {len(found)} commit(s), {len(reverts)} revert(s)",
            "  most touched: " + ", ".join(f"{f} x{n}" for f, n in files),
-           "  biggest commit: " + (f"{big[0][0]} ({big[0][1]} lines changed)" if big else "none"),
+           "  biggest commit: " + (f"{big[0][0]} ({big[0][1]} lines changed)" if big else "not known here"),
            "  branches with commits not on " + f"{cur}: " + (", ".join(side) or "none"),
            "  re-edited, likely next to change: " + (", ".join(f"{f} x{n}" for n, f in churn.reedited(top)[:5]) or "none"),
-           f"  new TODO lines: {len(todo)}"]
-    return "\n".join(out + [f"    {rel} ({s}): {text[:80]}" for s, rel, text in todo[:5]])
+           f"  new TODO lines, still there: {len(todo)}"]
+    return "\n".join(out + [churn.shallow(top)] * bool(churn.shallow(top)) + [f"    {rel} ({s}): {text[:80]}" for s, rel, text in todo[:5]])
 
 
 def selftest() -> int:
@@ -60,9 +60,13 @@ def selftest() -> int:
     bad = ["commit count wrong"] * ("4 commit(s), 1 revert(s)" not in text)
     bad += ["biggest commit wrong"] * ("biggest commit: " not in text or "30 lines" not in text)
     bad += ["side branch missed"] * ("side (+1)" not in text)
-    bad += ["TODO missed"] * ("new TODO lines: 1" not in text or "a.py" not in text)
+    bad += ["TODO missed"] * ("new TODO lines, still there: 1" not in text or "a.py" not in text)
     bad += ["most touched wrong"] * ("b.py x2" not in text)
     bad += ["re-edited line wrong"] * ("likely next to change: b.py x2\n" not in text)
+    deep = kit.sandbox()
+    kit.git(deep, "fetch", "-q", "--depth", "1", top.as_uri(), "HEAD")
+    kit.git(deep, "checkout", "-q", "FETCH_HEAD")
+    bad += ["a shallow history was not said"] * ("shallow clone" not in render(deep, 7))
     bad += ["empty window not said"] * ("no commits" not in render(Path("/nonexistent-watch"), 7))
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():

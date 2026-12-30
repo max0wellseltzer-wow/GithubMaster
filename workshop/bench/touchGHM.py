@@ -95,6 +95,7 @@ def selftest() -> int:
         assert one[1:] == ["  kits/a/a.one   stacks: s"], one              # one hop: only the direct caller's piece
         assert two[1:] == ["  kits/a/a.one   stacks: s", "  kits/b/b.two   stacks: none"], two
         assert touch(repo, graph, "nothing")[0].startswith("NO NODE")
+        assert main(["helper", "--graph", str(repo / "none.json")]) == 2       # a clone with no graph is told how to get one
         assert piece_of(repo, "workshop/x.py") is None and piece_of(repo, "loadout/kits/hookkit.py") is None
     print("touchGHM selftest OK")
     return 0
@@ -109,6 +110,9 @@ def main(argv: list) -> int:
         print(__doc__)
         return 2
     path = Path(opt("--graph", GM / "graphify-out/graph.json"))
+    if not path.is_file():
+        print(f"REFUSED: no code graph at {path.as_posix()}. It is built, not committed: `graphify update . --force` in the clone, then ask again")
+        return 2
     graph = json.loads(path.read_text(encoding="utf-8"))
     note = freshness(GM, graph)
     print("\n".join(([note] if note else []) + touch(GM, graph, words[0], int(opt("--depth", 2)))))

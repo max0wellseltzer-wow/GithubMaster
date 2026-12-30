@@ -27,7 +27,7 @@
       "name": "ghm-free",
       "source": "./apps/free-plugin",
       "version": "3.3.0",
-      "description": "GithubMaster Jr, for free Claude accounts only. Does nothing until a chat starts with 'ghm'; then it keeps your taste, design details and every version, and hands the work to a fresh chat every 8 messages (measured in Claude Code: a 24-turn project cost 61% less, every fact kept). 1 skill, 39 playbooks opened only on request.",
+      "description": "GithubMaster Jr, for free Claude accounts only. Does nothing until a chat starts with 'ghm'; then it keeps your taste, design details and every version, and hands the work to a fresh chat every 8 messages (measured in Claude Code: a 24-turn project used 31% fewer tokens, every fact kept). 1 skill, 39 playbooks opened only on request.",
       "category": "productivity",
       "homepage": "https://github.com/max0wellseltzer-wow/GithubMaster/tree/master/apps/free-plugin"
     },
@@ -349,6 +349,26 @@
                 "timeout": 1800
               }
             ]
+          },
+          {
+            "matcher": "SubagentHandback",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.files/claims_files.py\"",
+                "timeout": 1800
+              }
+            ]
+          },
+          {
+            "matcher": "SubagentHandback",
+            "hooks": [
+              {
+                "type": "command",
+                "command": "[ -f \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\" ] || sh \"${CLAUDE_PLUGIN_ROOT}/loadout/plugins/run.sh\" -S -B \"${CLAUDE_PLUGIN_ROOT}/loadout/checks/claims/claims.tests/claims_tests.py\"",
+                "timeout": 1800
+              }
+            ]
           }
         ],
         "SubagentStop": [
@@ -538,7 +558,7 @@
       "hooks": {
         "PreToolUse": [
           {
-            "matcher": "Bash",
+            "matcher": "Bash|PowerShell|Monitor",
             "hooks": [
               {
                 "type": "command",
@@ -548,7 +568,7 @@
             ]
           },
           {
-            "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
+            "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor",
             "hooks": [
               {
                 "type": "command",
@@ -558,7 +578,7 @@
             ]
           },
           {
-            "matcher": "Bash|Read",
+            "matcher": "Bash|PowerShell|Monitor|Read|Grep",
             "hooks": [
               {
                 "type": "command",
@@ -568,7 +588,7 @@
             ]
           },
           {
-            "matcher": "Write|Edit|MultiEdit",
+            "matcher": "Write|Edit|MultiEdit|NotebookEdit",
             "hooks": [
               {
                 "type": "command",

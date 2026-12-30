@@ -27,7 +27,8 @@ function band(m,nth,s,t,gn){const h=hash(m.n),x=dialOf(m),r=roleOf(m.n),bar=(s>>
 function musicTick(){if(!playing||!ac){clearInterval(mTimer);mTimer=0;return}const len=15/S.tempo;if(mNext<ac.currentTime)mNext=ac.currentTime+.05;
  while(mNext<ac.currentTime+.14){const t=mNext,s=mStep++,live=S.mods.filter(heard),gn=Math.min(1,1.9/Math.sqrt(live.length+1)),cnt={};
   if(S.vol){if(!GHM){if(s%8===0){osc('sawtooth',55,t,len*7,.25,51,500);osc('sawtooth',58.5,t,len*7,.2,54,420);hiss(t,len*6,.06,900,.6)}}
-   else for(const m of live){const r=roleOf(m.n),nth=cnt[r]=(cnt[r]??-1)+1,b=solo[m.id]>performance.now()?1.7:1;if(band(m,nth,s,t,gn*b)){const id=m.id;setTimeout(()=>blink(id),Math.max(0,(t-ac.currentTime)*1000))}}}
+   else for(const m of live){const r=roleOf(m.n),nth=cnt[r]=(cnt[r]??-1)+1,b=solo[m.id]>performance.now()?1.7:1;const k=homeOf(m);det=sourAt(k)?1+.045*Math.sin(s*1.7+k):1;let hit;try{sideOf(Math.min(k,4),()=>hit=band(m,nth,s,t,gn*b))}finally{det=1}if(hit){const id=m.id;setTimeout(()=>blink(id),Math.max(0,(t-ac.currentTime)*1000))}}
+   if(GHM&&s%4===0)for(let k=0;k<5;k++)if(sourAt(k)&&!live.some(m=>homeOf(m)===k))sideOf(k,()=>{osc('sawtooth',hz(-1),t,len*3,.12,0,700);osc('sawtooth',hz(0)*1.02,t,len*3,.1,0,600)})}
   mNext+=len}}
 function blink(id){const c=document.querySelector(`.mod[data-i="${id}"] .led`);c?.animate([{opacity:1,transform:'scale(1.5)'},{opacity:.25,transform:'none'}],{duration:260})}
 function music(){if(!mTimer){mStep=0;mNext=0;mTimer=setInterval(musicTick,30)}}

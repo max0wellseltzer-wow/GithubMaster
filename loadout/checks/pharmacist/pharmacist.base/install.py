@@ -4,7 +4,7 @@
     python install.py --selftest
 
 One SessionStart hook that runs loadout/pharmacistGHM.py --start on the workspace. It compares the dependencies a
-workspace declares with what is installed and what the code imports, with one needle, a command, for each finding.
+workspace declares with what is installed (in its own .venv, when it has one) and what the code imports, with one needle, a command, for each finding.
 It changes nothing and prints nothing while the prescriptions are right, so it costs a session no context then; a
 finding is one line, told to one session and not again for a day. It never blocks a session from starting.
 Nothing is copied into the workspace: the hook runs the pharmacist where GithubMaster keeps it. Stacks on

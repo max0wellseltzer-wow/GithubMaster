@@ -5,7 +5,7 @@ description: Check the benchmark's recorded rows against the transcripts still o
 
 # Cache hit audit (rows)
 
-The benchmark keeps one row per question per arm in `workshop/bench/usage.txt`. Some rows name the transcript they
+The benchmark keeps one row per question per arm in `workshop/bench/usage.d/`. Some rows name the transcript they
 came from. This checks those rows against the transcript still on disk, and reports the cache share by arm.
 
 ## Steps

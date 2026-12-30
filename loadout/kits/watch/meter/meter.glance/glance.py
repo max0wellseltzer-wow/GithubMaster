@@ -3,10 +3,9 @@
     statusLine command:  python -S -B .claude/hooks/glance.py        (the statusline JSON on stdin; its cwd is used)
     python glance.py --selftest
 
-Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover; budget.tide does not exist here). Builds the core
-only: it reads turns.csv (default <cwd>/.claude/state/turns.csv; rows "turn,tokens[,META]", a header is skipped) and
-nothing in this checkout writes that file yet, so a session needs a writer. spent =
-the sum of tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
+Card 134 (meter.glance; bred: budget.meter x budget.tide, crossover). It reads <cwd>/scratch/spend/turns.csv (rows
+"turn,tokens,tag,session", a header is skipped), which spend.perturn wrote until it was taken out on 2026-12-24, so
+the spent part shows only for a session that has a writer of its own. spent = the newest session's tokens; cap = GHM_SPEND_CAP (default 3000000); direction = the last 3 turns' mean against the 3 before
 ("rising" above 1.1x, "falling" below 0.9x, else "steady"). Prints nothing when there is no file. One short read, no
 state. The installer sets statusLine only when none is set. Cost every session: 0 at start; one run a redraw.
 Measured: not measured.
@@ -16,8 +15,10 @@ Extended 2026-12-18 (idea #42): the same line also shows, each only when it is k
                assistant rows (the payload's transcript_path), one count per message id (a message is written in parts)
     leak P%    cache writes / all input tokens: the share of context paid at the write price instead of read
     deck #ID   Deck's active task (DECK_HOME or ~/.deck state.json; the focus project's first), when Deck is there
-    trips N    guard trips today: hook refusals in today's transcripts of this project (a PreToolUse deny, a blocking
-               hook error). Their wording is fixture-tested here; no real refusal was in a transcript to check against
+    trips N    guard trips today: the tool calls a hook refused in today's transcripts of this project, once each: a
+               tool_result marked is_error whose text starts with `PreToolUse:` (seen in a real transcript of Claude
+               Code, 2026-12-24). Until then the words were counted wherever they stood: 3 for one refusal, and 3 for
+               a grep that printed them
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ import re
 import sys
 from pathlib import Path
 
-TURNS = Path(".claude") / "state" / "turns.csv"
+TURNS = Path("scratch") / "spend" / "turns.csv"
 
 
 def tokens(path: Path) -> list[int]:
@@ -36,7 +37,7 @@ def tokens(path: Path) -> list[int]:
         cells = [line.split(",") for line in path.read_text(encoding="utf-8").splitlines()]
     except OSError:
         return []
-    return [int(c[1]) for c in cells if len(c) > 1 and c[1].strip().isdigit()]
+    return [int(c[1]) for c in cells if len(c) > 1 and c[1].strip().isdigit() and c[3:] == cells[-1][3:]]
 
 
 def direction(rows: list[int]) -> str:
@@ -53,8 +54,20 @@ def line(rows: list[int]) -> str:
     return f"spent {sum(rows)} / cap {cap}, {direction(rows)}"
 
 
-TRIP = re.compile(r"hook_blocking_error|hook_denied|hook_permission_decision|PreToolUse:\w+ hook (?:error|denied)"
-                  r"|permissionDecision\W+deny|blocked by (?:a )?hook|hook (?:denied|blocked) this")
+TRIP = re.compile(r"PreToolUse:[\w-]+ hook (?:error|denied|blocking)")
+
+
+def refusals(line: str) -> int:
+    """How many tool calls one transcript row says a hook refused."""
+    if '"tool_result"' not in line or "PreToolUse:" not in line:
+        return 0
+    try:
+        body = (json.loads(line).get("message") or {}).get("content")
+    except (ValueError, AttributeError):
+        return 0
+    text = lambda c: c if isinstance(c, str) else "".join(str(p.get("text") or "") for p in c or [] if isinstance(p, dict))  # noqa: E731
+    return sum(isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error") is True
+               and bool(TRIP.match(text(b.get("content")))) for b in body if isinstance(body, list))
 
 
 def session(transcript: str) -> tuple[int, int]:
@@ -104,7 +117,8 @@ def trips(transcript: str, now: float | None = None) -> int:
         try:
             if time.strftime("%Y-%m-%d", time.localtime(path.stat().st_mtime)) != day:
                 continue
-            count += len(TRIP.findall(path.read_text(encoding="utf-8", errors="replace")))
+            with path.open(encoding="utf-8", errors="replace") as handle:
+                count += sum(map(refusals, handle))
         except OSError:
             continue
     return count
@@ -142,13 +156,25 @@ def selftest() -> int:
     bad += [f"wanted 'spent 120 / cap 3000000, rising': {got}"] * (got != "spent 120 / cap 3000000, rising")
     bad += ["falling not seen"] * (direction([30, 30, 30, 10, 10, 10]) != "falling")
     bad += ["steady not seen"] * (direction([10, 10, 10, 10, 10, 10]) != "steady")
+    here.write_text("turn,tokens,tag,session\n1,900,-,old\n1,10,-,new\n2,20,-,new\n", encoding="utf-8")
+    bad += ["an older session's turns counted"] * (tokens(here) != [10, 20])
+    (here.parent / TURNS).parent.mkdir(parents=True)
+    (here.parent / TURNS).write_text("turn,tokens,tag,session\n1,70,-,s\n", encoding="utf-8")
+    bad += ["spend.perturn's file was not read"] * (not compose({"cwd": str(here.parent)}).startswith("spent 70 / cap"))
     bad += ["rows from a missing file"] * (tokens(here.with_name("none.csv")) != [])
     talk = here.with_name("s.jsonl")       # a fake payload's transcript: one message in two parts, one hook refusal
     usage = {"input_tokens": 10, "cache_creation_input_tokens": 30, "cache_read_input_tokens": 60, "output_tokens": 5}
     talk.write_text("\n".join(json.dumps(r) for r in [
         {"type": "assistant", "message": {"id": "m1", "usage": {**usage, "output_tokens": 1}}},
         {"type": "assistant", "message": {"id": "m1", "usage": usage}},
-        {"type": "user", "attachment": {"type": "hook_blocking_error", "hookEvent": "PreToolUse"}},
+        {"type": "attachment", "attachment": {"type": "hook_blocking_error", "hookEvent": "PreToolUse"}},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": True,
+                                                                  "content": "PreToolUse:Edit hook error: not here"}]},
+         "toolUseResult": "Error: PreToolUse:Edit hook error: not here"},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": False,
+                                                                  "content": "a.log: PreToolUse:Edit hook error: old"}]}},
+        {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "is_error": True,
+                                                                  "content": "Exit code 1\nPreToolUse:Edit hook denied this"}]}},
         {"type": "user", "content": "nothing here"}]) + "\n", encoding="utf-8")
     deck = here.with_name("deck")
     deck.mkdir()

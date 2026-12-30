@@ -132,6 +132,8 @@ def card(repo: Path, state: dict) -> str:
     lines = [f"{word}  {state['flow']}: {(state['goal'] or head.get('goal', ''))[:160]}"]
     lines += [f"how it ended: {state['status']}"] * (not good)
     lines += [f"by the runner's own check ({last.get('block')}): {str(last.get('note', '')).split('| gate: ')[-1][:260]}"] * bool(last)
+    wanted = list(dict.fromkeys(g for op in state["prog"] for g in op.get("guards", []))) if "posts" not in state else []
+    lines += [f"NOT GUARDED (run --unguarded): it wanted {', '.join(wanted)}"] * bool(wanted)
     lines += [f"judged by this repo's own blocks, not the library's: {', '.join(own)}"] * bool(own)
     lines += [f"left: {', '.join(files)} in .flow/{state['id']}/"] * bool(files)
     lines += [f"{sum(r.get('exit') in ('fail', 'refused', 'gaps', 'moving', 'slower', 'sinks', 'practice', 'void') for r in judged)} times a check said no on the way; "

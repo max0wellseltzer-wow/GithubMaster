@@ -68,7 +68,7 @@ PIECE = {
     "gate.base": [9],             # the gate: config/checks.txt must pass before a session ends
     "logs.append": [9],           # a gate line: a listed file never loses a line it had at HEAD
     "rebuild.island": [9],        # check: new code joined to the code already there
-    "rebuild.judge": [9],         # check: a small model says whether new code redoes an existing job
+    "rebuild.judge": [9],         # a reviewer, before a pull request merges: does it redo an existing job, could it be simpler
     "review.diff": [9],           # Stop hook: 20+ lines since the last review, a fresh helper reviews the diff
     "sweep.hookfiles": [],        # hook files under .claude/ kept out of git status; housekeeping, not a slot
     "sweep.project": [9],         # check: no new file outside the layout, at the end

@@ -103,7 +103,7 @@ def row(event: dict, number: int) -> dict:
         role, content = "assistant", [{"type": "tool_use", "id": use, "name": event["tool_name"], "input": event["tool_input"]}]
     else:
         role, content = "user", [{"type": "tool_result", "tool_use_id": f"t{number - 1}", "is_error": "error" in event,
-                                  "content": event.get("error") or event["tool_response"]["stdout"]}]
+                                  "content": event.get("error") or str(event["tool_response"].get("stdout", ""))}]
     return {"type": role, "timestamp": "2026-12-01T12:00:00Z", "message": {"role": role, "content": content}}
 
 
@@ -161,7 +161,11 @@ def notices(piece: Path) -> dict[str, str] | None:
         if not set(hooks) & set(ON):
             return None
         git("config", "--unset", "core.hooksPath"), git("add", "-A"), git("commit", "-q", "-m", "tools")
-        heard = {name: play(name, base, hooks, env) for name in scenes(base)}
+        return told({name: play(name, base, hooks, env) for name in scenes(base)})
+
+
+def told(heard: dict[str, str]) -> dict[str, str]:
+    """Of what was said at each scene, the scenes where a line was said that no innocent scene hears."""
     lines = lambda text: {re.sub(r"\d+", "#", line) for line in text.splitlines()}     # a clock or a count is no notice  # noqa: E731
     dull = {line for name, text in heard.items() if name.startswith("innocent") for line in lines(text)}
     return {name: text for name, text in heard.items() if not name.startswith("innocent") and lines(text) - dull}

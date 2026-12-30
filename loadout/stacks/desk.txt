@@ -1,0 +1,10 @@
+# Small programs a session or its owner runs when a question comes up, to stack on any other stack. In .claude/hooks,
+# each with its page at the top: edges.py (the passages nearest a question, the best said twice), ledger.py (what
+# a run gave and what was decided, kept in config/ledger.md) and unused.py (start text no session acted on). One hook,
+# silent until used: a prompt `next: a; b; c` or `fix: <command>` (packet.fix: shown at the next start). Built
+# 2026-12-04, in no stack until 2026-12-24, when the fifteen pieces that helped in no test went. Costs nothing until
+# asked; no saving measured.
+kits/find/recall/recall.edges
+kits/remember/packet/packet.fix
+kits/test/ledger/ledger.record
+kits/limit/cache/cache.unused

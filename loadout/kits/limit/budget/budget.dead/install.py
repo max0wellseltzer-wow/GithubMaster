@@ -24,6 +24,7 @@ def install(repo: Path) -> None:
     dest = repo / ".claude" / "hooks"
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "dead_weight.py", dest / "dead_weight.py")
+    settings_merge.place(settings_merge.LOADOUT / "kits", Path(repo), "hookkit.py")
 
 
 def selftest() -> int:

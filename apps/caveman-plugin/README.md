@@ -11,7 +11,7 @@ The marketplace that lists it is `.claude-plugin/marketplace.json` at the reposi
 ## Measured
 
 2026-11-29, chain exam (sonnet, 11 replies in one session, 6 sessions per arm, rows in
-`workshop/bench/usage.txt`): median $0.200 per session against lean-long's $0.164 (+22%, every run dearer: a LOSS);
+`workshop/bench/usage.d/`): median $0.200 per session against lean-long's $0.164 (+22%, every run dearer: a LOSS);
 must-say 53/66 against 61/66; the three steps questions 14/18 against 18/18. lean-long alone (the Concise style,
 no caveman) did best on both.
 

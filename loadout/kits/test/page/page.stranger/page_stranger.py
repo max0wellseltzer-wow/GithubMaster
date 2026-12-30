@@ -16,6 +16,7 @@ Page, the parser, is shared: page.cta and page.ship read pages with it.
 from __future__ import annotations
 
 import re
+import subprocess
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
@@ -64,8 +65,10 @@ class Page(HTMLParser):
             self.open.append(len(self.sections) - 1)
         elif a.get("id") and self.open:
             self.sections[self.open[-1]]["ids"].append(a["id"])
-        if tag in ("a", "button", "h1", "title") or (tag == "input" and a.get("type") in ("submit", "button")):
-            self.grab = {"tag": tag, "href": a.get("href", ""), "text": a.get("value", ""), "at": len(self.words)}
+        if tag == "input" and a.get("type") in ("submit", "button"):     # no end tag: whole as it stands
+            self.act("input", a.get("value") or ("Submit" if a["type"] == "submit" else ""), "", len(self.words))
+        elif tag in ("a", "button", "h1", "title") and not self.quiet:   # an icon's own <title> is not the page's
+            self.grab = {"tag": tag, "href": a.get("href", ""), "text": "", "at": len(self.words)}
 
     def handle_endtag(self, tag):
         self.quiet -= tag in QUIET and self.quiet > 0
@@ -76,13 +79,16 @@ class Page(HTMLParser):
 
     def close(self) -> None:
         g, self.grab = self.grab, None
-        text = " ".join(g["text"].split())
-        if g["tag"] == "h1":
+        self.act(g["tag"], g["text"], g["href"], g["at"])
+
+    def act(self, tag: str, text: str, href: str, at: int) -> None:
+        text = " ".join(text.split())
+        if tag == "h1":
             self.h1.append(text)
-        elif g["tag"] == "title":
+        elif tag == "title":
             self.title = text
-        elif text and (g["tag"] in ("button", "input") or VERBS.search(text)):
-            act = {"text": text, "href": g["href"], "at": g["at"]}
+        elif text and (tag in ("button", "input") or VERBS.search(text)):
+            act = {"text": text, "href": href, "at": at}
             self.actions.append(act)
             for i in self.open:
                 self.sections[i]["actions"].append(act)
@@ -103,8 +109,6 @@ class Page(HTMLParser):
 def read(path: Path) -> Page:
     page = Page()
     page.feed(path.read_text(encoding="utf-8", errors="replace"))
-    if page.grab and page.grab["tag"] == "input":
-        page.close()
     return page
 
 
@@ -163,8 +167,18 @@ def selftest() -> int:
     rows = {q: (ok, shows) for ok, q, shows in questions(read(poor))}
     bad += [f"poor page passed {q}" for q in ("what is it", "what do I do", "why believe", "can everyone") if rows[q][0]]
     bad += ["late action not named"] * ("only at word" not in rows["what do I do"][1])
+    form = top / "form.html"                       # an <input> has no end tag; an icon's <title> is not the page's
+    form.write_text("<title>Book</title><section><form><input type=submit value='Book a table'></form></section>"
+                    "<footer><button><svg><title>arrow</title></svg>Go up</button><input type=submit></footer>", encoding="utf-8")
+    page = read(form)
+    bad += [f"a submit button was lost: {page.actions}"] * ([a["text"] for a in page.actions] != ["Book a table", "Go up", "Submit"])
+    bad += ["the submit button is not its section's"] * ([len(s["actions"]) for s in page.sections] != [1, 2])
+    bad += [f"an icon's title was read as the page's: {page.title}"] * (page.title != "Book")
+    for path, words, want in ((good, [], 0), (good, ["--strict"], 0), (poor, [], 0), (poor, ["--strict"], 1)):
+        got = subprocess.run([sys.executable, "-B", __file__, str(path), *words], capture_output=True).returncode
+        bad += [f"{path.name} {words}: exit code {got}, not {want}"] * (got != want)
     return kit.report("page.stranger", bad)
 
 
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else main(sys.argv[1:])
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else sys.exit(main(sys.argv[1:]))

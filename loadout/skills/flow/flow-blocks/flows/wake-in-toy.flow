@@ -1,0 +1,7 @@
+# wake-in-toy: play before reading, then make the list. Nothing is built here, so nothing of GHM's may be edited.
+goal: played first, and a list where each line names the command that closes it
+guards: Edit(loadout/*), Edit(workshop/*), Edit(apps/*)
+budget: steps=5
+first-hand on="python -B apps/clack/clack.py drop: play one marble all the way to catch"
+pickup
+gather from="the ledger or handoff the owner gave, with the command that closes each line"

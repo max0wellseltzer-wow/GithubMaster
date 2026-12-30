@@ -1370,7 +1370,7 @@ def frozen(relative: str) -> bool:
 
 def names_advice(old: str, new: str) -> str:
     return ("`" + old + " -> " + new + "` is not in " + RENAMES + ": names under loadout/, workshop/ and .claude/ "
-            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (ask Max first; add it once he says yes), then retry.")
+            "are frozen. Ask Max first; once he says yes, add that line there and retry.")
 
 
 PS_MOVE = ("move-item", "move", "mi")
@@ -1478,8 +1478,21 @@ def names_refusal(command: str, cwd=None, powershell: bool = False):
                 if len(sources) > 1 or (dest and (base / clean(dest)).is_dir()):
                     new = new + "/" + old.rsplit("/", 1)[-1]
             if not is_listed(old, new):
-                return names_advice(old, new)
+                return names_advice(old, new) + (dies_with(old) if new == DELETED else "")
     return None
+
+
+def dies_with(old: str) -> str:
+    """What a piece about to be deleted holds that no other has: said in the refusal, where the delete is decided. The gate
+    asks the same at the commit (workshop/bench/donorsGHM.py), so a slow or missing answer here lets nothing past."""
+    tool = ROOT / "workshop/bench/donorsGHM.py"
+    if not (MASTER and tool.is_file() and (ROOT / old / "install.py").is_file()):
+        return ""
+    try:
+        done = subprocess.run([sys.executable, "-B", str(tool), old], capture_output=True, text=True, encoding="utf-8", timeout=20, cwd=ROOT)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return "\nWhat would die with it: " + done.stdout.strip()[:300] if "alone holds" in done.stdout else ""
 
 
 def names_staged():
@@ -2313,10 +2326,19 @@ def main_refusal(relative: str, session: str, exists: bool, main: Path | None = 
             ["git", "-C", str(main), "check-ignore", "-q", relative], capture_output=True).returncode == 0:
         return ""
     # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
-    return (relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
-            "writing in one folder overwrote each other). Work in your own copy. In " + main.as_posix() + " run "
-            "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
-            + " instead, commit there, then in " + main.as_posix() + " run `git merge <name>`.")
+    # (On 2026-11-17 sessions writing in one folder overwrote each other.)
+    return (relative + " is in GithubMaster's main folder, which no session edits. In " + main.as_posix() + " run "
+            "`git worktree add .claude/worktrees/<name> -b <name>`, edit and commit there, then here `git merge <name>`.")
+
+
+def no_moment(piece: str) -> str:
+    """What a new piece written by hand is told when no row says what wakes it. The commit gate refuses it (wakesGHM.py
+    check, in moments.base's selftest); said here, where it still costs one line to put right."""
+    table = ROOT / "loadout/kits/reflex/moments/moments.base/rows.jsonl"
+    if not table.is_file() or f'"piece": "{piece}"' in table.read_text(encoding="utf-8", errors="replace"):
+        return ""
+    return (f"(layout) {piece} is new and nothing says what wakes it: the commit gate refuses that. Give it a row in {table.relative_to(ROOT).as_posix()}, "
+            "or have something awake start it (python -B workshop/bench/wakesGHM.py check).")
 
 
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
@@ -2333,6 +2355,10 @@ def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = Fa
         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
                     + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
                     "the owner's call.")
+    born = re.match(r"loadout/(?:kits/[^/]+|guards|checks)/[^/]+/([^/]+\.[^/]+)/install\.py$", relative) if MASTER and not path.exists() else None
+    if born and (said := no_moment(born[1])):
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": said}}))
+        return 0
     allowance = startup_allowance(relative)
     if allowance is None:
         return 0

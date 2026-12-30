@@ -27,6 +27,9 @@ LEDGER = "results.jsonl"
 WRITERS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 REDIRECT = re.compile(r"(?:>>?|\btee\b(?:\s+-a)?)\s*['\"]?[^\s'\";|&]*" + re.escape(LEDGER) + r"\b")
 
+FIXTURES = {"fixtures", "testdata", "__fixtures__"}         # a sample row for a test grades nobody
+PROGRAM = re.compile(r"\s*(?:python[\d.]*|py|node|ruby)\s+(?:-[A-Za-z]\s+)*(?!-)[\w./\\-]+\.\w+")   # a program's own output is code's row
+
 
 def target(ev: dict) -> str:
     """The results.jsonl this tool call would write, or ""."""
@@ -34,15 +37,16 @@ def target(ev: dict) -> str:
     ti = ti if isinstance(ti, dict) else {}
     if ev.get("tool_name") in WRITERS:
         path = str(ti.get("file_path") or ti.get("notebook_path") or "")
-        return path if Path(path.replace("\\", "/")).name == LEDGER else ""
+        parts = Path(path.replace("\\", "/")).parts
+        return path if parts[-1:] == (LEDGER,) and not FIXTURES & set(parts) else ""
     if ev.get("tool_name") == "Bash":
-        found = REDIRECT.search(str(ti.get("command") or ""))
-        return found.group(0) if found else ""
+        return next((found.group(0) for part in re.split(r"[;\n]|&&|\|\|", str(ti.get("command") or ""))
+                     if (found := REDIRECT.search(part)) and not PROGRAM.match(part)), "")
     return ""
 
 
 def reply(ev: dict) -> dict | None:
-    where = target(ev)
+    where = target(kit.as_bash(ev))
     if not where:
         return None
     return kit.deny(f"guard.grades: {where} holds graded runs. Rows are written by code (benchGHM.py) or by Max, "
@@ -55,7 +59,8 @@ def selftest() -> int:
                ev("Edit", file_path="C:\\GHM\\workshop\\research\\x\\results.jsonl", old_string="a", new_string="b"),
                ev("MultiEdit", file_path="/r/results.jsonl", edits=[]),
                ev("Bash", command="echo '{\"right\": 1}' >> workshop/research/x/results.jsonl"),
-               ev("Bash", command="printf x > results.jsonl"),
+               ev("Bash", command="printf x > results.jsonl"), ev("PowerShell", command="Add-Content results.jsonl '{}'"),
+               ev("Bash", command="python -c 'print(1)' >> results.jsonl"), ev("Bash", command="python x.py; echo 1 >> results.jsonl"),
                ev("Bash", command="echo x | tee -a 'workshop/research/y/results.jsonl'")]
     allowed = [ev("Read", file_path="workshop/research/x/results.jsonl"),
                ev("Write", file_path="workshop/research/x/results.md", content="notes"),
@@ -63,6 +68,7 @@ def selftest() -> int:
                ev("Bash", command="python -B workshop/bench/benchGHM.py --exam . --arm bare"),
                ev("Bash", command="tail -5 workshop/research/x/results.jsonl > /tmp/last.txt"),
                ev("Bash", command="grep right workshop/research/x/results.jsonl"),
+               ev("Bash", command="python bench.py >> results.jsonl"), ev("Write", file_path="tests/fixtures/results.jsonl", content="{}"),
                ev("Bash", command=""), {"tool_name": "Bash", "tool_input": [1]}, {}]
     bad = [f"not refused: {e['tool_name']} {e['tool_input']}" for e in refused if reply(e) is None]
     bad += [f"refused: {e.get('tool_name')} {e.get('tool_input')}" for e in allowed if reply(e) is not None]

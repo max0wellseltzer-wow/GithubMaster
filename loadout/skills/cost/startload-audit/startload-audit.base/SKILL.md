@@ -15,7 +15,7 @@ It starts real sessions, so it costs tokens; ask the owner first.
    ```bash
    python3 -B {{GHM}}/workshop/bench/benchGHM.py --startload <repo>
    ```
-   It writes one row per part to `workshop/bench/usage.txt`.
+   It writes one row per part to `workshop/bench/usage.d/`.
 3. Read the part table, largest first. The parts are: skills, MCP servers, user settings, hooks, tools, and the
    per-machine sections.
 4. For each large part, say what in it could go: a skill not used, a server not called, a hook whose output is
