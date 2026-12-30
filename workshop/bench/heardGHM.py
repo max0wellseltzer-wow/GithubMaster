@@ -319,6 +319,8 @@ def heard_selftest() -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     if sys.argv[1:2] == ["--selftest"]:
         sys.exit(heard_selftest())
     if sys.argv[1:2] == ["articles"]:

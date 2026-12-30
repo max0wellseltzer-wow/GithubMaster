@@ -59,7 +59,7 @@ Every command is run from this folder.
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | all at once: `ghm clinic <repo>`; one at a time, the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
-| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B <GithubMaster>/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -74,13 +74,14 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `judged` | rebuilds have happened there: `guarded` plus a reviewer, once before a pull request merges: does it redo something, could it be simpler. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 | `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
-| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever `config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
+| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever the workspace's `<repo>/config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `systems` | on top of any: routines sessions did by hand, done by code with a small model only at the judgment points (ship cycle, an already-done preflight; more in waves) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
+| `chorus` | on top of any: Haiku helps by itself: where you left off (with a haiku of it), the piece for a trouble you describe, your correction as a rule, fresh eyes on a command that keeps failing, the asks a reply left out; in the background, `ghm haiku try` proves it on your computer, `ghm haiku off` stops it |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `emote` | on top of any: replies as a fixed emote legend where words were only narration (an Emote style: the Max rules plus the caveman.emote legend); facts, errors and steps stay words. Measured a LOSS (+15 to +21%, 2026-12-18): try only |
 | `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |

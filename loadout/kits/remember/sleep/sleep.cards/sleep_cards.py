@@ -90,7 +90,8 @@ def cards(top: Path, where: Path) -> dict:
 
 def own_transcripts(top: Path) -> Path:
     """Where Claude Code keeps this checkout's transcripts: its path with every other sign as a dash."""
-    return Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+    base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects"
+    return base / re.sub(r"[^A-Za-z0-9]", "-", str(top))
 
 
 def selftest() -> int:

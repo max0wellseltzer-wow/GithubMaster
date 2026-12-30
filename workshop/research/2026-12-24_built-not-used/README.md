@@ -17,14 +17,14 @@ were driven once with made-up events. No saving below is measured unless a numbe
 | The bench refused two sleep jobs together | Each adds a line to `config/night.txt`, which the bench read as one overwriting the other | `benchGHM.SHARED` |
 | Programs with no door | 22 workshop reports were named only in `workshop/bench/README.md` | `ghm run` lists and runs them |
 | Selftests nothing ran | 49 workshop programs had one and no gate ran it; `pocketGHM`'s was failing, `fulluseGHM`'s failed when the temp folder is behind a link | the gate runs them (Linux), both mended |
-| The idle check went blind | Two lists that name every piece (`loadout/hear.txt`, and the synth's pictures of the repo) counted as use, so it said 0 of 344 idle by 2026-12-26 where 4 were | `workshop/bench/retireGHM.py` `IDLE_LISTS` |
-| A selftest the gate never saw | `moments.base`'s installer kept its test under `__main__`; the gate runs only files with a `def selftest(`. So the default setup's table went stale, and `guard.running` slept through PowerShell | `moments.base/install.py`, and a check that a row wakes its piece for every shell the piece reads |
+| The idle check went blind | Two lists that name every piece (`loadout/hear.txt`, and the synth's pictures of the repo) counted as use, so it said 0 of 344 idle on 2026-12-26 where 4 were | `workshop/bench/retireGHM.py` `IDLE_LISTS` |
+| A piece asleep in some shells | `guard.running` and `trim.ansi` had been taught PowerShell; their rows in the default setup still said Bash only | the rows, and a check that a row wakes its piece for every shell the piece reads |
 
-## What is on now, 2026-12-26
+## What is on now, 2026-12-30
 
 A new workspace gets the preset `keel`. In it, one hook an event wakes a piece at its moment and runs nothing otherwise:
 81 wake by themselves, 46 answer when asked. The whole list: `workshop/research/2026-12-24_pieces-at-their-moment/README.md`.
-GithubMaster's own folder does not run `keel`: its hooks are `.claude/switchboard.json` (45 on, 23 off, 2 quiet), and of the
+GithubMaster's own folder does not run `keel`: its hooks are `.claude/switchboard.json` (46 on, 23 off, 2 quiet), and of the
 pieces below only `gate.still` runs there.
 
 | Group (a stack) | What it does | Awake by itself in `keel` | When asked in `keel` | Only if you apply the stack |
@@ -77,14 +77,14 @@ What was left out of the stacks then, and where it is now:
 | lift.antigram | idle: antigram.base keeps the same reminders and learns them from the owner's words |
 | lift.delta | idle: a rule for GithubMaster's own installers; it wants one line in `config/checks.txt`, which only Max edits |
 | lift.spark | idle: 1,922 bytes at every start, and no sign that they help without a paid pair of runs |
-| unsaved.push+ask | idle: it pushes work to a remote by itself, which the owner must choose (`ghm apply <ws> --with unsaved.push+ask`) |
+| unsaved.push+ask | in no setup: it pushes work to a remote by itself, which the owner must choose (`ghm apply <ws> --with unsaved.push+ask`) |
 | briefs.style | in no setup either (the idle list leaves it out because its size is measured): caveman.core gives the same terse answers for less |
 | recall.focus, index.synapse, run.long, tools.cloudcut | only in draft presets, each reason in `moments.base/rows.jsonl` |
 | flow.mod, plugins.on | cannot stand in a list (a recipe, a plugin's name); in draft presets |
 | keel.os | in `keel`, the default |
 | 23 switched-off slots of `.claude/switchboard.json` | switched off on purpose on 2026-12-19: Max, "cut down on what claude can use automatically with no user command" |
 
-`python workshop/bench/retireGHM.py idle` names the four idle ones: 4 of 344.
+`python workshop/bench/retireGHM.py idle` names what is idle: lift.antigram, lift.delta and lift.spark, 3 of 348 pieces on 2026-12-30.
 
 ## Not known
 

@@ -9,8 +9,10 @@ be used ... semi automatically if not automatically at certain junctures and at 
 packed away, the piece tests of that day found 160 worth having; nobody had turned them on, because each was one more
 name in a stack to know about (workshop/research/2026-12-24_pieces-at-their-moment/README.md).
 What it adds: moments.py, its table and the pieces' scripts in <repo>/.claude/moments/ (two tools in .claude/bin/), and one
-hook an event that runs moments.py. rows.jsonl says when each piece wakes and is edited by hand; moments.json adds what
-the installers wire and copy, made by build. A piece's own rules, settings and start text are not brought: only its script.
+hook an event that runs moments.py. rows.jsonl says when each piece wakes and is edited by hand (kind auto,
+request, leave: looked at and left out, asleep: nothing wakes it yet, and only a piece older than 2026-12-26 may say so);
+moments.json adds what the installers wire and copy, made by build. The selftest also runs workshop/bench/wakesGHM.py:
+a new piece without a moment fails the commit gate there. A piece's own rules, settings and start text are not brought: only its script.
 nearest: switchboard.base (switches for hooks a workspace already has); delta: hooks it does not have, asleep.
 Cost every session: 0 bytes at start; one process an event, more only for the rows that match. Safe to run again.
 Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
@@ -21,6 +23,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -41,9 +44,13 @@ def rows() -> list:
     return [json.loads(line) for line in (HERE / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def lf(path: Path) -> bytes:
+    """A file with Linux line ends: a copy that differs in those alone is the same file."""
+    return path.read_bytes().replace(b"\r\n", b"\n")
+
+
 def installed(piece: str) -> dict:
-    """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}.
-    Line ends are \\n whatever the system: on Windows two of the pieces' text files come out \\r\\n, and the table is one table."""
+    """What a piece's installer puts in an empty repo: {"hooks": {event: [...]}, "files": {name: bytes}, "ignore": [...]}."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp) / "repo"
         repo.mkdir()
@@ -67,7 +74,7 @@ def installed(piece: str) -> dict:
         base = G.as_posix()
         hooks = {event: [{"matcher": group.get("matcher", ""), "command": hook["command"].replace(base, "$GHM/loadout")}
                          for group in groups for hook in group["hooks"]] for event, groups in held.items()}
-        files = {path.relative_to(repo).as_posix(): path.read_bytes().replace(b"\r\n", b"\n") for folder in ("hooks", "bin")
+        files = {path.relative_to(repo).as_posix(): lf(path) for folder in ("hooks", "bin")
                  for path in sorted((repo / ".claude" / folder).glob("*")) if path.is_file()}
         noted = repo / ".gitignore"
         lines = [x for x in noted.read_text(encoding="utf-8").splitlines() if x and x[0] != "#"] if noted.is_file() else []
@@ -77,7 +84,7 @@ def installed(piece: str) -> dict:
 
 def build() -> dict:
     """The table the hook reads: each row with its piece's hooks, and where each script comes from in GithubMaster."""
-    awake = [row for row in rows() if row["kind"] != "leave"]
+    awake = [row for row in rows() if row["kind"] in ("auto", "request")]
     with ThreadPoolExecutor(4) as pool:
         made = list(pool.map(installed, [row["piece"] for row in awake]))
     sources: dict = {}
@@ -88,7 +95,7 @@ def build() -> dict:
     for row, got in zip(awake, made):
         events = {on["event"] for on in row["on"]}
         for rel, data in got["files"].items():
-            home = next((p for p in sources.get(Path(rel).name, []) if p.read_bytes().replace(b"\r\n", b"\n") == data), None)
+            home = next((p for p in sources.get(Path(rel).name, []) if lf(p) == data), None)
             if rel.endswith(".sha256"):
                 continue
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
@@ -98,6 +105,7 @@ def build() -> dict:
         if row["kind"] == "auto":
             line["hooks"] = {event: got["hooks"][event] for event in sorted(events) if event in got["hooks"]}
             bad += [f"{row['piece']}: its installer wires nothing on {event}" for event in sorted(events - set(got["hooks"]))]
+        line.pop("example", None)                          # played by workshop/bench/wakesGHM.py prove, not carried about
         out.append(line)
     if bad:
         raise SystemExit("REFUSED: " + "\n".join(bad))
@@ -125,7 +133,7 @@ def install(repo: Path) -> Path:
     dest.mkdir(parents=True, exist_ok=True)
     moved = re.compile(r"\.claude/hooks/(" + "|".join(re.escape(Path(rel).name) for rel in board["files"] if "/hooks/" in rel) + r")\b")
     here = lambda text: moved.sub(r".claude/moments/\1", text)      # noqa: E731  the script lies here, so its own words say so
-    for rel, source in {**board["files"], ".claude/hooks/hookkit.py": "kits/hookkit.py"}.items():
+    for rel, source in {**board["files"], ".claude/hooks/hookkit.py": "kits/hookkit.py", ".claude/hooks/ears.py": "kits/ears.py"}.items():
         target = dest / Path(rel).name if "/hooks/" in rel else repo / rel
         target.parent.mkdir(parents=True, exist_ok=True)
         if isinstance(source, dict) and target.suffix == ".json" and target.is_file():
@@ -140,7 +148,7 @@ def install(repo: Path) -> Path:
             settings_merge.swap_in(repo / rel, text)
     laid = here(json.dumps({k: v for k, v in board.items() if k not in ("files", "plant")}, ensure_ascii=False)).replace("$GHM/loadout", G.as_posix())
     settings_merge.swap_in(dest / "moments.json", laid + "\n")
-    keep = {Path(rel).name for rel in board["files"]} | {"moments.py", "wake.py", "hookkit.py"}
+    keep = {Path(rel).name for rel in board["files"]} | {"moments.py", "wake.py", "hookkit.py", "ears.py"}
     for old in dest.glob("*.py"):                          # a script of an older table; what the pieces keep beside them stays
         if old.name not in keep:
             old.unlink()
@@ -151,8 +159,7 @@ def install(repo: Path) -> Path:
 
 
 def selftest() -> int:
-    """A function of this name, or the gate never runs it: as lines under `__main__` it was skipped, and a table built before
-    guard.running read every shell reached master unseen (2026-12-26)."""
+    """The name the gate looks for: until 2026-12-27 this stood under __main__ alone, so no gate ever ran it."""
     import shutil
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         repo = Path(tmp).resolve() / "repo"
@@ -160,9 +167,9 @@ def selftest() -> int:
         who = {k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_PROJECT_DIR"} | {
             f"GIT_{role}_{part}": "t@t.invalid" for role in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
         git = lambda *a: subprocess.run(["git", *a], cwd=repo, env=who, capture_output=True, text=True, check=True)  # noqa: E731
-        git("init", "-q", "--template=")
-        for key, value in (("core.hooksPath", "off"), ("core.autocrlf", "false"), ("core.safecrlf", "false")):
-            git("config", key, value)                    # a hostile machine's hooks and line ends stay out
+        git("init", "-q")
+        for key, value in (("core.autocrlf", "false"), ("core.safecrlf", "false"), ("core.hooksPath", ".git/none")):    # whatever this machine's git is told
+            git("config", key, value)
         for n in range(5):
             (repo / "a.py").write_text(f"x = {n}\n", encoding="utf-8")
             (repo / "test_a.py").write_text(f"assert {n} == {n}\n", encoding="utf-8")
@@ -177,7 +184,7 @@ def selftest() -> int:
         def tell(event: str, **ev) -> str:
             done = subprocess.run([sys.executable, "-S", "-B", str(repo / DEST / "wake.py"), "run", event], cwd=repo,
                                   input=json.dumps({"hook_event_name": event, "session_id": "s", "cwd": str(repo), **ev}),
-                                  capture_output=True, text=True, encoding="utf-8", env={**who, "CLAUDE_PROJECT_DIR": str(repo)})
+                                  capture_output=True, text=True, encoding="utf-8", env={**who, "CLAUDE_PROJECT_DIR": str(repo), "GHM_DATA": str(Path(tmp) / "data")})
             return done.stdout + done.stderr
         edit = {"tool_name": "Edit", "tool_input": {"file_path": str(repo / "a.py"), "old_string": "x = 4", "new_string": "x = 5"},
                 "tool_response": {"filePath": str(repo / "a.py")}}
@@ -187,33 +194,46 @@ def selftest() -> int:
         for what, got in (("a session's start", tell("SessionStart", source="startup")), ("an ordinary prompt", tell("UserPromptSubmit", prompt="fix the failing test")),
                           ("a harmless command", tell("PreToolUse", tool_name="Bash", tool_input={"command": "ls"}))):
             bad += [f"{what} is not silent: {got[:200]!r}"] * bool(got)
+        page = Path(tmp) / "data" / "wakes.tsv"                # what came of a wake is kept with nobody asking: ears.py
+        time.sleep(1.1)                                        # a call sent before Claude could have read the line is no answer to it
+        tell("PreToolUse", tool_name="Edit", tool_use_id="t2", tool_input={"file_path": str(repo / "test_a.py"), "old_string": "4", "new_string": "5"})
+        tell("SessionEnd", reason="exit")
+        kept = page.read_text(encoding="utf-8") if page.is_file() else ""
+        bad += [f"the ears: {kept!r}"] * ("coupling.git\tPostToolUse\ttold\tchanged" not in kept or "watch.churn\tUserPromptSubmit\tasked\tasked" not in kept)
         left = git("status", "--porcelain", "-uall").stdout.splitlines()
         bad += [f"it left {line}" for line in left if "/.claude/" not in "/" + line[3:]]
         for item in bad:
             print("  " + item)
         shutil.rmtree(repo, ignore_errors=True)
-    for row in build()["rows"]:                      # a row must wake its piece for every shell the piece reads
-        for event, hooks in row.get("hooks", {}).items():
+    wakes = G.parent / "workshop" / "bench" / "wakesGHM.py"    # not in an unpacked package: only GithubMaster itself makes pieces
+    for step in ("check", "prove") if wakes.is_file() and (G.parent / ".git").exists() else ():
+        asked = subprocess.run([sys.executable, "-B", str(wakes), step], capture_output=True, text=True, encoding="utf-8")
+        said = (asked.stdout + asked.stderr).splitlines() if asked.returncode else []
+        bad += said
+        print("".join(f"  {line}\n" for line in said), end="")
+    built = build()
+    for row in built["rows"]:                      # a row must wake its piece for every shell the piece reads (guard.running
+        for event, hooks in row.get("hooks", {}).items():                       # slept through PowerShell, 2026-12-26)
             tools = lambda items: {tool for item in items for tool in (item.get("matcher") or "").split("|")}  # noqa: E731
             waits = tools(on for on in row.get("on", []) if on["event"] == event)
             deaf = sorted({"Bash", "PowerShell", "Monitor"} & tools(hooks) - waits)
             if deaf and not waits & {"", "*"}:
-                bad.append(1)
-                print(f"MOMENTS FAILED: {row['piece']} reads {', '.join(deaf)} and its row in rows.jsonl does not wake it there")
-    shipped, built = json.loads((HERE / "moments.json").read_text(encoding="utf-8")), build()
-    by_name = lambda table: {**{f"row {r['piece']}": r for r in table["rows"]}, **table["files"], **{k: table[k] for k in ("ignore", "plant")}}  # noqa: E731
-    was, now = by_name(shipped), by_name(built)
-    stale = sorted(name for name in {**was, **now} if was.get(name) != now.get(name)) or (["order"] if shipped != built else [])
+                bad.append(f"{row['piece']} reads {', '.join(deaf)} and its row in rows.jsonl does not wake it there")
+                print("MOMENTS FAILED: " + bad[-1])
+    shipped = json.loads((HERE / "moments.json").read_text(encoding="utf-8"))
+    stale = sys.platform.startswith("linux") and shipped != built   # built there only
     if stale:
-        print("  differs: " + ", ".join(stale[:8]))
+        parts = lambda table: {**{f"row {r['piece']}": r for r in table["rows"]}, **table["files"], "ignore": table["ignore"], "plant": table["plant"]}  # noqa: E731
+        was, now = parts(shipped), parts(built)
+        print("  differs: " + (", ".join(sorted(n for n in {**was, **now} if was.get(n) != now.get(n))[:8]) or "the order"))
         print("MOMENTS FAILED: moments.json is not what the rows and the pieces say: python install.py build")
-    return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(bool(stale or bad))
+    return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(stale or bool(bad))
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["build"]:
         text = json.dumps(build(), indent=1, ensure_ascii=False) + "\n"
-        (HERE / "moments.json").write_text(text, encoding="utf-8", newline="\n")
+        (HERE / "moments.json").write_text(text, encoding="utf-8")
         print(f"moments.json: {len(json.loads(text)['rows'])} rows")
         sys.exit(0)
     if sys.argv[1:2] == ["--selftest"]:

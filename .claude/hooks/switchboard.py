@@ -58,6 +58,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next((p for p in (HERE, *HERE.parents) if (p / "hookkit.py").is_file()), HERE)))
 import hookkit  # noqa: E402  beside an installed copy (.claude/hooks/), or loadout/kits/ in the source
+try:
+    import ears  # noqa: E402  what each slot said and what Claude did next; a copy set up before 2026-12-26 has none
+except ImportError:
+    ears = None
 
 MANIFEST = Path(".claude") / "switchboard.json"
 SETTINGS = Path(".claude") / "settings.json"
@@ -385,8 +389,9 @@ def cut(text: str, tokens: int, why: str) -> str:
     return text[: tokens * TOKEN].rstrip() + f"\n[switchboard: {why}; `ghm context show` lists the switches]"
 
 
-def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]:
-    """Run the event's slots and merge them into one hook's answer: (exit code, JSON, stderr, per-slot stats)."""
+def dispatch(event: str, data: dict, board: dict, said: list | None = None) -> tuple[int, dict, str, list]:
+    """Run the event's slots and merge them into one hook's answer: (exit code, JSON, stderr, per-slot stats). `said`
+    takes what each slot said, for ears."""
     slots = [s for s in board.get("slots", []) if s["event"] == event and s.get("mode", "on") != "off"
              and matches(s, event, data) and not benched(s, data)]
     results = []
@@ -442,6 +447,10 @@ def dispatch(event: str, data: dict, board: dict) -> tuple[int, dict, str, list]
         spent += -(-len(text) // TOKEN)
         if text:
             texts.append(text)
+        script = [w for w in re.findall(r"[\w.-]+\.py\b", s["command"]) if w not in ("wake.py", "hookd.py")]
+        if said is not None and script and "/moments/wake.py" not in s["command"]:       # moments tells ears itself, piece by piece
+            spec = {k: v for k, v in (g["json"].get("hookSpecificOutput") or {}).items() if k != "additionalContext"}
+            said.append({**g, "piece": script[-1], "plain": text, "json": {**g["json"], "hookSpecificOutput": spec}})
         stats.append({"id": g["id"], "code": g["code"], "ms": g["ms"], "made": made, "kept": -(-len(text) // TOKEN)})
     blocked = [g["err"] or f"{g['id']} blocked" for g in results if g["code"] == 2]
     if blocked:                                       # a refusal said in JSON goes along: after a Stop's exit 2 the hooks are
@@ -500,6 +509,18 @@ def record(repo: Path, event: str, stats: list) -> None:
         pass
 
 
+def listen(repo: Path, event: str, data: dict, said: list) -> None:
+    """What the slots said, held against what Claude does next (ears.py): no process, no word to the session."""
+    folder, ev = ears and ears.home(repo), {**data, "hook_event_name": event}
+    if not folder:
+        return
+    if event in ("PreToolUse", "PostToolUse", "UserPromptSubmit"):
+        ears.call(folder, ev)
+    elif event in ("Stop", "SubagentStop", "SessionStart", "SessionEnd"):
+        ears.settle(folder, ev)
+    ears.heard(folder, ev, ears.spoken_by(event, said))
+
+
 def guards_for(event: str, board: dict, tool: str | None) -> list:
     """The guard slots that would judge this call: tool None (unreadable stdin) means any of GUARDED_TOOLS."""
     if event != "PreToolUse":
@@ -529,7 +550,8 @@ def hook(event: str) -> int:
         if not isinstance(data, dict):
             raise ValueError(f"stdin is JSON but not an object: {type(data).__name__}")
         judging = guards_for(event, board, str(data.get("tool_name", "")))
-        code, answer, err, stats = dispatch(event, data, board)
+        said: list = []
+        code, answer, err, stats = dispatch(event, data, board, said)
     except Exception as error:                        # fail open, as a crashed hook does; closed where a guard would judge
         if judging:
             sys.stderr.write(f"switchboard: {type(error).__name__}: {error}; the call is denied because guard slot(s) "
@@ -541,6 +563,10 @@ def hook(event: str) -> int:
         record(repo, event, stats)
     except Exception as error:                        # the stats are a meter: losing them must not lose a deny
         sys.stderr.write(f"switchboard: stats not saved: {error}\n")
+    try:
+        listen(repo, event, data, said)
+    except Exception:                                 # so is this one, and nobody needs to hear of it
+        pass
     if err:
         sys.stderr.write(err + "\n")
     if code == 0 and answer:
@@ -610,7 +636,7 @@ def show(repo: Path, as_json: bool) -> int:
     if not board:
         print("no switchboard here: `ghm context adopt` moves this workspace's hooks onto one")
         return 1
-    event = None
+    event, live = None, {row["event"] for row in hookkit.hooks_in_force(repo) if row["source"] == "switchboard.json"}
     print("mode  cap   kept/made tokens, ms of the last run   slot")
     for s in board["slots"]:
         if s["event"] != event:
@@ -618,10 +644,11 @@ def show(repo: Path, as_json: bool) -> int:
             total, budget = state.get(f"{event}:", {}), board.get("budgets", {}).get(event, 0)
             print(f"\n{event}" + (f"  budget {budget}" if budget else "")
                   + (f"  last: {total.get('kept', 0)} of {total.get('made', 0)} tokens kept" if total else ""))
-        last = state.get(s["id"], {})
+        last, dead = state.get(s["id"], {}), s.get("mode", "on") != "off" and event not in live
         seen = f"{last.get('kept', 0):>5}/{last.get('made', 0):<5} {last.get('ms', 0):>5}ms" if last else "  (not run yet)   "
-        print(f"  {s.get('mode', 'on'):5} {int(s.get('cap', 0) or 0):>5} {seen}  {s['id']}"
-              + (f"  [{s['matcher']}]" if s.get("matcher") else "") + ("  on trial" if s.get("trial") else ""))
+        print(f"  {'dead' if dead else s.get('mode', 'on'):5} {int(s.get('cap', 0) or 0):>5} {seen}  {s['id']}"
+              + (f"  [{s['matcher']}]" if s.get("matcher") else "") + ("  on trial" if s.get("trial") else "")
+              + (f"  never runs: no settings file runs the switchboard for {event} (`ghm context adopt`)" if dead else ""))
     if beside(repo):
         print("\nalso run here, with no switch on this board:")
         for event, matcher, name, where in beside(repo):

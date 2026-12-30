@@ -4,7 +4,8 @@
     python guide_steps.py --selftest
 
 Fires on "how do i", "how to", "how can i", "steps", "set up", "install", "walk me through" (whole phrases,
-any case). Silent on every other prompt.
+any case), in the person's own words: a list or a log pasted into a long prompt is not read (hookkit.own_words). Silent
+on every other prompt.
 """
 
 from __future__ import annotations
@@ -25,13 +26,16 @@ RULE = ("[guide.steps] Answer as numbered steps. One action per step. Every comm
 
 
 def reply(ev: dict) -> dict | None:
-    return kit.context("UserPromptSubmit", RULE) if ASKS.search(kit.prompt(ev)) else None
+    return kit.context("UserPromptSubmit", RULE) if ASKS.search(kit.asked(ev)) else None
 
 
 def selftest() -> int:
     bad = [f"silent on {p!r}" for p in ("How do I deploy?", "walk me through it", "please install x", "set up the db")
            if not reply({"prompt": p})]
     bad += [f"spoke on {p!r}" for p in ("fix the bug", "the installer is broken", "") if reply({"prompt": p})]
+    paste = "\n".join(f"{n}. the next steps are listed in the ticket" for n in range(40))
+    bad += ["a word in a pasted list fired"] * bool(reply({"prompt": "What do you make of this?\n\n" + paste}))
+    bad += ["a how-to asked above a pasted list was missed"] * (not reply({"prompt": "How do I do this?\n\n" + paste}))
     home = HERE / "install.py"       # in GithubMaster: the installer copies the tool and hookkit and wires the hook
     if home.is_file():
         import subprocess, tempfile
