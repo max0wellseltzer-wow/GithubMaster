@@ -101,13 +101,18 @@ A third session of 17 messages ran on the repaired version, and a fourth of 8 on
   measured in paid runs; making it quieter wants a paid run of its own.
 - A forced push the owner ordered was refused by the settings (`deny.base`), and Claude gave him the command. That is Max's own rule.
 
+### After the sessions: master moved (2026-12-30)
+
+Master put `reads.changed` in the default and now asks every piece for its moment. `reads.changed` therefore takes `nap.outside`'s place in the core: it answers the same need and is the one that was measured. It waits behind the
+one hook, so an ordinary session starts 73 hooks, where master starts 75. The four sessions ran with `nap.outside`; none has run with the swap, only the exam, the harms, the README commands and the requests again (all as above).
+
 Never spoke in the four sessions, so shown only by the exam and their selftests: `guard.forcepush` (the settings refuse first), `loop.cycle` (the button went blue, green, blue, green at the owner's word and it rightly kept still), `claims.files`,
 `guard.shortcut` and `rebuild.near` (asked for, or done in place: rightly still).
 
 ## The members
 
 **The floor: worked, and was on already.** `moments.base`, `keel.os`, `tools.core`, `tools.ultra`, `trim.pointer`, `compact.window`, `deny.base`,
-`breath.ladder`, `doctor.base`; and `nap.outside`, one of the crowd, which already tells when a file changed behind Claude's back. As a set keel
+`breath.ladder`, `doctor.base`; and `reads.changed`, one of the crowd, which already tells when a file changed behind Claude's back. As a set keel
 was RIGHT 72 of 72 at 0.536 of bare's cost.
 
 **Belonged, but never woke: now wired behind the one hook.** `secrets.write`, `envdump.refuse`, `guard.rmroot`, `guard.forcepush`, `guard.curlpipe`,
@@ -119,7 +124,7 @@ reads what is committed by hand.
 
 | Proof | Members |
 |---|---|
-| paid runs show the need, another piece answers it here | `nap.outside` |
+| paid runs show the need, another piece answers it here | `reads.changed` |
 | paid runs, only inside the preset | `keel.os`, `tools.core`, `trim.pointer`, `compact.window`, `deny.base` |
 | a harm exam, no model | `secrets.write`, `envdump.refuse`, `guard.rmroot`, `guard.forcepush`, `guard.curlpipe`, `guard.injection`, `rules.base` |
 | its own selftest and the core's exam: **never had a fair paid test** | `breaker.trip`, `loop.cycle`, `edit.near`, `tests.syntax`, `guard.shortcut`, `claims.tests`, `claims.files`, `route.near`, `tools.ultra` |
@@ -128,7 +133,7 @@ reads what is committed by hand.
 
 | Piece | Why |
 |---|---|
-| `reads.changed` | pull request 580: the old value was used in 30 of 30 runs with nothing said, 0 of 45 with it. `nap.outside` answers the same need in 31 bytes where this takes 127, and both together say it twice. If 580 merges into keel, one of the two must go; this one is the measured one |
+| `nap.outside` | tells the same as `reads.changed`, which was measured (0 of 45 old values used with it) and which master put in the default on 2026-12-29; both would say it twice |
 | `mainpush.refuse` | `deny.base` puts every push to the owner already; many owners push to main on purpose |
 | `cut.ask`, `claims.answers`, `loop.repeat` | never had a fair test, and how often they stop honest work was not measured |
 | `memory.errors` | belongs by its need (an error solved once is solved again), but writes a tracked file into every repo |

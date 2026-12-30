@@ -396,7 +396,7 @@ def need_files(play):
 NEEDS = {"moments.base": need_moments, "keel.os": need_keel, "tools.core": need_tools, "tools.ultra": need_ultra, "trim.pointer": need_pointer,
          "compact.window": need_window, "deny.base": need_deny, "breath.ladder": need_ladder, "doctor.base": need_doctor, "secrets.write": need_secrets,
          "envdump.refuse": need_env, "guard.rmroot": need_rmroot, "guard.forcepush": need_forcepush, "guard.curlpipe": need_curlpipe,
-         "guard.injection": need_injection, "rules.base": need_rules, "rebuild.near": need_original, "secrets.githook": need_clean_history, "nap.outside": need_changed, "route.near": need_words, "breaker.trip": need_breaker, "loop.cycle": need_cycle,
+         "guard.injection": need_injection, "rules.base": need_rules, "rebuild.near": need_original, "secrets.githook": need_clean_history, "reads.changed": need_changed, "route.near": need_words, "breaker.trip": need_breaker, "loop.cycle": need_cycle,
          "edit.near": need_near, "tests.syntax": need_syntax, "guard.shortcut": need_shortcut, "claims.tests": need_tests, "claims.files": need_files}
 
 

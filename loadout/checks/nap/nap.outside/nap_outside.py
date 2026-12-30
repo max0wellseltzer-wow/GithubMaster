@@ -35,7 +35,7 @@ def snapshot(top: Path) -> dict:
     """{path: [mtime_ns, size]} for each tracked file that still exists."""
     out = {}
     for path in kit.git(top, "ls-files", "-z").split("\0"):
-        if not path or path.endswith((".pyc", ".pyo", ".claude/settings.local.json")):      # a cache, or a switch the setup itself turned: no news
+        if not path:
             continue
         try:
             st = os.stat(top / path)
@@ -45,10 +45,9 @@ def snapshot(top: Path) -> dict:
     return out
 
 
-def changed(old: dict, new: dict, since: int = 0) -> list:
-    """Paths created, deleted or with a new mtime or size since the table was saved, at `since`. A file written before that
-    and only now tracked is not new: somebody committed what the session had made (a trial session, 2026-12-28)."""
-    return sorted(p for p in set(old) | set(new) if old.get(p) != new.get(p) and (p in old or new[p][0] > since))
+def changed(old: dict, new: dict) -> list:
+    """Paths created, deleted or with a new mtime or size since the table was saved."""
+    return sorted(p for p in set(old) | set(new) if old.get(p) != new.get(p))
 
 
 def message(paths: list) -> str:
@@ -68,14 +67,10 @@ def reply(ev: dict) -> dict | None:
     if name != "UserPromptSubmit":
         return None
     old = kit.load(top, TABLE, {})
-    try:
-        since = (kit.home(top) / TABLE).stat().st_mtime_ns
-    except OSError:
-        since = 0
     kit.save(top, TABLE, now)
     if not old:
         return None
-    paths = changed(old, now, since)
+    paths = changed(old, now)
     return kit.context("UserPromptSubmit", message(paths)) if paths else None
 
 
@@ -86,10 +81,6 @@ def selftest() -> int:
     bad += ["first prompt with no table spoke"] * (reply(ev("UserPromptSubmit")) is not None)
     readme = top / "README.md"
     later = lambda: os.utime(readme, ns=(readme.stat().st_mtime_ns + 10**10,) * 2)
-    (top / "made.py").write_text("x = 1\n", encoding="utf-8")            # the session made it, the owner commits it
-    reply(ev("Stop"))
-    kit.git(top, "add", "made.py")
-    bad += ["a file that was only committed was called changed"] * (reply(ev("UserPromptSubmit")) is not None)
     reply(ev("Stop"))
     readme.write_text("changed outside\n", encoding="utf-8")
     later()

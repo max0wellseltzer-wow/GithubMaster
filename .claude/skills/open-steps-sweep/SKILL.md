@@ -32,7 +32,7 @@ python sweep.py asks --since 2026-10-18T16:00 --grep skill
 python sweep.py promises [TRANSCRIPT]               # your promises with no evidence yet (needs promise-ledger)
 python sweep.py write OPEN_STEPS.md [TRANSCRIPT] [--since ISO] [--last N]
 python sweep.py check OPEN_STEPS.md                 # exit 1 while a line is open or ticked without evidence
-python sweep.py --selftest                          # 5 checks
+python sweep.py --selftest                          # 6 checks
 ```
 
 Pure stdlib. Reads transcripts read-only (`~/.claude/projects/<folder>/<session>.jsonl`). Skips tool results,

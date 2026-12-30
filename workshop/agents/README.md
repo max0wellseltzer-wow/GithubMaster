@@ -20,7 +20,7 @@ which agent or meter covers it.
 | 5 | bench-buyer | sonnet | 200, 15, 480, 40 | bench.missing 11 to 2, vows.owed 6 to 1, bench.unstamped 13 to 2 | the default-preset question and the owed promises settled by bought runs, every verdict stamped |
 | 6 | door-keeper | sonnet | 300, 30, 240, none | surface.unpinned 27 to 5, docs.dead_refs 4 to 2 (11 at master), finder.held_miss no worse than 38 | 5x more of the ghm surface pinned by snapshots; docs that only name what exists |
 | 7 | skill-tuner | sonnet | 400, 30, 300, none | skills.over_cap 285 to 57, skills.no_trigger 15 to 0, finder no worse | 5x fewer skill descriptions cut off in Claude Code's listing |
-| 8 | undone-sweeper | sonnet | 300, 25, 240, none | undone.triage 94 to 19, undone.waits_max 165 to 33 | UNDONE.md cut 5x; one decision menu for Max |
+| 8 | undone-sweeper | sonnet | 300, 25, 240, none | undone.triage 94 to 19 (the 165 waiting on Max are his: no target) | the unsorted pile sorted 5x by evidence; one decision menu for Max |
 | 9 | fleet-keeper | sonnet | 200, 20, 180, none | fleet.faults 21 to 4, fleet.maestro_behind 1 to 0 | sibling workspaces alive again; vendored skill-maestro level with upstream |
 | 10 | clinic-rounds | sonnet | 200, 20, 240, none | clinic.findings to 20% of the count at launch | 5x fewer clinic findings; runs only on Max's PC, where the transcripts are |
 
@@ -53,10 +53,38 @@ receipt (workshop/agents/receipts/NAME.json, before and after, cost, stop reason
 (workshop/agents/reports/NAME.md, ending in a decision menu of at most 7 items). Until this branch is merged,
 agent branches are cut from this checkout's HEAD, so their PRs stack on it. Merge this PR first.
 
+## Run one in plain Claude Code (no SDK, no API key, no helper)
+
+Every agent can be done by hand in an ordinary Claude Code session (CONSTITUTION article 25). Three steps:
+
+```
+python -B workshop/agents/agentsGHM.py brief wake                # makes its worktree, writes its whole task into it
+cd .claude/worktrees/agent-wake                                  # (brief prints the exact path)
+claude "Read .claude/agent-brief.md and do the task it gives you, to the end."
+```
+
+When that session has ended, back in this folder: `python -B workshop/agents/agentsGHM.py check wake --record`.
+The same code judges it and writes the same receipt a launch would (DONE, STOPPED, or VOID if a judge was touched),
+so `next` moves on. The one difference: nothing stops a plain session at its caps; the brief tells it to keep them.
+
+## When a launch stops
+
+The line after `FAILED` or `STOPPED` says why, in the stop's own words, and the one step that fixes it: log in,
+a key that needs its workspace ID, a used-up plan, no credits. A launch prints one line per tool the agent uses, so
+a quiet window means a quiet agent. A worktree a failed launch left behind (a receipt and nothing else) is made fresh
+from today's master by `--again`; one that lost its .git is set aside, never deleted.
+
+## What this work holds true
+
+CONSTITUTION.md articles 20 to 25 were born from building and running these agents, each held by code the checkup
+verifies. SEED.svg draws them as a Seed of Life around article 16 (Max's own words outrank the tools' rules), made by
+`agentsGHM.py seed` from the page; the selftest fails if the drawing and the page part.
+
 ## How each agent is bounded
 
 - Goal: the targets in agent.json. Done: `agentsGHM.py` measures them after the session. The agent's own word
-  does not count.
+  does not count, and neither does a meter it changed: the meters are protected, and a branch that touches one ends
+  VOID (JUDGES in agentsGHM.py).
 - Stops: max_turns and max_budget_usd (enforced by the SDK), wall-clock minutes (asyncio), and bench dollars (summed
   from the usage.d rows written since launch; the policy hook refuses the next bench command).
 - One run: a DONE receipt refuses a relaunch. CAPPED, STOPPED or FAILED needs --resume (same session) or

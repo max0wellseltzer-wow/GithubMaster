@@ -44,7 +44,7 @@ def shell_words(text: str) -> list[str] | None:
 
 def printed(command: str, cwd: str) -> tuple[Path, str, int | None] | None:
     """The file `command` prints from line 1, its name as typed, and the last line asked for (None: the file's last), or None."""
-    lead = re.match(r"\s*cd\s+(\"[^\"$`\\]*\"|'[^']*'|\S+)\s*&&\s*", command)   # a quoted path may hold spaces, never a $( or ` the shell would run (2026-12-04)
+    lead = re.match(r"\s*cd\s+((?:\"[^\"$`\\]*\"|'[^']*'|\\')+|\S+)\s*&&\s*", command)   # a quoted path may hold spaces and ' (then it is quoted in parts), never a $( or ` the shell would run (2026-12-04)
     rest = command[lead.end():] if lead else command
     if SPECIAL.search(rest):
         return None
@@ -123,11 +123,12 @@ def selftest() -> int:
     body = big.read_text(encoding="utf-8")
     ask = lambda command, stdout=body, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
+    for command in ("cat big.py", "cat -n big.py", f"cd {shlex.quote(str(tmp))} && cat big.py", "cd 'Max'\"'\"'s x' && cat big.py",
+                    "cd 'Max'\\''s x' && cat big.py", "sed -n '1,$p' big.py", "sed -n p big.py",
                     "sed -n 1,900p big.py", f"cat {shlex.quote(str(big))}"):
-        got = ask(command)
+        got, file = ask(command), shlex.quote(shell_words(command.split("&& ")[-1])[-1])
         told = (got or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
-        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {shlex.quote(shell_words(command)[-1])}, or" not in told)
+        bad += [f"{command!r} was passed whole"] * ("1-3  def f0  - Does 0." not in told or f"sed -n 'A,Bp' {file}, or" not in told)
     sub = tmp / "sub"
     sub.mkdir()
     (sub / "big.py").write_text(body.replace("def f", "def g"), encoding="utf-8")

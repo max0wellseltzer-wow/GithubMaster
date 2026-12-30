@@ -20,6 +20,7 @@ sheets        a new exam sheet from a repo's own code: <repo> --out <file>
 split         where a preset's dollars went, turn by turn: --sheet --model
 touch         the pieces that touch a file or a function: <file or function>
 tri           each preset against bare, measured three ways (needs Deck)
+wakes         what wakes each piece, and what Claude did next (wakes asleep, wakes ears)
 wintraps      code that may break on Windows
 yield         the most right answers for a dollar, by exam
 ghm run <name> [...]: one of these; no tokens; the page of each says if it writes. A clone only.

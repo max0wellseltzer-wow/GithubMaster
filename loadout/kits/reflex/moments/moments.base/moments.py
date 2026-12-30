@@ -41,6 +41,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(next((p for p in (HERE, *HERE.parents) if (p / "hookkit.py").is_file()), HERE)))
+import ears  # noqa: E402
 import hookkit as kit  # noqa: E402
 
 _ASKED: dict = {}
@@ -523,9 +524,31 @@ def merged(event: str, results: list, response) -> tuple:
     return 0, answer, ""
 
 
+def listen(event: str, ev: dict, top: Path, act, *more) -> None:
+    """One word to ears, which must never cost a session its hook."""
+    try:
+        act(ears.home(top), {**ev, "hook_event_name": event}, *more)
+    except Exception as wrong:
+        kit.swallowed(ev, wrong)
+
+
+def owed(top: Path) -> str:
+    """For the owner's eyes, once a week and only when the list changed: the pieces here that woke often and changed nothing."""
+    dull = [who for who, _ in ears.asleep(ears.tally(60)) if who in {row["piece"] for row in table(top)["rows"]} - set(off(top))]
+    note, said = ears.data().with_name("wakes-told.txt"), " ".join(dull)
+    if not dull or note.is_file() and (time.time() - note.stat().st_mtime < 7 * 86400 or note.read_text(encoding="utf-8") == said):
+        return ""
+    note.write_text(said, encoding="utf-8")
+    return f"GithubMaster: {', '.join(dull)} woke {ears.OFTEN} times or more and nothing came of it. To silence: ghm moments off {said}"
+
+
 def wake(event: str, ev: dict, top: Path) -> tuple:
     board = table(top)
     scene, book = Scene(ev, top), Book(top, str(ev.get("session_id") or ""))
+    if event in ("PreToolUse", "UserPromptSubmit"):
+        listen(event, ev, top, ears.call)
+    elif event in ("Stop", "SubagentStop", "SessionStart", "SessionEnd"):
+        listen(event, ev, top, ears.settle)
     if event == "SessionStart":
         book.tidy()
         listed_there = kit.git_path(top, "info/exclude")
@@ -569,12 +592,22 @@ def wake(event: str, ev: dict, top: Path) -> tuple:
                 asked += bool(got)
                 if got:
                     book.log(event, row["piece"], 0, True)
-                    results.append({"piece": row["piece"], "code": 0, "json": got, "plain": "", "err": ""})
+                    results.append({"piece": row["piece"], "code": 0, "json": got, "plain": "", "err": "", "asked": row["how"] == "answer"})
         else:
             jobs.append((row, launched(row, scene, event)))
     for row, started in jobs:
         results += heard(row, started, scene, event, book)
-    return merged(event, results, changed)
+    said = ears.spoken_by(event, results)
+    loud = {who for who, _, _ in said}
+    said += [(g["piece"], "silent", "") for g in results if g["piece"] not in loud and book.mark("day", "silent", g["piece"])]
+    if said:
+        listen(event, ev, top, ears.heard, said)
+    code, answer, err = merged(event, results, changed)
+    if event == "SessionStart" and code == 0 and ev.get("source") == "startup":
+        line = owed(top)
+        if line:
+            answer["systemMessage"] = "\n".join(p for p in (answer.get("systemMessage"), line) if p)
+    return code, answer, err
 
 
 def hook(event: str) -> int:
@@ -608,7 +641,7 @@ def listed(top: Path, words: list) -> int:
             count[piece], last[piece] = count.get(piece, 0) + 1, at[:10]
         if err:
             bad[piece] = err
-    asleep, others = set(off(top)), elsewhere(top)
+    asleep, others, all_told = set(off(top)), elsewhere(top), ears.tally()
     shown = 0
     for row in rows:
         text = f"{row['piece']} {row['kind']} {row['moment']} {row['does']}"
@@ -619,6 +652,7 @@ def listed(top: Path, words: list) -> int:
             re.search(r"(?<![\w.])" + re.escape(n), others) for h in row.get("hooks", {}).values() for x in h
             for n in re.findall(r"([\w.]+\.py)", x["command"])) else "on")
         spoke = f"  [spoke {count[row['piece']]}x, last {last[row['piece']]}]" if row["piece"] in count else ""
+        spoke += f"  [on this computer: {ears.shown(all_told[row['piece']])}]" if row["piece"] in all_told else ""
         print(f"{state:5} {row['piece']:20} {row['moment']}: {row['does']}{spoke}"
               + (f"\n      last error: {bad[row['piece']]}" if row["piece"] in bad else ""))
     print(f"{shown} pieces asleep until their moment (other: another hook of this workspace runs it already)")

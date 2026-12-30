@@ -21,7 +21,8 @@ A job is a folder (workshop/bench/jobs/<name>/) with job.toml and a grader:
     [arms.nogate]
     drop = ["Stop:check_gate"]                           # hooks taken out: Event or Event:word in the command
     [arms.small]
-    settings = {autoCompactWindow = 60000}               # passed with --settings (wins over the repo's)
+    settings = {autoCompactWindow = 100000}              # passed with --settings (wins over the repo's); under
+                                                         # 100000 Claude Code ignores it, so `run` refuses it
     env = {GHM_HANDOFF_WAIT = "5"}                       # extra environment
     append = "one more rule"                             # --append-system-prompt
     flags = ["--effort", "low"]                          # any other flags
@@ -86,6 +87,18 @@ def load(job: Path) -> dict:
     spec.setdefault("arms", {}).update(EXTRA)
     assert spec.get("messages") and spec.get("grader") and spec.get("arms"), f"{job}: needs messages, grader, arms"
     return spec
+
+
+def refuse_ignored(arms: dict) -> None:
+    """Stops before any session when an arm sets a compaction window that Claude Code ignores: the arm would race as if
+    it had no window (benchGHM.preflight refuses the same for an exam's copy)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from benchGHM import COMPACT_MIN
+    for name, arm in arms.items():
+        for window in (arm.get("settings", {}).get("autoCompactWindow"), arm.get("env", {}).get("CLAUDE_CODE_AUTO_COMPACT_WINDOW")):
+            if str(window).isdigit() and int(window) < COMPACT_MIN:
+                raise SystemExit(f"REFUSED: arm {name} sets a compaction window of {int(window):,}; Claude Code ignores any under "
+                                 f"{COMPACT_MIN:,}. No session was started.")
 
 
 def clone(dest: Path, repo: Path = ROOT) -> Path:
@@ -465,6 +478,7 @@ def verdict(pair: list, rs: list) -> str:
 
 def sweep(name: str, arm: dict, jobs: list, runs: int = 3, width: int = 3, model: str = "haiku") -> str:
     """One arm on many jobs (each against its own as-is): does a piece save on every kind of job, not just one?"""
+    refuse_ignored({name: arm})
     EXTRA[name] = arm
     lines = ["| job | right | median $ | v asis (paired) | verdict |", "|---|---|---|---|---|"]
     saves = 0
@@ -559,6 +573,26 @@ def selftest() -> int:
         s = json.loads((t / ".claude" / "settings.json").read_text())
         assert [h["command"] for g in s["hooks"]["Stop"] for h in g["hooks"]] == ["b/state_packet.py"], s
         assert s["hooks"]["PreCompact"] == []
+        small = t / "jobs" / "small"
+        small.mkdir()
+        (small / "job.toml").write_text('messages = ["a"]\ngrader = "g.py"\n[arms.asis]\n[arms.w]\n'
+                                        'settings = {autoCompactWindow = 60000}\n[arms.ok]\nsettings = {autoCompactWindow = 100000}\n')
+        held, sat = one, []
+        globals()["one"] = lambda job, arm, i, model: sat.append(arm) or {"arm": arm, "i": i, "grade": "?", "usd": 0, "child_usd": 0,
+                                                                         "secs": 0, "compactions": 0, "sent_back": 0, "err": None}
+        try:
+            for start, why in ((lambda: main(["run", str(small)]), "run"),
+                               (lambda: sweep("e", {"env": {"CLAUDE_CODE_AUTO_COMPACT_WINDOW": "60000"}}, [small]), "sweep")):
+                try:
+                    start()
+                except SystemExit as stop:
+                    assert "60,000" in str(stop) and not sat, f"{why}: {stop}, sessions {sat}"
+                except StopIteration:      # no refusal: the race went on to score rows it never wrote
+                    pass
+                assert not sat, f"{why}: an arm whose window Claude Code ignores was raced"
+            refuse_ignored({"ok": load(small)["arms"]["ok"]})
+        finally:
+            globals()["one"] = held
         rows = t / "rows"
         rows.mkdir()
         for arm, i, usd, g in (("asis", 0, 0.02, "PASSED 2/2"), ("asis", 1, 0.04, "PASSED 2/2"),
@@ -656,6 +690,7 @@ def main(a: list) -> int:
         print(score(job) + ("\n\n" + why(job) if "--why" in a else ""))
         return 0
     arms = opts.get("--arms", ",".join(load(job)["arms"])).split(",")
+    refuse_ignored({arm: load(job)["arms"][arm] for arm in arms})
     n, model = int(opts.get("--runs", 3)), opts.get("--model", "haiku")
     if "--again" in a:      # a run with a row is skipped (so a restarted race goes on); --again races these arms anew
         print(f"old rows kept in {again(job, arms)}")

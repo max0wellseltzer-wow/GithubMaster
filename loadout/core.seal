@@ -1,10 +1,10 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	dd9f99cfc3cd8f26	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
-moments.base	f059900511ce162f	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
+shared	e19fd9e01d6fa708	2026-12-30	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes of 2026-12-29 (#648, #580, #566)
+moments.base	7ba54b3acd4bb3e1	2026-12-30	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes of 2026-12-29 (#648, #580, #566)
 keel.os	0030131d513b78ef	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-trim.pointer	ae1ca34f81cec3ce	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+trim.pointer	389a1b73b280cbbb	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 compact.window	7ecc782450843d0f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
@@ -18,7 +18,7 @@ guard.curlpipe	9b189a213896b859	2026-12-28	Lock them in (the owner, 2026-12-27)	
 guard.injection	1e278d5dc18ea5fc	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
 rules.base	926ffc487e9e11a8	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
 rebuild.near	040412d626eb1913	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
-nap.outside	5780693ae966dd12	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
+reads.changed	8cdb913b2880af09	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 route.near	8a5566d6f5a35491	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
 breaker.trip	c207d1ad9b60004a	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete; and master's fix bdcd41b37
 loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
