@@ -1,5 +1,5 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	939901d4bcbbe9b6	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, put in the default there, waits behind the one hook: two hooks fewer a session
+shared	41a950a6f811c8d1	2026-12-30	PENDING	master's changes up to 75c27b1f1 (2026-12-30), and reads.changed behind the one hook
 moments.base	d0e23ed54a6504e8	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
 keel.os	0030131d513b78ef	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
@@ -23,5 +23,5 @@ loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the 
 edit.near	244e9ef783543566	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tests.syntax	900627e7fdb98f20	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.shortcut	192759370d66f138	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-claims.tests	ef7bff76f07ffa98	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-claims.files	5ccf55beae97b5f1	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+claims.tests	049300cde48c354e	2026-12-30	PENDING	master's changes up to 75c27b1f1 (2026-12-30), and reads.changed behind the one hook
+claims.files	a423ae9000e45409	2026-12-30	PENDING	master's changes up to 75c27b1f1 (2026-12-30), and reads.changed behind the one hook
