@@ -60,6 +60,8 @@ def git(repo: Path, *args: str) -> str:
 
 def held(repo: Path) -> list[str]:
     """Why a repo cannot be read from its commits alone: the work no commit on its current branch holds."""
+    if not git(repo, "rev-parse", "--git-dir"):      # another owner's folder, a broken .git: git answers nothing, which is not `clean`
+        return [f"unreadable    git cannot read this folder: git -C \"{repo}\" status says why"]
     head = git(repo, "rev-parse", "--abbrev-ref", "HEAD")
     out = [f"uncommitted   {line[3:]}" for line in git(repo, "status", "--porcelain").splitlines()]
     out += [f"stash         {line}" for line in git(repo, "stash", "list").splitlines()]

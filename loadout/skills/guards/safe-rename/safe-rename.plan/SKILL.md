@@ -21,6 +21,8 @@ nothing without its `--do` flag. This is the dry run.
    - `same word`: left alone unless `--all` is given
    - `<owner>'s`: a file the sessions are denied; never touched
    - `generated`: a page a program writes; run the program again instead
+   - `may build it`: a line that could put the name together from pieces (`"do_" + word`) or spells it another way;
+     never touched. Open each one: it breaks without an error if it does call the name
    - `elsewhere`: another repo; its own session does it
 3. Report in this shape:
    ```
@@ -28,11 +30,13 @@ nothing without its `--do` flag. This is the dry run.
    will change: <count> linked place(s): <path>, ...
    left alone:  <count> same word | <count> owner's | <count> generated | <count> elsewhere
    needs a choice: <path> (same word), ... | none
+   may break:   <path> (builds the name), ... | none
    next: safe-rename-apply, after the owner says yes
    ```
 
 ## Rules
 
 - Dry run only here. Do not add `--do` in this version.
-- A name built at run time (`f"{thing}.py"`) is invisible to the tool. Say so, and list where it may be built.
+- The tool shows the usual ways to build a name, not all: a file name (`f"{thing}.py"`) or a name read from a table stays
+  invisible. Say so, and list where it may be built.
 - Ask the owner before the apply version runs. Show him the list in the report.

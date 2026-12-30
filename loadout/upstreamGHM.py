@@ -12,7 +12,7 @@ that job for every copy at once. It is built from three parts that were already 
 
     the doctor (doctorGHM)        which files are copies, of what, and which are kept different on purpose
                                   (SHIPPED, RENAMED, .claude/hooks/kept-local.txt and its fingerprints), plus the
-                                  two shared files installers place beside the hooks (hookkit.py, warmrun.py)
+                                  three shared files installers place beside the hooks (hookkit.py, ears.py, warmrun.py)
     Assay's `keep --gate`         a new copy that breaks a law the workspace's copy has always kept (it parses, it
                                   holds no conflict marker, it was never cut to half) is refused
     Forge's harmony, run by the   no hook may refuse or crash on a harmless event after the sync that it took
@@ -74,7 +74,7 @@ ORDER = ("level", "kept", *WRITTEN, *LEFT)
 EVERY = ("SessionStart", "Stop", "SessionEnd", "PreCompact")     # the events --all adds to the physiotherapist's
 # Files the installers place beside the hooks that no piece folder holds, so the doctor's SHIPPED does not list them
 # (settings_merge.place). A newer hook beside an older one of these fails: brain's subagent_start.py, 2026-12-24.
-SHARED = {"hookkit.py": "kits/hookkit.py", "warmrun.py": "warmrun.py"}
+SHARED = {"hookkit.py": "kits/hookkit.py", "ears.py": "kits/ears.py", "warmrun.py": "warmrun.py"}
 
 
 def lf(data: bytes) -> bytes:

@@ -383,6 +383,9 @@ def selftest() -> int:
 
 
 def main(argv: list) -> int:
+    if argv[:1] in (["--help"], ["-h"]):
+        print(__doc__)
+        return 0
     if "--selftest" in argv:
         return selftest()
     only = argv[argv.index("--only") + 1] if "--only" in argv else ""

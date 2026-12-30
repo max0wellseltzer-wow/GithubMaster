@@ -1,0 +1,1 @@
+link:loadout/kits/remember/shutdown/shutdown.stub/* | loadout/kits/remember/shutdown/shutdown.stub+ask/install.py: borrows this installer and script by path; moved, the question that sends a session back to save its work is gone | python -B loadout/kits/remember/shutdown/shutdown.stub+ask/install.py --selftest | cut 2026-12-24

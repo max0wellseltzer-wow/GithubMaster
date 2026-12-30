@@ -1616,7 +1616,7 @@
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Bash",
+      "matcher": "Bash|PowerShell|Monitor",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_running.py\" --hook"
      }
     ]
