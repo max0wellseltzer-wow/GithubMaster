@@ -38,8 +38,13 @@ def ghm(box: Path, *words: str) -> subprocess.CompletedProcess:
 
 
 def git(repo: Path, *words: str) -> str:
+    """git for the throwaway repo, leaning on nothing of this machine's: under the bench's hostile machine (signed commits
+    with the signer gone, its own failing hooks, a template that plants one) the first commit failed, so a.py and README.md
+    read as left behind by uninstall, and the doctor judged the machine's hooks folder, not the repo's (2026-12-30)."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *words], cwd=repo, capture_output=True, text=True,
-                          stdin=subprocess.DEVNULL, timeout=WAIT).stdout
+                          env=env, stdin=subprocess.DEVNULL, timeout=WAIT).stdout
 
 
 def own_hooks(repo: Path) -> set:
