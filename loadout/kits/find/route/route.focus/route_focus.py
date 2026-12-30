@@ -555,8 +555,10 @@ def selftest() -> int:
             os.path.realpath = real
     card, spent = worked("badfiles please")
     _, base = worked("quokka xylophone zeppelin")
+    linked = "a link inside the checkout to a file outside" not in notrun   # unmade, evil.py is a plain file: named
     bad += [f"names that are not plain, that are gone or that lead outside were named: {card!r}"] * (
-        card != START + "good.py (edited 4 of 4 times). Learned from 10 past episodes; it is a pointer, not a rule.")
+        card != START + ("" if linked else "evil.py (edited 4 of 4 times), ")
+        + "good.py (edited 4 of 4 times). Learned from 10 past episodes; it is a pointer, not a rule.")
     bad += [f"{spent - base} real paths were worked out for 1 link and 1 good file, wanted 2"] * (spent - base != 2)
     learn([("fivefiles please", {f"f{n}.py": 3 for n in range(5)})] * 4 + noise)
     for n in range(5):

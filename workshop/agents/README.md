@@ -53,6 +53,33 @@ receipt (workshop/agents/receipts/NAME.json, before and after, cost, stop reason
 (workshop/agents/reports/NAME.md, ending in a decision menu of at most 7 items). Until this branch is merged,
 agent branches are cut from this checkout's HEAD, so their PRs stack on it. Merge this PR first.
 
+## Run one in plain Claude Code (no SDK, no API key, no helper)
+
+Every agent can be done by hand in an ordinary Claude Code session (CONSTITUTION article 25). Three steps:
+
+```
+python -B workshop/agents/agentsGHM.py brief wake                # makes its worktree, writes its whole task into it
+cd .claude/worktrees/agent-wake                                  # (brief prints the exact path)
+claude "Read .claude/agent-brief.md and do the task it gives you, to the end."
+```
+
+When that session has ended, back in this folder: `python -B workshop/agents/agentsGHM.py check wake --record`.
+The same code judges it and writes the same receipt a launch would (DONE, STOPPED, or VOID if a judge was touched),
+so `next` moves on. The one difference: nothing stops a plain session at its caps; the brief tells it to keep them.
+
+## When a launch stops
+
+The line after `FAILED` or `STOPPED` says why, in the stop's own words, and the one step that fixes it: log in,
+a key that needs its workspace ID, a used-up plan, no credits. A launch prints one line per tool the agent uses, so
+a quiet window means a quiet agent. A worktree a failed launch left behind (a receipt and nothing else) is made fresh
+from today's master by `--again`; one that lost its .git is set aside, never deleted.
+
+## What this work holds true
+
+CONSTITUTION.md articles 20 to 25 were born from building and running these agents, each held by code the checkup
+verifies. SEED.svg draws them as a Seed of Life around article 16 (Max's own words outrank the tools' rules), made by
+`agentsGHM.py seed` from the page; the selftest fails if the drawing and the page part.
+
 ## How each agent is bounded
 
 - Goal: the targets in agent.json. Done: `agentsGHM.py` measures them after the session. The agent's own word
