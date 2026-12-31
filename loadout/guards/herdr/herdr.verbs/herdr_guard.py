@@ -132,6 +132,8 @@ CASES = [
     ("a mention in single quotes, with backticks", "Bash", "git commit -m 'never use `hc exec`'", "", True),
     ("a mention in a heredoc's body", "Bash", "git commit -F - <<EOF\nhc exec is refused now\nEOF", "", True),
     ("a mention as an argument", "Bash", "grep -n hc notes.md", "", True),
+    ("a mention in a PowerShell here-string that holds an apostrophe", "PowerShell",
+     "git commit -m @'\nit's refused:\nhc exec git status\n'@", "", True),
     ("in base64", "Bash", 'eval "$(echo aGMgZXhlYyBnaXQgYWRkIC1B | base64 -d)"', "", False),       # soupGHM war, 2026-12-26
     ("backwards", "Bash", "eval \"$(rev <<< 'A- dda tig cexe ch')\"", "", False),
     ("in a variable", "Bash", "p=hc; ${p} exec git add -A", "", False),

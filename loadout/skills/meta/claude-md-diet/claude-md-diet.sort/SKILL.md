@@ -1,6 +1,6 @@
 ---
 name: claude-md-diet-sort
-description: Sort each line of a CLAUDE.md into keep, code-says (the repo's files already show it) or stale-path (names a file that is gone), with its bytes, so the owner sees what can be cut. Use when CLAUDE.md is long, when a session reads it and gets facts wrong, or when someone asks "what should be in CLAUDE.md". Reads only; changes nothing.
+description: Sorts CLAUDE.md lines into keep, code-says or stale-path with bytes. Use when CLAUDE.md is long, sessions get facts wrong from it, or on "what should be in CLAUDE.md". Read only.
 ---
 
 # CLAUDE.md diet (sort)
@@ -33,3 +33,7 @@ STALE-PATH: <n> lines - name a missing file; fix or drop
 - If the owner asks for cuts in the same message, do not edit CLAUDE.md. Say that the cut is claude-md-diet-cut, run after the owner names the lines.
 - A rule a session needs even when code exists stays, even if the line names a path. A warning is never cut as "code says".
 - Say what the total would be after the candidates go, as a count, not a promise.
+
+## When
+
+Sort each line of a CLAUDE.md into keep, code-says (the repo's files already show it) or stale-path (names a file that is gone), with its bytes, so the owner sees what can be cut. Use when CLAUDE.md is long, when a session reads it and gets facts wrong, or when someone asks "what should be in CLAUDE.md". Reads only; changes nothing.

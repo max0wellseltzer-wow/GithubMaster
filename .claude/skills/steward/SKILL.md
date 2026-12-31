@@ -14,7 +14,7 @@ How a session carries its own PR in GithubMaster or brain from push to merge, le
    - **CONFLICT**: `git fetch origin master && git merge origin/master`. Never rebase a pushed branch. If master
      already holds the same fix (another session landed it), take master's side of that file
      (`git checkout --theirs FILE`), then run the full gate before pushing.
-   - **NEVER RAN**: one `rerun-failed-jobs`, never two. If it is cancelled unassigned again, tell the owner it is a
+   - **NEVER RAN**: on macOS `.github/workflows/mac-again.yml` asks again by itself, twice. Else one `rerun-failed-jobs`, never two. If it is cancelled unassigned again, tell the owner it is a
      runner shortage.
    - **RED ON BASE / EXTERNAL**: one PR comment saying what fails and why it is not this PR's, naming what the diff
      does touch. Then silence on that check. In brain, Vercel (`assets`) fails on every commit; the owner set it aside.

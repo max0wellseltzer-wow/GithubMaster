@@ -23,7 +23,16 @@ import sys
 import tempfile
 from pathlib import Path
 
-LINE = int(os.environ.get("GHM_HAIKU_LINE", "90000"))
+
+def number(name: str, usual: int) -> int:
+    """A limit from the environment; words in its place keep the usual one (a hook that ends in a traceback guards nothing)."""
+    try:
+        return int(os.environ.get(name) or usual)
+    except ValueError:
+        return usual
+
+
+LINE = number("GHM_HAIKU_LINE", 90000)
 PRICE_LINE = 100000
 
 

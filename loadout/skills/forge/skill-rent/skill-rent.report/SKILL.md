@@ -1,6 +1,6 @@
 ---
 name: skill-rent-report
-description: Show which listed skills are actually used - uses per skill from past session transcripts, last use date, and how many tokens per request the idle ones cost. Use when the skill list has grown, after installing a batch of skills, monthly as upkeep, or when someone asks "which skills do I never use". Reads only and changes nothing; to hide idle skills use skill-rent-shelve.
+description: Shows which listed skills are used and what the idle ones cost. Use when the skill list has grown, after a batch install, or on "which skills do I never use". Read only.
 ---
 
 # Skill rent (report)
@@ -32,3 +32,7 @@ skills earn it. GithubMaster's rule: a piece with no receipt gets merged or cut.
   sessions to judge" and judge nothing.
 - New skills (installed inside the window) are never "idle" yet: say "new".
 - This report suggests. The owner decides what to hide.
+
+## When
+
+Show which listed skills are actually used - uses per skill from past session transcripts, last use date, and how many tokens per request the idle ones cost. Use when the skill list has grown, after installing a batch of skills, monthly as upkeep, or when someone asks "which skills do I never use". Reads only and changes nothing; to hide idle skills use skill-rent-shelve.

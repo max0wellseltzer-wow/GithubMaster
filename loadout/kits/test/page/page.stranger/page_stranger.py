@@ -9,7 +9,7 @@ and answers five questions from what is on the page, not from intent:
   first screen    the first FOLD words a visitor reads, printed, so the owner reads exactly that
   what do I do    an action (a button or a link whose words ask for one) within the first FOLD words
   why believe     a number, a quote, a review or a name a stranger can check
-  can everyone    every image has alt text; the page has a title and a description
+  can everyone    every image has an alt (empty for decoration); the page has a title and a description
 Page, the parser, is shared: page.cta and page.ship read pages with it.
 """
 
@@ -118,7 +118,7 @@ def questions(page: Page) -> list:
     fold = " ".join(page.words[:FOLD])
     first = next((a for a in page.actions if a["at"] < FOLD), None)
     proof = PROOF.search(" ".join(page.words))
-    no_alt = [i.get("src", "?") for i in page.images if not i.get("alt", "").strip()]
+    no_alt = [i.get("src", "?") for i in page.images if "alt" not in i]       # alt="" says "decoration": right
     return [
         (bool(head) and len(page.h1) == 1 and len(head.split()) <= HEADLINE, "what is it",
          f"h1: \"{head}\"" + (f" ({len(head.split())} words; {HEADLINE} or fewer reads at a glance)" if head else "none")

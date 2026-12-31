@@ -1,6 +1,6 @@
 ---
 name: token-count-exact
-description: Get the exact token count of text files for a named model from Anthropic's own counter, asked once per text and kept for later. Use when a budget or a context limit needs real token numbers rather than estimates, or when asked how many tokens a file is. Needs an API key and makes API calls.
+description: Gets exact token counts from Anthropic's counter, cached per text. Use when a budget or context limit needs real numbers, or on "how many tokens is this file". Needs an API key.
 ---
 
 # Token count (exact)
@@ -39,3 +39,7 @@ note:   <kept from cache: n, asked now: n>
 
 - Never estimate a count and call it exact. A missing count is "not counted".
 - The tool calls the counter over the network. Say how many calls it made.
+
+## When
+
+Get the exact token count of text files for a named model from Anthropic's own counter, asked once per text and kept for later. Use when a budget or a context limit needs real token numbers rather than estimates, or when asked how many tokens a file is. Needs an API key and makes API calls.

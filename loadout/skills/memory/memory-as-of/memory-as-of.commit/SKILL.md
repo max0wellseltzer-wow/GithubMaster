@@ -1,6 +1,6 @@
 ---
 name: memory-as-of-commit
-description: Show what a memory file said at an earlier git commit, and check that every fact names a real commit. Use when the user asks what was true at a given commit, when a memory fact looks stale, or before trusting a fact older than the last change. Reads only.
+description: Shows what memory said at an earlier commit and checks facts name real commits. Use when asked "what was true at" a commit, a fact looks stale, or before trusting an old one. Read only.
 ---
 
 # Memory as of (commit)
@@ -36,3 +36,7 @@ changed:  <facts that changed since, with the commit>
 - Read only. Never change the memory file in this skill.
 - Use hex commit ids. A branch or tag name is refused by design.
 - If the file has no commit ids, the check says so: this version cannot answer. Use memory-as-of-date instead.
+
+## When
+
+Show what a memory file said at an earlier git commit, and check that every fact names a real commit. Use when the user asks what was true at a given commit, when a memory fact looks stale, or before trusting a fact older than the last change. Reads only.

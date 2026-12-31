@@ -278,6 +278,7 @@ def crosses(loadout: Path, folder: Path = CARDS, suggest: int = 0) -> int:
 
 
 def selftest() -> int:
+    os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-24)
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
         top = Path(tmp)

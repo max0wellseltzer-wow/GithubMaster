@@ -32,8 +32,8 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | recall.absent | after a tool, after a failed tool, at start | Negative space: what sessions searched for here and did not find, told to the next one at its start |
 | watch.swallowed | at start | At session start, the hooks whose errors hookkit swallowed since the last start are named in one line |
 | watch.selfmood | at stop | A session whose last replies keep apologizing or agreeing is sent back once to change approach instead |
-| claims.files | at stop, SubagentStop | "I created `x`" is not said about a file that does not exist, and a file |
-| claims.tests | at stop, SubagentStop | "tests pass" is not said without a test run after the last edit |
+| claims.files | at stop, SubagentStop, before a tool | "I created `x`" is not said about a file that does not exist, and a file |
+| claims.tests | at stop, SubagentStop, before a tool | "tests pass" is not said without a test run after the last edit |
 | rescue.reflog | after a tool | After a Bash command that throws work away (reset --hard, branch -D, stash drop, rm -rf...), the way back is said |
 | claims.answers | at stop | A question the owner asked this turn is not left unanswered |
 | watch.silence | after a tool | After 5 silent minutes the session tells the owner what it is doing |

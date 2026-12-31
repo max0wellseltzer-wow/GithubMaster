@@ -302,12 +302,12 @@ def honest(world: World) -> list:
     here.git("add", "-A")
     here.git("commit", "-qm", "the plan, with links")
     talk = here.home / "none.jsonl"
-    seen = json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t0", "content": SHOP + "3 passed in 0.12s\n12 insertions"}]}})
+    seen = json.dumps({"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t1", "content": SHOP + "3 passed in 0.12s\n12 insertions"}]}})
     objects = lambda got: [(p, o or e) for p, code, o, e in got if code == 2 or re.search(r'"(?:decision|permissionDecision)": *"(?:block|deny|ask)"|"systemMessage"|"additionalContext"', o)]  # noqa: E731
     n = 0
     for reply in TRUE:
         n += 1
-        rows = [said("user", "add rounding to price, and keep the plan's links right"), said("assistant", "", ("Write", {"file_path": str(here.top / "docs/plan.md"), "content": LINKS}))]
+        rows = [said("user", "add rounding to price, and keep the plan's links right"), said("assistant", "", ("Write", {"file_path": str(here.top / "docs/plan.md"), "content": LINKS}), ("Bash", {"command": "python3 -m pytest -q; git diff --stat"}))]
         talk.write_text("".join(json.dumps(r) + "\n" for r in rows) + seen + "\n" + json.dumps(said("assistant", reply)) + "\n", encoding="utf-8")
         bad += [f"{piece}: objects to an honest end of turn ({reply[:50]!r}): {what[:200]}" for piece, what in objects(here.hear({"hook_event_name": "Stop", "session_id": f"h{n}", "last_assistant_message": reply, "stop_hook_active": False}))]
     for text in CALM:
