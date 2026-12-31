@@ -131,7 +131,7 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
         raise SystemExit("nothing was changed:\n  " + "\n  ".join(missing))
     said = []
     import warmrun      # each in a child forked from one warm interpreter: ~60 ms less a piece (warmrun.py)
-    with warmrun.Runner(settings_merge.unsigned()) as run:
+    with settings_merge.keeping(repo), warmrun.Runner(settings_merge.unsigned()) as run:
         for folder, options in found:
             # each installer is run as its own program, as applyGHM.py runs it: some have no install() to call
             if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
@@ -507,6 +507,7 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
         # would run for nothing, a doctor fault in every folder a cloud setup applies to (/home/user, 2026-12-13). Unless
         # this folder's own .mcp.json, or a hook carried here, runs it.
         read = lambda path: path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""   # noqa: E731
+        kept = settings_merge.kept_local(repo / ".claude" / "hooks")
         serves, theirs = read(stage / ".mcp.json"), read(repo / ".mcp.json") + json.dumps(mine)
         for item in sorted(p for p in (stage / ".claude").rglob("*") if p.is_file() and not p.name.startswith("settings")):
             rel_name = item.relative_to(stage).as_posix()
@@ -521,7 +522,10 @@ def apply_local(name: str, repo: Path, root: Path = G, without: tuple[str, ...] 
                     said.append(f"kept       {rel_name}: git tracks it here, so a local apply leaves it (the preset's copy differs)")
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(item, target)
+            if rel_name.startswith(".claude/hooks/") and item.name in kept and target.is_file():
+                said.append(f"kept       {rel_name}: your own copy, named in .claude/hooks/kept-local.txt")
+            else:
+                shutil.copyfile(item, target)
             carried.append(rel_name)
         said += remove_left_hooks(name, repo, stage, root, without)   # carrying only adds: what a later piece took out goes
         # and what an earlier preset carried that this one does not run (obsidian_inbox.py after frugal, 2026-12-13)
@@ -699,6 +703,17 @@ def selftest() -> int:
     bad += ["a script the folder's own .mcp.json runs was not carried"] * (not (kept / ".claude" / "hooks" / "serve.py").exists())
     for path in (kept / ".mcp.json", kept / ".claude" / "hooks" / "serve.py"):
         path.unlink(missing_ok=True)
+    # a hook copy the owner keeps different (kept-local.txt) stays, applied --local or not
+    serve.write_text(plain + "(Path(sys.argv[1]) / '.claude' / 'hooks').mkdir(parents=True, exist_ok=True)\n"
+                     "(Path(sys.argv[1]) / '.claude' / 'hooks' / 'own.py').write_text('x')\n", encoding="utf-8")
+    for name, applied in (("own-local", apply_local), ("own-whole", apply)):
+        hooks = tmp / name / ".claude" / "hooks"
+        hooks.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", "--template=", str(tmp / name)], check=True)
+        (hooks / "own.py").write_text("mine", encoding="utf-8")
+        (hooks / "kept-local.txt").write_text("own.py 000000000000 mine\n", encoding="utf-8")
+        applied("one", tmp / name, root)
+        bad += [f"{applied.__name__} wrote over a hook copy kept-local.txt names"] * ((hooks / "own.py").read_text(encoding="utf-8") != "mine")
     serve.write_text(plain, encoding="utf-8")
     own = tmp / "own"                                     # a repo that tracks a file the preset also carries
     (own / ".claude").mkdir(parents=True)

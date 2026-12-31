@@ -211,6 +211,8 @@ def remedy(fault: str, repo: Path | None = None) -> tuple[bool, str]:
         return False, 'add "timeout": 1800 to that hook in .claude/settings.json' if kind == "no limit" else "ghm fit {ws}, then ghm apply {ws} <stack>"
     if kind == "twice" and fault.endswith(".claude/settings.local.json"):
         return True, "ghm fix {ws}"          # untwin() takes it out (an untracked settings.local.json only)
+    if kind == "differs" and "keeps local edits" in fault:
+        return False, "ghm upstream {ws} --write"          # apply leaves a copy the kept list names
     if kind == "disarmed" and "core.hooksPath" in fault:
         return False, "git -C {ws} config core.hooksPath .githooks"
     if kind == "cloud" and "no receipt" in fault:
@@ -1141,14 +1143,7 @@ def fingerprint(source: Path) -> str:
     return hashlib.sha256(source.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:12]
 
 
-def kept_local(hooks: Path) -> dict:
-    """KEPT's lines, file name to the fingerprint of the GithubMaster copy its local edits were merged onto. A copy
-    kept on purpose (brain's owner-only start reports, Max 2026-12-05) is no fault while GithubMaster's copy is still
-    that one; once GithubMaster's changes it is told again, so the newer copy gets merged in, not silently missed."""
-    place = hooks / "kept-local.txt"
-    lines = place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []
-    return {parts[0]: parts[1] for parts in (line.split(None, 2) for line in lines if line.strip() and not line.startswith("#"))
-            if len(parts) >= 2}
+kept_local = apply.settings_merge.kept_local            # KEPT's lines: apply keeps those copies too
 
 
 def shared(repo: Path) -> Path | None:
@@ -1753,7 +1748,7 @@ def selftest() -> int:
         subprocess.run(["git", "rm", "-q", "--cached", f".claude/hooks/{name}"], cwd=repo, capture_output=True)
         cases += [("a copy that differs is told", len(plain_differs) == 1),
                   ("a copy kept on purpose, merged from GithubMaster's copy now, is not told", kept_now == []),
-                  ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0]),
+                  ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0] and "ghm upstream" in remedy(stale[0])[1]),
                   ("a kept copy is never put back, even untracked", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
         conf = Path(tmp) / "claude.json"
         served = {"projects": {repo.resolve().as_posix(): {"mcpServers": {"g": {"args": ["-m", "graphify.serve", "g.json"]}}}}}
