@@ -99,17 +99,21 @@ WALKS: dict = {}       # (checkout, its HEAD) -> every commit's changes, newest 
 
 
 def walk(root: Path) -> list[list[tuple]]:
-    """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such."""
+    """Each commit's file changes as (old path, new path, new blob), newest commit first, renames told as such. A merge's
+    own result counts too (--cc: where it is neither parent's, as a resolved conflict is): brain's cut_ask.py was such a
+    version of GithubMaster's, byte for byte, and was called `unruled` because no single-parent commit wrote it (2026-12-31)."""
     head = git(root, "rev-parse", "HEAD")[1].strip()
     if (str(root), head) not in WALKS:
-        code, raw = git(root, "log", "--raw", "-M", "--no-abbrev", "--format=%x01")
+        code, raw = git(root, "log", "--raw", "--cc", "-M", "--no-abbrev", "--format=%x01")
         commits = []
         for block in raw.decode("utf-8", "replace").split("\x01") if not code else []:
             changes = []
             for line in block.splitlines():
                 meta, _, names = line.partition("\t")
                 parts = meta.split()
-                if line.startswith(":") and len(parts) == 5 and names:
+                if line.startswith("::") and len(parts) >= 7 and names:      # a merge: n+1 modes, n+1 blobs, its status
+                    changes.append((names.split("\t")[-1], names.split("\t")[-1], parts[-2]))
+                elif line.startswith(":") and len(parts) == 5 and names:
                     old, _, new = names.partition("\t")
                     changes.append((old, new or old, parts[3]))
             commits.append(changes)
@@ -574,6 +578,24 @@ def selftest() -> int:
         commit(ws, "a copy with CRLF line ends")
         sync(ws, source_of, src, write=True, assay=None)
         assert crlf.read_bytes() == v3["level"].replace(b"\n", b"\r\n"), "a CRLF copy was written with LF line ends"
+        merged = Path(tmp) / "merged"            # a version only a merge wrote (a conflict resolved) is a version too
+        (merged / "kit").mkdir(parents=True)
+        (merged / "kit" / "m.py").write_bytes(b"a\n")
+        commit(merged, "base")
+        run = lambda *args: subprocess.run(["git", *calm, *args], cwd=merged, capture_output=True)  # noqa: E731
+        base = run("rev-parse", "--abbrev-ref", "HEAD").stdout.decode().strip()
+        run("checkout", "-q", "-b", "side")
+        (merged / "kit" / "m.py").write_bytes(b"side\n")
+        run("commit", "-q", "-am", "side")
+        run("checkout", "-q", base)
+        (merged / "kit" / "m.py").write_bytes(b"main\n")
+        run("commit", "-q", "-am", "main")
+        run("merge", "-q", "side")
+        (merged / "kit" / "m.py").write_bytes(b"resolved\n")
+        run("commit", "-q", "-am", "merged")
+        (merged / "kit" / "m.py").write_bytes(b"newest\n")
+        run("commit", "-q", "-am", "newest")
+        assert b"resolved\n" in versions(merged, "kit/m.py"), versions(merged, "kit/m.py")
     import doctorGHM as doctor
     assert mark(Path(__file__).read_bytes()) == doctor.fingerprint(Path(__file__)), "not the doctor's fingerprint"
     assert shipped(Path("nothing_ships_this.py")) is None and shipped(Path("graph_fresh.py")) == doctor.SHIPPED["graph_fresh.py"]

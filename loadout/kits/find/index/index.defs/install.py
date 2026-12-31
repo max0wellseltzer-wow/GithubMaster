@@ -123,6 +123,17 @@ def selftest() -> int:
     full = defs_map.guard.index()
     same = [n for n in sorted(full)[::97] + ["forms", "replay", "no_such_name"] if set(full.get(n, ())) != defs_map.indexed(n)]
     bad += [f"indexed() differs from guard.index() on {same}"] * bool(same)
+    # and with a graph that names a helper nested in a function (graphify lists those): guard.index() takes only a
+    # Python file's top-level names, so indexed() must too (reflex.py's nested `def gone`, gate failed 2026-12-31)
+    (fix / "nested.py").write_text("def outer():\n    def nested_only():\n        pass\n", encoding="utf-8")
+    (fix / "graphify-out").mkdir()
+    (fix / "graphify-out" / "graph.json").write_text(json.dumps({"nodes": [
+        {"label": label, "source_file": "nested.py", "file_type": "code"} for label in ("outer()", "nested_only()")]}), encoding="utf-8")
+    defs_map.guard.ROOT = fix.resolve()
+    whole = defs_map.guard.index()
+    nested = [n for n in ("outer", "nested_only") if set(whole.get(n, ())) != defs_map.indexed(n)]
+    bad += [f"indexed() differs from guard.index() on a graph's nested helper: {nested}"] * bool(nested)
+    bad += ["guard.index() took a nested helper from the graph"] * bool(whole.get("nested_only"))
     rk = Path(tempfile.mkdtemp())
     (rk / "mod.py").write_text("def public_one():\n    pass\n\ndef _private_two():\n    pass\n\ndef public_three():\n    pass\n", encoding="utf-8")
     (rk / "notes.py").write_text("public_three is used here\n", encoding="utf-8")

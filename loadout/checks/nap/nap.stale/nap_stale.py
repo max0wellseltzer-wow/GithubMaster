@@ -7,7 +7,9 @@ Why: a card that nobody has touched for a month is either done or forgotten, and
 (card 278, grafted from sleep.cards and graveyard-open-item-idle-days: the skill counts idle days of open items,
 this counts them for cards). It asks git for each tracked .md file under a folder named --dir (default "cards")
 with `git log -1 --format=%ct -- <path>`, and prints those older than --days, oldest first, as "<days> <path>".
-Silent: prints nothing when every card has a commit inside the window; a shallow clone too short to tell says so. Writes nothing; no model, no network.
+Silent: prints nothing when every card has a commit inside the window; a shallow clone too short to tell says so.
+Writes one file, the cards' last commit times by HEAD, in the git folder (TIMES), so the next run reads only the
+commits since; no model, no network.
 Cost every session: 0 at start; on demand only (SessionEnd may run it, which this file does not wire).
 Measured: not measured.
 """
@@ -15,6 +17,7 @@ Measured: not measured.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -22,6 +25,7 @@ import time
 from pathlib import Path
 
 DAY = 86400
+TIMES = "nap-stale.json"     # in the git folder: {"head", "folder", "times": {card: unix time}}, read by remembered_times()
 
 
 def git_text(top: Path, *args: str) -> str:
@@ -33,7 +37,7 @@ def git_text(top: Path, *args: str) -> str:
 def card_paths(top: Path, folder: str) -> list:
     """Tracked .md files with a path part equal to the folder name."""
     listed = git_text(top, "ls-files", "-z").split("\0")
-    return [p for p in listed if p.endswith(".md") and folder in Path(p).parent.parts]
+    return [p for p in listed if p.endswith(".md") and folder in p.split("/")[:-1]]     # git's names use /: no Path per file
 
 
 def last_commit_time(top: Path, path: str) -> int:
@@ -48,7 +52,11 @@ def last_commit_times(top: Path, paths: list) -> dict:
     was 239 processes and 2.3 s in GithubMaster's SessionEnd (2026-12-23)."""
     if not paths:
         return {}
-    text = git_text(top, "log", "--no-renames", "--cc", "--format=%x01%ct", "--name-only", "-z", "--", *paths)
+    return newest(git_text(top, "log", "--no-renames", "--cc", "--format=%x01%ct", "--name-only", "-z", "--", *paths), paths)
+
+
+def newest(text: str, paths: list) -> dict:
+    """{path: time of its first sighting} in a `git log --format=%x01%ct --name-only -z` walk, newest commit first."""
     want, times, when = set(paths), {}, 0
     for part in text.split("\0"):
         for line in part.split("\n"):
@@ -60,12 +68,40 @@ def last_commit_times(top: Path, paths: list) -> dict:
     return times
 
 
+def remembered_times(top: Path, paths: list, folder: str = "cards") -> dict:
+    """last_commit_times(), kept by HEAD in the git folder: a later HEAD that descends from the kept one walks only the
+    commits since and takes their times over the kept ones. One walk of the whole history grows with it: at 3,971
+    commits it was 1.5 of the 3.8 s GithubMaster's SessionEnd took, and the speed proof failed (2026-12-31)."""
+    head, common = (git_text(top, "rev-parse", "HEAD", "--git-common-dir").split("\n") + ["", ""])[:2]
+    if not head or not common or not paths:
+        return last_commit_times(top, paths)
+    place = (top / common.strip()).resolve() / TIMES
+    try:
+        held = json.loads(place.read_text(encoding="utf-8"))
+        was, kept = str(held["head"]), dict(held["times"]) if held.get("folder") == folder else {}
+    except (OSError, ValueError, KeyError, TypeError):
+        was, kept = "", {}
+    if kept and was == head:
+        times = kept
+    elif kept and was and subprocess.run(["git", "-C", str(top), "merge-base", "--is-ancestor", was, head], capture_output=True).returncode == 0:
+        text = git_text(top, "log", "--no-renames", "--cc", "--format=%x01%ct", "--name-only", "-z", f"{was}..{head}", "--", *paths)
+        times = {**kept, **newest(text, paths)}
+    else:
+        times = last_commit_times(top, paths)
+    try:
+        place.with_name(TIMES + ".tmp").write_text(json.dumps({"head": head, "folder": folder, "times": times}), encoding="utf-8")
+        os.replace(place.with_name(TIMES + ".tmp"), place)
+    except OSError:
+        pass                                         # not kept: the next run walks the whole history again
+    return {path: when for path, when in times.items() if path in set(paths)}
+
+
 def stale(top: Path, days: int, folder: str = "cards", now: float | None = None) -> list:
     """(idle days, path) for each card whose last commit is older than `days`, oldest first."""
     now = time.time() if now is None else now
     found = []
     paths = card_paths(top, folder)
-    times = last_commit_times(top, paths)
+    times = remembered_times(top, paths, folder)
     for path in paths:
         when = times.get(path, 0)
         idle = int((now - when) // DAY) if when else 10**6
@@ -124,6 +160,13 @@ def selftest() -> int:
     paths = card_paths(top, "cards")
     walk = last_commit_times(top, paths)
     bad += [f"one walk {walk} is not each card's own `git log -1`"] * any(walk.get(p, 0) != last_commit_time(top, p) for p in paths)
+    first = remembered_times(top, paths)
+    (top / "cards" / "new.md").write_text("newer\n", encoding="utf-8")
+    git("commit", "-q", "-am", "newer", env=dict(os.environ, GIT_AUTHOR_DATE="2030-01-01T00:00:00", GIT_COMMITTER_DATE="2030-01-01T00:00:00"))
+    later, again = remembered_times(top, paths), last_commit_times(top, paths)
+    bad += [f"kept times {first} are not one walk's {walk}"] * (first != walk)
+    bad += [f"kept times after a new commit {later} are not a whole walk's {again}"] * (later != again or later == first)
+    bad += ["the kept times were not written in the git folder"] * (not (top / ".git" / TIMES).is_file())
     bad += ["a whole history was called cut off"] * bool(cut_off(top, 30))
     short = Path(tempfile.mkdtemp()) / "short"
     subprocess.run(["git", "clone", "-q", "--depth", "1", top.as_uri(), str(short)], check=True, capture_output=True)
