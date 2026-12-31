@@ -573,13 +573,13 @@ def disarmed(repo: Path, tables: list) -> list[str]:
     return out
 
 
-def said_in(file: Path) -> str:
+def file_text(file: Path) -> str:
     return file.read_text(encoding="utf-8-sig", errors="replace") if file.is_file() else ""
 
 
 def recorded(repo: Path) -> set:
     """The names of the pieces the workspace's recorded stacks and preset bring."""
-    named, preset = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))], said_in(Path(repo) / ".claude" / "preset.txt").split("\n")[0].strip()
+    named, preset = [piece for piece, _, _ in apply.lineup(*apply.chosen(repo))], file_text(Path(repo) / ".claude" / "preset.txt").split("\n")[0].strip()
     if preset and not preset_fault(repo):        # which puts presets/ on the path
         import presetGHM
         named += json.loads(presetGHM.preset_path(preset).read_text(encoding="utf-8"))["pieces"] + list(apply.FLOOR)
@@ -593,8 +593,8 @@ def half_wired(repo: Path, wired: str) -> list[str]:
     startpack.txt, flow.mod's) and a copy kept different are choices. Only the pieces the workspace records are asked:
     tests.prefetch lends a file of tests.autotest and wires it elsewhere. What disarmed() and not_run() tell is not told again."""
     claude, out = repo / ".claude", []
-    rows = [(row["event"], row["command"]) for row in in_force(repo)] + [("SessionStart", said_in(claude / "briefs.json") + said_in(claude / "startpack.txt"))]
-    chosen = "\n".join([*kept_local(claude / "hooks"), *switched_off(repo), said_in(claude / "hooks" / "flow-mod.json")])
+    rows = [(row["event"], row["command"]) for row in in_force(repo)] + [("SessionStart", file_text(claude / "briefs.json") + file_text(claude / "startpack.txt"))]
+    chosen = "\n".join([*kept_local(claude / "hooks"), *switched_off(repo), file_text(claude / "hooks" / "flow-mod.json")])
     for path in sorted((claude / "hooks").glob("*.py")):
         source, name = SHIPPED.get(path.name), re.compile(r"(?<![\w.+-])" + re.escape(path.name))
         if not source or name.search(chosen):
@@ -602,7 +602,7 @@ def half_wired(repo: Path, wired: str) -> list[str]:
         gate, runs = path.name == "check_gate.py", {event for event, command in rows if name.search(command)}
         ran = re.escape(path.name) + '"'       # as a hook's line names it (gate.base: by its FILE), or a call of settings_merge.kit
         if not runs and (not_run(path, wired) or not re.search(
-                rf"PROJECT_DIR/(?:\.claude/hooks/{ran}|\{{FILE\}})|\b(?:kit|installer)\([^)]*\"{ran}", said_in(source.parent / "install.py"))):
+                rf"PROJECT_DIR/(?:\.claude/hooks/{ran}|\{{FILE\}})|\b(?:kit|installer)\([^)]*\"{ran}", file_text(source.parent / "install.py"))):
             continue
         judged = BLOCKS if runs and (gate or source.is_relative_to(G / "guards")) else ()         # disarmed() has these
         gone = [event for event, (*_, sure) in meant(source).items() if sure and event not in runs and event not in judged]

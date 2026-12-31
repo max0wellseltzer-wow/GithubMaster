@@ -56,7 +56,7 @@ def alive() -> str:
     rows = hooks_before(SOURCES[0].parent.parent)
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []) if rows is None else rows)   # no hookkit: the settings alone
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
-        if slot := switched_off(SOURCES[0].parent / "switchboard.json"):       # nothing is missing: an install would change the settings, and not that
+        if slot := rtk_slot_off(SOURCES[0].parent / "switchboard.json"):       # nothing is missing: an install would change the settings, and not that
             return f"RTK IS OFF: its hook is switched off in .claude/switchboard.json. `ghm context on {slot}` puts it on."
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
@@ -71,7 +71,7 @@ def alive() -> str:
     return pytest_raw().strip()
 
 
-def switched_off(board: Path) -> str:
+def rtk_slot_off(board: Path) -> str:
     """The id of a switchboard slot of RTK's that somebody switched off, "" when there is none."""
     try:
         slots = json.loads(board.read_text(encoding="utf-8-sig"))["slots"]
