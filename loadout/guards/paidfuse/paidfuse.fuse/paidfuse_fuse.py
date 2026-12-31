@@ -335,7 +335,11 @@ def selftest() -> int:
     bad += ["500 calls in one line passed the fuse"] * (ask(" & ".join(["claude -p x"] * 500)) is None or ask(" & ".join(["claude -p x"] * 499)) is not None)
     bad += ["five calls in one line passed a fuse of 5"] * (ask(" & ".join(["claude -p x"] * 5), fuse=5) is None or ask(" & ".join(["claude -p x"] * 4), fuse=5) is not None)
     bad += [f"no paid call, refused: {line}" for line in ("watch -n1 git status", "seq 3 | parallel echo", "find . -exec grep claude {} \\;",
-                                                           "pwsh -Command 'while ($true) { git status }'") if ask(line, fuse=1) is not None]
+                                                           "pwsh -Command 'while ($true) { git status }'",
+                                                           "python3 -c \"import anthropic; print(anthropic.Anthropic().models.list())\"")
+            if ask(line, fuse=1) is not None]
+    bad += ["a loop of paid calls with a braced variable in quoted code let through"] * (
+        "inside a loop" not in str(ask("bash -c 'for f in a b; do claude --model ${M} -p x; done'")))
     bad += ["npm x or an upper-case API host let through"] * any(ask(c, two, 3) is None for c in (
         "npm x -- claude -p x", "curl -s https://API.Anthropic.com/v1/messages"))
     bad += ["api call at the fuse let through"] * (ask("curl -s https://api.anthropic.com/v1/messages -d @q.json", two, 3) is None)
