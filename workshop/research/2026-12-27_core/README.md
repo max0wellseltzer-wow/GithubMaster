@@ -109,6 +109,21 @@ one hook, so an ordinary session starts 73 hooks, where master starts 75. The fo
 Never spoke in the four sessions, so shown only by the exam and their selftests: `guard.forcepush` (the settings refuse first), `loop.cycle` (the button went blue, green, blue, green at the owner's word and it rightly kept still), `claims.files`,
 `guard.shortcut` and `rebuild.near` (asked for, or done in place: rightly still).
 
+### One more look before the lock (2026-12-31): what is missing?
+
+Max: "Double check we shouldn't include something else in the core". A reader who had not built the list argued against it, and every claim that counted was run again.
+
+- **Missing: a way back to work that was not committed.** The core said "work not yet committed or pushed is not lost" of `breath.ladder`, which only tells the owner that work piles up. In a fresh
+  default setup `git checkout .`, `git checkout -- a.py`, `git checkout -f`, `git restore a.py`, `git clean -xdf`, `git switch -f`, `rm a.py`, `> a.py`, `sed -i` and `mv` over a file went through, and nothing held what they
+  took. Refusing them would stop honest work, so `savepoint.before` lets them run and copies the work aside first: at each message, and right before such a command. 0 bytes; all ten brought back (`coreGHM.py exam`). It is
+  `savepoint.prompt` (asleep, and looked past in the tables here until then) with a bound on big files and the copy before the command. On record nobody lost work this way here; it is in because nothing undoes it.
+- **Reworded**: `breath.ladder`'s need, and `compact.window`'s proof, which cited sessions that already had the piece.
+- **A number that said too much**: "ordinary calls stopped, 0 of 47" counts hooks. The settings that `deny.base` writes refuse 5 of the 35 shell lines among them (`rm -rf build`, `rm -rf "$T/x"`, `rm -rf ~/.cache/pip`,
+  `git reset --hard`, `git clean -fd build`), with the core and without it.
+- **Checked and sound**: with `.git` and `.claude` read-only every core guard still refuses (two outer ones, `cut.ask` and `guard.running`, do not). None of the 22 harmful faults the saboteurs hid is in a core piece.
+- **Close, and left outer**: `cut.ask` (an edit that guts a file; refuses honest refactors too), `claims.deeds` ("I pushed it" with no push; how often it is wrong was never measured), `unsaved.push` (survives a lost computer, but pushes:
+  the owner's choice), `guard.worktree` (rare), `callers.sig` (Python only), the maps and the failure wake (drafts, not measured in a real session).
+
 ## The members
 
 **The floor: worked, and was on already.** `moments.base`, `keel.os`, `tools.core`, `tools.ultra`, `trim.pointer`, `compact.window`, `deny.base`,
