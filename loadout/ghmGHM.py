@@ -1585,6 +1585,7 @@ REPORTS = {
     "breakeven": ("bench/breakevenGHM.py", "when a fresh session would have been cheaper: <transcript>, or --scan"),
     "claims": ("bench/claimGHM.py", "which session is building what: list, claim, release"),
     "contractdiff": ("bench/contractdiffGHM.py", "CONTRACT.md's rows against what each command printed"),
+    "core": ("bench/coreGHM.py", "the good parts that are always on, the need each answers, and whether each is sealed"),
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
