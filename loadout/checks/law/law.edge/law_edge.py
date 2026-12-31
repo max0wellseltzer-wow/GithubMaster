@@ -150,7 +150,10 @@ def selftest() -> int:
         bad.append("a new session was not told")
     if reply(ev("other.py")) is not None:
         bad.append("a file that holds nothing got a line")
-    (top / "g.py").write_text("def gate_renamed():\n    pass\n", encoding="utf-8")
+    (top / "g.py").write_text("gate = print\n", encoding="utf-8")
+    if (reply(ev("g.py")) or {}).get("decision") == "block":
+        bad.append("a name that is assigned was called gone")
+    (top / "g.py").write_text("def gate_renamed():\n    pass\nother = 1\n", encoding="utf-8")
     gone = reply(ev("g.py")) or {}
     if gone.get("decision") != "block" or "Claim only" not in gone.get("reason", ""):
         bad.append(f"a holder whose name went was not sent back: {gone}")

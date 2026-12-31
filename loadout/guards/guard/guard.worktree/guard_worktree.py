@@ -145,8 +145,13 @@ def selftest() -> int:
         bad += ["git worktree prune was refused"] * bool(verdict("git worktree prune", top))
         (wt / "new.txt").write_text("x")
         for line in ("git worktree remove wt", f"git -C {shlex.quote(str(top))} worktree remove wt", "rm -rf wt", "rm -r -f wt",
+                     "git -c a=b worktree remove wt", "rtk git worktree remove wt", "rtk proxy git worktree remove wt",
                      *kit.disguised("git worktree remove wt"), *kit.disguised("rm -rf wt")):
             bad += [f"a new file was not protected: {line}"] * (not verdict(line, top))
+        bad += ["git -C from another folder was not followed to its repository"] * (
+            not verdict(f"git -C {shlex.quote(str(top))} worktree remove wt", Path(tmp)))
+        ev = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(top), "tool_input": {"command": "git worktree remove wt"}}
+        bad += ["the hook read the command from a folder other than the event's"] * (reply(ev) is None)
         run("worktree", "add", "-q", ".trees/in/wt2", "-b", "w2")
         far_down = top / ".trees" / "in" / "wt2"
         bad += ["a folder whose worktrees hold nothing new was refused"] * bool(verdict("rm -rf .trees", top))
