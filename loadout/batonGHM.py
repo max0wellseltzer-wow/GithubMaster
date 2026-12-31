@@ -889,7 +889,7 @@ line put: a tool puts a file back
             tool.write_text("import subprocess, sys, time\nfrom pathlib import Path\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
                             "Path(__file__).with_name('kid').write_text(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
             import warmrun
-            ok("a tool past its limit is broke, and leaves nothing running", run("count", [], ws, known=tools, limit=3)["verdict"] == "broke"
+            ok("a tool past its limit is broke, and leaves nothing running", run("count", [], ws, known=tools, limit=1.5)["verdict"] == "broke"
                and not warmrun.running(int((there / "kid").read_text(encoding="utf-8"))))
             tool.write_text("raise RuntimeError('x')\n", encoding="utf-8")
             fell = {"line": "quiet", "args": [], "at": "look", "trail": [], "fab0": False}

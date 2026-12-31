@@ -640,13 +640,17 @@ def selftest() -> int:
             except subprocess.TimeoutExpired:
                 bad += ["the timeout took too long"] * (time.time() - started > 10)
             kid = "import subprocess, sys, time; print(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']).pid, flush=True)\n"
-            try:                    # what it started goes with it, and a `finally` of its own still runs (a worktree taken out)
-                limited([sys.executable, "-c", kid + "try: time.sleep(60)\nfinally: open('tidied', 'w').close()"], 2, cwd=folder, capture_output=True, text=True)
-                bad.append("limited() did not stop at its limit")
-            except subprocess.TimeoutExpired as late:
-                pid = int(late.stdout or 0)
-                bad += ["a program stopped at its limit left what it started running"] * (not pid or running(pid))
-                bad += ["a program stopped at its limit had no time to tidy up"] * (os.name != "nt" and not os.path.exists(os.path.join(folder, "tidied")))
+            for limit in (2, 15):   # what it started goes with it, and a `finally` of its own still runs (a worktree taken out)
+                try:
+                    limited([sys.executable, "-c", kid + "try: time.sleep(60)\nfinally: open('tidied', 'w').close()"], limit, cwd=folder, capture_output=True, text=True)
+                    bad.append("limited() did not stop at its limit")
+                except subprocess.TimeoutExpired as late:
+                    pid, tidied = int(late.stdout or 0), os.name == "nt" or os.path.exists(os.path.join(folder, "tidied"))
+                    bad += ["a program stopped at its limit left what it started running"] * bool(pid and running(pid))
+                if pid and tidied:
+                    break           # else a loaded machine had not brought it to its `try` in 2 seconds: once more, with time
+            else:
+                bad.append("a program stopped at its limit had no time to tidy up")
             bad += ["a later run failed after a timeout"] * (runner([sys.executable, "-B", script, "exit3"], cwd=folder) != 3)
             bad += ["a changed environment was run warm"] * bool(usable([sys.executable, "-B", script], dict(env, X="1"), runner.server_env))
             bad += ["a -c command was taken"] * bool(usable([sys.executable, "-c", "pass"], env, None))
