@@ -1,2 +1,0 @@
-def ship(weight):
-    return 5 + weight * 0.5

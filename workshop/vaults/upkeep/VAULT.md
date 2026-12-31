@@ -12,6 +12,8 @@ Every command is run from the GithubMaster checkout (or a worktree of it). In Po
 | `VAULT.md` | this page |
 | `hook_time.py` | per hook: runs, hours, seconds per run, how often it timed out, read from session transcripts |
 | `hook_run.py` | runs every hook in a repo's settings once, now, and times it |
+| `strays.py` | per branch: files whose content master never held at any path or time (NEW paths, EDITs of known files); retired, folded and moved work is not counted |
+| `rulings.py` | Max's rulings and open asks pulled from the handoff notes; every quote of his in code and docs checked against a note |
 
 ## Before a change: is everything well
 
@@ -60,6 +62,8 @@ Plugin hooks ship limits of 5 to 30 s; on this PC they run slower than that when
 |---|---|
 | which hooks timed out, last 3 days | `python -I -B workshop/vaults/upkeep/hook_time.py 3 C--GithubMaster` (days back, then transcript folder prefix) |
 | time GithubMaster's own hooks now | `python -B workshop/vaults/upkeep/hook_run.py .` |
+| find work on branches that never reached master | `git fetch origin '+refs/heads/*:refs/remotes/origin/*'`, then `python -B workshop/vaults/upkeep/strays.py --code`; one branch: `--files <branch>` |
+| check Max's quoted words against the notes | `python -B workshop/vaults/upkeep/rulings.py quotes` |
 | raise the plugin limits again, after any plugin or marketplace update | `python $HOME\.claude\hook-limit-backups\raise_limits.py --apply` |
 | see what it would raise, changing nothing | `python $HOME\.claude\hook-limit-backups\raise_limits.py` |
 | put the shipped limits back | `python $HOME\.claude\hook-limit-backups\raise_limits.py --restore <YYYY-MM-DD>` |

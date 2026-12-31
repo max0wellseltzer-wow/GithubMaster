@@ -466,7 +466,8 @@ def selftest() -> int:
         if pid:
             time.sleep(0.5)
             if os.name == "nt":
-                alive = str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+                alive = str(pid) in subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True,
+                                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
             else:
                 try:
                     os.kill(pid, 0)

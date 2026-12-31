@@ -1,3 +1,0 @@
-# command: ghm list
-no workspace tracked yet: ghm init
-[exit 0]

@@ -1,3 +1,0 @@
-# TODO: cover retries
-def test_order():
-    pass

@@ -1,0 +1,25 @@
+# niche-ecology: 438 species, 263 live in a hook niche, 40 niches occupied
+Species with no hook niche (script-only or settings-only pieces): 175
+Species whose niche came only from a loose event list (less sure): 6
+Species per event: SessionStart 89, PostToolUse 64, Stop 58, UserPromptSubmit 58, PreToolUse 54, PreCompact 18, SessionEnd 6, SubagentStart 6, PostToolUseFailure 5, SubagentStop 4, git 2, PreModelSwitch 1
+Empty event niches: PermissionRequest, Notification, PostCompact, StopFailure, InstructionsLoaded, ConfigChange, WorktreeCreate, WorktreeRemove, TeammateIdle, TaskCompleted
+Top niches: SessionStart 89; Stop 58; UserPromptSubmit 58; PostToolUse:Bash 37; PreToolUse:Bash 22; PostToolUse:PowerShell 21; PreToolUse:Write 18; PreCompact 18
+Empty tool niches under PreToolUse (no species names the tool; wildcard dwellers there anyway: 6): WebSearch, Agent, TodoWrite, Skill
+Empty tool niches under PostToolUse (no species names the tool; wildcard dwellers there anyway: 11): WebFetch, WebSearch, Agent, TodoWrite, Skill
+Growth SessionStart: 11-23 +48=48 | 11-30 +11=59 | 12-07 +27=86 | 12-14 +3=89
+Growth Stop: 11-23 +18=18 | 11-30 +11=29 | 12-07 +25=54 | 12-14 +4=58
+Growth UserPromptSubmit: 11-23 +25=25 | 11-30 +14=39 | 12-07 +18=57 | 12-14 +1=58
+Growth PostToolUse:Bash: 11-23 +20=20 | 11-30 +2=22 | 12-07 +13=35 | 12-14 +2=37
+Growth PreToolUse:Bash: 11-23 +8=8 | 11-30 +5=13 | 12-07 +8=21 | 12-14 +1=22
+Born on the first day any install.py is in history (2026-11-27): 102 of 438 (older pieces are dated by that day)
+Overlap: 8270 of 34453 species pairs share a niche; 1824 pairs have identical niche sets (Jaccard 1); mean Pianka over sharing pairs 0.66
+Biggest guilds: SessionStart x37; Stop x34; UserPromptSubmit x26; SessionStart+UserPromptSubmit x9; PostToolUse:Bash+PostToolUse:PowerShell x9
+Keystones (of 44 stacks): deny.base(6), herdr.verbs(5), plugins.lean(4), trim.pointer(4), cache.keep(4), packet.state(4)
+Species in no stack and no preset (seed bank): 78 of 438
+  of which hooked (would crowd a niche if planted): 40
+Invasives: 79 of 109 young hooked species opened no new niche; in a stack: 42
+Pioneers: 15 species founded a niche after the first day
+Food web: 35 install edges; 24 species are pulled in by another
+This workspace: 38 hooked species live; 2 run in fewer niches than declared, 1 in more
+Start bytes (ledger): fractal.base 1248, memory.base 1168, graphify.base+map 919, compact.rejected 197
+wrote REPORT.md and ponds.html in 0.5s
