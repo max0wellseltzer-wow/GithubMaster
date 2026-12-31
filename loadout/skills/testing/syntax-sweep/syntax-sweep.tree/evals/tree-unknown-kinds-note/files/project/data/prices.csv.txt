@@ -1,2 +1,0 @@
-item,price
-bread,2.5

@@ -1,5 +1,0 @@
-def load_g(x):
-    return x
-
-def save_g(x):
-    return x

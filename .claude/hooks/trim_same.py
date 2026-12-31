@@ -24,6 +24,8 @@ An output Claude Code itself saves to a file (seen at 12.8 KB) reaches the model
 Carries the age-stamped pointer from trim.agebin (folded 2026-12-18): the line names its age bin (2, 4, 8, 16 commands),
 and a repeat 5 or more commands old gets a shorter token. Cost the same.
 State: one small JSON per session in the system temp folder; nothing is written in the repo. Standard library only.
+Replayed 2026-12-19 (trim_bench.py, 147 transcripts, workshop/research/2026-12-18_burst-control/trim-tournament.md):
+saves 0 B over trim.pointer, a hook run per tool call for nothing; switched off here.
 """
 from __future__ import annotations
 
