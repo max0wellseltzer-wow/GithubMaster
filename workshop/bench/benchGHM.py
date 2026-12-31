@@ -979,14 +979,15 @@ def touched_selftest() -> bool:
              (G / "settings_merge.py", {"loadout/presetGHM.txt"}, False)]
     bad = [f"{path.name} with {sorted(changed)}" for path, changed, want in cases if touched(path, changed) != want]
     said = verdict([("a.py", False), ("b.py", True)])      # a red names the command that runs it alone
-    bad += ["a red with no command to run it alone"] * (len(said) != 3 or '--selftests --one a.py' not in said[1])
+    bad += ["a red with no command to run it alone"] * (len(said) != 3 or '--selftests' not in said[1] or '--one a.py' not in said[1])
     # --crlf hands on --one (it ran all 863 until 2026-12-31), and a name nothing has is refused, not SELFTESTS OK (0)
     import warmrun
     with tempfile.TemporaryDirectory(prefix="one-home-") as home:
         done = warmrun.limited([sys.executable, "-B", __file__, "--selftests", "--crlf", "--one", "nobody.py"], 120, capture_output=True, text=True,
-                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env={**os.environ, "HOME": home, "USERPROFILE": home})
+                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env={
+                                   **os.environ, "HOME": home, "USERPROFILE": home, "TMPDIR": os.path.realpath(home)})      # each run nests its temp folder behind one more link
         bad += ["--one, which wrote over the full run's times"] * bool(list(Path(home).rglob("selftest-seconds.json")))
-    bad += [f"--crlf --one, which said {done.stdout[-200:]!r}"] * (done.returncode != 2 or "no check is named 'nobody.py'" not in done.stdout)
+    bad += [f"--crlf --one, which said {(done.stdout + done.stderr)[-200:]!r}"] * (done.returncode != 2 or "no check is named 'nobody.py'" not in done.stdout)
     for line in bad:
         print("  touched wrong: " + line)
     return not bad

@@ -932,7 +932,7 @@ def selftest() -> int:
         if os.name != "nt":            # a step past its time goes with what it started: here a deck that starts a sleep
             with tempfile.TemporaryDirectory() as tmp:
                 deck, pid = Path(tmp) / "deck", Path(tmp) / "pid"
-                deck.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > '{pid}'\nwait\n", encoding="utf-8")
+                deck.write_bytes(f"#!/bin/sh\nsleep 60 &\necho $! > '{pid}'\nwait\n".encode())      # bytes: a \r after /bin/sh is no program
                 deck.chmod(0o755)
                 shutil.which = lambda name: str(deck)
                 import warmrun
