@@ -91,10 +91,15 @@ def system_temps() -> list:
 RANDOM_TEMP = re.compile(r"^(tmp|.*[-_.])[a-z0-9_]{8}(\.[A-Za-z0-9]+)?$")   # Python tempfile's names: prefix + 8 random
 
 
-def other_programs(path: str) -> bool:
+APPLY_LOCK = re.compile(r"^ghm-apply-[0-9a-f]{40}$")        # applyGHM's lock, made in tempfile's own folder
+
+
+def other_programs(path: str, temps: list = ()) -> bool:
     """A name tempfile.mkdtemp/mkstemp made: the sandbox's tool would have made it in tmp/ (TMPDIR), so another program
-    running alongside made this one (2026-12-19: rule_dry_run_pc8gap2y, brain-checkers-z8cuyl1e during one run)."""
-    return bool(RANDOM_TEMP.match(Path(path).name))
+    running alongside made this one (2026-12-19: rule_dry_run_pc8gap2y, brain-checkers-z8cuyl1e during one run). So is a file put in such a folder, and applyGHM's lock: the gate's own selftests
+    beside `ghm play` failed the surface proof three times in a row (2026-12-31)."""
+    path = Path(path)
+    return bool(RANDOM_TEMP.match(path.name) or APPLY_LOCK.match(path.name) or (path.parent not in temps and RANDOM_TEMP.match(path.parent.name)))
 
 
 def temp_entries(temps: list, skip: Path) -> set:
@@ -176,7 +181,7 @@ def play(command: list, keep: Path | None = None, program: list | None = None, r
     bad += leaks(before_real, after_real, real_home, data, clone)
     new = after_tmp - before_tmp          # a new folder is one finding, not one per file inside it
     bad += [f"LEAKED: {path} (new in the system temp folder during the run; a program running alongside could have made it)"
-            for path in sorted(new) if str(Path(path).parent) not in new and not other_programs(path)]
+            for path in sorted(new) if str(Path(path).parent) not in new and not other_programs(path, temps)]
     print("\n".join(bad) if bad else "NOTHING LEAKED: the real ~/.githubmaster, ~/.claude/ghm-*, the clone and the system temp folder (no new file) are as they were")
     if keep is None:
         shutil.rmtree(root, ignore_errors=True)
@@ -227,8 +232,10 @@ def selftest() -> int:
         hardcoded = [sys.executable, "-c", f"open({str(system / 'guard-state.json')!r}, 'w').write('x')"]
         if play(["fake"], tmp / "k6", program=hardcoded, real_home=real, clone=tmp / "noclone", temps=[system]) != 1:
             problems.append("a write to the system temp folder was not caught")
-        bad = [n for n in ("tmpze2hj0dr", "rule_dry_run_pc8gap2y", "brain-checkers-z8cuyl1e") if not other_programs(n)]
-        bad += [n for n in ("loop_guard_dd3c56afa29d.json", "ghm-subagent-9073419234f3.json", "autotrade2-guard", "brain_halflife_6bf664b209f5.json") if other_programs(n)]
+        bad = [n for n in ("tmpze2hj0dr", "rule_dry_run_pc8gap2y", "brain-checkers-z8cuyl1e", "/tmp/hookd-nbri3j34/shadow-py",
+                             "/tmp/ghm-apply-091ae5be27d6b9ea4b32035782ec33a359db9100") if not other_programs(n)]
+        bad += [n for n in ("loop_guard_dd3c56afa29d.json", "ghm-subagent-9073419234f3.json", "autotrade2-guard", "brain_halflife_6bf664b209f5.json", "/tmp/brain/state.json") if other_programs(n)]
+        bad += ["a leak into a temp folder that itself has a random name"] * other_programs("/tmp/run-nbri3j34/state.json", [Path("/tmp/run-nbri3j34")])
         if bad:
             problems.append(f"tempfile-name filter wrong on: {bad}")
         polite = [sys.executable, "-c", "import tempfile,pathlib;(pathlib.Path(tempfile.gettempdir())/'state.json').write_text('x')"]
