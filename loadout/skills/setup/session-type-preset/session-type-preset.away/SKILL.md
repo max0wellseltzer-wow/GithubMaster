@@ -1,6 +1,6 @@
 ---
 name: session-type-preset-away
-description: Set a repo up for an away session - long work in a cloud session while the owner is away, using the ultra-cloud preset applied with --local to a fresh clone. Use when the owner will not be at the PC, or says "run this in the cloud" or "away session". Changes the repo settings only after a yes.
+description: Sets a repo up with ultra-cloud for work while the owner is away. Use when they will not be at the PC, or say "run this in the cloud" or "away session". Asks first.
 ---
 
 # Session type preset (away)
@@ -35,3 +35,7 @@ The preset's limits and steps are what the session follows. The owner decides; t
 
 - Never apply without a yes in this conversation.
 - Apply to a fresh clone with `presetGHM.py apply ultra-cloud <folder> --local`, as the preset's own note says. The caveman plugin and the graph server are BY HAND or MISSING items: name each one. Do not pick the model; say which model the owner should set.
+
+## When
+
+Set a repo up for an away session - long work in a cloud session while the owner is away, using the ultra-cloud preset applied with --local to a fresh clone. Use when the owner will not be at the PC, or says "run this in the cloud" or "away session". Changes the repo settings only after a yes.

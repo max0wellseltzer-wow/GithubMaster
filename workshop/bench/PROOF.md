@@ -50,6 +50,36 @@ takes 11.3 s there and 3.6 s with plain git. In that session the speed proof's o
 `pushcheckGHM.py` as slow too (2.3 s against a line of 2.1 s), and the SessionEnd switchboard hook stands 0.5 s under its line when the
 machine is quiet (3.4 s, line 3.9 s; the same on master's tree and on this one) and over it under load.
 
+## Round 2026-12-31: the bounded agents' first full run, and why its jobs failed
+
+Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what it reached, what it left and why, how the work is had.
+
+| agent | what came of it |
+|---|---|
+| sharpen | planted faults the guard tests miss: 61 to 4, the 4 with a reason each; slowest guard 10.1 s to 3.1 s (#664) |
+| loom | findings no tool acts on: 5 to 1; `ghm factory owed`, `ghm run signals` (#663) |
+| door-keeper | `ghm` commands with no test: 28 to 5; six commands that crashed or misread mended; finder first on 100 of 110, from 93 (#667) |
+| undone-sweeper | undone items nobody had sorted or checked: 94 to 3; every one of the 105 pull requests its cards call merged or closed is (#677) |
+| wake | 134 pieces run in real headless sessions for $3.22, 132 of them seen working (`LIVE.md`); six selftests written; `memory.errors` learns from a failure hidden by an `echo` |
+| skill-tuner | skill descriptions the listing cut off: 285 to 0 of 374; with no trigger: 15 to 0; the finder's held-out score is the same |
+| bench-buyer | cut off at 81 minutes; settled that a packet brings back no fact read (0 of 20, 3 seeds) and what `apex-reader` saves as a helper (0.71x) |
+
+Why jobs failed, each with what stops it now:
+- An agent was told to commit, and its settings refuse commits when nobody is there. The workflow commits for it now (`workshop/agents/RULES.md`).
+- The gate refused finished work over one line that had nothing to do with it, and the work stayed in an artifact. It goes on the branch as a file now.
+- `moments.base`'s test read the machine's own session history, so it failed only on a machine that had run sessions. It builds in an empty home now.
+- An exam's made-up repo was left in the checkout and the twin check refused it. It is built in `scratch/` now.
+- A Mac runner never came (50 of 77 runs of ci). `mac-again.yml` asks again, at most twice.
+- The next agent was never told what the last one had done. A launch puts it under the first message now (`agentsGHM.py`, `earlier`).
+
+The raw rows of wake and bench-buyer (792 usage, 356 exam) are lost: the save step of that day left new files out, and it keeps them now. Their
+results are in `LIVE.md` and in the two reports: do not buy those runs again only to have the rows.
+
+Open: `edit.near` stays silent on the one call it was built for, because Claude Code 2.1.358 turns such an Edit away before any hook runs. wake's fix
+(`edit_late.py`, a second hook after the refusal; live case FIRED) changes a locked core part, so it waits for the owner's yes in a pull request of its
+own. `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
+run's artifact, for 90 days.
+
 ## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
 
 `guards:` in a flow block, and the kit `flow.guards` that asks them. Every line below is the hook handed an event as JSON, on Linux.

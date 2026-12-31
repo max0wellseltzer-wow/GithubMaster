@@ -70,7 +70,7 @@ KINDS = {"think", "do", "check", "decide", "play", "carry"}
 FIELDS = {"name", "kind", "does", "in", "out", "exits", "cost", "run", "gate", "skill", "guards"}
 HEADS = "goal|guards|budget|set|why|when|leaves|skills|needs|vars|then"     # a flow's own header lines
 SETS = ("productive", "fascinating", "joining")
-USD = 500.0          # drive's dollar stop when neither the flow nor --max-usd names one: very high on purpose (Max, 2026-12-26)
+NO_CAP = float("inf")     # drive has no dollar stop unless the flow or --max-usd names one (Max, 2026-12-31)
 WORKS, TRIES, SECONDS, LINKS = HERE / "works", 3, 1800, 3
 NAME = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 ME = f"python \"{HERE.as_posix()}/flow.py\"" if " " in HERE.as_posix() else f"python {HERE.as_posix()}/flow.py"
@@ -831,7 +831,7 @@ def drive_command(prompt: str, model: str, usd: float, session: str, allow: str 
     # refuse every burst helper with "Split first" (live run 2026-12-13: B2 failed three rounds so). The run's own
     # split block writes the plan.
     command = ["claude", "-p", "noflow (a step of a flow run, sent by flow.py drive)\n\n" + prompt, "--model", model, "--output-format", "json", "--permission-mode", "acceptEdits",
-               "--max-budget-usd", f"{usd:.2f}", "--allowedTools", *rules]
+               *(["--max-budget-usd", f"{usd:.2f}"] if usd < NO_CAP else []), "--allowedTools", *rules]
     return command + (["--resume", session] if session else [])
 
 
@@ -870,8 +870,8 @@ def drive(repo: Path, name: str, goal: str, model: str, max_usd: float, allow: s
     else:
         state = start(repo, name, goal, guards="any")
         seat = one_driver(repo, state)
-    cap = max_usd or float(state["budget"].get("usd", 0)) or USD
-    print(f"drive {state['id']}: model {model}, cap ${cap}")
+    cap = max_usd or float(state["budget"].get("usd", 0)) or NO_CAP
+    print(f"drive {state['id']}: model {model}, " + (f"cap ${cap}" if cap < NO_CAP else "no dollar cap"))
     while state["status"] == "running":
         print(advance(repo, state), end="")
         if state["status"] != "running":

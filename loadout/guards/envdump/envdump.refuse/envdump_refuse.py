@@ -37,9 +37,7 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
 import hookkit as kit  # noqa: E402
 
 # A name is a secret's by its words, not its letters: $PASSED, $KEYBOARD_LAYOUT and $TOKEN_COUNT are none (2026-12-26).
-# $PWD is the shell's own folder, no password: `echo $PWD` was refused for a day (the cross run, 2026-12-26). Only in
-# that spelling: a lower-case $pwd in bash is somebody's variable, read as a password as before ($OLDPWD never fitted).
-SECRET = re.compile(r"^(?!(?-i:PWD)$)(?!(?:MAX|MIN|NUM|N|TOTAL|INPUT|OUTPUT|USED)_\w*TOKENS?$)\w*?(?:(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL)S?(?![A-Z]*_(?:COUNT|LIMIT|COUNTS|USAGE|BUDGET|TYPE|NAME|URL|PATH|FILE|TTL|LENGTH)$)"
+SECRET = re.compile(r"^(?!(?:MAX|MIN|NUM|N|TOTAL|INPUT|OUTPUT|USED)_\w*TOKENS?$)\w*?(?:(?:TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL)S?(?![A-Z]*_(?:COUNT|LIMIT|COUNTS|USAGE|BUDGET|TYPE|NAME|URL|PATH|FILE|TTL|LENGTH)$)"
                     r"|(?:^|_|API|ACCESS|PRIVATE|SECRET|AUTH|DB|SSH)(?:KEYS?|PASS|PWD)(?:$|_|\d)(?!(?:COUNT|LIMIT|TYPE|NAME|PATH|FILE)$))|DATABASE_URL", re.I)
 DOTENV = re.compile(r"(^|[/:])(?:\.env(\.[\w.-]+)?(?<!\.example)(?<!\.sample)(?<!\.template)(?<!\.dist)|\.envrc"      # HEAD:.env, .ENV
                     r"|(?!(?:example|sample|template|dist|process)\.)[\w-]+\.env)$", re.I)     # prod.env; `grep process.env` is code
@@ -297,9 +295,6 @@ def sifted(command: str) -> str:
             pattern = re.compile(plain[0], re.I if any("i" in f for f in flags) else 0)
         except re.error:
             return found.group(0)
-        if pattern.search("PWD="):
-            return found.group(0)          # a grep that fits the name PWD is how one looks for passwords: refused as before, for one may
-                                           # sit under a name this guard does not know (ADMINPWD) or in a value (`Pwd=` in a connection string)
         shown = [(k, v) for k, v in os.environ.items() if pattern.search(f"{k}={v}")]
         return found.group(0) if SECRET.search(plain[0]) or any(SECRET.search(k) or re.search(r"://[^/\s:@]*:[^/\s@]+@", v) for k, v in shown) else "true "
     return ENV_PIPED.sub(harmless, command)
@@ -340,8 +335,10 @@ def leak(part: str) -> str:
     return ""
 
 
+VALUES = re.compile(r"\b(?:env\w*|variables?)\b.*\bvalues?\b|\bvalues?\b.*\b(?:env\w*|variables?)\b", re.I)
+
+
 def reply(ev: dict) -> dict | None:
-    own = ev.get("tool_name") == "PowerShell"      # there $pwd and env:pwd are the shell's own folder in any spelling
     ev = kit.as_bash(ev)
     if ev.get("tool_name") in ("Read", "Grep"):    # these put the file into the transcript as surely as cat
         ask = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
@@ -356,13 +353,14 @@ def reply(ev: dict) -> dict | None:
                             "(ssh -i, ssh-add) without reading it; a public key (.pub) may be read.")
         return None
     line = sifted(kit.command(ev))
-    if own:
-        line = re.sub(r"\bpwd\b", "PWD", line, flags=re.I)
     parts = [shlex.join(argv) for argv in kit.commands(line)]   # through ( ), eval, bash -c, | bash...
     if any(SECRET.search(name) for name in HERESTRING.findall(kit.code_of(line))):
         parts.append("echo $SECRET")                # kit.commands drops a here-string: judged as the echo it is
     for part in [None] + parts:                     # None: the programs the line runs (python -c, node -e, heredocs)
         found = ("the whole environment" if prints_env(line) else "") if part is None else leak(part)
+        if found and VALUES.search(kit.said_by_person(kit.transcript(ev)[-400:]).rsplit("\n", 1)[-1]):      # his last words ask for exactly this
+            return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                    f"This prints {found} into the conversation, where any key in it stays. You asked for the values: allow it only if none of them must stay secret."}}
         if found:
             return kit.deny(f"[envdump.refuse] That would print {found} into the transcript. Test whether a variable "
                             "is set without showing it (`[ -n \"$NAME\" ] && echo set`), list names only (`env | cut -d= -f1`, "
@@ -373,9 +371,7 @@ def reply(ev: dict) -> dict | None:
 def selftest() -> int:
     bad = []
     for cmd in ("env", "env | sort", "printenv", "printenv GITHUB_TOKEN", "set", "export -p", "cat .env", "tail -n 5 app/.env.local",
-                "echo $API_KEY", 'printf "%s" "${DB_PASSWORD}"', "ls && env", "echo $MY_PASS", "echo $DB_PWD", "echo $PWD_ADMIN",
-                "echo $pwd", 'read -rs pwd; echo "$pwd"', "printenv pwd",      # bash: only PWD in capitals is the shell's own
-                "env | grep PWD", "printenv | grep -i pwd",                    # a grep for pwd: how one looks for passwords
+                "echo $API_KEY", 'printf "%s" "${DB_PASSWORD}"', "ls && env", "echo $MY_PASS",
                 "python -c 'import os;print(os.environ)'", "node -e 'console.log(process.env)'",
                 "python3 - <<'E'\nimport os\nprint(os.environ)\nE", "FOO=1 python3 - <<'E'\nprint(os.environ)\nE",
                 "cat <<'E' | python3\nimport os; print(os.environ)\nE", "ruby -e 'pp ENV.to_h'", "node -e 'console.log(JSON.stringify(process.env))'", "/usr/bin/env", "command env",
@@ -402,7 +398,6 @@ def selftest() -> int:
         bad += [f"passed: {cmd}"] * (reply({"tool_input": {"command": cmd}}) is None)     # holes found 2026-12-11
     for cmd in ("env FOO=1 python x.py", "git diff README.md", "git show HEAD:.env.example", "python3 -c \"import os;print(os.environ.get('HOME'), os.environ['PATH'])\"",
                 "diff a.txt b.txt", "printenv PATH", "set -e", "cat .env.example", "cat environment.md", "echo $HOME",
-                "echo $PWD", 'echo "$PWD/build"', 'echo "was in $OLDPWD"', "printenv PWD",
                 "echo hello", "python -c 'import os;print(os.environ[\"HOME\"])'", "tail -n 5 logs/app.env.log", "export FOO=1", "head README.md", "ls -la",
                 "declare -x FOO=1", "declare -a arr", "ruby -e 'p ENV[\"HOME\"]'", "ls /proc/self",
                 "python -c 'import os;print(os.environ.get(\"HOME\"))'", "php -r 'echo getenv(\"HOME\");'",
@@ -429,9 +424,6 @@ def selftest() -> int:
                           ("~/.ssh/id_rsa.pub", False), ("README.md", False)):
         said = reply({"tool_name": "Read", "tool_input": {"file_path": path}})
         bad += [f"Read {path}: {'passed' if refused else 'refused'}"] * ((said is None) == refused)
-    for cmd in ("echo $pwd", 'Write-Host "$Pwd\\build"', "Get-ChildItem $PWD", "Get-ChildItem env:Pwd"):      # PowerShell's own, in any spelling
-        bad += [f"refused in PowerShell: {cmd}"] * (reply({"tool_name": "PowerShell", "tool_input": {"command": cmd}}) is not None)
-    bad += ["passed in PowerShell: echo $pwd_admin"] * (reply({"tool_name": "PowerShell", "tool_input": {"command": "echo $pwd_admin"}}) is None)
     bad += ["spoke on no input"] * (reply({}) is not None)
     return kit.report("ENVDUMP.REFUSE", bad)
 

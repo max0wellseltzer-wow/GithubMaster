@@ -12,7 +12,6 @@ GithubMaster keeps it. `ghm chain on` adds this piece itself. Stacks on anything
 Cost per session: 0 bytes when every button is ok; not measured beyond that.
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -20,14 +19,25 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+import startproof  # noqa: E402
 
 
 def install(repo: Path) -> None:
     settings_merge.start_hook(Path(repo).resolve(), G / "chainGHM.py")
 
 
+def selftest() -> int:
+    def late(repo, home, _env):                 # a button that finds something: the doctor, over a hook whose file is gone
+        kept = home / ".githubmaster"           # chainGHM's two files: the owner's buttons, and which workspace starts one
+        kept.mkdir(exist_ok=True)
+        (kept / "chains.txt").write_text("[late-look] Late look\ndoctor {ws}\n", encoding="utf-8")
+        (kept / "triggers.txt").write_text(f"late-look\t{repo.as_posix()}\n", encoding="utf-8")
+        settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/gone.py"'}]}]})
+    return startproof.proof(G / "chainGHM.py", "Late look", late)
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "chainGHM.py"), "--selftest"]).returncode)
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("chain.start installed")

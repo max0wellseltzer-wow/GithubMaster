@@ -1,6 +1,6 @@
 ---
 name: long-session-bench-cheap
-description: Run a few six-step conversations in one session, graded by hidden checks after each step, on sonnet with one or two arms, to see whether a setting holds up late in a long session. Use for a quick check of a late-turn cost fix. Starts real sessions; about $0.10 a run; asks first.
+description: Runs a few six-step conversations on sonnet to see if a setting holds up late in a long session. Use for a quick check of a late-turn cost fix. About $0.10 a run, asks first.
 ---
 
 # Long session bench (cheap)
@@ -39,3 +39,7 @@ LEAD:     yes (1 repetition) | receipt ready
 
 - A run that passes five of six steps is a failure for the setting, not a partial pass. Say which step.
 - Keep the rows file outside the repo.
+
+## When
+
+Run a few six-step conversations in one session, graded by hidden checks after each step, on sonnet with one or two arms, to see whether a setting holds up late in a long session. Use for a quick check of a late-turn cost fix. Starts real sessions; about $0.10 a run; asks first.

@@ -183,7 +183,8 @@ def retire_unheard_inputs(projects: Path) -> tuple:
     import re
     data = Path(os.environ.get("GHM_DATA", Path.home() / ".githubmaster"))
     listed = data / "workspaces.txt"
-    spaces = [Path(x) for x in listed.read_text(encoding="utf-8").split("\n") if x.strip()] if listed.is_file() else [GM]
+    lines = listed.read_text(encoding="utf-8").split("\n") if listed.is_file() else None
+    spaces = [GM] if lines is None else [Path(x) for x in lines if x.strip() and not x.startswith("#")]     # ghm writes a header line
     names = {p.parent.name for p in GM.glob("loadout/**/install.py") if "archive" not in p.parts}
     installed, transcripts = {}, []
     for ws in spaces:
@@ -485,7 +486,11 @@ def retire_main() -> int:
         return 1 if idle else 0
     if argv[:1] == ["unheard"]:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
-        days = float(opt("--days", 30))
+        try:
+            days = float(opt("--days", 30))
+        except (IndexError, ValueError):
+            print("REFUSED: --days takes a number of days")
+            return 2
         installed, transcripts = retire_unheard_inputs(Path(opt("--projects", Path.home() / ".claude/projects")))
         import wakesGHM
         found = wakesGHM.by_piece(wakesGHM.ears.tally(days))
@@ -654,6 +659,22 @@ def retire_selftest() -> int:
     two = retire_ears(["a.used", "a.dull", "a.mute", "a.named"], {"a.used": said(changed=1, nothing=9), "a.dull": said(nothing=2, unclear=1), "a.mute": said(silent=3)})
     bad += [f"ears found {two}"] * (two != ([("a.dull", 2)], ["a.mute", "a.named"]))
     bad += [f"unheard found {got}"] * (got != {"w": ["memory.base", "gate.base"]})
+    # the header line ghm writes into workspaces.txt is no workspace, and a --days that is no number is refused
+    import contextlib
+    import io
+    with tempfile.TemporaryDirectory() as tmp:
+        had, argv = os.environ.get("GHM_DATA"), sys.argv
+        (Path(tmp) / "workspaces.txt").write_text(f"# The workspaces GithubMaster knows\n{Path(tmp).as_posix()}\n", encoding="utf-8")
+        os.environ["GHM_DATA"], sys.argv = tmp, ["retireGHM.py", "unheard", "--days", "soon"]
+        try:
+            spaces = list(retire_unheard_inputs(Path(tmp) / "none")[0])
+            with contextlib.redirect_stdout(io.StringIO()) as told:
+                code = retire_main()
+        finally:
+            os.environ.pop("GHM_DATA") if had is None else os.environ.__setitem__("GHM_DATA", had)
+            sys.argv = argv
+    bad += [f"workspaces read as {spaces}"] * (spaces != [str(Path(tmp))])
+    bad += [f"--days soon: {code} {told.getvalue()!r}"] * (code != 2 or not told.getvalue().startswith("REFUSED: "))
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 

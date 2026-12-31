@@ -1,6 +1,6 @@
 ---
 name: headroom-task-finder-find
-description: Find a task where bare answers right on 3 to 7 of 10 runs, by running bare on candidate sheets, so quality tests can show a change. Use when no sheet has headroom (headroom-task-finder-check finds none), or a new task needs one. Starts real sessions; costs real money; asks first.
+description: Finds a task where bare is right on 3 to 7 of 10 runs so quality tests can show a change. Use when headroom-task-finder-check finds none or a new task needs one. Starts paid sessions, asks first.
 ---
 
 # Headroom task finder (find)
@@ -39,3 +39,7 @@ LEAKS:     <transcripts that read .claude/projects, or none>
 
 - Do not change the task to move it into the band. Pick a different task.
 - The band is a test of the grade too: a sheet whose bare is always WRONG may have a broken grader.
+
+## When
+
+Find a task where bare answers right on 3 to 7 of 10 runs, by running bare on candidate sheets, so quality tests can show a change. Use when no sheet has headroom (headroom-task-finder-check finds none), or a new task needs one. Starts real sessions; costs real money; asks first.

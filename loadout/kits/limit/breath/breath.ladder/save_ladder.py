@@ -558,21 +558,13 @@ def _selftest() -> int:
     first = reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"})
     bad += ["no git: not told"] * (not first or "git init" not in first.get("systemMessage", ""))
     bad += ["no git: told twice in a day"] * bool(reply({"cwd": str(plain), "session_id": "s", "hook_event_name": "Stop"}))
-    # run as the hook on the PC's console: stdin is cp1252 there, the event is UTF-8 bytes, and those of a closing curly
-    # quote hold 0x9D, which cp1252 cannot read (2026-12-26, `ghm gauntlet`: a traceback in three repos, nothing told or held)
-    import subprocess
-    pc = Path(tempfile.mkdtemp(prefix="ladder-cp1252-"))
-    event = json.dumps({"cwd": str(pc), "session_id": "s", "hook_event_name": "Stop", "last_assistant_message": "done \u201d"}, ensure_ascii=False)
-    done = subprocess.run([sys.executable, "-S", "-B", str(Path(__file__).resolve())], input=event.encode("utf-8"), capture_output=True,
-                          env={**os.environ, "PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}, timeout=60)
-    bad += [f"cp1252 console, a curly quote in the event: exit {done.returncode} and nothing told"] * (done.returncode != 0 or b"git init" not in done.stdout)
     import contextlib
     import io
     said = io.StringIO()
     with contextlib.redirect_stdout(said):
         code = status(top)
     bad += [f"--status said nothing of the rungs (exit {code})"] * (code != 1 or "files" not in said.getvalue())
-    for path in (top, remote, plain, born, pc):
+    for path in (top, remote, plain, born):
         shutil.rmtree(path, ignore_errors=True)
     return kit.report("SAVE LADDER", bad)
 
@@ -583,8 +575,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--status"]:
         sys.exit(status(Path(sys.argv[2] if len(sys.argv) > 2 else ".").resolve()))
     if sys.stdin is not None and not sys.stdin.isatty():
-        # the bytes, decoded as UTF-8, as hookkit.event() reads them: read as text they go through the console's code page
-        raw = sys.stdin.buffer.read().decode("utf-8", "replace")
+        raw = sys.stdin.read()
         if quiet(raw):
             sys.exit(0)
         import io

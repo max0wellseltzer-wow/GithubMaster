@@ -1,6 +1,6 @@
 ---
 name: reject-log-add
-description: Record an idea that was weighed and turned down, with the reason it was turned down, so a later session or a compaction does not weigh it again. Use when the user or the session rejects an approach, library or design and says why. Asks before it writes.
+description: Records a turned-down idea with its reason so nobody weighs it again. Use when the user or session rejects an approach, library or design and says why. Asks before it writes.
 ---
 
 # Reject log (add)
@@ -38,3 +38,7 @@ file:    <path written>
 - Ask before every write. A rejection the user did not agree to is not written.
 - One line per idea. Never merge two rejections into one line.
 - Keep each field short: the hook cuts fields at 300 characters.
+
+## When
+
+Record an idea that was weighed and turned down, with the reason it was turned down, so a later session or a compaction does not weigh it again. Use when the user or the session rejects an approach, library or design and says why. Asks before it writes.

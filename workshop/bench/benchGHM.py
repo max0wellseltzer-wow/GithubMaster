@@ -110,9 +110,9 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 # Where paid runs stop: the plan window's share. Max, 2026-12-15: "fix what ever is causing benches to be blocked"
 # (the old 0.7 left 30% for the owner and held every bench at a 92% reading). Max, 2026-12-16: 0.97 still held a
-# bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
-# limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
-PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
+# bench he asked for; "remove the limit completely OR make it 99.5 percent". Max, 2026-12-31: no limit at all. Only the
+# plan's real limit (usage_limit_reached) holds a run. GHM_PLAN_STOP or --plan-stop sets a share for who wants one.
+PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or "inf")
 SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
 HELDOUT = Path(__file__).resolve().parent / "heldout.txt"   # sheets never tuned on, reported apart (plan task 18)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
@@ -351,7 +351,9 @@ def arm_sha(arm: str) -> str | None:
     base, add = plus
     digest = hashlib.sha256(("" if base == "x" else pieces_sha(base) or "").encode())
     for name in add:
-        tree_digest(digest, APPLY.settings_merge.find_piece(name, G))
+        piece, *args = name.split()
+        digest.update(" ".join(args).encode())
+        tree_digest(digest, APPLY.settings_merge.find_piece(piece, G))
     return digest.hexdigest()[:12]
 
 
@@ -365,7 +367,7 @@ def arm_unknown(arm: str, known: dict) -> bool:
         if plus[0] != "x" and plus[0] not in known:
             return True
         try:
-            return not all(APPLY.settings_merge.find_piece(name, G) for name in plus[1])
+            return not all(APPLY.settings_merge.find_piece(name.split()[0], G) for name in plus[1])
         except LookupError:
             return True
     if "@" in arm or "+" in arm:
@@ -428,11 +430,12 @@ def apply_arm_now(arm: str, copy: Path) -> None:
 def install_piece(name: str, copy: Path, seen: tuple = ()) -> None:
     """Install one piece in a copy by its own install.py, as applyGHM.py does, after the pieces it refuses to go without
     (applyGHM.needed reads them from its installer). Installers only add, so a need installed twice changes nothing."""
-    folder = APPLY.settings_merge.find_piece(name, G)
+    piece, *args = name.split()      # `x+skills.lang --skill sutra`: a piece's arguments, written as a preset writes them
+    folder = APPLY.settings_merge.find_piece(piece, G)
     for need in APPLY.needed(folder.relative_to(G).as_posix()):
         if need not in seen and need != folder.name:
             install_piece(need, copy, seen + (folder.name,))
-    done = subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(copy)], capture_output=True, text=True,
+    done = subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(copy), *args], capture_output=True, text=True,
                           timeout=1800)
     if done.returncode:
         raise SystemExit(f"STOPPED at {folder.relative_to(G).as_posix()}: {(done.stderr or done.stdout).strip()[-400:]}")
@@ -458,6 +461,10 @@ def arm_selftest() -> bool:
         copy.mkdir()
         apply_arm("x+trim.diff", copy)
         if "trim" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return False
+        apply_arm("x+skills.lang --skill sutra", copy)      # a piece with an argument reaches its installer with it
+        if not (copy / ".claude" / "skills" / "sutra").is_dir() or arm_unknown("x+skills.lang --skill sutra", known) \
+                or arm_sha("x+skills.lang --skill sutra") == arm_sha("x+skills.lang --skill indra"):
             return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
@@ -835,6 +842,11 @@ def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
                     shutil.copyfile(repo / name, work / name)
             if (repo / ".claude/hooks").is_dir():
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
+            # those edits are committed here, on no branch: the gate's Stop hook runs every check of a clone whose commits are
+            # not gated when it meets uncommitted files, and that was timed as the hook's own 300 s, twice (2026-12-31)
+            for words in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "the hooks as they are now"]):
+                subprocess.run(["git", *NOMACHINE, "-c", f"core.hooksPath={os.devnull}", "-c", "user.name=bench", "-c",
+                                "user.email=bench@invalid", "-C", str(work), *words], capture_output=True)
             settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
             board = work / ".claude/switchboard.json"
             if board.is_file():           # kits/limit/switchboard: each slot is timed as the hook it was, beside the board
@@ -1157,6 +1169,7 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench --exam: a late question's fill is pasted, and checked first", fill_selftest),
               ("bench --exam: a copy has no remote", remotes_selftest),
               ("bench --exam: denials by tool, repeats counted", denied_selftest),
+              ("bench --exam: a row says which hooks spoke", spoke_selftest),
               ("bench --exam: a session that works in the real checkout is marked escaped", escaped_selftest),
               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
@@ -1575,7 +1588,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
     start = time.time()
     done = subprocess.run(
         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
-         *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
+         *tools, "--output-format", "stream-json", "--verbose", "--include-hook-events", "--max-turns", "200" if build else "20",
          *(["--resume", session] if session else []),
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
@@ -1586,10 +1599,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
     seconds = round(time.time() - start)
-    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
+    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-{os.getpid()}.jsonl"
     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
     kept.write_text(done.stdout, encoding="utf-8")
-    out, tools, reads, compactions, failed, plan, inputs = {}, {}, {}, 0, 0, {}, []
+    out, tools, reads, compactions, failed, plan, inputs, said = {}, {}, {}, 0, 0, {}, [], []
     for line in done.stdout.splitlines():
         try:
             event = json.loads(line)
@@ -1602,6 +1615,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
             compactions += 1
         elif kind == "system" and event.get("compact_result") == "failed":
             failed += 1
+        elif kind == "system" and event.get("subtype") == "hook_response":
+            said.append(event)
         elif kind == "rate_limit_event":
             plan.update({name: w.get("utilization") for name, w in
                          ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
@@ -1634,7 +1649,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
-        **denied(out.get("permission_denials") or []), **escaped(inputs, repo),
+        **denied(out.get("permission_denials") or []), **escaped(inputs, repo), **spoke(said),
         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
@@ -1691,6 +1706,24 @@ def escaped_selftest() -> bool:
                 and escaped(calls, home, home) == {})
 
 
+def spoke(events: list) -> dict:
+    """`hooks_spoke`: how often a hook said something, by event and tool, from the stream's own hook events. A piece
+    that never spoke in its row's session was installed there, not proven (wake, 2026-12-31): in an `x+<piece>` arm
+    every hook is the piece's or one it needs, so the row shows by itself whether the piece fired."""
+    told: dict = {}
+    for event in events:
+        if str(event.get("output") or event.get("stdout") or "").strip() or event.get("exit_code") == 2:
+            name = str(event.get("hook_name") or event.get("hook_event") or "?")
+            told[name] = told.get(name, 0) + 1
+    return {"hooks_spoke": told} if told else {}
+
+
+def spoke_selftest() -> bool:
+    got = spoke([{"hook_name": "PostToolUse:Bash", "output": "{}"}, {"hook_name": "PostToolUse:Bash", "output": "x"},
+                 {"hook_name": "Stop", "output": " \n"}, {"hook_event": "PreToolUse", "exit_code": 2, "output": ""}])
+    return got == {"hooks_spoke": {"PostToolUse:Bash": 2, "PreToolUse": 1}} and spoke([]) == {}
+
+
 def denied_selftest() -> bool:
     same = {"tool_name": "Bash", "tool_input": {"command": "rm -rf x"}}
     got = denied([same, dict(same), {"tool_name": "Write", "tool_input": {"file_path": "a"}}, "odd"])
@@ -1744,7 +1777,7 @@ def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> st
         newest = {"t": time.strftime("%Y-%m-%dT%H:%M:%S") + " (probe)", "plan_used": plan_probe()}
     if newest is None:
         return ""
-    if newest.get("api_error") == "usage_limit_reached":
+    if newest.get("api_error") == "usage_limit_reached" or (newest.get("plan_used") or {}).get("limit"):
         return f"STOPPED: the newest run ({newest.get('t')}) hit the plan's usage limit; no arm started"
     over = {name: used for name, used in (newest.get("plan_used") or {}).items() if float(used or 0) >= share}
     return (f"STOPPED: the plan's window is at {', '.join(f'{n} {u:.0%}' for n, u in over.items())} ({newest.get('t')}), at or "
@@ -1761,7 +1794,11 @@ def plan_held_selftest() -> bool:
         high = plan_held(0.7, usage, probe=False)
         write([{"t": "1", "plan_used": {"seven_day": 0.1}}, {"t": "2", "api_error": "usage_limit_reached"}])
         limit = plan_held(0.7, usage, probe=False)
-    return low == "" and "seven_day 75%" in high and "usage limit" in limit
+        write([{"t": "1", "plan_used": {"seven_day": 0.999}}])
+        free = plan_held(float("inf"), usage, probe=False)
+        write([{"t": "1", "plan_used": {"seven_day": 1.0, "limit": 1.0}}])
+        limit = limit and plan_held(float("inf"), usage, probe=False)
+    return free == "" and low == "" and "seven_day 75%" in high and "usage limit" in limit
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -3656,7 +3693,18 @@ def meter_selftest() -> bool:
                        check=True, capture_output=True)
         subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "commit",
                         "--no-verify", "-qm", "t"], check=True, capture_output=True)
+        branch = lambda: subprocess.run(["git", "-C", str(repo), "log", "--format=%H", "--all"], capture_output=True, text=True).stdout
+        landed = branch()
+        (repo / ".claude/hooks/say.py").write_text("import subprocess\nprint('edited' + subprocess.run(['git', 'status', '--porcelain'], "
+                                                   "capture_output=True, text=True).stdout)\n", encoding="utf-8")
+        (repo / "new.txt").write_text("not committed\n", encoding="utf-8")
         rows = [line for line in meter(repo, runs=1) if line.startswith("| Stop |")]
+        said = [row["size"] for row in meter_rows(repo, 1) if row["event"] == "Stop"]
+        kept = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout.splitlines()
+        if set(said) != {len("edited\n")} or branch() != landed or len(kept) != 2:
+            print(f"the meter's copy should hold the edits and nothing uncommitted (sizes {said}), and leave the repo as it was: {kept}",
+                  file=sys.stderr)
+            return False
     ok = len(rows) == 2 and all(row.endswith("| 0 |") and "| 0 | 0 |" not in row for row in rows)
     if not ok:
         print("\n".join(rows) or "no Stop rows", file=sys.stderr)
@@ -4881,7 +4929,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=PLAN_STOP, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
-                    "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
+                    "or the newest row hit the usage limit; default none (or GHM_PLAN_STOP): only the limit itself stops")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>+<piece>` (the preset and that piece; `x+<piece>`: the piece alone), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")

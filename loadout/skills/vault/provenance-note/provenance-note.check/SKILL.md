@@ -1,6 +1,6 @@
 ---
 name: provenance-note-check
-description: Check the provenance header of existing vault notes - generated, verified, sources cited in the text, stale_after date and the what-would-kill-it line - and list each note that is missing a field or has gone stale. Use before relying on a note, before reviewing a vault, or when someone asks "where did this come from" or "can I trust this note". Reads only.
+description: Lists vault notes with missing or stale provenance. Use before relying on a note or reviewing a vault, or on "where did this come from" or "can I trust this note". Read only.
 ---
 
 # Provenance note (check)
@@ -33,3 +33,7 @@ WARN:  <note>: UNVERIFIED | stale since <date>
 - Sweep view (asked for stale or unverified notes only): keep the WARN lines, list stale first (oldest first, with `stale since <date> (<days> days)`), then
   unverified by date, headed `SWEEP: <n> stale, <m> unverified, of <total> notes`; `SWEEP: none` if empty.
 - If the check itself says a field is not a date, report that as a FAULT. Do not guess the date.
+
+## When
+
+Check the provenance header of existing vault notes - generated, verified, sources cited in the text, stale_after date and the what-would-kill-it line - and list each note that is missing a field or has gone stale. Use before relying on a note, before reviewing a vault, or when someone asks "where did this come from" or "can I trust this note". Reads only.
