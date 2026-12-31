@@ -8,6 +8,9 @@
     ghm compare --set-baseline <ws>            remember your usual workspace (in $GHM_DATA/compare-baseline.txt)
     ghm compare <ws> --baseline [--brief]      that folder against it; --brief prints one line, or nothing when the
                                                same: the start-hook form (`ghm chain on drift <ws>`)
+    ghm compare <ws> --fresh                   the folder against a throwaway install of the stacks and preset it records:
+                                               what that has and this lacks, or holds with another value. What you
+                                               added yourself is not told
     python loadout/compareGHM.py --selftest
 
 Why: the same request acts differently in two folders, and nobody can say why without opening a dozen files in each.
@@ -220,6 +223,33 @@ def render_fleet(found: dict, everything: bool) -> str:
     return "\n".join(out)
 
 
+def fresh(ws: Path, tmp: Path) -> tuple[list[str], str]:
+    """(what a fresh install of WS's record has and WS lacks, a line each; why it could not be made, "" when it was). In the
+    baton test (2026-12-24) plain sessions compared this way by hand, and found the fault the doctor had missed."""
+    new, record, preset = tmp / "fresh", ws / "config" / "stack.txt", ws / ".claude" / "preset.txt"
+    (new / "config").mkdir(parents=True), (new / ".claude").mkdir()
+    git(new, "init", "-q")
+    runs = []
+    if record.is_file():
+        (new / "config" / "stack.txt").write_bytes(record.read_bytes())
+        runs.append([HERE / "applyGHM.py", new])
+    name = (preset.read_text(encoding="utf-8", errors="replace").split() or [""])[0] if preset.is_file() else ""
+    if name:
+        runs.append([HERE / "presets" / "presetGHM.py", "apply", name, new])
+    if not runs:
+        return [], "it records no stack and no preset"
+    for command in runs:
+        done = subprocess.run([sys.executable, "-B", *map(str, command)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              stdin=subprocess.DEVNULL, env={**os.environ, "GHM_DATA": str(tmp / "data")})
+        if done.returncode:
+            return [], f"{command[0].name} stopped: {((done.stdout + done.stderr).strip().splitlines() or ['it said nothing'])[-1][:200]}"
+    there, here = read(new), read(ws)
+    out = [f"{kind}: {name}" for kind, key in SETS if key != "stack" for name in sorted(set(there[key]) - set(here[key]))]
+    out += [f"settings: {key} is {here['levers'].get(key, 'not set')}, a fresh install sets {value}" for key, value in sorted(there["levers"].items())
+            if here["levers"].get(key) != value and not re.search(r"[/\\]", value)]          # a path is this machine's own
+    return out, ""
+
+
 def brief(name_b: str, rows: list[dict]) -> str:
     """One line for a session start, or '' when nothing differs (a start hook's output is paid for every session)."""
     if not rows:
@@ -262,6 +292,18 @@ def selftest() -> int:
         assert found["a"]["settings"][0] == ['model="sonnet"'], found["a"]
         assert found["b"]["skills"] == ([], ["tdd"]) and "settings" not in found["b"], found["b"]
         assert brief("x", []) == "" and "skills +0/-1" in brief("x", diff(read(c), read(b)))
+        f = Path(tmp, "f")
+        (f / "config").mkdir(parents=True), git(f, "init", "-q")
+        assert fresh(f, Path(tmp, "f0"))[1] == "it records no stack and no preset"
+        assert not subprocess.run([sys.executable, "-B", str(HERE / "applyGHM.py"), str(f), "handoff"], capture_output=True, stdin=subprocess.DEVNULL).returncode
+        assert fresh(f, Path(tmp, "f1")) == ([], ""), "a workspace just installed is not as installed"
+        settings = f / ".claude" / "settings.json"
+        held = json.loads(settings.read_text(encoding="utf-8"))
+        held.setdefault("permissions", {}).setdefault("allow", []).append("Bash(mine)")              # the owner's own: not told
+        gone = {hook_name(h["command"]) for group in held["hooks"].pop("SessionStart") for h in group["hooks"]}
+        settings.write_text(json.dumps(held), encoding="utf-8")
+        lacks = fresh(f, Path(tmp, "f2"))[0]
+        assert gone and set(lacks) == {f"hooks: SessionStart {name}" for name in gone}, (gone, lacks)
         g = Path(tmp, "g")
         g.mkdir()
         for args in (["init", "-q", "--template="], ["config", "user.email", "t@t"], ["config", "user.name", "t"],
@@ -288,6 +330,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("folders", nargs="*", help="two folders (a fleet when more); <folder>@<git rev> reads a commit")
     ap.add_argument("--pr", type=int, help="pull request number: its base against its head, in the one folder given")
     ap.add_argument("--baseline", action="store_true", help="the folder against the one --set-baseline remembered")
+    ap.add_argument("--fresh", action="store_true", help="the one folder given against a fresh install of what it records")
     ap.add_argument("--set-baseline", metavar="FOLDER")
     ap.add_argument("--brief", action="store_true", help="one line, nothing when the same (for a start hook)")
     ap.add_argument("--all", action="store_true", help="list every name, not the first few")
@@ -321,6 +364,26 @@ def main(argv: list[str] | None = None) -> int:
         folder = Path(specs[0] if specs else ".").resolve()
         base, head, title = pr_revs(folder, o.pr)
         specs = [f"{folder.as_posix()}@{base}", f"{folder.as_posix()}@{head}"]
+    if o.fresh:
+        folder = Path(specs[0] if specs else ".").resolve()
+        if not folder.is_dir():
+            print(f"REFUSED: {folder.as_posix()} is not a folder")
+            return 2
+        with tempfile.TemporaryDirectory(prefix="ghm-fresh-") as tmp:
+            lacks, why = fresh(folder, Path(tmp))
+        if why:
+            print(f"REFUSED: no fresh install to hold {folder.as_posix()} against: {why}")
+            return 2
+        if o.json:
+            print(json.dumps({"folder": folder.as_posix(), "lacks": lacks}))
+            return int(bool(lacks))
+        print("\n".join([f"  {line}" for line in lacks] + [f"NOT AS INSTALLED: {len(lacks)} thing{'s' * (len(lacks) != 1)} a fresh install has {'are' if len(lacks) != 1 else 'is'} missing or "
+                                                           f"changed in {folder.as_posix()}" if lacks else f"AS INSTALLED: {folder.as_posix()} has all a fresh install has"]))
+        if lacks:
+            preset = folder / ".claude" / "preset.txt"
+            print(f'next: ghm apply "{folder.as_posix()}"' if (folder / "config" / "stack.txt").is_file() else
+                  f'next: ghm preset apply {preset.read_text(encoding="utf-8").split()[0]} "{folder.as_posix()}"', "  (puts back what is missing; a value you chose is yours to keep)")
+        return int(bool(lacks))
     if len(specs) < 2:
         ap.print_usage()
         return 2

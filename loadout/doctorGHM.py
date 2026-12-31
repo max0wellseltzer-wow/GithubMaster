@@ -1013,6 +1013,14 @@ def catch_up(repo: Path, remote: bool | None = None, run=None) -> str:
             "running it again in the background (cloudGHM.py). Its hooks reach the next session")
 
 
+def held_jobs(repo: Path) -> str:
+    """The jobs git holds that wait for the owner or can go on (batonGHM), one line; "" in the many repos that hold none."""
+    if not git(repo, ("for-each-ref", "--format=%(refname)", "refs/heads/baton-held", "refs/remotes/origin/baton-held"))[0]:
+        return ""
+    import batonGHM
+    return batonGHM.held_note(str(repo))
+
+
 def cloud_fault(repo: Path, remote: bool | None = None) -> list[str]:
     """In a cloud session (CLAUDE_CODE_REMOTE=true), what the setup's receipt says (cloudGHM.py writes it in the
     repo's git folder): no receipt means the environment's setup script never ran cloudGHM.py; a receipt naming a
@@ -1875,7 +1883,7 @@ if __name__ == "__main__":
                 f"doctorGHM: took {len(gone)} twin hooks out of .claude/settings.local.json ({', '.join(gone)}): .claude/settings.json "
                 "runs each already. This session still runs them twice; the next start runs each once. Old file: settings.local.json.bak"
                 if gone else "") if line)
-            busy = "\n".join(line for line in (busy, occupied(repo, event), catch_up(repo) if repo else "") if line)
+            busy = "\n".join(line for line in (busy, occupied(repo, event), catch_up(repo) if repo else "", held_jobs(repo) if repo else "") if line)
         except (Exception, SystemExit) as error:   # a doctor that cannot examine (a record it cannot read) says so;
                                                     # it never stops a session from starting
             found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]

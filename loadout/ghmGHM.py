@@ -5,8 +5,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
-    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and fab0 holds it
-                                     while it waits for the owner, a clock or another session (batonGHM)
+    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and git (hold)
+    ghm baton waiting                    or fab0 holds it while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
@@ -1320,6 +1320,8 @@ def status() -> int:
         print("alive: every piece is present, current and running")
         print("next: nothing to repair. `ghm brief` is the brief to fill in before a task; "
               + said("`ghm usage {ws}`", repo) + " what its sessions spent")
+    if held := own_tools()[1].held_jobs(repo):
+        print(held)
     print("every command: ghm help")
     print(OWN_WORDS)
     return 1 if found else 0

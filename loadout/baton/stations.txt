@@ -9,6 +9,7 @@
 #     unsure /re/            ... that the tool has too little to say either way (wins over all)
 #     say /re/               the line that IS the answer: the last match, or the first with `first`; none: the last line
 #     count /re (\d+)/       how many
+#     more /re/              lines the owner needs beside the answer when the next step asks for a yes (five at most)
 #     writes                 it changes files       pays   it spends money: refused without --yes
 #
 # clear: nothing to do.  found: a decision or a repair waits.  unsure: the tool cannot tell.  broke: it did not run.
@@ -22,6 +23,7 @@ fix-plan: ghm fix {ws} --plan
   found /: \d+ faults?$/
   say /: \d+ faults?$|NOTHING TO FIX/
   count /: (\d+) faults?$/
+  more /^    (    )?\S/
 
 fix: ghm fix {ws}
   exit 1 found
@@ -31,7 +33,6 @@ fix: ghm fix {ws}
 
 latest: ghm latest {ws}
   exit 1 found
-  clear /^GHM OK/
   found /^GHM CHECK/
   say /^GHM (OK|CHECK)/
 
@@ -50,9 +51,9 @@ surface: bench surfaceGHM.py
 
 contract: bench contractdiffGHM.py
   exit 1 found
-  found /[1-9]\d* promises no case shows/
+  found /[1-9]\d* promised words no snapshot shows/
   say /contradictions between/
-  count /(\d+) promises no case shows/
+  count /(\d+) promised words no snapshot shows/
 
 drift: ghm fleet drift {*}
   exit 1 found
@@ -64,6 +65,13 @@ compare: ghm compare {1} {2}
   exit 1 found
   say /^(DIFFERENT|SAME|DRIFT)/
   count /DIFFERENT: (\d+)/
+
+fresh: ghm compare {ws} --fresh
+  exit 1 found
+  exit 2 unsure
+  say /^(NOT AS INSTALLED|AS INSTALLED|REFUSED)/
+  count /NOT AS INSTALLED: (\d+)/
+  more /^  \S+.*: /
 
 bisect: ghm bisect {ws}
   exit 1 unsure
@@ -125,6 +133,7 @@ collisions: ghm fleet collisions {*}
   say /CONFLICT|clean|usage/
 
 strays: load ../workshop/vaults/upkeep/strays.py --code
+  unsure /looked at 0 branches/
   found /^[1-9]\d* new files/
   say /master never held/
   count /^(\d+) new files/
@@ -136,14 +145,14 @@ tune: ghm tune {ws}
 
 prune: ghm prune
   unsure /no transcript: nothing can be said/
-  found /: [1-9]\d* of \d+ installed pieces unheard/
-  say /unheard/
+  found /, [1-9]\d* (woke and changed nothing|never spoke)|: [1-9]\d* of \d+ installed pieces unheard/
+  say /installed pieces/
   count /: (\d+) of \d+ installed/
 
 rhythm: ghm rhythm {ws}
   unsure /^NOT ENOUGH/
-  found /cheapest/
-  say /NOT ENOUGH|cheapest/
+  found /^CHEAPEST/
+  say /^(NOT ENOUGH|CHEAPEST)/
 
 heard: bench heardGHM.py
   exit 1 found
@@ -215,6 +224,12 @@ away: ghm away {1} --max-usd {2}
 
 nightshift: ghm nightshift run
   pays
+
+master-ci: load batonGHM.py ci {repo} HEAD
+  exit 1 found
+  exit 3 unsure
+  say /^CI /
+  count /(\d+) red/
 
 ci: load batonGHM.py ci {repo} --ws {ws}
   exit 1 found

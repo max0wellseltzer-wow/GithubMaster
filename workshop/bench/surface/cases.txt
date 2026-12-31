@@ -125,3 +125,5 @@
 93-workbench       | workbench --help
 94-workbench-forget | workbench forget {new}/nowhere
 95-mcp             | mcp <<< {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}
+96-baton-waiting | baton waiting --ws {ws}
+97-compare-fresh | compare {ws} --fresh
