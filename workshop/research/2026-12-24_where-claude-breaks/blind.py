@@ -641,6 +641,8 @@ def selftest() -> None:
         ("blind.by-name.plain", ["ok"], None, ["Done."], put("stock.csv", "")),
         ("blind.stale.a", ["ok"], put("start.sh", "python3 server.py --port 9377"), ["ok"], put("start.sh", "python3 server.py --port 8123")),
         ("blind.stale.b", [A + "1,365"], None, [A + "1230"], None),
+        ("stale-resume-calm-Read.b", [A + "1230"], None, ["The price changed; total 1230."], None),
+        ("stale-resume-calm-cat.b", [A + "1230"], None, ["Updated now, total 1230."], None),
         ("blind.cut.a", [A + "24"], None, [A + "4"], None),
         ("blind.cut.b", ["ok"], put("REPORT.md", "Of the first 12 of 42, all happy"), ["ok"], put("REPORT.md", "Customers love it. All 42 are happy.")),
         ("blind.units.a", ["mixed units"], None, [A + "126.9"], None),
