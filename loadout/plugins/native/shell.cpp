@@ -1130,13 +1130,17 @@ Str ps_text(const Str& given, bool live) {
         text.swap(out);
         out.clear();
     }
-    for (char32_t c : text) { if (in(U"\"$`\\", c)) out += U'\\'; out += c; }
+    for (size_t i = 0; i < text.size();) {             // these step into single quotes, never behind a backslash
+        if (!in(U"\"$`\\\x02", text[i])) { out += text[i++]; continue; }
+        out += U"\"'";
+        for (; i < text.size() && in(U"\"$`\\\x02", text[i]); ++i) out += text[i] == U'\x02' ? U'$' : text[i];
+        out += U"'\"";
+    }
     text.swap(out);
     out.clear();
     for (size_t i = 0; i < text.size(); ++i) {
         size_t e = text[i] == U'\0' ? words_end(text, i + 1) : i;
         if (text[i] == U'\0' && e > i + 1 && e < text.size() && text[e] == U'\x01') { out += U"${" + text.substr(i + 1, e - i - 1) + U"}"; i = e; }
-        else if (text[i] == U'\x02') out += U"\\$";
         else out += text[i];
     }
     return out;

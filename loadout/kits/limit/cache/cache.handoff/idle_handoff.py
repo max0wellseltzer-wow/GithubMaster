@@ -60,9 +60,17 @@ except ImportError:
     _writes = lambda block: [str((block.get("input") or {}).get("file_path"))] * bool(  # noqa: E731
         block.get("name") in ("Edit", "Write", "MultiEdit", "NotebookEdit") and (block.get("input") or {}).get("file_path"))
 
-WAIT = int(os.environ.get("GHM_HANDOFF_WAIT", "3000"))
-FLOOR = int(os.environ.get("GHM_HANDOFF_FLOOR", "100000"))
-SIZE = int(os.environ.get("GHM_HANDOFF_SIZE", "290000"))
+def number(name: str, usual: int) -> int:
+    """A limit from the environment; words in its place keep the usual one (a hook that ends in a traceback guards nothing)."""
+    try:
+        return int(os.environ.get(name) or usual)
+    except ValueError:
+        return usual
+
+
+WAIT = number("GHM_HANDOFF_WAIT", 3000)
+FLOOR = number("GHM_HANDOFF_FLOOR", 100000)
+SIZE = number("GHM_HANDOFF_SIZE", 290000)
 SETTLE, STEP, QUIET, AGAIN = 20, 30, 1200, 100000    # s for the last message to land; s between looks; s a stop is its own; tokens
 KNOWN = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # the folders layout.project reads the newest handoff from
 EMPTY, END = "(to write)", "<!-- end of the block written by code -->"

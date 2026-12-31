@@ -161,6 +161,16 @@ def plain(top: Path) -> None:
     (top / "sub").mkdir()
 
 
+def gone(top: Path) -> None:
+    """A remote whose branch `merged` is all on its main, and whose `topic` is not."""
+    trunk(top)
+    git(top, "checkout", "-q", "feature")
+    for ref in ("main", "merged"):
+        git(top, "update-ref", "refs/remotes/origin/" + ref, "main")
+    git(top, "commit", "-q", "--allow-empty", "-m", "y")
+    git(top, "update-ref", "refs/remotes/origin/topic", "feature")
+
+
 def trunk(top: Path) -> None:
     """On main with a commit, a second branch, and a repo of its own in sub/ on master."""
     (top / "sub").mkdir()
@@ -206,6 +216,13 @@ CASES = {
                         lambda t: pushing(), {}),
     "mainpush_refuse (on main)": ("guards/mainpush/mainpush.refuse/mainpush_refuse.py", [], trunk,
                                   lambda t: pushing(), {}),
+    "mainpush_refuse (a remote)": ("guards/mainpush/mainpush.refuse/mainpush_refuse.py", [], gone, lambda t: [
+        *[bash(c) for c in ("git push origin :merged", "git push origin --delete merged", "git push -d origin topic", "git push origin :merged :topic",
+                            "git push origin :unseen", "git push origin --delete main", "git -C sub push origin :merged", "git push origin -d merged feature",
+                            "pwsh -c 'git push origin main'", "cmd /c \"git push origin main\"", "echo cmd", "echo pwsh; git push origin topic")],
+        *[{**bash(c), "tool_name": tool} for tool in ("PowerShell", "Monitor") for c in (
+            "git push origin main", "iex 'git push origin main'", "Start-Process git 'push origin main'", "Write-Output 'git push origin main'",
+            "git push origin topic", "git `\n push origin main", "git push origin :merged", "ls")]], {}),
     "bigwrite_cap": ("guards/bigwrite/bigwrite.cap/bigwrite_cap.py", [], plain, lambda t: [
         write(str(t / "a.txt"), "small"), write(str(t / "big.bin"), "x" * 1_000_001),
         write(str(t / "scratch/big.txt"), "x" * 1_000_001), write("data/n.bin", "a\0b"), write("n.bin", "a\0b"),

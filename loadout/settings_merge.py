@@ -489,6 +489,13 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
     return copied
 
 
+def our_git_hook(text: str) -> bool:
+    """Is this whole hook one that git_hook wrote (as it writes it now, or in the four lines it wrote until 2026-12-28)? One
+    with a line of somebody's own in it is not: nothing here may write over it or take it out."""
+    return bool(re.fullmatch(r"#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder\.[^\n]*\n"
+                             r'(?:PY=[^\n]*\nexec [^\n]*|for PY in [^\n]*; done\nexit 0)\n?', text.replace("\r\n", "\n")))
+
+
 def git_hook(repo: Path, name: str, scripts: list) -> str:
     """A plain git hook (`name`: pre-push, pre-commit), for a person or a tool outside Claude Code. `scripts` are
     files (paths), copied with kits/hookkit.py into <git folder>/ghm-githooks/ (never tracked, never in the work
@@ -514,9 +521,10 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
     ours = '#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
     # tried before it is trusted: on Windows `python3` is often a stub that only opens the Store, and would stop every commit
-    body = ours + (f'for PY in python3 python py; do\n  "$PY" -S -c "" 2>/dev/null && exec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\ndone\nexit 0\n')
+    # four lines in all: `ghm uninstall` knows a hook of ours by them
+    body = ours + f'for PY in python3 python py; do "$PY" -S -c "" 2>/dev/null && exec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"; done\nexit 0\n'
     hook = hooks / name
-    if hook.is_file() and not hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n").startswith(ours):
+    if hook.is_file() and not our_git_hook(hook.read_text(encoding="utf-8", errors="replace")):
         return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
     hooks.mkdir(parents=True, exist_ok=True)
     hook.write_text(body, encoding="utf-8", newline="\n")

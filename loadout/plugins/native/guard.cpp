@@ -409,6 +409,21 @@ std::string stands(const Argv& w, const fs::path& where, const Now& now) {     /
     }
     return target(name);
 }
+
+bool kept_elsewhere(const fs::path& at, const std::string& name) {      // hookkit.kept_elsewhere(remote=True)
+    auto ours = [&](const std::string& ref) {                           // refs/remotes/<remote>/<name>
+        size_t k = begins(ref, "refs/remotes/") ? ref.find('/', 13) : ALL;
+        return k != ALL && k > 13 && ref.substr(k + 1) == name;
+    };
+    bool any = false;
+    for (const std::string& ref : py::split(kit::git(at, "for-each-ref --format=" + kit::arg("%(refname)")))) {
+        if (!ours(ref)) continue;
+        any = true;
+        Argv held = py::split(kit::git(at, "for-each-ref --contains " + kit::arg(ref) + " --format=" + kit::arg("%(refname)")));
+        if (std::none_of(held.begin(), held.end(), [&](const std::string& r) { return begins(r, "refs/remotes/") && !ours(r); })) return false;
+    }
+    return any;
+}
 }  // namespace
 
 GHM_HOOK(mainpush_refuse) {
@@ -507,7 +522,7 @@ GHM_HOOK(mainpush_refuse) {
         if (std::any_of(names.begin(), names.end(), trunk))
             return refuse("Pushing to main or master is refused. Push a branch and open a pull request.");
         forced_seen = forced_seen || got.forced;
-        deleted_seen = deleted_seen || got.deleted;
+        deleted_seen = deleted_seen || (got.deleted && !std::all_of(names.begin(), names.end(), [&](const std::string& n) { return kept_elsewhere(dir, n); }));
     }
     if (unread_seen)
         return ask("[mainpush.refuse] This push names its branch by a $(...) or a variable the guard cannot read, "

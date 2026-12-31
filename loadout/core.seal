@@ -1,7 +1,7 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	b1af0c8732875d0b	2026-12-30	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 75c27b1f1
-moments.base	7ba54b3acd4bb3e1	2026-12-30	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes of 2026-12-29 (#648, #580, #566)
-keel.os	0030131d513b78ef	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+shared	f0b64fd336b20418	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
+moments.base	75beb45b6b850192	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
+keel.os	71d88a80006a27b7	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 trim.pointer	389a1b73b280cbbb	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
@@ -9,7 +9,7 @@ compact.window	7ecc782450843d0f	2026-12-28	Lock them in (the owner, 2026-12-27)	
 deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-secrets.githook	8bd86268167faeb4	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
+secrets.githook	d5d674bab2e210ba	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
 secrets.write	b9ac4a7fc20f8dd3	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
 envdump.refuse	ed59accb5556fa1f	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
 guard.rmroot	24d501aa76e55a98	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
