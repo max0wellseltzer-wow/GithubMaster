@@ -833,18 +833,25 @@ def smoke(only: str | None = None, say=print, exported: bool = False, native: bo
 
 
 def selftest_smoke() -> list:
-    """smoke_hooks sees a hook that raises and one that writes into GithubMaster; a quiet hook passes."""
-    probe = HERE / ".smoke-probe"
+    """smoke_hooks sees a hook that raises and one that writes into GithubMaster; a quiet hook passes.
+    The write goes to a stand-in for loadout/: in the real one it was there for a moment, and `ghm play`, asked beside this
+    selftest whether anything leaked, named it and failed the surface proof (2026-12-31)."""
+    global LOADOUT
     quiet = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "pass"'}]}]}
     got = smoke_hooks("t", quiet, say=lambda *_: None)
     bad = [f"a quiet hook failed: {got}"] * bool(got)
     loud = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "raise SystemExit(5)"'}]},
                      {"hooks": [{"type": "command",
-                                 "command": f'"{sys.executable}" -c "open(r\'{probe}\', \'w\')"'}]}]}
-    try:
-        found = " | ".join(smoke_hooks("t", loud, say=lambda *_: None))
-    finally:
-        probe.unlink(missing_ok=True)
+                                 "command": f'"{sys.executable}" -c "open(r\'{{probe}}\', \'w\')"'}]}]}
+    real = LOADOUT
+    with tempfile.TemporaryDirectory(prefix="smoke-loadout-") as stand_in:
+        write = loud["Stop"][1]["hooks"][0]
+        write["command"] = write["command"].replace("{probe}", str(Path(stand_in, ".smoke-probe")))
+        LOADOUT = Path(stand_in)
+        try:
+            found = " | ".join(smoke_hooks("t", loud, say=lambda *_: None))
+        finally:
+            LOADOUT = real
     bad += [f"a hook exiting 5 was not caught: {found}"] * ("exit 5" not in found)
     bad += [f"a write into loadout/ was not caught: {found}"] * (".smoke-probe in GithubMaster" not in found)
     bad += ["bad JSON on stdout passed"] * (not spoke_wrong("Stop", '{"decision": '))

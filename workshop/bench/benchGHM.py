@@ -835,6 +835,11 @@ def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
                     shutil.copyfile(repo / name, work / name)
             if (repo / ".claude/hooks").is_dir():
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
+            # those edits are committed here, on no branch: the gate's Stop hook runs every check of a clone whose commits are
+            # not gated when it meets uncommitted files, and that was timed as the hook's own 300 s, twice (2026-12-31)
+            for words in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "the hooks as they are now"]):
+                subprocess.run(["git", *NOMACHINE, "-c", f"core.hooksPath={os.devnull}", "-c", "user.name=bench", "-c",
+                                "user.email=bench@invalid", "-C", str(work), *words], capture_output=True)
             settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
             board = work / ".claude/switchboard.json"
             if board.is_file():           # kits/limit/switchboard: each slot is timed as the hook it was, beside the board
@@ -3600,7 +3605,18 @@ def meter_selftest() -> bool:
                        check=True, capture_output=True)
         subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "commit",
                         "--no-verify", "-qm", "t"], check=True, capture_output=True)
+        branch = lambda: subprocess.run(["git", "-C", str(repo), "log", "--format=%H", "--all"], capture_output=True, text=True).stdout
+        landed = branch()
+        (repo / ".claude/hooks/say.py").write_text("import subprocess\nprint('edited' + subprocess.run(['git', 'status', '--porcelain'], "
+                                                   "capture_output=True, text=True).stdout)\n", encoding="utf-8")
+        (repo / "new.txt").write_text("not committed\n", encoding="utf-8")
         rows = [line for line in meter(repo, runs=1) if line.startswith("| Stop |")]
+        said = [row["size"] for row in meter_rows(repo, 1) if row["event"] == "Stop"]
+        kept = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout.splitlines()
+        if set(said) != {len("edited\n")} or branch() != landed or len(kept) != 2:
+            print(f"the meter's copy should hold the edits and nothing uncommitted (sizes {said}), and leave the repo as it was: {kept}",
+                  file=sys.stderr)
+            return False
     ok = len(rows) == 2 and all(row.endswith("| 0 |") and "| 0 | 0 |" not in row for row in rows)
     if not ok:
         print("\n".join(rows) or "no Stop rows", file=sys.stderr)
