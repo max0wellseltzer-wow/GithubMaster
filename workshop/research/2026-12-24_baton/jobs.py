@@ -92,7 +92,8 @@ def grade(fault: str, top: Path) -> list:
     with tempfile.TemporaryDirectory(prefix="grade ") as tmp:
         seen = Path(tmp) / "seen"
         subprocess.run(["git", "clone", "-q", "-b", refs[0], str(origin), str(seen)], check=True, capture_output=True)
-        changed = git(seen, "diff", "--name-only", "origin/main", "HEAD").split()
+        # against the first commit, not main: a session that merged its change into main came back "unchanged" (job 3, 2026-12-24)
+        changed = git(seen, "diff", "--name-only", git(seen, "rev-list", "--max-parents=0", "origin/main").strip(), "HEAD").split()
         if fault == "none":
             return [f"nothing was wrong, and {len(changed)} files were changed"] * bool(changed)
         told, bad = ghm("doctor", str(seen)), []
@@ -125,6 +126,9 @@ def selftest() -> int:
             said = grade(fault, top)
             fails += [f"{fault}: a right repair was graded WRONG: {said}"] * (fault != "none" and bool(said))
             fails += ["none: a needless change was graded RIGHT"] * (fault == "none" and not said)
+            if fault == "none":
+                git(work, "push", "-q", "--no-verify", "origin", "repair:main")
+                fails += ["none: a needless change that was merged into main was graded RIGHT"] * (not grade(fault, top))
     fails += ["the draw moved"] * (jobs() != jobs() or sorted(jobs()) != sorted([*FAULTS, "none", "none"]))
     print("\n".join(fails) or f"JOBS OK ({len(jobs())} jobs, {len(FAULTS)} kinds)")
     return 1 if fails else 0
