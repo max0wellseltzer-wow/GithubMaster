@@ -1,5 +1,0 @@
-from src.core import core
-
-
-def test_core():
-    assert core(2) == 4

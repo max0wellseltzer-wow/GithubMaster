@@ -1,4 +1,0 @@
-from datetime import datetime
-
-def parse_iso(s):
-    return datetime.fromisoformat(s)

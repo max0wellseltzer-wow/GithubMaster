@@ -1,3 +1,0 @@
-# command: ghm almanac --repo {new}
-GithubMaster almanac: no commits yet.
-[exit 0]
