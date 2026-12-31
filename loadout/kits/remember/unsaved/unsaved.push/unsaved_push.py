@@ -488,6 +488,7 @@ def reply(ev: dict, push: bool = True) -> dict | None:
     name = ev.get("hook_event_name")
     if name not in ("Stop", "SessionEnd"):
         return None
+    push = push and not os.environ.get("GHM_NO_UPLOAD")     # the hook meter: a run that is only timed uploads nothing
     start = Path(ev.get("cwd") or os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
     session = re.sub(r"[^A-Za-z0-9_-]", "", str(ev.get("session_id") or "session"))[:36] or "session"
     checkouts, scan = repos(start)
@@ -560,6 +561,10 @@ def selftest() -> int:
     (top / "src.py").write_text("x = 1\n", encoding="utf-8")
     (top / ".env").write_text("TOKEN=1\n", encoding="utf-8")
     (top / "notes.txt").write_text("key: " + "gh" + "p_" + "a" * 36 + "\n", encoding="utf-8")
+    os.environ["GHM_NO_UPLOAD"] = "1"
+    reply(ev(sid="timed"))
+    del os.environ["GHM_NO_UPLOAD"]
+    bad += ["a run that is only timed uploaded something"] * (remote_refs() != ["refs/heads/master"])
     said = reply(ev())
     refs = remote_refs()
     bad += ["files snapshot was not pushed to refs/backup"] * ("refs/backup/s1/files/work" not in refs)

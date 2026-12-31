@@ -856,7 +856,9 @@ def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
                                             "timeout": slot.get("timeout", 600)}]}
                         settings.setdefault("hooks", {}).setdefault(slot["event"], []).append(
                             {"matcher": slot["matcher"], **group} if slot.get("matcher") else group)
-            env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix())
+            # GHM_NO_UPLOAD: unsaved.push finds the real checkout from this copy of it. Timed as part of the switchboard, its
+            # SessionEnd put the owner's unfinished files on the branch of an open pull request (2026-12-31)
+            env = dict(os.environ, CLAUDE_PROJECT_DIR=work.as_posix(), GHM_NO_UPLOAD="1")
             for event, tool in METERED:
                 payload = json.dumps(event_payload(work, event, tool))
                 for group in settings.get("hooks", {}).get(event, []):
@@ -3635,10 +3637,12 @@ def meter_selftest() -> bool:
         repo = Path(folder) / "repo"
         (repo / ".claude/hooks").mkdir(parents=True)
         (repo / ".claude/hooks/say.py").write_text("print('said')\n", encoding="utf-8")
+        (repo / ".claude/hooks/end.py").write_text("import os\nprint(os.environ.get('GHM_NO_UPLOAD'))\n", encoding="utf-8")
         shell = 'F="$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"; [ -f "$F" ] && python -S -B "$F" || true'
         plain = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/hooks/say.py"'
         (repo / ".claude/settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [
-            {"type": "command", "command": shell}, {"type": "command", "command": plain}]}]}}), encoding="utf-8")
+            {"type": "command", "command": shell}, {"type": "command", "command": plain}]}], "SessionEnd": [{"hooks": [
+                {"type": "command", "command": plain.replace("say.py", "end.py")}]}]}}), encoding="utf-8")
         subprocess.run(["git", "init", "-q", "--template=", str(repo)], check=True, capture_output=True)
         subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "add", "."],
                        check=True, capture_output=True)
@@ -3650,7 +3654,11 @@ def meter_selftest() -> bool:
                                                    "capture_output=True, text=True).stdout)\n", encoding="utf-8")
         (repo / "new.txt").write_text("not committed\n", encoding="utf-8")
         rows = [line for line in meter(repo, runs=1) if line.startswith("| Stop |")]
-        said = [row["size"] for row in meter_rows(repo, 1) if row["event"] == "Stop"]
+        timed = meter_rows(repo, 1)
+        said = [row["size"] for row in timed if row["event"] == "Stop"]
+        if [row["size"] for row in timed if row["event"] == "SessionEnd"] != [len("1\n")]:
+            print("a hook that is only timed was not told to upload nothing", file=sys.stderr)
+            return False
         kept = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout.splitlines()
         if set(said) != {len("edited\n")} or branch() != landed or len(kept) != 2:
             print(f"the meter's copy should hold the edits and nothing uncommitted (sizes {said}), and leave the repo as it was: {kept}",
