@@ -2,7 +2,7 @@
 import json, os, pty, shutil, subprocess, sys, tempfile, time
 MISSING = "timeout setsid flock nproc tac md5sum sha1sum sha224sum sha256sum sha384sum sha512sum shuf numfmt ionice chrt taskset lscpu free ss ip systemctl journalctl strace ltrace lsb_release apt-get apt dpkg getent runuser".split()
 ALSO = "realpath readlink shasum md5 seq truncate jq rg gsed gdate gtimeout ggrep gtar python python3 bash zsh pgrep pkill lsof script sw_vers perl column tree watch wget curl node npm gh".split()
-D = tempfile.mkdtemp(); os.chdir(D)
+HOME = os.getcwd(); D = tempfile.mkdtemp(); os.chdir(D)
 open("f", "w").write("a\nb\nabc\n"); open("g", "w").write("one two\n"); os.mkdir("d"); open("d/x", "w").write("x" * 3000)
 SH = r"""
 sed -i s/a/b/ f
@@ -377,5 +377,5 @@ for env in ({"COLUMNS": "80"}, {"COLUMNS": "200"}, {"COLUMNS": ""}, {"COLUMNS": 
 ask_width("COLUMNS=80 args", ["-o", "pid=,args="], env={"COLUMNS": "80"}, stdin=N, stderr=P); ask_width("plain -A like", [], stdin=N, stderr=P); ask_width("-f", ["-f"], stdin=N, stderr=P); ask_width("u", ["-u" if 0 else "u"], stdin=N, stderr=P)
 p.kill(); p.wait()
 out["env"] = [0, json.dumps({k: os.environ.get(k) for k in ("COLUMNS", "TERM", "TMPDIR", "PATH", "SHELL", "LANG", "LC_ALL")}), sys.version]
-os.chdir("/"); shutil.rmtree(D, ignore_errors=True)
+os.chdir(HOME); shutil.rmtree(D, ignore_errors=True)
 json.dump(out, open(sys.argv[1], "w") if len(sys.argv) > 1 else sys.stdout, indent=0)
