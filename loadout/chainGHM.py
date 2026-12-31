@@ -59,6 +59,7 @@ import argparse
 import ast
 import difflib
 import json
+import os
 import re
 import shlex
 import shutil
@@ -336,11 +337,12 @@ def as_ghm(words: list, limit: float = STEP_TIMEOUT) -> tuple[int, str]:
     if words[:1] == ["deck"] and not deck:
         return 2, "STOPPED: deck is not on PATH (install Deck, or take this step out)"
     command = [deck, *words[1:]] if deck else [sys.executable, "-B", str(LOADOUT / "ghmGHM.py"), *words]
+    import warmrun
     try:
-        done = subprocess.run(command, capture_output=True, text=True,
-                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=max(limit, 0.01))
+        done = warmrun.limited(command, max(limit, 0.01), capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
-        return 2, f"STOPPED: still running after {round(limit)} seconds, so it was left"
+        return 2, f"STOPPED: still running after {round(limit)} seconds, so it was ended"
     return done.returncode, (done.stdout + done.stderr).strip()
 
 
@@ -927,6 +929,16 @@ def selftest() -> int:
         problems.append("the deck phrases do not read back as deck steps")
     real_which, shutil.which = shutil.which, lambda name: None
     try:
+        if os.name != "nt":            # a step past its time goes with what it started: here a deck that starts a sleep
+            with tempfile.TemporaryDirectory() as tmp:
+                deck, pid = Path(tmp) / "deck", Path(tmp) / "pid"
+                deck.write_text(f"#!/bin/sh\nsleep 60 &\necho $! > '{pid}'\nwait\n", encoding="utf-8")
+                deck.chmod(0o755)
+                shutil.which = lambda name: str(deck)
+                import warmrun
+                if as_ghm(["deck", "brief"], 1)[0] != 2 or warmrun.running(int(pid.read_text(encoding="utf-8"))):
+                    problems.append("a step past its time was ended, and what it had started runs on")
+                shutil.which = lambda name: None
         if as_ghm(["deck", "brief"])[0] != 2:
             problems.append("a deck step with no deck on PATH was not stopped")
     finally:

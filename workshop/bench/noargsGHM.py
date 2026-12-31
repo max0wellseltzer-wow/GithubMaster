@@ -4,6 +4,7 @@ how to use it: no traceback, no hang, no write into the repo. Every *GHM.py run 
 does nothing else (on 2026-12-24 `cloudGHM.py --help` set the whole container up, and 36 more ran their report).
 
     python -B workshop/bench/noargsGHM.py        # sweep; prints NOARGS HOLDS: N scripts, or one line per fault
+    python -B workshop/bench/noargsGHM.py --selftest
 """
 import ast
 import os
@@ -16,6 +17,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "loadout"))
+import warmrun  # noqa: E402
 SKIP = ("archived",)
 TIMEOUT = 15
 SELF = {"workshop/bench/verifyGHM.py", "workshop/bench/noargsGHM.py"}   # verify runs this sweep: no recursion
@@ -52,8 +55,8 @@ def run(job, timeout=TIMEOUT):
     with tempfile.TemporaryDirectory() as t:
         env = dict(os.environ, HOME=t, PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1")
         try:
-            p = subprocess.run([sys.executable, "-B", str(Path(copy) / rel), *words], cwd=t, env=env, stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True, timeout=timeout)
+            p = warmrun.limited([sys.executable, "-B", str(Path(copy) / rel), *words], timeout, cwd=t, env=env, stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True)
         except subprocess.TimeoutExpired as e:
             if words:
                 return f"{rel}: hangs with --help ({timeout}s); print the docstring and exit 0"
@@ -70,6 +73,19 @@ def run(job, timeout=TIMEOUT):
     if not text:
         return f"{rel}: prints nothing with no arguments (exit {p.returncode}); print usage and a next step"
     return None
+
+
+def selftest():
+    """A script that hangs is called one, and what it started goes with it (metabolismGHM's four workers stayed, 2026-12-31)."""
+    with tempfile.TemporaryDirectory() as copy:
+        pid = Path(copy) / "pid"
+        Path(copy, "hangs.py").write_text("import subprocess, sys, time\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                                          f"open({str(pid)!r}, 'w').write(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
+        said = run(("hangs.py", copy, "--help"), 3) or ""
+        bad = ["a script that hangs was not called one"] * ("hangs with --help" not in said)
+        bad += ["a script stopped at its limit left what it had started running"] * warmrun.running(int(pid.read_text()))
+    print("\n".join(bad) if bad else "NOARGS SELFTEST OK")
+    return 1 if bad else 0
 
 
 def main():
@@ -99,4 +115,4 @@ def main():
 if __name__ == "__main__":
     if sys.argv[1:2] in (["--help"], ["-h"]):
         sys.exit(print(__doc__))
-    sys.exit(main())
+    sys.exit(selftest() if "--selftest" in sys.argv[1:] else main())

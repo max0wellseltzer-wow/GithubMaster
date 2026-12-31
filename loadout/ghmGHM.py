@@ -307,9 +307,11 @@ CLINIC_WAIT = 20                                       # seconds; slower than th
 def clinic_count(repo: Path, runner=None) -> int | None:
     """How many findings the start clinicians have on a workspace (lines with `needle:`, the clinic's finding format);
     None when they could not say in CLINIC_WAIT seconds. For `ghm api status`: a number on each workspace's card."""
-    runner = runner or (lambda: subprocess.run([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK],
-                                               capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                               stdin=subprocess.DEVNULL, timeout=CLINIC_WAIT).stdout)
+    def ask() -> str:
+        import warmrun                                 # loadout/ is this file's folder; a clinician goes with the clinic
+        return warmrun.limited([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK], CLINIC_WAIT,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
+    runner = runner or ask
     try:
         return sum("needle:" in line for line in runner().splitlines())
     except (Exception, SystemExit):
@@ -2156,6 +2158,15 @@ def selftest() -> int:
             if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
                     or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
+            from unittest import mock
+            import warmrun
+            slow, pid = Path(tmp) / "slow.py", Path(tmp) / "slow.pid"      # a slow clinic is stopped with the clinician it started
+            slow.write_text("import subprocess, sys, time\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                            f"open({str(pid)!r}, 'w').write(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
+            with mock.patch.dict(globals(), tool=lambda name: slow, CLINIC_WAIT=3):
+                counted = clinic_count(Path(tmp))
+            if counted is not None or warmrun.running(int(pid.read_text(encoding="utf-8"))):
+                problems.append("api status stopped a slow clinic and left the clinician it had started running")
             first, second = started.result()
             if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
                     or "ghm fix repaired" not in first.stdout or second.stdout.strip():

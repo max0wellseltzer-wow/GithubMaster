@@ -64,7 +64,6 @@ import os
 import random
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -75,6 +74,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 LOADOUT = HERE.parents[1] / "loadout"            # GithubMaster/workshop/bench -> GithubMaster/loadout
 sys.path.insert(0, str(LOADOUT))
+import warmrun  # noqa: E402
 import settings_merge  # noqa: E402  (find_piece: a piece by its name, at any depth)
 
 CUT = 60                                          # a selftest over this many seconds is skipped
@@ -321,36 +321,15 @@ def run_selftest(files: list[Path], timeout: float) -> tuple[str, float, str]:
     """Run each selftest file. Returns (pass | fail | timeout, seconds, the last line of its error output)."""
     began, why = time.time(), ""
     for path in files:
-        proc = subprocess.Popen([sys.executable, "-B", str(path), "--selftest"], cwd=str(path.parent), stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=ENV,
-                                start_new_session=True)               # its own process group: stop() ends all of it
-        try:
-            _, said = proc.communicate(timeout=timeout)
+        try:        # past its limit, all it started ends too: four children of planted bugs were 90 minutes old on 2026-12-04
+            proc = warmrun.limited([sys.executable, "-B", str(path), "--selftest"], timeout, cwd=str(path.parent), capture_output=True,
+                                   text=True, encoding="utf-8", errors="replace", env=ENV)
         except subprocess.TimeoutExpired:
-            stop(proc)
             return "timeout", time.time() - began, f"{path.name} ran past {timeout:.0f} s"
         if proc.returncode:
-            why = f"{path.name} exit {proc.returncode}: " + (said.strip().splitlines() or ["no output"])[-1][:120]
+            why = f"{path.name} exit {proc.returncode}: " + (proc.stderr.strip().splitlines() or ["no output"])[-1][:120]
             return "fail", time.time() - began, why
     return "pass", time.time() - began, why
-
-
-def stop(proc: subprocess.Popen) -> None:
-    """End a selftest that ran past its limit, with every process it started. A planted bug can make a selftest's
-    own child loop for ever (an installer's selftest runs the installed script, which runs another); ending only
-    the selftest left that child at full speed. Found 2026-12-04: four such children, 90 minutes old, on 4 CPUs."""
-    try:
-        if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
-        else:
-            os.killpg(proc.pid, signal.SIGKILL)
-    except OSError:
-        pass
-    proc.kill()
-    try:
-        proc.communicate(timeout=10)
-    except subprocess.TimeoutExpired:
-        pass
 
 
 def shown(text: str, limit: int = 60) -> str:
