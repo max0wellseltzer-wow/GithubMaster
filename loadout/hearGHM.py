@@ -349,10 +349,10 @@ def by_meaning(question: str, asking=None) -> list[dict] | None:
         if switch().is_file() or os.environ.get("GHM_HEAR") == "words" or os.environ.get("CLAUDECODE") \
                 or len(question.split()) < 2 or not shutil.which("claude"):
             return None
-        print("word search is unsure: asking Haiku (ghm haiku off: never ask)", file=sys.stderr, flush=True)
+        print("word search is unsure: asking Haiku, up to a minute (ghm haiku off: never ask)", file=sys.stderr, flush=True)
         sys.path.insert(0, str(HERE / "kits"))
         import hookkit
-        asking = lambda text: hookkit.ask(text, system=JUDGE, timeout=20)  # noqa: E731
+        asking = lambda text: hookkit.ask(text, system=JUDGE, timeout=60)  # noqa: E731
     told = asking(put(question))
     names = [re.sub(r"^[-*\d.)\s]+", "", line).strip(" `") for line in (told or "").splitlines() if line.strip()]
     listed = choices(question)
