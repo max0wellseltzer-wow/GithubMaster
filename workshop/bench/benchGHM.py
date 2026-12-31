@@ -110,9 +110,9 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 # Where paid runs stop: the plan window's share. Max, 2026-12-15: "fix what ever is causing benches to be blocked"
 # (the old 0.7 left 30% for the owner and held every bench at a 92% reading). Max, 2026-12-16: 0.97 still held a
-# bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
-# limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
-PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
+# bench he asked for; "remove the limit completely OR make it 99.5 percent". Max, 2026-12-31: no limit at all. Only the
+# plan's real limit (usage_limit_reached) holds a run. GHM_PLAN_STOP or --plan-stop sets a share for who wants one.
+PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or "inf")
 SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
 HELDOUT = Path(__file__).resolve().parent / "heldout.txt"   # sheets never tuned on, reported apart (plan task 18)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
@@ -835,6 +835,11 @@ def meter_rows(repo: Path, runs: int = 5, keep=None, between=None):
                     shutil.copyfile(repo / name, work / name)
             if (repo / ".claude/hooks").is_dir():
                 shutil.copytree(repo / ".claude/hooks", work / ".claude/hooks", dirs_exist_ok=True)
+            # those edits are committed here, on no branch: the gate's Stop hook runs every check of a clone whose commits are
+            # not gated when it meets uncommitted files, and that was timed as the hook's own 300 s, twice (2026-12-31)
+            for words in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "the hooks as they are now"]):
+                subprocess.run(["git", *NOMACHINE, "-c", f"core.hooksPath={os.devnull}", "-c", "user.name=bench", "-c",
+                                "user.email=bench@invalid", "-C", str(work), *words], capture_output=True)
             settings = json.loads((work / ".claude/settings.json").read_text(encoding="utf-8-sig"))
             board = work / ".claude/switchboard.json"
             if board.is_file():           # kits/limit/switchboard: each slot is timed as the hook it was, beside the board
@@ -1738,7 +1743,7 @@ def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> st
         newest = {"t": time.strftime("%Y-%m-%dT%H:%M:%S") + " (probe)", "plan_used": plan_probe()}
     if newest is None:
         return ""
-    if newest.get("api_error") == "usage_limit_reached":
+    if newest.get("api_error") == "usage_limit_reached" or (newest.get("plan_used") or {}).get("limit"):
         return f"STOPPED: the newest run ({newest.get('t')}) hit the plan's usage limit; no arm started"
     over = {name: used for name, used in (newest.get("plan_used") or {}).items() if float(used or 0) >= share}
     return (f"STOPPED: the plan's window is at {', '.join(f'{n} {u:.0%}' for n, u in over.items())} ({newest.get('t')}), at or "
@@ -1755,7 +1760,11 @@ def plan_held_selftest() -> bool:
         high = plan_held(0.7, usage, probe=False)
         write([{"t": "1", "plan_used": {"seven_day": 0.1}}, {"t": "2", "api_error": "usage_limit_reached"}])
         limit = plan_held(0.7, usage, probe=False)
-    return low == "" and "seven_day 75%" in high and "usage limit" in limit
+        write([{"t": "1", "plan_used": {"seven_day": 0.999}}])
+        free = plan_held(float("inf"), usage, probe=False)
+        write([{"t": "1", "plan_used": {"seven_day": 1.0, "limit": 1.0}}])
+        limit = limit and plan_held(float("inf"), usage, probe=False)
+    return free == "" and low == "" and "seven_day 75%" in high and "usage limit" in limit
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -3596,7 +3605,18 @@ def meter_selftest() -> bool:
                        check=True, capture_output=True)
         subprocess.run(["git", *NOMACHINE, "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(repo), "commit",
                         "--no-verify", "-qm", "t"], check=True, capture_output=True)
+        branch = lambda: subprocess.run(["git", "-C", str(repo), "log", "--format=%H", "--all"], capture_output=True, text=True).stdout
+        landed = branch()
+        (repo / ".claude/hooks/say.py").write_text("import subprocess\nprint('edited' + subprocess.run(['git', 'status', '--porcelain'], "
+                                                   "capture_output=True, text=True).stdout)\n", encoding="utf-8")
+        (repo / "new.txt").write_text("not committed\n", encoding="utf-8")
         rows = [line for line in meter(repo, runs=1) if line.startswith("| Stop |")]
+        said = [row["size"] for row in meter_rows(repo, 1) if row["event"] == "Stop"]
+        kept = subprocess.run(["git", "-C", str(repo), "status", "--porcelain"], capture_output=True, text=True).stdout.splitlines()
+        if set(said) != {len("edited\n")} or branch() != landed or len(kept) != 2:
+            print(f"the meter's copy should hold the edits and nothing uncommitted (sizes {said}), and leave the repo as it was: {kept}",
+                  file=sys.stderr)
+            return False
     ok = len(rows) == 2 and all(row.endswith("| 0 |") and "| 0 | 0 |" not in row for row in rows)
     if not ok:
         print("\n".join(rows) or "no Stop rows", file=sys.stderr)
@@ -4821,7 +4841,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=PLAN_STOP, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
-                    "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
+                    "or the newest row hit the usage limit; default none (or GHM_PLAN_STOP): only the limit itself stops")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>+<piece>` (the preset and that piece; `x+<piece>`: the piece alone), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")

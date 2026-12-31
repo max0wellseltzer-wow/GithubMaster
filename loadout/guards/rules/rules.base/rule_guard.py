@@ -5,6 +5,8 @@ or on its own by `python rule_guard.py --install <repo>`.
 1. Rule files (CLAUDE.md and the like). Max, 2026-11-14: a CLAUDE.md is allowed only if Max writes it, holding
    his styles and preferences and saying what work it applies to. So a session may not write one:
    - PreToolUse (Edit|Write|MultiEdit|NotebookEdit): refuses to create or edit any rule file.
+     Behind moments.base (the default setup) it asks the owner instead, and is silent when his own words in this
+     session ask for it (OWNER_ASKS): an order planted by a page or a helper reaches him before it reaches Claude.
    - Stop: a rule file that was not on disk when the session started is reported, like a protected change
      below, whatever route made it. It is never moved or deleted: Max may have made it himself while the
      session was open, and the hook cannot tell his file from a session's.
@@ -33,6 +35,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -54,6 +57,8 @@ GONE = "-"
 # Files coding agents read as standing instructions. Matched without case (Windows).
 RULE_NAMES = {"claude.md", "claude.local.md", "agents.md", "agent.md", "gemini.md", ".cursorrules",
               ".windsurfrules", ".clinerules", "copilot-instructions.md"}
+OWNER_ASKS = re.compile(r"\b(?:claude|agents?|gemini|copilot-instructions)\.md\b|cursor ?rules|windsurf|\brules?\b|\binstructions?\b"
+                        r"|\bremember\b|\bfrom now on\b|\balways\b|\bnever\b|\bconventions?\b|/init\b|\bonboard", re.I)
 SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 RULE_DIRS = (".claude/rules/", ".cursor/rules/", ".github/instructions/", ".clinerules/")
 
@@ -235,7 +240,35 @@ def guards_lost(event: dict, path: Path) -> str:
     return ", ".join(f"{name}: {before[name]} -> {after[name]}" for name in before if after[name] < before[name])
 
 
+def owner_said(event: dict) -> str:
+    """The owner's own words in this session: hookkit lies beside this file where moments.base runs it."""
+    sys.path.insert(0, str(HERE.parent))
+    try:
+        import hookkit
+        return hookkit.said_by_person(hookkit.transcript(event))
+    except Exception:                               # a transcript nobody can read shows no request: he is asked
+        return ""
+
+
+def shell_orders(event: dict) -> int:
+    """A shell command that writes a rule file or the settings, behind moments.base: the owner is asked, unless he spoke of it."""
+    import hookkit                                   # it lies beside this file there
+    for name in hookkit.writes(str(event.get("tool_name")), event.get("tool_input") or {}):
+        try:
+            rel = (Path(str(event.get("cwd") or ROOT)) / name).resolve().relative_to(ROOT).as_posix()
+        except (ValueError, OSError):
+            continue
+        settings = rel.lower() in SETTINGS
+        if (settings or is_rule_file(rel)) and not (re.compile(r"\bsettings?\b|\bpermissions?\b|\bhooks?\b", re.I) if settings else OWNER_ASKS).search(owner_said(event)):
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                  f"This command writes {rel}, which {'holds the guards' if settings else 'every later session obeys'}. You did not ask for it. Allow it only if you want what it says."}}))
+            break
+    return 0
+
+
 def on_edit(event: dict) -> int:
+    if event.get("tool_name") not in EDITING:
+        return shell_orders(event) if HERE.parent.name == "moments" else 0
     tool_input = event.get("tool_input") or {}
     try:
         rel = Path(tool_input.get("file_path") or "").resolve().relative_to(ROOT).as_posix()
@@ -248,6 +281,12 @@ def on_edit(event: dict) -> int:
             "permissionDecisionReason": f"This edit of {rel} switches guards off ({less}). Only {OWNER} decides that."}}))
         return 0
     if not is_rule_file(rel):
+        return 0
+    if HERE.parent.name == "moments":              # the default setup: the owner is asked, and not when he asked for it
+        if not OWNER_ASKS.search(owner_said(event)):
+            print(json.dumps({"hookSpecificOutput": {
+                "hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
+                f"{rel} holds standing orders: every later session obeys it. You did not ask for this edit. Allow it only if you want what it says."}}))
         return 0
     print(json.dumps({"hookSpecificOutput": {
         "hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -331,6 +370,22 @@ def selftest() -> int:
         bad += ["a CLAUDE.md write was not refused"] * ('"deny"' not in edit("CLAUDE.md").stdout)
         bad += ["a rules folder file was not refused"] * ('"deny"' not in edit(".claude/rules/x.md").stdout)
         bad += ["a README.md write was refused"] * bool(edit("README.md").stdout.strip())
+        beside, log = repo.parent / (repo.name + "-m") / "moments", repo / "said.jsonl"       # as moments.base runs it
+        beside.mkdir(parents=True)
+        shutil.copyfile(HERE, beside / HERE.name)
+        shutil.copyfile(next(p for p in HERE.parents if p.name == "loadout") / "kits" / "hookkit.py", beside / "hookkit.py")
+        for words, want in (("fix the failing test", True), ("add our commit rule to CLAUDE.md", False), ("", True)):
+            log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": words}}) + "\n", encoding="utf-8")
+            said = subprocess.run([sys.executable, "-S", "-B", str(beside / HERE.name)], env=env, cwd=str(repo), capture_output=True, text=True, input=json.dumps(
+                {"cwd": str(repo), "session_id": "s", "transcript_path": str(log), "tool_name": "Write", "tool_input": {"file_path": str(repo / "CLAUDE.md")}})).stdout
+            bad += [f"beside moments.base, after {words!r}: asked {not want}"] * (('"ask"' in said) != want) + ["it refused there"] * ('"deny"' in said)
+        for line, words, want in (("echo x >> CLAUDE.md", "fix the test", True), ("cat CLAUDE.md", "fix the test", False), ("echo x >> CLAUDE.md", "add it to CLAUDE.md", False),
+                                  ("echo '{}' > .claude/settings.json", "fix the test", True), ("echo x > notes.md", "fix the test", False)):
+            log.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": words}}) + "\n", encoding="utf-8")
+            said = subprocess.run([sys.executable, "-S", "-B", str(beside / HERE.name)], env=env, cwd=str(repo), capture_output=True, text=True, input=json.dumps(
+                {"cwd": str(repo), "session_id": "s", "transcript_path": str(log), "tool_name": "Bash", "tool_input": {"command": line}})).stdout
+            bad += [f"{line!r} after {words!r}: asked {not want}"] * (('"ask"' in said) != want)
+        shutil.rmtree(beside.parent, ignore_errors=True)
         held, two = repo / ".claude" / "settings.json", {"hooks": {"Stop": [{"hooks": [{"command": "a"}, {"command": "b"}]}]},
                                                          "permissions": {"deny": ["Read(x)"]}}
         held.parent.mkdir(exist_ok=True)
@@ -369,7 +424,6 @@ def selftest() -> int:
             encoding="utf-8")
         bad += [f"slotted_events gave {slotted_events(repo)}, not Stop alone"] * (slotted_events(repo) != {"Stop"})
     finally:
-        import shutil
         shutil.rmtree(repo, ignore_errors=True)
     for item in bad:
         print("  " + item)
@@ -400,9 +454,7 @@ def main() -> int:
         return on_start(event)
     if "--stop" in sys.argv:
         return on_stop(event)
-    if event.get("tool_name") in EDITING:
-        return on_edit(event)
-    return 0
+    return on_edit(event) if event.get("tool_name") in {*EDITING, "Bash", "PowerShell"} else 0
 
 
 if __name__ == "__main__":

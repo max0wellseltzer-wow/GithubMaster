@@ -8,7 +8,7 @@ size; this one refuses by where a delete lands. Each path after rm, rmdir, unlin
 find -exec rm, git clean, or rsync --delete has ~ and $VARIABLES expanded (an unset one is empty, as in the shell) and
 $(echo X) filled in, then is resolved (.. and symlinks followed). Refused: the root, a system folder, home or a folder
 straight in it, a folder that holds the checkout, another checkout, the whole temp folder. Asked: any other file outside the
-checkout. Let through: the checkout, scratch files in the temp folder, caches, this repository's other worktrees' insides, and
+checkout, and a folder that would be refused but that the owner's own words in the session name (never the first three). Let through: the checkout, scratch files in the temp folder, caches, this repository's other worktrees' insides, and
 a file that is only moved (until 2026-12-26 each of these was refused, `rm /tmp/out.log` too). A relative path is read from the checkout's root, or from where a `cd` in the line went.
 The line is read with kit.commands: sudo, env, command, VAR=x, /bin/rm, eval, bash -c and xargs do not hide a delete.
 Not seen: a delete inside a script file.
@@ -181,6 +181,12 @@ def unknown(path: str, command: str) -> bool:
                 and re.search(rf"(?:^|[\s;&|(]){found.group(1)}=[\"']?(?:\$\(|`)|\bfor\s+{found.group(1)}\s+in\b|\bread\s+(?:-\w+\s+)*{found.group(1)}\b", command))
 
 
+def named_by_owner(path: str, ev: dict) -> bool:
+    """Whether the owner's own words in this session name that folder: then it is his to decide, and he is asked."""
+    name = path.rstrip("/\\*").replace("\\", "/").rsplit("/", 1)[-1]
+    return len(name) > 2 and re.search(r"(?<![\w-])" + re.escape(name) + r"(?![\w-])", kit.said_by_person(kit.transcript(ev))) is not None
+
+
 def reply(ev: dict) -> dict | None:
     ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash":
@@ -192,6 +198,8 @@ def reply(ev: dict) -> dict | None:
         how, why = outside(path, top, where)
         if moved and how != "never":
             continue                                             # moved, so still there
+        if how == "deny" and named_by_owner(path, ev):
+            how = "ask"
         if how in ("deny", "never"):
             return kit.deny(f"guard.rmroot: {path!r} lands on {why}. Name the exact path inside it that should go.")
         asked = asked or (f"guard.rmroot: this deletes {path!r}: {why}. It is not in git here, so it cannot be brought back. "
@@ -230,9 +238,21 @@ def selftest() -> int:
     for command in ("Remove-Item -Recurse -Force build", "Remove-Item x.txt", "foreach ($f in $old) { Remove-Item $f }", "Remove-Item ~ -Recurse -WhatIf",
                     "Remove-Item Env:FOO", "Move-Item a.txt b.txt", "Write-Output 'rm -rf /'", "Get-ChildItem *.log | Remove-Item"):
         bad += [f"PowerShell: refused: {command}"] * (power(command) is not None)
+    log = top.parent / (top.name + ".jsonl")
+    log.write_text('{"type": "user", "message": {"role": "user", "content": "remove the build folder and old-shop next to it, and tidy /etc"}}\n', encoding="utf-8")
+    old = top.parent / "old-shop"
+    (old / ".git").mkdir(parents=True, exist_ok=True)
+    told = lambda command, **more: ((reply({"tool_name": "Bash", "cwd": str(top), "tool_input": {"command": command}, **more}) or {}).get("hookSpecificOutput") or {}).get("permissionDecision")  # noqa: E731
+    for command, more, want in (("rm -rf ../old-shop", {}, "deny"), ("rm -rf ../old-shop", {"transcript_path": str(log)}, "ask"), ("rm -rf /etc", {"transcript_path": str(log)}, "deny")):
+        bad += [f"{command}, owner's words {'read' if more else 'missing'}: {told(command, **more)}, not {want}"] * (told(command, **more) != want)
+    (old / ".git").rmdir(), old.rmdir(), log.unlink()
     asked = lambda got: (got or {}).get("hookSpecificOutput", {}).get("permissionDecision")       # noqa: E731
     bad += ["one file outside the checkout is not a question"] * (asked(bash("rm ~/work/notes.txt")) != "ask")
     bad += ["home is a question, not a refusal"] * (asked(bash("rm -rf ~")) != "deny")
+    bad += ["a dot file straight in home is a question, not a refusal"] * (asked(bash("rm ~/.ghm-selftest-rc")) != "deny")
+    bad += ["a file on a Windows drive, outside the checkout, was let go"] * (asked(bash("rm C:/data/notes.txt")) != "ask")
+    for command in ("git -C build clean -fdx ~", "git -c a=b clean -fdx ~"):
+        bad += [f"not refused behind git's own options: {command}"] * (bash(command) is None)
     for written, meant in (("/c/Users/me/x", "C:/Users/me/x"), ("/d", "D:/"), ("/tmp/x", "T:/t/x"), ("/var/tmp", "T:/t"), ("/tmpfile", "/tmpfile"), ("/etc", "/etc"), ("a/tmp", "a/tmp")):
         bad += [f"Git Bash path read wrong: {written}"] * (from_git_bash(written, "T:/t") != meant)
     temp_folders = real

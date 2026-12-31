@@ -42,15 +42,15 @@ import settings_merge  # noqa: E402    piece_folders: one walk of loadout/, not 
 
 EXAM = HERE / "hear.txt"
 SHOWN = 3            # commands shown, and pieces shown
-FLOOR = 0.36         # the least share of the asked words' weight (by rarity) an answer must hold: under it, nothing is claimed
+FLOOR = 0.4          # the least share of the asked words' weight (by rarity) an answer must hold: under it, nothing is claimed
 CLOSE = 0.45         # an answer scoring under this share of the best one is left out: a weak third is noise
 SURE = 0.7           # a command is the next step only when it scores this share of the best piece, or more
-K1, B = 1.2, 0.75    # BM25's usual two: how fast a repeated word stops counting, how much a long page is held against itself
-UNKNOWN = 3.0        # the weight of an asked word that no page has
+K1, B = 2.0, 0.85    # BM25's two: how fast a repeated word stops counting, how much a long page is held against itself
+UNKNOWN = 5.0        # the weight of an asked word that no page has
 NEARLY = 0.2         # taken off the part of a phrase that was said, when that stands for the share of the question
 COMMON = 1.0         # the weight of a quiet word (`work`, `same`) inside a `say` phrase
 PHRASE = 1.0         # how much of its words' rarity a `say` phrase adds when the question holds all of it (squared share)
-SAID, REST, ALIKE = 3.0, 0.15, 0.6      # weights: what a thing is said to be, the rest of its page, a word that only means the same
+SAID, REST, ALIKE = 3.0, 0.2, 0.75      # weights: what a thing is said to be, the rest of its page, a word that only means the same
 WIDE = 118           # characters of a printed line
 
 QUIET = set("""a an the and or but if then than so of to in on at by for from with into onto over is are was were be been being am
@@ -96,8 +96,8 @@ error errors failure failing red
 production live prod deploy release
 handover hand handoff packet
 useful worth help
-recover rescue restore
-tidy clean cleanup junk mess stray leftover
+recover rescue restore bring
+tidy clean cleanup junk mess stray leftover temp disk
 limit cap quota
 huge giant big large long enormous
 earlier ago before previous yesterday back
@@ -112,6 +112,11 @@ slow slower forever hang frozen
 dangerous scared destructive safe
 crash crashed died dies
 download curl script internet
+value number figure
+last lasts duration minutes timeout
+apply applied preset
+broke since changed regression
+prove proof verify checking
 """.strip().splitlines()]
 
 
@@ -309,8 +314,8 @@ def find(question: str, shown: int = SHOWN) -> dict:
 
 def unsure(question: str) -> bool:
     """Whether word matching should not be trusted alone: nothing found, a weak or partial match, or two answers neck and
-    neck. Of the exam's 266 questions it calls 89 sure, with the right answer first in 99%, against 59% of the others.
-    At a score of 8 in place of 12 it was sure of 141 and right in 94%, and wrong on a PC's first real one (2026-12-31)."""
+    neck. Of the exam's 266 questions it calls 111 sure, with the right answer first in 95%, against 63% of the others.
+    At a score of 8 in place of 12 it was sure of 159 and right in 87%, and wrong on a PC's first real one (2026-12-31)."""
     rows = ranked(question)
     return not rows or rows[0][1] < 0.5 or rows[0][0] < 12 or (len(rows) > 1 and rows[1][0] > 0.9 * rows[0][0])
 

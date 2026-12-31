@@ -40,6 +40,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
 
 from __future__ import annotations
 
+import functools
 import io
 import json
 import os
@@ -349,6 +350,16 @@ def person_row(row: dict) -> bool:
             return False
         body = "\n".join(str(b.get("text") or "") for b in body if isinstance(b, dict) and b.get("type") == "text")
     return bool(from_person(str(body or "")).strip(SPACE))
+
+
+def said_by_person(rows: list) -> str:
+    """Every word the person typed in this session."""
+    out = []
+    for row in filter(person_row, rows):
+        body = row["message"].get("content")
+        out.append(from_person(body if isinstance(body, str) else "\n".join(
+            str(b.get("text") or "") for b in body or [] if isinstance(b, dict))))
+    return "\n".join(out)
 
 
 def prompt(ev: dict) -> str:
@@ -887,10 +898,28 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
     names a variable set earlier on the line (proteusGHM's shapes, 2026-12-18). Code that cannot be read here
     (curl ... | sh, a variable command, nesting past the depth limit) gives [OPAQUE]. slashes=True reads backslashes
     as path separators (Windows paths)."""
+    if _depth or _stdin is not None:
+        try:
+            return _run(command.replace("\x00", ""), slashes, _depth, _stdin)[0]   # NUL is our marker; bash drops it too
+        except RecursionError:
+            return [[OPAQUE]]
+    return [list(argv) for argv in _read(command, slashes)[0]]
+
+
+@functools.lru_cache(maxsize=8)
+def _read(command: str, slashes: bool) -> tuple:
+    """(commands, what is fed to them) of one line. A guard asks for both, more than once, about the line it was given:
+    envdump.refuse read a 200 KB one four times and took 9 s of the 10 a hook has (2026-12-31)."""
+    global _FEEDS
+    outer, _FEEDS = _FEEDS, []
     try:
-        return _run(command.replace("\x00", ""), slashes, _depth, _stdin)[0]   # NUL is our marker; bash drops it too
-    except RecursionError:
-        return [[OPAQUE]]
+        try:
+            found = _run(command.replace("\x00", ""), slashes, 0, None)[0]
+        except RecursionError:
+            found = [[OPAQUE]]
+        return found, _FEEDS
+    finally:
+        _FEEDS = outer
 
 
 def disguised(command: str) -> list:
@@ -904,19 +933,13 @@ def disguised(command: str) -> list:
             f"/usr/bin/{prog} {rest}", f"{prog[0]}'{prog[1:]}' {rest}", f"rtk {command}", f"echo ok\n{command}", f"true && {command} || true"]
 
 
-_FEEDS: list | None = None                               # set only while fed() reads a line
+_FEEDS: list | None = None                               # set only while _read() reads a line
 
 
 def fed(command: str) -> list:
     """(argv, stdin text) for each command the line feeds known text to: a heredoc, <<<, or a pipe from echo/printf.
     `python3 - <<'E' ... E` gives (["python3", "-"], the program), so a guard can read the code that really runs."""
-    global _FEEDS
-    _FEEDS = []
-    try:
-        commands(command)
-        return _FEEDS
-    finally:
-        _FEEDS = None
+    return [(list(argv), text) for argv, text in _read(command, False)[1]]
 
 
 def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
@@ -3067,6 +3090,11 @@ def selftest() -> int:
     bad += ["kept_elsewhere: a branch nobody has"] * kept_elsewhere(top, "no-such-branch")
     bad += [f"fed gave {fed(chr(10).join(['python3 - <<E', 'print(1)', 'E']))}"] * (
         fed("python3 - <<E\nprint(1)\nE") != [(["python3", "-"], "print(1)")])
+    _read.cache_clear()                                  # one line, asked about three times, is read once, and no asker spoils it
+    commands("cat <<E | sh\nls -x\nE")[0].append("spoilt")
+    fed("cat <<E | sh\nls -x\nE")[0][0].append("spoilt")
+    bad += [f"a line is read again, or an answer is shared: {_read.cache_info()}"] * (
+        _read.cache_info().misses != 1 or "spoilt" in str(commands("cat <<E | sh\nls -x\nE") + fed("cat <<E | sh\nls -x\nE")))
     for given in ("echo $'\\x00S0\\x00'", "echo \x00S5\x00", "echo " + "$((" * 3000):   # no crash: a crash lets it all run
         try:
             commands(given)

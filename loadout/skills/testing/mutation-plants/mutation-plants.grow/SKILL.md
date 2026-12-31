@@ -22,7 +22,7 @@ replaces it. Then it runs them. Keep the list short and sharp: one plant per bug
    Keep the names short. Do not touch the code file.
 5. Run the plants:
    ```bash
-   python3 -I -B tests/plants.py
+   python3 -I -B <repo>/tests/plants.py
    ```
 6. For each `MISSED` line, write one test that fails on that bug, and run the plants again.
 7. For each `NOT PLANTED` line, the old text is wrong: fix it, then run again.
