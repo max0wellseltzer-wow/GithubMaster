@@ -33,7 +33,9 @@ Set AWAY_CLAUDE to another claude (a command line) for tests. Exit 0 done, 3 cap
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import queue
@@ -443,6 +445,10 @@ def selftest() -> int:
         bad.append(f"--max-usd auto: the 95% top of $0.366 mid, $0.959 high is $2.52 priced as sonnet; got {cap} ({said})")
     if priced_cap(1, "sonnet", ask=lambda m: "$0.001 (68% range $0.001-$0.002), law x")[0] != 0.5:
         bad.append("--max-usd auto went under its $0.50 floor")
+    with contextlib.redirect_stdout(io.StringIO()) as told:
+        code = main(["a task", "--repo", str(Path(__file__).with_name("no-such-folder"))])
+    if code != 2 or not told.getvalue().startswith("REFUSED: no folder at "):
+        bad.append(f"a --repo that is not there was not refused: {code} {told.getvalue()!r}")
     print("awayGHM selftest " + ("FAILED" if bad else "passed"))
     return 1 if bad else 0
 
@@ -496,6 +502,9 @@ def main(argv: list[str]) -> int:
         a.max_usd = float(a.max_usd)
     except ValueError:
         ap.error(f"--max-usd takes dollars or auto, not {a.max_usd!r}")
+    if not a.repo.is_dir():                                     # else git's cwd= raises: a traceback for a mistyped path
+        print(f"REFUSED: no folder at {a.repo.as_posix()}")
+        return 2
     r = run(a.task, a.repo, a.max_usd, a.max_tokens, a.max_minutes, a.plan_stop)
     print(f"away {r['state']}: {r['branch']} ({r['worktree']}) {r['why']}".rstrip())
     return {"done": 0, "capped": 3}.get(r["state"], 1)

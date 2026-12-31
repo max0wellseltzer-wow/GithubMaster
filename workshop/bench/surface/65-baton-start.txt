@@ -1,0 +1,3 @@
+# command: ghm baton start nosuch
+REFUSED: which line? improve, heal, promise, dock, cut
+[exit 1]
