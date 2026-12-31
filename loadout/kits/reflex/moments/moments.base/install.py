@@ -19,6 +19,7 @@ Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -58,7 +59,12 @@ def installed(piece: str) -> dict:
         for rel, text in PLANT.get(piece, {}).items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(text, encoding="utf-8")
-        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)],  # noqa: E731
+        # an empty home too: antigram counted this PC's own transcripts into the table (2026-12-31), so the gate was red
+        # wherever a session had run, and `build` would have shipped pieces of its commands
+        home = Path(tmp) / "home"
+        home.mkdir()
+        alone = {**os.environ, "HOME": str(home), "USERPROFILE": str(home)}
+        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)], env=alone,  # noqa: E731
                                           capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
         done = run(piece)
         for _ in range(3):
