@@ -1,5 +1,5 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	34345d0a687bab1e	2026-12-31	PENDING	2026-12-31, from the GHM and fab0 session: an install keeps a hook copy the owner listed in kept-local.txt, and the strict test machine passes on git's own settings
+shared	34345d0a687bab1e	2026-12-31	Merge 684 and the core change (the owner, 2026-12-31)	2026-12-31, from the GHM and fab0 session: an install keeps a hook copy the owner listed in kept-local.txt, and the strict test machine passes on git's own settings
 moments.base	c7ca66f86bf7fad0	2026-12-31	Double check we shouldn't include something else in the core and if you approve after one more thinking session lock and merge (the owner, 2026-12-31)	master's changes up to 838db4ccb (2026-12-31, #664 and #567): more tests, long commands read faster, the table built without this PC's chats
 keel.os	71d88a80006a27b7	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
