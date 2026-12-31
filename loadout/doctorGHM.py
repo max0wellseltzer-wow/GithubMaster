@@ -1684,6 +1684,15 @@ def selftest() -> int:
                   ("a copy kept on purpose, merged from GithubMaster's copy now, is not told", kept_now == []),
                   ("a kept copy merged from an older GithubMaster copy is told to merge the newer one", len(stale) == 1 and "older" in stale[0]),
                   ("a kept copy is never put back, even untracked", refresh(repo) == [] and (hooks / name).read_text(encoding="utf-8") == "old")]
+        (Path(tmp) / "holds").mkdir()
+        git(Path(tmp) / "holds", ("init", "-q"))
+        cases.append(("a repo in which git holds no job says nothing of one", held_jobs(Path(tmp) / "holds") == ""))
+        row = json.dumps({"job": "j", "state": "waits", "since": 1, "due": 9e9, "baton": {"next": "you", "say": "Keep it?"}})
+        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=row, cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
+        tree = subprocess.run(["git", "mktree"], input=f"100644 blob {blob}\tj.json\n", cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
+        made = git(Path(tmp) / "holds", ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", tree, "-m", "you: j"))[0]
+        git(Path(tmp) / "holds", ("update-ref", "refs/remotes/origin/baton-held", made))
+        cases.append(("a job git holds for the owner is said, with its question", "1 waits for the owner's yes or no (Keep it?)" in held_jobs(Path(tmp) / "holds")))
         conf = Path(tmp) / "claude.json"
         served = {"projects": {repo.resolve().as_posix(): {"mcpServers": {"g": {"args": ["-m", "graphify.serve", "g.json"]}}}}}
         conf.write_text(json.dumps(served), encoding="utf-8")
@@ -1825,15 +1834,6 @@ def selftest() -> int:
                   ("the next step is a command when one fault has one", first_step([("guards      no pre-commit", BY_EYE), ("tool x", "ghm ready")]) == "ghm ready"),
                   ("and the line itself when none has", first_step([("guards      no pre-commit", BY_EYE)]) == "by hand: guards no pre-commit")]
         fence.unlink()
-        (Path(tmp) / "holds").mkdir()
-        git(Path(tmp) / "holds", ("init", "-q"))
-        cases.append(("a repo in which git holds no job says nothing of one", held_jobs(Path(tmp) / "holds") == ""))
-        row = json.dumps({"job": "j", "state": "waits", "since": 1, "due": 9e9, "baton": {"next": "you", "say": "Keep it?"}})
-        blob = subprocess.run(["git", "hash-object", "-w", "--stdin"], input=row, cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
-        tree = subprocess.run(["git", "mktree"], input=f"100644 blob {blob}\tj.json\n", cwd=Path(tmp) / "holds", capture_output=True, text=True).stdout.strip()
-        made = git(Path(tmp) / "holds", ("-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit-tree", tree, "-m", "you: j"))[0]
-        git(Path(tmp) / "holds", ("update-ref", "refs/remotes/origin/baton-held", made))
-        cases.append(("a job git holds for the owner is said, with its question", "1 waits for the owner's yes or no (Keep it?)" in held_jobs(Path(tmp) / "holds")))
         cases += lost_duels(board)
         problems = [label for label, held in cases if not held]
     for line in problems:
