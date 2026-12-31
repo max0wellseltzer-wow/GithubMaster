@@ -1,7 +1,7 @@
-"""Before work can be lost, a copy of it: taken at the owner's message and right before a command that throws files away.
+"""Before work can be lost, a copy of it: taken at the owner's message, when Claude is done, and right before a command that throws files away.
 
-    UserPromptSubmit, PreToolUse hook:  python -S -B .claude/hooks/save_before.py
-    python save_before.py list                     every copy: number, age, what it was taken before
+    UserPromptSubmit, PreToolUse, Stop hook:  python -S -B .claude/hooks/save_before.py
+    python save_before.py list                     every copy: number, age, when it was taken, which files are not as it has them
     python save_before.py diff <n>                 the files that differ between copy n and the folder now
     python save_before.py restore <n> [path ...]   put the folder, or only those paths, back as copy n had them
     python save_before.py --selftest
@@ -12,7 +12,8 @@ refused). Refusing every one of them would stop honest work. This lets them run,
 
 savepoint.prompt's own savepoints (save_point.py beside this: a git tree under refs/savepoints/, the index, branch, HEAD and
 stash never touched, the newest 50 kept), with three things an always-on piece needs:
-  - also right before the command, so work made and lost within one turn is in it
+  - also right before the command, so work made and lost within one turn is in it; and when Claude is done, so what the owner
+    then loses by hand, in a terminal no hook sees, is in it too
   - bounded: a file over BIG is left out, and all untracked files when they are more than MANY or together over MOST, so a data
     set beside the code is not copied into .git; `list` says what the last copy left out
   - quick from the first one on: it starts from git's own index, not from nothing
@@ -90,7 +91,7 @@ save_point.tree_now = bounded
 def reply(ev: dict) -> None:
     """One copy, unless nothing differs from the last commit or from the last copy: then one `git status` is all that ran."""
     given = ev.get("tool_input") if isinstance(ev.get("tool_input"), dict) else {}
-    said = f"`{given['command']}`" if given.get("command") else str(ev.get("prompt") or "")
+    said = f"`{given['command']}`" if given.get("command") else str(ev.get("prompt") or "when Claude was done")
     top, folder = folders(Path(ev.get("cwd") or ".").resolve())
     if not top:
         return
@@ -120,8 +121,12 @@ def listed(repo: Path) -> str:
         left = (Path(folder) / "ghm-savebefore.txt").read_text(encoding="utf-8").splitlines()
     except OSError:
         left = []
-    return "\n".join(["Copies of the work as it stood before a message or a command, newest first:",
-                      *(f"{number:>4}  {age:<16} before {label}" for number, _, age, label in rows[::-1][:15]),
+    now, held = bounded(repo), []
+    for number, commit, age, label in rows[::-1][:15]:
+        names = save_point.git(repo, "diff", "--name-only", "--no-renames", commit, now).splitlines() if now else []
+        more = f" and {len(names) - 4} more" if len(names) > 4 else ""
+        held.append(f"{number:>4}  {age}, at: {label[:60]}  | not as now: {', '.join(names[:4]) or 'nothing'}{more}")
+    return "\n".join(["Copies of the work as it stood at a message, at the end of a turn, or right before a command, newest first:", *held,
                       f"See what differs: {me} diff N    Put back: {me} restore N [path ...]  (a restore can itself be undone)",
                       *([f"The last copy left out, too big or too many: {', '.join(left[:5])}"] if left else [])])
 
@@ -148,7 +153,9 @@ def selftest() -> int:
     before("git checkout . && rm note.md")
     bad += ["the index, the branch or the stash was touched"] * (git(repo, "status", "--porcelain") != status or git(repo, "stash", "list") != "")
     git(repo, "checkout", "."), (repo / "note.md").unlink()
-    bad += ["the list does not say what the copy was taken before"] * ("before" not in listed(repo) or "git checkout ." not in listed(repo))
+    bad += ["the list does not say when the copy was taken"] * ("git checkout ." not in listed(repo))
+    (repo / "a.py").write_text("y\n", encoding="utf-8")
+    bad += ["the list does not name what is not as in the copy"] * (not any("git checkout ." in row and "a.py" in row.split("| not as now:")[-1] for row in listed(repo).splitlines()))
     save_point.restore(repo, 1, [])
     bad += ["what the command threw away did not come back"] * (
         (repo / "a.py").read_text(encoding="utf-8") != "an hour of work\n" or not (repo / "note.md").is_file())

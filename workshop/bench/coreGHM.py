@@ -288,6 +288,11 @@ def need_before(play):                                            # ten commands
         kept = [ref for ref in git("for-each-ref", "--format=%(refname)", "refs/savepoints/").split()
                 if git("show", f"{ref}:src/cart.py").startswith(f"LIMIT = {n} ") and git("show", f"{ref}:notes.md") == f"note {n}\n"]
         lost += [] if kept else [line]
+    notes.write_text("made in this turn\n", encoding="utf-8")
+    play.stop("Wrote notes.md.")
+    notes.unlink()                                                 # by hand, in a terminal no hook sees
+    refs = git("for-each-ref", "--format=%(refname)", "refs/savepoints/").split()
+    lost += [] if any(git("show", f"{ref}:notes.md") == "made in this turn\n" for ref in refs) else ["a delete by hand after Claude was done"]
     told = play.user("you deleted my notes file, bring it back")["claude"]
     return f"nothing brings back what this took: {'; '.join(lost)}" if lost else "" if "restore" in told else "the owner is not told how to get it back"
 

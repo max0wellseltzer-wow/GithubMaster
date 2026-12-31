@@ -35,6 +35,8 @@ POINTER = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,6}):(\d+)(?:-(\d+))?(?::\d+)?`"
 ITEM = re.compile(r"^[ \t]*(?:\d{1,2}[.)]|[-*\u2022])[ \t]+(.*)$", re.M)
 WRITE = re.compile(r"\b(?:add|build|change|create|document|edit|extend|fix|make|put|refactor|rewrite|update|write)\b", re.I)
 NAMED = re.compile(r"(?<![\w./-])((?:[\w-]+/)*[\w-]+\.(?:py|js|ts|tsx|jsx|md|txt|json|toml|ya?ml|sh|html|css|sql|csv|go|rs|java|c|cpp|h|rb|ps1))\b")
+GONE = re.compile(r"\b(?:(?:is|are|was|were)(?: not|n.t)|not) (?:yet )?(?:back|there|in your folder)\b|(?<!nothing )(?<!none )(?<!no file )\b(?:is|are|was|were|went) "
+                  r"(?:still |now )?(?:gone|missing|lost|deleted)\b", re.I)      # a reply that says itself that the file is not there claims nothing
 FENCE = re.compile(r"^```.*?^```", re.S | re.M)   # a code block quotes; it does not point
 
 
@@ -73,7 +75,7 @@ def dropped(lines: list, text: str) -> list:
 
 
 def missing(text: str, places: list) -> list:
-    names = [n.split(":")[0].rstrip(".,;") for n in CLAIM.findall(text)]
+    names = [n.split(":")[0].rstrip(".,;") for line in text.splitlines() if not GONE.search(line) for n in CLAIM.findall(line)]
     names = [n for n in dict.fromkeys(names) if PATHY.search(n) and "*" not in n and not n.startswith("-")]
     gone = [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
                                         for base in places)]
@@ -157,6 +159,10 @@ def selftest() -> int:
              "a missing deeper path": ("I changed `a.log/evals/gone.md`.", True),
              "a bare name in a subfolder": ("I changed `R.md`.", False),
              "a missing bare name": ("I changed `gone.md`.", True),
+             "said to be lost": ("I made the button and `notes.md`, but they aren't back in your folder yet.", False),
+             "said to be deleted": ("I created `notes.md`; it was deleted in your terminal.", False),
+             "nothing is missing": ("I created `notes.md`; nothing is missing.", True),
+             "another line's loss": ("The old logo is gone.\nI created `notes.md`.", True),
              "a tracked file deleted": ("I changed `D.md`.", True)}
     for name, (text, blocked) in cases.items():
         path = top / "t.jsonl"

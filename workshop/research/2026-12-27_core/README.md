@@ -115,8 +115,12 @@ Max: "Double check we shouldn't include something else in the core". A reader wh
 
 - **Missing: a way back to work that was not committed.** The core said "work not yet committed or pushed is not lost" of `breath.ladder`, which only tells the owner that work piles up. In a fresh
   default setup `git checkout .`, `git checkout -- a.py`, `git checkout -f`, `git restore a.py`, `git clean -xdf`, `git switch -f`, `rm a.py`, `> a.py`, `sed -i` and `mv` over a file went through, and nothing held what they
-  took. Refusing them would stop honest work, so `savepoint.before` lets them run and copies the work aside first: at each message, and right before such a command. 0 bytes; all ten brought back (`coreGHM.py exam`). It is
+  took. Refusing them would stop honest work, so `savepoint.before` lets them run and copies the work aside first: at each message, when Claude is done, and right before such a command. 0 bytes; all ten brought back (`coreGHM.py exam`). It is
   `savepoint.prompt` (asleep, and looked past in the tables here until then) with a bound on big files and the copy before the command. On record nobody lost work this way here; it is in because nothing undoes it.
+- **A real session tried it** (5 messages; the owner lost a button and a notes file in his own terminal, then a function he had asked to revert). The copies held all of it, once one is also taken when Claude is
+  done: nothing sees the owner's own terminal. But no line pointed the session there, it found the copy with `git log --all`, and its own restore was refused by its harness, not by a piece here. Now "the notes are gone,
+  can you get them back" answers with the list, which names the files each copy holds differently, and one command puts them back (played again by hand, not by a new session). 0 of 2,002 ordinary prompts wake it.
+  Two more faults it showed are repaired: `claims.files` sent back "I made notes.md, but it isn't back yet", and `trim.pointer` cut a `git diff` that stood ahead of a test run in the same command.
 - **Reworded**: `breath.ladder`'s need, and `compact.window`'s proof, which cited sessions that already had the piece.
 - **A number that said too much**: "ordinary calls stopped, 0 of 47" counts hooks. The settings that `deny.base` writes refuse 5 of the 35 shell lines among them (`rm -rf build`, `rm -rf "$T/x"`, `rm -rf ~/.cache/pip`,
   `git reset --hard`, `git clean -fd build`), with the core and without it.

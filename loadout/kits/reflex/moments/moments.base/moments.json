@@ -156,7 +156,7 @@
   {
    "piece": "savepoint.before",
    "kind": "auto",
-   "moment": "the owner sends a message, or a shell command can throw files away",
+   "moment": "the owner sends a message, Claude is done, or a shell command can throw files away",
    "on": [
     {
      "event": "UserPromptSubmit"
@@ -167,6 +167,9 @@
      "when": {
       "command": "\\bgit\\b.*\\b(?:checkout|restore|clean|switch|reset|stash|rm|apply|rebase|merge|pull|revert)\\b|(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|truncate|mv|cp|move|copy|(?:Remove|Move|Clear|Set|Copy)-(?:Item|Content)|Out-File|rsync|robocopy|tee)(?![\\w-])|-delete\\b|\\bsed\\b.*\\s-\\w*i|(?<![<>&\\d=-])>(?![>&(=])(?!\\s*(?:/dev/|/tmp/|\\$null))"
      }
+    },
+    {
+     "event": "Stop"
     }
    ],
    "does": "copies the work that is not committed aside in the git folder, without a word; it can be put back",
@@ -174,6 +177,12 @@
     "PreToolUse": [
      {
       "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
      }
     ],
@@ -3730,7 +3739,7 @@
     {
      "event": "UserPromptSubmit",
      "when": {
-      "prompt": "\\b(get|bring|give|put|want|need|recover|restore)\\b[^.?!\\n]{0,40}\\b(my|the|those|lost|deleted|old) (\\w+ ){0,3}(changes?|edits?|work|files?|version)\\b[^.?!\\n]{0,20}\\b(back|again)\\b|\\b(lost|deleted|overwrote|overwritten|wiped|threw away|undid) (all )?(my|the) (\\w+ ){0,2}(changes|edits|work|file|files|notes)\\b|\\b(list|show)( me)? (the |my |all )?(savepoints|save points|copies of my work)\\b",
+      "prompt": "\\b(get|bring|give|put|want|need|recover|restore)\\b[^.?!\\n]{0,40}\\b(my|the|those|lost|deleted|old) (\\w+ ){0,3}(changes?|edits?|work|files?|version)\\b[^.?!\\n]{0,20}\\b(back|again)\\b|\\b(lost|deleted|overwrote|overwritten|wiped|threw away|undid) (all )?(my|the) (\\w+ ){0,2}(changes|edits|work|file|files|notes)\\b|\\b(list|show)( me)? (the |my |all )?(savepoints|save points|copies of my work)\\b|\\b(?:gone|lost|disappeared|vanished|missing|wiped|deleted|overwritten)\\b[\\s\\S]{0,80}\\b(?:get|bring|put|want|need|have) (?:it|them|that|those|this|everything)(?: all)? back\\b|\\b(?:need|want|get|bring|give me|put) (?:it|them|that|those|this|everything)(?: all)? back\\b(?! (?:to|in|on|into|at|by|up|from|with)\\b)",
       "not_prompt": "\\b(do ?n.t|never|without) (lose|losing|delet\\w+|overwrit\\w+)\\b"
      }
     }
@@ -3741,6 +3750,7 @@
    "words": [
     "I lost my changes, get them back",
     "you deleted my notes file, bring it back",
+    "my green button and the notes are gone. can you get them back",
     "show me the save points"
    ]
   }
