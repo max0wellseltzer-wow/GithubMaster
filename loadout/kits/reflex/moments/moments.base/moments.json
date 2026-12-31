@@ -3248,6 +3248,70 @@
     "which TODOs were added lately",
     "list the FIXMEs"
    ]
+  },
+  {
+   "piece": "bee.base",
+   "kind": "request",
+   "moment": "the owner asks where something is done and names no file",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(where|which (file|module|script|function))\\b[^.?!\\n]{0,25}\\b(code|file|module|function|script)?\\b[^.?!\\n]{0,15}\\b(that|which|handles|does|decides|holds|do we|does it)\\b[^.?!\\n]{4,}",
+      "not_prompt": "\\b[\\w-]+\\.(py|js|ts|tsx|md|json|rs|go|java|rb|sh|css|html)\\b|https?://"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/hive.py seek \"<what it does, in the owner's words>\"",
+   "how": "offer",
+   "does": "a small model reads the whole repo's index and names up to five files; open those before searching",
+   "words": [
+    "where is the code that retries a failed upload?",
+    "which file handles the login timeout?"
+   ]
+  },
+  {
+   "piece": "mite.base",
+   "kind": "request",
+   "moment": "the owner wants one small text job: secrets, typos, a mail's asks, broken JSON, a cron line, a regex",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(any|find|check|look|scan)\\b[^.?!\\n]{0,30}\\b(secrets?|passwords?|credentials|api keys?|typos?|spelling)\\b|\\bwhat (does|do) (this|the|that|my)\\b[^.?!\\n]{0,20}\\b(mail|email|message)\\b[^.?!\\n]{0,12}\\b(want|ask|need)|\\b(fix|repair)\\b[^.?!\\n]{0,20}\\b(broken |damaged |invalid )?json\\b|\\b(write|make|give me|need)\\b[^.?!\\n]{0,20}\\b(cron (line|job|schedule)|regex|regular expression)\\b|\\b(anonymi[sz]e|redact)\\b",
+      "not_prompt": "\\b(secrets? manager|reset|component|validator|checker|parser)\\b"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/errand.py   # prints its jobs: leaks, danger, typos, first, todo, hide, json, short, proven, date, cron, regex",
+   "how": "offer",
+   "does": "a small one-job bot does it for the text alone and code checks the answer; exit 3 means none has passed its exam for that job, so do it yourself",
+   "words": [
+    "are there any secrets in what I am about to commit?",
+    "write a cron line for every weekday at 7",
+    "fix this broken json"
+   ]
+  },
+  {
+   "piece": "subagents.bots",
+   "kind": "request",
+   "moment": "the owner wants tests for one function, or the wrong line of a file found",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(write|add|make)\\b[^.?!\\n]{0,20}\\b(unit )?tests?\\b[^.?!\\n]{0,15}\\bfor\\b[^.?!\\n]{0,40}\\b(function|method|\\w+\\(\\))|\\b(find|which|what|where)\\b[^.?!\\n]{0,20}\\b(wrong|broken|buggy) line\\b|\\b(find|where is) the bug in\\b[^\\n]{0,60}\\.py\\b"
+     }
+    }
+   ],
+   "run": "cat \"$GHM/loadout/kits/limit/subagents/subagents.bots/bot-tester.md\"   # or bot-spotter.md, bot-fixer.md",
+   "how": "offer",
+   "does": "the card of a helper that passed its exam on Python: give it, with the file and the function, to one helper on model haiku",
+   "words": [
+    "write tests for the function parse_row",
+    "which is the wrong line in store.py?",
+    "find the bug in store.py"
+   ]
   }
  ],
  "files": {
@@ -3292,6 +3356,7 @@
   ".claude/hooks/dupe.py": "kits/find/recall/recall.dupe/dupe.py",
   ".claude/hooks/dupes.py": "kits/test/lift/lift.dupes/dupes.py",
   ".claude/hooks/entropy_zlib.py": "kits/find/entropy/entropy.zlib/entropy_zlib.py",
+  ".claude/hooks/errand.py": "kits/hive/mite/mite.base/errand.py",
   ".claude/hooks/firstlook_refs.py": "kits/find/firstlook/firstlook.refs/firstlook_refs.py",
   ".claude/hooks/focus.py": {
    "made by": "recall.situate",
@@ -3308,6 +3373,8 @@
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
+  ".claude/hooks/hive-bots.json": "kits/hive/bee/bee.base/hive-bots.json",
+  ".claude/hooks/hive.py": "kits/hive/bee/bee.base/hive.py",
   ".claude/hooks/index_design.py": "kits/find/index/index.design/index_design.py",
   ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",
   ".claude/hooks/ledger.py": "kits/test/ledger/ledger.record/ledger.py",
@@ -3317,6 +3384,9 @@
   ".claude/hooks/lift_tests.py": "kits/test/lift/lift.tests/lift_tests.py",
   ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
+  ".claude/hooks/mite.py": "kits/hive/mite/mite.base/mite.py",
+  ".claude/hooks/mite_jobs.py": "kits/hive/mite/mite.base/mite_jobs.py",
+  ".claude/hooks/mites.json": "kits/hive/mite/mite.base/mites.json",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
   ".claude/hooks/nap_outside.py": "checks/nap/nap.outside/nap_outside.py",
   ".claude/hooks/nap_stale.py": "checks/nap/nap.stale/nap_stale.py",
