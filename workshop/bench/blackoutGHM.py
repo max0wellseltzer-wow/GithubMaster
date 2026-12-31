@@ -7,7 +7,9 @@
     python -B workshop/bench/blackoutGHM.py [--draw]            only who would go dark, and why
     python -B workshop/bench/blackoutGHM.py --selftest
 
-It runs by itself every Monday on GitHub's machines (.github/workflows/blackout.yml): no model, no tokens, nobody asked.
+Run it once a week, by hand on the PC or from a cloud session (`--run --write --out blackout.md`): no model, no tokens.
+It ran by itself every Monday on GitHub Actions until Actions stopped starting jobs (2026-12-31); nothing runs it on a
+clock now. With news, commit the new config/scars.d/ lines on a branch through the gate and open a draft PR with the report.
 Who goes dark: every piece is dealt to one of WEEKS weeks by a hash of its name and the half-year (the seed, printed), so each
 goes dark once in a half-year and nothing has to be remembered between runs. Pieces added or changed in the last DAYS days
 go first, up to RECENT: what was just built is asked at once who needs it.
@@ -19,7 +21,7 @@ that name it still go together. (Where only an installer is left, or it cannot d
     HELD     nothing failed, but a preset in use, a moment, a hook or another piece's code uses it
     ASLEEP   nothing failed, and at most a stack holds it, which somebody has to pick by hand: repair it, give it a moment,
              or cut it. donorsGHM says what it alone holds
-News = a scar not on file, or an ASLEEP piece. No news: one line, exit 0, and the workflow says nothing to anyone.
+News = a scar not on file, or an ASLEEP piece. No news: one line, exit 0, and there is nothing to tell anyone.
 Never on a live workspace: the copy is a clone in the temp folder with no remote and no hooks, removed at the end. Its limit:
 it sees only what some selftest looks at, so HELD is not "safe to break". About 8 minutes on 4 CPUs.
 """
@@ -324,9 +326,6 @@ def main() -> int:
             scarsGHM.add(ROOT, b["home"], b["broke"], b["what"], f"python -B workshop/bench/blackoutGHM.py --run --pieces {b['piece']}", "blackout", b["hidden"])
     if a.out:
         Path(a.out).write_text(text + "\n", encoding="utf-8", newline="\n")
-    if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
-            out.write(f"news={'yes' if scars or asleep else 'no'}\nscars={len(scars)}\nasleep={len(asleep)}\nweek={a.week}\n")
     print(text)
     print(f"({time.monotonic() - started:.0f} s, no model, no tokens)", file=sys.stderr)
     return 0

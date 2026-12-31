@@ -17,7 +17,7 @@ The recipe, <repo>/.claude/factory.json (every key optional; `show` prints the d
      "merge": {"auto": "never",                "low": a proved, green, low-risk PR is merged without the owner
                "method": "squash", "max_lines": 400,
                "high_risk": ["**/migrations/**", "**/auth/**"]},     changes here always wait for the owner
-     "ci": {"dispatch": ""},                   a workflow file to start on the PR's branch (see factory.actions)
+     "ci": {"dispatch": ""},                   a workflow file to start on the PR's branch (GitHub Actions; unused since 2026-12-31)
      "watch_minutes": 60, "revert": "pr"}      how long main is watched after a merge; a red main is reverted by a PR
 The gate in .claude/ship.json (breath.ship) is a check too, named `gate`: one place says what must pass.
 

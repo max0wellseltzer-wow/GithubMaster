@@ -16,5 +16,6 @@ GithubMaster's work itself, so each one stays thin. Install `ghm` first (`instal
 | `clack/` | a marble run for thoughts, for Claude to play; it does not run `ghm` and does no work | Claude Code, every system | `python -B apps/clack/clack.py` |
 | `README.md` | this page | | |
 
-Each folder's own `README.md` says how to build, test and release it. A tagged release (`v*`) builds all of them:
-`.github/workflows/release.yml`.
+Each folder's own `README.md` says how to build, test and release it. A release is made on a machine, not on GitHub
+(GitHub Actions runs nothing): `python -B workshop/build/releaseGHM.py make vX.Y.Z`, with the desktop installers
+built on each system first and passed with `--add` (`desktop/README.md`).

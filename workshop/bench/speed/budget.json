@@ -474,7 +474,6 @@
   "loadout/kits/limit/wip/wip.cap/wip_cap.py": 1.0,
   "loadout/kits/loom/bridge/bridge.deck/install.py": 1.1,
   "loadout/kits/loom/bridge/bridge.deck/loom_deck.py": 0.3,
-  "loadout/kits/loom/factory/factory.actions/install.py": 0.8,
   "loadout/kits/loom/factory/factory.land/factory_land.py": 12.2,
   "loadout/kits/loom/factory/factory.land/install.py": 12.0,
   "loadout/kits/loom/factory/factory.line/factory.py": 0.4,

@@ -9,7 +9,8 @@ A PR that is ready waits until someone notices; a PR that is not ready gets merg
   3. PR open        an open PR has this branch as head (the `gh` CLI, 15 seconds per call at most)
   4. no conflicts   GitHub calls it mergeable (unknown while GitHub is still computing: wait), and does not block the
                     merge: a missing review, changes asked for, a branch behind its base or another rule is named
-  5. CI             every check run on HEAD passed or is neutral. A skipped one is never counted as passed: on a
+  5. CI             every check run on HEAD passed or is neutral (none at all, where the repo names a local gate:
+                    that gate passed on exactly HEAD's files, hookkit.proved; GitHub Actions runs nothing, 2026-12-31). A skipped one is never counted as passed: on a
                     draft, or when all were skipped, the full check has not run. Runs GitHub never started for
                     billing ("spending limit", "payments have failed") do not block: CI did not run, it is said so.
                     A run still going: wait. A run that failed on the code: Claude fixes it first. No run at all
@@ -172,6 +173,13 @@ def never_ran(top, head: str, pr: dict) -> tuple:
     return WAIT, "CI: not started yet: wait a minute"
 
 
+def gated(top) -> bool:
+    """The clone proves its work with a local gate: some gate has recorded a proof here before (hookkit.prove, by
+    ship.py gate or verifyGHM), or it is GithubMaster, whose verifyGHM is the gate."""
+    where = kit.git_path(top, kit.PROOF_LIST)
+    return bool(where is not None and where.is_file()) or (Path(top) / "workshop/bench/verifyGHM.py").is_file()
+
+
 def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
     """(mark, line) for check runs on HEAD; the PR's base commit says how long a running CI usually takes."""
     base = str((pr.get("base") or {}).get("sha") or "") if isinstance(pr.get("base"), dict) else ""
@@ -182,6 +190,11 @@ def ci(owner: str, repo: str, head: str, top, pr: dict) -> tuple:
     if not runs:
         if (Path(top) / ".github" / "workflows").is_dir():
             return never_ran(top, head, pr)
+        if kit.proved(top, head):            # no GitHub Actions (2026-12-31): the local gate's record is the proof
+            return OK, "CI: none on GitHub; the local gate passed on exactly these files"
+        if gated(top):
+            return NO, ("CI: none on GitHub, and the local gate has not passed on these files: Claude runs it "
+                        "(`ship.py gate`, or verifyGHM in GithubMaster), which records the proof")
         return OK, "CI: this repo has none"
     going = [r for r in runs if r.get("status") != "completed"]
     if going:
@@ -445,6 +458,18 @@ def selftest() -> int:
     (top / ".github" / "workflows").rmdir()
     (top / ".github").rmdir()
     bad += ["no runs without workflows not told"] * (reply(ev) is None)
+    # no workflows and a local gate named: its record of HEAD's files decides (no GitHub Actions, 2026-12-31)
+    head = kit.git(top, "rev-parse", "HEAD").strip()
+    kit.prove(top, "git --version")
+    bad += [f"proved here, not told ready: {ci('acme', 'app', head, top, pr)}"] * (ci("acme", "app", head, top, pr)[0] != OK)
+    # a commit off to the side, whose files nobody proved (HEAD and the branch stay as they are for the cases below)
+    (top / "later.txt").write_text("later\n", encoding="utf-8")
+    kit.git(top, "add", "later.txt")
+    later = kit.git(top, "-c", "commit.gpgsign=false", "commit-tree", kit.git(top, "write-tree").strip(), "-p", head, "-m", "later").strip()
+    kit.git(top, "rm", "-q", "--cached", "later.txt")
+    (top / "later.txt").unlink()
+    bad += [f"a clone that proves its work, a commit nothing proved, told ready: {ci('acme', 'app', later, top, pr)}"] * (
+        ci("acme", "app", later, top, pr)[0] != NO)
     kit.save(top, STATE, {})
     # a worker still running waits; its notification ends the wait
     log.write_text('{"x":"agentId: f00dfeed0000beef (internal"}\n', encoding="utf-8")

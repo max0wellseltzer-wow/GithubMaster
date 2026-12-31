@@ -48,7 +48,7 @@ The formats and the commands: the `flow-blocks` skill (`flow-blocks.base/SKILL.m
 | `refresh` | do | each STALE and ONE MORE PASS branch brought up to date in its own worktree; superseded duplicates closed |
 | `mine` | think | the repo's own signals mined into N bounded tasks, each with evidence and a proving command, grouped by file |
 | `integrate` | do | the wave's branches folded into the PR branch in an integration worktree; collisions checked, full check, push |
-| `merge-self` | carry | merge it yourself when Max asked: immediate (before CI) after Claude's check, else on READY |
+| `merge-self` | carry | merge it yourself when Max asked: immediate once the local gate passes on its head, else on READY |
 | `pre-register` | carry | question, arms, benches, metrics, noise rule and predictions in PREREGISTERED.md before any run |
 | `hold-out-exam` | do | a task no preset was tuned on, with a hidden grader; base fails, a reference passes |
 | `start-price` | check | each arm's start context: first-request tokens, tool and skill counts |

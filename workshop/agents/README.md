@@ -44,6 +44,11 @@ python -B workshop/agents/agentsGHM.py check wake                # exit 0 when e
 python -B workshop/agents/agentsGHM.py next                      # the next agent in launch order, one per call
 ```
 
+They run where you start them: Max's PC or a cloud session, one at a time (`next`, or `launch` for each in turn). The
+GitHub Actions route (`.github/workflows/agents.yml`, started by hand on GitHub's runners) is gone: Actions starts no
+job on this account (2026-12-31). Nothing starts an agent on a clock, as before. A commit from an agent's worktree
+runs the gate, and its push needs `verifyGHM.py` to have passed on its files (.githooks/pre-push).
+
 `next` launches the first agent in the order above that has no DONE receipt. An agent that stopped short waits
 for `launch <agent> --resume`, so `next` never relaunches one on its own. Each agent finishes its whole briefing and,
 only when its targets hold with caps to spare, takes up to 3 small extra items from `signals` (RULES.md).

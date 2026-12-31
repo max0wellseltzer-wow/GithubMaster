@@ -1,6 +1,6 @@
 # ghm-find
 
-[![ci](https://github.com/max0wellseltzer-wow/ghm-find/actions/workflows/ci.yml/badge.svg)](https://github.com/max0wellseltzer-wow/ghm-find/actions/workflows/ci.yml) ![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
+![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
 GithubMaster's finders as hooks in any repo: a reread, a repeated search or a big whole-file read costs one line, not the file; a question already answered, an error already fixed, the files that change together and the files touched last come back on their own.
 
@@ -28,11 +28,11 @@ Needs Python 3.9 or newer (found as `python3`, `python` or `py -3`; the Windows 
 | coupling.git | after a tool | Editing a file names the files that usually change with it in git history |
 | recent.files | at start | A new session is shown the files touched last, and how long ago |
 
-Each script's docstring is its documentation; each runs `python <script> --selftest`.
+Each script's docstring is its documentation; each runs `python <script> --selftest`, and `sh test.sh` runs them all (in Git Bash on Windows).
 
 ## Fast mode (automatic)
 
-When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 5 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it, in CI on Linux, macOS and Windows. With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
+When your machine has a C++ compiler (`c++`, `g++` or `clang++`), the first session builds `ghm`, a native program, in the background. 5 of these hooks are in it; each then runs in about 6 ms in place of about 45 ms for Python, with the same answers: `loadout/plugins/native/parity.py` proves it (`sh test.sh` runs it). With no compiler, or until the build is done, every hook runs as Python. `sh loadout/plugins/run.sh --native` shows what is native; `GHM_NATIVE=0` turns it off. See `loadout/plugins/native/README.md`.
 
 ## Data
 

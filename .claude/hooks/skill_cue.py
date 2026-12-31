@@ -54,8 +54,9 @@ LINES = {
     "profile-first": "profile-first: this is about something slow. Profile before parallelizing, caching or raising a "
                      "timeout: `python .claude/skills/profile-first/hot.py -- SCRIPT` (or `--import MOD`); "
                      "steps in .claude/skills/profile-first/SKILL.md.",
-    "steward": "steward: this is about a PR's checks or a conflict. `python .claude/skills/steward/ci_triage.py "
-               "OWNER/REPO#N` sorts each non-green check with its next step; conventions in .claude/skills/steward/SKILL.md.",
+    "steward": "steward: this is about a PR's checks or a conflict. No GitHub Actions: green is the local gate "
+               "(`python -B workshop/bench/verifyGHM.py` in GithubMaster); `python .claude/skills/steward/ci_triage.py "
+               "OWNER/REPO#N` sorts any other check; conventions in .claude/skills/steward/SKILL.md.",
     "flaky-test-verdict": "flaky-test-verdict: a test that passes on retry is not settled by one pass. Run it N times with "
                           "a count and decide by the rate; steps in .claude/skills/flaky-test-verdict/SKILL.md.",
     "staged-secret-scan": "staged-secret-scan: before pushing, scan what will leave: `python .claude/skills/staged-secret-scan/"

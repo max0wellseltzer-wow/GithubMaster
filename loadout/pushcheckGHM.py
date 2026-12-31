@@ -17,6 +17,16 @@ Also refuses a lossy merge (incident 2026-12-18: "Unable to write index" left a 
 followed kept the branch's OLD copies of files master had changed, silently reverting merged PRs). For a merge M with
 parents P1 (ours) and P2 (theirs): every file P2 changed since merge-base(P1, P2) that P1 did not change must be the
 same in M as in P2. Each file that is not is named.
+
+GitHub Actions runs nothing on this account (2026-12-31, Max: "We can not rely on github actions"), so two jobs of the
+retired ci.yml are made here, on the machine that pushes:
+  proof      a pushed branch whose tip brings commits the remote does not have must hold exactly a tree that
+             workshop/bench/verifyGHM.py proved here (VERIFY OK records it: hookkit.prove). Not proved: refused, with
+             the command to run. A tag, a delete, or a tip the remote already holds is not looked at.
+  CLAUDE.md  CLAUDE.md is Max's: he edits it on GitHub. A push whose new commits change it is refused (it was a red
+             check on the pull request; 2026-12-16).
+Only Max lets either through, for one push, by name: GHM_MAX_SAYS=unproved and/or GHM_MAX_SAYS=claude-md
+(comma-separated for both). A session never sets it.
 """
 import contextlib
 import fnmatch
@@ -59,6 +69,47 @@ def carriers(repo, pushes: list[tuple[str, str]], retired=RETIRED) -> list[str]:
             if any(digest(found) in retired for found in EMAIL.findall(text)):
                 bad.append(short)
     return bad
+
+
+def max_says(word: str) -> bool:
+    return word in {w.strip() for w in os.environ.get("GHM_MAX_SAYS", "").split(",")}
+
+
+def new_commits(repo, local: str, remote: str) -> list[str]:
+    """The commits this push sends that no remote branch holds yet."""
+    known = not ZERO.match(remote) and git(repo, "cat-file", "-t", remote).strip() == "commit"
+    return git(repo, "rev-list", local, "--not", *([remote] if known else []), "--remotes").split()
+
+
+def claude_md(repo, pushes) -> list[str]:
+    """'<branch> <short sha>' for each pushed tip whose CLAUDE.md (at the top) differs from the default branch's at
+    their merge base, as the retired check compared a pull request with its base. Nothing for a tip that sends no new
+    commit. A branch that only merged in Max's own edit of it is not named: the merge base already has that edit."""
+    found = []
+    trunk = next((r for r in ("origin/HEAD", "origin/master", "origin/main")
+                  if git(repo, "rev-parse", "-q", "--verify", r).strip()), "")
+    for ref, local, remote in pushes:
+        if ZERO.match(local) or not new_commits(repo, local, remote):
+            continue
+        base = (git(repo, "merge-base", local, trunk).strip() if trunk else "") or (
+            remote if not ZERO.match(remote) and git(repo, "cat-file", "-t", remote).strip() == "commit" else "")
+        if base and git(repo, "diff", "--name-only", base, local, "--", "CLAUDE.md").strip():
+            found.append(f"{ref.rsplit('/', 1)[-1]} {local[:7]}")
+    return found
+
+
+def unproved(repo, pushes) -> list[str]:
+    """'<branch> <short sha>' for each pushed branch tip that sends new commits and whose tree no local
+    verifyGHM proved (hookkit.proved)."""
+    sys.path.insert(0, str(HERE / "kits"))
+    import hookkit
+    out = []
+    for ref, local, remote in pushes:
+        if ZERO.match(local) or not ref.startswith("refs/heads/") or not new_commits(repo, local, remote):
+            continue
+        if not hookkit.proved(repo, local):
+            out.append(f"{ref[len('refs/heads/'):]} {local[:7]}")
+    return out
 
 
 def changed(repo, a, b) -> set[str]:
@@ -174,7 +225,35 @@ def selftest() -> bool:
         clean = commit("new@example.com", "clean too")
         named = commit("new@example.com", "mentions Old@Example.com in passing")
         zero = "0" * 40
-        return (carriers(repo, [(clean, base)], retired) == []                     # only base..clean is sent
+        # CLAUDE.md: a new commit that changes it is named; one the remote already has is not
+        for k, v in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false"), ("core.autocrlf", "false"),
+                     ("core.safecrlf", "false"), ("color.ui", "false")):      # a machine's own settings: not this test's
+            git(repo, "config", k, v)
+        (repo / "CLAUDE.md").write_text("mine\n")
+        git(repo, "add", "CLAUDE.md")
+        git(repo, "commit", "-q", "--no-verify", "-m", "edit CLAUDE.md")
+        edit = git(repo, "rev-parse", "HEAD").strip()
+        (repo / "x.py").write_text("x = 1\n")
+        git(repo, "add", "x.py")
+        git(repo, "commit", "-q", "--no-verify", "-m", "x")
+        tip = git(repo, "rev-parse", "HEAD").strip()
+        git(repo, "update-ref", "refs/remotes/origin/master", named)
+        locked = (claude_md(repo, [("refs/heads/b", tip, zero)]) == [f"b {tip[:7]}"]
+                  and claude_md(repo, [("refs/heads/b", named, zero)]) == [])
+        git(repo, "update-ref", "refs/remotes/origin/master", edit)            # Max's edit is on the trunk already
+        locked = locked and claude_md(repo, [("refs/heads/b", tip, zero)]) == []
+        git(repo, "update-ref", "-d", "refs/remotes/origin/master")
+        # proof: the tip's tree must be one verifyGHM recorded; a tip the remote holds is not looked at
+        sys.path.insert(0, str(HERE / "kits"))
+        import hookkit
+        proof = (unproved(repo, [("refs/heads/b", tip, edit)]) == [f"b {tip[:7]}"]
+                 and unproved(repo, [("refs/tags/v1", tip, zero)]) == [])
+        hookkit.prove(repo, "verifyGHM")
+        proof = proof and unproved(repo, [("refs/heads/b", tip, edit)]) == []
+        git(repo, "update-ref", "refs/remotes/origin/b", named)
+        proof = proof and unproved(repo, [("refs/heads/c", named, zero)]) == []
+        git(repo, "update-ref", "-d", "refs/remotes/origin/b")
+        return (locked and proof and carriers(repo, [(clean, base)], retired) == []                     # only base..clean is sent
                 and carriers(repo, [(old, zero)], retired) == [old[:7]]            # a new branch: all of it is new
                 and carriers(repo, [(named, clean)], retired) == [named[:7]]       # in the message, any case
                 and carriers(repo, [(zero, clean)], retired) == [])                # a delete sends nothing
@@ -190,11 +269,24 @@ def main() -> int:
     if "--hash" in sys.argv:
         print(digest(sys.argv[sys.argv.index("--hash") + 1]))
         return 0
-    pushes = []
+    refs = []
     for line in sys.stdin.read().splitlines():
         parts = line.split()
         if len(parts) == 4:
-            pushes.append((parts[1], parts[3]))
+            refs.append((parts[2], parts[1], parts[3]))
+    pushes = [(local, remote) for _ref, local, remote in refs]
+    edits = [] if max_says("claude-md") else claude_md(".", refs)
+    if edits:
+        print(f"push refused: {', '.join(edits)} change{'s' * (len(edits) == 1)} CLAUDE.md, which is Max's: he edits it "
+              "on GitHub. Put CLAUDE.md back as the default branch has it (git checkout origin/master -- CLAUDE.md, "
+              "commit), then push.", file=sys.stderr)
+        return 1
+    loose = [] if max_says("unproved") else unproved(".", refs)
+    if loose:
+        print("push refused: not proved here: " + ", ".join(loose) + ". GitHub Actions runs nothing, so the proof is "
+              "local: commit everything, run `python -B workshop/bench/verifyGHM.py` until VERIFY OK (it records the "
+              "tree it proved), then push again.", file=sys.stderr)
+        return 1
     bad = carriers(".", pushes)
     if bad:
         print("push refused: " + ", ".join(bad) + " carr" + ("ies" if len(bad) == 1 else "y")

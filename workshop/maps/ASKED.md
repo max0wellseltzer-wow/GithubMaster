@@ -201,7 +201,7 @@ Rules:
 - said: workshop/vaults/perm handoffs/2026-12-16_1512_eadd3d15_handoff.md:127
 - kind: wish
 - answered: yes
-- by: file loadout/guards/layout/guard.py; file .github/workflows/ci.yml; guards/rules/rules.base
+- by: file loadout/guards/layout/guard.py; file loadout/pushcheckGHM.py; guards/rules/rules.base
 - where: `loadout/guards/layout/guard.py::protected`
 - mapped: 2026-12-26, a session
 - verified:

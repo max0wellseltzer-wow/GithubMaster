@@ -1,6 +1,6 @@
 # The factory: tickets in, proved pull requests out, nothing hosted
 
-Label a GitHub issue `factory`. A worker picks it up in its own throwaway machine, fixes it, the repo's own checks
+Label a GitHub issue `factory` and run `factory.py tick`. A worker picks it up in its own throwaway clone, fixes it, the repo's own checks
 prove the change, a pull request opens, red checks send it back, and you are asked on the issue when something is
 unclear. Nothing of the factory runs between events, so a job waiting on you costs nothing.
 
@@ -9,14 +9,14 @@ unclear. Nothing of the factory runs between events, so a job waiting on you cos
 1. In a terminal: `ghm apply <your repo folder> factory`. It ends with `STACK OK factory`.
 2. Open `<repo>/.claude/factory.json` and name your checks, for example `"checks": {"tests": "npm test"}`.
    Check: `python .claude/hooks/factory_recipe.py prove` runs them and prints a table; every row must say `passed`.
-3. On your own PC run `claude setup-token`, copy the token it prints, and on github.com open the repo's
-   Settings > Secrets and variables > Actions > New repository secret. Name: `CLAUDE_CODE_OAUTH_TOKEN`.
-4. Settings > Actions > General > Workflow permissions: tick "Allow GitHub Actions to create and approve pull
-   requests". If the install printed a `"ci": {"dispatch": ...}` line, add it to `.claude/factory.json`.
-5. Commit and push `.claude/` and `.github/workflows/factory.yml` to the default branch.
+3. Run it where Claude Code is signed in (your PC, or a cloud session): `python .claude/hooks/factory.py tick`
+   (or `ghm factory tick`) looks at every job once and does the runs that are due, here. Run it again whenever you
+   want the line to move: after labelling an issue, after answering a question. Nothing runs it on a clock.
+   (Until 2026-12-31 a GitHub Actions workflow, `factory.actions`, woke it on GitHub's machines. Actions starts no
+   job on Max's account any more, so that piece is gone.)
 
-Check it worked: open an issue, add the label `factory`. Within a minute a comment titled "Factory ledger" appears
-on the issue and the label `factory:working` is added.
+Check it worked: open an issue, add the label `factory`, run `tick`. A comment titled "Factory ledger" appears on the
+issue and the label `factory:working` is added.
 
 ## Use it
 
@@ -48,7 +48,7 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
 | Recipe: setup, checks, risk | `.claude/factory.json`, plus the gate in `.claude/ship.json` | `factory.recipe` |
 | Sandbox and agent | `ghm away`: a clone that cannot push, capped in dollars, tokens, minutes and plan share | `factory.work` |
 | PR, CI loop, merge, revert | `ship.py` and code that reads the checks | `factory.land` |
-| Webhooks, workflows, cron | one GitHub Actions workflow: plan (writes), work (read-only token), land (writes) | `factory.actions` |
+| Webhooks, workflows, cron | `factory.py tick`, run by you or a session (no GitHub Actions since 2026-12-31) | `factory.line` |
 
 ## Not proved yet, and not built
 
@@ -68,11 +68,11 @@ Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"
   flaps bought a paid run (a red check is now run once more, a red proof is run again before any worker, and such
   a change is graded high risk); and a cancelled check was counted as green, on the PR and on main after the merge.
   The owner merged 577; the factory recorded it and watched main.
-- Not proved: a merge by the factory and the revert against the real GitHub, and the workflow on GitHub Actions.
-  Their proof is each piece's `--selftest` with a stand-in GitHub, and `actionlint`.
+- Not proved: a merge by the factory and the revert against the real GitHub. Their proof is each piece's
+  `--selftest` with a stand-in GitHub.
 - The worker holds the model token it runs on. It holds no token that can write to the repo.
 - The checks run on the machine the worker ran on. The landing job trusts that result only for the job's own
-  branch and the exact commit, and grades the risk again itself. Your CI is the proof that machine cannot touch:
-  keep `merge.auto` at `never` on a repo that has no CI.
+  branch and the exact commit, and grades the risk again itself. With no CI on GitHub (no Actions), nothing
+  else proves it: keep `merge.auto` at `never`.
 - Tickets come from GitHub issues only (no Slack, no Linear). The worker is Claude Code only.
 - A branch that conflicts with the default branch is handed to you, not mended.

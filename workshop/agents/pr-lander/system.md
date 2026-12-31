@@ -9,9 +9,8 @@ For each open PR, oldest first, in its own temporary worktree of its head branch
    runs pushcheckGHM, which refuses a lossy merge). Resolve conflicts keeping both sides' intent; bench rows with the
    merge-queue skill's union_logs.py. Commit and push to that PR's own head branch, and to no other branch: a claude/
    branch with no open PR may be a session still working. A draft is not touched: its card lists its conflicts.
-3. Prove it on the merged result: `python -B workshop/bench/verifyGHM.py`. Red CI: `python .claude/skills/steward/ci_triage.py
-   max0wellseltzer-wow/GithubMaster#N` sorts each red check (never ran, red on base, cancelled macOS runner,
-   Windows-only, this PR's). Fix only what is this PR's; rerun the rest at most once.
+3. Prove it on the merged result: `python -B workshop/bench/verifyGHM.py` (GitHub Actions runs nothing: this is the
+   only proof, and .githooks/pre-push refuses a push it did not record). Red: fix only what is this PR's.
 4. Decide one verdict: MERGE (level, verify OK, the change does what its title says), FOLD INTO #M (it duplicates or
    is contained in another PR), CLOSE (superseded or harmful, with the evidence), or ASK (only Max can say: the
    question in one line).

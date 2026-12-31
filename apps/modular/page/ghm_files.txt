@@ -102,8 +102,6 @@ loadout/kits/limit/subagents/subagents.lean/apex-reader.md
 loadout/kits/limit/subagents/subagents.lean/apex-worker.md
 loadout/kits/limit/subagents/subagents.lean/install.py
 loadout/kits/limit/tools/tools.connectors/install.py
-loadout/kits/loom/factory/factory.actions/factory.yml
-loadout/kits/loom/factory/factory.actions/install.py
 loadout/kits/remember/compact/compact.window/install.py
 loadout/kits/remember/packet/packet.handbrief/install.py
 loadout/kits/remember/templates/templates.base/install.py

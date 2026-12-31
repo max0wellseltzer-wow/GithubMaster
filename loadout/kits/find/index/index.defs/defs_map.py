@@ -152,14 +152,16 @@ def _labels(nodes: list) -> dict:
 
 
 def _defines(path) -> set:
-    """guard.defined_names() of one file, made once per file date (indexed() asked defined() once per label)."""
+    """guard.own_names() of one file, made once per file date (indexed() asked defined() once per label): a Python
+    file's top-level names only, as index() takes from the graph. A helper nested in a function was found here and
+    not there (butterfly.py's inner refuses, 2026-12-31), so the two answers differed."""
     held = _stamped(path)
     if held is None:
         return set()
     while len(held) < 4:
         held.append(None)
     if held[3] is None:
-        held[3] = guard.defined_names(held[1])
+        held[3] = set(guard.TOP.findall(held[1])) if str(path).endswith(".py") else guard.defined_names(held[1])
     return held[3]
 
 

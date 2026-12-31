@@ -1,5 +1,8 @@
 """ship: the save-and-ship cycle a session does by hand, done by code. A model is asked twice at most: the commit
 message when none is given, and whether a red CI job is a flake. Everything else is git and GitHub's REST API.
+Where GitHub shows no check at all (GitHub Actions runs nothing on Max's account since 2026-12-31), the proof is local:
+`gate` records the tree it passed on (hookkit.prove), and `look` calls the PR READY only when its head holds exactly
+that tree; with none recorded it says STOP and names `ship.py gate`.
 
     python .claude/bin/ship.py all [-m MSG] [--trailer T]... FILE...   save, sync, gate (once, after the merge), push, pr, look
     python .claude/bin/ship.py gate                                   the repo's gate command (ship.json "gate")
@@ -156,6 +159,7 @@ def gate(top: Path) -> None:
             print("    " + line)
         raise Stop(f"the gate failed (`{command}`, exit {done.returncode}): fix what it names, then ship again")
     say(f"gate     passed ({tail[-1] if tail else command})")
+    hookkit.prove(top, command)   # the local proof look reads where GitHub runs no check (no Actions, 2026-12-31)
 
 
 def save(top: Path, files: list, message: str = "", trailers: tuple = ()) -> None:
@@ -312,8 +316,13 @@ def look(top: Path, rerun: bool = True) -> tuple[str, str]:
     if git(top, "rev-parse", "HEAD").stdout.strip() != sha:
         return "WAITING", f"GitHub's PR head is {sha[:8]}, not this checkout's HEAD: push first, or wait for it"
     runs = live((api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or [])
-    if not runs:
-        return "WAITING", f"no checks on {sha[:8]} yet ({url}); a PR that conflicts with its base gets none"
+    if not runs:                    # GitHub Actions runs nothing (2026-12-31): the local gate is the proof
+        if hookkit.proved(top, sha):
+            return "READY", f"no GitHub checks; the local gate passed on exactly these files ({sha[:8]}): {url}"
+        if not settings(top).get("gate"):
+            return "WAITING", f"no checks on {sha[:8]} yet ({url}), and no gate in .claude/ship.json to prove it here"
+        return "STOP", (f"no GitHub checks on {sha[:8]} and the local gate has not passed on these files: run "
+                        f"`ship.py gate` (it records the proof), then look again ({url})")
     pending = [r["name"] for r in runs if r.get("status") != "completed"]
     failed = [r for r in runs if r.get("conclusion") in FAILED]
     odd, miss = unrun(runs), missed(runs)
@@ -394,7 +403,7 @@ def ci_nudge(top: Path, hook: dict, watchers=merge_watchers) -> str:
     runs = live((api(f"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100") or {}).get("check_runs") or [])
     failed = [r for r in runs if r.get("conclusion") in FAILED]
     state = ("red" if failed else "running" if any(r.get("status") != "completed" for r in runs)
-             else "unrun" if unrun(runs) else "green")
+             else "unrun" if unrun(runs) else "green" if runs or hookkit.proved(top, sha) else "unproved")
     memo = hookkit.load(top, STATE, {})
     key = f"{n}:{sha}:{state}"
     if key in memo.get("nudged", []) or (state != "red" and n in watchers()):
@@ -411,6 +420,9 @@ def ci_nudge(top: Path, hook: dict, watchers=merge_watchers) -> str:
     if state == "unrun":        # the merge loop re-runs an unassigned job itself; with none on it, look does, once
         return (f"PR #{n}: {missed(runs)} on {sha[:8]}, so its CI is not green. Run `python .claude/bin/ship.py look`: it "
                 f"re-runs a job no runner took, once, and says STOP for one a person must settle ({open_[0]['html_url']}).")
+    if state == "unproved":     # no GitHub check runs at all (no Actions): the local gate is the proof
+        return (f"PR #{n} has no checks on GitHub and the local gate has not passed on {sha[:8]}'s files: run "
+                f"`python .claude/bin/ship.py gate` (it records the proof), then {start}.")
     return f"PR #{n} is ready and its CI is {state}, but nothing is merging it: {start}."
 
 
@@ -599,6 +611,17 @@ def selftest() -> int:
             bad += [f"look, draft {draft}, {len(runs)} checks: {got}"] * (got[0] != want[0] or not got[1].startswith(want[1]))
         replies["repos/me/proj/pulls?head"][0]["draft"] = False
         bad += ["the flake was not re-run"] * (not any("rerun-failed-jobs" in a for c in calls for a in c))
+        # no GitHub checks at all (no Actions): the local gate's record of these files decides
+        replies["repos/me/proj/commits"] = {"check_runs": []}
+        bad += [f"no checks and no gate set: {look(top)}"] * (look(top)[0] != "WAITING")
+        shipped = json.loads((top / ".claude" / "ship.json").read_text())
+        (top / ".claude" / "ship.json").write_text(json.dumps({**shipped, "gate": "git --version"}))
+        expect("save the gate setting", lambda: save(top, [".claude/ship.json"], "gate"))
+        head = git(top, "rev-parse", "HEAD").stdout.strip()
+        replies["repos/me/proj/pulls?head"][0]["head"]["sha"] = head
+        bad += [f"no checks and no local proof: {look(top)}"] * (look(top)[0] != "STOP" or "ship.py gate" not in look(top)[1])
+        expect("gate", lambda: gate(top))
+        bad += [f"no checks, the gate passed on these files: {look(top)}"] * (look(top)[0] != "READY")
         hookkit.save(top, STATE, {})
         os.environ["GHM_ASK_STUB"] = "REAL: test_x failed"
         replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"}]}
@@ -652,6 +675,7 @@ def selftest() -> int:
                 ("running, loop", [ready], running, {7}, {}, ""), ("draft", [{**ready, "draft": True}], red, set(), {}, ""),
                 ("a check did not run", [ready], [fine, mac], set(), {}, "1 of 2 checks did not run"),
                 ("a check did not run, loop", [ready], [fine, mac], {7}, {}, ""),
+                ("no checks, proved here", [ready], [], set(), {}, "nothing is merging it"),
                 ("no PR", [], red, set(), {}, ""), ("sent back already", [ready], red, set(), {"stop_hook_active": 1}, "")):
             hookkit.save(top, STATE, {})
             replies["repos/me/proj/pulls?head"], replies["repos/me/proj/commits"] = prs, {"check_runs": runs}

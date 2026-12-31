@@ -30,7 +30,8 @@ Usage:
                 before any runner took it (no runner, no steps) is re-run once per push instead of stopping.
 
 With no PR numbers it lists every open PR, lowest number first. A PR is READY only when it is not a draft,
-every check run finished with success, it merges cleanly into the base, and both guards pass. Exit code 0
+every check run finished with success (or, with no check runs at all, as now that GitHub Actions runs nothing: the
+local gate proved its head's files in this clone), it merges cleanly into the base, and both guards pass. Exit code 0
 when the first open PR listed is READY, 1 otherwise, so a loop can wait on it.
 """
 from __future__ import annotations
@@ -153,6 +154,17 @@ def waiting(repo: str, sha: str) -> str:
     return f" (waiting for a {'/'.join(oses) or 'GitHub'} runner {mins} min)"
 
 
+def proved_here(ref: str) -> bool:
+    """GitHub Actions runs nothing (2026-12-31): a PR with no check runs is ready only when a local gate (verifyGHM,
+    ship.py gate) recorded exactly the tree of its head in this clone's info/ghm-proved.txt (hookkit.prove)."""
+    tree = run("git", "rev-parse", "-q", "--verify", f"{ref}^{{tree}}", check=False).stdout.strip()
+    where = run("git", "rev-parse", "--path-format=absolute", "--git-path", "info/ghm-proved.txt", check=False).stdout.strip()
+    try:
+        return bool(tree) and any(line.split(" ", 1)[0] == tree for line in open(where, encoding="utf-8"))
+    except OSError:
+        return False
+
+
 def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str | None) -> list[str]:
     """Every reason this PR cannot merge now; empty means READY."""
     ref = pr["head"]["ref"]
@@ -162,8 +174,9 @@ def blockers(repo: str, pr: dict, base: str, not_after: str | None, forbid: str 
     if pr["draft"]:
         reasons.append("draft")
     ci = checks(repo, pr["head"]["sha"])
-    if not ci:
-        reasons.append("no checks")
+    if not ci and not proved_here(head):
+        reasons.append("no checks, and its files were not proved here (run `python -B workshop/bench/verifyGHM.py` or "
+                       "`ship.py gate` on its head)")
     elif set(ci) != {"success"}:
         reasons.append("checks " + " ".join(f"{k}={v}" for k, v in sorted(ci.items())) + waiting(repo, pr["head"]["sha"]))
     merge = run("git", "merge-tree", "--write-tree", "--name-only", f"origin/{base}", head, check=False)
