@@ -56,6 +56,8 @@ def alive() -> str:
     rows = hooks_before(SOURCES[0].parent.parent)
     wired = json.dumps(settings.get("hooks", {}).get("PreToolUse", []) if rows is None else rows)   # no hookkit: the settings alone
     if "rtk hook claude" not in wired or "rtk_guard.py" not in wired:
+        if slot := switched_off(SOURCES[0].parent / "switchboard.json"):       # nothing is missing: an install would change the settings, and not that
+            return f"RTK IS OFF: its hook is switched off in .claude/switchboard.json. `ghm context on {slot}` puts it on."
         loadout = Path(str(settings.get("env", {}).get("GHM_HOME") or "?")) / "loadout"
         if not loadout.is_dir() and (ROOT / "loadout").is_dir():   # GHM_HOME is another PC's path; this is GithubMaster
             loadout = ROOT / "loadout"
@@ -67,6 +69,16 @@ def alive() -> str:
     # RTK on and wired: nothing to say. "RTK is on: N tokens saved" was told to every session and changed nothing
     # it did (2026-12-14: start bytes cut); `rtk gain -p` prints the tally for whoever asks.
     return pytest_raw().strip()
+
+
+def switched_off(board: Path) -> str:
+    """The id of a switchboard slot of RTK's that somebody switched off, "" when there is none."""
+    try:
+        slots = json.loads(board.read_text(encoding="utf-8-sig"))["slots"]
+        return next((str(s["id"]) for s in slots if s.get("mode") == "off" and s["event"] == "PreToolUse"
+                     and ("rtk hook claude" in s["command"] or "rtk_guard.py" in s["command"])), "")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return ""
 
 
 def hooks_before(top: Path) -> list | None:
@@ -217,11 +229,13 @@ def selftest_start() -> list:
             # the hooks as a switchboard's slots: settings.json then names the board only (said RTK IS OFF, 2026-12-18)
             (conf / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": [entry]}}), encoding="utf-8")
             for name, board, held_on in [("slots of the board", slots, True),
-                                         ("a slot switched off", [{**slots[0], "mode": "off"}, slots[1]], False),
+                                         ("a slot switched off", [{**slots[0], "mode": "off", "id": "x"}, slots[1]], False),
                                          ("another event's slots", [{**slot, "event": "Stop"} for slot in slots], False)]:
                 (conf / "switchboard.json").write_text(json.dumps({"slots": board}), encoding="utf-8")
                 if ("RTK IS OFF" not in alive() and "put back" not in alive()) != held_on:
                     bad.append(f"RTK's hooks as {name} were read as {'not ' * held_on}wired")
+                if ("ghm context on x" in alive()) != ("off" in name):
+                    bad.append(f"RTK's hooks as {name}: a slot switched off is not told as that, with what puts it on")
             (conf / "settings.json").write_text(json.dumps({"hooks": {"PreToolUse": []}}), encoding="utf-8")
             (conf / "switchboard.json").write_text(json.dumps({"slots": slots}), encoding="utf-8")
             if "RTK IS OFF" not in alive() and "put back" not in alive():
