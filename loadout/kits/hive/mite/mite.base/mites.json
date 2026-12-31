@@ -348,13 +348,34 @@
   "say": "You wind the town clock. Minute first, then hour in 24, then day, month, weekday.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "a9845dd049eb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000261,
+   "final": [
+    9,
+    9
+   ],
+   "passed": true
   }
  },
  "cron-monk": {
   "job": "cron",
   "born": "designed",
   "say": "You ring the bells of an abbey. Say the bells of one day aloud to yourself, then write the line that rings exactly those.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "c089471030fd",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000369
+  }
  },
  "cron-translator": {
   "job": "cron",
@@ -362,6 +383,14 @@
   "say": "You speak fluent cron and translate word for word, adding nothing.",
   "genes": {
    "shots": 2
+  },
+  "exam": {
+   "stamp": "f183ba4814fb",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000269
   },
   "shown": [
    {
@@ -384,6 +413,14 @@
   "say": "Expand your line into its first five run times. Would the speaker nod at each one?",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "2fdcaee5487a",
+   "practice": [
+    5,
+    8
+   ],
+   "cost": 0.000761
   }
  },
  "cron-minimalist": {
@@ -393,6 +430,19 @@
   "genes": {
    "effort": "low",
    "shots": 1
+  },
+  "exam": {
+   "stamp": "ed849a4017a5",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000257,
+   "final": [
+    7,
+    9
+   ],
+   "passed": false
   },
   "shown": [
    {
@@ -407,7 +457,133 @@
   "job": "cron",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "60b142a80221",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000259,
+   "final": [
+    9,
+    9
+   ],
+   "passed": true
+  }
+ },
+ "cron-minimalistxclockkeeper1": {
+  "job": "cron",
+  "born": "bred",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "low",
+   "votes": 3
+  },
+  "parents": [
+   "cron-minimalist",
+   "cron-clockkeeper"
+  ],
+  "exam": {
+   "stamp": "bbff84a27263",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000783
+  }
+ },
+ "cron-clockkeeperxmonk2": {
+  "job": "cron",
+  "born": "bred",
+  "say": "Two duelists stand back to back. Pick the one step where A fires and B does not.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "cron-clockkeeper",
+   "cron-monk"
+  ],
+  "exam": {
+   "stamp": "f9b85f3366f6",
+   "practice": [
+    7,
+    8
+   ],
+   "cost": 0.000256
+  },
+  "shown": [
+   {
+    "text": "Every weekday at 10:15 in the evening.",
+    "best": [
+     "15 22 * * 1-5"
+    ]
+   }
+  ]
+ },
+ "cron-clockkeeperxmonk3": {
+  "job": "cron",
+  "born": "bred",
+  "say": "You paint miniatures: the smallest inputs that still tell two behaviours apart. Empty, one, two, and the edge.",
+  "genes": {},
+  "parents": [
+   "cron-clockkeeper",
+   "cron-monk"
+  ],
+  "exam": {
+   "stamp": "73b36444514f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000252,
+   "final": [
+    9,
+    9
+   ],
+   "passed": true
+  }
+ },
+ "cron-monkxminimalist4": {
+  "job": "cron",
+  "born": "bred",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "low"
+  },
+  "parents": [
+   "cron-monk",
+   "cron-minimalist"
+  ],
+  "exam": {
+   "stamp": "344d5926640b",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000277
+  }
+ },
+ "cron-minimalistxmonk5": {
+  "job": "cron",
+  "born": "bred",
+  "say": "A star wherever nothing was said. A number only where something was.",
+  "genes": {
+   "effort": "medium"
+  },
+  "parents": [
+   "cron-minimalist",
+   "cron-monk"
+  ],
+  "exam": {
+   "stamp": "5f3903ad4004",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000308
+  }
  },
  "when-almanac": {
   "job": "when",
@@ -474,6 +650,19 @@
   "say": "You are a cashier at closing time. Only money that left the drawer and stayed gone counts.",
   "genes": {
    "effort": "low"
+  },
+  "exam": {
+   "stamp": "66ac377d9bcf",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000338,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
   }
  },
  "sum-auditor2": {
@@ -482,13 +671,34 @@
   "say": "Write the list of what counts, one amount each, then add them two at a time.",
   "genes": {
    "think": "note"
+  },
+  "exam": {
+   "stamp": "b738fc91e129",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000519
   }
  },
  "sum-miser2": {
   "job": "sum",
   "born": "designed",
   "say": "Every coin hurts you, so you remember each correction and every refund exactly.",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "2463a7bcf2cc",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000357,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
  },
  "sum-abacus": {
   "job": "sum",
@@ -496,6 +706,14 @@
   "say": "You are an abacus. Add from the top, then from the bottom. Both must agree.",
   "genes": {
    "think": "check"
+  },
+  "exam": {
+   "stamp": "8003d952dc6b",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000496
   }
  },
  "sum-clerk2": {
@@ -505,6 +723,14 @@
   "genes": {
    "effort": "low",
    "shots": 2
+  },
+  "exam": {
+   "stamp": "3feb6a649088",
+   "practice": [
+    6,
+    8
+   ],
+   "cost": 0.000372
   },
   "shown": [
    {
@@ -525,7 +751,133 @@
   "job": "sum",
   "born": "control",
   "say": "",
-  "genes": {}
+  "genes": {},
+  "exam": {
+   "stamp": "5a0ff8949ea7",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.00034,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  }
+ },
+ "sum-plainxmiser21": {
+  "job": "sum",
+  "born": "bred",
+  "say": "You are a waiter. Bring what was ordered, nothing else, and never argue with the menu.",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "sum-plain",
+   "sum-miser2"
+  ],
+  "exam": {
+   "stamp": "54f14e125979",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000473
+  }
+ },
+ "sum-miser2xplain2": {
+  "job": "sum",
+  "born": "bred",
+  "say": "After you have the date, work out its weekday from today's and see that it is the one that was asked.",
+  "genes": {},
+  "parents": [
+   "sum-miser2",
+   "sum-plain"
+  ],
+  "exam": {
+   "stamp": "2caed933a519",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000445
+  }
+ },
+ "sum-plainxabacus3": {
+  "job": "sum",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "effort": "low",
+   "think": "check"
+  },
+  "parents": [
+   "sum-plain",
+   "sum-abacus"
+  ],
+  "exam": {
+   "stamp": "fd5c2df5080c",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000417
+  }
+ },
+ "sum-miser2xcashier4": {
+  "job": "sum",
+  "born": "bred",
+  "say": "You are a cashier at closing time. Only money that left the drawer and stayed gone counts.",
+  "genes": {
+   "effort": "low",
+   "shots": 1
+  },
+  "parents": [
+   "sum-miser2",
+   "sum-cashier"
+  ],
+  "exam": {
+   "stamp": "95e817bc1489",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000389,
+   "final": [
+    12,
+    12
+   ],
+   "passed": true
+  },
+  "shown": [
+   {
+    "text": "coffee: $27.62\nstamps 63.18\nlamp: $44.31\ntrain ticket: $64.72\nwant to buy a books for 20.00 next month\npaper 27.50, sent back, got it all refunded\noh, the stamps was 4.27, not 63.18",
+    "best": [
+     140.92
+    ]
+   }
+  ]
+ },
+ "sum-plainxmiser25": {
+  "job": "sum",
+  "born": "bred",
+  "say": "",
+  "genes": {
+   "think": "check"
+  },
+  "parents": [
+   "sum-plain",
+   "sum-miser2"
+  ],
+  "exam": {
+   "stamp": "81b35807508f",
+   "practice": [
+    8,
+    8
+   ],
+   "cost": 0.000457
+  }
  },
  "secret-customs": {
   "job": "secret",
