@@ -852,15 +852,11 @@
   {
    "piece": "spend.abort",
    "kind": "auto",
-   "moment": "the 4,001st helper or the 8,001st web call of a session, or a call past the owner's own .claude/abort.json",
+   "moment": "a call past a limit the owner wrote in .claude/abort.json",
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Agent|Task|WebFetch|WebSearch"
-    },
-    {
-     "event": "PreToolUse",
-     "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
+     "matcher": "Agent|Task|WebFetch|WebSearch|Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
      "when": {
       "has": [
        ".claude/abort.json"

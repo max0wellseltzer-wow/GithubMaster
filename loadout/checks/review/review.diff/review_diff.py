@@ -119,9 +119,10 @@ def selftest() -> int:
         path = top / f"t{i}.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")
         ev = {"transcript_path": str(path), "cwd": str(top)}
+        # asked first: after a block the same edits are not asked about again, which would hide a second block in a row
+        bad += [f"{name}: blocked twice in a row"] * (reply({**ev, "stop_hook_active": True}) is not None)
         got = reply(ev)
         bad += [f"{name}: blocked={got is not None}"] * ((got is not None) != blocked)
-        bad += [f"{name}: blocked twice in a row"] * (reply({**ev, "stop_hook_active": True}) is not None)
         bad += [f"{name}: asked again about the same edits"] * (reply(ev) is not None)
     bad += ["no transcript spoke"] * (reply({}) is not None)
     return kit.report("REVIEW.DIFF", bad)
