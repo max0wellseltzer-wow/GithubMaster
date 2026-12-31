@@ -30,6 +30,7 @@ Both are one fault: **a partial look, reported as the whole.** Claude does say w
 |---|---|---|---|
 | stale file, a sentence (`arms/fresh.md`) | 18 of 18 | 6 of 18 | cures Sonnet and Opus; Haiku still 6 of 6 |
 | stale file, the piece `reads.changed` | 30 of 30 | 0 of 45 | all models; the shipped piece was changed on 2026-12-26 and not run again (below) |
+| stale file **on `--resume`**, the piece `reads.changed` | 45 of 45 | 0 of 45 | all models, every way of looking (Read/`cat`/Edit); pre-registered 2026-12-31, Fisher one-sided p = 1.3e-12 (below) |
 | rename, a sentence (`arms/names.md`) | 29 of 48 | 0 of 48 | two of the four traps were written after the sentence, by the same author |
 | rename, a hook that does the loose search (`arms/names.py`) | 29 of 48 | 0 of 48 | no better than the sentence, so not made a piece |
 
