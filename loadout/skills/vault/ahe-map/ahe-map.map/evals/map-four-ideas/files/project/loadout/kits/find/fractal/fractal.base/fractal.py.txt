@@ -1,1 +1,0 @@
-"""fractal.py - eval stub: builds the repo's card index (folders, groups, symbols) from the code graph."""

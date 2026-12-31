@@ -1,1 +1,0 @@
-"""checkout.py - eval stub: totals a basket and runs the checkout."""
