@@ -1,3 +1,0 @@
-"""Vendored parse table."""
-
-TABLE = {}

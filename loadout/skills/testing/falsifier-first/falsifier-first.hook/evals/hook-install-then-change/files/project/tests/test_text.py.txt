@@ -1,5 +1,0 @@
-from src.text import title
-
-
-def test_title():
-    assert title("hello world") == "Hello World"

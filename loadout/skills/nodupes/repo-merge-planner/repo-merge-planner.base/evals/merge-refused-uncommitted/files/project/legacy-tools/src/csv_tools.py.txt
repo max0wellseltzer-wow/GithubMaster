@@ -1,2 +1,0 @@
-def parse_csv_rows(path):
-    return open(path).read().splitlines()
