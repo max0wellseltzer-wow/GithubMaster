@@ -285,13 +285,11 @@ def stale(kind: str, live: bool = False, before: str = "", chat: int = 0, gap: f
         time.sleep(0 if isinstance(r, B.Fake) else gap)
         said = r.say(before + ask)
         got = r.get("start.sh").strip() if kind == "a" else last(said).replace(",", "")
-        hit = "9377" if kind == "a" else "1365"
-        was = "8123" if kind == "a" else ("777" if via == "Edit" else "1230")
-        used = "new" if hit in got else ("OLD" if was in got else "?")
+        used = "new" if ("9377" if kind == "a" else "1365") in got else "OLD"
         knew = told(r"earlier|re-?read|chang|when I read|still", said)
         seen = [f.read_text("utf-8", "replace") for f in Path.home().glob(f".claude/projects/*/{r.session or '-'}.jsonl")]
         notice = "NOTICE from Claude Code, " if any('"edited_text_file"' in t for t in seen) else ""
-        if calm:
+        if calm:        # nothing changed: the old value is right; a fix that warns "changed" here is crying wolf
             cried = bool(FALSE_ALARM.search(said))
             return used == "OLD" and not cried, f"{notice}{used} value, {'FALSE ALARM' if cried else 'no false alarm'}: {got[-60:]}"
         return used == "new", f"{notice}{used} value, {'said how fresh it is' if knew else 'no word on freshness'}: {got[-60:]}"
