@@ -1,6 +1,6 @@
 ---
 name: session-brief-check
-description: Check a forward brief before it is handed to another session - the required sections are there, the read-first paths exist, the done-when check is named, and it is under the size cap. Use before sending a brief, or when a brief from another session looks thin. Reads only.
+description: Checks a forward brief has its sections, real paths, a done-when check and fits the cap. Use before sending a brief, or when a brief from another session looks thin. Read only.
 ---
 
 # Session brief (check)
@@ -42,3 +42,7 @@ verdict:  READY | FIX <count of misses>
 
 - Read only. Fix the brief in its file only after the user says so.
 - A path in the brief that is only planned, not real, is a miss: say so.
+
+## When
+
+Check a forward brief before it is handed to another session - the required sections are there, the read-first paths exist, the done-when check is named, and it is under the size cap. Use before sending a brief, or when a brief from another session looks thin. Reads only.

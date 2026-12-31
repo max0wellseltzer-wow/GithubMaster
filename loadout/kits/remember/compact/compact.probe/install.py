@@ -17,7 +17,10 @@ Seen on real data, 2026-11-24, haiku, 20 files of this repo drawn by seed 79 (66
 compacted), one run an arm: the control 20 of 20; /compact 5 of 20 in each of two readings, and where the probe
 named them they were the last 5 read (16 to 20); with compact.base 5 of 20 in both (the same 16 to 20); with
 compact.indra (branch sleepy-volta, one reading) 7 of 20; a /clear with packet.handbrief installed 0 of 20, but
-that arm was given packet.state's packet, not the handbrief (see below), so the handbrief is not measured yet. Every miss was said "unknown", none was a wrong code. So the scores differ between
+that arm was given packet.state's packet, not the handbrief (see below). Measured with the handbrief itself
+2026-12-31, haiku, 20 files, seeds 79 to 81: control 20 of 20 in all three; /clear with packet.state and /clear
+with packet.handbrief both 0 of 20 in all three, every miss said "unknown" (a packet brings back no code read).
+In the 2026-11-24 readings every miss was said "unknown", none was a wrong code. So the scores differ between
 settings: the kill test did not fire. Not seen: whether compact.base and compact.indra differ beyond one run's
 noise (5 against 7, n = 1), and any model but haiku. A first build asked the control on the reading session itself,
 which then held the codes for every arm after it; the control now asks a fork. Safe to run again.

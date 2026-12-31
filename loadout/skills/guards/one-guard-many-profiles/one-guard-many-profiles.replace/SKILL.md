@@ -1,6 +1,6 @@
 ---
 name: one-guard-many-profiles-replace
-description: Replace the repo's copy of the layout guard with the one master file, using the project profile, and remove a second copy the owner approves. Use after one-guard-many-profiles-find shows drifted or duplicate copies. Changes hook files and settings, so ask the owner first and never delete a copy unasked.
+description: Replaces drifted layout guard copies with the one master file. Use after one-guard-many-profiles-find shows duplicates. Asks first and never deletes a copy unasked.
 ---
 
 # One guard, many profiles (replace)
@@ -40,3 +40,7 @@ picks the project profile from where it sits. The installer replaces an older co
 - Never remove a copy the owner did not name. A copy that differs may hold his edits.
 - The installer and the removal change the repo's hooks and settings. Ask first, every time.
 - Do not add a second layout guard to fix a fault. One guard per repo.
+
+## When
+
+Replace the repo's copy of the layout guard with the one master file, using the project profile, and remove a second copy the owner approves. Use after one-guard-many-profiles-find shows drifted or duplicate copies. Changes hook files and settings, so ask the owner first and never delete a copy unasked.
