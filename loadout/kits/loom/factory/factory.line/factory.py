@@ -11,6 +11,8 @@ event in an append-only ledger kept on the issue itself; one pure function reads
     python .claude/hooks/factory.py events N                  job N's ledger, one JSON line an event
     python .claude/hooks/factory.py mirror [--json | --file]  what past jobs cost and which faults repeat; --file makes the
                                                              costliest repeated one a ticket (needs factory.mirror)
+    python .claude/hooks/factory.py wonder [--json | --file]  what the repo's own text admits it does not know; --file makes
+                                                             the best one a ticket: an experiment (needs factory.wonder)
     python factory.py --selftest
     (--hub DIR or FACTORY_HUB=DIR: tickets as files in DIR, no GitHub: to try it, and what the selftests use)
 
@@ -33,7 +35,8 @@ own account is not a ledger.
 Stages: queued, working, needs-you, pr, merged, done, stopped, yours. Events: filed, picked, asked, answered, steered,
 worked, proved, landed, ci, merged, main, reverted, closed, stopped, taken, retried, gave_up (FOLDS below is the table).
 Pieces beside this one do the steps `plan` names: factory.recipe (checks, proof, risk), factory.work (the isolated
-run), factory.land (PR, CI look, merge, revert), factory.mirror (past jobs' faults). Each is used when its file is beside this one, and named when not.
+run), factory.land (PR, CI look, merge, revert), factory.mirror (past jobs' faults),
+factory.wonder (what the repo admits it does not know). Each is used when its file is beside this one, and named when not.
 Cost: 0 model calls. One `plan` is 1 GitHub call for the list and 1 per open job.
 """
 from __future__ import annotations
@@ -511,13 +514,18 @@ def main(argv: list) -> int:
         at = argv.index("--hub")
         folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
     verb, rest = (argv[0] if argv else ""), argv[1:]
-    if verb not in ("plan", "tick", "board", "add", "say", "events", "mirror") or (verb in ("add", "say", "events") and not rest):
+    if verb not in ("plan", "tick", "board", "add", "say", "events", "mirror", "wonder") or (verb in ("add", "say", "events") and not rest):
         me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"       # `ghm factory` names itself in its usage
         long, cut = "python .claude/hooks/factory.py", len("python .claude/hooks/factory.py") - len(me)
         print("\n".join(line.replace(long, me) if long in line else line[cut:] if not line[:cut + 8].strip() else line
                         for line in __doc__.split("\n\n")[1].splitlines() if "--selftest" not in line or me == long))
         return 0 if verb in ("", "-h", "--help") else 2
     top = Path(hookkit.git(Path.cwd(), "rev-parse", "--show-toplevel").strip() or Path.cwd())
+    if verb == "wonder":                                    # reads the repo; asks for the hub only to file
+        wonder = beside("factory_wonder")
+        if not wonder:
+            raise SystemExit("factory: factory.wonder is not installed (factory_wonder.py beside this file)")
+        return wonder.show(lambda: hub(top, folder), rest, top)
     place = hub(top, folder)
     number = int(rest[rest.index("--issue") + 1]) if "--issue" in rest else 0
     if verb == "add":

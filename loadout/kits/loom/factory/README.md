@@ -30,6 +30,7 @@ on the issue and the label `factory:working` is added.
 | `/factory take` | hands the branch to you; `/factory back` returns it |
 | `ghm factory board` | every job on one screen: stage, runs, dollars, what is next |
 | `ghm factory mirror` | what all its jobs cost, open and closed, and which faults repeat; `--file` makes the costliest repeated one its next ticket |
+| `ghm factory wonder` | what the repo's own text admits nobody knows yet, the most interesting first; `--file` makes the top one a ticket whose result is an experiment |
 | `ghm factory add "<title>"` | files a ticket from a terminal; `ghm factory say N "<text>"` answers job N |
 
 It merges on its own only after you set `"merge": {"auto": "low"}` in the recipe, and then only a change that is
@@ -52,6 +53,7 @@ branch, the job waits at `needs-you` with the branch, its commit and its risk, a
 | Sandbox and agent | `ghm away`: a clone that cannot push, capped in dollars, tokens, minutes and plan share | `factory.work` |
 | PR, CI loop, merge, revert | `ship.py` and code that reads the checks | `factory.land` |
 | Learning from past jobs | `factory.py mirror`: every ledger folded, the costliest repeated fault filed as one ticket | `factory.mirror` |
+| Curiosity | `factory.py wonder`: every "not measured" in the repo's text, ranked, the top one filed as an experiment | `factory.wonder` |
 | Webhooks, workflows, cron | one GitHub Actions workflow: plan (writes), work (read-only token), land (writes) | `factory.actions` |
 
 ## Not proved yet, and not built

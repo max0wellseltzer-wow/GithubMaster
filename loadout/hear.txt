@@ -180,6 +180,7 @@ say | switchboard.trial | is this hook worth it, measure whether it helps, which
 say | bridge.deck | connect to deck, send to deck
 say | factory.line | turn github issues into finished work, tickets, assembly line
 say | factory.mirror | what keeps going wrong in the factory, which check fails most often, learn from past tickets
+say | factory.wonder | what does this repo not know yet, which claims were never measured, find something worth an experiment
 say | run.fixtests | fix the failing tests for me
 say | index.sessions | search old chats, where did we talk about this, past conversation
 say | recall.again | I asked this before, already answered, same question every morning
