@@ -177,7 +177,7 @@ def indexed(name: str) -> set:
             labels = _GRAPH[1]
         except (ValueError, AttributeError, OSError):
             labels, built = {}, 0.0
-    found = {source for source, names in labels.items() if name in names and name in _defines(guard.ROOT / source)}
+    found = {source for source, names in labels.items() if name in names and name in guard.own_names(source)}
     for path in guard.live_paths():
         if os.path.splitext(path)[1] not in guard.CODE:
             continue
