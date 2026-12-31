@@ -25,5 +25,5 @@ loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the 
 edit.near	db30fc39ffa0130f	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 tests.syntax	3b8b9f3178a1b20e	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 guard.shortcut	ab6d570f1e742136	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
-claims.tests	43ff8e14eb3e9f50	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+claims.tests	62ba27f94ca16029	2026-12-31	PENDING	a true 'passed on the last run' was sent back when only a note and a style sheet had changed (the session of 2026-12-31)
 claims.files	a423ae9000e45409	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
