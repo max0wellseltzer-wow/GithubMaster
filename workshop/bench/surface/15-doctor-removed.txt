@@ -1,4 +1,0 @@
-# command: ghm doctor {ws}
-{ws}: alive
-ALIVE: 0 faults
-[exit 0]

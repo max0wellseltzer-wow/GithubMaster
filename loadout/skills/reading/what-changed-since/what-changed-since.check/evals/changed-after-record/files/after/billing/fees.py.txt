@@ -1,3 +1,0 @@
-"""Fee schedule, added after the baseline."""
-
-FEES = {"late": 5}

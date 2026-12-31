@@ -1,6 +1,0 @@
-def price(qty, unit):
-    return qty * unit
-
-
-def discount(total, pct):
-    return round(total * (1 - pct), 2)

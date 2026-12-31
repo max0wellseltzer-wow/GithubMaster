@@ -1,3 +1,0 @@
-# command: ghm chain show friday
-Friday: check health, then what did I spend
-[exit 0]
