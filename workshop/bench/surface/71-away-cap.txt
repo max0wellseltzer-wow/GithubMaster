@@ -1,0 +1,8 @@
+# command: ghm away "a surface test" --max-usd abc
+usage: ghm away [-h] [--repo REPO] [--max-usd MAX_USD]
+                [--max-tokens MAX_TOKENS] [--max-minutes MAX_MINUTES]
+                [--plan-stop PLAN_STOP] [--turns TURNS] [--model MODEL]
+                [--price]
+                task
+ghm away: error: --max-usd takes dollars or auto, not 'abc'
+[exit 2]
