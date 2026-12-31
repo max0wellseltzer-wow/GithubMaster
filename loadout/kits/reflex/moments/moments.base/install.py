@@ -211,8 +211,21 @@ def selftest() -> int:
         said = (asked.stdout + asked.stderr).splitlines() if asked.returncode else []
         bad += said
         print("".join(f"  {line}\n" for line in said), end="")
-    stale = sys.platform.startswith("linux") and json.loads((HERE / "moments.json").read_text(encoding="utf-8")) != build()   # built there only
+    built = build()
+    for row in built["rows"]:                      # a row must wake its piece for every shell the piece reads (guard.running
+        for event, hooks in row.get("hooks", {}).items():                       # slept through PowerShell, 2026-12-26)
+            tools = lambda items: {tool for item in items for tool in (item.get("matcher") or "").split("|")}  # noqa: E731
+            waits = tools(on for on in row.get("on", []) if on["event"] == event)
+            deaf = sorted({"Bash", "PowerShell", "Monitor"} & tools(hooks) - waits)
+            if deaf and not waits & {"", "*"}:
+                bad.append(f"{row['piece']} reads {', '.join(deaf)} and its row in rows.jsonl does not wake it there")
+                print("MOMENTS FAILED: " + bad[-1])
+    shipped = json.loads((HERE / "moments.json").read_text(encoding="utf-8"))
+    stale = sys.platform.startswith("linux") and shipped != built   # built there only
     if stale:
+        parts = lambda table: {**{f"row {r['piece']}": r for r in table["rows"]}, **table["files"], "ignore": table["ignore"], "plant": table["plant"]}  # noqa: E731
+        was, now = parts(shipped), parts(built)
+        print("  differs: " + (", ".join(sorted(n for n in {**was, **now} if was.get(n) != now.get(n))[:8]) or "the order"))
         print("MOMENTS FAILED: moments.json is not what the rows and the pieces say: python install.py build")
     return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(stale or bool(bad))
 
