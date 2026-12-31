@@ -7,6 +7,7 @@ from pathlib import Path
 
 LOST = {"wake": r"switches\.txt|wake-task|wake-case", "skill-tuner": r"references/|when\.md", "bench-buyer":
         r"rows-sonnet-5-6|helper-exam|hidden_test_long_job|long-job-exam"}
+KEYS = re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY")
 for name, words in LOST.items():
     calls, rows, seen, kinds = [], set(), 0, {}
     for log in sorted((Path(sys.argv[1]) / name / "runs").glob("*.jsonl")):
@@ -29,5 +30,6 @@ for name, words in LOST.items():
                     got = {"name": "?", "input": {"error": str(err)}}
                 if got.get("name") in ("Write", "Edit", "Bash", "?") and re.search(words, json.dumps(got["input"])):
                     calls.append({"tool": got["name"], "input": got["input"]})
-    Path(f"workshop/agents/reports/{name}-lost.json").write_text(json.dumps({"calls": calls, "rows": sorted(rows)}, indent=1) + "\n", encoding="utf-8")
+    Path(f"workshop/agents/reports/{name}-lost.json").write_text(KEYS.sub("[key left out]", json.dumps({"calls": calls, "rows": sorted(rows)}, indent=1)) + "\n",
+                                                                encoding="utf-8")
     print(name, "tool calls", seen, "kept", len(calls), "rows printed", len(rows), kinds)
