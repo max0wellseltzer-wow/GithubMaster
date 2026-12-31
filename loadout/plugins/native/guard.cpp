@@ -987,7 +987,7 @@ GHM_HOOK(scope_path) {
 
 // ---- kits/limit/wip/wip.cap -------------------------------------------------------------------------------
 GHM_HOOK(wip_cap) {
-    std::string path = path_of(ev);
+    std::string path = path_of(ev).empty() ? ev["tool_input"]["notebook_path"].text() : path_of(ev);
     if (path.empty()) return Json();
     fs::path top = kit::root(ev);
     long long cap = 0;                               // int(GHM_WIP or 12): where int() raises, the hook says nothing
@@ -1007,15 +1007,16 @@ GHM_HOOK(wip_cap) {
     std::set<std::string> files = now;
     if (!sid.empty()) {
         Json state = kit::load(top, "wip-cap.json");
-        if (state["sid"].kind != Json::Str || state["sid"].str != sid) {
-            Json before = Json::array();
+        if (state[sid].kind != Json::Arr) {          // one entry a session: two at work here must not wipe each other's pile
+            Json before = Json::array(), next = Json::object();
             for (const std::string& name : now) before.arr.push_back(name);
-            state = Json::object();
-            state.set("sid", sid);
-            state.set("before", before);
+            for (size_t i = state.obj.size() > 9 ? state.obj.size() - 9 : 0; i < state.obj.size(); ++i)
+                if (state.obj[i].second.kind == Json::Arr) next.set(state.obj[i].first, state.obj[i].second);
+            next.set(sid, before);
+            state = next;
             kit::save(top, "wip-cap.json", state);
         }
-        for (const Json& name : state["before"].arr) files.erase(name.str);
+        for (const Json& name : state[sid].arr) files.erase(name.str);
     }
     bool inside = false;
     std::string rel = kit::rel_to(fs::path(path).is_absolute() ? fs::path(path) : top / path, top, &inside);
