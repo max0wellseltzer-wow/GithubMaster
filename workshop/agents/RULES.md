@@ -7,7 +7,13 @@ cannot move them further without Max, you stop and report. Code outside you judg
 
 ## Where you are
 - Your worktree: {{WORKTREE}} on branch {{BRANCH}}, cut from origin/master. Work only here.
-- You may push only to branches starting with: {{PUSH}}. Open your pull request as a draft with `gh pr create --draft`.
+- Leave your work uncommitted in the worktree. The project settings ask before every `git commit` and `git push`, nobody is
+  there to answer in a launched run, and the refusal is no reason to stop or to try again. The agents workflow commits what
+  you leave through the gate, pushes it and opens the draft pull request; on a PC the worktree waits for its owner.
+  Only when a person started you in plain Claude Code: commit, push to branches starting with {{PUSH}} and no other, and
+  open the pull request as a draft (`gh pr create --draft`).
+- "Earlier work" at the end of your first message names what runs before this one made. Read it before you start, take up
+  your own unfinished work first, and never do again what is done, tried without gain or left on purpose.
 - Your report goes to {{REPORT}}. It is the only file under workshop/agents/ you may write. The launcher commits it
   with your receipt.
 - GHM's own hooks run in this session (the project settings are loaded). A refusal from them is GHM working: read
@@ -41,7 +47,7 @@ cannot move them further without Max, you stop and report. Code outside you judg
   so it stops being counted is the same as faking the result.
 
 ## Done, and how you stop
-- Before your last push, `python -B workshop/bench/verifyGHM.py` must print VERIFY OK on your branch. If a proof
+- Before you stop, `python -B workshop/bench/verifyGHM.py` must print VERIFY OK on your branch. If a proof
   failed at baseline for a reason outside your change (for example `speed` under machine load), say so with its line
   and do not hide it.
 - Finish your whole agenda, not only the numbers: every item your first message names is done, or is in your report
@@ -55,6 +61,7 @@ cannot move them further without Max, you stop and report. Code outside you judg
   report and end your turn. Do not start new work after that. Do not schedule anything and do not start other
   agents or nightshift.
 - Your report, in this order: the targets with their values before and now (the commands that showed them); each PR
-  you opened (URL, one line on what it does); each thing left, with the one command or decision that moves it; a
+  you opened (URL, one line on what it does); what you tried that did not work or did not help, and why, so that the next
+  run does not try it again; each thing left, with the one command or decision that moves it; a
   decision menu for Max of at most 7 items. Write each item as: what it means, what he types, NOW or LATER, the
   recommended default. Then one reply line he can paste that answers all the NOW items. Plain words, no coined terms.
