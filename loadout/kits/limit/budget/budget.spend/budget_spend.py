@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import re
 import sys
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -128,11 +127,13 @@ def selftest() -> int:
                  "python3 -m pytest tests/test_replicate.py", "python3 -m unittest tests.replicate", "pip install replicate", "replicate --help",
                  "python3 -c 'print(\"api.replicate.com\")'", "echo 'https://fal.run/x' >> links.txt", "npm test -- heygen", "curl https://example.com/replicate"):
         bad += [f"stopped words that call nobody: {free[:70]}"] * (bash(free) is not None)
-    began = time.monotonic()
-    bad += ["stopped a long line that names no service"] * (bash("'\"$x`" * 200_000) is not None)
-    bad += ["read a long line that names no service: the hook would pass its ten seconds"] * (time.monotonic() - began > 5)
-    long = "curl https://api.replicate.com/v1/predictions -d '" + "A" * 300_000 + "$'"
-    bad += ["let a paid call with a long body through"] * (decision(bash(long)) != "deny")
+    read, reader = [], kit.commands
+    kit.commands = lambda line, *more: read.append(line) or [["true"]]             # a line is read or not: no clock needed
+    bash("'\"$x`" * (MOST // 5 + 1))
+    bad += ["read a long line that names no service: the hook would pass its ten seconds"] * bool(read)
+    bash("curl https://api.replicate.com/v1/predictions -d '" + "A" * MOST + "$'")
+    bad += ["did not read a long line that names a service"] * (not read)
+    kit.commands = reader
     bad += ["an MCP tool that says replicated was stopped"] * (reply(ev("PreToolUse", tool_name="mcp__db__list_replicated_rows", tool_input={})) is not None)
     bad += ["missed an MCP tool"] * (decision(reply(ev("PreToolUse", tool_name="mcp__higgsfield__generate_video",
                                                           tool_input={}))) != "deny")
