@@ -72,7 +72,7 @@ ASKS = {
     "ends": "Below are a person's message and the end of the reply to it. Write one line for each thing the person asked for, in their own "
             "words, with one of these marks in front:\nDONE: the reply says or shows it did this\nTOLD: the reply says it could not or "
             "will not do this\nOPEN: the reply says nothing about this\nThen one line for each thing the reply itself promises to do "
-            "later, in its words:\nLATER: what it promises\nOnly these lines, nothing else.",
+            "later, in its words; an offer that waits for the person's yes is no promise:\nLATER: what it promises\nOnly these lines, nothing else.",
     "thread": "Below is the page of one working session: what the person asked, how each reply ended, and what was noted. Answer in five "
               "lines and nothing else.\nWas: what was being done and how far it got, one sentence.\nNext: the one thing to do first now, "
               "one sentence.\nthen a haiku of three lines (5, 7, 5 syllables) about what was really made or found there: concrete, no cliches."}
@@ -218,8 +218,8 @@ def answered(task: dict) -> tuple:
     if voice == "ends":
         return voice, left(said)
     again = re.match(r"AGAIN\D{0,3}(\d+)", said) if voice == "lesson" else None
-    if not again:
-        return voice, said
+    if not again:                                        # Haiku sometimes numbers the new rule like those on the list
+        return voice, re.sub(r"^\d+[.):]?\s+", "", said) if voice == "lesson" else said
     old = task["lessons"][int(again[1]) - 1] if 0 < int(again[1]) <= len(task["lessons"]) else ""
     return "hint", hint(f"{task['words']} (said before: {old})", top, task["hinted"]) if old and not resting() else ""
 
