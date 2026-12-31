@@ -126,6 +126,12 @@ def selftest() -> int:
     bad += ["spoke on a Write"] * bool(said(ev("Write", {"file_path": str(f), "content": ""}, "s7")))
     bad += ["spoke on a PostToolUse"] * (reply({**ev("Edit", cut, "s8"), "hook_event_name": "PostToolUse"}) is not None)
     bad += ["spoke outside git"] * bool(added_by(Path(kit.sandbox().parent) / "nowhere.py", "x"))
+    # a line of exactly four characters is the shortest that counts, taken out or put in
+    commit(f.read_text(encoding="utf-8") + "wait\n", "the pause stays")
+    bad += ["a removed line of four characters was not dated"] * (
+        '"the pause stays"' not in said(ev("Edit", {"file_path": str(f), "old_string": "wait\n", "new_string": ""}, "s9")))
+    bad += ["spoke on a line changed to one of four characters"] * bool(
+        said(ev("Edit", {"file_path": str(f), "old_string": line, "new_string": "    pass\n"}, "s10")))
     return kit.report("guard.fence", bad)
 
 

@@ -238,6 +238,7 @@ def selftest() -> int:
     bad += ["two blocks as close: it chose one"] * bool(edit("    def h(self, x):\n        total = x + 3\n        return total"))
     bad += ["text that is nowhere near was answered"] * bool(edit("import os\nimport sys\nfrom pathlib import Path, PurePath"))
     bad += ["a short word was matched to something"] * bool(edit("heigt"))
+    bad += ["one short line, one letter off, was matched: too little to be sure of"] * bool(edit("return width * heigth"))
     tabs = top / "t.go"
     tabs.write_text("func f() {\n\tif a {\n\t\treturn 1\n\t}\n}\n", encoding="utf-8")
     said = edit("    if a {\n        return 1\n    }", "    if a {\n        return 2\n    }", tabs)

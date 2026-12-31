@@ -31,7 +31,7 @@ Runner: `python {{GHM}}/loadout/skills/flow/flow-blocks/flow.py <command>`, run 
 | `then` | starts the flow the finished run offered |
 | `result` / `audit` | the run on one phone screen / is its log whole (hash chain, frozen files) |
 | `lessons` / `learn "TEXT"` | what earlier runs learned in this repo / one more line |
-| `drive FLOW --model haiku [--max-usd N]` | runs each block headless with `claude -p`, one session, stops at the $ cap (500 when none is given) or the end |
+| `drive FLOW --model haiku [--max-usd N]` | runs each block headless with `claude -p`, one session, stops at the end, or at a $ cap when you give one |
 
 The loop: `run`, do what the block says, `done --note "..."`, do the next block, and so on until it says done.
 
@@ -63,7 +63,7 @@ learned to the owner or the next session. `{last}` is the step before: its block
 ```
 # a comment
 goal: what done looks like            (run --goal overrides it)
-budget: steps=30 usd=5                most blocks in the run; most $ for drive
+budget: steps=30                      most blocks in the run (add usd=N to cap drive's $)
 ask-once
 use inspire-loop                      stacks the other flow's steps here (its goal and budget are ignored)
 loop max=5 until=save-gate:pass|drop  indented body; leaves early on that block's listed exit
@@ -115,7 +115,7 @@ needs files of its own in the project (gate.base) cannot stand for one step. Exa
 ## Drive (unattended)
 
 `drive` runs each block as one `claude -p --output-format json` call, the first new and the rest `--resume` the
-same session, each with `--max-budget-usd` set to what is left and `--permission-mode acceptEdits` (file edits
+same session, each with `--max-budget-usd` set to what is left when there is a cap, and `--permission-mode acceptEdits` (file edits
 pass; shell commands follow the repo's settings, so approve them first with `ask-once`). A decide block must end its reply with
 `EXIT: <name>`; without it the run stops, it never guesses. It stops at the end, the $ cap, or the step budget.
 
