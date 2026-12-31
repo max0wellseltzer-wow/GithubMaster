@@ -1,3 +1,0 @@
-# command: ghm shell-integration bogus
-REFUSED: ghm shell-integration [install|remove]
-[exit 2]

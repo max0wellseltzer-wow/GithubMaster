@@ -1,3 +1,0 @@
-def read_rows(text):
-    head = text.splitlines()[0].split(',')
-    return [head]
