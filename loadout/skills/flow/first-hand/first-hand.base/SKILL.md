@@ -1,6 +1,6 @@
 ---
 name: first-hand
-description: Experience what you built, first hand and in several real ways - as a user, a newcomer, an adversary, a neighbor, over time, as its own subject, live in its real home, and measured - then write where the work landed. Use after building anything, before calling it done, or when the user asks to play with, live test, or really try the work.
+description: Experiences what you built in several real ways and writes where it landed. Use after building anything, before calling it done, or on "play with it", "live test" or "really try it".
 ---
 
 # First hand: use what you built, for real
@@ -64,3 +64,7 @@ The one change it most needs: <one line>
 Write "Expected" first, before any way is tried; a note written after the fact always agrees with itself.
 If a way broke it, say so plainly in the note; do not fix it in this step unless it is one line. The next
 step (in a flow, `save-gate`) decides.
+
+## When
+
+Experience what you built, first hand and in several real ways - as a user, a newcomer, an adversary, a neighbor, over time, as its own subject, live in its real home, and measured - then write where the work landed. Use after building anything, before calling it done, or when the user asks to play with, live test, or really try the work.

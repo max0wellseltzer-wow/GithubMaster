@@ -1,6 +1,6 @@
 ---
 name: loop-detector-check
-description: Check that the repo's edit-loop detector works, and say whether a session is going in a circle (the same file put back into bytes it already held). Use when a session edits the same file back and forth, when two rules seem to fight, or to confirm the loop detector is installed. Runs its own selftest; installs nothing.
+description: Checks the loop detector and whether a session is going in circles. Use when a session edits a file back and forth, two rules seem to fight, or to confirm the detector is installed.
 ---
 
 # Loop detector (check)
@@ -36,3 +36,7 @@ content it already held. This check tests it and reads whether the repo wires it
 - A refusal from the detector is a question, not a wall: the same edit sent again goes through.
 - Only a repeat of an exact content counts. A loop whose versions differ by one character each round is not caught.
 - Installing the detector changes the repo's settings. Use `loop-detector-install` and ask first.
+
+## When
+
+Check that the repo's edit-loop detector works, and say whether a session is going in a circle (the same file put back into bytes it already held). Use when a session edits the same file back and forth, when two rules seem to fight, or to confirm the loop detector is installed. Runs its own selftest; installs nothing.
