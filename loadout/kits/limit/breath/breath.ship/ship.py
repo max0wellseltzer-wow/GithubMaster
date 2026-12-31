@@ -35,7 +35,8 @@ Settings, all optional, in <repo>/.claude/ship.json:
                                                             side and reruns the command, instead of stopping
      "trailers": ["Co-Authored-By: ..."]}                   added to every commit ship makes
 Rules kept: never on the base branch; never merges a PR; never force-pushes; a failed CI run is re-run once at most
-(remembered in the git folder, ship.json); a red job judged REAL, or no model to judge, stops.
+(remembered in the git folder, ship.json); a red job judged REAL, or no model to judge, stops. A re-run GitHub does
+not take is never counted as that one: WAITING while another job of the run is still going, else STOP.
 State: <git folder>/ship.json. Cost: 0 to 2 small-model calls (hookkit.ask), about 2,000 tokens each. Not yet
 measured against a session doing the same by hand.
 """
@@ -116,6 +117,14 @@ def api(path: str, *fields: str, method: str = "GET"):
         return json.loads(out) if out.strip() else None
     except ValueError:
         return None
+
+
+def post(path: str) -> bool:
+    """Whether GitHub took a POST that may answer with no body (a re-run). `gh` gives "" for a refusal and for an empty
+    answer alike; asked to include the status line, it prints `HTTP/... 201` first, so "" is left to mean refused or
+    out of reach (gh 2.89, 2026-12-26: a 404 with the flag exits 1). `--include=true` as one word: the stand-ins for
+    gh in this selftest and in factory_land.py read every word after the path as key=value."""
+    return bool(gh(["api", "-X", "POST", path, "--include=true"]))
 
 
 def branch(top: Path) -> str:
@@ -213,12 +222,21 @@ def sync(top: Path) -> bool:
     """Merge the base branch in when behind. True when something was merged (so the gate must run again)."""
     guard(top)
     target = base(top)
-    git(top, "fetch", "-q", "origin", target)
-    behind = git(top, "rev-list", "--count", f"HEAD..origin/{target}").stdout.strip() or "0"
+    # Both must answer, or this stops: a fetch that failed left a count that failed too, read as 0, and sync said
+    # "up to date" with origin one commit ahead (2026-12-26). The gate then ran on a stale base.
+    git(top, "fetch", "-q", "origin", target, check=True)
+    # What the fetch brought is FETCH_HEAD. A clone that follows every branch has the same commit as origin/<target>,
+    # and that name is used, as before, in the merge commit and in what is said. A clone that follows one branch
+    # (--single-branch) has no such name, or an old one: sync stopped there with the fetch done, or counted against
+    # the old one and said "up to date".
+    theirs = f"origin/{target}"
+    if git(top, "rev-parse", "-q", "--verify", theirs).stdout != git(top, "rev-parse", "FETCH_HEAD", check=True).stdout:
+        theirs = "FETCH_HEAD"
+    behind = git(top, "rev-list", "--count", f"HEAD..{theirs}", check=True).stdout.strip() or "0"
     if behind == "0":
         say(f"sync     up to date with {target}")
         return False
-    regen_merge(top, f"origin/{target}")
+    regen_merge(top, theirs)
     say(f"sync     merged {behind} commit(s) of {target}")
     return True
 
@@ -237,9 +255,14 @@ def push(top: Path) -> None:
             regen_merge(top, "FETCH_HEAD")
             say(f"push     origin/{name} had commits this checkout lacked: merged them, pushing again")
             continue
-        if not any(word in text.lower() for word in ("could not", "timed out", "connection", "unable", "rpc", "reset")):
+        # An HTTP 403 is the server's answer, not a network error, though git words it "unable to access": it was tried
+        # five times over 30 s and git's own line was dropped (2026-12-26). The same for a 401 with nobody to ask for
+        # a name: git says "could not read Username". (A 404 reads "repository not found": refused by the words below.)
+        low = text.lower()
+        if re.search(r"error: 403\b|could not read (username|password)", low) or not any(
+                word in low for word in ("could not", "timed out", "connection", "unable", "rpc", "reset")):
             raise Stop(f"push refused: {text.strip()[-300:]}")
-    raise Stop("push failed 5 times on network errors")
+    raise Stop(f"push failed 5 times on network errors: {text.strip()[-300:]}")
 
 
 def pr(top: Path, title: str = "", body: str = "") -> dict:
@@ -337,7 +360,14 @@ def look(top: Path, rerun: bool = True) -> tuple[str, str]:
             return "STOP", f"{bad['name']} failed and is not a known flake: read {bad.get('details_url') or url}"
         if run_id.group(1) in reruns or not rerun:
             return "STOP", f"{bad['name']} failed again after one re-run: treat it as real ({bad.get('details_url')})"
-        gh(["api", "-X", "POST", f"repos/{owner}/{repo}/actions/runs/{run_id.group(1)}/rerun-failed-jobs"])
+        # Only a re-run GitHub took is said and remembered: a refused one was written down as spent, and the next look
+        # called a run that never ran again "failed again after one re-run" (2026-12-26).
+        if not post(f"repos/{owner}/{repo}/actions/runs/{run_id.group(1)}/rerun-failed-jobs"):
+            if pending:         # the refusal GitHub gives while another job of the run is going: nothing is spent
+                return "WAITING", (f"{bad['name']} looks like a flake, but GitHub re-runs nothing while a job is still "
+                                   f"running ({', '.join(pending[:4])}): look again later ({url})")
+            return "STOP", (f"GitHub did not take the re-run of run {run_id.group(1)} ({bad['name']}): re-run it by "
+                            f"hand, or look again ({bad.get('details_url') or url})")
         reruns.append(run_id.group(1))
         hookkit.save(top, STATE, memo)
         say(f"rerun    run {run_id.group(1)} (once; a second failure stops)")
@@ -352,7 +382,9 @@ def look(top: Path, rerun: bool = True) -> tuple[str, str]:
             return "STOP", f"{miss}: no runner took it, again after one re-run; a person decides ({url})"
         stalled += [run_id] * (run_id not in stalled)
     for run_id in stalled:
-        gh(["api", "-X", "POST", f"repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs"])
+        if not post(f"repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs"):
+            hookkit.save(top, STATE, memo)       # the re-runs GitHub did take stay remembered; this one is not spent
+            return "STOP", f"{miss}: no runner took it, and GitHub did not take the re-run of run {run_id}; re-run it by hand ({url})"
         reruns.append(run_id)
         say(f"rerun    run {run_id} (once; no runner took its job)")
     hookkit.save(top, STATE, memo)
@@ -483,7 +515,7 @@ def main(argv: list) -> int:
 def selftest() -> int:
     import os
     import tempfile
-    global gh, ask, sleep
+    global gh, ask, sleep, git
     bad: list = []
     bad += [f"origin_slug misread {u!r}" for u, want in (("git@github.com:me/proj.git", ("me", "proj")),
                                                        ("https://github.com/me/proj", ("me", "proj")),
@@ -505,7 +537,8 @@ def selftest() -> int:
             for key, value in (("user.email", "t@t"), ("user.name", "t"), ("commit.gpgsign", "false")):
                 git(where, "config", key, value)
         calls: list = []
-        replies: dict = {"repos/me/proj": {"default_branch": "master"}}
+        took = "HTTP/2.0 201 Created\n"         # what gh prints first when GitHub takes a re-run; "" when it refuses
+        replies: dict = {"repos/me/proj": {"default_branch": "master"}, "repos/me/proj/actions/runs": took}
 
         def fake_gh(args):
             calls.append(args)
@@ -514,6 +547,13 @@ def selftest() -> int:
             got = replies["repos/me/proj"] if path == "repos/me/proj" else got
             return got if isinstance(got, str) else json.dumps(got) if got is not None else ""
         gh = fake_gh
+
+        def stopped(fn) -> str:
+            try:
+                fn()
+            except Stop as why:
+                return str(why)
+            return ""
 
         def expect(what, fn, want_stop=False):
             try:
@@ -560,6 +600,50 @@ def selftest() -> int:
         expect("save map", lambda: save(top, ["MAP.md", ".claude/ship.json"], "map"))
         expect("sync with a generated-file conflict", lambda: sync(top))
         bad += ["the generated file was not regenerated"] * ((top / "MAP.md").read_text() != "regenerated\n")
+        # sync's fetch and its count must both answer (2026-12-26: with origin out of reach it said "up to date")
+        home = git(top, "remote", "get-url", "origin").stdout.strip()
+        git(top, "remote", "set-url", "origin", str(t / "gone" / "me" / "proj.git"))
+        why = stopped(lambda: sync(top))
+        bad += [f"sync with origin out of reach did not stop on the fetch: {why!r}"] * ("fetch" not in why)
+        git(top, "remote", "set-url", "origin", home)
+        # a clone that follows one branch only: the fetch works and leaves origin/master as it was (old) or absent.
+        # What was fetched is counted and merged: no "up to date" against the old name, no stop for the missing one.
+        git(top, "config", "remote.origin.fetch", "+refs/heads/claude/*:refs/remotes/origin/claude/*")
+        (other / "late.py").write_text("print(4)\n")
+        git(other, "add", "late.py")
+        git(other, "commit", "-q", "-m", "late")
+        git(other, "push", "-q", "origin", "master")
+        why = stopped(lambda: sync(top))
+        bad += [f"sync counted against an old origin/master: {why!r}"] * (bool(why) or not (top / "late.py").is_file())
+        git(top, "update-ref", "-d", "refs/remotes/origin/master")
+        why = stopped(lambda: sync(top))
+        bad += [f"sync with no origin/master stopped, the fetch done: {why!r}"] * bool(why)
+        git(top, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+        git(top, "fetch", "-q", "origin")
+        # push: an HTTP 403 is a refusal, said at once with git's own line; a host out of reach is tried five times and
+        # the last line keeps git's text (2026-12-26: a 403 took five tries and 30 s, and read "network errors")
+        real_git, tries = git, []
+        told = ["fatal: unable to access 'https://github.com/me/proj.git/': The requested URL returned error: 403\n"]
+
+        def no_push(where, *args, check=False):
+            if args[:1] != ("push",):
+                return real_git(where, *args, check=check)
+            tries.append(args)
+            return subprocess.CompletedProcess(args, 128, "", told[0])
+        git = no_push
+        why = stopped(lambda: push(top))
+        bad += [f"a 403 was not a refused push, said once: {len(tries)} tries, {why!r}"] * (
+            len(tries) != 1 or not why.startswith("push refused") or "error: 403" not in why)
+        del tries[:]
+        told[0] = "fatal: could not read Username for 'https://github.com': No such device or address\n"     # git's 401
+        why = stopped(lambda: push(top))
+        bad += [f"a 401 was not a refused push, said once: {len(tries)} tries, {why!r}"] * (
+            len(tries) != 1 or not why.startswith("push refused") or "Username" not in why)
+        del tries[:]
+        told[0] = "fatal: unable to access 'https://github.com/me/proj.git/': Could not resolve host: github.com\n"
+        why = stopped(lambda: push(top))
+        bad += [f"a host out of reach: {len(tries)} tries, {why!r}"] * (len(tries) != 5 or "Could not resolve host" not in why)
+        git = real_git
         # a conflict in a hand-written file stops and leaves no merge half done
         (other / "a.py").write_text("print('master')\n")
         git(other, "add", "a.py")
@@ -642,7 +726,27 @@ def selftest() -> int:
         asked = sum(1 for c in calls if any("runs/55/rerun-failed-jobs" in a for a in c))
         bad += ["look re-ran a flake its caller said was re-run already"] * (
             look(top, rerun=False)[0] != "STOP" or sum(1 for c in calls if any("runs/55/rerun-failed-jobs" in a for a in c)) != asked)
+        # a re-run GitHub refuses is not said as done and not spent (2026-12-26: "rerun run 123" after a refused POST,
+        # then "failed again after one re-run" about a run that never ran again)
+        hookkit.save(top, STATE, {})
+        replies["repos/me/proj/actions/runs"] = ""
+        spent = lambda: hookkit.load(top, STATE, {}).get("reruns") or []                            # noqa: E731
+        got, text = look(top)
+        bad += [f"look, a flake's re-run refused: {got}: {text}; spent {spent()}"] * (
+            got != "STOP" or "did not take the re-run of run 55" not in text or spent() != [])
+        replies["repos/me/proj/commits"] = {"check_runs": [{**job, "conclusion": "failure"},
+                                                           {**fine, "status": "in_progress", "conclusion": None}]}
+        got, text = look(top)
+        bad += [f"look, a flake's re-run refused while a job is going: {got}: {text}; spent {spent()}"] * (
+            got != "WAITING" or "while a job is still running (lint)" not in text or spent() != [])
         del os.environ["GHM_ASK_STUB"]
+        replies["repos/me/proj/commits"], replies["repos/me/proj/actions/jobs"] = {"check_runs": [fine, mac]}, idle
+        got, text = look(top)
+        bad += [f"look, an unassigned job's re-run refused: {got}: {text}; spent {spent()}"] * (
+            got != "STOP" or "did not take the re-run of run 77" not in text or UNRUN not in text or spent() != [])
+        replies["repos/me/proj/actions/runs"] = took
+        got, text = look(top)
+        bad += [f"look, the same re-run taken on the next look: {got}: {text}; spent {spent()}"] * (got != "WAITING" or spent() != ["77"])
         # ci_nudge (the --stop hook): red always nudges, once per head; running nudges only with no merge loop
         ready = {"number": 7, "draft": False, "html_url": "u/7", "head": {"sha": head}}
         running = [{**job, "status": "in_progress", "conclusion": None}]

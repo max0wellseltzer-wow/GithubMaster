@@ -52,8 +52,14 @@ STATE: what a reader must know before believing a note, worked out each time it 
 out of the start. `proven <date>`: the last run held and is younger than its half-life. `PR N merged`: git holds
 the merge of a PR the note names and does not itself call merged. `x.py gone`, `x.py changed since`: a file it names is not what it
 was. `add` keeps a short hash of each repo file the note names (`files:`), so this is exact and needs no history; an
-older note is judged by git's own log, and in a shallow clone not at all. At a start only the first four are said
-(a changed file is common and rarely makes a note false); `list` and `search` say all. Proof results are this clone's
+older note is judged by git's own log. A shallow clone's log is cut short: a merge that is in it is as true as in a
+whole one, a merge behind the cut gets no mark, and an older note's `changed since` is not said (the oldest commit
+seems to have written every file). `x gone`, `x moved to y`: a path the note names is, by the repo's own list of
+what was deleted and moved (config/renames.txt, where a repo keeps one), no longer there; this needs no history. At a
+start only the first four are said, `gone` from that list only for a working note (a changed or moved file is common
+and rarely makes a note false, and a dated record may name what was since deleted); `list` and `search` say all. A
+working note's mark at a start is paid for out of its own body share: mark and body together get BODY chars.
+Proof results are this clone's
 own (<git dir>/ghm-memory-proofs.json): a note that arrives with a pull brings its command, never its verdict.
 ORDER: within a type, rank = (0.5 + (helpful+1)/(uses+2)) x (0.5 + 0.5^(age/45 days)/2), Deck's rule: a new note
 starts even, one that sessions act on rises, one they never act on sinks. With no counts yet it is newest first.
@@ -101,6 +107,8 @@ HALF_LIFE = 45              # days: a note's recency halves (Deck's figure)
 NAMED_PR = re.compile(r"\bPRs?\s*#?(\d{1,6})\b|(?<![\w/])#(\d{2,6})\b")
 MERGED = re.compile(r"^Merge pull request #(\d+)\b|\(#(\d+)\)$")
 NAME_FILE = re.compile(r"(?<![\w./-])((?:[\w.-]+/)*[\w-]+\.(?:py|sh|js|ts|md|txt|json|toml|ya?ml|base))\b")
+NAME_PATH = re.compile(r"(?<![\w./-])((?:[\w.-]+/)+[\w.-]*\w)")      # any path with a folder: a piece's folder has no ending
+RENAMES = "config/renames.txt"      # where a repo keeps one: each move and delete the owner agreed to, `old -> new | (deleted)`
 NAME_SPAN = re.compile(r"`([^`\n]{3,200})`")
 NAME_SKIP = {"python", "python3", "py", "bash", "sh", "node", "uv", "run", "sudo", "env"}
 NAME_GENERIC = {"readme.md", "claude.md", "settings.json", "memory.py", "memory.md", "git status", "git log", "git diff"}
@@ -207,6 +215,42 @@ def files_of(text: str) -> list[str]:
     return [name for name in seen if ".." not in name and (ROOT / name).is_file()][:12]
 
 
+def moves() -> dict[str, list[str]]:
+    """old path -> what RENAMES says became of it: the places it went, or "(deleted)". Empty where a repo keeps no list.
+    A line with an empty side says nothing (the layout guard, whose list it is, calls it malformed)."""
+    path, out = ROOT / RENAMES, {}
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []:
+        old, _, new = (part.strip() for part in line.partition("->"))
+        if old and new and not old.startswith("#"):
+            out.setdefault(old, []).append(new)
+    return out
+
+
+def went(text: str, table: dict[str, list[str]]) -> dict[str, str]:
+    """What became of the paths a note names, by RENAMES: path -> where it is now, and listed path -> "" for one that
+    was deleted (a listed folder covers what is under it). Only a path that is not here, whose listed name is not
+    back either, and that the note does not itself call deleted or moved. A path moved to a place that is not there
+    either gets no mark: the list says more of it further down (a -> b, then b -> c), and `gone` would be a guess.
+    Not recall.pathcheck again: that one called every path-like word with no file a dead link, and was retired at 56
+    flags, 0 real (workshop/research/2026-12-18_idle-triage.md). This says only what the repo's own list says: in
+    GHM's 72 live notes on 2026-12-26, 3 marks in 2 notes, all 3 true. Whole paths only, never a bare `family.name`:
+    two folders may hold one, and of the 6 more notes it would mark, 2 are dated records that are not false."""
+    body, out = HEAD.sub("", text), {}
+    told = r"\b(?:deleted|retired|removed|gone|moved)\b"
+    for name in dict.fromkeys(re.sub(r"\A(?:\./)+", "", m.group(1)) for m in NAME_PATH.finditer(body)):      # not lstrip("./"):
+        parts = name.split("/")                                                   # that takes the dot off .claude/ too
+        old = next((head for head in ("/".join(parts[:n]) for n in range(len(parts), 0, -1)) if head in table), "")
+        if not old or ".." in parts or (ROOT / name).exists() or (ROOT / old).exists():
+            continue
+        if re.search(rf"{re.escape(name)}[^.\n]{{0,60}}{told}|{told}[^.\n]{{0,30}}{re.escape(name)}", body, re.I):
+            continue
+        rest = name[len(old):]
+        new = next((to + rest for to in table[old] if (ROOT / (to + rest)).exists()), "")
+        if new or "(deleted)" in table[old]:
+            out[name if new else old] = new
+    return out
+
+
 def seconds(span: str) -> float:
     found = re.fullmatch(r"(\d+(?:\.\d+)?)([mhd])", span.strip())
     if not found or not float(found.group(1)):
@@ -236,15 +280,21 @@ def when(date: str) -> dt.datetime | None:
 
 def states(found: list[dict], full: bool = True) -> dict[str, tuple[str, str]]:
     """path -> (WRONG | proven | moved | "", what to say after the title). One git call for all of them, and one more
-    for each older note that names files. full=False (a start) leaves out `changed since`."""
+    for each older note that names files. full=False (a start) leaves out `changed since` and `moved to` (the file is
+    still there to find), and asks RENAMES only for working notes: they say where work stands, and a dated record that
+    names a thing since deleted is not false."""
     proofs, out, now = kept(PROOFS), {}, dt.datetime.now(dt.timezone.utc).timestamp()
+    table = moves()
     born = {note["path"]: when(note["date"]) for note in found}
     text = {note["path"]: (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") for note in found}
     asked = {note["path"]: {a or b for a, b in NAMED_PR.findall(HEAD.sub("", text[note["path"]]))}
              if note["type"] == "working" else set() for note in found}       # they say where work stands
     oldest = min((born[path] for path in asked if asked[path] and born[path]), default=None)
     merged = set()                               # from a week before the oldest: a note can be written after the merge
-    if oldest and not shallow():                 # and still call the PR open (GHM's newest did, 2026-12-19)
+    if oldest and clone_dir():                   # and still call the PR open (GHM's newest did, 2026-12-19)
+        # Asked in a shallow clone too (not until 2026-12-26: cloud clones are shallow, so no start there ever said
+        # `merged`). A cut log can lack a merge, and then nothing is said; it cannot hold one that did not happen.
+        # Not asked in a plain folder inside another repo: that log's PR numbers are the other repo's.
         since = oldest - dt.timedelta(days=7)
         for line in git("log", f"--since={since:%Y-%m-%dT%H:%M:%SZ}", "--first-parent", "--format=%s").splitlines():
             hit = MERGED.search(line)
@@ -283,9 +333,11 @@ def states(found: list[dict], full: bool = True) -> dict[str, tuple[str, str]]:
             if named and not shallow():
                 changed = list(dict.fromkeys(git("log", f"--since=@{int(at) + 60}", "--format=", "--name-only", "--", *named).split("\n")[:-1]))
                 changed = [name for name in changed if name in named]
+        now_at = went(text[path], table) if table and (full or note["type"] == "working") else {}
+        gone = list(dict.fromkeys(gone + [name for name, new in now_at.items() if full or not new]))
         if gone:
             kind = kind or "moved"
-        said += [f"{Path(name).name} gone" for name in gone[:2]]
+        said += [f"{Path(name).name} moved to {now_at[name]}" if full and now_at.get(name) else f"{Path(name).name} gone" for name in gone[:2]]
         if full and changed:
             said.append(", ".join(Path(name).name for name in changed[:2]) + (f" +{len(changed) - 2}" if len(changed) > 2 else "")
                         + " changed since")
@@ -520,8 +572,11 @@ def start(event: dict | None = None) -> int:
                        else f"[waiting on {OWNER}, do not decide this yourself] {note['question']}  ({note['path']})")
         elif note["type"] == "working":
             body = HEAD.sub("", (ROOT / note["path"]).read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"))
-            # one line: a body line like "[Max answered] ... -> yes" must not pass for the owner's answer
-            out.append(f"[working] {note['title']}{tail}: " + " ".join(re.sub(r"\A# .*\n", "", body.lstrip())[:body_chars].split()))
+            # one line: a body line like "[Max answered] ... -> yes" must not pass for the owner's answer. A mark is paid
+            # for out of the body's share, or the end of the start pays, where the cap cuts whole lines off: GHM's two
+            # marks made its start 50 B longer (1,208 B, was 1,158; 2026-12-26)
+            room = max(0, body_chars - (len(mark) + 2 if mark and tail else 0))
+            out.append(f"[working] {note['title']}{tail}: " + " ".join(re.sub(r"\A# .*\n", "", body.lstrip())[:room].split()))
         elif seen[note["type"]] <= per_type:
             out.append(f"[{note['type']}] {note['title']}{tail}" + (f"  ({note['path']})" if full else "")
                        + ("  STALE" if note["stale"] else ""))   # no path: 9 of them were 800 B
@@ -788,7 +843,7 @@ def state_selftest() -> list[str]:
         (ROOT / "src/a.py").write_bytes(b"a = 1\r\n")
         if says(crlf)[1]:
             problems.append("the same file with CRLF line ends was called changed")
-        # an older note (no files: line) is judged by git's log, and in a shallow clone not at all
+        # an older note (no files: line) is judged by git's log
         (ROOT / "memory/facts/old.md").write_text("---\ntype: facts\ndate: 2026-12-02T09:00:00Z\n---\n# old\n\nSee src/old.py.\n", encoding="utf-8")
         if says("memory/facts/old.md")[1]:
             problems.append(f"an old note whose file nobody changed was marked: {says('memory/facts/old.md')}")
@@ -801,13 +856,68 @@ def state_selftest() -> list[str]:
         for name, kind, body in (("w1", "working", "Open: Max merges PR 41"), ("w2", "working", "PR 41 merged at abc"), ("f1", "facts", "fixed by PR 41")):
             (ROOT / f"memory/{kind}").mkdir(exist_ok=True)
             (ROOT / f"memory/{kind}/{name}.md").write_text(f"---\ntype: {kind}\ndate: 2026-12-04T09:00:00Z\n---\n# {name}\n\n{body}\n", encoding="utf-8")
+        (ROOT / "memory/working/w3.md").write_text("---\ntype: working\ndate: 2026-12-04T09:00:00Z\n---\n# w3\n\nOpen: Max merges PR 7\n", encoding="utf-8")
+        (ROOT / "memory/facts/late.md").write_text("---\ntype: facts\ndate: 2026-12-03T12:00:00Z\n---\n# late\n\nSee src/old.py.\n", encoding="utf-8")
+        run("commit", "-q", "--allow-empty", "-m", "Merge pull request #7 from x/z", date="2026-12-04T07:00:00Z")
         run("commit", "-q", "--allow-empty", "-m", "Merge pull request #41 from x/y", date="2026-12-04T08:00:00Z")
-        if [says(f"memory/{p}.md")[1] for p in ("working/w1", "working/w2", "facts/f1")] != ["PR 41 merged", "", ""]:
-            problems.append(f"merged PRs: {[says(f'memory/{p}.md') for p in ('working/w1', 'working/w2', 'facts/f1')]}")
-        (clone_dir() / "shallow").write_text("x\n", encoding="utf-8")
-        if says("memory/working/w1.md")[1] or says("memory/facts/old.md")[1]:
-            problems.append("a shallow clone's log was believed")
-        (clone_dir() / "shallow").unlink()
+        if [says(f"memory/{p}.md")[1] for p in ("working/w1", "working/w2", "facts/f1", "working/w3", "facts/late")] != ["PR 41 merged", "", "", "PR 7 merged", ""]:
+            problems.append(f"merged PRs: {[says(f'memory/{p}.md') for p in ('working/w1', 'working/w2', 'facts/f1', 'working/w3', 'facts/late')]}")
+        # a mark costs the start nothing: a working note with no mark (its PR 98 is in no log) is given a title that
+        # fills the start to the last byte of CAP; the same note with a mark (PR 41) still fills it, and no line is cut
+
+        def wide(pr: int, pad: int = 0) -> str:
+            (ROOT / "memory/working/w9.md").write_text(f"---\ntype: working\ndate: 2026-12-05T09:00:00Z\n---\n# w9{'x' * pad}\n\nOpen: Max merges PR {pr} "
+                                                       + "w" * 90 + "\n", encoding="utf-8")
+            return begin().rstrip("\n")
+
+        marked = wide(41, CAP - len(wide(98).encode()))
+        if len(marked.encode()) != CAP or "(cut" in marked or "; PR 41 merged): Open: Max merges PR 41 w" not in marked:
+            problems.append(f"a working note's mark made the start longer, so the cap cut a line off its end: {len(marked.encode())} B, {marked.splitlines()[-2:]}")
+        (ROOT / "memory/working/w9.md").unlink()
+        # a real shallow clone, two commits deep (a made-up .git/shallow only made git fail, so it proved nothing): the
+        # merge in its log is said, at a start too; the merge behind the cut is not guessed at; and its oldest commit,
+        # which seems to have written old.py after `late` was noted, is not believed
+        run("add", "-A")
+        run("commit", "-qm", "the notes", date="2026-12-04T10:00:00Z")
+        run("clone", "-q", "--depth", "2", "--template=", ROOT.as_uri(), str(Path(tmp).resolve() / "cut"))
+        whole, ROOT = ROOT, Path(tmp).resolve() / "cut"
+        if not (ROOT / ".git" / "shallow").is_file():
+            problems.append("git made no shallow clone of the test repo, so a shallow clone's marks were not tested")
+        else:
+            cut = [says(f"memory/{p}.md", full)[1] for p, full in (("working/w1", True), ("working/w1", False), ("working/w3", True), ("facts/late", True))]
+            if cut != ["PR 41 merged", "PR 41 merged", "", ""]:
+                problems.append(f"a shallow clone must say the merge its log holds, at a start too, and no more: {cut}")
+        # a plain folder inside the repo (a workspace with no git folder of its own): the log git finds from there is
+        # the repo's above it, and its PR 41 is not this folder's
+        ROOT = whole / "inner"
+        (ROOT / "config").mkdir(parents=True)
+        (ROOT / "memory/working").mkdir(parents=True)
+        (ROOT / TYPES).write_text("working = memory/working\n", encoding="utf-8")
+        (ROOT / "memory/working/w1.md").write_bytes((whole / "memory/working/w1.md").read_bytes())
+        if says("memory/working/w1.md")[1]:
+            problems.append(f"a folder with no git folder of its own was judged by the log of the repo above it: {says('memory/working/w1.md')}")
+        ROOT = whole
+        # RENAMES: a path the repo's own list calls deleted (or a folder above it) or moved is said so, in a note with no
+        # files: line and with no history asked. Not said: a path in no list (other/x.py may be another repo's) or on a
+        # line with an empty side, one that is back (src/a.py), one the note itself calls deleted, one moved to a place
+        # that is not there either (src/twice.py went on to src/b.py); at a start a move, and any of it for a note that
+        # is not working
+        (ROOT / RENAMES).write_text("# agreed\n.kits/t.turns -> (deleted)\nsrc/c.py -> src/b.py\nsrc/c.py -> (deleted)\nsrc/a.py -> (deleted)\nkits/said -> (deleted)\nsrc/half.py ->\n"
+                                    "src/twice.py -> src/mid.py\nsrc/mid.py -> src/b.py\n", encoding="utf-8")
+        for kind, name, body in (("working", "names", "Wire .kits/t.turns/install.py (./.kits/t.turns), then read src/c.py."),
+                                 ("facts", "names", "Wire .kits/t.turns/install.py (./.kits/t.turns), then read src/c.py."),
+                                 ("working", "under", "Run .kits/t.turns/install.py."),      # only the folder above it is listed
+                                 ("working", "quiet", "See src/a.py, src/half.py, src/twice.py and other/x.py. kits/said was deleted.")):
+            (ROOT / f"memory/{kind}/{name}.md").write_text(f"---\ntype: {kind}\ndate: 2026-12-04T09:00:00Z\n---\n# {name}\n\n{body}\n", encoding="utf-8")
+        listed = [says(f"memory/{p}.md", full)[1] for p, full in (("working/names", True), ("working/names", False), ("facts/names", True),
+                                                                  ("facts/names", False), ("working/under", False), ("working/quiet", True))]
+        if listed != ["t.turns gone; c.py moved to src/b.py", "t.turns gone", "t.turns gone; c.py moved to src/b.py", "", "t.turns gone", ""]:
+            problems.append(f"paths the repo's list calls deleted or moved: {listed}")
+        (ROOT / RENAMES).unlink()
+        if says("memory/working/names.md")[1]:
+            problems.append("a repo with no list of renames marked a path gone")
+        for p in ("working/names", "facts/names", "working/under", "working/quiet"):
+            (ROOT / f"memory/{p}.md").unlink()
         # proofs: refused when false today, WRONG once they fail, left out of the start, never run for a stranger's note
         test = lambda expr: f'"{sys.executable}" -c "import sys; sys.exit(0 if {expr} else 1)"'  # noqa: E731
         if note("facts", "never true", "x", proof=test("1 == 2")) != "REFUSED" or note("facts", "bad half", "x", proof=test("1"), half="soon") != "REFUSED":

@@ -4,6 +4,7 @@ how to use it: no traceback, no hang, no write into the repo. Every *GHM.py run 
 does nothing else (on 2026-12-24 `cloudGHM.py --help` set the whole container up, and 36 more ran their report).
 
     python -B workshop/bench/noargsGHM.py        # sweep; prints NOARGS HOLDS: N scripts, or one line per fault
+    python -B workshop/bench/noargsGHM.py --selftest
 """
 import ast
 import os
@@ -12,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -21,6 +23,8 @@ TIMEOUT = 15
 SELF = {"workshop/bench/verifyGHM.py", "workshop/bench/noargsGHM.py"}   # verify runs this sweep: no recursion
 # --help still runs these: each is in an open pull request (2026-12-24). Fix one, take its name out.
 HELPLESS = {"blocksGHM.py", "checkupGHM.py", "historyGHM.py", "liveGHM.py", "panelGHM.py", "receiptsGHM.py"}
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mutantsGHM  # noqa: E402  (stop: end a child with every process it started)
 
 
 def scripts(*asked):
@@ -51,17 +55,23 @@ def run(job, timeout=TIMEOUT):
     rel, copy, *words = job
     with tempfile.TemporaryDirectory() as t:
         env = dict(os.environ, HOME=t, PYTHONDONTWRITEBYTECODE="1", PYTHONUNBUFFERED="1")
+        p = subprocess.Popen([sys.executable, "-B", str(Path(copy) / rel), *words], cwd=t, env=env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         try:
-            p = subprocess.run([sys.executable, "-B", str(Path(copy) / rel), *words], cwd=t, env=env, stdin=subprocess.DEVNULL,
-                               capture_output=True, text=True, timeout=timeout)
+            said = "".join(p.communicate(timeout=timeout))
         except subprocess.TimeoutExpired as e:
+            mutantsGHM.stop(p)      # the script and every process it started. Until 2026-12-26 the script alone was killed, and
+            try:                    # each sweep left metabolismGHM's four pool workers asleep under process 1
+                printed = e.stdout or p.communicate(timeout=1)[0]      # Windows hands no output over with the timeout
+            except subprocess.TimeoutExpired:
+                printed = ""
             if words:
                 return f"{rel}: hangs with --help ({timeout}s); print the docstring and exit 0"
-            if documented(rel) or (e.stdout or b"").strip():
+            if documented(rel) or printed.strip():
                 return None   # a long report by design, or already saying what it does
             return f"{rel}: hangs with no arguments ({timeout}s); print usage and exit 2 when argv is empty"
         made = [x.name for x in Path(t).iterdir()] if words else []
-    text = (p.stdout + p.stderr).strip()
+    text = said.strip()
     if words:
         return None if helped(rel, text) and not made else (
             f"{rel}: --help starts its work ({'it wrote ' + ', '.join(made[:3]) if made else 'no usage in what it said'}); print the docstring and exit 0")
@@ -96,7 +106,38 @@ def main():
     return 1 if bad else 0
 
 
+def selftest():
+    """Three planted scripts that run past the limit: each is ended with every process it started, and judged as before."""
+    global ROOT
+    held, bad = ROOT, []
+    sleeper = "import subprocess, sys, time\nsubprocess.Popen([sys.executable, '-c', {kid!r}, {beat!r}])\n{say}time.sleep(30)\n"
+    kid = "import sys, time\nfor n in range(300):\n    open(sys.argv[1], 'w').write(str(time.time()))\n    time.sleep(0.1)\n"
+    plants = {"slowGHM.py": ('"""\n    python -B slowGHM.py     # a long report\n"""\n', ""), "quietGHM.py": ("", ""), "talkGHM.py": ("", "print('usage: x')\n")}
+    with tempfile.TemporaryDirectory() as copy:
+        ROOT = Path(copy)                          # documented() reads the planted scripts, not this repo's
+        try:
+            for name, (doc, say) in plants.items():    # each starts a process that writes the time ten times a second, for 30 s
+                (ROOT / name).write_text(doc + sleeper.format(kid=kid, beat=str(ROOT / (name + ".beat")), say=say), encoding="utf-8")
+            with ThreadPoolExecutor(3) as ex:
+                said = dict(zip(plants, ex.map(lambda name: run((name, copy), 3), plants)))
+            time.sleep(0.5)
+            first = {name: (ROOT / (name + ".beat")).read_text() if (ROOT / (name + ".beat")).is_file() else "" for name in plants}
+            time.sleep(0.5)
+            for name in plants:
+                if not first[name]:
+                    bad.append(f"{name} never started its process: the case tested nothing")
+                elif (ROOT / (name + ".beat")).read_text() != first[name]:
+                    bad.append(f"{name} was stopped at the limit, and the process it had started still runs")
+            bad += [f"a documented long run was called a fault: {said['slowGHM.py']}"] * bool(said["slowGHM.py"])
+            bad += [f"a script that had said how to use it was called a hang: {said['talkGHM.py']}"] * bool(said["talkGHM.py"])
+            bad += ["a silent script that ran past the limit was not called a hang"] * (": hangs with no arguments" not in (said["quietGHM.py"] or ""))
+        finally:
+            ROOT = held
+    print("\n".join(bad) if bad else "NOARGS SELFTEST OK")
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] in (["--help"], ["-h"]):
         sys.exit(print(__doc__))
-    sys.exit(main())
+    sys.exit(selftest() if "--selftest" in sys.argv[1:] else main())

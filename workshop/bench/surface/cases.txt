@@ -92,3 +92,4 @@
 61-heard-typo | doctr
 62-sentence | update the docs
 63-haiku | haiku
+64-compare-fleet | compare {ws} {ws}/.. {ws}/../home
