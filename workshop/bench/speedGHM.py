@@ -35,12 +35,14 @@ import hashlib
 import io
 import json
 import math
+import os
 import statistics
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -52,6 +54,8 @@ RULE = {"times": 2.0, "seconds": 2.0}   # an offender: over TIMES x budget and o
 FASTEST = 0.5       # a machine is never taken for more than twice as fast as the budget's own
 PAST = 1.25         # over its limit here and in master's copy too: excused up to this many times master's time. 1.5 let a
 #                     self-test made 1.4 times slower through (2026-12-24)
+BESIDE = max(1, (os.cpu_count() or 1) // 2)     # offenders timed again at once: the other half of the machine stays free
+ROUNDS, SURE = 3, 2         # runs against master's copy at most, and the fewest that can call this tree no slower
 SKIP = {            # hooks the proof does not time, and why (kept in the budget file, where `update` reads them)
     "SessionStart | graph_fresh.py": "rebuilds the code graph in a fresh worktree: times the graph's age, not the hook",
     "SessionStart | graph_map.py": "rebuilds the code graph in a fresh worktree: times the graph's age, not the hook",
@@ -144,32 +148,62 @@ def judge(budget: dict, measured: dict, factor: float, rule: dict = RULE) -> tup
 
 
 def alone(budget: dict, offenders: list) -> tuple[list, float]:
-    """Time each offender again by itself, the calibration sampled meanwhile, and judge it again: (still offenders,
-    machine factor). The pool's load is uneven: fractal.bench's selftest took 6.4 s among 843 and 0.66 s alone
-    (2026-12-14), which the pool-wide factor (1.16x) did not cover. benchGHM re-runs a pool failure alone for the
-    same reason; a real regression is slow both ways."""
+    """Time each offender again away from the pool, the calibration sampled meanwhile, and judge it again: (still
+    offenders, machine factor). The pool's load is uneven: fractal.bench's selftest took 6.4 s among 843 and 0.66 s
+    alone (2026-12-14), which the pool-wide factor (1.16x) did not cover. benchGHM re-runs a pool failure alone for the
+    same reason; a real regression is slow both ways. A few run at once (BESIDE): company can only make a time longer,
+    so one within its budget here is within it alone, and one that is not goes on to against()."""
     selftests = [name for kind, name, _, _ in offenders if kind == "selftests"]
     hooks = {name for kind, name, _, _ in offenders if kind == "hooks"}
     took: dict = {"selftests": {}, "hooks": {}}
     with Sampler() as sampler:
-        for name in selftests:
-            took["selftests"][name] = seconds_of(ROOT, name)
+        with ThreadPoolExecutor(BESIDE) as pool:
+            took["selftests"] = dict(zip(selftests, pool.map(lambda name: seconds_of(ROOT, name), selftests)))
         if hooks:
             took["hooks"] = hook_times(lambda key: key in hooks)
     factor = max(FASTEST, sampler.seconds() / budget["calibration"])
+    slow = lambda name, seconds: judge(budget, {"selftests": {name: seconds}}, factor, budget.get("rule", RULE))[0]
     still = judge(budget, took, factor, budget.get("rule", RULE))[0]
-    # one run is a guess: graph_fresh.py takes 2.5 s or 4.5 s, on master and here alike, and was called slower for it (2026-12-24)
-    again = {name: min(seconds, best(ROOT, name, 2)) for kind, name, seconds, _ in still if kind == "selftests"}
-    still = [one for one in still if one[0] == "hooks"] + judge(budget, {"selftests": again}, factor, budget.get("rule", RULE))[0]
-    past = before([name for kind, name, _, _ in still if kind == "selftests"])
-    kept = []
-    for kind, name, seconds, allowed in still:
-        if kind == "selftests" and seconds <= PAST * past.get(name, 0):
-            print(f"note: selftest {name} took {seconds:.1f} s here and {past[name]:.1f} s as master has it: this machine is slow at "
-                  "it, not the change")
+    kept = [one for one in still if one[0] == "hooks"]
+    tests = [one for one in still if one[0] == "selftests"]
+    if tests:
+        ours = any(not Path(name).is_absolute() for _, name, _, _ in tests)     # a planted piece has no past to check out
+        with past_tree() if ours else contextlib.nullcontext() as past, ThreadPoolExecutor(BESIDE) as pool:
+            pairs = list(pool.map(lambda one: against(one[1], one[2], past, lambda seconds: not slow(one[1], seconds)), tests))
+        for (_, name, _, allowed), (here, there) in zip(tests, pairs):
+            if not slow(name, here):
+                continue
+            if there and here <= PAST * there:
+                print(f"note: selftest {name} took {here:.1f} s here and {there:.1f} s as master has it: this machine is slow at "
+                      "it, not the change")
+            else:
+                kept.append(("selftests", name, here, allowed))
+    return sorted(kept, key=lambda one: one[0] == "hooks"), factor
+
+
+def against(name: str, first: float, past: Path | None, fine) -> tuple[float, float]:
+    """(here, there): the shortest time of a selftest in this tree and in master's, the two run side by side so that
+    whatever holds the machine up holds up both. One run is a guess (graph_fresh.py takes 2.5 s or 4.5 s, on master and
+    here alike, and was called slower for it, 2026-12-24), so there are up to ROUNDS of them; fewer once this tree's is
+    fine(seconds), or after SURE rounds with this tree's no slower than master's. With no copy in master's tree: this
+    tree's alone. `first` is a run already made here."""
+    here, there = first, 0.0
+    paired = past is not None and not Path(name).is_absolute() and (past / name).is_file()
+    ours = []
+    for turn in range(1, ROUNDS + 1):
+        if paired:
+            with ThreadPoolExecutor(2) as pool:
+                mine, masters = pool.map(lambda tree: seconds_of(tree, name), (ROOT, past))
+            there = min(there or masters, masters)
+        elif turn == ROUNDS:                    # `first` was one of the rounds
+            break
         else:
-            kept.append((kind, name, seconds, allowed))
-    return kept, factor
+            mine = seconds_of(ROOT, name)
+        ours.append(mine)
+        here = min(here, mine)
+        if fine(here) or (paired and turn >= SURE and min(ours) <= there):
+            break
+    return here, there
 
 
 def seconds_of(root: Path, name: str, limit: float = 600) -> float:
@@ -182,11 +216,6 @@ def seconds_of(root: Path, name: str, limit: float = 600) -> float:
     return round(time.monotonic() - began, 2)
 
 
-def best(root: Path, name: str, runs: int = 3) -> float:
-    """The shortest of some runs: what the test takes when nothing holds it up."""
-    return min(seconds_of(root, name) for _ in range(runs))
-
-
 def alone_times(names: list, root: Path = ROOT, limit: float = 600) -> tuple[dict, float]:
     """({name: seconds}, calibration) with nothing beside them. A limit taken in the pool of a busy machine was up to eight times
     the test's own time, and a run that was cut off at its time limit is no time at all (2026-12-24)."""
@@ -195,22 +224,27 @@ def alone_times(names: list, root: Path = ROOT, limit: float = 600) -> tuple[dic
     return {name: seconds for name, seconds in took.items() if seconds < limit}, sampler.seconds()
 
 
-def before(names: list, root: Path = ROOT, base: str = "origin/master") -> dict:
-    """{name: seconds} for the same selftests as the branch point with master has them, on this machine, now. The factor
-    knows how fast this machine runs Python, not how fast it starts git: in one cloud session git went through a guard,
-    selftests nobody had touched were far over their budget, and the branch failed for them (2026-12-24). Nothing to
-    compare when the tree is master's own: {}."""
+@contextlib.contextmanager
+def past_tree(root: Path = ROOT, base: str = "origin/master"):
+    """A throwaway checkout of what this tree is compared with, or None: the branch point with master, or, when the tree
+    is master's own, the commit before it. The factor knows how fast this machine runs Python, not how fast it starts
+    git: in one cloud session git went through a guard, selftests nobody had touched were far over their budget, and the
+    branch failed for them (2026-12-24). Master itself had nothing to be compared with, so in such a session it failed
+    with no change made at all (2026-12-31)."""
     git = lambda *words: subprocess.run(["git", "-C", str(root), *words], capture_output=True, text=True, encoding="utf-8")
     there = git("merge-base", base, "HEAD").stdout.strip()
-    names = [n for n in names if not Path(n).is_absolute()]
-    if not names or not there or git("diff", "--quiet", there).returncode == 0:
-        return {}
+    if there and git("diff", "--quiet", there).returncode == 0:
+        there = git("rev-parse", "--verify", "--quiet", there + "^1").stdout.strip()
+    if not there:
+        yield None
+        return
     with tempfile.TemporaryDirectory(prefix="speed-before-") as tmp:
         tree = Path(tmp) / "tree"
         if git("worktree", "add", "--detach", "--quiet", str(tree), there).returncode:
-            return {}
+            yield None
+            return
         try:
-            return {name: best(tree, name) for name in names if (tree / name).is_file()}
+            yield tree
         finally:
             git("worktree", "remove", "--force", str(tree))
 
@@ -228,7 +262,7 @@ def report(budget: dict, measured: dict, factor: float, note: str = "", again=No
         for kind, name, took, allowed in offenders:
             if (kind, name) not in kept:
                 print(f"note: {kind[:-1]} {name} took {took:.1f} s beside the others ({took / allowed:.1f}x budget) and "
-                      f"is within budget alone (machine {alone_factor:.2f}x): load-sensitive, not slower")
+                      f"is within budget alone, or no slower than master's (machine {alone_factor:.2f}x): load-sensitive, not slower")
         # the verdict is the run alone, so its numbers are the ones shown: ghmGHM's selftest failed on 8 s alone and
         # was printed as the pool's 83 s, 8.8x (2026-12-25), a slowdown ten times the real one
         beside = {(kind, name): took for kind, name, took, _ in offenders}
@@ -409,11 +443,18 @@ def selftest() -> bool:
         Path(tmp, "p.py").write_text(PLANT.format(sleep=0.0), encoding="utf-8")
         git("add", "p.py")
         git("commit", "-q", "-m", "p")
-        same = before(["p.py"], Path(tmp), "HEAD")
+        with past_tree(Path(tmp), "HEAD") as tree:
+            alone_there = tree
         Path(tmp, "p.py").write_text(PLANT.format(sleep=3.0), encoding="utf-8")
-        past = before(["p.py"], Path(tmp), "HEAD")
-        if same or not 0 < past.get("p.py", 0) < 3:
-            print(f"FAIL the past of a piece: the tree as committed gave {same}, a slower one {past}")
+        with past_tree(Path(tmp), "HEAD") as tree:
+            edited = tree and Path(tree, "p.py").read_text(encoding="utf-8")
+        git("commit", "-q", "-a", "-m", "slower")
+        with past_tree(Path(tmp), "HEAD") as tree:
+            master = tree and Path(tree, "p.py").read_text(encoding="utf-8")
+        quick = PLANT.format(sleep=0.0)
+        if alone_there is not None or edited != quick or master != quick or len(git("worktree", "list").stdout.splitlines()) != 1:
+            print(f"FAIL the past tree: a first commit gave {alone_there}, an edited tree {edited!r}, master's own {master!r}, and "
+                  f"worktrees left: {git('worktree', 'list').stdout}")
             ok = False
     with tempfile.TemporaryDirectory(prefix="speed-cut-") as tmp:         # a run cut off at its limit gives no time, so no budget
         for name, sleep in (("quick.py", 0.0), ("stuck.py", 9.0)):
@@ -422,23 +463,33 @@ def selftest() -> bool:
         if set(got) != {"quick.py"}:
             print(f"FAIL a run that was cut off became a time: {got}")
             ok = False
-    real = {"seconds_of": seconds_of, "before": before}
-    for took_s, past_s, want in ((9.0, 6.8, True), (7.4, 6.8, False), (13.6, 6.8, True), (9.0, None, True)):    # over its limit of 2.1 s either way
-        globals().update(seconds_of=lambda *_, took_s=took_s: took_s, before=lambda names, past_s=past_s: {} if past_s is None else {names[0]: past_s})
-        with contextlib.redirect_stdout(io.StringIO()):
-            still = alone({"calibration": 1000.0, "rule": RULE, "selftests": {"p.py": 2.1}, "hooks": {}}, [("selftests", "p.py", took_s, 0)])[0]
-        globals().update(real)
-        if bool(still) != want:
-            print(f"FAIL {took_s} s against master's {past_s} s: flagged {bool(still)}, want {want}")
-            ok = False
-    runs = iter([9.0, 9.0, 1.9])                          # held up twice, and quick once: not slower
-    globals().update(seconds_of=lambda *_: next(runs), before=lambda names: {name: 1.9 for name in names})
-    with contextlib.redirect_stdout(io.StringIO()):
-        still = alone({"calibration": 1000.0, "rule": RULE, "selftests": {"p.py": 2.1}, "hooks": {}}, [("selftests", "p.py", 9.0, 0)])[0]
-    globals().update(real)
-    if still:
-        print("FAIL a self-test that was quick once in three runs is called slower")
-        ok = False
+    real = {"seconds_of": seconds_of, "past_tree": past_tree}
+    with tempfile.TemporaryDirectory(prefix="speed-pair-") as tmp:
+        Path(tmp, "p.py").write_text("", encoding="utf-8")
+        for ours, theirs, want, most in (       # seconds of each run here (the first is the one before the pairs) and in master's tree
+            ([9.0], [6.8], True, 7),                        # 1.32x master's: slower
+            ([7.4], [6.8], False, 7),                       # 1.09x
+            ([13.6], [6.8], True, 7),
+            ([9.0], None, True, 3),                         # master has no such test
+            ([9.0, 9.0, 1.9], None, False, 3),              # held up twice, and quick once
+            ([9.0, 9.0, 9.0, 1.9], [1.9], False, 7),        # the same against master's
+            ([9.0, 6.8], [6.8], False, 5),                  # no slower than master's, twice: no third pair
+            ([9.0], [12.0, 6.8], True, 7),                  # master's held up once: one lucky pair excuses nothing
+        ):
+            runs = {True: iter(ours + ours[-1:] * 9), False: iter((theirs or []) + (theirs or [0])[-1:] * 9)}
+            count = []
+            past = Path(tmp) if theirs else None
+            globals().update(seconds_of=lambda root, name, runs=runs, count=count: count.append(name) or next(runs[root == ROOT]),
+                             past_tree=lambda past=past: contextlib.nullcontext(past))
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    still = alone({"calibration": 1000.0, "rule": RULE, "selftests": {"p.py": 2.1}, "hooks": {}},   # its limit: 2.1 s
+                                  [("selftests", "p.py", 9.0, 0)])[0]
+            finally:
+                globals().update(real)
+            if bool(still) != want or len(count) > most:
+                print(f"FAIL {ours} s here against master's {theirs} s: flagged {bool(still)}, want {want}, in {len(count)} runs (at most {most})")
+                ok = False
     cases = [   # (budget, took, factor, an offender?)
         (1.0, 2.9, 1.0, False),     # 2.9x but only 1.9 s over: noise on a short test
         (1.0, 3.1, 1.0, True),      # 3.1x and 2.1 s over
@@ -492,8 +543,14 @@ def selftest() -> bool:
         usual = {name: limit / HEADROOM for name, limit in committed["selftests"].items()}
         rule = committed["rule"]
         slept = {name: max(s * HEADROOM * rule["times"], s * HEADROOM + rule["seconds"]) + 0.01 if i % 2 else s for i, (name, s) in enumerate(usual.items())}
-        real, out = {**real, "calibrate_once": calibrate_once}, io.StringIO()
-        globals().update(seconds_of=lambda root, name, limit=0: slept[name], before=lambda names: usual, calibrate_once=lambda: committed["calibration"])
+        class Still:                         # no thread and no loop: the machine is as fast as the budget's
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def seconds(self): return committed["calibration"]
+        masters = ROOT / "loadout" / ".."    # the same files under another name: seconds_of tells the two trees apart by it
+        real, out = {name: globals()[name] for name in ("seconds_of", "past_tree", "Sampler")}, io.StringIO()
+        globals().update(seconds_of=lambda root, name, limit=0: (usual if root == masters else slept)[name],
+                         past_tree=lambda: contextlib.nullcontext(masters), Sampler=Still)
         try:
             with contextlib.redirect_stdout(out):
                 report({**committed, "hooks": {}}, {"selftests": slept}, 1.0, again=alone)
