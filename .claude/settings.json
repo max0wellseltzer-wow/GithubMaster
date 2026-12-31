@@ -328,7 +328,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -B \"$CLAUDE_PROJECT_DIR/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
+            "command": "python -B \"C:/GithubMaster/loadout/readyGHM.py\" --start \"$CLAUDE_PROJECT_DIR\"",
             "timeout": 1800
           }
         ]
