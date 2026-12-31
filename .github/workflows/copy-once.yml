@@ -5,7 +5,7 @@ name: copy-once
 on:
   push:
     branches: [claude/three-agents-in]
-    paths: [.github/workflows/copy-once.yml]
+    paths: [.github/workflows/copy-once.yml, .github/workflows/lost.py]
 permissions:
   contents: write
   actions: read
