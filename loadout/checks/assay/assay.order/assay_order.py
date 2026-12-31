@@ -137,6 +137,23 @@ def selftest() -> int:
     bad += ["the same files were judged again"] * (reply(ev) is not None)
     late.write_text(late.read_text(encoding="utf-8") + "\ndef test_three():\n    pass\n", encoding="utf-8")
     bad += ["changed files were not judged again"] * (reply(ev) is None)
+    late.write_text(late.read_text(encoding="utf-8") + "\ndef test_four():\n    pass\n", encoding="utf-8")
+    cache.mkdir(parents=True, exist_ok=True)
+    (cache / "lastfailed").write_text('{"x": true}', encoding="utf-8")
+    bad += ["an order fault was judged on top of a red run"] * (reply(ev) is not None)
+    (cache / "lastfailed").unlink()
+    # one test has no order: it is not run, so one that fails only the first time cannot be called an order fault
+    late.write_text("from pathlib import Path\n\ndef test_once():\n    seen = Path('ran-once')\n    first = not seen.exists()\n"
+                    "    seen.write_text('x')\n    assert not first\n", encoding="utf-8")
+    bad += ["a single test was run and judged for its order"] * (reply(ev) is not None or (top / "ran-once").exists())
+    global failures
+    real, runs = failures, iter([["fresh/tests/test_late.py::test_two"], None])      # reversed fails; in order it times out
+    late.write_text("def test_one():\n    pass\n\ndef test_two():\n    pass\n", encoding="utf-8")
+    failures = lambda top, nodes: next(runs)  # noqa: E731
+    try:
+        bad += ["blocked although the run in order timed out"] * (reply(ev) is not None)
+    finally:
+        failures = real
     return kit.report("assay.order", bad)
 
 

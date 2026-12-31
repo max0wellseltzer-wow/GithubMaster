@@ -12,7 +12,7 @@ Each is a number in the environment, read when the hook runs. Put it in the work
 |---|---|---|---|
 | `GHM_CUT_LINES` | 40 | lines deleted in one go before Claude must ask | `cut.ask` |
 | `GHM_LOOP_AFTER` | 3 | the same call with the same answer before it is refused | `loop.repeat` |
-| `GHM_PAIDFUSE_LIMIT` | 5 | paid `claude -p` calls before the owner is asked | `paidfuse.fuse` |
+| `GHM_PAIDFUSE_LIMIT` | none | paid `claude -p` calls before the owner is asked | `paidfuse.fuse` |
 | `GHM_CARD_BYTES` | 6,000 | a helper's reply before it must be a short card (0: no hold) | `subagents.card` |
 | `GHM_SUBAGENT_CACHE` | 60 | seconds a helper's start text is reused (0: never) | `subagents.base` |
 | `GHM_HANDOFF_SIZE` | 290,000 | tokens held before a new session is proposed | `cache.handoff` |
