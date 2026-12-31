@@ -18,6 +18,7 @@ which is the plain mean of the measured parts. Re-run it after any change: this 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -86,7 +87,7 @@ def scan(projects: Path, repo: Path, days: float) -> dict:
     """Events, tool names and skills seen in transcripts whose cwd is inside repo, within days."""
     seen = {"files": 0, "events": set(), "tools": set(), "skills": set()}
     cutoff = time.time() - days * 86400
-    root = str(repo.resolve())
+    roots = {str(repo.absolute()), str(repo.resolve())}      # a session in a linked folder writes the link's path
     for f in projects.rglob("*.jsonl") if projects.is_dir() else []:
         if f.stat().st_mtime < cutoff:
             continue
@@ -100,7 +101,8 @@ def scan(projects: Path, repo: Path, days: float) -> dict:
                     continue
                 if not isinstance(d, dict):
                     continue
-                if str(d.get("cwd", "")).startswith(root):
+                cwd = str(d.get("cwd", ""))
+                if any(cwd == root or cwd.startswith(root + os.sep) for root in roots):
                     mine = True
                 elif d.get("cwd"):
                     continue

@@ -539,7 +539,7 @@
    "on": [
     {
      "event": "PostToolUse",
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell",
      "when": {
       "output": "[\\x1b\\r]",
       "not_command": "# all\\s*$"
@@ -2001,7 +2001,7 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell|Monitor",
      "when": {
       "command": "kill|stop|crontab"
      }

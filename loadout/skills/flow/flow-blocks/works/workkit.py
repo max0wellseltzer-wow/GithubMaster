@@ -203,6 +203,12 @@ def cloned(repo: Path, top: Path, at: str) -> bool:
                 shutil.copy2(repo / name, top / name)
             elif (top / name).is_file():
                 (top / name).unlink()
+        # and the line ends the files here have: with core.autocrlf on, as Git for Windows sets it, the checkout writes \r\n
+        # where a tool here wrote \n, so a hash of the file differed and a patch made there did not apply here (2026-12-26)
+        ends = [dict(row.split("\t")[::-1] for row in git(r, "ls-files", "--eol").splitlines() if "\t" in row) for r in (repo, top)]
+        for name, end in ends[0].items():
+            if name in ends[1] and end.split()[1] != ends[1][name].split()[1] and (repo / name).is_file():
+                shutil.copy2(repo / name, top / name)
     return True
 
 
@@ -346,6 +352,16 @@ def selftest() -> int:
     with copy_of(bench.repo) as now, copy_of(bench.repo, "HEAD") as then:
         bench.check("a copy lost the uncommitted edit", (now / "a.py").read_text() == "x = 2\n")
         bench.check("a copy of HEAD has the uncommitted edit", (then / "a.py").read_text() == "x = 1\n")
+    with tempfile.TemporaryDirectory(prefix="works-") as home:          # a machine whose git turns line ends, as Git for Windows does
+        Path(home, ".gitconfig").write_text("[core]\n\tautocrlf = true\n", encoding="utf-8")
+        kept = {k: os.environ.get(k) for k in ("HOME", "XDG_CONFIG_HOME")}
+        os.environ.update(HOME=home, XDG_CONFIG_HOME=home)
+        try:
+            with copy_of(bench.repo) as now:
+                bench.check("a copy's line ends are not the repo's", (now / "b.txt").read_bytes() == b"b\n")
+        finally:
+            for k, v in kept.items():
+                os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
     bench.check("python3 is not run as this Python", sh("python3 -c \"print(41 + 1)\"", bench.repo)[1] == "42")
     bench.check("a slow command is not cut", sh("python -c \"import time; time.sleep(9)\"", bench.repo, 1)[0] == 124)
     bench.check("a command that only says its words is taken for a proof", hollow("echo all green", "all green") and not hollow("grep x a.py", "x"))

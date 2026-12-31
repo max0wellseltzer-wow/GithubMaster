@@ -190,7 +190,9 @@ def moments(top: Path = GM) -> dict:
 
 
 def master(top: Path = GM) -> set | None:
-    """The pieces master had where this branch left it; on master itself, before its last commit. None without git."""
+    """The pieces master had where this branch left it; on master itself, before its last commit. None without git.
+    While master is being merged in, what it brings counts too: those pieces are not this branch's, and calling them new
+    refused the merge's own commit (2026-12-30)."""
     def git(*args: str) -> str:
         done = subprocess.run(["git", "-C", str(top), *args], capture_output=True, text=True, encoding="utf-8", errors="replace")
         return done.stdout.strip() if done.returncode == 0 else ""
@@ -199,7 +201,9 @@ def master(top: Path = GM) -> set | None:
         return None
     if base in ("", head):
         base = git("rev-parse", "--verify", "-q", "HEAD^1") or head
-    return {p.split("/")[-2] for p in git("ls-tree", "-r", "--name-only", base, "loadout").splitlines() if p.endswith("/install.py")}
+    coming = git("rev-parse", "--verify", "-q", "MERGE_HEAD") and git("merge-base", "MERGE_HEAD", "origin/master")
+    return {p.split("/")[-2] for tree in filter(None, (base, coming))
+            for p in git("ls-tree", "-r", "--name-only", tree, "loadout").splitlines() if p.endswith("/install.py")}
 
 
 def unknown(row: dict) -> str:
@@ -357,6 +361,28 @@ def selftest() -> int:
         says("a new row without an example passed", "row.base: its new row has no example" in lines)
         tally = {"row.py": {"came": ears.Counter(nothing=9), "sessions": {"a", "b"}, "last": "1"}, "row.base": {"came": ears.Counter(nothing=1), "sessions": {"c"}, "last": "2"}}
         says("a slot and its piece are two", ears.asleep(by_piece(tally, top)) == [("row.base", 10)])
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:     # an older branch, master half merged into it
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        env |= {f"GIT_{who}_{part}": "t@t.invalid" for who in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
+
+        def step(*args: str) -> None:
+            subprocess.run(["git", "-C", tmp, *args], check=True, capture_output=True, env=env)
+
+        def piece(name: str) -> None:
+            (Path(tmp) / "loadout/kits/x" / name).mkdir(parents=True)
+            (Path(tmp) / "loadout/kits/x" / name / "install.py").write_text("", encoding="utf-8")
+            step("add", "-A")
+            step("commit", "-qm", name)
+        step("init", "-q", "-b", "trunk")
+        piece("x.old")
+        step("checkout", "-qb", "mine")
+        piece("x.mine")
+        step("checkout", "-q", "trunk")
+        piece("x.theirs")
+        step("update-ref", "refs/remotes/origin/master", "trunk")
+        step("checkout", "-q", "mine")
+        step("merge", "--no-commit", "--no-ff", "trunk")
+        says(f"a piece master brings into a merge counts as this branch's: {master(Path(tmp))}", master(Path(tmp)) == {"x.old", "x.theirs"})
     for what in bad:
         print("  " + what)
     print("WAKES " + ("FAILED" if bad else "OK"))

@@ -1,0 +1,1 @@
+2026-12-24T03:20 | /home/user/GithubMaster/.claude/worktrees/b4 | haiku | 0/1 right | 0 no key | 0 no answer | 640,708 tokens | 115 s | $0.02 | tally-resume-exam.toml 3ae6343dc9bb | arm bare

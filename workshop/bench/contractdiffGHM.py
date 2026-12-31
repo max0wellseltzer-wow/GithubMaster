@@ -11,8 +11,13 @@ compares it with each CONTRACT.md table row. It reports:
   - a pinned case no row cites and no row's command words match (behaviour with no promise);
   - a command listed in ghmGHM.py's usage docstring that no row mentions.
 
-    python -B workshop/bench/contractdiffGHM.py            print the findings; exit 1 if any
+    python -B workshop/bench/contractdiffGHM.py            print the findings; exit 1 if any is a contradiction
     python -B workshop/bench/contractdiffGHM.py --selftest
+
+Two weights. A contradiction (a wrong exit code, a case that is not there, a command or a case with no row) fails, and the
+surface proof asks for them. A promise whose words no pinned case shows is only counted: many are true and need a session,
+a fault or a network to show, and a proof that calls those wrong teaches people to write less.
+(2026-12-24: nothing had run this, and the page had drifted from 0 to 26 findings in six days.)
 
 Reads: CONTRACT.md, workshop/bench/surface/cases.txt and <case>.txt, loadout/ghmGHM.py. Writes: nothing.
 """
@@ -78,7 +83,7 @@ def literal_in(lit: str, text: str) -> bool:
     (`paste into ghm compile` names a command, it is not output)."""
     if not re.match(r"[A-Za-z\[]", lit) or lit.endswith(" ") or re.fullmatch(r"ghm [a-z][\w-]*", lit):
         return True
-    pat = re.escape(lit).replace(r"\.\.\.", ".*")
+    pat = re.escape(re.sub(r"\s*\.\.\.", "...", lit)).replace(r"\.\.\.", ".*")
     pat = re.sub(r"\\\[\w+\\\]", r"\\[[^\\]]*\\]", pat)
     pat = re.sub(r"(?<![A-Za-z])(?:" + "|".join(PLACEHOLDERS) + r")(?![A-Za-z])", r"[^\\n]+", pat)
     pat = re.sub(r"(?<![A-Za-z])N(?![A-Za-z])", r"\\d+", pat)
@@ -183,14 +188,20 @@ def selftest() -> int:
     return 0
 
 
-def main(argv: list) -> int:
-    if "--selftest" in argv:
-        return selftest()
+def here() -> tuple:
+    """(the contradictions, the promised words no snapshot shows but a program holds) for this repo as it stands."""
     unseen: list = []
     got = findings((ROOT / "CONTRACT.md").read_text(encoding="utf-8"), (HERE / "surface" / "cases.txt").read_text(encoding="utf-8"),
                    HERE / "surface", (ROOT / "loadout" / "ghmGHM.py").read_text(encoding="utf-8"), programs(), unseen)
+    return got, unseen
+
+
+def main(argv: list) -> int:
+    if "--selftest" in argv:
+        return selftest()
+    got, unseen = here()
     print("\n".join(got) if got else "CONTRACT MATCHES BEHAVIOUR")
-    print(f"{len(got)} differences between CONTRACT.md and the surface snapshots; {len(unseen)} promised words no snapshot shows"
+    print(f"{len(got)} contradictions between CONTRACT.md and the surface snapshots; {len(unseen)} promised words no snapshot shows"
           + (" (--unseen lists them)" if unseen and "--unseen" not in argv else ""))
     print("\n".join(unseen) if "--unseen" in argv else "", end="")
     return 1 if got else 0

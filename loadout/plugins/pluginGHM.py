@@ -684,6 +684,7 @@ def smoke_hooks(plugin: str, hooks: dict, say=print, root: Path | None = None, n
                                   text=True).stdout.strip() or ROOT / ".git")
     top = Path(tempfile.mkdtemp(prefix=f"smoke-{plugin}-"))
     repo, home, problems = top / "repo", top / "home", []
+    bash = settings_merge_tool("settings_merge").git_bash() or "bash"      # on Windows the bare name is System32's Linux launcher
     try:
         home.mkdir()
         repo.mkdir()
@@ -717,7 +718,7 @@ def smoke_hooks(plugin: str, hooks: dict, say=print, root: Path | None = None, n
                         ev = {"session_id": "smoke", "cwd": str(repo), "hook_event_name": event,
                               "transcript_path": str(transcript), **given}
                         began = time.time()
-                        run = subprocess.run(["bash", "-c", hook["command"]], input=json.dumps(ev), cwd=repo,
+                        run = subprocess.run([bash, "-c", hook["command"]], input=json.dumps(ev), cwd=repo,
                                              env=env, capture_output=True, text=True, encoding="utf-8",
                                              errors="replace", timeout=hook.get("timeout", 120))
                         took = time.time() - began

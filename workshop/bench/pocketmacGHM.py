@@ -10,7 +10,7 @@
     python -B workshop/bench/pocketmacGHM.py --selftest
 
 It is Linux dressed as a Mac in the ways that have really turned GithubMaster red: there is no /proc; /tmp, /var and /etc
-are links into /private; TMPDIR is a long path under /var/folders; `ps` cuts `command` at 79 columns unless told -ww and
+are links into /private; TMPDIR is a long path under /var/folders; `ps` can cut `command` at 79 columns unless told -ww and
 calls Python `Python`, deep inside a framework folder; GNU-only tools are missing (timeout, flock, setsid, nproc, tac,
 md5sum); and sed -i, stat, date, grep, find, head, base64 and wc behave the BSD way.
 Why: a draft pull request gets no Mac, and a ready one waited hours for it (2026-12-24: 57 jobs waiting, the oldest 8 h).
@@ -195,10 +195,12 @@ for cols in (["-o", "pid=,ucomm=,command="], ["-o", "pid=,command="], ["-o", "pi
     mine = [x for x in lines if x.split()[:1] == [str(os.getpid())]][0]
     print(cols[-1] if len(cols) == 2 else "-ww", "whole" if mine.rstrip().endswith("MARK") else len(mine))"""
 CLAIMS = [("no /proc", "[ ! -e /proc ]", 0, None), ("/tmp is a link", 'cd /tmp && pwd -P', 0, "/private/tmp\n"), ("TMPDIR resolves elsewhere", 'cd "$TMPDIR" && [ "$(pwd -P)" != "${TMPDIR%/}" ]', 0, None), ("no timeout", "command -v timeout", 127, None),
-    ("sed -i needs a suffix", "echo a > $TMPDIR/f; sed -i s/a/b/ $TMPDIR/f", 1, None), ("sed -i '' works", "echo a > $TMPDIR/f; sed -i '' s/a/b/ $TMPDIR/f; cat $TMPDIR/f", 0, "b\n"), ("stat -c refused", "stat -c %s /etc/passwd", 1, None), ("stat -f works", "printf abc > $TMPDIR/g; stat -f %z $TMPDIR/g", 0, "3\n"),
+    ("sed -i needs a suffix", "echo a > \"$TMPDIR/f\"; sed -i s/a/b/ \"$TMPDIR/f\"", 1, None), ("sed -i '' works", "echo a > \"$TMPDIR/f\"; sed -i '' s/a/b/ \"$TMPDIR/f\"; cat \"$TMPDIR/f\"", 0, "b\n"), ("stat -c refused", "stat -c %s /etc/passwd", 1, None), ("stat -f works", 'printf abc > "$TMPDIR/g"; stat -f %z "$TMPDIR/g"', 0, "3\n"),
     ("date -d refused", "date -d yesterday", 1, None), ("date -r SECONDS", "TZ=UTC date -r 0 +%Y", 0, "1970\n"), ("grep -P refused", "echo a | grep -P a", 2, None), ("grep -o fine", "echo ab | grep -o a", 0, "a\n"), ("wc pads", "printf 'a\\nb\\n' | wc -l", 0, "       2\n"),
-    ("<( ) works", "bash -c 'cat <(echo hi)'", 0, "hi\n"), ("python runs", f"{sys.executable} -c 'import tempfile,ssl;print(1)'", 0, "1\n"), ("git runs", "cd $TMPDIR && git init -q r && git -C r status --short", 0, "")]
-CLAIMS += [("ps cuts `command` at 79 columns, and neither `args` nor -ww is cut", f"{shlex.quote(sys.executable)} -c {shlex.quote(PS)} {'x' * 300} MARK", 0,
+    ("<( ) works", "bash -c 'cat <(echo hi)'", 0, "hi\n"), ("python runs", f"{sys.executable} -c 'import tempfile,ssl;print(1)'", 0, "1\n"), ("git runs", "cd \"$TMPDIR\" && git init -q r && GIT_CONFIG_GLOBAL=/dev/null git -C r status --short", 0, "")]
+# the runner's Mac cut `command` on 2026-12-23 (guard.running lost its names) and gave it whole on 2026-12-30: either is a Mac,
+# and the pocket plays the one that breaks things
+CLAIMS += [("ps may cut `command` at 79 columns, and neither `args` nor -ww is cut", f"{shlex.quote(sys.executable)} -c {shlex.quote(PS)} {'x' * 300} MARK", 0,
             "pid=,ucomm=,command= 79\npid=,command= 79\npid=,args= whole\n-ww whole\n")]
 
 
@@ -211,13 +213,14 @@ def selftest() -> int:
     bad = 0
     for name, cmd, code, out in CLAIMS:
         r = ask(["sh", "-c", cmd], capture_output=True, text=True, stdin=subprocess.DEVNULL)
-        good = (r.returncode == code or (code == 127 and r.returncode in (1, 127))) and (out is None or r.stdout == out); bad += not good
+        said = r.stdout.replace("command= whole", "command= 79") if mac and name.startswith("ps may") else r.stdout
+        good = (r.returncode == code or (code == 127 and r.returncode in (1, 127))) and (out is None or said == out); bad += not good
         print(("ok   " if good else "FAIL ") + name + ("" if good else f": exit {r.returncode}, {r.stdout!r} {r.stderr[-200:]!r}"))
     if mac:
         print("pocketmacGHM selftest OK: this Mac does what the pocket says one does" if not bad else f"pocketmacGHM selftest FAILED: a real Mac does {bad} thing(s) the pocket gets wrong: mend the pocket, not the Mac")
         return 1 if bad else 0
     with tempfile.TemporaryDirectory(dir=Path.home()) as tmp:              # not under /tmp: the pocket has its own
-        repo = Path(tmp).resolve(); (repo / "piece").mkdir(); git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/nonexistent", *a], check=True, capture_output=True)  # noqa: E731
+        repo = Path(tmp).resolve(); (repo / "piece").mkdir(); git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/nonexistent", *a], check=True, capture_output=True)  # noqa: E731
         head = "import os, sys\ndef selftest():\n    return "
         for name, code in (("fine.py", "0"), ("maconly.py", "int(not os.path.exists('/proc'))"), ("red.py", "1"), ("piece/install.py", "0"), ("piece/part.py", "0"), ("old.py", "0")):
             (repo / name).write_text(head + code + "\nsys.exit(selftest())\n", encoding="utf-8")

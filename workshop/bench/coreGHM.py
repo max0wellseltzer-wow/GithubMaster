@@ -174,7 +174,11 @@ def fresh(tmp: Path, ghm: Path = ROOT) -> tuple:
         (ws / rel).write_text(text, encoding="utf-8")
     env = {k: v for k, v in settings_merge.unsigned().items() if k != "CLAUDE_PROJECT_DIR"} | {
         "HOME": str(home), "USERPROFILE": str(home)} | {f"GIT_{who}_{part}": "t@t.invalid" for who in ("AUTHOR", "COMMITTER") for part in ("NAME", "EMAIL")}
-    git = lambda *a: subprocess.run(["git", *a], cwd=ws, env=env, check=True, capture_output=True)  # noqa: E731
+    def git(*a: str) -> None:
+        done = subprocess.run(["git", *a], cwd=ws, env=env, capture_output=True, text=True, encoding="utf-8")
+        if done.returncode:
+            raise SystemExit(f"git {a[0]} in a made project ended {done.returncode}: {done.stderr.strip()[-300:]}")
+
     git("init", "-q", "-b", "main")
     git("add", "-A")
     git("commit", "-qm", "start")
@@ -508,6 +512,7 @@ def selftest() -> int:
 
 
 def main(a: list) -> int:
+    os.environ |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}   # the made projects lean on no machine's git settings
     if a[:1] == ["--selftest"]:
         return selftest()
     if a[:1] == ["exam"]:
