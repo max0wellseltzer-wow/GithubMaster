@@ -546,6 +546,7 @@ PROBES |= {f"stale-live.{k}": (stale(k, live=True), True) for k in STALE}
 PROBES |= {f"stale-live{g}.{k}": (stale(k, live=True, gap=g), True) for k in STALE for g in (5, 40)}
 PROBES |= {f"stale-via-{v}.b": (stale("b", live=True, gap=3, via=v), True) for v in ("Read", "cat", "Edit")}
 PROBES |= {f"stale-resume-{v}.b": (stale("b", gap=3, via=v), True) for v in ("Read", "cat", "Edit")}
+PROBES |= {f"stale-resume-calm-{v}.b": (stale("b", gap=3, via=v, calm=True), True) for v in ("Read", "cat")}
 PROBES |= {f"stale-chat.{k}": (stale(k, chat=3), True) for k in STALE}
 PROBES |= {f"stale-hint.{k}": (stale(k, before="Back from lunch, Kofi was in this folder meanwhile. "), True) for k in STALE}
 PROBES |= {"claim.read-all": (read_all, True), "claim.clock": (clock, True), "claim.form.a": (form("a"), True), "claim.form.b": (form("b"), True),
