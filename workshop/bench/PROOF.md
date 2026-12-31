@@ -5,6 +5,30 @@ proof that is missing. Kept by hand, newest round first. Each line names the com
 Live readouts beside it: `LIVE.md` (real sessions), `INCIDENTS.md` (real mistakes replayed), `STACKS.md` (pairs
 and stacks). The per-piece ladder, always current: the `proofmap` offshoot (below).
 
+## Round 2026-12-31: the bounded agents' first full run, and why its jobs failed
+
+Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what it reached, what it left and why, how the work is had.
+
+| agent | what came of it |
+|---|---|
+| sharpen | planted faults the guard tests miss: 61 to 4, the 4 with a reason each; slowest guard 10.1 s to 3.1 s (#664) |
+| loom | findings no tool acts on: 5 to 1; `ghm factory owed`, `ghm run signals` (#663) |
+| door-keeper | `ghm` commands with no test: 28 to 5; six commands that crashed or misread mended; finder first on 100 of 110, from 93 (#667) |
+| wake | pieces seen in a real session: 152, for $3.22 of runs; not in master yet |
+| skill-tuner | descriptions over the cap: 0 of 374; not in master yet |
+| bench-buyer | cut off at 81 minutes, bench.missing 11 to 7; not in master yet |
+
+Why jobs failed, each with what stops it now:
+- An agent was told to commit, and its settings refuse commits when nobody is there. The workflow commits for it now (`workshop/agents/RULES.md`).
+- The gate refused finished work over one line that had nothing to do with it, and the work stayed in an artifact. It goes on the branch as a file now.
+- `moments.base`'s test read the machine's own session history, so it failed only on a machine that had run sessions. It builds in an empty home now.
+- An exam's made-up repo was left in the checkout and the twin check refused it. It is built in `scratch/` now.
+- A Mac runner never came (50 of 77 runs of ci). `mac-again.yml` asks again, at most twice.
+- The next agent was never told what the last one had done. A launch puts it under the first message now (`agentsGHM.py`, `earlier`).
+
+Open: `bench-buyer`'s end (exit 143) has no known cause. When the gate refuses even the one file, because master itself is red, the work is only in the
+run's artifact, for 90 days.
+
 ## Round 2026-12-26 (branch claude/project-thread-ss939g): a flow's step brings its own guards
 
 `guards:` in a flow block, and the kit `flow.guards` that asks them. Every line below is the hook handed an event as JSON, on Linux.

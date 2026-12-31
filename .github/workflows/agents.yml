@@ -69,6 +69,7 @@ jobs:
           npm install -g --silent @anthropic-ai/claude-code
           claude --version
       - name: ${{ matrix.agent }}, once, under its caps (wall clock held to 320 minutes, inside this job's limit)
+        timeout-minutes: 330            # a hung launch stops here, so the step that saves its work still has time
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           WORKSPACE: ${{ secrets.ANTHROPIC_WORKSPACE_ID }}
@@ -107,12 +108,26 @@ jobs:
               echo "$AGENT's uncommitted work passed the gate and is committed on $branch"
             else
               # Kept as one file the gate takes, never past the gate: on 2026-12-31 the work of wake (343 turns) and bench-buyer
-              # was refused over one line each, and stayed only in an artifact that is gone after 30 days.
+              # was refused over one line each, and stayed only in an artifact that is gone after a while.
               git -C "$wt" stash push -q --include-untracked
+              pages="workshop/agents/reports workshop/agents/receipts"
               saved="workshop/agents/reports/$AGENT-refused.diff"
-              mkdir -p "$wt/workshop/agents/reports" && cp "$kept.diff" "$wt/$saved"
+              mkdir -p "$wt/workshop/agents/reports"
+              cp "$kept.diff" "$wt/$saved"
               git -C "$wt" add "$saved"
-              if git -C "$wt" commit -q -m "agents: $AGENT's work the gate refused, kept as a diff (the run's log says why)"; then
+              # its report and receipt beside it, to be read as they are; without them when they are what the gate refused
+              for page in "reports/$AGENT.md" "receipts/$AGENT.json"; do
+                git -C "$wt" checkout -q stash@{0} -- "workshop/agents/$page" 2>/dev/null || true
+              done
+              why="agents: $AGENT's work the gate refused, kept as a diff (the run's log says why)"
+              if ! git -C "$wt" commit -q -m "$why"; then
+                git -C "$wt" reset -q HEAD -- $pages
+                git -C "$wt" checkout -q -- $pages 2>/dev/null || true
+                rm -f "$wt/workshop/agents/reports/$AGENT.md" "$wt/workshop/agents/receipts/$AGENT.json"
+                git -C "$wt" checkout -q -- $pages 2>/dev/null || true
+                git -C "$wt" add "$saved"
+              fi
+              if [ "$(git -C "$wt" log -1 --format=%s)" = "$why" ] || git -C "$wt" commit -q -m "$why"; then
                 echo "::warning::the gate refused $AGENT's changes; they are on $branch as $saved: git apply it, fix what the log names, delete it"
               else
                 echo "::warning::$AGENT left changes the gate refused; they are in this run's artifact as $AGENT-uncommitted.diff"
@@ -134,4 +149,4 @@ jobs:
           name: agent-${{ matrix.agent }}
           path: ~/.githubmaster/agents/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: 90
