@@ -1,0 +1,10 @@
+[
+ "--wrap",
+ "fractal.py\" hook=cap:1200",
+ "--wrap",
+ "layers.py\" atlas=files_under:400",
+ "--wrap",
+ "graph_fresh.py=files_over:400",
+ "--fuse",
+ "SessionStart"
+]

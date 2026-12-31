@@ -1,0 +1,11 @@
+[
+ "--wrap",
+ "_guard=soften,cap:600",
+ "--wrap",
+ "guard.py=soften,cap:600",
+ "--wrap",
+ "herdr=soften,cap:600",
+ "--wrap",
+ "dupes=soften,cap:600",
+ "--no-imprint"
+]

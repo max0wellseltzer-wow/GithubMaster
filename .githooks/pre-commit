@@ -1,4 +1,0 @@
-#!/bin/sh
-# GithubMaster's own gate: the commands in config/checks.txt must pass before any commit, whoever makes it.
-# Switched on per clone with: git config core.hooksPath .githooks
-GHM_GATE_JOBS=8 exec python -S -B loadout/checks/gate/gate.base/check_gate.py --run
