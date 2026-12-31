@@ -1042,7 +1042,7 @@ BENCH_TOOLS = (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series 
                ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
                ("smallestGHM", "bench smallest set (smallestGHM)"),
                ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
-               ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
+               ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
                ("rowsGHM", "bench logs, one file per row (rowsGHM)"))
 
 
