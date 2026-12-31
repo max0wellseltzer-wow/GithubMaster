@@ -1,6 +1,6 @@
 ---
 name: bootcap-audit
-description: Audit a project's startup material against the rule "admit an item only if most chats need it and missing it causes redo", and turn the rest into one-line pointers. Use when every chat starts heavy, when a handbrief or startup pack keeps growing, or when asked what belongs in the startup.
+description: Audits startup material and turns what most chats do not need into pointers. Use when every chat starts heavy, the startup pack keeps growing, or on "what belongs in the startup".
 ---
 
 # Startup budget audit (bootcap)
@@ -37,3 +37,7 @@ START TOTAL:      <n> tokens about (target: 300 + 600 + 500 from ops-lean.md)
 - Keep an item only with two yeses. "Might be useful" is a no.
 - Move the content to its file, and say where the pointer is. Do not delete it.
 - Changing the startup files is a file change: ask the owner before editing.
+
+## When
+
+Audit a project's startup material against the rule "admit an item only if most chats need it and missing it causes redo", and turn the rest into one-line pointers. Use when every chat starts heavy, when a handbrief or startup pack keeps growing, or when asked what belongs in the startup.

@@ -109,31 +109,40 @@ def shorten(text: str, where: str) -> str:
 
 
 SIGNAL = 1500                                                # bytes of signal lines kept from the left-out middle
-SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
+SIGNS = re.compile(r"\[exit -?\d+\]|\bexit=-?\d+|Exit code -?\d+|Error|\berror(?:\[\w+\])?:|\bERROR\b|Traceback|FAIL|REFUSED|(?:OK|HOLDS)\s*$"
                    r"|^\s*(?:=====|###|== )")
 FAILED = re.compile(r"\[exit -?[1-9]\d*\]|\bexit=-?[1-9]\d*|Exit code -?[1-9]\d*")
 
 
 def signal(left: list[str], before: int) -> list[str]:
     """Lines of the left-out middle that carry signal (exit codes, errors, verdicts, section headers), deduped, each
-    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed."""
-    rows, seen, used = [], set(), 0
+    with its line number, in at most SIGNAL bytes: without them a long run of commands loses which one failed. When
+    they do not all fit, the last line says how many are hidden and where the first one is."""
+    rows, seen, used, hidden = [], set(), 0, []
     for i, line in enumerate(left):
         if not SIGNS.search(line) or (line in seen and not FAILED.search(line)):
             continue                                         # a repeated failure is kept: each one is news
         seen.add(line)
         row = f"{before + i + 1}: {line.strip()[:160]}"
+        if hidden or used + size(row) + 1 > SIGNAL:
+            hidden.append(row)
+            continue
         used += size(row) + 1
-        if used > SIGNAL:
-            break
         rows.append(row)
-    return rows
+    more = lambda: f"[{len(hidden)} more signal lines hidden, first at line {hidden[0].split(':')[0]}]"  # noqa: E731
+    while hidden and rows and used + size(more()) + 1 > SIGNAL:
+        used -= size(rows[-1]) + 1
+        hidden.insert(0, rows.pop())
+    return rows + ([more()] if hidden else [])
 
 
 COUNTED = r"\d+ (?:passed|failed|errors?|skipped|xfailed|xpassed|deselected|warnings?|rerun)"
 TALLY = re.compile(rf"^\s*=*\s*({COUNTED}(?:, {COUNTED})* in \d+(?:\.\d+)?s(?: \(\d+:\d\d:\d\d\))?)\s*=*\s*$")
 # pytest's only text after the seconds is " (0:02:03)" on a long run; anything else (a `cat` of last-test.txt,
 # whose line ends in "(<command>)") is not a test run (seen live 2026-11-28: such a cat was squeezed)
+# pytest's first line: the rule over its header or its failures, or its row of dots
+BEGINS = re.compile(r"^(?:={3,} (?:test session starts|FAILURES|ERRORS|short test summary info) ={3,}|[.FEsxX]{1,72}(?:\s+\[ *\d+%\])?)\s*$")
+AHEAD = 1500                # bytes of another command's text ahead of the run that stay as they are; more, and the pointer stands for it
 EVIDENCE = re.compile(r"^(E |FAILED |ERROR |_{3,} .+ _{3,}$|={3,} .+ ={3,}$|\S+\.py:\d+:|>\s)")
 
 
@@ -149,9 +158,14 @@ def test_run(text: str) -> str | None:
 def squeeze_tests(text: str, where: str) -> str:
     """A pytest run cut to its evidence: every failure's header, the line it failed at, its E lines and the tally.
     Tracebacks and test output are the evidence a fix is made from (arXiv 2607.12161: cut redundant retrieval,
-    keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are."""
-    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in text.splitlines()
-            if EVIDENCE.match(line) or TALLY.match(line)]       # pytest -q prints its tally bare, with no ==== round it
+    keep dense evidence), so nothing of a failure's own lines is dropped; only passing noise and frame bodies are.
+    What another command of the same line printed ahead of the run stays (`git diff; pytest`: the diff of the owner's
+    unfinished work was cut with the dots, seen live 2026-12-31)."""
+    lines = text.splitlines()
+    start = next((n for n, line in enumerate(lines) if BEGINS.match(line)), 0)
+    ahead = lines[:start] if size("\n".join(lines[:start])) <= AHEAD else [line for line in lines[:start] if EVIDENCE.match(line)]
+    kept = [line if len(line) <= WIDE else line[:WIDE] + " …" for line in ahead + [line for line in lines[start:]
+            if EVIDENCE.match(line) or TALLY.match(line)]]       # pytest -q prints its tally bare, with no ==== round it
     kept.append(f"[trim.pointer: pytest cut to its failures; the whole {len(text.encode())} bytes are in {where}]")
     return "\n".join(kept)
 
@@ -427,6 +441,13 @@ def selftest() -> int:
     bad += ["the middle commands' header and exit line were lost in the cut"] * (
         not re.search(r"^\d+: ===== cmd7$", mids, re.M) or len(re.findall(r"^\d+: \[exit 2\]$", mids, re.M)) != 2)
     bad += ["signal lines are over their byte cap"] * (len(mids.encode()) > KEEP + SIGNAL + 4 * WIDE + 400)
+    for word in ("Error", "error", "ERROR", "error[E0308]"):
+        many = signal([f"{word}: number {i} went wrong in some file" for i in range(50)] + ["12 errors were expected"], 100)
+        shown = len(many) - 1
+        bad += [f"`{word}:` lines were hidden without a word: {many[-1:]}"] * (
+            shown < 20 or many[-1] != f"[{50 - shown} more signal lines hidden, first at line {101 + shown}]" or size("\n".join(many)) > SIGNAL)
+    few = signal(["error: a", "plain", "error: b"], 0)
+    bad += [f"signal lines that all fit were counted as hidden: {few}"] * (few != ["1: error: a", "3: error: b"])
     bad += ["short output was changed"] * (ask("ok\n" * 50) is not None)
     bad += ["an image was changed"] * (ask(long, isImage=True) is not None)
     bad += ["an interrupted command's output was changed"] * (ask(long, interrupted=True) is not None)
@@ -458,6 +479,10 @@ def selftest() -> int:
                  "assert r.value == 57.92", "____ test_rsi ____"):
         bad += [f"the squeezed test run lost {want!r}"] * (want not in told)
     bad += ["frame bodies were kept"] * ("frame 30 body" in told)
+    both = (ask(" M src/label.py\n+def short(item):\n" + failing) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["another command's text ahead of the run was cut"] * ("+def short(item):" not in both or "frame 30 body" in both)
+    both = (ask("a line of a long file\n" * 200 + failing) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", "")
+    bad += ["a long text ahead of the run was kept whole"] * ("a line of a long file" in both or "1 failed, 41 passed" not in both)
     quiet = failing.replace("==== 1 failed, 41 passed in 2.1s ====", "1 failed, 41 passed in 2.1s")   # pytest -q: no ====
     told_q = ((ask(quiet) or {}).get("hookSpecificOutput", {}).get("updatedToolOutput", {}).get("stdout", ""))
     bad += ["a pytest -q run was squeezed without its tally line"] * ("1 failed, 41 passed in 2.1s" not in told_q)

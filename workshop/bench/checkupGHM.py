@@ -11,6 +11,7 @@ seconds), so it can run at every session start. Each check is one function that 
           windows, win order, hooks, preflight, argv repo
   Words   paths, retired, tables, generated: what is written about the pieces is still true
   Homes   homes: each kind of record sits in its home under its name rule (workshop/maps/HOMES.txt)
+  Wakes   moment: every piece has something that wakes it, or stands in the list of old sleepers (wakesGHM.py)
   Law     constitution: every article of CONSTITUTION.md is still held by the code it names
   Surface contract: CONTRACT.md has a row for every ghm command and every surface case, and each case its snapshot
 What each one means is the docstring of its function.
@@ -1058,6 +1059,45 @@ def idle_pieces() -> list:
         GM, rowsGHM.text(usage, "ignore"))
 
 
+def bench_meters() -> list:
+    """Start stampGHM check beside the checks (its own process, 0.2 s, so the checkup waits no longer). Until 2026-12-29
+    it ran only when asked, and 13 of 13 verdict pages sat unstamped unseen. metabolismGHM check was tried here too and
+    left out: at 6.7 s it was the checkup's long pole (6.0 s -> 7.5 s); nightshift's task reads it instead."""
+    tools = (("stampGHM.py", "check"),)
+    return [subprocess.Popen([sys.executable, "-B", str(GM / "workshop/bench" / name), arg], cwd=GM, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                             errors="replace") for name, arg in tools]
+
+
+def bench_warns(jobs: list) -> list:
+    """WARNINGS, not faults, from the jobs bench_meters started: research verdict pages with no pieces_sha stamp (their
+    verdict may be about pieces that changed since)."""
+    out = []
+    try:
+        stamp, = (job.communicate(timeout=120)[0] for job in jobs)
+    except subprocess.TimeoutExpired:
+        for job in jobs:
+            job.kill()
+        return ["the stamp check passed 120 s: run it alone"]
+    m = re.search(r"(\d+) print a verdict table; (\d+) of those are stamped", stamp)
+    if m and int(m.group(1)) > int(m.group(2)):
+        out.append(f"{int(m.group(1)) - int(m.group(2))} of {m.group(1)} research verdict pages carry no pieces_sha stamp "
+                   "(`python -B workshop/bench/stampGHM.py check`): a verdict may be about pieces that changed since")
+    return out
+
+
+def moment() -> list:
+    """No piece is born without a moment, and none loses the one it had (wakesGHM.check: read from the code that wakes it,
+    not from what is written about it). Its proof, the moment played in a fresh install, is moments.base's selftest."""
+    return load(GM / "workshop/bench/wakesGHM.py").check(GM)
+
+
+def unheeded() -> list:
+    """WARNINGS, not faults: pieces that woke often on this computer and never changed what Claude did next (ears.py's
+    tally, three at most). Empty where nothing is tallied: CI, a fresh clone."""
+    return load(GM / "workshop/bench/wakesGHM.py").dull()[:3]
+
+
 def small_verdicts(root: Path | None = None) -> list:
     """WARNINGS, not faults: a skill eval's RESULTS.md that reports TIE, WIN or LOSS on fewer than MIN_CASES (6)
     cases. Under 6 no sign test can be under ALPHA, so such a verdict is TOO FEW, not a TIE or a WIN (benchGHM.
@@ -1187,7 +1227,7 @@ def descriptions_selftest() -> bool:
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps,
-          hooklogs]
+          hooklogs, moment]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
@@ -1245,14 +1285,19 @@ def build_map(always: bool = False) -> None:
                    timeout=300)
 
 
-def faults(parallel: bool = True) -> list[str]:
-    """Every check's faults, in CHECKS order. With fork (Linux, macOS) groups of checks run side by side; the
+SLOW = ("win_order",)       # runs three generators over again: 5 of the 10 s a bare `ghm` took here (2026-12-26). A question about
+# this PC does not need it, and the gate, verifyGHM and CI run this file itself, where nothing is left out.
+
+
+def faults(parallel: bool = True, without: tuple = ()) -> list[str]:
+    """Every check's faults, in CHECKS order, less the checks named in `without` (the doctor leaves out SLOW). With fork (Linux, macOS) groups of checks run side by side; the
     answer is the same as one process running them in turn (`--serial` runs them so, to compare)."""
     build_map()
     ask()
+    checks = [check for check in CHECKS if check.__name__ not in without]
     if not parallel or not hasattr(os, "fork") or sys.platform == "win32":
-        return [line for check in CHECKS for line in run(check)]
-    named = {check.__name__: check for check in CHECKS}
+        return [line for check in checks for line in run(check)]
+    named = {check.__name__: check for check in checks}
     pick = lambda names: [named[name] for name in names if name in named]          # noqa: E731
     children = [fork(pick(EARLY))]
     shares = [[0] for _ in range(workers())]     # [bytes, files...]: largest file first, to the share with fewest bytes
@@ -1263,7 +1308,7 @@ def faults(parallel: bool = True) -> list[str]:
     shares = [share[1:] for share in shares]
     parsers = [fork([], lambda share=share: summaries(share)) for share in shares] if len(shares) > 1 else []
     taken = set(EARLY).union(*GROUPS)
-    found = {check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(PARSED)}
+    found = {check.__name__: run(check) for check in checks if check.__name__ not in taken | set(PARSED)}
     if not parsers:
         summaries(shares[0])
     else:                               # parsed side by side, before the next forks: every process shares the summaries
@@ -1276,15 +1321,16 @@ def faults(parallel: bool = True) -> list[str]:
             except ValueError:
                 pass                    # a parser that died: each check parses what it reads itself
     children += [fork(pick(group)) for group in GROUPS]
-    found.update({check.__name__: run(check) for check in CHECKS if check.__name__ not in taken | set(found)})
+    found.update({check.__name__: run(check) for check in checks if check.__name__ not in taken | set(found)})
     for child in children:
         found.update(collect(child))
-    return [line for check in CHECKS for line in found[check.__name__]]
+    return [line for check in checks for line in found[check.__name__]]
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     build_map(always=True)
+    meters = bench_meters()
     found = faults(parallel="--serial" not in sys.argv)
     small = small_verdicts()
     idle = idle_pieces()
@@ -1294,7 +1340,8 @@ if __name__ == "__main__":
           + (f"WARN {len(idle)} idle pieces (no preset, stack or code uses them, nothing measured them; "
              f"`python -B workshop/bench/retireGHM.py idle`, then wire each into a stack or retire it): "
              + ", ".join(p.rsplit("/", 1)[-1] for p in idle) + "\n" if idle else "")
-          + "".join(f"WARN {line}\n" for line in desc)
+          + "".join(f"WARN {line}\n" for line in [*unheeded(), *desc])
+          + "".join(f"WARN {line}\n" for line in bench_warns(meters))
           + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()
     os._exit(1 if found else 0)        # not sys.exit: freeing every parse tree at exit cost 1 to 3 s (doctorGHM.leave)

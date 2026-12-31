@@ -1,6 +1,6 @@
 ---
 name: circuit-breaker-discipline-check
-description: Check that the repo's breaker hook works, and remind the session to change something after two identical command failures instead of retrying. Use when a command has failed the same way twice, when a session loops on one error, or to confirm the failure breaker is installed. Runs the breaker's own selftest; installs nothing.
+description: Checks the breaker hook and says to change something after two identical failures. Use when a command failed the same way twice, a session loops on an error, or to confirm the breaker is on.
 ---
 
 # Circuit breaker discipline (check)
@@ -35,3 +35,7 @@ retry on its own, but only if it is installed. This check tests the hook and rem
 - A failure the breaker counts is one with the same error text, digits ignored. Say so if the errors differed.
 - Installing the breaker changes the repo's settings. Use `circuit-breaker-discipline-install` and ask first.
 - A breaker refusal is not a reason to skip the work. Change the approach and say what was changed.
+
+## When
+
+Check that the repo's breaker hook works, and remind the session to change something after two identical command failures instead of retrying. Use when a command has failed the same way twice, when a session loops on one error, or to confirm the failure breaker is installed. Runs the breaker's own selftest; installs nothing.

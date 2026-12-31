@@ -1,6 +1,6 @@
 ---
 name: fresh-or-continue-check
-description: Decide, from one session's own transcript, whether a fresh session with a handoff now costs less than going on in this one, by the ski-rental rule. Use when a long session has got dear or slow, before a big new task, or when asked whether to start a new chat. Reads only.
+description: Says if a fresh session with a handoff now costs less than going on. Use when a long session has got dear or slow, before a big new task, or on "should I start a new chat". Read only.
 ---
 
 # Fresh or continue (check)
@@ -27,7 +27,7 @@ fresh start. The rule is the one `fresh_start.py` uses; this skill runs its chec
    print(line if speak else 'continue: the rent has not yet reached the price of a fresh start')
    " "<transcript>"
    ```
-3. If the verdict says the fresh start pays now, write the handoff the verdict names, then start a new session with
+3. If the verdict says the fresh start may pay, write the handoff the verdict names, then start a new session with
    it. Writing a handoff is a file change: ask first.
 4. If the verdict says continue, say how far the rent is from the price. Do not change anything.
 
@@ -44,3 +44,7 @@ note:     <what the owner should do next>
 
 - The rule compares costs; it does not say the session's work is done. Say so when the work is not finished.
 - Numbers are from the transcript and the defaults. If the owner changed the defaults, use theirs.
+
+## When
+
+Decide, from one session's own transcript, whether a fresh session with a handoff now costs less than going on in this one, by the ski-rental rule. Use when a long session has got dear or slow, before a big new task, or when asked whether to start a new chat. Reads only.

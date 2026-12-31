@@ -1,6 +1,6 @@
 ---
 name: memory-decay-sweep
-description: List the memory notes nobody has read for a long time (default 60 days), least read first, so they can be reviewed and let go. Use when the memory is growing too big, when the user asks which notes are dead weight, or before a memory cleanup. Lists only.
+description: Lists memory notes unread for 60 days, least read first. Use when memory is growing too big, on "which notes are dead weight", or before a memory cleanup. Lists only.
 ---
 
 # Memory decay sweep
@@ -35,3 +35,7 @@ decide:  <the question asked of the user>
 - List only. Deleting or moving a note needs the user's yes, given per note.
 - A note that was never read is cold only if it is older than the window. Say so when a new note shows up.
 - The sweep reads the read counter. It does not judge what a note says.
+
+## When
+
+List the memory notes nobody has read for a long time (default 60 days), least read first, so they can be reviewed and let go. Use when the memory is growing too big, when the user asks which notes are dead weight, or before a memory cleanup. Lists only.

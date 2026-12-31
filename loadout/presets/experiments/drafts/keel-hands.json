@@ -1,0 +1,39 @@
+{
+ "name": "keel-hands",
+ "start_bytes": 3000,
+ "for": "keel plus route.hands, to be measured against plain keel (plan: workshop/research/2026-12-25_job-switcher/PLAN.md, stage H): do simple chores done by code save enough to pay for carrying them?",
+ "pieces": [
+  "deny.base",
+  "tools.core --no-agents",
+  "tools.ultra",
+  "trim.pointer",
+  "compact.window",
+  "keel.os",
+  "route.hands"
+ ],
+ "env": {
+  "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS": "8000",
+  "MAX_MCP_OUTPUT_TOKENS": "8000",
+  "ENABLE_TOOL_SEARCH": "true",
+  "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS": "1",
+  "CLAUDE_CODE_GOAL_CHECKIN_MINUTES": "0",
+  "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false"
+ },
+ "settings": {
+  "promptCacheTtl": "1h",
+  "awaySummaryEnabled": false,
+  "skillListingBudgetFraction": 0.03,
+  "skillListingMaxDescChars": 250
+ },
+ "workflow": [
+  "PRESET keel (data on disk, a register in context, obligations enforced)",
+  "Find with tools, never guess. Fewest calls: chain grep -rn, find and wc in one command; batch independent calls. Read line ranges, never whole big files.",
+  "Stop as soon as the answer is known. Smallest edit that does the job; run the repo's own tests once.",
+  "Reply: only what is new to the owner; their own point said back only if unsure of it. No preamble or recap. Code, commands and errors stay exact and whole.",
+  "Skills, web and helper agents are off here. In ultra code Workflow and Agent arrive after your first tool call. If a task needs one otherwise, say so: a line `Skill`, `WebSearch`, `WebFetch` or `Agent` in config/tools-kept.txt gives it back two starts later.",
+  "Owner's words from earlier sessions are in the KEEL register: the later one wins.",
+  "Work left for later: keel.py todo --later; finished: keel.py done N \"evidence\"."
+ ],
+ "leaves_out": "what keel leaves out, for the same reasons",
+ "measured": "not measured yet"
+}

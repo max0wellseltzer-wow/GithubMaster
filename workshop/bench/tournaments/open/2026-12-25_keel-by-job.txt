@@ -1,0 +1,33 @@
+# 2026-12-25 keel-by-job: keel against its best rival and bare, one series for each kind of work
+why: stage 2 of workshop/research/2026-12-25_job-switcher/PLAN.md. keel has no run on long-cloud or recall, and its headroom runs are from before the repairs of 2026-12-24.
+arms: keel, lean-long (the rival with the most runs), bare. All three in one series, so they share dates and versions.
+score: runs RIGHT, then cost a run. The bar for a rival is stage 3 of the plan.
+price: about $20 at the known prices (headroom $3, long-cloud $16, recall under $1). Not to be started without Max's yes.
+where: on Max's PC with --cap 25, billed to the API key. A cloud session cannot use that key (see 2026-12-19_keel-models.txt); there it runs without --cap, on Max's plan, and only if Max says so.
+overlap: 2026-12-19_keel-models.txt also asks for keel and bare on long-cloud with sonnet. Runs made here since 2026-12-25 count there too: start this one first.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-25_keel-by-job.txt --cap 25
+status only: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-25_keel-by-job.txt --status
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/recall-exam.toml --model haiku --runs 6 --since 2026-12-25T00:00 --arm keel --arm lean-long --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model haiku --runs 6 --since 2026-12-25T00:00 --arm keel --arm lean-long --arm bare
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml --model sonnet --runs 6 --since 2026-12-25T00:00 --arm keel --arm lean-long --arm bare
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-25T20:21Z
+recall-exam.toml (haiku, 6 runs an arm, since 2026-12-25T00:00):
+  keel: 0/6 runs; checks -; cost -
+  lean-long: 0/6 runs; checks -; cost -
+  bare: 0/6 runs; checks -; cost -
+  NO VERDICT YET: under 6 counted runs for keel, lean-long, bare (rule 2)
+headroom-exam.toml (haiku, 6 runs an arm, since 2026-12-25T00:00):
+  keel: 0/6 runs; checks -; cost -
+  lean-long: 0/6 runs; checks -; cost -
+  bare: 0/6 runs; checks -; cost -
+  NO VERDICT YET: under 6 counted runs for keel, lean-long, bare (rule 2)
+long-cloud-exam.toml (sonnet, 6 runs an arm, since 2026-12-25T00:00):
+  keel: 0/6 runs; checks -; cost -
+  lean-long: 0/6 runs; checks -; cost -
+  bare: 0/6 runs; checks -; cost -
+  NO VERDICT YET: under 6 counted runs for keel, lean-long, bare (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->

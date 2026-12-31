@@ -6,9 +6,12 @@ exists, a command's output. For each item of "Probably done" and "Not sorted", t
 1. Check the evidence: PR state (`gh pr view N --json state,mergedAt`, or PR-STATE.tsv once refreshed),
    `git log --oneline -S`, a file that now exists, ASKED.md's mapping.
 2. Done: move the bullet to Done on its card, with the evidence in brackets. Stale (overtaken by later work, or its
-   plan is gone): move it to Done as "dropped: <why>". Open, and a session could do it: leave it and tag it
-   [session]. Open, and only Max can: keep it in Waits on Max, merged with its duplicates (the same decision asked
-   by several cards becomes one).
+   plan is gone): move it to Done as "dropped: <why>", except a Waits on Max item. Open, and a session could do it:
+   leave it and tag it [session]. Open, and only Max can: keep it in Waits on Max, merged with its duplicates (the
+   same decision asked by several cards becomes one).
+   A Waits on Max item leaves that list only with hard evidence that it is already decided: a merged or closed PR,
+   a commit, Max's own words with their date. "Looks stale" is not evidence: it goes to the decision menu as
+   "drop this? yes / no" and stays until he answers. There is no target on how many wait on him; his list is his.
 3. `python -B workshop/vaults/sessions/collect.py` regenerates UNDONE.md.
 The live Waits on Max, deduplicated, go into your report as the decision menu, written the decision-menu skill's way.
 Run `python .claude/skills/decision-menu/menu_lint.py {{REPORT}}` until it passes.

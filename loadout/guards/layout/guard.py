@@ -384,7 +384,7 @@ def start() -> int:
 # as three commands - and a guard that fires on a commit message teaches a session to
 # work around it.
 
-HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)-?\s*['\"]?(\w+)['\"]?")
 SPLIT = re.compile(r"\|\||&&|(?<![>&])&(?![>&])|[;|\n]")     # a lone & (background) ends a command too
 MAKERS = {"touch", "tee", "mkdir", "cp", "mv", "install", "unzip", "curl", "wget", "dd", "ln"}
 WRAPPERS = {"env", "command", "builtin", "exec", "sudo", "doas", "nice", "nohup", "time", "timeout", "busybox", "stdbuf", "setsid"}
@@ -396,6 +396,115 @@ DOWNLOAD_FLAGS = {"-o", "-O", "--output", "--output-document"}
 OPAQUE = {"patch", "dd"}
 OPAQUE_GIT = {"apply", "checkout-index"}
 NOWHERE = {"/dev/null", "NUL", "nul", "/dev/stdout", "/dev/stderr"}
+
+
+def quoted(text: str, notes=None):
+    """The stretches of a line inside quotes, as (start, end); None when one is never closed, so nothing was read right.
+    `notes` is given the comments, the same way."""
+    held, quote, start, i = [], "", 0, 0
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == "\\" and quote != "'":
+                i += 1
+            elif c == quote[-1]:
+                held.append((start, i))
+                quote = ""
+        elif c == "\\":
+            i += 1
+        elif c in "'\"":
+            quote, start = "$'" if c == "'" and text[i - 1:i] == "$" else c, i      # $'it\'s': a backslash counts in there
+        elif c == "#" and (i == 0 or text[i - 1] in " \t\n;|&("):
+            end = text.find(NL, i)                       # a comment: an apostrophe in it opens nothing
+            end = len(text) if end < 0 else end
+            if notes is not None:
+                notes.append((i, end))
+            i = end
+            continue
+        i += 1
+    return None if quote else held
+
+
+def uncomment(text: str) -> str:
+    """The line without its comments: `echo a # don't` and a write on the next line used to read as one quoted text."""
+    notes = []
+    if "#" not in text or quoted(text, notes) is None:
+        return text
+    for start, end in reversed(notes):
+        text = text[:start] + text[end:]
+    return text
+
+
+def cuts_of(text: str) -> list:
+    """Where one command ends and the next begins, as (start, end) of each sign. A ; | & inside quotes ends nothing when
+    the command only holds the text (reads_as_text): `git commit -m "a > $b; c"` was read as a write to $b (2026-12-24).
+    Any other command may run what it is handed (`su -c 'a; b'`), so there every sign counts, and so it does in a line whose
+    quotes cannot be read or that pipes into something that runs its input: a refusal too many, never a write unseen."""
+    found = [cut.span() for cut in SPLIT.finditer(text)]
+    held = quoted(text) if found else None
+    if not held:
+        return found
+    free, inside, k = [], [], 0
+    for cut in found:
+        while k < len(held) and held[k][1] < cut[0]:
+            k += 1
+        (free if k == len(held) or cut[0] < held[k][0] else inside).append(cut)
+    if not inside:
+        return found
+    keep = []
+    for start, stop in zip([0] + [end for _, end in free], [at for at, _ in free] + [len(text)]):
+        words, _ = peel(tokens(text[start:stop].strip().lstrip("({ ").rstrip(")} ")))
+        if start and text[start - 1] == "|" and text[start - 2:start] != "||" and runs_its_input(words):
+            return found
+        if not reads_as_text(words, text[start:stop]):
+            keep.extend(cut for cut in inside if start <= cut[0] < stop)
+    return sorted(free + keep)
+
+
+# Commands whose quoted words are text to them, or are read by the guard on their own (a shell's -c and eval, python -c, awk).
+TEXT_TAKERS = {"cat", "grep", "egrep", "fgrep", "rg", "wc", "ls", "head", "tail", "stat", "file", "echo", "printf", "diff", "cmp",
+               "test", "[", "[[", "less", "more", "nl", "sort", "uniq", "cut", "tr", "jq", "sed", "cd", "mkdir", "touch", "rm", "cp", "mv", "tee",
+               "eval", "awk", "gawk", "mawk", "nawk", "sh", "bash", "zsh", "dash", "ksh", "ash", "mksh"}
+TEXT_VERBS = {"git": {"commit", "tag", "log", "grep", "show", "diff", "notes", "merge", "add", "status", "branch"},
+              "gh": {"pr", "issue", "release", "api", "search", "run", "repo", "label"}}
+SED_RUNS = re.compile(r"(?:^|[\s;{}/$!\d'\"])e(?:[\s;}'\"]|$)|[/|#,][gpiIm\d]*e[gpiIm\d]*(?:[\s;}'\"]|$)")   # sed's e command, s///e
+
+PYTHON_RUNS = re.compile(r"system|popen|subprocess|spawn|exec|eval|getoutput|import_module|__import__", re.I)
+
+
+def reads_as_text(words: list, segment: str) -> bool:
+    """Whether a ; or > inside this command's quotes is only text. What $(...) or `...` in it runs is not."""
+    if not words or "$(" in segment or "`" in segment:
+        return False
+    name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
+    if name in TEXT_VERBS:
+        return len(words) > 1 and words[1] in TEXT_VERBS[name] and not (name == "git" and any(w in ("-x", "--exec") for w in words))
+    if name == "sed":
+        return not SED_RUNS.search(segment)
+    if PYTHON_RUN.fullmatch(name) and PYTHON_RUNS.search(segment):
+        return False                                    # system("a; patch b"): a shell reads that text
+    if PYTHON_RUN.fullmatch(name):
+        return any(re.fullmatch(r"-\w*c", w) for w in words[1:4])      # a script may run the text it is given; -c is parsed
+    return name in TEXT_TAKERS
+
+
+def runs_its_input(words: list) -> bool:
+    """Whether a command at the end of a pipe runs what comes in: a shell with no script, xargs, ssh, `python3 -`."""
+    if not words:
+        return True
+    name, args = words[0].rsplit("/", 1)[-1], [w for w in words[1:] if not w.startswith("-") or w == "-"]
+    if PYTHON_RUN.fullmatch(name) or name in ("node", "perl", "ruby", "php"):
+        return not any(re.fullmatch(r"-\w*[ce]", w) for w in words[1:]) and (not args or args[0] == "-")
+    if name in SHELLS:
+        return not any(re.fullmatch(r"-\w*c", w) for w in words[1:3])
+    return name in {"xargs", "parallel", "source", ".", "ssh", "su", "at", "batch", "crontab", "eval"} or name.startswith("$")
+
+
+def segments(text: str) -> list:
+    """The commands of a line, one by one, its comments left out (see cuts_of)."""
+    text = uncomment(text)
+    cuts = cuts_of(text)
+    return [text[a:b] for a, b in zip([0] + [end for _, end in cuts], [at for at, _ in cuts] + [len(text)])]
 
 
 def strip_heredocs(command: str) -> str:
@@ -536,14 +645,15 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None, whole
     # `>|` is a redirect, not a pipe. Normalise it first or the splitter below cuts the
     # command in half and the target is lost.
     text, inner = lift_substitutions(strip_heredocs(command or "").replace(">|", ">"))
-    text = unglue(text)                                   # echo x>f is echo x > f
+    text = unglue(uncomment(text))                        # echo x>f is echo x > f
     for number, body in enumerate(inner):                 # $(pwd), $(mktemp), $(git rev-parse --show-toplevel) print a place we know
         said = known_print(body.strip(), base)
         if said is not None:
             text = text.replace(SUBST + str(number) + SUBST, said)
-    cuts = [0] + [cut.end() for cut in SPLIT.finditer(text)]
+    ends = cuts_of(text)
+    cuts = [0] + [end for _, end in ends]
     printed = None                                        # what the segment before a pipe prints, when the text says it
-    for at, segment in zip(cuts, SPLIT.split(text)):
+    for at, segment in zip(cuts, [text[a:b] for a, b in zip(cuts, [at for at, _ in ends] + [len(text)])]):
         piped_in = printed if at and text[at - 1] == "|" and text[at - 2:at] != "||" else None
         printed = None
         for number in re.findall(SUBST + r"(\d+)" + SUBST, segment):   # echo $(touch x): what runs inside runs here
@@ -559,8 +669,9 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None, whole
         if words and words[0].startswith(("$", SUBST)) and spell(words[0], known) == [None]:
             found.append(None)                           # $(echo touch) x, $UNSET x: what runs cannot be read
         plain = [word for word in words[1:] if not word.startswith("-")]
-        herestring = next((raw[k + 1] for k, w in enumerate(raw[:-1]) if w == "<<<"), None)
-        if not script and name in SHELLS and all(w.startswith("-") and "c" not in w for w in words[1:]):
+        herestring = fed_here(raw)
+        if not script and name in SHELLS and (herestring is not None and script_file(words) == "" or
+                                              all(w.startswith("-") and "c" not in w for w in words[1:])):
             script = herestring if herestring is not None else piped_in or ""     # bash <<< 'cmd', echo 'cmd' | sh
         if script and re.fullmatch(SUBST + r"\d+" + SUBST, script.strip()):
             script = ""                                  # eval "$(ssh-agent -s)": the inner command is read above; what it prints is not known
@@ -628,16 +739,18 @@ def shell_targets(command: str, cwd=None, edits: bool = False, known=None, whole
 def unglue(text: str) -> str:
     """Spaces put round each redirect sign outside quotes, so `echo x>f`, `ls>>f`, `cat a&>f` read as `echo x > f`. A
     sign glued to a number or & alone stays one word (`2>f`, `&>f`), and so does `>&2`, as redirect_targets reads them."""
-    out, quote, start, i = [], "", 0, 0
+    out, start, i, ends = [], 0, 0, dict(quoted(text) or ())     # quotes that cannot be read hide no sign
     while i < len(text):
         c = text[i]
-        if c == "\\" and quote != "'":
+        if i in ends:
+            out.append(text[i:ends[i] + 1])
+            i = ends[i] + 1
+            continue
+        if c == "\\":
             out.append(text[i:i + 2])
             i += 2
             continue
-        if c == "'" and quote != '"' or c == '"' and quote != "'":
-            quote = "" if quote == c else c
-        elif not quote and c == ">" and not text.startswith(">(", i):
+        if c == ">" and not text.startswith(">(", i):
             word = "".join(out[start:])
             if word and not re.fullmatch(r"\d+|&", word):
                 out.insert(len(out) - 1 if word.endswith("&") and not word.endswith("&&") else len(out), " ")
@@ -649,7 +762,7 @@ def unglue(text: str) -> str:
                 out.append(" ")
             start, i = len(out), j
             continue
-        elif not quote and (c in " \t\n;|()<" or c == "&" and not text.startswith("&>", i)):
+        elif c in " \t\n;|()<" or (c == "&" and not text.startswith("&>", i)):
             out.append(c)
             start, i = len(out), i + 1
             continue
@@ -670,6 +783,53 @@ def shell_fed(command: str) -> list:
     return bodies
 
 
+def fed_here(raw: list):
+    """The text of `<<< text` (or `<<<text`), or None."""
+    for k, word in enumerate(raw):
+        if word.startswith("<<<"):
+            return word[3:] or (raw[k + 1] if k + 1 < len(raw) else "")
+    return None
+
+
+def script_file(words: list) -> str:
+    """The script a shell is given to run (`bash x.sh <<< text`), or "" when it runs what it is fed."""
+    skip = False
+    for word in words[1:]:
+        if skip:
+            skip = False
+        elif word.startswith(("<", ">")) or re.match(r"\d+[<>]", word):
+            skip = word in ("<<<", "<", ">", ">>")
+        elif not word.startswith("-"):
+            return word
+    return ""
+
+
+def commands(command: str, _depth: int = 0) -> list:
+    """The words of every command a line runs: those inside $(...), `...`, a shell's -c, eval, a here-string and a heredoc
+    fed to a shell as well."""
+    if _depth > 8:
+        return []
+    out = []
+    text, inner = lift_substitutions(uncomment(strip_heredocs((command or "").replace(">|", ">"))))
+    for body in [*inner, *shell_fed(command or "")]:
+        out.extend(commands(body, _depth + 1))
+    for segment in segments(text):
+        raw = tokens(segment.strip().lstrip("({ ").rstrip(")} "))
+        words, script = peel(raw)
+        if not script and words and words[0].rsplit("/", 1)[-1] in SHELLS and script_file(words) == "":
+            script = fed_here(raw) or ""
+        if script:
+            out.extend(commands(script, _depth + 1))
+        if not words:
+            continue
+        if words[0].rsplit("/", 1)[-1] in AWKS:
+            for kind, said in awk_writes(words[1:]):
+                if kind == "run" and said:
+                    out.extend(commands(said.replace('\\"', '"'), _depth + 1))
+        out.append(words)
+    return out
+
+
 def unbase64(text: str):
     """What base64 -d prints for this text, or None when it is not base64."""
     import base64
@@ -683,6 +843,7 @@ def unbase64(text: str):
 AWKS = {"awk", "gawk", "mawk", "nawk"}
 AWK_TAKES = {"-v", "-F", "-f", "--assign", "--field-separator", "--file", "-i", "--include", "-l", "--load"}
 AWK_OUT = re.compile(r"\bprintf?\b[^;}\n]*?(>>?|\|)\s*(\"(?:[^\"\\]|\\.)*\"|[^\s;}]+)")
+AWK_OUT_PAST = re.compile(AWK_OUT.pattern.replace("[^;}\\n]*?", r"(?:\"(?:[^\"\\]|\\.)*\"|[^;}\n\"])*?"))     # the same, past a "a;b" or "}" that is printed
 AWK_SYSTEM = re.compile(r"\bsystem\s*\(\s*(\"(?:[^\"\\]|\\.)*\"|[^)]*)\)")
 
 
@@ -704,7 +865,7 @@ def awk_writes(args: list) -> list:
     if program is None:
         return []
     out = []
-    for sign, target in AWK_OUT.findall(program):
+    for sign, target in dict.fromkeys(AWK_OUT.findall(program) + AWK_OUT_PAST.findall(program)):
         literal = target[1:-1] if target.startswith('"') and target.endswith('"') else None
         out.append(("run" if sign == "|" else "file", literal))
     for target in AWK_SYSTEM.findall(program):
@@ -1226,10 +1387,7 @@ def python_writes(code: str) -> list:
 
 def opaque_writer(command: str) -> str:
     """The command name if it can write anywhere without saying where, else ""."""
-    for segment in SPLIT.split(strip_heredocs(command or "").replace(">|", ">")):
-        words = tokens(segment.strip())
-        if not words:
-            continue
+    for words in commands(command):
         name = words[0].rsplit("/", 1)[-1].rsplit("\\", 1)[-1]
         if name in OPAQUE:
             return name
@@ -1244,7 +1402,7 @@ GH_TRUNK = re.compile(r"git/refs/(?:heads/)?(?:main|master)(?![\w./-])|/branches
 def gh_api_mover(command: str) -> str:
     """The reason, if a `gh api` call in the command would move main: a write to the main ref, a branch merge, or a
     contents PUT/DELETE that does not name another branch. A read, or a write elsewhere, is not."""
-    for segment in SPLIT.split(strip_heredocs(command or "")):
+    for segment in segments(strip_heredocs(command or "")):
         words, script = peel(tokens(segment.strip().lstrip("({ ")))
         if script and (inner := gh_api_mover(script)):
             return inner
@@ -1297,10 +1455,7 @@ def script_then_run(command: str, cwd=None) -> str:
     written = {str(t) for t in shell_targets(command or "", cwd) if t is not None}
     if not written:
         return ""
-    for segment in SPLIT.split(strip_heredocs(command or "").replace(">|", ">")):
-        words, _ = peel(tokens(segment.strip().lstrip("({ ")))
-        if not words:
-            continue
+    for words in commands(command):
         name = words[0].rsplit("/", 1)[-1]
         ran = next((w for w in words[1:] if not w.startswith("-")), "") if name in RUNNERS and words[0] in RUNNERS or name in RUNNERS and "/" not in words[0] else words[0] if "/" in words[0] else ""
         if ran and str(place(ran, base)) in written and not re.search(r"[$" + SUBST + "]", ran):
@@ -1370,7 +1525,7 @@ def frozen(relative: str) -> bool:
 
 def names_advice(old: str, new: str) -> str:
     return ("`" + old + " -> " + new + "` is not in " + RENAMES + ": names under loadout/, workshop/ and .claude/ "
-            "are frozen. Add `" + old + " -> " + new + "` to " + RENAMES + " (ask Max first; add it once he says yes), then retry.")
+            "are frozen. Ask Max first; once he says yes, add that line there and retry.")
 
 
 PS_MOVE = ("move-item", "move", "mi")
@@ -1419,7 +1574,7 @@ def names_refusal(command: str, cwd=None, powershell: bool = False):
     deletes too: Remove-Item needs -Recurse only for a folder, so a tracked file delete counts."""
     tracked = None                 # git is asked only for a move or delete of a frozen path: this runs on every shell command
     base = Path(cwd) if cwd else ROOT
-    for segment in SPLIT.split(strip_heredocs(command or "")):
+    for segment in segments(strip_heredocs(command or "")):
         segment = segment.strip().lstrip("({ ").rstrip(")} ")
         words, script = peel(tokens(segment, literal=bool(re.search(r"\\(?![\s'\"])", segment))))
         if script and (inner := names_refusal(script, base, powershell)):         # bash -c 'git mv a b'
@@ -1478,8 +1633,21 @@ def names_refusal(command: str, cwd=None, powershell: bool = False):
                 if len(sources) > 1 or (dest and (base / clean(dest)).is_dir()):
                     new = new + "/" + old.rsplit("/", 1)[-1]
             if not is_listed(old, new):
-                return names_advice(old, new)
+                return names_advice(old, new) + (dies_with(old) if new == DELETED else "")
     return None
+
+
+def dies_with(old: str) -> str:
+    """What a piece about to be deleted holds that no other has: said in the refusal, where the delete is decided. The gate
+    asks the same at the commit (workshop/bench/donorsGHM.py), so a slow or missing answer here lets nothing past."""
+    tool = ROOT / "workshop/bench/donorsGHM.py"
+    if not (MASTER and tool.is_file() and (ROOT / old / "install.py").is_file()):
+        return ""
+    try:
+        done = subprocess.run([sys.executable, "-B", str(tool), old], capture_output=True, text=True, encoding="utf-8", timeout=20, cwd=ROOT)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return "\nWhat would die with it: " + done.stdout.strip()[:300] if "alone holds" in done.stdout else ""
 
 
 def names_staged():
@@ -1595,6 +1763,21 @@ GLUED = re.compile(r"""(?:(?<=\s)|^)#[^\n]*|('[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s>
 
 # Items 16-21 (2026-12-15). Each command is refused (MORE_REFUSED) or must pass (MORE_FREE) by guard_bash's own checks.
 MORE_REFUSED = (
+    # Quotes must not hide a write (2026-12-31). The write after a here-string, awk's "a;b" and the bash -c got past
+    # the guard before; the rest were refused already and must stay so.
+    ("write after a comment with an apostrophe", "echo a # don't\necho x > config/checks.txt"),
+    ("write after $'..' with an escaped quote", "echo $'it\\'s; x' && echo x > config/checks.txt # '"),
+    ("write after a here-string", "cat <<< word\necho x > config/checks.txt\nword"),
+    ("here-string run by a shell", "sh <<< 'touch config/checks.txt'"),
+    ("awk print of a ; to a protected file", "awk '{print \"a;b\" > \"config/checks.txt\"}' README.md"),
+    ("bash -c with a quoted ;", "bash -c 'true; echo x > config/checks.txt'"),
+    ("patch after a quoted ;", "bash -c 'true; patch -s a < p'"),
+    ("patch in awk's system", "awk 'BEGIN{system(\"true; patch -s a < p\")}'"),
+    ("patch in os.system", "python3 -c \"import os; os.system('true; patch -s a')\""),
+    ("a quoted script piped into a shell", "echo 'true; echo x > config/checks.txt' | sh"),
+    ("a quoted script handed to su", "su -c 'true; patch -s a < p'"),
+    ("a write in a commit message's $(...)", 'git commit -m "a; $(echo x > config/checks.txt)"'),
+    ("a write after a commit message", 'git commit -m "a; b" && echo x > config/checks.txt'),
     ("__import__ os.system", "python3 -c \"__import__('os').system('touch config/checks.txt')\""),
     ("importlib os.system", "python3 -c \"import importlib; importlib.import_module('os').system('touch config/checks.txt')\""),
     ("__import__ pathlib", "python3 -c \"__import__('pathlib').Path('config/checks.txt').write_text('x')\""),
@@ -1643,6 +1826,18 @@ MORE_REFUSED = (
     ("tar member", "tar xf /tmp/a.tar config/checks.txt"),
 )
 MORE_FREE = (
+    # A ; | & > inside quotes is text (2026-12-31): each of these was refused, most as a write to $y or $p.
+    ("quoted > and ; in a commit message", 'git commit -m "x > $y; z"'),
+    ("quoted patch in a commit message", 'git commit -m "gate; patch guard.py"'),
+    ("quoted dd in a commit message", 'git commit -m "x; dd if=a"'),
+    ("quoted git apply in a commit message", "git commit -m 'then; git apply x.patch'"),
+    ("awk comparing with > and &&", "awk 'NR>1 && $1!=p+1{print p, $1} {p=$1}' README.md"),
+    ("search for a | and a >", "rg 'a|b > $c' loadout"),
+    ("jq comparing with > and &&", "jq '.a > 1 && $b' x.json"),
+    ("sed with a ; and $p", "sed -n '1p;$p' README.md"),
+    ("a PR title with > and ;", 'gh pr create --title "a > b; c" --body "it > $x; y"'),
+    ("a quoted gh api line", 'echo "see; gh api -X PUT repos/a/b/git/refs/heads/main"'),
+    ("a write named in a comment", "echo a  # don't write x > config/checks.txt"),
     ("python import of a reader", "python3 -c \"__import__('json').loads('1')\""),
     ("importlib read", "python3 -c \"import importlib; print(importlib.import_module('json'))\""),
     ("gh api read", "gh api repos/o/r/pulls"),
@@ -2087,9 +2282,8 @@ def opaque_names_protected(command: str, cwd=None, depth: int = 0) -> str:
     named = [n for n in names if n in lowered and (n != "claude.md" or re.search(r"(?:^|[\s'\"=/])(?:\./)?claude\.md\b", lowered))]
     if not named:
         return ""
-    for segment in SPLIT.split(strip_heredocs(text)):
-        words, _ = peel(tokens(segment.strip().lstrip("({ ").rstrip(")} ")))
-        name = words[0].rsplit("/", 1)[-1] if words else ""
+    for words in commands(text):
+        name = words[0].rsplit("/", 1)[-1]
         if name not in OPAQUE_NAMES:
             continue
         if name == "find" and not tree_targets("find", words[1:], None, {}) and not any(w in ("-delete", "-fprint", "-fprintf", "-fls") for w in words):
@@ -2313,10 +2507,19 @@ def main_refusal(relative: str, session: str, exists: bool, main: Path | None = 
             ["git", "-C", str(main), "check-ignore", "-q", relative], capture_output=True).returncode == 0:
         return ""
     # No lock and no "is another session live": those go stale. The main folder is simply never a session's to edit.
-    return (relative + " is in GithubMaster's main folder, which no session edits (on 2026-11-17 sessions "
-            "writing in one folder overwrote each other). Work in your own copy. In " + main.as_posix() + " run "
-            "`git worktree add .claude/worktrees/<name> -b <name>`, edit .claude/worktrees/<name>/" + relative
-            + " instead, commit there, then in " + main.as_posix() + " run `git merge <name>`.")
+    # (On 2026-11-17 sessions writing in one folder overwrote each other.)
+    return (relative + " is in GithubMaster's main folder, which no session edits. In " + main.as_posix() + " run "
+            "`git worktree add .claude/worktrees/<name> -b <name>`, edit and commit there, then here `git merge <name>`.")
+
+
+def no_moment(piece: str) -> str:
+    """What a new piece written by hand is told when no row says what wakes it. The commit gate refuses it (wakesGHM.py
+    check, in moments.base's selftest); said here, where it still costs one line to put right."""
+    table = ROOT / "loadout/kits/reflex/moments/moments.base/rows.jsonl"
+    if not table.is_file() or f'"piece": "{piece}"' in table.read_text(encoding="utf-8", errors="replace"):
+        return ""
+    return (f"(layout) {piece} is new and nothing says what wakes it: the commit gate refuses that. Give it a row in {table.relative_to(ROOT).as_posix()}, "
+            "or have something awake start it (python -B workshop/bench/wakesGHM.py check).")
 
 
 def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = False, session: str = "") -> int:
@@ -2333,6 +2536,10 @@ def guard_edit(tool: str, tool_input: dict, path, relative: str, copy: bool = Fa
         return deny(relative + " is a new file outside the layout this repo allows. Put it in "
                     + ("" if MASTER else "scratch/, or ") + "a folder the layout already names; a new top-level folder is "
                     "the owner's call.")
+    born = re.match(r"loadout/(?:kits/[^/]+|guards|checks)/[^/]+/([^/]+\.[^/]+)/install\.py$", relative) if MASTER and not path.exists() else None
+    if born and (said := no_moment(born[1])):
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": said}}))
+        return 0
     allowance = startup_allowance(relative)
     if allowance is None:
         return 0

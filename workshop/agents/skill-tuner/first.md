@@ -6,6 +6,8 @@ Targets:
 Caps: {{CAPS}}. Report: {{REPORT}}.
 
 What I already found, so you do not re-read it:
+- The run of 2026-12-31 brought every description under the cap and gave each a trigger. Its work is in master.
+  Everything below is from before that run.
 - The rows come from workshop/bench/checkupGHM.py descriptions(): globs loadout/skills/**/SKILL.md,
   .claude/skills/**/SKILL.md, apps/*plugin*/skills/**/SKILL.md and agent .md files; evals and archived are left out.
   DESC_CAP 250, DESC_BIG 500. The trigger test is DESC_EXAMPLE (use when/for/to..., when the user/you/asked..., a

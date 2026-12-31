@@ -162,13 +162,18 @@ def todos(top: Path) -> None:
 SAYS = ["how do I install it", "HOW TO fix", "footsteps", "setup the db", "set up the db", "set  up", "installation",
         "walk me through it", "Walk Me Through", "how do it", "\u201chow to\u201d quoted", "tell me the steps.",
         "ſteps please", "İnstall now", "steps_x", "stepsé", "steps\u2014now", "", "nothing here"]
+PASTED = "\n".join(f"{n}. the next steps again, NOTHING WORKS, install line {n}" for n in range(30))      # over hookkit.ASK_LONG
+PASTES = ["What do you make of this?\n\n" + PASTED + "\n\nThanks", "how to fix this again?\n\n" + PASTED, PASTED,
+          "Look:\n```\n" + "how to install again\n" * 80 + "```\nIt runs", "one\n\nthe steps again\n\n" + "\u2022 x\n" * 700 + "\n\nlast",
+          "\u0663) steps again\n" * 90, "1.steps again " * 100, "a\n\n" + "| steps |\n# again\n> wtf\n" * 80 + "\n\n  \n\nend", "\u00e9" * 1190 + " how to",
+          "\u00e9" * 1194 + " how to again", "x\u2028- steps again\n" * 100]
 MOODS = ["fix it", "it is still BROKEN", "doesnt work", "x", "WHY DOES THIS FAIL", "ALPHA BETA", "ALPHA BETA",
          "again!", "AGAİN", "ſame error", "it doesn't work", "nope", "x", "x", "regain", "WTF", "  ", "ÉTAT GRAVE NOW",
          "Ünïcode  Lower  CASE", "ünïcode lower case", "!!", "fine"]
 
 CASES = {
     "guide_steps": ("kits/guide/guide/guide.steps/guide_steps.py", [], plain, lambda t: [
-        *[say(s) for s in SAYS], {"hook_event_name": "UserPromptSubmit"},
+        *[say(s) for s in SAYS + PASTES], {"hook_event_name": "UserPromptSubmit"},
         {"hook_event_name": "UserPromptSubmit", "prompt": 5}], {}),
     "guide_terms": ("kits/guide/guide/guide.terms/guide_terms.py", [], readme, lambda t: [
         say("what is the scope here"), say("scopes and telescope"), say("C++ and CAFÉ"), say(""), say("   "),
@@ -214,7 +219,7 @@ CASES = {
         say("p", "\udfff"),                     # a lone surrogate kept as json.dumps writes it (fuzz, 2026-12-13)
         say("x\ud800\ud800y\ud800A", "z2")], {}),    # a high half alone: the \u after it is read on its own
     "watch_mood": ("kits/watch/watch/watch.mood/watch_mood.py", [], plain, lambda t: [
-        *[say(m) for m in MOODS], *[say("same error", f"m{n}") for n in range(22)], say("again", "m0"),
+        *[say(m) for m in MOODS], *[say(p, f"p{n}") for n, p in enumerate(PASTES)], *[say("same error", f"m{n}") for n in range(22)], say("again", "m0"),
         say("again", ""), lambda: state(t, "watch-mood.json", {"s1": {"seen": "x", "gap": 3}}), say("hi"),
         lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": "3"}}), say("hi"),
         lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": 8.5}}), say("again"),
