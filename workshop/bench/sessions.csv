@@ -16,3 +16,4 @@ date,session,preset,prompts,requests,usd,peak,breaks,cache_hit
 2026-12-25,1b9435a4,spark-long,10,107,,287486,3,0.956
 2026-12-25,f47a14fb,spark-long,1,47,,225969,0,0.970
 2026-12-26,bf27214e,spark-long,1,38,4.1018,190504,0,0.966
+2026-12-31,cee73f42,spark-long,1,13,1.6988,125083,0,0.903

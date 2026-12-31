@@ -5,8 +5,9 @@
     python factory_mirror.py --selftest
     (--hub DIR or FACTORY_HUB=DIR: tickets as files in DIR, no GitHub. `ghm factory mirror` is the same command)
 
-A fault is one event of a ledger: a red proof, a red CI check, a red main, a run that ended failed or capped, a job
-given up. Faults are grouped by a stable name: the check's name when a check failed, else the reason without its
+A fault is one event of a ledger: a red proof, a red CI check, a red main, a run that ended failed or capped, a
+proved change that could not be delivered (named by its reason), a job given up. A question to the owner is none, nor
+is the wait for the owner to merge a proved branch. Faults are grouped by a stable name: the check's name when a check failed, else the reason without its
 numbers, hashes and paths. A run that failed and so left nothing to prove is one fault, not two. Each fault has its
 count, its tickets, the runs it hit, and the dollars those tickets spent on runs after the one it first struck in.
 --file   takes the costliest fault that hit at least 2 jobs or 2 runs. A hidden marker with the fault's name is the
@@ -37,6 +38,7 @@ sys.path[:0] = [str(HERE)] + ([str(LOADOUT / "kits"), str(LOADOUT / "kits" / "lo
 import hookkit  # noqa: E402
 import factory  # noqa: E402
 
+STUCK = re.compile(r"the proved branch `[^`]*` could not be delivered: (.+)", re.S)       # factory_land.deliver's words
 MARKER = "<!-- ghm-factory-mirror: {} -->"
 FLOOR = 2           # runs a fault must have hit before it is worth a ticket (2 jobs are 2 runs)
 SHOWN = 6           # tickets quoted as evidence, the newest first
@@ -82,6 +84,7 @@ def walk(events: list) -> dict:
         raise ValueError("the cost is not a number")
     run, flying, ended, first, last = 0, False, "", None, []
     faults, spent = [], []                                  # spent: (run, dollars)
+    green, questions = False, 0                             # green: the run's proof passed, so its worker asks no more
     for e in events:
         kind, text, called = e.get("ev", ""), "", None
         if kind == "picked" and flying and first is None:
@@ -89,6 +92,7 @@ def walk(events: list) -> dict:
         if kind == "picked" or (kind == "worked" and not flying):
             run, ended = run + 1, ""
         flying = kind == "picked" or (flying and kind not in ("worked", "asked"))
+        green = bool(e.get("ok")) if kind == "proved" else green and kind not in ("picked", "worked")
         if kind == "worked":
             spent.append((run, float(e.get("cost", 0) or 0)))
             if e.get("state") in ("failed", "capped"):
@@ -100,6 +104,9 @@ def walk(events: list) -> dict:
             text = "" if e.get("ok") or said else red
         elif kind in ("ci", "main") and e.get("state") == "red":
             text = str(e.get("detail") or f"a check on {'the PR' if kind == 'ci' else 'main'} failed")
+        elif kind == "asked":
+            stuck = STUCK.match(str(e.get("question") or "")) if green else None      # a worker's question may quote the words
+            text, questions = stuck.group(1) if stuck else "", questions + (not stuck)
         elif kind == "gave_up":
             text = str(e.get("why") or "the runs were used up")
             called = last if "; last: " in text else None   # the line gave up on the fault before it: the same fault
@@ -107,7 +114,7 @@ def walk(events: list) -> dict:
             last = called or names(kind, text)
             faults += [{"name": n, "kind": kind, "at": float(e.get("at", 0) or 0), "run": run, "text": text} for n in last]
     return {"runs": run, "cost": state["cost"], "first": first, "faults": faults, "spent": spent,
-            "proved": any(e.get("ev") == "proved" and e.get("ok") for e in events), "asked": sum(e.get("ev") == "asked" for e in events)}
+            "proved": any(e.get("ev") == "proved" and e.get("ok") for e in events), "asked": questions}
 
 
 def reflect(place, tickets: list) -> dict:
@@ -309,6 +316,19 @@ def selftest() -> int:
         bad += ["reading changed the tickets"] * (count(place) != 4 or json.loads(said(place, "--json")) != got)
         bad += ["reasons that differ in numbers, hashes and paths have two names"] * (
             reason("no commit 1a2b3c4d in C:\\a\\b after 12.5 s, see https://x.y/z") != reason("no commit 99ffee12345 in /srv/q.py after 7 s, see http://k"))
+
+        # a proved change that was not delivered is a fault, named by its reason: the words are all an old ledger has.
+        # The wait for the owner's merge is none, nor is a worker's question, even one that quotes the words
+        stuck, lost = hub("stuck"), "the proved branch `factory/{}-x` could not be delivered: GitHub did not open the PR (gh missing)"
+        for n in (1, 2):
+            job(stuck, f"t{n}", pick, ran(1.0), green, ("asked", {"question": lost.format(n)}), ("answered", {"text": "go"}), pick, ran(3.0), green)
+        job(stuck, "waits", pick, ran(1.0), green, ("asked", {"question": "branch `factory/3-x` is proved and pushed: commit abc"}))
+        job(stuck, "asks", pick, ran(1.0), ("asked", {"question": lost.format(4)}))
+        got = json.loads(said(stuck, "--json"))
+        have = [(f["name"], f["count"], f["tickets"], f["dollars_after"], f["kinds"]) for f in got["faults"]]
+        bad += [f"a proved change that was not delivered: the faults are {have}, {got['asked']} asked"] * (
+            have != [("GitHub did not open the PR (gh missing)", 2, [1, 2], 6.0, ["asked"])] or got["asked"] != 2)
+        bad += ["the report does not show the failed delivery"] * ("GitHub did not open the PR" not in said(stuck))
 
         # one ticket, for the costliest repeated fault, and no second one while it is open
         first = said(place, "--file")

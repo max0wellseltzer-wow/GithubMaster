@@ -38,7 +38,9 @@ After a merge it watches the default branch; a red one is reverted by a pull req
 (cancelled, never given a runner) is not green: you are told which, and the ticket stays open.
 
 Try it with no GitHub at all: `ghm factory --hub <an empty folder> add "a title"`, then the same command with
-`tick` in place of `add "a title"`. `ghm factory` alone prints every word it knows.
+`tick` in place of `add "a title"`. A folder has no pull requests: a proved change is pushed to `origin` as its own
+branch, the job waits at `needs-you` with the branch, its commit and its risk, and merging is yours. After that
+`say N "/factory stop"` closes the job; any other `say N "<text>"` sends it back for another run. `ghm factory` alone prints every word it knows.
 
 ## What each part is
 

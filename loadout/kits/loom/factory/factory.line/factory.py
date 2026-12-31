@@ -291,6 +291,7 @@ def checkout(top, branch: str):
 class Folder:
     """Tickets as JSON files in a folder: the same moves GitHub gives, with no network. For trying the factory
     and for the selftests. A ticket file: id, title, body, labels, open, by, comments[{id, by, role, body}]."""
+    prs = False         # a proved change ends as a pushed branch the owner merges: a folder has no pull requests
 
     def __init__(self, folder, top=None, label: str = "factory"):
         self.dir, self.top, self.label, self.url = Path(folder), top, label, str(folder)
@@ -345,6 +346,7 @@ class Folder:
 
 class GitHub:
     """Tickets as issues of the repo `top` pushes to, through `gh api` (ship.py's `api`: one place talks to GitHub)."""
+    prs = True          # a proved change ends as a pull request
 
     def __init__(self, top, label: str = "factory"):
         ship = beside("ship", "kits/limit/breath/breath.ship")
