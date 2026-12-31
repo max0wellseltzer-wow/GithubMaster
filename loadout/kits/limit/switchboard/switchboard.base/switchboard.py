@@ -281,7 +281,8 @@ def call(slot: dict, data: dict) -> dict:
     start = time.monotonic()
     command, sh = slot["command"], shell()
     try:
-        done = subprocess.run(sh + [command] if sh else command, shell=not sh, input=json.dumps(data),
+        # the leading space: without one, Windows hands Git's sh a lone quoted path with its quotes broken
+        done = subprocess.run(sh + [" " + command] if sh else command, shell=not sh, input=json.dumps(data),
                               capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=int(slot.get("timeout", DEFAULT_TIMEOUT)))
         code, out, err = done.returncode, done.stdout, done.stderr
@@ -784,7 +785,7 @@ def selftest() -> int:
         board_of(("slow", script("slow_guard.py", "import time; time.sleep(5)"), 1, {}))
         assert "timed out" in deny_of(run("PreToolUse", bash)[1]), "a guard that times out denies (found by its name)"
         board_of(("gone", '"/no/such/dir/x_guard.py"', 30, {}))
-        assert deny_of(run("PreToolUse", bash)[1]), "a guard that cannot start denies"
+        assert "guard PreToolUse:gone failed" in deny_of(run("PreToolUse", bash)[1]), "a guard that cannot start denies"
 
         no_danger = ("c=d['tool_input'].get('command','')\nif 'danger' in c: sys.stderr.write('no danger: '+c); "
                      "sys.exit(2)\nprint(json.dumps({'hookSpecificOutput':{'hookEventName':'PreToolUse',"

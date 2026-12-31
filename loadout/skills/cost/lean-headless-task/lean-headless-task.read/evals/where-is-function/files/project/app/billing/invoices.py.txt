@@ -1,2 +1,0 @@
-def refund_line(line):
-    return -line

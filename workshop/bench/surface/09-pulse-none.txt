@@ -1,3 +1,0 @@
-# command: ghm pulse {ws}
-pulseGHM: no session transcript for this workspace
-[exit 0]
