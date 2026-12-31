@@ -190,6 +190,8 @@ A start is the one exception: it has no `install.py`, and is run by its own scri
 Each file's docstring is its documentation; there is no second page per piece.
 Every piece, what it is and what it needs first: `workshop/maps/PIECES.md`, written by the bench (`benchGHM.py --map`;
 not committed, so parallel branches never conflict on it).
+GHM modular, the games and the things that are only fun, each a domain of its own: `workshop/maps/domains/`.
+
 What Max asked for, in his exact words, and which piece answers it: `workshop/maps/ASKED.md`. Search it in his words.
 
 | Kind | What it does |
