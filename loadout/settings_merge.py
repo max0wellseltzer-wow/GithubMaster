@@ -20,6 +20,7 @@ another's entries.
                                    .claude/hooks/, then each event's matcher -> hook running the script
     git_hook(repo, name, scripts)  a plain git hook for a person or a tool outside Claude Code: the
                                    scripts copied into the git folder, the hook written only where none is
+    keeping(repo)                  around the installers of a stack or preset: the hook copies kept-local.txt names stay
     find_piece(name)               a piece's folder by its name (`rtk.base`), at any depth under loadout/; the old
                                    path form (`kits/shrink/rtk/rtk.base`) a stack.txt records is read by its last part
     allow_new(repo, patterns)      config/allowed-new.txt: where a kit's files may go, which
@@ -46,6 +47,7 @@ another's entries.
 
 from __future__ import annotations
 
+import contextlib
 import stat
 import json
 import os
@@ -402,6 +404,34 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     for name in names:
         swap_in(dest / name, (Path(piece) / name).read_bytes())
     return dest / names[0]
+
+
+def kept_local(hooks: Path) -> dict:
+    """`.claude/hooks/kept-local.txt`'s lines, file name to the fingerprint of the GithubMaster copy its local edits were merged onto. A copy
+    kept on purpose (brain's owner-only start reports, Max 2026-12-05) is no fault while GithubMaster's copy is still
+    that one; once GithubMaster's changes it is told again, so the newer copy gets merged in, not silently missed."""
+    place = hooks / "kept-local.txt"
+    lines = place.read_text(encoding="utf-8", errors="replace").splitlines() if place.is_file() else []
+    return {parts[0]: parts[1] for parts in (line.split(None, 2) for line in lines if line.strip() and not line.startswith("#"))
+            if len(parts) >= 2}
+
+
+@contextlib.contextmanager
+def keeping(repo: Path):
+    """Around the installers of a stack or a preset: a hook copy the owner keeps different (kept_local) is put back as it
+    was, and said in one line. Installers copy their files in some ninety places of their own, so it is held here: until
+    2026-12-31 `ghm apply` wrote GithubMaster's copy over it without a word, and the doctor called that alive."""
+    hooks = Path(repo) / ".claude" / "hooks"
+    mine = {hooks / name: (hooks / name).read_bytes() for name in kept_local(hooks) if (hooks / name).is_file()}
+    try:
+        yield
+    finally:
+        back = [path for path, held in mine.items() if not path.is_file() or path.read_bytes() != held]
+        for path in back:
+            swap_in(path, mine[path])
+        if back:
+            print(f"KEPT {', '.join(path.name for path in back)}: your own copy, named in .claude/hooks/kept-local.txt "
+                  "(`ghm upstream <folder>` brings GithubMaster's changes into it)")
 
 
 def model_skills(repo: Path) -> dict[str, str]:

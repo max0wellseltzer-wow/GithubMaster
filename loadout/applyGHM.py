@@ -366,23 +366,24 @@ def main(argv: list | None = None, ask=None) -> int:
     waits = {}              # piece -> the program it cannot be installed without: said at the end, and the rest goes on
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
-    for at, (piece, arguments, _) in enumerate(rows):
-        sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
-        try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
-            code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
-        except subprocess.TimeoutExpired:
-            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
-            raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
-                             f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
-                             "yourself to see what it waits for.") from None
-        lacks = [name for name in ready.missing([piece])] if code else []
-        if lacks:                     # until 2026-12-26 one missing program left the other pieces of the stack out too
-            waits[piece.rsplit("/", 1)[-1]] = lacks[0]
-            continue
-        if code:
-            remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
-            raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
-                             "this again; nothing is installed twice.")
+    with settings_merge.keeping(repo):
+        for at, (piece, arguments, _) in enumerate(rows):
+            sys.stdout.flush()            # the plan above prints before the installer's own lines, piped or not (Windows)
+            try:                          # no installer asks anything: one that reads stdin, or never ends, stops here
+                code = run_installer([sys.executable, "-B", str(G / piece / "install.py"), str(repo), *arguments])
+            except subprocess.TimeoutExpired:
+                remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
+                raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
+                                 f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
+                                 "yourself to see what it waits for.") from None
+            lacks = [name for name in ready.missing([piece])] if code else []
+            if lacks:                     # until 2026-12-26 one missing program left the other pieces of the stack out too
+                waits[piece.rsplit("/", 1)[-1]] = lacks[0]
+                continue
+            if code:
+                remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
+                raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
+                                 "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
     settings_merge.name_in_readme(repo, RECORD, "applyGHM.py")
     if waits:
@@ -514,6 +515,15 @@ def selftest() -> int:
         main([str(bad), "safe", "--plan"]), main([str(bad), "safe"])
         if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
             problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
+        hooks = bad / ".claude" / "hooks"
+        mine, theirs = [path for path in sorted(hooks.glob("*.py")) if path.name != "hookkit.py"][:2]
+        for path in (mine, theirs):
+            path.write_text("# the owner's\n", encoding="utf-8")
+        (hooks / "kept-local.txt").write_text(f"# mine\n{mine.name} 000000000000 plain words\n", encoding="utf-8")
+        said.seek(0), said.truncate()
+        main([str(bad)])
+        if mine.read_text(encoding="utf-8") != "# the owner's\n" or f"KEPT {mine.name}: " not in said.getvalue() or theirs.stat().st_size < 99:
+            problems.append("a hook copy kept-local.txt names was written over or kept without a word, or one it does not name was left")
         out.mkdir(), (Path(tmp) / "link").mkdir()
         try:
             (Path(tmp) / "link" / ".claude").symlink_to(out)
