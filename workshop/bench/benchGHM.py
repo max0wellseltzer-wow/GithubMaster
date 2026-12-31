@@ -982,8 +982,10 @@ def touched_selftest() -> bool:
     bad += ["a red with no command to run it alone"] * (len(said) != 3 or '--selftests --one a.py' not in said[1])
     # --crlf hands on --one (it ran all 863 until 2026-12-31), and a name nothing has is refused, not SELFTESTS OK (0)
     import warmrun
-    done = warmrun.limited([sys.executable, "-B", __file__, "--selftests", "--crlf", "--one", "nobody.py"], 120, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
+    with tempfile.TemporaryDirectory(prefix="one-home-") as home:
+        done = warmrun.limited([sys.executable, "-B", __file__, "--selftests", "--crlf", "--one", "nobody.py"], 120, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env={**os.environ, "HOME": home, "USERPROFILE": home})
+        bad += ["--one, which wrote over the full run's times"] * bool(list(Path(home).rglob("selftest-seconds.json")))
     bad += [f"--crlf --one, which said {done.stdout[-200:]!r}"] * (done.returncode != 2 or "no check is named 'nobody.py'" not in done.stdout)
     for line in bad:
         print("  touched wrong: " + line)
@@ -1198,9 +1200,10 @@ def selftests_in() -> list[tuple[str, bool]]:
     if inproc_ok is None:
         inproc_ok = [held_up(check) for check in inproc]
     ran = [done_by[path] for path in paths]
-    try:
-        took_file.parent.mkdir(parents=True, exist_ok=True)
-        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    try:                    # a full run's times alone: `--one` beside a verify left speedGHM a file that held one test, or none
+        if CHANGED is None and not ONLY:
+            took_file.parent.mkdir(parents=True, exist_ok=True)
+            took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
     except OSError:
         pass
     for i, (path, done) in enumerate(ran):
@@ -4983,7 +4986,8 @@ def verdict(tests: list) -> list[str]:
     if not failed:
         return [f"SELFTESTS OK ({len(tests)})"]
     crlf = " --crlf" * (Path.write_text.__name__ == "_crlf")
-    return ["one alone, on the same machine:", *(f'  python -B workshop/bench/benchGHM.py --selftests{crlf} --one {shlex.quote(path)}' for path in failed),
+    alone = [f"  python -B workshop/bench/benchGHM.py --selftests{crlf} --one {shlex.quote(path)}" for path in failed]
+    return [*(["one alone, on the same machine:", *alone] if len(tests) > 1 else []),
             f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}"]
 
 
