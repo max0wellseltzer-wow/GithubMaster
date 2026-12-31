@@ -139,7 +139,8 @@ def read_answer(station: dict, exit_code: int, out: str, err: str = "") -> dict:
     say = (spoke or (lines or err.strip().splitlines() or ["(it printed nothing)"])[-1]).strip()
     counts = said("count")
     count = (int(counts[-1][1]) if counts[-1].re.groups == 1 and counts[-1][1].isdigit() else len(counts)) if counts else 0
-    more = [hit.string.strip()[:160] for hit in said("more")][:5]         # what the owner is asked about, in the tool's words
+    more = [hit.string.strip()[:160] for hit in said("more")]             # what the owner is asked about, in the tool's words
+    more = more[:9] + [f"... {len(more) - 9} more"] * (len(more) > 9)
     return {"verdict": verdict, "say": say[:300], "count": count, **({"more": more} if more else {})}
 
 
@@ -886,7 +887,8 @@ line put: a tool puts a file back
         ok("a station hears what its tool prints", not words(r"^[1-9]\d* loose words|NOT KEPT"))
         ok("a reworded tool is named, a docstring is not speech", len(words(r"[1-9]\d* loose promises")) == 1 and "x.py never says" in words("loose promises")[0])
     asked = {**known["fix-plan"], "where": ""}
-    ok("a question carries what a yes is about", read_answer(asked, 0, "/w: 1 faults\n    tool        x is off\n        yours: y\nPLAN ONLY")["more"] == ["tool        x is off", "yours: y"])
+    ok("a question carries what a yes is about", read_answer(asked, 0, "/w: 1 faults\n    tool        x is off\n        yours: y\nPLAN ONLY")["more"] == ["tool        x is off", "yours: y"]
+       and read_answer(asked, 0, "    a\n" * 12)["more"][8:] == ["a", "... 3 more"])
     ok("a login only", "REFUSED" in refused(pipeline, "a: b"))
     print("\n".join(f"FAIL {f}" for f in fails) or f"BATONGHM OK ({len(lines())} lines, {len(known)} stations)")
     return 1 if fails else 0

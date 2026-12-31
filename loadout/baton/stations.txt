@@ -9,7 +9,7 @@
 #     unsure /re/            ... that the tool has too little to say either way (wins over all)
 #     say /re/               the line that IS the answer: the last match, or the first with `first`; none: the last line
 #     count /re (\d+)/       how many
-#     more /re/              lines the owner needs beside the answer when the next step asks for a yes (five at most)
+#     more /re/              lines the owner needs beside the answer when the next step asks for a yes (nine at most)
 #     writes                 it changes files       pays   it spends money: refused without --yes
 #
 # clear: nothing to do.  found: a decision or a repair waits.  unsure: the tool cannot tell.  broke: it did not run.
@@ -120,6 +120,7 @@ forecasts: bench forecastGHM.py score
 receipts: bench receiptsGHM.py --disagree
   found /by hand .* by code/
   say /by hand .* by code/
+  more /by hand .* by code/
   count /by hand .* by code/
 
 census: ghm fleet census {repo}
