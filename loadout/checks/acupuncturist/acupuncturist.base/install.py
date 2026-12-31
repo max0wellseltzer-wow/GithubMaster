@@ -26,8 +26,15 @@ def install(repo: Path) -> None:
     settings_merge.start_hook(Path(repo).resolve(), G / "acupuncturistGHM.py")
 
 
+def selftest() -> int:
+    def stuck(repo, _home, _env):               # a merge left midway
+        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout
+        (repo / ".git" / "MERGE_HEAD").write_text(head, encoding="utf-8")
+    return settings_merge.start_hook_proof(G / "acupuncturistGHM.py", "FLOW BLOCKED", stuck)
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "acupuncturistGHM.py"), "--selftest"]).returncode)
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("acupuncturist.base installed")

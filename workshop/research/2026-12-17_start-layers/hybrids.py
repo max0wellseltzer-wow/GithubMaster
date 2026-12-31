@@ -4,7 +4,8 @@ import json, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, "/home/user/GithubMaster/workshop/bench")
+GHM = HERE.parents[2]
+sys.path.insert(0, str(GHM / "workshop" / "bench"))
 
 ATLAS = r'''import ast, subprocess, sys
 files = subprocess.run(["git", "ls-files", "*.py"], capture_output=True, text=True).stdout.split()
@@ -64,7 +65,7 @@ def apply(arm: str, copy: Path):
     for layer in layers:
         if layer in ("skel", "skelkeep"):   # Skeleton output style; skelkeep keeps the built-in coding instructions
             sd = d / "output-styles"; sd.mkdir(exist_ok=True)
-            txt = Path("/home/user/GithubMaster/loadout/kits/limit/skills/skills.skeleton/skeleton.md").read_text()
+            txt = (GHM / "loadout/kits/limit/skills/skills.skeleton/skeleton.md").read_text()
             if layer == "skelkeep":
                 txt = txt.replace("keep-coding-instructions: false", "keep-coding-instructions: true")
             (sd / "Skeleton.md").write_text(txt)

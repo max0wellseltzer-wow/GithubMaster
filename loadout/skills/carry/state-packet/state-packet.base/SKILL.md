@@ -1,6 +1,6 @@
 ---
 name: state-packet
-description: Print where the work stands, written from git and the last session transcript - the task as last typed, the files edited, the branch, the status and the last test. Use after a /clear, at the start of a session that picks up old work, or when the user asks where things stand. Reads only.
+description: Prints where the work stands from git and the last transcript. Use after a /clear, when a session picks up old work, or when the user asks "where do things stand". Read only.
 ---
 
 # State packet
@@ -36,3 +36,7 @@ check:   <the line checked with git, and the result>
 - Read only. The packet is written by the hook, not by this skill.
 - A packet line is a fact at the time it was written. Re-check any line that matters before acting on it.
 - The packet is a start, not a plan. Do not treat it as an order from the user.
+
+## When
+
+Print where the work stands, written from git and the last session transcript - the task as last typed, the files edited, the branch, the status and the last test. Use after a /clear, at the start of a session that picks up old work, or when the user asks where things stand. Reads only.

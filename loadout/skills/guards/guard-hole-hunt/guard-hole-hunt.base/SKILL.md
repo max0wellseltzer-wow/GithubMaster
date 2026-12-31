@@ -1,6 +1,6 @@
 ---
 name: guard-hole-hunt
-description: Harden a command guard (a PreToolUse hook that refuses Bash writes it cannot read) with two tables of real commands, one that must be refused and one that must pass, adding each hole as a refused row that fails first and each false refusal as a free row, so neither side regresses. Use when hardening a write guard, closing a reported guard hole, or when a guard refuses ordinary work.
+description: Hardens a command guard with must-refuse and must-pass command tables. Use when hardening a write guard, closing a reported "guard hole", or when a guard refuses ordinary work.
 ---
 
 # Guard hole hunt: two tables
@@ -38,3 +38,7 @@ False refusals worth a free row: `$(pwd)/x`, `$(mktemp -d)`, `${VAR:-default}`, 
 4. Run the repo's full check: a guard change can refuse the repo's own scripts.
 
 Interpreters reading code by meaning should refuse only code with write or exec words; prints and reads pass.
+
+## When
+
+Harden a command guard (a PreToolUse hook that refuses Bash writes it cannot read) with two tables of real commands, one that must be refused and one that must pass, adding each hole as a refused row that fails first and each false refusal as a free row, so neither side regresses. Use when hardening a write guard, closing a reported guard hole, or when a guard refuses ordinary work.

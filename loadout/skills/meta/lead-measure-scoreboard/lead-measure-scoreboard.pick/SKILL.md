@@ -1,6 +1,6 @@
 ---
 name: lead-measure-scoreboard-pick
-description: Choose three to five lead measures for a repo's sessions - numbers that predict whether a session goes well, each with the command that prints it - and check that each one can actually be computed here. Use when someone asks "what should we measure", or before setting up a weekly review of session quality. Proposes only; records nothing until the owner says yes.
+description: Proposes 3 to 5 lead measures that can be computed here. Use when asked "what should we measure", or before a weekly session quality review. Records nothing until a yes.
 ---
 
 # Lead measure scoreboard (pick)
@@ -33,3 +33,7 @@ LEAD MEASURE  | WHAT IT PREDICTS      | COMMAND                                 
 - Three to five measures. More than five cannot be watched.
 - A measure with no command is not a measure yet. Mark it so.
 - Do not record anything before the yes.
+
+## When
+
+Choose three to five lead measures for a repo's sessions - numbers that predict whether a session goes well, each with the command that prints it - and check that each one can actually be computed here. Use when someone asks "what should we measure", or before setting up a weekly review of session quality. Proposes only; records nothing until the owner says yes.

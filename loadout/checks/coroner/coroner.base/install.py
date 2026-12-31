@@ -11,7 +11,6 @@ Nothing is copied into the workspace: the hook runs the coroner where GithubMast
 Cost per session: 0 bytes after a clean end; not measured beyond that.
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -25,8 +24,22 @@ def install(repo: Path) -> None:
     settings_merge.start_hook(Path(repo).resolve(), G / "coronerGHM.py")
 
 
+def selftest() -> int:
+    def left(repo, home, _env):                 # the last session ended on a question nobody answered
+        import json
+        import os
+        import re
+        folder = home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo))
+        folder.mkdir(parents=True)
+        rows = [{"type": role, "timestamp": "2026-12-01T10:00:00Z", "message": {"role": role, "content": [{"type": "text", "text": text}]}}
+                for role, text in (("user", "please fix the parser"), ("assistant", "I changed it. Which file do you want?"))]
+        (folder / "aaaa1111.jsonl").write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
+        os.utime(folder / "aaaa1111.jsonl", (1_700_000_000, 1_700_000_000))
+    return settings_merge.start_hook_proof(G / "coronerGHM.py", "unanswered", left)
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "coronerGHM.py"), "--selftest"]).returncode)
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("coroner.base installed")

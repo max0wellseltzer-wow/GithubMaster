@@ -11,7 +11,6 @@ Nothing is copied into the workspace: the hook runs the pharmacist where GithubM
 anything. Cost per session: 0 bytes while the prescriptions are right; not measured beyond that.
 """
 
-import subprocess
 import sys
 from pathlib import Path
 
@@ -25,8 +24,15 @@ def install(repo: Path) -> None:
     settings_merge.start_hook(Path(repo).resolve(), G / "pharmacistGHM.py")
 
 
+def selftest() -> int:
+    def missing(repo, _home, _env):             # a requirement this PC does not have
+        (repo / "requirements.txt").write_text("zzz-not-installed-pkg==1.0\n", encoding="utf-8")
+        (repo / "app.py").write_text("import zzz_not_installed_pkg\n", encoding="utf-8")
+    return settings_merge.start_hook_proof(G / "pharmacistGHM.py", "zzz-not-installed-pkg", missing)
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "pharmacistGHM.py"), "--selftest"]).returncode)
+        sys.exit(selftest())
     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
     print("pharmacist.base installed")
