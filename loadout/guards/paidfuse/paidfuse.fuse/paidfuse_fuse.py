@@ -185,7 +185,7 @@ def paid(command: str) -> int:
     """How many paid calls the line holds, each written one counted once. The line runs `claude -p` / `claude --print` (any flags between), or fetches api.anthropic.com. Read with
     kit.commands, so a script that only holds the text "claude -p" (one editing this guard, a gh --body) makes no
     call, and `bash -c 'claude -p x'`, `(claude -p x)`, `nice claude -p x` or python's os.system('claude -p x') do."""
-    count = 0
+    count, fed = 0, kit.fed(command)      # asked first: the kit keeps its last few readings, and the calls below read more lines
     for argv in kit.commands(command):
         argv = [argv[0].lstrip("{") or argv[0], *argv[1:]] if argv else [""]
         run = unrun(started(argv))
@@ -200,7 +200,7 @@ def paid(command: str) -> int:
             count += (any(program_paid(argv, a) for a in argv[1:])       # python -c "os.system('claude -p x')"
                       or claude_words(run)               # curl, wget, ssh host curl https://api.anthropic.com
                       or base(run[0]).lower() in NET_TOOLS and any("api.anthropic.com" in a.lower() for a in run[1:]))
-    return count + sum(program_paid(argv, text) for argv, text in kit.fed(command))   # a program fed to python or node
+    return count + sum(program_paid(argv, text) for argv, text in fed)   # a program fed to python or node
 
 
 def looped(command: str) -> bool:
@@ -338,7 +338,11 @@ def selftest() -> int:
     bad += ["calls were counted with no fuse set"] * (ask(many(600)) is not None)
     bad += ["five calls in one line passed a fuse of 5"] * (ask(" & ".join(["claude -p x"] * 5), fuse=5) is None or ask(" & ".join(["claude -p x"] * 4), fuse=5) is not None)
     bad += [f"no paid call, refused: {line}" for line in ("watch -n1 git status", "seq 3 | parallel echo", "find . -exec grep claude {} \\;",
-                                                           "pwsh -Command 'while ($true) { git status }'") if ask(line, fuse=1) is not None]
+                                                           "pwsh -Command 'while ($true) { git status }'",
+                                                           "python3 -c \"import anthropic; print(anthropic.Anthropic().models.list())\"")
+            if ask(line, fuse=1) is not None]
+    bad += ["a loop of paid calls with a braced variable in quoted code let through"] * (
+        "inside a loop" not in str(ask("bash -c 'for f in a b; do claude --model ${M} -p x; done'")))
     bad += ["npm x or an upper-case API host let through"] * any(ask(c, two, 3) is None for c in (
         "npm x -- claude -p x", "curl -s https://API.Anthropic.com/v1/messages"))
     bad += ["api call at the fuse let through"] * (ask("curl -s https://api.anthropic.com/v1/messages -d @q.json", two, 3) is None)

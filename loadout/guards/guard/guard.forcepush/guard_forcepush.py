@@ -130,7 +130,30 @@ def selftest() -> int:
     bad += [f"refused: {line}" for line in allowed if rewrites(line)]
     bad += ["a force after the branch was not refused"] * (not rewrites("git push origin main --force"))
     bad += kit.refuses(reply, "git push -f origin main", "git push origin feature")
+    bad += [f"another program's push was refused: {line}" for line in ("docker push -f image", "hg push --force") if rewrites(line)]
+    bad += selftest_tidying()
     return kit.report("guard.forcepush", bad)
+
+
+def selftest_tidying() -> list:
+    """A branch whose commits another remote branch holds may be deleted; anything that would lose a commit may not."""
+    top = kit.sandbox()
+    far = top.parent / (top.name + "-far.git")
+    kit.git(top, "init", "-q", "--bare", str(far))
+    kit.git(top, "remote", "add", "origin", str(far))
+    kit.git(top, "branch", "-M", "main")
+    kit.git(top, "branch", "merged")
+    kit.git(top, "checkout", "-q", "-b", "unmerged")
+    kit.git(top, "commit", "-q", "--allow-empty", "--no-verify", "-m", "only here")
+    kit.git(top, "push", "-q", "origin", "main", "merged", "unmerged")
+    ask = lambda line: reply({"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": str(top), "tool_input": {"command": line}})  # noqa: E731
+    fine = ("git push origin --delete merged", "git push -d origin merged", "git push origin :merged",
+            "git push -q origin :refs/heads/merged")
+    lost = ("git push origin --delete unmerged", "git push origin :unmerged", "git push origin --delete main",
+            "git push origin :merged +other", "git push origin +merged", "git push -f origin :merged", "git push --delete origin",
+            "git send-pack origin :merged", "git push origin --delete merged && git push -f origin x")
+    return ([f"tidying a merged branch was refused: {line}" for line in fine if ask(line) is not None]
+            + [f"let through, though it can lose work: {line}" for line in lost if ask(line) is None])
 
 
 if __name__ == "__main__":
