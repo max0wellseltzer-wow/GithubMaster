@@ -115,6 +115,14 @@ def selftest() -> int:
                              text=True, encoding="utf-8", input=json.dumps({"prompt": prompt, "cwd": str(fix)}))
         bad += [f"the hook answered {ran.stdout.strip()!r} to {prompt!r}, wanted {answer!r}"] * (
             ran.returncode != 0 or (answer not in ran.stdout if answer else ran.stdout.strip() != ""))
+    # with a graph built, a helper nested in a function is no definition, as in guard.index() (CI has no graph)
+    (fix / "nest.py").write_text("def outer():\n    def nested_one():\n        pass\n", encoding="utf-8")
+    (fix / "graphify-out").mkdir()
+    (fix / "graphify-out" / "graph.json").write_text(json.dumps({"nodes": [
+        {"label": f"{name}()", "source_file": "nest.py", "file_type": "code"} for name in ("outer", "nested_one")]}), encoding="utf-8")
+    defs_map.guard.ROOT = fix.resolve()
+    got = {name: (defs_map.indexed(name), set(defs_map.guard.index().get(name, ()))) for name in ("outer", "nested_one")}
+    bad += [f"with a graph, a nested helper was indexed: {got}"] * (got != {"outer": ({"nest.py"},) * 2, "nested_one": (set(),) * 2})
     # The checks that the piece's own doneCheck names, on this repo: forms is one live file, replay is silent.
     bad += ["--where forms is not loadout/settings_merge.py"] * (defs_map.where(G.parent, "forms") != ["loadout/settings_merge.py"])
     bad += ["--where replay answered on two live files"] * bool(defs_map.lone(G.parent, "replay"))
