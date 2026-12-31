@@ -3,7 +3,7 @@
 {"piece": "reads.hash", "kind": "auto", "moment": "Claude reads a file part again that has not changed", "on": [{"event": "PreToolUse", "matcher": "Read"}], "does": "refuses the repeat and points at the copy already read"}
 {"piece": "reads.search", "kind": "auto", "moment": "Claude asks the same Glob or Grep again", "on": [{"event": "PostToolUse", "matcher": "Glob|Grep", "when": {"bytes": 200}}, {"event": "SessionStart", "matcher": "compact|clear"}, {"event": "PreCompact"}], "does": "answers with one line when the result is the same", "edits": true}
 {"piece": "trace.frames", "kind": "auto", "moment": "an output holds a long Python traceback", "on": [{"event": "PostToolUse", "matcher": "Bash|PowerShell", "when": {"bytes": 1000, "output": "Traceback \\(most recent call last\\)", "not_command": "# all\\s*$"}}], "does": "keeps the project's own frames and the error, counts the library's", "edits": true}
-{"piece": "trim.ansi", "kind": "auto", "moment": "an output holds terminal colours or a progress bar", "on": [{"event": "PostToolUse", "matcher": "Bash", "when": {"output": "[\\x1b\\r]", "not_command": "# all\\s*$"}}], "does": "takes out the colour codes and the old states of the bar", "edits": true}
+{"piece": "trim.ansi", "kind": "auto", "moment": "an output holds terminal colours or a progress bar", "on": [{"event": "PostToolUse", "matcher": "Bash|PowerShell", "when": {"output": "[\\x1b\\r]", "not_command": "# all\\s*$"}}], "does": "takes out the colour codes and the old states of the bar", "edits": true}
 {"piece": "trim.blob", "kind": "auto", "moment": "an output holds a line no one reads (minified code, base64, hex)", "on": [{"event": "PostToolUse", "matcher": "Bash|PowerShell", "when": {"bytes": 2000, "output": "(?:^|\\n)[^\\n]{2000}|[A-Za-z0-9+/=_-]{400}", "not_command": "# all\\s*$"}}], "does": "puts a tag in its place and names the file with the whole", "edits": true}
 {"piece": "trim.diff", "kind": "auto", "moment": "a file is read again after it changed", "on": [{"event": "PostToolUse", "matcher": "Read"}, {"event": "SessionStart", "matcher": "compact|clear"}, {"event": "PreCompact"}], "does": "gives the diff against the copy already read", "edits": true}
 {"piece": "trim.echo", "kind": "auto", "moment": "a command prints back what Claude just wrote", "on": [{"event": "PostToolUse", "matcher": "Bash|PowerShell", "when": {"bytes": 400}}, {"event": "PostToolUse", "matcher": "Write|Edit|MultiEdit|NotebookEdit"}, {"event": "SessionStart", "matcher": "compact|clear"}, {"event": "PreCompact"}], "does": "answers in one line, and prints any line that is new", "edits": true}
@@ -29,7 +29,7 @@
 {"piece": "cache.unused", "kind": "request", "moment": "the owner asks which parts of CLAUDE.md are never used", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(which|what|any|find|list|show|are there|is|are)\\b.{0,40}\\b(unused|never used|not used|dead|ignored)\\b.{0,25}\\b(in|of|from) (my |the |our |this )?(CLAUDE\\.md|start text)\\b|\\b(which|what|any|find|list|show|is|are|does|do)\\b.{0,40}\\b(CLAUDE\\.md|start text)\\b.{0,40}\\b(unused|never used|not used|ignored|dead|still (used|needed)|any(one|body) uses?|no ?(one|body) uses?)(?! (\\w+ )?(imports?|variables?|functions?|code|files?|args?|arguments?|modules?|links?|helpers?|deps|dependenc\\w*)\\b)"}}], "run": "python3 .claude/hooks/unused.py . --last 10", "how": "answer", "does": "each block of start text with how many of the last ten sessions acted on it", "words": ["which parts of CLAUDE.md are never used", "is everything in CLAUDE.md still needed", "find unused sections in CLAUDE.md"]}
 {"piece": "compact.haiku", "kind": "auto", "moment": "a message in a Haiku session that is about to cross 100,000 tokens, where every request costs five times as much", "on": [{"event": "UserPromptSubmit"}], "does": "stops the message once and tells the owner to /compact first"}
 {"piece": "compact.lossdiff", "kind": "auto", "moment": "the first prompt or tool call after a compaction", "on": [{"event": "PreCompact"}, {"event": "PostCompact"}, {"event": "UserPromptSubmit"}, {"event": "PostToolUse", "when": {"has": [".git/lossdiff.json"]}}], "does": "names the tickets, numbers, files and commits of the talk that the summary dropped"}
-{"piece": "spend.abort", "kind": "auto", "moment": "the 41st helper or the 81st web call of a session, or a call past the owner's own .claude/abort.json", "on": [{"event": "PreToolUse", "matcher": "Agent|Task|WebFetch|WebSearch"}, {"event": "PreToolUse", "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*", "when": {"has": [".claude/abort.json"]}}], "does": "refuses it with the count and the file that raises the limit"}
+{"piece": "spend.abort", "kind": "auto", "moment": "the 4,001st helper or the 8,001st web call of a session, or a call past the owner's own .claude/abort.json", "on": [{"event": "PreToolUse", "matcher": "Agent|Task|WebFetch|WebSearch"}, {"event": "PreToolUse", "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*", "when": {"has": [".claude/abort.json"]}}], "does": "refuses it with the count and the file that raises the limit"}
 {"piece": "timebox.minutes", "kind": "auto", "moment": "the owner starts a message with `timebox: <time>`; later, when that time is up", "on": [{"event": "UserPromptSubmit"}, {"event": "PostToolUse", "when": {"has": [".git/timebox-minutes.json"]}}], "does": "counts the minutes and tells Claude to wrap up, also in the middle of a long turn"}
 {"piece": "tools.codemode", "kind": "auto", "moment": "the same edit is made in a fourth file", "on": [{"event": "PostToolUse", "matcher": "Edit"}], "does": "says once: change the rest with one command"}
 {"piece": "tools.mcpgate", "kind": "request", "moment": "the owner asks which MCP servers are never used", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(mcp|mcp servers?|mcp tools?|connectors?)\\b.{0,50}\\b(unused|never (use|used|called)|not used|don'?t use|do not use|still (use|need)|can go)\\b|\\b(unused|never used|turn off|drop|remove|disable)\\b.{0,20}\\bmcp (servers?|tools?)\\b"}}], "run": "python3 .claude/hooks/tools_mcpgate.py --k 10 --config .mcp.json", "how": "answer", "does": "the MCP servers no session called in the last ten", "words": ["which MCP servers are never used?", "find unused mcp servers", "which mcp servers do I still need"]}
@@ -60,7 +60,7 @@
 {"piece": "doctor.cloud", "kind": "request", "moment": "the owner asks which hooks, servers or status line do not run in a cloud session", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(which|what|do|does|will|are|is|why)\\b[^.?!\\n]{0,50}\\b(hooks?|mcp servers?|mcps?|status ?line|guards?)\\b[^.?!\\n]{0,60}\\b(in|on|from|inside) (a |the |my )?(cloud|web|claude\\.ai|remote|project thread)"}}], "run": "python3 -B .claude/hooks/doctor_cloud.py .", "how": "offer", "does": "lists every hook, MCP server and status line of the repo and whether it runs in a cloud session", "words": ["which of my hooks do not run in the cloud?", "do my MCP servers work in a cloud session?", "why is my status line missing on the web?"]}
 {"piece": "guard.canary", "kind": "request", "moment": "the owner asks whether the guards still work", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(do|does|are|is|did|will|check|test|prove|verify|see|make sure)\\b[^.?!\\n]{0,30}\\b(guards|guard hooks?|safety hooks?|force-?push guard|secrets? guard)\\b[^.?!\\n]{0,30}\\b(still|really|actually|work(s|ing)?|catch(es)?|stops?|refuses?|block(s|ing)?)\\b", "has": [".claude/hooks/*.py"], "not_prompt": "\\b(normal|ordinary|honest|harmless|legit\\w*) (work|commands?|things)\\b|\\bblock\\w* me\\b"}}], "run": "python3 -B .claude/hooks/canary.py", "how": "offer", "does": "gives each guard the bad input it exists for, in a throwaway repo, and names one that lets it through", "words": ["do my guards still work?", "check that the guards really block a force push", "is the secrets guard working?"]}
 {"piece": "guard.fence", "kind": "auto", "moment": "an edit takes out lines that an earlier commit put there on purpose", "on": [{"event": "PreToolUse", "matcher": "Edit|MultiEdit"}], "does": "gives the commit's own words, author and date, once per commit"}
-{"piece": "guard.running", "kind": "auto", "moment": "a shell command stops a process or a service", "on": [{"event": "PreToolUse", "matcher": "Bash", "when": {"command": "kill|stop|crontab"}}], "does": "refuses to stop what this session did not start, until the owner has a say"}
+{"piece": "guard.running", "kind": "auto", "moment": "a shell command stops a process or a service", "on": [{"event": "PreToolUse", "matcher": "Bash|PowerShell|Monitor", "when": {"command": "kill|stop|crontab"}}], "does": "refuses to stop what this session did not start, until the owner has a say"}
 {"piece": "guard.sentinel", "kind": "request", "moment": "the owner asks which hook keeps blocking ordinary work", "on": [{"event": "UserPromptSubmit", "when": {"prompt": "\\b(which|what|why|find|check|do|does|is|are)\\b[^.?!\\n]{0,40}\\b(hooks?|guards)\\b[^.?!\\n]{0,40}\\b(block(s|ed|ing)?|refus(es?|ed|ing)|stop(s|ped|ping)|den(y|ies|ied|ying)|in (the|my|your) way|false alarms?)\\b", "has": [".claude/hooks/*.py"], "not_prompt": "force|secret"}}], "run": "python3 -B .claude/hooks/sentinel.py", "how": "offer", "does": "gives every guard of the repo ordinary work and names each one that refuses it", "words": ["which hook keeps blocking me?", "why does the hook refuse git status?", "are my guards blocking normal work?"]}
 {"piece": "logs.append", "kind": "auto", "moment": "Claude stops after a log that calls itself append-only lost lines or was deleted", "on": [{"event": "Stop"}], "does": "sends it back once with the file and the first lost line"}
 {"piece": "nap.links", "kind": "auto", "moment": "a turn wrote a note whose links lead nowhere", "on": [{"event": "Stop"}], "does": "tells the owner, not Claude, how many and the first one"}
@@ -158,3 +158,80 @@
 {"piece": "meter.glance", "kind": "leave", "because": "a status line on the owner's screen, set in the settings; it acts at no moment and Claude never sees it (its false trips count is mended)"}
 {"piece": "route.pool", "kind": "leave", "because": "not settled: whether one helper a folder beats a single helper needs a paid run; Claude Code can already send several at once"}
 {"piece": "route.door", "kind": "leave", "because": "an MCP server that answers only about GithubMaster and costs 420 bytes at each start; the shell command `ghm` gives the same answers"}
+{"piece": "breath.commit", "kind": "asleep"}
+{"piece": "breath.preflight", "kind": "asleep"}
+{"piece": "bridge.deck", "kind": "asleep"}
+{"piece": "budget.conductor", "kind": "asleep"}
+{"piece": "budget.deck", "kind": "asleep"}
+{"piece": "budget.lean", "kind": "asleep"}
+{"piece": "budget.plan", "kind": "asleep"}
+{"piece": "cache.freeze", "kind": "asleep"}
+{"piece": "cache.lint", "kind": "asleep"}
+{"piece": "capsule.date", "kind": "asleep"}
+{"piece": "caveman.emote", "kind": "asleep"}
+{"piece": "caveman.gate", "kind": "asleep"}
+{"piece": "caveman.later", "kind": "asleep"}
+{"piece": "caveman.steps", "kind": "asleep"}
+{"piece": "caveman.style", "kind": "asleep"}
+{"piece": "caveman.sub", "kind": "asleep"}
+{"piece": "chorus.five", "kind": "asleep"}
+{"piece": "claims.answers", "kind": "asleep"}
+{"piece": "compact.drop", "kind": "asleep"}
+{"piece": "compact.probe", "kind": "asleep"}
+{"piece": "compact.rejected", "kind": "asleep"}
+{"piece": "decide.log", "kind": "asleep"}
+{"piece": "deep.check", "kind": "asleep"}
+{"piece": "deny.junk", "kind": "asleep"}
+{"piece": "deny.tools", "kind": "asleep"}
+{"piece": "deny.widesearch", "kind": "asleep"}
+{"piece": "dusk.promises", "kind": "asleep"}
+{"piece": "factory.actions", "kind": "asleep"}
+{"piece": "factory.land", "kind": "asleep"}
+{"piece": "factory.recipe", "kind": "asleep"}
+{"piece": "factory.work", "kind": "asleep"}
+{"piece": "flow.guards", "kind": "asleep"}
+{"piece": "flow.mod", "kind": "asleep"}
+{"piece": "guide.brace", "kind": "asleep"}
+{"piece": "guide.learn", "kind": "asleep"}
+{"piece": "guide.steps", "kind": "asleep"}
+{"piece": "guide.terms", "kind": "asleep"}
+{"piece": "guide.whyline", "kind": "asleep"}
+{"piece": "guide.yes", "kind": "asleep"}
+{"piece": "handoff.census", "kind": "asleep"}
+{"piece": "index.defs", "kind": "asleep"}
+{"piece": "law.edge", "kind": "asleep"}
+{"piece": "layout.project", "kind": "asleep"}
+{"piece": "memory.changelog", "kind": "asleep"}
+{"piece": "memory.clock", "kind": "asleep"}
+{"piece": "memory.decay", "kind": "asleep"}
+{"piece": "memory.errors", "kind": "asleep"}
+{"piece": "memory.fractal", "kind": "asleep"}
+{"piece": "memory.graph", "kind": "asleep"}
+{"piece": "memory.indra", "kind": "asleep"}
+{"piece": "memory.tiers", "kind": "asleep"}
+{"piece": "obsidian.base+canvas", "kind": "asleep"}
+{"piece": "packet.receipts", "kind": "asleep"}
+{"piece": "paidfuse.fuse", "kind": "asleep"}
+{"piece": "plugins.on", "kind": "asleep"}
+{"piece": "prompts.log", "kind": "asleep"}
+{"piece": "rebuild.judge", "kind": "asleep"}
+{"piece": "recall.ledger", "kind": "asleep"}
+{"piece": "recent.files", "kind": "asleep"}
+{"piece": "rescue.reflog", "kind": "asleep"}
+{"piece": "run.lean", "kind": "asleep"}
+{"piece": "shutdown.stub+ask", "kind": "asleep"}
+{"piece": "situations.router", "kind": "asleep"}
+{"piece": "skills.forced", "kind": "asleep"}
+{"piece": "skills.lang", "kind": "asleep"}
+{"piece": "skills.skeleton", "kind": "asleep"}
+{"piece": "start.layers", "kind": "asleep"}
+{"piece": "subagents.card", "kind": "asleep"}
+{"piece": "subagents.lean", "kind": "asleep"}
+{"piece": "sweep.pycache", "kind": "asleep"}
+{"piece": "tests.lastfail", "kind": "asleep"}
+{"piece": "tests.near", "kind": "asleep"}
+{"piece": "tools.lean", "kind": "asleep"}
+{"piece": "trim.same", "kind": "asleep"}
+{"piece": "watch.mood", "kind": "asleep"}
+{"piece": "watch.selfmood", "kind": "asleep"}
+{"piece": "watch.since", "kind": "asleep"}

@@ -5,6 +5,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
+    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and fab0 holds it
+                                     while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
@@ -13,7 +15,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm help [<command>]             every command, one line each, made from CONTRACT.md (this list is the code's copy);
                                      with a command (fix, api here): its rows whole: you give, you get, writes, exit
     ghm <any command> --json         one JSON document: the command's own JSON, else its output whole in an envelope
-    ghm --json <command...>          the command run as it is, always in the envelope: exit, ok, verdict (its last line), lines, data
+    ghm --json <command...>          the command run as it is, always in the envelope: exit, ok, answer, verdict, next, lines, data
     ghm doctor [<repo> ...]          whether a workspace's pieces are present, current and running (default: here)
     ghm latest [<folder>]            is this the newest GithubMaster, and which preset is on; run by code at every start, 0 tokens
     ghm fix [<repo>] [--plan]        the doctor's faults repaired; what only a person can decide is left, with its command
@@ -34,12 +36,13 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm moments [<words>|off <piece>|on <piece>]   the pieces asleep in this workspace, and the moment each wakes at
     ghm agents [<repo>]              the workspace's rules as a block for AGENTS.md (Codex, Cursor, Gemini); prints, writes nothing
     ghm fit <repo> [--json]          the stacks that fit a repo, one reason a line, then its apply line (fitGHM, a clone only)
-    ghm prune [--days N]             pieces whose output no session acted on in N days: a proposal list (retireGHM unheard, a clone only)
+    ghm prune [--days N]             pieces that woke and changed nothing, or never spoke, in N days: a proposal list (retireGHM unheard, a clone only)
     ghm play [--keep <dir>] <command> ...   any ghm command in a throwaway sandbox, then what it wrote and whether anything LEAKED (playGHM)
     ghm shelf              the pieces the bench has tested and no stack uses, the ones that pay first (receiptsGHM, a clone only)
+    ghm hands <chore> ...            a simple job done by code, no model asked: replace, move, bump, tidy, tables, sum...; `ghm hands list` (route.hands)
     ghm law fit|ask|price|bet ...    the lawbook: laws of agent work fitted on usage.txt, asked at a decision, priced (lawGHM, a clone only)
     ghm almanac [--json]             GithubMaster's records from its own git history: busiest day, streak, fossil (almanacGHM)
-    ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes, with its source (fortuneGHM)
+    ghm fortune [--seed N|--today]   one hard-won lesson from the repo's own notes; --haiku: one hidden in its commits (fortuneGHM)
     ghm blocked ["<refusal>"|--paste]   what blocked me: who said no, why and the proper way on; bare: the newest refusal here (blockedGHM)
     ghm compare <repoA> <repoB> [--all]   why sessions act differently in two workspaces: every difference in
                                      start text, hooks, permissions, settings, skills, agents, MCP, stack (compareGHM);
@@ -56,7 +59,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
                                      in the path, CRLF, many at once, killed part way, python3) (gauntletGHM)
     ghm sync [--json|--compare F]    GHM and Deck versions and branches across this machine's clones, read-only (a clone only)
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
-    ghm away "<task>" [--repo <folder>] [--max-usd 5] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
+    ghm away "<task>" [--repo <folder>] [--max-usd 500] ...   a capped headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
     ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
                                      factory worked by capped runs, proved by code, landed as PRs (kits/loom/factory)
@@ -597,9 +600,10 @@ def stand_ins(folder: Path) -> str:
     return os.environ.get("PATH", "") + os.pathsep + str(folder)
 
 
-def rehearse(repo: Path, folder: Path) -> str:
+def rehearse(repo: Path, folder: Path, lent: set) -> str:
     """Apply what the workspace recorded to an empty folder, so what GithubMaster writes there is known exactly.
-    Returns what a step that stopped said, '' when none did."""
+    Returns what a step that stopped said, '' when none did. A file of the owner's a piece had to read is lent to the
+    folder and named in `lent`: it is not one GithubMaster wrote."""
     subprocess.run(["git", "init", "-q", str(folder)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
     said, steps = [], []
     if (repo / "config" / "stack.txt").is_file():
@@ -612,9 +616,16 @@ def rehearse(repo: Path, folder: Path) -> str:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as bin_dir:
         env = {**os.environ, "PATH": stand_ins(Path(bin_dir))}
         for step in steps:
+            run = lambda env: subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",  # noqa: E731, B023
+                                             errors="replace", stdin=subprocess.DEVNULL, env=env, timeout=ALONE_TIMEOUT)
             try:
-                done = subprocess.run([sys.executable, "-B", *step], capture_output=True, text=True, encoding="utf-8",
-                                      errors="replace", stdin=subprocess.DEVNULL, env=env, timeout=ALONE_TIMEOUT)
+                done = run(env)
+                if done.returncode and (repo / "README.md").is_file() and not (folder / "README.md").exists():
+                    shutil.copyfile(repo / "README.md", folder / "README.md")      # recall.situate stops without one
+                    lent.add("README.md")
+                    done = run(env)
+                if done.returncode:            # a stand-in some installer saw through (graphify.cloud asks for its mcp): with
+                    done = run(None)           # the PC's own programs that piece waits and the rest is written (2026-12-26)
             except subprocess.TimeoutExpired:
                 said.append(f"{Path(step[0]).name} was still running after {ALONE_TIMEOUT} seconds and was stopped")
                 continue
@@ -628,6 +639,24 @@ def read_json(path: Path) -> dict:
         return json.loads(path.read_text(encoding="utf-8-sig")) if path.is_file() else {}
     except ValueError:
         return {}
+
+
+def off_the_board(repo: Path) -> dict | None:
+    """The settings.json this workspace would have with every hook of its switchboard back as a plain one (as `ghm
+    context release` does, on a copy); None without a switchboard. Uninstall needs it (2026-12-26): a hook of the
+    person's own that sat on the board was dropped with it, and a board made by `ghm context adopt`, which no stack
+    records, stayed wired to the hooks uninstall had deleted, so a guard among them refused every call."""
+    if not read_json(repo / ".claude" / "switchboard.json").get("slots"):
+        return None
+    sys.path.insert(0, str(home() / "loadout"))
+    from settings_merge import piece
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        for name in ("settings.json", "switchboard.json"):
+            if (repo / ".claude" / name).is_file():
+                (Path(tmp) / ".claude").mkdir(exist_ok=True)
+                shutil.copyfile(repo / ".claude" / name, Path(tmp) / ".claude" / name)
+        piece(tool(BOARD_TOOL)).release(Path(tmp))
+        return read_json(Path(tmp) / ".claude" / "settings.json")
 
 
 def unwire(settings: dict, written: dict) -> tuple[dict, int]:
@@ -655,6 +684,10 @@ def unwire(settings: dict, written: dict) -> tuple[dict, int]:
             if settings.get(section, {}).get(key) == value:
                 del settings[section][key]
                 taken += 1
+    for key, value in written.items():         # one setting on its own: outputStyle, statusLine, agent, autoCompactEnabled
+        if key not in ("$schema", "hooks", "permissions", "env", "enabledPlugins") and settings.get(key) == value:
+            del settings[key]                  # seven stacks left theirs behind until 2026-12-26
+            taken += 1
     for section in ("hooks", "permissions", "env", "enabledPlugins"):
         if isinstance(settings.get(section), dict) and not any(settings[section].values()):
             del settings[section]
@@ -710,6 +743,44 @@ def uninstall(argv: list) -> int:
     return take_out(given.repo.resolve(), given.yes)
 
 
+def empty_shell(repo: Path, path: Path) -> bool:
+    """A settings file with nothing left in it but its frame, that git does not track: `uninstall` left two such behind
+    in a folder that had neither before (2026-12-26). A tracked one stays, for its owner to see in the diff."""
+    held = {key: value for key, value in read_json(path).items() if key != "$schema" and value not in ({}, [], None)}
+    known = subprocess.run(["git", "-C", str(repo), "ls-files", "--error-unmatch", "--", path.relative_to(repo).as_posix()],
+                           capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).returncode == 0
+    return not held and not known
+
+
+ADDED_LINE = re.compile(rb"- `([^`]+)`: added by [^;`]+; that piece's docstring in GithubMaster says what it is\.\r?\n?")
+
+
+def less_added(readme: Path) -> bytes:
+    """A folder's README without the lines settings_merge.name_in_readme added for a file or folder that is gone, and
+    without the blank line it put before each. Anything else in it is the owner's and stays, byte for byte."""
+    out: list = []
+    for line in readme.read_bytes().splitlines(keepends=True):
+        named = ADDED_LINE.fullmatch(line)
+        if not named or (readme.parent / named[1].decode("utf-8", "replace")).exists():
+            out.append(line)
+        elif len(out) > 1 and not out[-1].strip():
+            out.pop()
+    return b"".join(out)
+
+
+def own_git_hooks(repo: Path) -> list:
+    """The files settings_merge.git_hook wrote into the git folder: `uninstall` left them, and a push to main was still
+    refused by a guard nobody could see (2026-12-26). A hook with a line of somebody's own in it is not in the list. Nor
+    is anything from a linked worktree, whose hooks are the main checkout's."""
+    gitdir = repo / ".git"
+    if not gitdir.is_dir():                    # a linked worktree's .git is a file
+        return []
+    line = "# GithubMaster: runs the guard copied into the git folder."
+    hooks = [path for path in sorted((gitdir / "hooks").glob("pre-*")) if path.is_file()
+             and len(text := path.read_text(encoding="utf-8", errors="replace").splitlines()) == 4 and text[1].startswith(line)]
+    return hooks + sorted((gitdir / "ghm-githooks").glob("*.py"))
+
+
 def take_out(repo: Path, really: bool) -> int:
     """One workspace: rehearse, then take out what the rehearsal wrote and nothing else (the docstring)."""
     if not has_ghm(repo):
@@ -718,17 +789,24 @@ def take_out(repo: Path, really: bool) -> int:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         folder = Path(tmp) / repo.name
         folder.mkdir()
-        trouble = rehearse(repo, folder)
-        written = {path.relative_to(folder).as_posix(): path.read_bytes() for path in folder.rglob("*")
-                   if path.is_file() and ".git" not in path.relative_to(folder).parts}
+        lent: set = set()
+        trouble = rehearse(repo, folder, lent)
+        # a git hook names its script by the whole path, so the rehearsal's copy names the rehearsal's folder
+        here, there = folder.resolve().as_posix().encode(), repo.resolve().as_posix().encode()
+        written = {path.relative_to(folder).as_posix(): path.read_bytes().replace(here, there) for path in folder.rglob("*")
+                   if path.is_file() and ".git" not in path.relative_to(folder).parts and path.relative_to(folder).as_posix() not in lent}
         settings_written = {name: read_json(folder / name) for name in (".claude/settings.json", ".claude/settings.local.json")}
+        settings_written[".claude/settings.json"] = off_the_board(folder) or settings_written[".claude/settings.json"]
         mcp_written = read_json(folder / ".mcp.json").get("mcpServers", {})
         hooks_path = subprocess.run(["git", "-C", str(folder), "config", "--get", "core.hooksPath"], capture_output=True,
                                     text=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).stdout.strip()
     delete, edit, kept, changes = [], {}, [], []
+    plain = off_the_board(repo)
+    board = [repo / ".claude" / name for name in ("hooks/switchboard.py", "switchboard.json")] if plain is not None else []
+    delete += [path for path in board if path.is_file()]
     for rel, content in sorted(written.items()):
         path = repo / rel
-        if rel in settings_written or rel == ".mcp.json" or not path.is_file():
+        if rel in settings_written or rel == ".mcp.json" or not path.is_file() or path in delete:
             continue
         if rel in ("config/stack.txt", ".claude/preset.txt") or path.read_bytes() == content:
             delete.append(path)
@@ -742,9 +820,10 @@ def take_out(repo: Path, really: bool) -> int:
     for name, wrote in settings_written.items():
         path = repo / name
         if path.is_file():
-            settings, taken = unwire(read_json(path), wrote)
+            back = plain if name == ".claude/settings.json" else None       # its hooks plain again: the board goes
+            settings, taken = unwire(read_json(path) if back is None else back, wrote)
             taken += drop_dead(settings, [p.relative_to(repo).as_posix() for p in delete])
-            if taken:
+            if taken or back is not None:
                 edit[path] = json.dumps(settings, indent=2) + "\n"
                 changes.append(f"{taken} hook groups, rules and settings GithubMaster wrote taken out of {name}")
     if mcp_written and (repo / ".mcp.json").is_file():
@@ -755,10 +834,15 @@ def take_out(repo: Path, really: bool) -> int:
         if gone:
             edit[repo / ".mcp.json"] = json.dumps(servers, indent=2) + "\n"
             changes.append(f"MCP servers {', '.join(gone)} taken out of .mcp.json")
+    delete += own_git_hooks(repo)
     print(f"{repo}:")
     print("".join(f"  delete  {path.relative_to(repo).as_posix()}\n" for path in delete), end="")
     print("".join(f"  edit    {line}\n" for line in changes), end="")
     print("".join(f"  keep    {rel} (changed since GithubMaster wrote it: yours to look at)\n" for rel in kept), end="")
+    listed = [readme for readme in sorted({parent / "README.md" for path in delete if ".git" not in path.relative_to(repo).parts
+                                           for parent in path.parents if parent == repo or repo in parent.parents})
+              if readme.is_file() and readme not in delete and any(ADDED_LINE.fullmatch(line) for line in readme.read_bytes().splitlines(keepends=True))]
+    print("".join(f"  edit    the lines for what goes taken out of {path.relative_to(repo).as_posix()}\n" for path in listed), end="")
     if hooks_path:
         print(f"  git     core.hooksPath ({hooks_path}) unset")
     if trouble:
@@ -766,19 +850,24 @@ def take_out(repo: Path, really: bool) -> int:
     if not really:
         print("WOULD DO the above. Nothing was changed: add --yes to do it.")
         return 0
-    saved = backup(repo, delete + list(edit), "uninstall")
+    saved = backup(repo, delete + list(edit) + listed, "uninstall")
     for path in delete:
         path.unlink()
     for path, text in edit.items():
         path.write_text(text, encoding="utf-8")
+    shells = [path for path in edit if path.suffix == ".json" and empty_shell(repo, path)]
+    for path in shells:                        # a file GithubMaster made, with nothing of anybody's left in it
+        path.unlink()
     if hooks_path and subprocess.run(["git", "-C", str(repo), "config", "--get", "core.hooksPath"], capture_output=True,
                                      text=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT).stdout.strip() == hooks_path:
         subprocess.run(["git", "-C", str(repo), "config", "--unset", "core.hooksPath"], stdin=subprocess.DEVNULL,
                        timeout=GIT_TIMEOUT)
-    for path in sorted({p.parent for p in delete}, key=lambda p: len(p.parts), reverse=True):
-        while path != repo and path.is_dir() and not any(path.iterdir()):
+    for path in sorted({p.parent for p in delete + shells}, key=lambda p: len(p.parts), reverse=True):
+        while path not in (repo, repo / ".git" / "hooks") and path.is_dir() and not any(path.iterdir()):
             path.rmdir()
             path = path.parent
+    for path in listed:
+        path.write_bytes(less_added(path))
     untrack(repo)
     print(f"UNINSTALLED from {repo}." + (f" Everything changed is saved in {saved}" if saved else ""))
     return 0
@@ -1058,8 +1147,8 @@ def standing(repo: Path) -> dict:
         found = [f"doctor      could not examine this workspace: {type(error).__name__}: {error}"]
     record = repo / ".claude" / "preset.txt"
     out["preset"] = (record.read_text(encoding="utf-8").split() or [None])[0] if record.is_file() else None
-    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line)[0],
-                      "remedy": said(doctor.remedy(line)[1], repo)} for line in found]
+    out["faults"] = [{"line": line, "kind": line[:12].strip(), "fix_does_it": doctor.remedy(line, repo)[0],
+                      "remedy": said(doctor.remedy(line, repo)[1], repo)} for line in found]
     out["alive"] = not found
     if any(fault["fix_does_it"] for fault in out["faults"]):
         out["next"], out["next_why"] = said("ghm fix {ws}", repo), "repairs what it can, then says what is left"
@@ -1143,12 +1232,14 @@ NO_JSON = {"serve": "stays running", "workbench": "stays running", "mcp": "stays
 
 
 def enveloped(argv: list, wrap: bool = False) -> int:
-    """Any command as one JSON document, so a program or an agent reads `ok`, `exit`, `verdict` (the last line, where
-    every tool here puts its verdict) and `next`, and never parses prose. Two ways to ask:
+    """Any command as one JSON document, so a program or an agent reads `ok`, `exit`, `answer`, `verdict` and `next`, and
+    never parses prose. A command that baton/stations.txt knows how to read has an `answer` (clear, found, unsure or
+    broke) and the line that says it as its `verdict`; for any other, that is the last line that is no `next:` hint. Until
+    2026-12-24 it was the last line whatever it said, so a broken workspace's verdict was `next: ghm fix ...`. Two ways to ask:
     `ghm --json <command...>` (wrap): the command run as it is, always in the envelope;
     `ghm <command> ... --json`: its own JSON where it has one (`api`, `tune`, `fit`, `sync`, `context show|rent`, `chain
     run`; bare `ghm` is `api here`, `help` and `contract` are `api commands`, `version` and `where` give one key), else
-    the envelope. The envelope: {"command", "exit", "ok", "verdict", "lines", "errors", "next", "contract"}, and "data"
+    the envelope. The envelope: {"command", "exit", "ok", "answer", "verdict", "lines", "errors", "next", "contract"}, and "data"
     when the command printed JSON itself. `next` is the command its last `next:` line names, `contract` the CONTRACT.md
     rows of its word. The command runs alone (no stdin, so nothing can wait for an answer). The lines are the words a
     person reads, never a second version of them, so a program and a person cannot be told two things."""
@@ -1156,7 +1247,7 @@ def enveloped(argv: list, wrap: bool = False) -> int:
     word = rest[0] if rest else ""
     if word in NO_JSON:
         told = f"REFUSED: ghm {word} {NO_JSON[word]}: there is no one JSON document to give"
-        print(json.dumps({"command": ["ghm", *rest], "exit": 1, "ok": False, "verdict": told, "lines": [], "errors": [],
+        print(json.dumps({"command": ["ghm", *rest], "exit": 1, "ok": False, "answer": "broke", "verdict": told, "lines": [], "errors": [],
                           "error": told.removeprefix("REFUSED: "), "usage": f"ghm {word} (without --json)"}))
         return 1
     if not wrap and word in ("", "help", "contract", "version", "where") and len(rest) <= 1:
@@ -1174,7 +1265,12 @@ def enveloped(argv: list, wrap: bool = False) -> int:
     lines = stdout.splitlines()
     said = [line for line in lines + (errors if code else []) if line.strip()]
     told = [line.split("next:", 1)[1].strip() for line in lines if line.lstrip().startswith("next:")]
-    out = {"command": ["ghm", *rest], "exit": code, "ok": code == 0, "verdict": said[-1].strip() if said else "",
+    sys.path.insert(0, str(home() / "loadout"))
+    import batonGHM
+    known = batonGHM.answer_for(rest, code, stdout, "\n".join(errors))
+    last = next((line for line in reversed(said) if not line.lstrip().startswith("next:")), said[-1] if said else "")
+    out = {"command": ["ghm", *rest], "exit": code, "ok": code == 0, "answer": known["verdict"] if known else None,
+           "verdict": known["say"] if known else last.strip(),
            "lines": lines, "errors": errors, "next": re.split(r"\s{2,}\(", told[-1])[0] if told else "",
            "contract": [row["command"] for row in commands() if word in verbs_of(row)]}
     try:
@@ -1244,8 +1340,8 @@ def fix(argv: list) -> int:
     if not before:
         print(f"{repo.as_posix()}: alive\nNOTHING TO FIX")
         return 0
-    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line)[0] else 'yours'}: "  # noqa: E731
-                                  f"{said(doctor.remedy(line)[1], repo)}\n" for line in found)
+    lines = lambda found: "".join(f"    {line}\n        {'fix does' if doctor.remedy(line, repo)[0] else 'yours'}: "  # noqa: E731
+                                  f"{said(doctor.remedy(line, repo)[1], repo)}\n" for line in found)
     if plan:
         print(f"{repo.as_posix()}: {len(before)} fault{'s' if len(before) > 1 else ''}\n{lines(before)}PLAN ONLY: nothing was changed")
         return 0
@@ -1254,7 +1350,7 @@ def fix(argv: list) -> int:
     did += [f"took the twin hook {name} out of .claude/settings.local.json" for name in doctor.untwin(repo)]
     again = (["applyGHM.py", str(repo)], "stack") if apply.chosen(repo)[0] else \
             (["presets/presetGHM.py", *recorded_preset(repo)], "preset") if recorded_preset(repo) else None
-    if any(doctor.remedy(line)[0] for line in doctor.faults(repo)) and again:
+    if any(doctor.remedy(line, repo)[0] for line in doctor.faults(repo)) and again:
         done = subprocess.run([sys.executable, "-B", str(tool(again[0][0])), *again[0][1:]], capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
         last = ((done.stdout if not done.returncode else done.stderr or done.stdout).strip().splitlines() or ["no output"])[-1]
@@ -1490,6 +1586,7 @@ REPORTS = {
     "fulluse": ("bench/fulluseGHM.py", "how much of GithubMaster is in use, in percent"),
     "history": ("bench/historyGHM.py", "git commits by kind of fix, and the piece that stands against each kind now"),
     "idle": ("bench/retireGHM.py", "the pieces nothing uses and nothing measured"),
+    "wakes": ("bench/wakesGHM.py", "what wakes each piece, and what Claude did next (wakes asleep, wakes ears)"),
     "ladder": ("bench/ladderGHM.py", "every piece on a ladder of proof, and which to prove next"),
     "lineage": ("bench/lineageGHM.py", "the pieces' family tree: tree, or stale for what has no recent proof"),
     "metabolism": ("bench/metabolismGHM.py", "what each piece saves to disk and who reads it back"),
@@ -1499,6 +1596,7 @@ REPORTS = {
     "oneline": ("bench/oneLineGHM.py", "pieces that cannot be explained in one line"),
     "panel": ("bench/panelGHM.py", "what each preset has for twelve needs, and which it leaves empty"),
     "persona": ("bench/personaGHM.py", "a character sheet for each preset, from its exam runs"),
+    "roundtrip": ("bench/roundtripGHM.py", "every stack: does it go on, live, and come off again (40 s)"),
     "sheets": ("bench/sheetsGHM.py", "a new exam sheet from a repo's own code: <repo> --out <file>"),
     "split": ("bench/splitGHM.py", "where a preset's dollars went, turn by turn: --sheet --model"),
     "touch": ("bench/touchGHM.py", "the pieces that touch a file or a function: <file or function>"),
@@ -1512,6 +1610,9 @@ def main(argv: list | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv[:1] == ["--selftest"]:
         return selftest()
+    plain_terminal()
+    if argv and argv[0] != argv[0].lower() and argv[0].lower() in {"help", *(verb for row in commands() for verb in verbs_of(row))}:
+        argv[0] = argv[0].lower()                        # `ghm Doctor`, as a phone's keyboard writes it
     if argv[:1] == ["--json"]:
         return enveloped(argv[1:], wrap=True)
     if wants_json(argv):
@@ -1541,6 +1642,8 @@ def main(argv: list | None = None) -> int:
     handed = handed_over(argv)
     if handed is not None:
         return handed
+    if gone := not_a_folder(argv):
+        raise SystemExit(f"REFUSED: {gone} is not a folder. The workspaces this PC knows: ghm list")
     if word == "where":
         print(home().as_posix())
         return 0
@@ -1572,10 +1675,11 @@ def main(argv: list | None = None) -> int:
         return buttons().main(argv, DATA)
     passing = {"apply": "applyGHM.py", "doctor": "doctorGHM.py", "usage": "usageGHM.py", "away": "awayGHM.py", "preset": "presets/presetGHM.py",
                "spell": "spellGHM.py", "pulse": "pulseGHM.py", "fleet": "fleetGHM.py", "play": "playGHM.py",
-               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "latest": "latestGHM.py",
+               "almanac": "almanacGHM.py", "fortune": "fortuneGHM.py", "baton": "batonGHM.py", "latest": "latestGHM.py",
                "blocked": "blockedGHM.py", "compare": "compareGHM.py", "bisect": "bisectGHM.py", "surface": "goldenGHM.py",
                "quarantine": "quarantineGHM.py", "rhythm": "rhythmGHM.py", "upstream": "upstreamGHM.py",
                "gauntlet": "gauntletGHM.py",
+               "hands": "kits/reflex/route/route.hands/route_hands.py",
                "context": BOARD_TOOL, "cpu": "kits/limit/run/run.cpu/run_cpu.py", "agents": "kits/mirror/mirror/mirror.agents/mirror_agents.py"}
     if word in ("do", "moments"):
         there = next((p for p in (Path.cwd(), *Path.cwd().parents) if (p / ".claude" / "moments" / "moments.py").is_file()), None)
@@ -1590,6 +1694,8 @@ def main(argv: list | None = None) -> int:
             ready_tool().fresh_path()                        # in the registry only, until a new terminal
         if word == "context" and rest == ["--json"]:          # `ghm context --json` is `ghm context show --json`
             rest = ["show", "--json"]
+        if word == "usage" and rest in ([], ["--week"]):
+            rest = [str(here()), *rest]
         code = run_tool(passing[word], *(rest or ([str(Path.cwd())] if word in ("doctor", "pulse", "agents") else
                                              ["show"] if word == "context" else
                                              ["top"] if word == "cpu" else [])))
@@ -1662,6 +1768,9 @@ def main(argv: list | None = None) -> int:
     if word in doors:
         return doors[word](rest)
     refused = f"REFUSED: {word!r} is not a ghm command. `ghm help` lists them."
+    row = next((row for row in commands() if word in verbs_of(row)), None)
+    if row:                                              # `ghm new seed`, `ghm owner`: a command, not all of it
+        refused = f"REFUSED: `ghm {word}` needs more: {row['command']}. The whole of it: ghm help {word}"
     if word not in {verb for row in commands() for verb in verbs_of(row)} and (text := hears(argv)):
         print(text, end="")                              # stdout: what it may have meant; the refusal stays on stderr, exit 1
     raise SystemExit(refused)
@@ -1669,6 +1778,28 @@ def main(argv: list | None = None) -> int:
 
 FOLDER_WORDS = {"doctor": 2, "fix": 2, "go": 2, "track": 2, "usage": 2, "tune": 2, "pulse": 2, "list": 1, "update": 1}   # plain words from
 # which on a line starting so is a sentence: these take one folder (doctor: some), `list` and `update` none
+
+
+FOLDER_AT = {"usage": 1, "pulse": 1, "tune": 1, "agents": 1, "uninstall": 1, "track": 1, "plan": 1, "fix": 1,      # where a
+             ("context", "show"): 2, ("cpu", "map"): 2, ("api", "here"): 2, ("api", "plan"): 2, ("api", "usage"): 2}  # folder is typed
+
+
+def not_a_folder(argv: list) -> str:
+    """The folder a command was given when it is not there, else "". Until 2026-12-26 a mistyped path was read as an empty
+    workspace: `usage` and `pulse` found no sessions, `track` listed it, `plan` planned for it and `tune` ended in a
+    traceback. `untrack` takes one that is gone, and `doctor` names each of the folders it is given."""
+    at = FOLDER_AT.get(argv[0]) or FOLDER_AT.get(tuple(argv[:2]))
+    given = argv[at] if at and len(argv) > at else "-"
+    return "" if given.startswith("-") or Path(given).is_dir() else given
+
+
+def plain_terminal() -> None:
+    """A terminal that cannot print a letter (an ASCII locale, cp1252) shows its code instead of ending in a traceback,
+    here and in every tool started from here."""
+    for out in (sys.stdout, sys.stderr):
+        if out is not None and hasattr(out, "reconfigure") and (out.encoding or "").lower().replace("-", "") != "utf8" and out.errors == "strict":
+            out.reconfigure(errors="backslashreplace")
+            os.environ.setdefault("PYTHONIOENCODING", f"{out.encoding}:backslashreplace")
 
 
 def a_sentence(argv: list) -> bool:
@@ -1757,7 +1888,8 @@ def selftest() -> int:
     import io
 
     problems, real = [], DATA
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    from concurrent.futures import ThreadPoolExecutor
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, ThreadPoolExecutor(1) as beside:
         DATA = Path(tmp) / "data"
         os.environ["GHM_HOME"] = str(Path(tmp) / "another-pc" / "GithubMaster")
         os.environ["GHM_OWNER"] = "Zed"
@@ -1767,6 +1899,14 @@ def selftest() -> int:
             os.environ.pop("GHM_HOME", None)
             if home() != SOURCE:
                 problems.append(f"a clone is not its own home: {home()}")
+            # the preset-only workspace (below) shares nothing with the others, so its child processes run beside the rest:
+            # in turn they were 2 s of 8, and the speed proof passed or failed by the machine's load (2026-12-26)
+            only = Path(tmp) / "preset-only"
+            only.mkdir()
+            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+            settled = dict(os.environ)           # as it is now: a later case changes PATH for a while
+            applied = beside.submit(subprocess.run, [sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only",
+                                    str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
             if not any(row["name"] == "lean" and row["pieces"] for row in api("stacks", [])):
                 problems.append("api stacks did not list lean with its pieces")
             # `ghm run`: every report it lists is there and has a page, one that is not listed is refused by name
@@ -1908,11 +2048,7 @@ def selftest() -> int:
                 problems.append(f"ghm fix on an alive workspace did not say NOTHING TO FIX: {again.getvalue()!r}")
             # a workspace with a preset and no stack: `ghm apply` has nothing to apply, so fix applies the recorded
             # preset again, and its plan names that command (until 2026-12-18 it fixed only the doctor's own repairs)
-            only = Path(tmp) / "preset-only"
-            only.mkdir()
-            subprocess.run(["git", "init", "-q", str(only)], capture_output=True, stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
-            subprocess.run([sys.executable, "-B", str(tool("presets/presetGHM.py")), "apply", "stub-only", str(only)],
-                           capture_output=True, stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
+            applied.result()
             gone = only / ".claude" / "hooks" / "shutdown_stub.py"
             gone.unlink(missing_ok=True)
             with contextlib.redirect_stdout(io.StringIO()) as planned:
@@ -1927,11 +2063,8 @@ def selftest() -> int:
             gone.unlink(missing_ok=True)
             start = lambda: subprocess.run([sys.executable, "-B", str(tool("doctorGHM.py")), "--start", str(only)],  # noqa: E731
                                            capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT)
-            first, second = start(), start()
-            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
-                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
-                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
+                                           stdin=subprocess.DEVNULL, timeout=ALONE_TIMEOUT, env=settled)
+            started = beside.submit(lambda: (start(), start()))        # judged at the end
             rows = tuned({"sources": {"result:Bash": {"tokens": 900, "rent": 9000}, "hook_success:Stop": {"tokens": 5, "rent": 50},
                                       "hook_success:PreToolUse:Bash": {"tokens": 40, "rent": 400}}},
                          {"board": {"slots": [{"id": "PreToolUse:a", "event": "PreToolUse"}, {"id": "PreToolUse:b", "event": "PreToolUse", "mode": "quiet"},
@@ -1969,9 +2102,19 @@ def selftest() -> int:
             hook_copy = next(iter(sorted((repo / ".claude" / "hooks").glob("*.py"))), None)
             if hook_copy:
                 hook_copy.write_text(hook_copy.read_text(encoding="utf-8") + "# the owner's edit\n", encoding="utf-8")
+            own_settings = read_json(repo / ".claude" / "settings.json")     # a hook of the owner's own, then `ghm context adopt`
+            own_settings.setdefault("hooks", {}).setdefault("Stop", []).append(
+                {"hooks": [{"type": "command", "command": "python tools/mine.py"}]})
+            (repo / ".claude" / "settings.json").write_text(json.dumps(own_settings), encoding="utf-8")
+            subprocess.run([sys.executable, "-B", str(tool(BOARD_TOOL)), "adopt", str(repo)], capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=GIT_TIMEOUT)
+            boarded = (repo / ".claude" / "switchboard.json").is_file()
             with contextlib.redirect_stdout(io.StringIO()):
                 take_out(repo, True)
             settings = read_json(repo / ".claude" / "settings.json")
+            left = [hook.get("command") for groups in settings.pop("hooks", {}).values() for group in groups for hook in group["hooks"]]
+            if not boarded or left != ["python tools/mine.py"] or (repo / ".claude" / "switchboard.json").exists():
+                problems.append(f"uninstall on a switchboard did not leave the owner's own hook, plain and alone: {left}")
             if settings.get("hooks") or (repo / "config" / "stack.txt").exists() or not mine.is_file():
                 problems.append(f"uninstall --yes left hooks or the record, or took the owner's file: {settings.get('hooks')}")
             if hook_copy and not hook_copy.is_file():
@@ -2013,6 +2156,10 @@ def selftest() -> int:
             if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
                     or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
+            first, second = started.result()
+            if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
+                    or "ghm fix repaired" not in first.stdout or second.stdout.strip():
+                problems.append(f"the doctor's start hook did not run ghm fix in one line, then keep quiet: {first.stdout!r} {second.stdout!r}")
         finally:
             DATA = real
             os.environ.pop("GHM_OWNER", None)
@@ -2029,6 +2176,31 @@ def selftest() -> int:
     taken = drop_dead(left, [".claude/hooks/a.py"])
     if taken != 3 or left != {"hooks": {"Stop": mine}}:
         problems.append(f"drop_dead took {taken} hooks and left {left}")
+    # one setting on its own goes when it still holds what the rehearsal wrote, and stays when the owner changed it
+    left, taken = unwire({"outputStyle": "Emote", "agent": "mine", "model": "x"}, {"$schema": "s", "outputStyle": "Emote", "agent": "lead"})
+    if taken != 1 or left != {"agent": "mine", "model": "x"}:
+        problems.append(f"unwire took {taken} single settings and left {left}")
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        repo = Path(tmp)
+        (repo / ".git" / "hooks").mkdir(parents=True)
+        (repo / ".git" / "ghm-githooks").mkdir()
+        ours = "#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. x\nPY=x\nexec x\n"
+        for name, text in (("pre-push", ours), ("pre-commit", ours + "make lint\n"), ("pre-rebase", "#!/bin/sh\nexit 0\n")):
+            (repo / ".git" / "hooks" / name).write_text(text, encoding="utf-8")
+        (repo / ".git" / "ghm-githooks" / "a.py").write_text("", encoding="utf-8")
+        (repo / "kept").mkdir()
+        tail = "`: added by x.y; that piece's docstring in GithubMaster says what it is.\n"
+        (repo / "README.md").write_text(f"# Mine\n\n- `lost/{tail}\n- `kept/{tail}\n- `lost/`: my own line\n", encoding="utf-8", newline="\n")
+        if less_added(repo / "README.md").decode() != f"# Mine\n\n- `kept/{tail}\n- `lost/`: my own line\n":
+            problems.append(f"uninstall's README edit is wrong: {less_added(repo / 'README.md')}")
+        if [path.name for path in own_git_hooks(repo)] != ["pre-push", "a.py"]:
+            problems.append(f"uninstall's own git hooks are misjudged: {own_git_hooks(repo)}")
+        missing = str(repo / "no such")
+        for words in (["usage", missing], ["track", missing], ["plan", missing], ["uninstall", missing], ["tune", missing]):
+            if not not_a_folder(words):
+                problems.append(f"`ghm {' '.join(words[:1])}` takes a folder that is not there")
+        if not_a_folder(["usage", str(repo)]):
+            problems.append("a folder that is there was refused")
     for line in problems:
         print("  " + line, file=sys.stderr)
     print("GHM " + ("FAILED" if problems else "OK"))

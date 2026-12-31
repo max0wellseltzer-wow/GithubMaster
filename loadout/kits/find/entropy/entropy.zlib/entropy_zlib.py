@@ -24,6 +24,7 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
     sys.path += [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
+CODE = (".py", ".js", ".ts", ".jsx", ".tsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".rb", ".c", ".cpp", ".h", ".cs", ".sh", ".php")
 MIN = 2000                  # bytes: smaller files cost little however they compress
 SHOWN = 20                  # the largest flagged files are printed, the rest counted
 
@@ -43,7 +44,7 @@ def flagged(top: Path, files: list | None = None) -> list:
         lines = raw.decode("utf-8", errors="replace").splitlines() or [""]
         ratio = len(zlib.compress(raw)) / len(raw)
         mean, longest = len(raw) / len(lines), max(map(len, lines))
-        why = [w for w, hit in (("ratio %.2f" % ratio, ratio < 0.15), ("avg line %d" % mean, mean > 300),
+        why = [w for w, hit in (("ratio %.2f" % ratio, ratio < 0.15 and not f.endswith(CODE)), ("avg line %d" % mean, mean > 300),
                                 ("longest line %d" % longest, longest > 5000)) if hit]
         if why:
             rows.append((ratio, f, len(raw), ", ".join(why)))
@@ -68,10 +69,12 @@ def selftest() -> int:
     (top / "min.js").write_text("var a=" + ",".join(str(i * 7919 % 1013) for i in range(3000)) + ";", encoding="utf-8")
     (top / "code.py").write_text("".join(f"def f{i}(x):\n    return x * {i * 31 % 17} + {i}\n\n" for i in range(80)),
                                  encoding="utf-8")
+    (top / "test_much.py").write_text("".join(f"def test_{i}():\n    assert run({{'user': 'a', 'repo': 'b', 'number': {i}}}) == expected\n\n" for i in range(200)), encoding="utf-8")
     kit.git(top, "add", ".")
     got = {f: why for _, f, _, why in flagged(top)}
     bad = ["repetitive data not flagged"] * ("data.json" not in got)
     bad += ["minified line not flagged"] * ("min.js" not in got)
+    bad += ["a long test written by hand was called generated"] * ("test_much.py" in got)
     bad += ["normal code flagged"] * ("code.py" in got)
     # the limits, on text that does not compress (hex of a hash): lines of 300 characters pass, 301 do not (with the newline,
     # an average over 300); a longest line of 5000 passes among short ones, 5001 does not; under 2000 bytes or with a NUL, never

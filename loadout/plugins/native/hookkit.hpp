@@ -31,7 +31,7 @@
 #include <vector>
 
 #ifndef _WIN32
-extern char** environ;                                        // POSIX: the process's variables (unistd.h may not declare it)
+extern "C" char** environ;                                    // POSIX: the process's variables (unistd.h may not declare it)
 #else
 extern "C" __declspec(dllimport) unsigned long __stdcall GetLongPathNameW(const wchar_t*, wchar_t*, unsigned long);
 #endif
@@ -901,6 +901,8 @@ struct Register { Register(const char* name, Hook h) { hooks()[name] = std::move
 extern const char* const OPAQUE;
 std::vector<std::vector<std::string>> commands(const std::string& command, bool slashes = false);
 std::vector<std::vector<std::string>> typed(const std::string& command);     // mainpush_refuse.py's typed(): paths kept
+std::string posix(const std::string& command);                               // a PowerShell line in Bash words
+std::vector<std::pair<std::string, bool>> lines(const Json& ev);             // mainpush_refuse.py's lines(), through as_bash()
 bool fits(const std::string& name, const std::string& pattern);              // fnmatch.fnmatchcase(name, pattern)
 
 }  // namespace kit

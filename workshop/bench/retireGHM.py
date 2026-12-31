@@ -27,8 +27,10 @@ Cost to a session: nothing, it runs only when asked, reads files, writes none. S
 
     python -B workshop/bench/retireGHM.py unheard [--days 30] [--projects DIR]   (idea #56, `ghm prune`)
 usage input from real sessions: every piece a tracked workspace installs (its .claude/settings.json names the piece's
-folder or script) whose name no transcript of the last N days holds (hook output, a command, a skill). A silent hook
-that ran and said nothing is unheard too, so this is a proposal list beside `idle`, never a verdict.
+folder or script, or its moments table has a row for it), by what the ears heard on this computer (loadout/kits/ears.py):
+the ones that woke and changed nothing, and the ones that never spoke. Until 2026-12-26 a piece was heard when its name stood anywhere in a
+transcript, so a session that read a list of pieces kept them all. Only where no ears ran is the transcript asked, and the line says
+so. A piece no dispatcher runs is not heard, so this is a proposal list beside `idle`, never a verdict.
 """
 
 from __future__ import annotations
@@ -92,6 +94,9 @@ def retire_named(repo: Path, piece: str) -> tuple:
 IDLE_HOMES = ("loadout", ".claude", "install", "apps", "config", ".github", "workshop/bench", "workshop/build",
               "cloud-environment")
 IDLE_KINDS = {".py", ".json", ".txt", ".js", ".ts", ".sh", ".ps1", ".toml", ".yml", ".yaml", ""}
+# Files that list pieces and run none: the speed budget, what people say when they look for one, the needs a preset covers, and
+# the synth's picture of the repo, which name nearly every piece (they made `retireGHM idle` say 0 of 344, 2026-12-26).
+IDLE_LISTS = ("workshop/bench/speed/budget.json", "loadout/hear.txt", "workshop/bench/panelGHM.py", "apps/modular/")
 
 
 def idle_code(path: Path, text: str) -> str:
@@ -106,7 +111,7 @@ def idle_code(path: Path, text: str) -> str:
 
 def retire_idle(repo: Path, usage: str) -> list:
     """Pieces with nothing for or against them: no preset, stack, tool or other piece in use names them or their script in
-    its code (docstrings, comments, notes, maps and the speed budget do not count, nor does a piece that is idle itself),
+    its code (docstrings, comments, notes, maps and IDLE_LISTS do not count, nor does a piece that is idle itself),
     the bench has no row naming them, and their own install.py says "Measured: not measured" (or "nothing"), or has no
     Measured line at all (2026-12-18: 97 pieces had none and were missed). Not a verdict: an idle piece may be good and
     unused; it is the list a person reads to keep (with a reason) or retire (renames.txt, Max's word).
@@ -117,7 +122,7 @@ def retire_idle(repo: Path, usage: str) -> list:
     by_name, corpus, scripts = {p.name: p for p in pieces}, [], Counter()
     for home in IDLE_HOMES:
         for f in (repo / home).rglob("*"):
-            if (f.is_file() and f.suffix in IDLE_KINDS and f.name != "budget.json"
+            if (f.is_file() and f.suffix in IDLE_KINDS and not f.relative_to(repo).as_posix().startswith(IDLE_LISTS)
                     and not {"archive", "node_modules"} & set(f.parts)):
                 scripts[f.name] += "loadout" in f.parts
                 try:
@@ -164,6 +169,13 @@ def retire_unheard(installed: dict, transcripts: list, days: float = 30, now: fl
     return {ws: [p for p in pieces if p not in heard.get(ws, "")] for ws, pieces in installed.items()}
 
 
+def retire_ears(pieces: list, found: dict) -> tuple:
+    """(woke and changed nothing, never spoke) of these pieces, from wakesGHM.by_piece's tally: a mention is no use."""
+    from wakesGHM import ears
+    told = {p: sum(found[p]["came"][o] for o in ears.UNUSED) for p in pieces if p in found and not ears.used(found[p])}
+    return [(p, n) for p, n in told.items() if n], [p for p in pieces if p not in found or set(found[p]["came"]) == {"silent"}]
+
+
 def retire_unheard_inputs(projects: Path) -> tuple:
     """The tracked workspaces (~/.githubmaster/workspaces.txt, else this repo) with the piece names their settings
     name, and their transcripts (~/.claude/projects/<path with / as ->/*.jsonl)."""
@@ -177,7 +189,11 @@ def retire_unheard_inputs(projects: Path) -> tuple:
     for ws in spaces:
         settings = ws / ".claude/settings.json"
         text = settings.read_text(encoding="utf-8", errors="ignore") if settings.is_file() else ""
-        installed[str(ws)] = sorted(n for n in names if n in text or n.replace(".", "_") in text)
+        try:                                                       # the sleeping pieces: one hook in the settings, a row each
+            rows = {r["piece"] for r in json.loads((ws / ".claude/moments/moments.json").read_text(encoding="utf-8"))["rows"]}
+        except (OSError, ValueError, KeyError, TypeError):
+            rows = set()
+        installed[str(ws)] = sorted(n for n in names if n in rows or n in text or n.replace(".", "_") in text)
         folder = projects / re.sub(r"[^A-Za-z0-9]", "-", str(ws))
         transcripts += [(f, str(ws)) for f in folder.glob("*.jsonl")]
     return installed, transcripts
@@ -471,7 +487,15 @@ def retire_main() -> int:
         opt = lambda k, d: argv[argv.index(k) + 1] if k in argv else d  # noqa: E731
         days = float(opt("--days", 30))
         installed, transcripts = retire_unheard_inputs(Path(opt("--projects", Path.home() / ".claude/projects")))
-        got = retire_unheard(installed, transcripts, days)
+        import wakesGHM
+        found = wakesGHM.by_piece(wakesGHM.ears.tally(days))
+        for ws, pieces in installed.items() if found else ():
+            dull, mute = retire_ears(pieces, found)
+            print(f"{ws}: of {len(pieces)} installed pieces, in {days:g} days on this computer, {len(dull)} woke and changed nothing, {len(mute)} never spoke")
+            print("".join(f"  {p}: nothing came of {n}\n" for p, n in dull) + "".join(f"  {p}: never spoke\n" for p in mute), end="")
+        got = {} if found else retire_unheard(installed, transcripts, days)
+        if got:
+            print("no ears have run on this computer: a name anywhere in a transcript counts as heard, a mention too")
         for ws, pieces in got.items():
             n = sum(1 for _, w in transcripts if w == ws)
             print(f"{ws}: {len(pieces)} of {len(installed[ws])} installed pieces unheard in {n} transcripts, {days:g} days"
@@ -600,6 +624,9 @@ def retire_selftest() -> int:
         (root / "loadout/presets/use/p.json").write_text('{"pieces": ["a.used"]}', encoding="utf-8")
         (root / "workshop/maps").mkdir(parents=True)
         (root / "workshop/maps/PIECES.md").write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")   # docs name all
+        for listed in ("workshop/bench/speed/budget.json", "loadout/hear.txt", "apps/modular/page/modules.json"):    # lists run nothing
+            (root / listed).parent.mkdir(parents=True, exist_ok=True)
+            (root / listed).write_text("a.idle a.used a.rows a.proven a.silent", encoding="utf-8")
         got = retire_idle(root, '{"arm": "x~a.rows"}')
         # 2026-12-24: being talked about is not being used, and two idle pieces that call each other are both idle
         kit = root / "loadout/kits/a"
@@ -622,10 +649,16 @@ def retire_selftest() -> int:
         old.write_text('{"x": "memory.base said hi"}\n', encoding="utf-8")
         os.utime(old, (1, 1))
         got = retire_unheard({"w": ["compact.rejected", "memory.base", "gate.base"]}, [(fresh, "w"), (old, "w")], 30)
+    import wakesGHM
+    said = lambda **came: {"came": wakesGHM.ears.Counter(came), "sessions": {"a"}, "last": "x"}      # noqa: E731
+    two = retire_ears(["a.used", "a.dull", "a.mute", "a.named"], {"a.used": said(changed=1, nothing=9), "a.dull": said(nothing=2, unclear=1), "a.mute": said(silent=3)})
+    bad += [f"ears found {two}"] * (two != ([("a.dull", 2)], ["a.mute", "a.named"]))
     bad += [f"unheard found {got}"] * (got != {"w": ["memory.base", "gate.base"]})
     print("RETIREGHM selftest:", "OK" if not bad else "FAILED: " + "; ".join(bad))
     return 1 if bad else 0
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     sys.exit(retire_selftest()) if sys.argv[1:2] == ["--selftest"] else sys.exit(retire_main())

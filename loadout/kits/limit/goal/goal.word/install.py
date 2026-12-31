@@ -32,6 +32,8 @@ def install(repo: Path) -> None:
     for f in sorted((G / "presets" / "experiments" / "rhythm").glob("*.json")):
         p = json.loads(f.read_text(encoding="utf-8"))
         table[p["name"].lower()] = {"for": p.get("for", ""), "workflow": p.get("workflow", [])}
+    if not table:                               # moved or packed presets left an empty table, and nothing said so (2026-12-24)
+        raise SystemExit("goal.word: no session types in loadout/presets/experiments/rhythm/, so its words would switch nothing")
     (dest / "session_types.json").write_text(json.dumps(table, indent=1), encoding="utf-8")
     settings_merge.merge(repo, {"UserPromptSubmit": [{"hooks": [{"type": "command", "command": HOOK}]}]})
 

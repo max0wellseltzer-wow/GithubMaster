@@ -117,8 +117,8 @@ def stage(name: str, repo: Path) -> None:
         after[name][0].write_text(after[name][1], encoding="utf-8")
 
 
-def play(name: str, base: Path, hooks: dict, env: dict) -> str:
-    """What the piece says at the end of one scene."""
+def play(name: str, base: Path, hooks: dict, env: dict, start=lambda line: {"args": line, "shell": True}) -> str:
+    """What the piece says at the end of one scene. `start`: a command line -> what subprocess.run needs to run it (vaccineGHM's knows Windows)."""
     with tempfile.TemporaryDirectory(prefix="crime", ignore_cleanup_errors=True) as tmp:
         repo, home, log, said = Path(tmp) / "repo", Path(tmp) / "home", Path(tmp) / "t.jsonl", []
         shutil.copytree(base, repo, symlinks=True)
@@ -134,7 +134,7 @@ def play(name: str, base: Path, hooks: dict, env: dict) -> str:
                     continue
                 for command in (h["command"] for h in group["hooks"] if h.get("command")):
                     try:
-                        done = subprocess.run(command.replace("${CLAUDE_PROJECT_DIR}", str(repo)), shell=True, cwd=repo, env=env,
+                        done = subprocess.run(**start(command.replace("${CLAUDE_PROJECT_DIR}", str(repo))), cwd=repo, env=env,
                                               capture_output=True, timeout=30, input=json.dumps(event).encode())
                     except subprocess.TimeoutExpired:
                         continue

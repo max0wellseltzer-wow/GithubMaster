@@ -1,6 +1,6 @@
 """awayGHM - work while you sleep. A headless `claude -p` run on one task, capped, on its own branch, ending in a stub.
 
-    ghm away "<task>" [--repo <folder>] [--max-usd 5|auto] [--max-tokens 2000000] [--max-minutes 120] [--plan-stop 0.97]
+    ghm away "<task>" [--repo <folder>] [--max-usd 500|auto] [--max-tokens 200000000] [--max-minutes 10080] [--plan-stop 0.97]
     ghm away "<task>" --max-usd auto [--turns 40] [--model sonnet] [--price]   the cap priced from the lawbook; --price
                                                          prints it and runs nothing
     python <GithubMaster>/loadout/awayGHM.py "<task>" ...
@@ -47,6 +47,7 @@ import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parent
+USD, TOKENS, MINUTES = 500.0, 200_000_000, 7 * 24 * 60.0     # a run's ends when none are given: very high on purpose (Max, 2026-12-26)
 RULES = ("You are an unattended overnight run on a git branch. Commit your work on this branch in small commits. "
          "Never push, never merge, never touch master. Stop when done or stuck. Your last lines must be "
          "'Next: <what is next>' and 'Needs Max: <what only he can decide or do>' (or 'Needs Max: nothing').")
@@ -79,7 +80,7 @@ def tail(text: str, key: str) -> str:
     return found[-1] if found else ""
 
 
-def run(task: str, repo: Path, max_usd: float = 5.0, max_tokens: int = 2_000_000, max_minutes: float = 120.0,
+def run(task: str, repo: Path, max_usd: float = USD, max_tokens: int = TOKENS, max_minutes: float = MINUTES,
         plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time,
         branch: str = "", base: str = "", sweep: str = "") -> dict:
     """`branch` and `base` are for a caller that runs one job more than once (the factory, kits/loom/factory): the run
@@ -477,9 +478,9 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(prog="ghm away", description="a capped overnight claude run on its own branch")
     ap.add_argument("task")
     ap.add_argument("--repo", type=Path, default=Path.cwd())
-    ap.add_argument("--max-usd", default="5", help="dollars, or auto: priced from the lawbook")
-    ap.add_argument("--max-tokens", type=int, default=2_000_000)
-    ap.add_argument("--max-minutes", type=float, default=120.0)
+    ap.add_argument("--max-usd", default=str(USD), help="dollars, or auto: priced from the lawbook")
+    ap.add_argument("--max-tokens", type=int, default=TOKENS)
+    ap.add_argument("--max-minutes", type=float, default=MINUTES)
     ap.add_argument("--plan-stop", type=float, default=0.97)   # as benchGHM.PLAN_STOP (Max, 2026-12-15)
     ap.add_argument("--turns", type=float, default=40, help="turns the task is expected to take (for --max-usd auto)")
     ap.add_argument("--model", default="sonnet", help="the model whose law prices it (for --max-usd auto)")

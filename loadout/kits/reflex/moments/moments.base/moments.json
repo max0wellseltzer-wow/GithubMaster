@@ -144,7 +144,7 @@
    "on": [
     {
      "event": "PostToolUse",
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell",
      "when": {
       "output": "[\\x1b\\r]",
       "not_command": "# all\\s*$"
@@ -852,7 +852,7 @@
   {
    "piece": "spend.abort",
    "kind": "auto",
-   "moment": "the 41st helper or the 81st web call of a session, or a call past the owner's own .claude/abort.json",
+   "moment": "the 4,001st helper or the 8,001st web call of a session, or a call past the owner's own .claude/abort.json",
    "on": [
     {
      "event": "PreToolUse",
@@ -1606,7 +1606,7 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell|Monitor",
      "when": {
       "command": "kill|stop|crontab"
      }
@@ -1616,7 +1616,7 @@
    "hooks": {
     "PreToolUse": [
      {
-      "matcher": "Bash",
+      "matcher": "Bash|PowerShell|Monitor",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_running.py\" --hook"
      }
     ]

@@ -1,0 +1,1 @@
+edit:loadout/starts/project/project.base/skeleton/* | loadout/starts/project/project.base/new_project.py: skeleton/scratch/ is ignored by .gitignore and tracked by force; re-added or packed through git it is left out, and new projects have no scratch/ | git check-ignore -v --no-index loadout/starts/project/project.base/skeleton/scratch/README.md | cut 2026-12-24

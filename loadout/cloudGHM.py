@@ -413,9 +413,14 @@ def selftest() -> int:
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    if sys.argv[1:2] in (["--help"], ["-h"]):
+        sys.exit(print(__doc__))
     for lent in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_PREFIX"):   # settings_merge.LENT: the folder given is the repo
         os.environ.pop(lent, None)
     if "--selftest" in sys.argv:
         sys.exit(selftest())
+    wrong = [arg for arg in sys.argv[1:] if arg.startswith("-") and arg != "--dry-run"]
+    if wrong:                                   # a slip of the hand is not an order to set the whole container up
+        sys.exit(f"cloudGHM: {wrong[0]} is no option of it; `--dry-run` says each step and runs none, `--help` says the rest")
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
     sys.exit(run(Path(args[0] if args else ".").resolve(), dry="--dry-run" in sys.argv))

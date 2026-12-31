@@ -299,7 +299,7 @@ def main(argv: list | None = None, ask=None) -> int:
     """`ask` is how a person is asked (input, at a terminal). False: nobody is there to answer."""
     ap = argparse.ArgumentParser(description="Apply a stack to a workspace. With no folder: the guide.")
     ap.add_argument("repo", type=Path, nargs="?")
-    ap.add_argument("stack", nargs="?")
+    ap.add_argument("stack", nargs="*", help="one or more, in order (`ghm fit` and `ghm go` may name several)")
     ap.add_argument("--with", dest="extra", action="append", default=[], metavar='"<piece> <arguments>"')
     ap.add_argument("--without", action="append", default=[], metavar="<piece>")
     ap.add_argument("--plan", action="store_true", help="print what would be installed, and install nothing")
@@ -314,6 +314,9 @@ def main(argv: list | None = None, ask=None) -> int:
             print("\n".join(guide()))
         return 0
     repo = a.repo.resolve()
+    if not repo.is_dir():       # until 2026-12-26 a mistyped path was made, filled with a stack and tracked
+        raise SystemExit(f"REFUSED: {repo.as_posix()} is not a folder, so nothing was installed. "
+                         "A new one: ghm new seed <folder> --purpose \"<one sentence>\"")
     try:       # two applies at once on one repo would each write the record from what they read: one stack lost
         import fcntl
         lock = open(Path(tempfile.gettempdir()) / ("ghm-apply-" + hashlib.sha1(str(repo).encode()).hexdigest()), "w")
@@ -334,7 +337,7 @@ def main(argv: list | None = None, ask=None) -> int:
     extra = {**had_extra, **{piece: arguments for piece, arguments in given.items() if arguments or piece not in had_extra}}
     # a bare --with brings a piece back with the arguments it had; to drop those, edit the record
     without = list(dict.fromkeys([piece for piece in had_without if piece not in given] + [piece_named(word) for word in a.without]))
-    stacks, shown = [a.stack] if a.stack else recorded, False
+    stacks, shown = a.stack or recorded, False
     if not stacks:
         print("\n".join(guide()) + "\n")
         ask = input if ask is None and sys.stdin and sys.stdin.isatty() else ask
@@ -360,6 +363,7 @@ def main(argv: list | None = None, ask=None) -> int:
         print("PLAN ONLY: nothing was installed. The same command without --plan installs these.")
         return 0
     settings_merge.start_hook(repo, ready.G / "readyGHM.py")
+    waits = {}              # piece -> the program it cannot be installed without: said at the end, and the rest goes on
     if (repo / RECORD).is_file():
         remember(repo, recorded, had_extra, had_without)    # one note, and a true one, even if a piece stops below
     for at, (piece, arguments, _) in enumerate(rows):
@@ -371,13 +375,21 @@ def main(argv: list | None = None, ask=None) -> int:
             raise SystemExit(f"STOPPED at {piece}: still running after {INSTALL_TIMEOUT} seconds, so it was stopped with "
                              f"every program it started. {at} of {how_many(len(rows))} installed. Run its install.py "
                              "yourself to see what it waits for.") from None
+        lacks = [name for name in ready.missing([piece])] if code else []
+        if lacks:                     # until 2026-12-26 one missing program left the other pieces of the stack out too
+            waits[piece.rsplit("/", 1)[-1]] = lacks[0]
+            continue
         if code:
             remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)    # so the doctor names what is missing
             raise SystemExit(f"STOPPED at {piece}: {at} of {how_many(len(rows))} installed. Fix what it says and run "
                              "this again; nothing is installed twice.")
     remember(repo, list(dict.fromkeys(recorded + stacks)), extra, without)
     settings_merge.name_in_readme(repo, RECORD, "applyGHM.py")
-    print("STACK OK " + ", ".join(stacks))
+    if waits:
+        typed = f'"{repo.as_posix()}"' if " " in repo.as_posix() else repo.as_posix()
+        print("".join(f"WAITS {piece}: it needs {program}, which is not installed\n" for piece, program in waits.items())
+              + f"then: ghm ready {typed} --install-tools, and ghm apply {typed}")
+    print("STACK OK " + ", ".join(stacks) + (f", less {how_many(len(waits))} that {'wait' if len(waits) > 1 else 'waits'} for a program" if waits else ""))
     return 0
 
 
@@ -402,6 +414,12 @@ def selftest() -> int:
         main([str(repo), "lean", "--plan"])
         if any(repo.iterdir()) or "kits/limit/deny/deny.base" not in said.getvalue():
             problems.append("--plan wrote into the workspace, or did not name the pieces")
+        try:                               # `ghm go` and `ghm fit`'s apply line name every stack that fits, in one call
+            main([str(repo), "lean", "quality", "--plan"])
+            if "stack lean, quality," not in said.getvalue():
+                problems.append("two stacks in one call: the plan does not name both")
+        except SystemExit:
+            problems.append("two stacks in one call were refused, so `ghm go` fails on a folder that fits two")
         try:
             main([str(repo)], ask=False)
             problems.append("with nobody to answer and no stack named, something was applied")
@@ -496,13 +514,18 @@ def selftest() -> int:
         main([str(bad), "safe", "--plan"]), main([str(bad), "safe"])
         if "STACK OK" not in said.getvalue() or "WARNING: settings.local.json sets disableAllHooks" not in said.getvalue():
             problems.append("a BOM + CRLF local file was refused, or disableAllHooks went unsaid")
-        out.mkdir(), (Path(tmp) / "link").mkdir(), (Path(tmp) / "link" / ".claude").symlink_to(out)
+        out.mkdir(), (Path(tmp) / "link").mkdir()
         try:
-            main([str(Path(tmp) / "link"), "safe"])
-            problems.append("an install went through a .claude link out of the repo")
-        except SystemExit:
-            if any(out.iterdir()):
-                problems.append("an install wrote through a .claude link out of the repo")
+            (Path(tmp) / "link" / ".claude").symlink_to(out)
+        except OSError:
+            print("applyGHM selftest: NOT RUN here: an install through a .claude link (this account cannot make links: Windows without Developer Mode)")
+        else:
+            try:
+                main([str(Path(tmp) / "link"), "safe"])
+                problems.append("an install went through a .claude link out of the repo")
+            except SystemExit:
+                if any(out.iterdir()):
+                    problems.append("an install wrote through a .claude link out of the repo")
         for line in ("/etc", "\\\\etc", "C:/x", "C:\\x", "C:x", "../../x", "kits/../../x"):   # rooted as Windows reads it, on every OS
             (STACKS / "zz-selftest.txt").write_text(line + "\n", encoding="utf-8")
             try:
@@ -512,6 +535,30 @@ def selftest() -> int:
                 pass
             finally:
                 (STACKS / "zz-selftest.txt").unlink()
+        (STACKS / "zz-selftest.txt").write_text("budget.lean --one two\n", encoding="utf-8")
+        try:
+            if [arguments for _, arguments in read_stack("zz-selftest")] != [["--one", "two"]]:
+                problems.append("a stack line's arguments did not all reach its piece")
+        finally:
+            (STACKS / "zz-selftest.txt").unlink()
+        said.seek(0), said.truncate()
+        if "WARNING" in (main([str(out), "safe", "--plan"]), said.getvalue())[1]:
+            problems.append("a workspace whose hooks are on was told they are off")
+        said.seek(0), said.truncate()
+        main(["--owner", "Zed"])
+        if guide()[0] in said.getvalue() or "called \"Zed\"" not in said.getvalue():
+            problems.append(f"--owner alone printed the guide too: {said.getvalue()[:80]}")
+        answers = iter(["lean", "0 1 999", "y"])
+        first = lineup(["lean"], {}, [])[0][0]
+        if choose(out, {}, [], lambda _: next(answers)) != ("lean", [first]):
+            problems.append("of the numbers 0, 1 and 999 not only the first piece was left out")
+        lost = Path(tmp) / "no-such-folder"
+        try:
+            main([str(lost), "safe"])
+            problems.append("a stack was applied to a folder that is not there")
+        except SystemExit as refusal:
+            if "is not a folder" not in str(refusal) or lost.exists():
+                problems.append(f"a folder that is not there was made, or refused unclearly: {refusal}")
         for name in ("../x", "/etc/x"):
             try:
                 read_stack(name)
