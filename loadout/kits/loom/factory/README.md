@@ -50,7 +50,7 @@ branch, the job waits at `needs-you` with the branch, its commit and its risk, a
 | Queue, event store, dashboard | the issue, one ledger comment on it, a `factory:<stage>` label | `factory.line` |
 | Reconciler | `factory.py plan`: every decision is folded from the ledger | `factory.line` |
 | Recipe: setup, checks, risk | `.claude/factory.json`, plus the gate in `.claude/ship.json` | `factory.recipe` |
-| Sandbox and agent | `ghm away`: a clone that cannot push, capped in dollars, tokens, minutes and plan share | `factory.work` |
+| Sandbox and agent | `ghm away`: a clone that cannot push, capped in minutes (dollars, tokens and plan share only when the recipe says so) | `factory.work` |
 | PR, CI loop, merge, revert | `ship.py` and code that reads the checks | `factory.land` |
 | Learning from past jobs | `factory.py mirror`: every ledger folded, the costliest repeated fault filed as one ticket | `factory.mirror` |
 | Curiosity | `factory.py wonder`: every "not measured" in the repo's text, ranked, the top one filed as an experiment | `factory.wonder` |

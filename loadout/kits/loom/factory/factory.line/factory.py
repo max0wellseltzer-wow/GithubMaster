@@ -7,6 +7,8 @@ event in an append-only ledger kept on the issue itself; one pure function reads
     python .claude/hooks/factory.py tick [--issue N]          plan, then do the due runs here (needs factory.work + .land)
     python .claude/hooks/factory.py board [--md]              every job on one screen: stage, tries, spend, what is next
     python .claude/hooks/factory.py add "<title>" [--body T]  file a ticket (the issue is opened with the label on it)
+    python .claude/hooks/factory.py owed [--top N] [--yes]    in GithubMaster: its open findings that are a ticket's work, as
+                                                             `add` commands; files nothing unless --yes
     python .claude/hooks/factory.py say N "<text>"            answer or steer job N from a terminal (a comment as you)
     python .claude/hooks/factory.py events N                  job N's ledger, one JSON line an event
     python .claude/hooks/factory.py mirror [--json | --file]  what past jobs cost and which faults repeat; --file makes the
@@ -45,9 +47,12 @@ import calendar
 import contextlib
 import hashlib
 import importlib.util
+import io
 import json
 import os
 import re
+import shlex
+import subprocess
 import sys
 import tempfile
 import time
@@ -436,6 +441,55 @@ def hub(top: Path, folder: str = ""):
     return Folder(folder, top, label) if folder else GitHub(top, label)
 
 
+# ---------------------------------------------------------------- GithubMaster's own findings
+
+def owed(top: Path) -> tuple:
+    """([(title, body)], why there are none): what GithubMaster's meters found and name the factory for, when `top` is
+    GithubMaster (its workshop/agents/agentsGHM.py is there). Any other repo has no such list, and that is no fault.
+    UNDONE.md is one finding with a count; its tickets are the bullets under "A session could do it"."""
+    bus = Path(top) / "workshop" / "agents" / "agentsGHM.py"
+    if not bus.is_file():
+        return [], "no workshop/agents/agentsGHM.py in this repo, so nothing here lists work for the factory"
+    ran = subprocess.run([sys.executable, "-B", str(bus), "signals", "--json"], cwd=top, capture_output=True, text=True,
+                         encoding="utf-8", errors="replace", timeout=600)
+    try:
+        items = [item for item in json.loads(ran.stdout) if item["consumer"] == "factory"]
+    except (ValueError, KeyError, TypeError):
+        return [], f"agentsGHM.py signals gave no list: {(ran.stderr or ran.stdout).strip()[-200:]}"
+    out = []
+    for item in items:
+        if item["source"] != "UNDONE":
+            out.append((item["item"][:90], f"{item['item']}. Found by {item['source']}: {item['evidence']}"))
+            continue
+        with contextlib.suppress(OSError):
+            page = (Path(top) / item["evidence"]).read_text(encoding="utf-8", errors="replace")
+            part = re.search(r"^## A session could do it[^\n]*\n(.*?)(?=^## |\Z)", page, re.M | re.S)
+            for said in re.findall(r"^- (.+)$", part.group(1) if part else "", re.M):
+                title = said if len(said) <= 90 else said[:90].rsplit(" ", 1)[0] + " ..."
+                out.append((title, f"{said} (From {item['evidence']}. Done: move the bullet to Done in its card, then rerun collect.py.)"))
+    return out, "" if out else "no open finding names the factory"
+
+
+def show_owed(top: Path, rest: list, me: str, place=None) -> int:
+    """`owed`: each finding as the `add` command that files it. Given a place (--yes) it files them there, but never
+    one whose title is an open ticket."""
+    found, why = owed(top)
+    if place:
+        have = {ticket["title"] for ticket in place.tickets()}
+        found = [row for row in found if row[0] not in have]
+    first = found[:int(rest[rest.index("--top") + 1]) if "--top" in rest else 5]
+    if not first:
+        print(f"factory: nothing owed: {why or 'each one is an open ticket already'}")
+    elif place:
+        for title, body in first:
+            print(f"factory: filed #{place.file(title, body)} {title}")
+    else:
+        print(f"factory: {len(found)} finding(s) are a ticket's work; the first {len(first)}, nothing filed:")
+        print("\n".join(f"{me} add {shlex.quote(title)} --body {shlex.quote(body)}" for title, body in first))
+        print(f"to file these {len(first)}: {me} owed --top {len(first)} --yes")
+    return 0
+
+
 # ---------------------------------------------------------------- the manager
 
 def plan(place, top: Path, now=time.time, only: int = 0) -> list:
@@ -514,8 +568,8 @@ def main(argv: list) -> int:
         at = argv.index("--hub")
         folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
     verb, rest = (argv[0] if argv else ""), argv[1:]
-    if verb not in ("plan", "tick", "board", "add", "say", "events", "mirror", "wonder") or (verb in ("add", "say", "events") and not rest):
-        me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"       # `ghm factory` names itself in its usage
+    me = os.environ.get("FACTORY_ME") or "python .claude/hooks/factory.py"           # `ghm factory` names itself in what it prints
+    if verb not in ("plan", "tick", "board", "add", "owed", "say", "events", "mirror", "wonder") or (verb in ("add", "say", "events") and not rest):
         long, cut = "python .claude/hooks/factory.py", len("python .claude/hooks/factory.py") - len(me)
         print("\n".join(line.replace(long, me) if long in line else line[cut:] if not line[:cut + 8].strip() else line
                         for line in __doc__.split("\n\n")[1].splitlines() if "--selftest" not in line or me == long))
@@ -526,6 +580,8 @@ def main(argv: list) -> int:
         if not wonder:
             raise SystemExit("factory: factory.wonder is not installed (factory_wonder.py beside this file)")
         return wonder.show(lambda: hub(top, folder), rest, top)
+    if verb == "owed":
+        return show_owed(top, rest, me, hub(top, folder) if "--yes" in rest else None)
     place = hub(top, folder)
     number = int(rest[rest.index("--issue") + 1]) if "--issue" in rest else 0
     if verb == "add":
@@ -645,6 +701,26 @@ def selftest() -> int:
             or (got[1], got[101], got[103]) != ((False, 60.0), (True, 0.0), (False, 120.0)))
         asked = fold([{"ev": "picked"}, {"ev": "asked", "question": "?"}, {"ev": "answered", "text": "a"}])
         bad += ["a run that ended in a question was counted as a failed run"] * (asked["tries"] != 0)
+        # GithubMaster's findings: shown as commands, filed only with --yes and once; another repo has none
+        def told(*rest, place=None):
+            with contextlib.redirect_stdout(io.StringIO()) as said:
+                show_owed(top, list(rest), "factory.py", place)
+            return said.getvalue()
+        bad += ["a repo that is not GithubMaster was told of findings"] * ("nothing owed" not in told())
+        (top / "workshop" / "agents").mkdir(parents=True)
+        (top / "UNDONE.md").write_text("## Waits on Max (1)\n\n- his\n\n## A session could do it (2)\n\n- mend `a` it's b\n- two\n\n"
+                                       "## Not sorted (1)\n\n- odd\n", encoding="utf-8")
+        finds = [{"source": s, "item": i, "consumer": c, "evidence": "UNDONE.md"} for s, i, c in (
+            ("UNDONE", "2 items: session", "factory"), ("meter", "three", "factory"), ("meter", "not ours", "loom"))]
+        (top / "workshop" / "agents" / "agentsGHM.py").write_text(
+            f"import sys\nprint({json.dumps(finds)!r} if sys.argv[1:] == ['signals', '--json'] else '')\n", encoding="utf-8")
+        titles = ["mend `a` it's b", "two", "three"]
+        bad += ["the findings are not shown as add commands"] * (
+            [shlex.split(line)[:3] for line in told().splitlines()[1:-1]] != [["factory.py", "add", title] for title in titles])
+        shelf = Folder(Path(tmp) / "owed", None)
+        for _ in range(3):
+            told("--top", "2", "--yes", place=shelf)
+        bad += ["owed --yes did not file each finding once"] * ([x["title"] for x in shelf.tickets()] != titles)
     return hookkit.report("factory", bad)
 
 

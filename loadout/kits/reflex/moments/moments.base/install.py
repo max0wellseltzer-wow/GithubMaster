@@ -59,12 +59,9 @@ def installed(piece: str) -> dict:
         for rel, text in PLANT.get(piece, {}).items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(text, encoding="utf-8")
-        # an empty home: antigram counts the commands in ~/.claude/projects, so a build on a machine Claude had worked
-        # on wrote pieces of its owner's commands into this committed file, and the check was red there and green on CI
-        (Path(tmp) / "home").mkdir()
-        env = {**os.environ, "HOME": str(Path(tmp) / "home"), "USERPROFILE": str(Path(tmp) / "home")}
-        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)],  # noqa: E731
-                                          env=env, capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
+        bare = {**os.environ, "HOME": tmp, "USERPROFILE": tmp}     # an installer may learn from ~/.claude/projects (antigram)
+        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)], env=bare,  # noqa: E731
+                                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
         done = run(piece)
         for _ in range(3):
             needs = re.search(r"needs (\S+) installed first", done.stdout + done.stderr) if done.returncode else None
@@ -216,21 +213,21 @@ def selftest() -> int:
         said = (asked.stdout + asked.stderr).splitlines() if asked.returncode else []
         bad += said
         print("".join(f"  {line}\n" for line in said), end="")
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:       # this machine's own sessions stay out of the build
-        said = Path(tmp) / ".claude" / "projects" / "p" / "s.jsonl"
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:     # the table is the same on every PC: a transcript
+        said = Path(tmp) / ".claude" / "projects" / "p" / "s.jsonl"          # on this one is not read into it
         said.parent.mkdir(parents=True)
-        said.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "id": "a", "name": "Bash",
-                                                             "input": {"command": "echo private-words"}}]}}) + "\n", encoding="utf-8")
-        kept = {name: os.environ.get(name) for name in ("HOME", "USERPROFILE")}
-        os.environ.update(dict.fromkeys(kept, tmp))
+        said.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "git commit -m x"}}]}}) + "\n",
+                        encoding="utf-8")
+        had = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE")}
+        os.environ.update(HOME=tmp, USERPROFILE=tmp)
         try:
-            counted = json.loads(installed("antigram.base")["files"][".claude/hooks/antigram.json"])["corpus_commands"]
+            table = installed("antigram.base")["files"][".claude/hooks/antigram.json"]
         finally:
-            for name, value in kept.items():
-                os.environ.pop(name) if value is None else os.environ.update({name: value})
-        if counted:
-            bad.append("the build counted commands of this machine's own sessions")
-            print("  " + bad[-1])
+            for key, value in had.items():
+                os.environ.pop(key) if value is None else os.environ.__setitem__(key, value)
+        if b'"corpus_commands": 0' not in table:
+            bad.append("the build read this PC's transcripts into antigram.json, a file git tracks")
+            print("MOMENTS FAILED: " + bad[-1])
     built = build()
     for row in built["rows"]:                      # a row must wake its piece for every shell the piece reads (guard.running
         for event, hooks in row.get("hooks", {}).items():                       # slept through PowerShell, 2026-12-26)

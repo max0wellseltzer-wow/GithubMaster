@@ -118,6 +118,15 @@ def selftest() -> int:
     path.write_text("\n".join([user("go"), queued("do I merge PR 87?"), says("Built.")]), encoding="utf-8")
     bad += ["question not quoted"] * ("merge PR 87" not in str(reply({"transcript_path": str(path)})))
     bad += ["no transcript spoke"] * (reply({}) is not None)
+    other = json.dumps({"type": "attachment", "attachment": {"type": "hook_additional_context", "prompt": "do I merge PR 87?"}})
+    path.write_text("\n".join([user("go"), other, says("Built.")]), encoding="utf-8")
+    bad += ["another kind of attachment was read as the owner's question"] * (reply({"transcript_path": str(path)}) is not None)
+    long = "do I merge " + "zebra " * 30 + "now?"
+    path.write_text("\n".join([user(f"{long} is the aardvark fed? has the buffalo left? can the cheetah swim? does the dolphin sing?"),
+                               says("Built.")]), encoding="utf-8")
+    reason = (reply({"transcript_path": str(path)}) or {}).get("reason", "")
+    bad += [f"four questions at most are quoted: {reason}"] * ("cheetah" not in reason or "dolphin" in reason)
+    bad += [f"a long question is quoted cut at 120: {reason}"] * (f'"{long[:120]}"' not in reason)
     return kit.report("CLAIMS.ANSWERS", bad)
 
 
