@@ -1,2 +1,0 @@
-def export_rows(rows):
-    return [str(r) for r in rows]

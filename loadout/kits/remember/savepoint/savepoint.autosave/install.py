@@ -8,7 +8,7 @@ The same hook runs in the brain repo since max0wellseltzer-wow/brain#20; this is
 Cost every session: 0 bytes at start; one PostToolUse run per Edit/Write/MultiEdit/NotebookEdit (four or five git
 calls, one background push); one per Stop (commits only what was staged); one per startup (reads refs, may
 print one line). Never on master/main: only a claude/* branch. Files on the keep list
-(sweep.hookfiles `keep`) are never committed. Off: GHM_AUTOSAVE=0.
+(sweep.hookfiles `keep`) are never committed. Off: GHM_AUTOSAVE=0 (or AUTOSAVE=0, brain's switch).
 Measured: not measured (the selftest is the proof).
 
     python -B install.py <repo>          copies savepoint_autosave.py and hookkit.py to .claude/hooks/, wires the hook

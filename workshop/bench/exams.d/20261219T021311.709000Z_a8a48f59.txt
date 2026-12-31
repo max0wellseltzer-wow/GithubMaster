@@ -1,0 +1,1 @@
+2026-12-18T20:47 | /home/user/GithubMaster | haiku | 1/1 right | 0 no key | 0 no answer | 3,220,927 tokens | 563 s | $0.12 | headroom-exam.toml d0d6ea331103 | arm forge-max

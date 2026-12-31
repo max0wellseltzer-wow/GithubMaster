@@ -4,7 +4,7 @@ Cost: not measured. Reads only, except `deadend` (appends one line through .clau
 
     python -B ghm_strings.py hookbytes [REPO]     #65 bytes each .claude/hooks/*.py prints when fed {}, largest first
     python -B ghm_strings.py unbenched            #66 pieces in PIECES.md with no bench case
-    python -B ghm_strings.py events [REPO]        #67 hook commands per event in .claude/settings.json (no jq needed)
+    python -B ghm_strings.py events [REPO]        #67 hook commands per event: settings, switchboard slots, start list
     python -B ghm_strings.py decknever [DAYS]     #68 Deck features never used (deck lace uptake), as a to-do list
     python -B ghm_strings.py doctorall            #69 ghm doctor on every tracked workspace (ghm, or python -B loadout/ghmGHM.py)
     python -B ghm_strings.py morning [--save]     #70 compile the daily-loop button
@@ -82,6 +82,12 @@ def selftest() -> int:
         (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {
             "Stop": [{"hooks": [{"command": "a"}]}], "SessionStart": [{"hooks": [{"command": "b"}, {"command": "c"}]}]}}))
         assert events(repo / ".claude" / "settings.json") == ["2 SessionStart", "1 Stop"]
+        (repo / ".claude" / "settings.json").write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"command": "a"}]}], "SessionStart": [
+            {"hooks": [{"command": "python switchboard.py run SessionStart"}, {"command": "python cache_startpack.py --hook"}]}]}}))
+        (repo / ".claude" / "switchboard.json").write_text(json.dumps({"slots": [
+            {"event": "SessionStart", "command": "b"}, {"event": "SessionStart", "command": "c", "mode": "off"}]}))
+        (repo / ".claude" / "startpack.txt").write_text("# list\nfirst d\ne\n")
+        assert events(repo / ".claude" / "settings.json") == ["3 SessionStart", "1 Stop"], "slots and start-list lines are the hooks"
         (repo / "P.md").write_text("| a | not benched yet |\n| b | |\n| c | not benched yet |\n")
         assert unbenched(repo / "P.md") == 2
     assert ghm()[-1].endswith(("ghm", "ghmGHM.py"))
