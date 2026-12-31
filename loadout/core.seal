@@ -10,7 +10,7 @@ deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the f
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 secrets.githook	d5d674bab2e210ba	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
-secrets.write	5516a309ce0250c5	2026-12-31	PENDING	the session and GitHub's full check of 2026-12-31: a key split over two edits nobody gave is refused, not asked about; a true 'passed on the last run' stands
+secrets.write	5516a309ce0250c5	2026-12-31	Lock and merge (the owner, 2026-12-31)	the session and GitHub's full check of 2026-12-31: a key split over two edits nobody gave is refused; a true 'passed on the last run' stands
 envdump.refuse	ed59accb5556fa1f	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 guard.rmroot	24d501aa76e55a98	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 guard.forcepush	ba4a643d14a99174	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
@@ -25,5 +25,5 @@ loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the 
 edit.near	db30fc39ffa0130f	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 tests.syntax	3b8b9f3178a1b20e	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 guard.shortcut	ab6d570f1e742136	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
-claims.tests	62ba27f94ca16029	2026-12-31	PENDING	a true 'passed on the last run' was sent back when only a note and a style sheet had changed (the session of 2026-12-31)
+claims.tests	62ba27f94ca16029	2026-12-31	Lock and merge (the owner, 2026-12-31)	the session and GitHub's full check of 2026-12-31: a key split over two edits nobody gave is refused; a true 'passed on the last run' stands
 claims.files	a423ae9000e45409	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
