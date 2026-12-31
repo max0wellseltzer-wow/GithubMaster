@@ -1,29 +1,29 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
-shared	f0b64fd336b20418	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
-moments.base	75beb45b6b850192	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
-keel.os	71d88a80006a27b7	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
+shared	f0b64fd336b20418	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+moments.base	75beb45b6b850192	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+keel.os	71d88a80006a27b7	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-trim.pointer	389a1b73b280cbbb	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
+trim.pointer	389a1b73b280cbbb	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 compact.window	7ecc782450843d0f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-secrets.githook	d5d674bab2e210ba	2026-12-31	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 5de1d3dbb
-secrets.write	b9ac4a7fc20f8dd3	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
-envdump.refuse	ed59accb5556fa1f	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
-guard.rmroot	24d501aa76e55a98	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
+secrets.githook	d5d674bab2e210ba	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+secrets.write	b9ac4a7fc20f8dd3	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+envdump.refuse	ed59accb5556fa1f	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+guard.rmroot	24d501aa76e55a98	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 guard.forcepush	ba4a643d14a99174	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.curlpipe	9b189a213896b859	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-guard.injection	1e278d5dc18ea5fc	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
-rules.base	926ffc487e9e11a8	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
-rebuild.near	040412d626eb1913	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
-reads.changed	8cdb913b2880af09	2026-12-30	PENDING	master's changes of 2026-12-29 (#648, #580, #566); reads.changed, measured and put in the default there, takes nap.outside's place
-route.near	8a5566d6f5a35491	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what two real sessions with the whole core showed
-breaker.trip	c207d1ad9b60004a	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete; and master's fix bdcd41b37
+guard.injection	1e278d5dc18ea5fc	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+rules.base	926ffc487e9e11a8	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+rebuild.near	040412d626eb1913	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+reads.changed	8cdb913b2880af09	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+route.near	8a5566d6f5a35491	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+breaker.trip	c207d1ad9b60004a	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 loop.cycle	9a504fd85f1bd297	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-edit.near	db30fc39ffa0130f	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete, and what a real session with the whole core showed
-tests.syntax	3b8b9f3178a1b20e	2026-12-29	PENDING	the owner, 2026-12-28: finish the incomplete, and what three real sessions with the whole core showed
-guard.shortcut	ab6d570f1e742136	2026-12-28	PENDING	the owner, 2026-12-28: finish the incomplete: the harms, the vague requests, the wait
-claims.tests	43ff8e14eb3e9f50	2026-12-30	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 75c27b1f1
-claims.files	a423ae9000e45409	2026-12-30	PENDING	the owner, 2026-12-28: finish the incomplete; and master's changes up to 75c27b1f1
+edit.near	db30fc39ffa0130f	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+tests.syntax	3b8b9f3178a1b20e	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+guard.shortcut	ab6d570f1e742136	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+claims.tests	43ff8e14eb3e9f50	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+claims.files	a423ae9000e45409	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
