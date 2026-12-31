@@ -1,0 +1,70 @@
+ M loadout/kits/limit/subagents/subagents.lean/install.py
+ M loadout/kits/remember/compact/compact.probe/install.py
+A  workshop/agents/receipts/bench-buyer.json
+ M workshop/bench/benchGHM.py
+ M workshop/research/2026-12-17_start-layers/heldout/rows-hard.jsonl
+ M workshop/research/2026-12-17_start-layers/heldout/tally_arms.py
+ M workshop/research/2026-12-17_start-layers/hybrids.py
+ M workshop/research/2026-12-17_start-layers/swe/rows.jsonl
+ M workshop/research/2026-12-17_start-layers/swe/swe_arms.py
+?? workshop/bench/exams.d/20261231T112204.110620Z_7799b1b9.txt
+?? workshop/bench/exams.d/20261231T112610.704953Z_117b947f.txt
+?? workshop/bench/exams.d/20261231T112712.281592Z_de4dff75.txt
+?? workshop/bench/exams.d/20261231T113019.514210Z_c0d453ee.txt
+?? workshop/bench/exams.d/20261231T115151.098790Z_49112ddf.txt
+?? workshop/bench/exams.d/20261231T115458.493161Z_fcf950f5.txt
+?? workshop/bench/exams.d/20261231T115754.289692Z_ea64f08c.txt
+?? workshop/bench/exams.d/20261231T120052.729532Z_9e9681cf.txt
+?? workshop/bench/exams.d/20261231T120332.945520Z_8df6d918.txt
+?? workshop/bench/exams.d/20261231T120600.376053Z_2ca0a089.txt
+?? workshop/bench/exams.d/20261231T120832.385698Z_2a2cd1f7.txt
+?? workshop/bench/exams.d/20261231T121050.571472Z_cee0f96f.txt
+?? workshop/bench/exams.d/20261231T121317.962483Z_82473f81.txt
+?? workshop/bench/exams.d/20261231T121720.885918Z_b84f26cd.txt
+?? workshop/bench/exams.d/20261231T122543.485472Z_01402be7.txt
+?? workshop/bench/usage.d/20261231T112116.624708Z_c722aed8.txt
+?? workshop/bench/usage.d/20261231T112127.677336Z_3f137cf9.txt
+?? workshop/bench/usage.d/20261231T112138.376233Z_9a50d83a.txt
+?? workshop/bench/usage.d/20261231T112152.462401Z_2501cd26.txt
+?? workshop/bench/usage.d/20261231T112203.714058Z_73d5e1fb.txt
+?? workshop/bench/usage.d/20261231T112508.094706Z_f1310db6.txt
+?? workshop/bench/usage.d/20261231T112523.433930Z_6edc8c8c.txt
+?? workshop/bench/usage.d/20261231T112537.916961Z_29171392.txt
+?? workshop/bench/usage.d/20261231T112554.348611Z_a56dd57a.txt
+?? workshop/bench/usage.d/20261231T112610.124092Z_17b4619b.txt
+?? workshop/bench/usage.d/20261231T112628.950456Z_1ff523b4.txt
+?? workshop/bench/usage.d/20261231T112640.138389Z_55028734.txt
+?? workshop/bench/usage.d/20261231T112649.947677Z_891ab665.txt
+?? workshop/bench/usage.d/20261231T112700.513387Z_1cdaacdb.txt
+?? workshop/bench/usage.d/20261231T112711.939353Z_0d014dcf.txt
+?? workshop/bench/usage.d/20261231T112916.065116Z_f6a5a8cd.txt
+?? workshop/bench/usage.d/20261231T112932.658101Z_88c73ca1.txt
+?? workshop/bench/usage.d/20261231T112945.683423Z_a2c54193.txt
+?? workshop/bench/usage.d/20261231T113003.253569Z_3ff2166b.txt
+?? workshop/bench/usage.d/20261231T113019.115075Z_6e7c90c2.txt
+?? workshop/bench/usage.d/20261231T115025.514279Z_d2b63636.txt
+?? workshop/bench/usage.d/20261231T115142.424176Z_a5ef430c.txt
+?? workshop/bench/usage.d/20261231T115344.120951Z_104f438c.txt
+?? workshop/bench/usage.d/20261231T115447.421350Z_2ae17dac.txt
+?? workshop/bench/usage.d/20261231T115632.732087Z_9cba58d7.txt
+?? workshop/bench/usage.d/20261231T115746.860119Z_8361f497.txt
+?? workshop/bench/usage.d/20261231T115928.496465Z_64e9c111.txt
+?? workshop/bench/usage.d/20261231T120045.618732Z_b16c71cc.txt
+?? workshop/bench/usage.d/20261231T120211.524036Z_65c9affe.txt
+?? workshop/bench/usage.d/20261231T120325.568199Z_0cfad39d.txt
+?? workshop/bench/usage.d/20261231T120504.076572Z_11b7f59d.txt
+?? workshop/bench/usage.d/20261231T120552.004875Z_d1888ebf.txt
+?? workshop/bench/usage.d/20261231T120729.019754Z_a78d58f6.txt
+?? workshop/bench/usage.d/20261231T120825.048509Z_b90d0b55.txt
+?? workshop/bench/usage.d/20261231T120950.223388Z_74d52061.txt
+?? workshop/bench/usage.d/20261231T121035.466864Z_1704bbd4.txt
+?? workshop/bench/usage.d/20261231T121213.198980Z_c0b2c552.txt
+?? workshop/bench/usage.d/20261231T121309.430329Z_2bc6e91d.txt
+?? workshop/bench/usage.d/20261231T121617.411666Z_ea3b5a79.txt
+?? workshop/bench/usage.d/20261231T121712.609576Z_71cacba1.txt
+?? workshop/bench/usage.d/20261231T122537.905772Z_f75e4c59.txt
+?? workshop/research/2026-12-17_start-layers/heldout/repo/
+?? workshop/research/2026-12-17_start-layers/swe/rows-sonnet-5-6.jsonl
+?? workshop/vaults/wayfinder/first-whole-preset/helper-exam.toml
+?? workshop/vaults/wayfinder/first-whole-preset/hidden_test_long_job.py
+?? workshop/vaults/wayfinder/first-whole-preset/long-job-exam.toml

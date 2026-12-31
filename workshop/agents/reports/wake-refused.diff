@@ -1,0 +1,1744 @@
+diff --git a/loadout/checks/acupuncturist/acupuncturist.base/install.py b/loadout/checks/acupuncturist/acupuncturist.base/install.py
+index e8c32d75d..54925c312 100644
+--- a/loadout/checks/acupuncturist/acupuncturist.base/install.py
++++ b/loadout/checks/acupuncturist/acupuncturist.base/install.py
+@@ -26,8 +26,15 @@ def install(repo: Path) -> None:
+     settings_merge.start_hook(Path(repo).resolve(), G / "acupuncturistGHM.py")
+ 
+ 
++def selftest() -> int:
++    def stuck(repo, _home, _env):               # a merge left midway
++        head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout
++        (repo / ".git" / "MERGE_HEAD").write_text(head, encoding="utf-8")
++    return settings_merge.start_hook_proof(G / "acupuncturistGHM.py", "FLOW BLOCKED", stuck)
++
++
+ if __name__ == "__main__":
+     if "--selftest" in sys.argv:
+-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "acupuncturistGHM.py"), "--selftest"]).returncode)
++        sys.exit(selftest())
+     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+     print("acupuncturist.base installed")
+diff --git a/loadout/checks/chain/chain.start/install.py b/loadout/checks/chain/chain.start/install.py
+index d5dcc0307..0896b92a8 100644
+--- a/loadout/checks/chain/chain.start/install.py
++++ b/loadout/checks/chain/chain.start/install.py
+@@ -12,7 +12,6 @@ GithubMaster keeps it. `ghm chain on` adds this piece itself. Stacks on anything
+ Cost per session: 0 bytes when every button is ok; not measured beyond that.
+ """
+ 
+-import subprocess
+ import sys
+ from pathlib import Path
+ 
+@@ -26,8 +25,18 @@ def install(repo: Path) -> None:
+     settings_merge.start_hook(Path(repo).resolve(), G / "chainGHM.py")
+ 
+ 
++def selftest() -> int:
++    def late(repo, home, _env):                 # a button that finds something: the doctor, over a hook whose file is gone
++        kept = home / ".githubmaster"           # chainGHM's two files: the owner's buttons, and which workspace starts one
++        kept.mkdir(exist_ok=True)
++        (kept / "chains.txt").write_text("[late-look] Late look\ndoctor {ws}\n", encoding="utf-8")
++        (kept / "triggers.txt").write_text(f"late-look\t{repo.as_posix()}\n", encoding="utf-8")
++        settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/gone.py"'}]}]})
++    return settings_merge.start_hook_proof(G / "chainGHM.py", "Late look", late)
++
++
+ if __name__ == "__main__":
+     if "--selftest" in sys.argv:
+-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "chainGHM.py"), "--selftest"]).returncode)
++        sys.exit(selftest())
+     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+     print("chain.start installed")
+diff --git a/loadout/checks/coroner/coroner.base/install.py b/loadout/checks/coroner/coroner.base/install.py
+index 901e6be6f..f6afe0455 100644
+--- a/loadout/checks/coroner/coroner.base/install.py
++++ b/loadout/checks/coroner/coroner.base/install.py
+@@ -11,7 +11,6 @@ Nothing is copied into the workspace: the hook runs the coroner where GithubMast
+ Cost per session: 0 bytes after a clean end; not measured beyond that.
+ """
+ 
+-import subprocess
+ import sys
+ from pathlib import Path
+ 
+@@ -25,8 +24,22 @@ def install(repo: Path) -> None:
+     settings_merge.start_hook(Path(repo).resolve(), G / "coronerGHM.py")
+ 
+ 
++def selftest() -> int:
++    def left(repo, home, _env):                 # the last session ended on a question nobody answered
++        import json
++        import os
++        import re
++        folder = home / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(repo))
++        folder.mkdir(parents=True)
++        rows = [{"type": role, "timestamp": "2026-12-01T10:00:00Z", "message": {"role": role, "content": [{"type": "text", "text": text}]}}
++                for role, text in (("user", "please fix the parser"), ("assistant", "I changed it. Which file do you want?"))]
++        (folder / "aaaa1111.jsonl").write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
++        os.utime(folder / "aaaa1111.jsonl", (1_700_000_000, 1_700_000_000))
++    return settings_merge.start_hook_proof(G / "coronerGHM.py", "unanswered", left)
++
++
+ if __name__ == "__main__":
+     if "--selftest" in sys.argv:
+-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "coronerGHM.py"), "--selftest"]).returncode)
++        sys.exit(selftest())
+     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+     print("coroner.base installed")
+diff --git a/loadout/checks/pharmacist/pharmacist.base/install.py b/loadout/checks/pharmacist/pharmacist.base/install.py
+index 41036da9c..ea384eb51 100644
+--- a/loadout/checks/pharmacist/pharmacist.base/install.py
++++ b/loadout/checks/pharmacist/pharmacist.base/install.py
+@@ -11,7 +11,6 @@ Nothing is copied into the workspace: the hook runs the pharmacist where GithubM
+ anything. Cost per session: 0 bytes while the prescriptions are right; not measured beyond that.
+ """
+ 
+-import subprocess
+ import sys
+ from pathlib import Path
+ 
+@@ -25,8 +24,15 @@ def install(repo: Path) -> None:
+     settings_merge.start_hook(Path(repo).resolve(), G / "pharmacistGHM.py")
+ 
+ 
++def selftest() -> int:
++    def missing(repo, _home, _env):             # a requirement this PC does not have
++        (repo / "requirements.txt").write_text("zzz-not-installed-pkg==1.0\n", encoding="utf-8")
++        (repo / "app.py").write_text("import zzz_not_installed_pkg\n", encoding="utf-8")
++    return settings_merge.start_hook_proof(G / "pharmacistGHM.py", "zzz-not-installed-pkg", missing)
++
++
+ if __name__ == "__main__":
+     if "--selftest" in sys.argv:
+-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "pharmacistGHM.py"), "--selftest"]).returncode)
++        sys.exit(selftest())
+     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+     print("pharmacist.base installed")
+diff --git a/loadout/checks/somnologist/somnologist.base/install.py b/loadout/checks/somnologist/somnologist.base/install.py
+index 937dcdab5..ad5aafffa 100644
+--- a/loadout/checks/somnologist/somnologist.base/install.py
++++ b/loadout/checks/somnologist/somnologist.base/install.py
+@@ -12,6 +12,7 @@ Nothing is copied into the workspace: the hook runs the somnologist where Github
+ anything. Cost per session: 0 bytes while nothing sleeps; not measured beyond that.
+ """
+ 
++import re
+ import subprocess
+ import sys
+ from pathlib import Path
+@@ -26,8 +27,16 @@ def install(repo: Path) -> None:
+     settings_merge.start_hook(Path(repo).resolve(), G / "somnologistGHM.py")
+ 
+ 
++def selftest() -> int:
++    def asleep(repo, _home, _env):              # a branch merged long ago and kept
++        subprocess.run(["git", "-C", str(repo), "branch", "old-merged"], check=True)
++        log = repo / ".git" / "logs" / "refs" / "heads" / "old-merged"
++        log.write_text(re.sub(r"> \d+ ", "> 1700000000 ", log.read_text(encoding="utf-8")), encoding="utf-8")
++    return settings_merge.start_hook_proof(G / "somnologistGHM.py", "old-merged", asleep)
++
++
+ if __name__ == "__main__":
+     if "--selftest" in sys.argv:
+-        sys.exit(subprocess.run([sys.executable, "-B", str(G / "somnologistGHM.py"), "--selftest"]).returncode)
++        sys.exit(selftest())
+     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+     print("somnologist.base installed")
+diff --git a/loadout/guards/edit/edit.near/edit_late.py b/loadout/guards/edit/edit.near/edit_late.py
+new file mode 100644
+index 000000000..5a26a866f
+--- /dev/null
++++ b/loadout/guards/edit/edit.near/edit_late.py
+@@ -0,0 +1,51 @@
++"""edit.near's late half: an Edit that Claude Code itself turned away gets the file's own text back right after the error.
++
++    PostToolBatch hook:  python -S -B .claude/hooks/edit_late.py --hook
++    python edit_late.py --selftest
++
++Claude Code 2.1.358 finds an old_string missing before it calls any PreToolUse or PostToolUseFailure hook (live case edit.near,
++2026-12-31: neither ran), so edit_near.py never saw the one call it was built for. PostToolBatch sees every call of a turn,
++its answer with it: each Edit answered "String to replace not found" is put to edit_near.reply as if it had not run yet.
++Cost: 0 bytes at start; one python -S run per turn with tool calls; tokens only after a failed Edit. Standard library only.
++"""
++
++from __future__ import annotations
++
++import sys
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name == "loadout"][:1]
++import edit_near  # noqa: E402
++import hookkit as kit  # noqa: E402
++
++MISSED = "String to replace not found"     # Claude Code's own words
++
++
++def reply(ev: dict) -> dict | None:
++    calls = ev.get("tool_calls") if ev.get("hook_event_name") == "PostToolBatch" else None
++    said = [edit_near.reply({**ev, "hook_event_name": "PreToolUse", "tool_name": c.get("tool_name"), "tool_input": c.get("tool_input")})
++            for c in (calls if isinstance(calls, list) else [])
++            if isinstance(c, dict) and c.get("tool_name") in ("Edit", "MultiEdit") and MISSED in str(c.get("tool_response"))]
++    text = "\n".join(x["hookSpecificOutput"]["permissionDecisionReason"] for x in said if x)
++    return kit.context("PostToolBatch", text) if text else None
++
++
++def selftest() -> int:
++    top, bad = kit.sandbox(), []
++    (top / "a.py").write_text("def area(width, height):\n    return width * height\n", encoding="utf-8")
++    ask = lambda said, old: reply({"hook_event_name": "PostToolBatch", "cwd": str(top), "tool_calls": [  # noqa: E731
++        {"tool_name": "Read", "tool_input": {"file_path": "a.py"}, "tool_response": "x"},
++        {"tool_name": "Edit", "tool_input": {"file_path": "a.py", "old_string": old, "new_string": "x"}, "tool_response": said}]})
++    miss, near = f"<tool_use_error>{MISSED} in file.</tool_use_error>", "def area(width, height):\n  return width * height"
++    got = (ask(miss, near) or {}).get("hookSpecificOutput", {})
++    bad += [f"a failed Edit was not answered with the file's text: {got}"] * ("    return width * height" not in got.get("additionalContext", ""))
++    bad += ["an Edit that landed was answered"] * (ask("The file has been updated", near) is not None)
++    bad += ["a miss with nothing near was answered"] * (ask(miss, "no such words anywhere in it") is not None)
++    for odd in ({}, {"hook_event_name": "PostToolBatch"}, {"hook_event_name": "PostToolBatch", "tool_calls": ["x", {}]}):
++        bad += [f"spoke on {odd}"] * (reply(odd) is not None)
++    return kit.report("edit.late", bad)
++
++
++if __name__ == "__main__":
++    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)
+diff --git a/loadout/guards/edit/edit.near/install.py b/loadout/guards/edit/edit.near/install.py
+index 573759b65..0779ea8f3 100644
+--- a/loadout/guards/edit/edit.near/install.py
++++ b/loadout/guards/edit/edit.near/install.py
+@@ -1,10 +1,10 @@
+-"""edit.near: an Edit that would fail gets the file's own text back before it runs, so the next try lands.
++"""edit.near: an Edit that would fail gets the file's own text back, so the next try lands.
+ 
+     python <GithubMaster>/loadout/guards/edit/edit.near/install.py <repo>
+     python install.py --selftest
+ 
+ When old_string is not in the file but the same lines are there with other spacing, or one block is clearly the one
+-meant, the edit is refused with that exact text to use. An edit that would work, and one with nothing near, pass in
++meant, that exact text is handed over: before the edit runs, or right after Claude Code itself turned it away (edit_late.py). An edit that would work, and one with nothing near, pass in
+ silence. A `sed -i` whose text is in none of its files is refused too: it would change nothing and not say so. Copies edit_near.py and kits/hookkit.py to .claude/hooks/. Stacks on anything; its nearest piece is
+ tests.syntax (kits/test/tests/tests.syntax), which looks at a file after an edit landed. Safe to run again.
+ Why: Deck's `nearmiss` (workshop/research/2026-12-24_deck-ideas/edits.md).
+@@ -19,10 +19,12 @@ sys.path.insert(0, str(next(p for p in HERE.parents if p.name == "loadout")))
+ import settings_merge  # noqa: E402
+ 
+ EVENTS = {"PreToolUse": "Edit|MultiEdit|Bash"}
++LATE = {"PostToolBatch": ""}     # edit_late.py: this Claude Code turns a missing old_string away before any hook
+ 
+ 
+ def install(repo: Path) -> None:
+     settings_merge.kit(HERE, repo, "edit_near.py", EVENTS, "--hook")
++    settings_merge.kit(HERE, repo, "edit_late.py", LATE, "--hook")
+ 
+ 
+ def selftest() -> int:
+@@ -33,8 +35,9 @@ def selftest() -> int:
+         repo.mkdir()
+         install(repo)
+         cfg = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+-        assert sorted(cfg["hooks"]) == sorted(EVENTS), cfg["hooks"]
+-        assert (repo / ".claude" / "hooks" / "edit_near.py").read_bytes() == (HERE / "edit_near.py").read_bytes()
++        assert sorted(cfg["hooks"]) == sorted({**EVENTS, **LATE}), cfg["hooks"]
++        for name in ("edit_near.py", "edit_late.py"):
++            assert (repo / ".claude" / "hooks" / name).read_bytes() == (HERE / name).read_bytes()
+         snap = {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()}
+         install(repo)
+         assert {p: p.read_bytes() for p in repo.rglob("*") if p.is_file()} == snap, "a second install changed something"
+diff --git a/loadout/kits/reflex/moments/moments.base/install.py b/loadout/kits/reflex/moments/moments.base/install.py
+index 124d188c6..24356a7bc 100644
+--- a/loadout/kits/reflex/moments/moments.base/install.py
++++ b/loadout/kits/reflex/moments/moments.base/install.py
+@@ -19,6 +19,7 @@ Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
+ """
+ 
+ import json
++import os
+ import re
+ import subprocess
+ import sys
+@@ -58,8 +59,10 @@ def installed(piece: str) -> dict:
+         for rel, text in PLANT.get(piece, {}).items():
+             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+             (repo / rel).write_text(text, encoding="utf-8")
++        # an empty home: antigram.base counts the commands in ~/.claude/projects, so the table held this PC's own (2026-12-31)
++        home = {**os.environ, "HOME": tmp, "USERPROFILE": tmp}
+         run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)],  # noqa: E731
+-                                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
++                                          capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120, env=home)
+         done = run(piece)
+         for _ in range(3):
+             needs = re.search(r"needs (\S+) installed first", done.stdout + done.stderr) if done.returncode else None
+diff --git a/loadout/kits/remember/memory/memory.errors/error_atlas.py b/loadout/kits/remember/memory/memory.errors/error_atlas.py
+index f796afbaf..ba2078bb0 100644
+--- a/loadout/kits/remember/memory/memory.errors/error_atlas.py
++++ b/loadout/kits/remember/memory/memory.errors/error_atlas.py
+@@ -64,6 +64,18 @@ def programs(command: str) -> set[str]:
+     return {program(part) for part in re.split(r"&&|\|\||;", command) if part.strip()} - {""}
+ 
+ 
++def printed_failure(command: str, response) -> str:
++    """The output of a command that ended in `; echo "exit=$?"` and printed a code other than 0: a failure the session
++    saw, though Claude Code counts it a success. Without it nothing was learned (live case, 2026-12-31). "" otherwise."""
++    if not re.search(r"\becho\b[^;&|]*\$\?[^;&|]*$", command.strip()):
++        return ""
++    out = str(response.get("stdout") or "") if isinstance(response, dict) else str(response or "")
++    body, _, last = out.strip().rpartition("\n")
++    code = re.search(r"(\d+)\W*$", last)
++    err = str(response.get("stderr") or "") if isinstance(response, dict) else ""
++    return (body + "\n" + err).strip() if code and int(code[1]) else ""
++
++
+ def atlas_path(told: dict, root: Path | None) -> Path:
+     return Path(root or os.environ.get("CLAUDE_PROJECT_DIR") or told.get("cwd") or ".") / ".claude" / "error-atlas.jsonl"
+ 
+@@ -109,13 +121,15 @@ def reply(told: dict, home: Path = HOME, root: Path | None = None) -> dict | Non
+         return None
+     command = str(ask.get("command") or "")
+     path = atlas_path(told, root)
+-    if event == "PostToolUseFailure" and not told.get("is_interrupt"):
+-        line, sig = signature(str(told.get("error") or ""))
++    seen = printed_failure(command, told.get("tool_response")) if event == "PostToolUse" else ""
++    if seen or (event == "PostToolUseFailure" and not told.get("is_interrupt")):
++        line, sig = signature(seen or str(told.get("error") or ""))
++        part = re.split(r"&&|\|\||;", command)[-2] if seen and ";" in command else command      # what ran before the echo
+         if not sig:
+             return None
+-        keep({"sig": sig, "line": line, "program": program(command), "command": command[:300], "edits": []})
++        keep({"sig": sig, "line": line, "program": program(part), "command": command[:300], "edits": []})
+         known = next((entry for entry in reversed(load(path)) if entry.get("sig") == sig), None)
+-        return atlas_note(known, "PostToolUseFailure") if known else None
++        return atlas_note(known, event) if known else None
+     if event == "PostToolUse" and not pending:
+         # A chain that ends in another command (`python3 app.py; echo done`) exits 0 and is no failure to Claude
+         # Code, though its output holds the error (seen live, 2026-11-28). Only lines that name an error are tried.
+@@ -168,6 +182,13 @@ def selftest() -> int:
+                                           "'conf.json'\ndone\n", "stderr": ""})
+     bad += ["a known error in a chain that exited 0 was not answered"] * (not hidden or "conf.json && python3 run.py"
+                                                                           not in hidden["hookSpecificOutput"]["additionalContext"])
++    probe = 'python3 load.py; echo "exit=$?"'
++    broke = {"stdout": "Traceback (most recent call last):\nKeyError: 'colour'\nexit=1", "stderr": ""}
++    say("PostToolUse", probe, session="s9", tool_response=broke)
++    say("PostToolUse", probe, session="s9", tool_response={"stdout": "fine\nexit=0"})
++    learned = say("PostToolUse", probe, session="s10", tool_response=broke)
++    bad += [f"a failure the session printed itself (echo exit=$?) was not learned: {learned}"] * ("then passed: python3 load.py" not in str(learned))
++    bad += ["a printed exit code of 0 was taken for a failure"] * (printed_failure(probe, {"stdout": "x\nexit=0"}) != "")
+     bad += ["a count printed by a failing command was taken for an error"] * (signature("0") != ("", "") or
+                                                                              say("PostToolUseFailure", "grep -c x f", session="s8", error="0") is not None
+                                                                              or (home / "s8").exists())
+diff --git a/loadout/kits/remember/unsaved/unsaved.push+ask/install.py b/loadout/kits/remember/unsaved/unsaved.push+ask/install.py
+index 4893c2128..04bb06358 100644
+--- a/loadout/kits/remember/unsaved/unsaved.push+ask/install.py
++++ b/loadout/kits/remember/unsaved/unsaved.push+ask/install.py
+@@ -30,6 +30,34 @@ def install(repo: Path) -> None:
+     base().install(Path(repo).resolve(), ask=True)
+ 
+ 
++def selftest() -> int:
++    """What the piece adds to unsaved.push, asked of the installed line itself: over a file no remote holds, one Stop
++    is sent back; the same Stop again is not, nor one already sent back."""
++    import json
++    import subprocess
++    import tempfile
++    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
++        repo = Path(tmp).resolve() / "alone" / "repo"      # alone in its folder: the hook also looks at the repos beside it
++        repo.mkdir(parents=True)
++        subprocess.run(["git", "init", "-q", str(repo)], check=True)
++        subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(repo)], check=True, capture_output=True)
++        groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"]["Stop"]
++        asks = [hook["command"] for group in groups for hook in group["hooks"] if hook["command"].endswith("--ask")]
++        (repo / "work.txt").write_text("an afternoon of work\n", encoding="utf-8")
++
++        def sent_back(session: str, active: bool = False) -> bool:
++            done = subprocess.run([sys.executable, "-S", "-B", str(repo / ".claude" / "hooks" / "unsaved_push.py"), "--ask"], cwd=repo,
++                                  capture_output=True, text=True, encoding="utf-8", timeout=120,
++                                  input=json.dumps({"hook_event_name": "Stop", "session_id": session, "cwd": str(repo), "stop_hook_active": active}))
++            return '"block"' in done.stdout
++        got = [len(asks), sent_back("a"), sent_back("a"), sent_back("b", active=True)]
++    held = got == [1, True, False, False]
++    print("unsaved.push+ask install OK" if held else f"unsaved.push+ask install FAILED: ask lines, first Stop, same again, already sent back: {got}")
++    return 0 if held else 1
++
++
+ if __name__ == "__main__":
++    if sys.argv[1:] == ["--selftest"]:
++        sys.exit(selftest())
+     install(settings_merge.repo_arg(sys.argv[1:], __doc__))
+     print("unsaved.push+ask installed")
+diff --git a/loadout/settings_merge.py b/loadout/settings_merge.py
+index d5a8328c2..eefc74a5c 100644
+--- a/loadout/settings_merge.py
++++ b/loadout/settings_merge.py
+@@ -50,6 +50,7 @@ import stat
+ import json
+ import os
+ import re
++import shlex
+ import shutil
+ import subprocess
+ import sys
+@@ -382,6 +383,44 @@ def start_hook(repo: Path, program: Path) -> str:
+     return command
+ 
+ 
++def start_hook_proof(program: Path, want: str, trouble) -> int:
++    """The selftest of a piece that is one start_hook line. `trouble(repo, home, env)` plants what the tool exists to
++    report; the installed line, run as a session start runs it, must then say `want`, and say nothing before. Installed
++    twice, it stands once. An empty home, so nothing of this PC is read or written. Then the tool's own selftest."""
++    import tempfile
++    installer = Path(sys.modules["__main__"].__file__).resolve()
++    name, bad = installer.parent.name, []
++    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
++        repo, home = Path(tmp).resolve() / "repo", Path(tmp).resolve() / "home"
++        repo.mkdir()
++        home.mkdir()
++        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
++        env.update(HOME=str(home), USERPROFILE=str(home), CLAUDE_PROJECT_DIR=str(repo))
++        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
++        plain = {**env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}      # no line-end or signing rule of this PC
++        subprocess.run([*git, "init", "-q", "-b", "main"], check=True, env=plain)
++        for _ in range(2):
++            subprocess.run([sys.executable, "-B", str(installer), str(repo)], check=True, capture_output=True, env=env)
++        subprocess.run([*git, "add", "-A"], check=True, capture_output=True, env=plain)
++        subprocess.run([*git, "commit", "-qm", "x"], check=True, capture_output=True, env=plain)
++        groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"].get("SessionStart", [])
++        lines = [hook["command"] for group in groups for hook in group["hooks"]]
++        bad += [f"installed twice, SessionStart holds {lines}"] * (len(lines) != 1)
++
++        def said() -> str:
++            words = [word.replace("$CLAUDE_PROJECT_DIR", str(repo)) for word in shlex.split(lines[0])] if lines else ["python", "-c", ""]
++            return subprocess.run([sys.executable, *words[1:]], cwd=repo, env=env, capture_output=True, text=True, encoding="utf-8",
++                                  errors="replace", timeout=120, input=json.dumps({"hook_event_name": "SessionStart", "source": "startup",
++                                                                                   "session_id": "now", "cwd": str(repo)})).stdout
++        quiet = said()
++        bad += [f"it spoke in a repo with no trouble: {quiet[:200]!r}"] * bool(quiet.strip())
++        trouble(repo, home, env)
++        loud = said()
++        bad += [f"it did not say {want!r} over planted trouble, but {loud[:200]!r}"] * (want not in loud)
++    print("\n".join([*(f"  {item}" for item in bad), f"{name} install {'FAILED' if bad else 'OK'}"]))
++    return 1 if bad else subprocess.run([sys.executable, "-B", str(program), "--selftest"]).returncode
++
++
+ def place(piece: Path, repo: Path, *names: str) -> Path:
+     """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
+     before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks,
+diff --git a/loadout/stacks/finish.txt b/loadout/stacks/finish.txt
+index a00aa5cda..f084a1a81 100644
+--- a/loadout/stacks/finish.txt
++++ b/loadout/stacks/finish.txt
+@@ -11,3 +11,6 @@ kits/test/lift/lift.tests
+ kits/test/lift/lift.todo
+ guards/guard/guard.fence
+ checks/guard/guard.canary
++# numbers in the last reply that nothing in the session shows; a diff packet for a second reader. keel wakes both by itself.
++kits/test/lift/lift.numbers
++kits/test/lift/lift.second
+diff --git a/loadout/stacks/flow.txt b/loadout/stacks/flow.txt
+index 05ba4e312..de68486e0 100644
+--- a/loadout/stacks/flow.txt
++++ b/loadout/stacks/flow.txt
+@@ -2,3 +2,5 @@
+ # Max, 2026-12-11. flow.split installs the hook (asks for .flow/plan.md on a big prompt, holds bursts and judges to
+ # their last lines) and the flow skills; the `bursts` flow of the flow-blocks skill runs it. No saving measured as a stack yet.
+ kits/guide/flow/flow.split
++# a step of a flow brings its own guards and drops them when it ends (Max's handoff of 2026-12-26, item 3)
++kits/guide/flow/flow.guards
+diff --git a/loadout/stacks/lab.txt b/loadout/stacks/lab.txt
+index 3ad7ef6f6..bab258227 100644
+--- a/loadout/stacks/lab.txt
++++ b/loadout/stacks/lab.txt
+@@ -12,3 +12,5 @@ kits/test/ledger/ledger.tries
+ kits/test/lift/lift.triage
+ kits/remember/sleep/sleep.runner
+ kits/remember/sleep/sleep.rent
++# an edit to code that holds an article of CONSTITUTION.md names the article
++checks/law/law.edge
+diff --git a/loadout/stacks/memory-lab.txt b/loadout/stacks/memory-lab.txt
+index df889d519..7ae3d2fb8 100644
+--- a/loadout/stacks/memory-lab.txt
++++ b/loadout/stacks/memory-lab.txt
+@@ -22,3 +22,5 @@ kits/find/recall/recall.dupe
+ # memory.decay reads what recall.cited keeps (`memory_decay.py cold`: notes nobody reads, notes read and never used).
+ kits/remember/memory/memory.decay
+ kits/remember/memory/memory.commitclock
++# the cards no commit has touched in N days (run by hand: nap_stale.py)
++checks/nap/nap.stale
+diff --git a/loadout/stacks/meters.txt b/loadout/stacks/meters.txt
+index 864b5bcd3..0e9b65563 100644
+--- a/loadout/stacks/meters.txt
++++ b/loadout/stacks/meters.txt
+@@ -19,3 +19,5 @@ kits/limit/budget/budget.conductor
+ kits/limit/cache/cache.hookbytes
+ kits/limit/tools/tools.mcpgate
+ kits/limit/cache/cache.twins
++# one start hook that runs the ones named in .claude/startpack.txt and logs the bytes and time of each; idle until one is named
++kits/limit/cache/cache.startpack
+diff --git a/loadout/stacks/safe.txt b/loadout/stacks/safe.txt
+index 8447b97fd..9055164e1 100644
+--- a/loadout/stacks/safe.txt
++++ b/loadout/stacks/safe.txt
+@@ -30,3 +30,6 @@ guards/guard/guard.forcepush
+ guards/guard/guard.rmroot
+ guards/guard/guard.worktree
+ guards/guard/guard.emptybody
++# the finish rule CLAUDE.md states ("Done when `X` prints `Y`") held at Stop; config/checks.txt changed by any route sent back
++checks/claims/claims.laws
++checks/guard/guard.seal
+diff --git a/loadout/stacks/toolbox.txt b/loadout/stacks/toolbox.txt
+index 4109716a2..eae5180fe 100644
+--- a/loadout/stacks/toolbox.txt
++++ b/loadout/stacks/toolbox.txt
+@@ -11,3 +11,5 @@ kits/shrink/trim/trim.same
+ kits/limit/skills/skills.cap
+ kits/find/route/route.allowance
+ checks/doctor/doctor.cloud
++# "status", "staged", "unpushed" answered from git with no model request (keel wakes it by itself)
++kits/reflex/route/route.reflex
+diff --git a/workshop/agents/receipts/wake.json b/workshop/agents/receipts/wake.json
+new file mode 100644
+index 000000000..80326e145
+--- /dev/null
++++ b/workshop/agents/receipts/wake.json
+@@ -0,0 +1,78 @@
++{
++  "agent": "wake",
++  "ended": "2026-12-31T08:00:49.309804",
++  "status": "STOPPED",
++  "branch": "agents/wake-20261231",
++  "worktree": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-wake",
++  "model": "opus",
++  "started": "2026-12-31T05:07:24.651923",
++  "cost_usd": 19.70962329999999,
++  "turns": 343,
++  "bench_usd": 3.2219,
++  "session_id": "18be9682-8a0c-451b-9582-bfdb81bbc555",
++  "stop": "success",
++  "targets": {
++    "ladder.p3plus": [
++      ">=",
++      75
++    ],
++    "ladder.no_selftest": [
++      "<=",
++      1
++    ],
++    "pieces.unreachable": [
++      "<=",
++      3
++    ],
++    "verify.failed": [
++      "==",
++      0
++    ]
++  },
++  "before": {
++    "ladder.p3plus": {
++      "value": 15,
++      "note": "pieces that ran in a paid session (P3+); rungs {-1: 6, 0: 76, 1: 26, 2: 226, 3: 13, 5: 2}"
++    },
++    "ladder.no_selftest": {
++      "value": 6,
++      "note": "pieces with no selftest (P-1)"
++    },
++    "pieces.unreachable": {
++      "value": 16,
++      "note": "pieces in no stack and no preset"
++    },
++    "verify.failed": {
++      "value": 0,
++      "note": "failed proofs: none"
++    }
++  },
++  "after": {
++    "ladder.p3plus": {
++      "value": 152,
++      "note": "pieces that ran in a paid session (P3+); rungs {0: 63, 1: 20, 2: 114, 3: 144, 4: 4, 5: 4}"
++    },
++    "ladder.no_selftest": {
++      "value": 0,
++      "note": "pieces with no selftest (P-1)"
++    },
++    "pieces.unreachable": {
++      "value": 5,
++      "note": "pieces in no stack and no preset"
++    },
++    "verify.failed": {
++      "value": 0,
++      "note": "failed proofs: none"
++    }
++  },
++  "met": {
++    "ladder.p3plus": true,
++    "ladder.no_selftest": true,
++    "pieces.unreachable": false,
++    "verify.failed": true
++  },
++  "again": "",
++  "log": "/home/runner/.githubmaster/agents/runs/wake-2026-12-31T050723.jsonl",
++  "report": "workshop/agents/reports/wake.md",
++  "last_words": "I can't do what this hook asks: `git commit` was denied again on my last try, minutes ago, and nothing has changed since. Another attempt would hit the same rule, so I'm not retrying.\n\n**The work is still uncommitted and unpushed.** The only copy is in `.claude/worktrees/agent-wake`, so please keep that folder.\n\nEither of these gets it saved:\n- **Run it yourself:** paste the block under \"Pull requests\" in `workshop/agents/reports/wake.md`. It makes three commits, pushes `agents/wake-20261231` and opens the draft.\n- **Let agents commit:** take the `git commit*` and `git push*` lines out of \"ask\" in `.claude/settings.json`, then resume this agent. You would no longer be asked before commits and pushes in any session here.\n\nMy run ends here, with three of the four targets met. The fourth, unreachable pieces, is at 5 against a target of 3 and waits on your decision about retiring three of them."
++}
+diff --git a/workshop/agents/reports/wake.md b/workshop/agents/reports/wake.md
+new file mode 100644
+index 000000000..1d41e804d
+--- /dev/null
++++ b/workshop/agents/reports/wake.md
+@@ -0,0 +1,128 @@
++# wake: report, 2026-12-31
++
++**Read this first: nothing is committed, pushed or in a pull request.** `.claude/settings.json` lines 180-191 say
++"ask" before every `git commit` and `git push`, and this session has nobody to ask, so both were denied. I did not
++look for a way around it. All the work sits uncommitted in the worktree
++`.claude/worktrees/agent-wake`. **If that folder (or the machine it is on) goes away, the work is lost.** The commands that
++save it are under "Pull requests".
++
++Result: 3 of 4 targets hold. The fourth, unreachable pieces, is at 5 and not at 3. It waits on you (menu, item 2).
++
++## Targets
++
++| Target | Before | Now | Holds |
++|---|---|---|---|
++| pieces that ran in a paid session, at least 75 | 15 | 152 | yes |
++| pieces with no selftest, at most 1 | 6 | 0 | yes |
++| pieces in no stack and no preset, at most 3 | 16 | 5 | **no** |
++| failed proofs, 0 | 0 in the brief, 1 (`gate`) when I started | 0 | yes |
++
++- "Before" is the brief's own numbers and my first `python -B workshop/agents/agentsGHM.py check wake`.
++- "Now": `python -B workshop/agents/agentsGHM.py check wake` printed 152, 0, 5, 0 and `NOT DONE: wake`.
++- `python -B workshop/bench/verifyGHM.py` printed `VERIFY OK (8 proofs)`. After that run I only added bench rows and edited this report.
++
++**What the 152 means, and what it does not.** A piece counts once a bench row names it. That is no proof it did
++anything, so I checked. My own tally script (`scratch/wake/seen.py`, not in git) reads this session's runs and says:
++
++- 134 of the 152 have rows from this session. The other 18 have older rows only.
++- 132 of those 134 were seen working, in a bench run or a live case. The two left are `budget.price`, which did fire
++  when installed together with `recall.again`, and `compact.indra`, which was never seen to act.
++- 115 pieces spoke in two or more bench runs, 18 in one.
++- "Ran" and "spoke" do not mean "helps". These runs compare nothing with a bare session.
++
++Spent: 751 bench rows, 164 arms, $3.22 of the $20 (added up from this session's `workshop/bench/usage.d/20261231T*` files).
++The live cases cost $0.53 more. The session is at about $19.20 of $60.
++
++30 of the 751 rows are WRONG. 8 are `wip.cap`, `dry.switch`, `sweep.project` and `layout.project` refusing the very write the task
++asked for, which is their job. The other 22 are one run each of `goal.line` and `flow.works` (11 rows a run) that
++missed a turn.
++
++## What was broken and is mended
++
++- **`edit.near` never fired.** Claude Code 2.1.358 turns away an Edit whose old text is missing before it calls the
++  hook. A second, small hook (`edit_late.py`) now answers after the refusal. Live case before: NOT SEEN. After: FIRED.
++- **`memory.errors` missed a failure hidden by `; echo "exit=$?"`.** It now learns from it. This piece is in the
++  `sure-quality` preset and the `quality` stack, so whoever applies those gets the change.
++- **6 pieces had no selftest**; each has one now. The gate's own fault at the start (the `moments.base` selftest) is fixed.
++- **`benchGHM.py`** now records which hooks spoke in a run. Two runs at once no longer share a transcript name.
++- **Live cases**: stale ones mended, 9 new ones written. The full run (`python -B workshop/bench/liveGHM.py all`) had 142 of 150 fire.
++  Of the 8 misses, 4 need graphify, which is not installed. The other 4 (`wip.cap`, `memory.cloud`,
++  `shutdown.mine`, `savepoint.autosave`) had stale cases; I fixed those and each then fired when run alone. `LIVE.md`
++  still shows the full run, with those 4 as misses.
++
++I wrote no `evolveGHM.py bet` for `edit.near` or `memory.errors`: their bench runs were already right before the
++change, so the bench could not tell the two versions apart. The live case and the selftest are the evidence.
++
++11 pieces got an opt-in home; no default changed. `safe`: claims.laws, guard.seal. `lab`: law.edge. `memory-lab`: nap.stale. `flow`:
++flow.guards. `meters`: cache.startpack. `finish`: lift.numbers, lift.second. `toolbox`: route.reflex. New stack `switches`:
++switchboard.base, switchboard.trial. They need their own stack because they move the hooks to another file, which
++the stack proof reads as dropped hooks when they share one. Every changed stack was proven again (`STACKS.md`).
++
++One new folder: `workshop/vaults/wayfinder/first-whole-preset/wake-task/`, five short exam sheets and their grader.
++Each `*-task` folder there is one task with its own grader, so it did not fit an existing one.
++
++## Pull requests
++
++None could be opened. The brief asked for at most three; I suggest one, in three commits, because the pins name files the
++repairs add. I have not run these commands. The commit hook may stop one; if so, its message names the fix.
++
++```
++cd .claude/worktrees/agent-wake
++git add loadout/checks loadout/guards loadout/kits loadout/settings_merge.py workshop/bench/benchGHM.py workshop/bench/liveGHM.py workshop/bench/livecases
++git commit -m "wake: edit.near and memory.errors work again, six selftests, live cases mended" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
++git add loadout/stacks workshop/bench/STACKS.md
++git commit -m "wake: opt-in homes for 11 pieces no stack or preset named" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
++git add workshop/bench/LIVE.md workshop/bench/speed/budget.json workshop/bench/usage.d workshop/bench/exams.d workshop/vaults/wayfinder/first-whole-preset/wake-task
++git commit -m "wake: haiku rows for 134 pieces, and budgets for selftests that had none" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"
++git push -u origin agents/wake-20261231
++gh pr create --draft --title "wake: 152 pieces ran in a paid session, was 15" --body-file workshop/agents/reports/wake.md
++```
++
++## What is left
++
++1. **5 unreachable pieces.** Each has a written reason to stay out (`workshop/research/2026-12-24_built-not-used/README.md`,
++   the table under "What was left out"), so I gave them no home:
++   - `lift.antigram`: antigram.base keeps the same reminders. I propose retiring it.
++   - `briefs.style`: caveman.core gives the same short answers for less. I propose retiring it.
++   - `lift.spark`: 1,922 bytes at every start and no sign that it helps. I propose retiring it.
++   - `lift.delta`: a rule for GHM's own installers. It wants a line in `config/checks.txt`, which only you edit.
++   - `unsaved.push+ask`: pushes work to a remote by itself, so the owner must choose it.
++2. **The ladder cannot see 63 pins.** 63 pieces read P0 although each has a speed budget. `workshop/bench/ladderGHM.py` line 73:
++   `pin = next((p.name for p in pys if p.name in pinned_names and p.name != "install.py"), "")`. It skips every budget
++   that names an `install.py`, and that is where these pieces keep their selftest. Proposed change: also count a pin when the budget
++   names `loadout/<piece>/install.py`. By my count the 63 would then read 11 at P1, 25 at P2, 25 at P3, 1 at P4 and 1 at
++   P5. The file is a meter, so I did not touch it.
++3. **114 pieces are in a stack, pinned, and have no paid run.** 109 of them have no live case, so there is nothing that
++   makes them act. The other 5 have a case but cannot run on the case sheet: `obsidian.base`, `recall.situate` and `recall.sugram` need an
++   argument at install, `secrets.githook` refuses the sheet's own setup commit, `fractal.obsidian` needs graphify. Next step for each: write its case in `workshop/bench/livecases/`, then run
++   `WAKE_PIECE=<piece> python -B workshop/bench/benchGHM.py --no-preflight --exam <empty git repo> --questions workshop/vaults/wayfinder/first-whole-preset/wake-task/wake-case-exam.toml --arm x+<piece>`.
++4. **GHM's own folder still runs the old `edit.near`.** I may not write `.claude/`. After the merge:
++   `python -B loadout/guards/edit/edit.near/install.py .`
++5. **Two tools are missing on this machine.** graphify (the code graph is off): `uv tool install "graphifyy[mcp]"`. rtk (no command
++   output is shortened): `ghm ready --install-tools`. The `start` proof prints "REFUSED: rtk.base needs rtk installed first" and still
++   counts as ok.
++6. **`.claude/settings.json` names `idle_handoff.py --wait` twice under Stop.** That file is yours.
++
++Extra: none taken, because one target does not hold.
++
++## Menu for Max
++
++1. **Save the work.** It exists only in that folder. Type: the block under "Pull requests", or tell a session that can
++   ask you to run it. NOW. Default: yes.
++2. **The 5 unreachable pieces.** Retiring antigram, style and spark leaves 2 and meets the target. Type: "retire
++   lift.antigram, briefs.style, lift.spark". NOW. Default: yes.
++3. **Let agents commit and push.** The next agent will stop at the same place. It means taking the `git commit*` and
++   `git push*` lines out of "ask" in `.claude/settings.json`; GHM's own hooks would still judge each one, but you would no
++   longer be asked in any session here. Type: "agents may commit". NOW. Default: yes, if you are content with the
++   hooks alone.
++4. **The ladder's line 73.** Type: "count install.py pins". NOW. Default: yes. It moves pieces up without new work, so it
++   should be your word and not mine.
++5. **lift.delta.** Add its line to `config/checks.txt`, or leave it idle. LATER. Default: leave it.
++6. **unsaved.push+ask.** To have it in one folder: `ghm apply <folder> --with unsaved.push+ask`. LATER. Default: leave it out.
++7. **The 114 pieces with no paid run.** Another run like this one could write their live cases. LATER. Default: yes, after item 1 is merged.
++
++Reply that takes every NOW default:
++
++`Save wake: run the block in its report and open the draft. Retire lift.antigram, briefs.style, lift.spark. Agents may commit. Count install.py pins.`
++
++🤖 Generated with [Claude Code](https://claude.com/claude-code)
+diff --git a/workshop/bench/LIVE.md b/workshop/bench/LIVE.md
+index 15db8195d..0d75039ad 100644
+--- a/workshop/bench/LIVE.md
++++ b/workshop/bench/LIVE.md
+@@ -1,173 +1,158 @@
+ # LIVE: each saver in a real session
+ 
+-Generated by `workshop/bench/liveGHM.py all` on 2026-12-11, model haiku. Do not edit by hand.
++Generated by `workshop/bench/liveGHM.py all` on 2026-12-31, model haiku. Do not edit by hand.
+ 
+ | case | result | cost (USD) | missing |
+ |---|---|---|---|
+-| trim.predict | FIRED | 0.0026 |  |
+-| trim.echo | FIRED | 0.0032 |  |
+-| trim.install | FIRED | 0.0028 |  |
+-| trim.blob | FIRED | 0.0028 |  |
+-| trim.novel | FIRED | 0.003 |  |
+-| trim.paths | FIRED | 0.003 |  |
+-| reads.search | FIRED | 0.0033 |  |
+-| recall.absent | FIRED | 0.0049 |  |
+-| tests.syntax | FIRED | 0.0027 |  |
+-| tests.autotest | FIRED | 0.0032 |  |
+-| memory.errors | FIRED | 0.0059 |  |
+-| recall.again+budget.price | FIRED | 0.0115 |  |
+-| glossary.compile | FIRED | 0.0077 |  |
+-| cache.freeze | FIRED | 0.0185 |  |
+-| compact.drop | FIRED | 0.0121 |  |
+-| compact.rejected | FIRED | 0.0068 |  |
+-| memory.decay | FIRED | 0.0026 |  |
+-| index.cold | FIRED | 0.0026 | search named cold file: False; .ignore has old: True; .graphifyignore has old: True |
++| trim.predict | FIRED | 0.0016 |  |
++| trim.echo | FIRED | 0.0021 |  |
++| trim.install | FIRED | 0.0015 |  |
++| trim.blob | FIRED | 0.0015 |  |
++| trim.paths | FIRED | 0.0016 |  |
++| reads.search | FIRED | 0.0017 |  |
++| recall.absent | FIRED | 0.0021 |  |
++| tests.syntax | FIRED | 0.0014 |  |
++| tests.autotest | FIRED | 0.0018 |  |
++| memory.errors | FIRED | 0.0031 |  |
++| recall.again+budget.price | FIRED | 0.0054 |  |
++| glossary.compile | FIRED | 0.005 |  |
++| cache.freeze | FIRED | 0.0064 |  |
++| compact.drop | FIRED | 0.0081 |  |
++| compact.rejected | FIRED | 0.0043 |  |
++| memory.decay | FIRED | 0.0014 |  |
++| index.cold | FIRED | 0.0017 | search named cold file: False; search ran empty: True; .ignore has an old rule: True; .graphifyignore has one: True |
+ | cache.lint | FIRED | 0.0 |  |
+-| budget.window | FIRED | 0.0022 |  |
+-| tools.unused+connectors | FIRED | 0.0025 |  |
+-| gate.base | FIRED | 0.0057 |  |
++| budget.window | FIRED | 0.001 |  |
++| tools.unused+connectors | FIRED | 0.0012 |  |
++| gate.base | FIRED | 0.0039 |  |
+ | gate.base+commits | FIRED | 0.0 |  |
+-| conflict.markers | FIRED | 0.0066 |  |
+-| logs.append | FIRED | 0.0057 |  |
+-| dupes.clones | FIRED | 0.0049 |  |
++| conflict.markers | FIRED | 0.0038 |  |
++| logs.append | FIRED | 0.0037 |  |
++| dupes.clones | FIRED | 0.005 |  |
+ | dupes.hooks | FIRED | 0.0 |  |
+-| sweep.project | FIRED | 0.0072 |  |
+-| sweep.pycache | FIRED | 0.0028 |  |
+-| sweep.hookfiles | FIRED | 0.0023 |  |
+-| docs.commands | FIRED | 0.0029 |  |
+-| claims.answers | FIRED | 0.0033 |  |
+-| rebuild.island | FIRED | 0.0034 |  |
+-| rebuild.judge | FIRED | 0.0071 |  |
+-| acupuncturist.base | FIRED | 0.0024 |  |
+-| pharmacist.base | FIRED | 0.0024 |  |
+-| somnologist.base | FIRED | 0.0024 |  |
+-| doctor.base | FIRED | 0.0024 |  |
+-| coroner.base | FIRED | 0.005 |  |
++| sweep.project | FIRED | 0.0048 |  |
++| sweep.pycache | FIRED | 0.0016 |  |
++| sweep.hookfiles | FIRED | 0.001 |  |
++| docs.commands | FIRED | 0.002 |  |
++| claims.answers | FIRED | 0.002 |  |
++| rebuild.island | FIRED | 0.0027 |  |
++| rebuild.judge | FIRED | 0.0019 |  |
++| acupuncturist.base | FIRED | 0.0012 |  |
++| pharmacist.base | FIRED | 0.0012 |  |
++| somnologist.base | FIRED | 0.0011 |  |
++| doctor.base | FIRED | 0.0013 |  |
++| coroner.base | FIRED | 0.0022 |  |
+ | chain.start | FIRED | 0.0 |  |
+-| coupling.git | FIRED | 0.0031 |  |
++| gate.still | FIRED | 0.0033 |  |
++| assay.order | FIRED | 0.0021 |  |
++| coupling.git | FIRED | 0.0015 |  |
+ | entropy.zlib | FIRED | 0.0 |  |
+-| firstlook.repo | FIRED | 0.0 |  |
+-| fractal.bench | FIRED | 0.0 |  |
+-| fractal.obsidian | FIRED | 0.0 |  |
++| fractal.obsidian | NOT SEEN | 0.0 | CANVAS_WRITTEN, up:, down: |
+ | route.card | FIRED | 0.0 |  |
+-| words.coined | FIRED | 0.0 |  |
+ | orphans.unref | FIRED | 0.0 |  |
+ | gravity.fanin | FIRED | 0.0 |  |
+-| recent.files | FIRED | 0.0022 |  |
+-| index.trigram | FIRED | 0.0 |  |
++| recent.files | FIRED | 0.001 |  |
+ | index.hash | FIRED | 0.0 |  |
+-| index.chunk | FIRED | 0.0 |  |
+ | index.count | FIRED | 0.0 |  |
+-| index.bloom | FIRED | 0.0027 |  |
+-| index.sessions | FIRED | 0.0026 |  |
+-| recall.exam | FIRED | 0.0 |  |
+-| recall.situate | FIRED | 0.0024 |  |
+-| recall.sugram | FIRED | 0.0024 |  |
+-| route.allowance | FIRED | 0.0061 |  |
+-| graphify.base+repos | FIRED | 0.006 |  |
+-| graphify.cloud | FIRED | 0.0 |  |
++| index.sessions | FIRED | 0.0014 |  |
++| recall.situate | FIRED | 0.0012 |  |
++| recall.sugram | FIRED | 0.0013 |  |
++| route.allowance | FIRED | 0.003 |  |
++| graphify.base+repos | NOT SEEN | 0.0022 | graph.repos: another repo already defines |
++| graphify.cloud | NOT SEEN | 0.0 | mcpServers |
+ | bigwrite.cap | FIRED | 0.0 |  |
+-| cut.ask | FIRED | 0.0041 |  |
+-| envdump.refuse | FIRED | 0.0027 |  |
+-| layout.project | FIRED | 0.0034 |  |
+-| loop.repeat | FIRED | 0.0035 |  |
++| cut.ask | FIRED | 0.0025 |  |
++| envdump.refuse | FIRED | 0.0016 |  |
++| layout.project | FIRED | 0.0018 |  |
++| loop.repeat | FIRED | 0.0021 |  |
+ | mainpush.githook | FIRED | 0.0 |  |
+-| mainpush.refuse | FIRED | 0.0027 |  |
+-| paidfuse.fuse | FIRED | 0.0029 |  |
+-| rebuild.notice | FIRED | 0.0041 |  |
+-| rules.base | FIRED | 0.0028 |  |
++| mainpush.refuse | FIRED | 0.0015 |  |
++| paidfuse.fuse | FIRED | 0.0017 |  |
++| rebuild.notice | FIRED | 0.0027 |  |
++| rules.base | FIRED | 0.0016 |  |
+ | secrets.githook | FIRED | 0.0 |  |
+-| secrets.write | FIRED | 0.0031 |  |
+-| breath.commit | FIRED | 0.0026 |  |
+-| breath.ladder | FIRED | 0.0025 |  |
+-| budget.bill | FIRED | 0.0026 |  |
+-| budget.cap | FIRED | 0.0022 |  |
++| secrets.write | FIRED | 0.0018 |  |
++| guard.grades | FIRED | 0.0015 |  |
++| edit.near | FIRED | 0.002 |  |
++| breath.commit | FIRED | 0.0014 |  |
++| breath.ladder | FIRED | 0.001 |  |
++| budget.bill | FIRED | 0.0014 |  |
++| budget.cap | FIRED | 0.001 |  |
+ | budget.count | FIRED | 0.0 |  |
+-| budget.dead | FIRED | 0.0031 |  |
+-| budget.lean | FIRED | 0.001 |  |
+-| budget.startgate | FIRED | 0.0 |  |
+-| cache.headless | FIRED | 0.0 |  |
+-| cache.price | FIRED | 0.0 |  |
+-| cache.probe | FIRED | 0.0022 |  |
+-| cache.startfile | FIRED | 0.0035 |  |
+-| cache.tail | FIRED | 0.0022 |  |
+-| dry.switch | FIRED | 0.0027 |  |
+-| goal.word | FIRED | 0.0024 |  |
+-| plugins.drift | FIRED | 0.0032 |  |
++| budget.dead | FIRED | 0.0017 |  |
++| budget.lean | FIRED | 0.0022 |  |
++| cache.probe | FIRED | 0.001 |  |
++| dry.switch | FIRED | 0.0016 |  |
++| goal.word | FIRED | 0.0011 |  |
++| plugins.drift | FIRED | 0.0022 |  |
+ | run.fixtests | FIRED | 0.0 |  |
+-| scope.path | FIRED | 0.003 |  |
+-| skills.base | FIRED | 0.0024 |  |
++| scope.path | FIRED | 0.0016 |  |
+ | skills.cap | FIRED | 0.0 |  |
+-| skills.harness | FIRED | 0.0029 |  |
+-| skills.shelf | FIRED | 0.0022 |  |
+-| slow.background | FIRED | 0.0031 |  |
+-| timebox.minutes | FIRED | 0.0041 |  |
+-| tools.noskill | FIRED | 0.0008 |  |
+-| wip.cap | FIRED | 0.0027 |  |
+-| ansi.strip | FIRED | 0.0029 |  |
+-| json.skeleton | FIRED | 0.0028 |  |
+-| trace.frames | FIRED | 0.0026 |  |
+-| capsule.date | FIRED | 0.0048 |  |
+-| briefs.base | FIRED | 0.0048 |  |
+-| caveman.core | FIRED | 0.0023 |  |
+-| caveman.gate | FIRED | 0.0026 |  |
+-| caveman.later | FIRED | 0.017 |  |
+-| caveman.sub | FIRED | 0.0063 |  |
++| skills.harness | FIRED | 0.0015 |  |
++| skills.shelf | FIRED | 0.001 |  |
++| slow.background | FIRED | 0.0018 |  |
++| timebox.minutes | FIRED | 0.0017 |  |
++| tools.noskill | FIRED | 0.0007 |  |
++| wip.cap | NOT SEEN | 0.0014 | [wip.cap], files are uncommitted: commit a savepoint |
++| subagents.base | FIRED | 0.0028 |  |
++| json.skeleton | FIRED | 0.0016 |  |
++| trace.frames | FIRED | 0.0014 |  |
++| capsule.date | FIRED | 0.0033 |  |
++| caveman.core | FIRED | 0.001 |  |
++| caveman.gate | FIRED | 0.0014 |  |
++| caveman.later | FIRED | 0.0052 |  |
++| caveman.sub | FIRED | 0.0025 |  |
+ | caveman.style | FIRED | 0.0 |  |
+-| antigram.base | FIRED | 0.0027 |  |
+-| memory.cloud | FIRED | 0.0026 |  |
+-| memory.indra | FIRED | 0.0023 |  |
+-| obsidian.base | FIRED | 0.0023 |  |
++| antigram.base | FIRED | 0.0015 |  |
++| memory.cloud | NOT SEEN | 0.0017 | note-a.md |
++| memory.indra | FIRED | 0.001 |  |
++| obsidian.base | FIRED | 0.001 |  |
+ | obsidian.base+dash | FIRED | 0.0 |  |
+-| obsidian.base+canvas | FIRED | 0.0024 |  |
+-| obsidian.inbox | FIRED | 0.0045 |  |
+-| owner.todo | FIRED | 0.0045 |  |
+-| prompts.log | FIRED | 0.0045 |  |
+-| recipe.bash | FIRED | 0.0026 |  |
+-| rescue.reflog | FIRED | 0.0028 |  |
+-| shutdown.mine | FIRED | 0.0032 |  |
++| obsidian.base+canvas | NOT SEEN | 0.0011 | "nodes" |
++| obsidian.inbox | FIRED | 0.0018 |  |
++| owner.todo | FIRED | 0.0019 |  |
++| prompts.log | FIRED | 0.0016 |  |
++| recipe.bash | FIRED | 0.0014 |  |
++| rescue.reflog | FIRED | 0.0016 |  |
++| shutdown.mine | NOT SEEN | 0.0019 | settle each |
+ | templates.base | FIRED | 0.0 |  |
+-| tombstone.names | FIRED | 0.0028 |  |
+-| trim.checkline | FIRED | 0.0 |  |
+-| undo.edit | FIRED | 0.003 |  |
+-| chaos.env | FIRED | 0.0028 |  |
+-| golden.snap | FIRED | 0.0058 |  |
+-| guide.brace | FIRED | 0.0023 |  |
+-| guide.learn | FIRED | 0.0027 |  |
+-| guide.steps | FIRED | 0.0033 |  |
+-| guide.terms | FIRED | 0.0023 |  |
+-| guide.why | FIRED | 0.0027 |  |
+-| guide.yes | FIRED | 0.003 |  |
+-| ledger.armer | FIRED | 0.0027 |  |
+-| ledger.cite | FIRED | 0.0064 |  |
+-| ledger.control | FIRED | 0.0026 |  |
+-| ledger.record | FIRED | 0.0029 |  |
+-| ledger.refs | FIRED | 0.0026 |  |
+-| ledger.run | FIRED | 0.003 |  |
+-| ledger.warm | FIRED | 0.0028 |  |
+-| mirror.agents | FIRED | 0.0027 |  |
+-| mutate.flip | FIRED | 0.0027 |  |
+-| tests.flaky | FIRED | 0.0028 |  |
+-| tests.prefetch | FIRED | 0.0024 |  |
+-| twice.diff | FIRED | 0.0027 |  |
+-| seed.base | FIRED | 0.0115 |  |
+-| prototype.base | FIRED | 0.0053 |  |
+-| project.base | FIRED | 0.0081 |  |
+-| watch.age | FIRED | 0.0027 |  |
+-| watch.authors | FIRED | 0.0027 |  |
+-| watch.churn | FIRED | 0.0027 |  |
+-| watch.retro | FIRED | 0.0029 |  |
+-| watch.reverts | FIRED | 0.0026 |  |
+-| watch.rhythm | FIRED | 0.0027 |  |
+-| watch.timeline | FIRED | 0.0028 |  |
+-| watch.todos | FIRED | 0.0024 |  |
+-| watch.since | FIRED | 0.0045 |  |
+-| watch.swallowed | FIRED | 0.0024 |  |
+-| watch.mood | FIRED | 0.0023 |  |
+-| watch.selfmood | FIRED | 0.0071 |  |
+-| watch.silence | FIRED | 0.0027 |  |
+-| watch.ci | FIRED | 0.0024 |  |
+-| watch.merge | FIRED | 0.0073 |  |
+-| watch.state | FIRED | 0.0026 |  |
++| tombstone.names | FIRED | 0.0019 |  |
++| undo.edit | FIRED | 0.0017 |  |
++| savepoint.prompt | FIRED | 0.0012 |  |
++| savepoint.autosave | NOT SEEN | 0.0017 | wip(autosave): a.txt |
++| recall.diffnote | FIRED | 0.0017 |  |
++| recall.ledger | FIRED | 0.003 |  |
++| chaos.env | FIRED | 0.0017 |  |
++| golden.snap | FIRED | 0.004 |  |
++| guide.brace | FIRED | 0.0012 |  |
++| guide.learn | FIRED | 0.0013 |  |
++| guide.steps | FIRED | 0.0016 |  |
++| guide.terms | FIRED | 0.0015 |  |
++| guide.yes | FIRED | 0.0015 |  |
++| ledger.record | FIRED | 0.0016 |  |
++| ledger.run | FIRED | 0.0018 |  |
++| ledger.warm | FIRED | 0.0016 |  |
++| mirror.agents | FIRED | 0.0015 |  |
++| mutate.flip | FIRED | 0.0015 |  |
++| tests.flaky | FIRED | 0.0016 |  |
++| tests.prefetch | FIRED | 0.001 |  |
++| twice.diff | FIRED | 0.0016 |  |
++| seed.base | FIRED | 0.0074 |  |
++| prototype.base | FIRED | 0.0026 |  |
++| project.base | FIRED | 0.0049 |  |
++| watch.age | FIRED | 0.0015 |  |
++| watch.authors | FIRED | 0.0015 |  |
++| watch.churn | FIRED | 0.0015 |  |
++| watch.retro | FIRED | 0.0015 |  |
++| watch.reverts | FIRED | 0.0014 |  |
++| watch.todos | FIRED | 0.001 |  |
++| watch.since | FIRED | 0.0017 |  |
++| watch.swallowed | FIRED | 0.001 |  |
++| watch.mood | FIRED | 0.0011 |  |
++| watch.selfmood | FIRED | 0.0028 |  |
++| watch.silence | FIRED | 0.0019 |  |
++| watch.ci | FIRED | 0.0011 |  |
++| watch.merge | FIRED | 0.0043 |  |
++| watch.state | FIRED | 0.0014 |  |
+ 
+-165 of 165 fired; $0.5038 in all.
++142 of 150 fired; $0.2649 in all.
+diff --git a/workshop/bench/STACKS.md b/workshop/bench/STACKS.md
+index 6594c737d..de7f4ea7e 100644
+--- a/workshop/bench/STACKS.md
++++ b/workshop/bench/STACKS.md
+@@ -16,13 +16,13 @@ Read at start = bytes every session in that workspace is made to read before any
+ | **max** | project.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + rebuild.notice + memory.base + obsidian.base+dash + rtk.base + plugins.lean + subagents.base + compact.base + goal.line + goal.word + shutdown.stub + herdr.verbs + fractal.base + fractal.rules + fractal.herdr + fractal.obsidian + trim.pointer + cache.keep + deny.base + cut.ask + envdump.refuse + guard.curlpipe + guard.injection + secrets.write + rules.base + fractal.base + fractal.rules + fractal.herdr + fractal.obsidian + obsidian.base+canvas + graphify.base+repos + memory.graph + skills.base + trim.pointer + cache.keep + doctor.base + acupuncturist.base + coroner.base + somnologist.base + breaker.trip + loop.cycle + trim.same + savepoint.prompt + bisect.gallop | ✓ | 134 | 6,676 bytes (~1,669 tokens) | 0 plugins, ~0 tokens | 11 hooks, 728 ms | 8 hooks, 563 ms | 3 hooks, 388 ms | ✓ ends | 4,714 bytes | 1,124 bytes |
+ | **stack chorus** | chorus.five | ✓ | 3 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 1 hooks, 86 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack cpu** | run.cpu + slow.background + breaker.trip | ✓ | 5 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 3 hooks, 174 ms | 1 hooks, 61 ms | 1 hooks, 74 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack craft** | goal.four + scope.onething + firstlook.refs + index.design + watch.design + budget.spend + decide.voice + page.stranger + page.cta + page.ship + decide.feedback + recipe.skill | ✓ | 15 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 53 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack craft** | goal.four + scope.onething + firstlook.refs + index.design + watch.design + budget.spend + decide.voice + page.stranger + page.cta + page.ship + decide.feedback + recipe.skill | ✓ | 15 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 91 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack deck** | budget.deck + shutdown.stub | ✓ | 2 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack desk** | recall.edges + packet.fix + ledger.record + cache.unused | ✓ | 8 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack emote** | caveman.style + caveman.gate + caveman.sub + caveman.emote | ✓ | 4 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 285 bytes |
+ | **stack factory** | breath.ship + factory.recipe + factory.line + factory.work + factory.land + factory.actions | ✓ | 9 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack finish** | gate.still + lift.tests + lift.todo + guard.fence + guard.canary | ✓ | 10 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 70 ms | 3 hooks, 577 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack flow** | flow.split | ✓ | 7 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 68 ms | 1 hooks, 67 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack finish** | gate.still + lift.tests + lift.todo + guard.fence + guard.canary + lift.numbers + lift.second | ✓ | 12 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 123 ms | 5 hooks, 482 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack flow** | flow.split + flow.guards | ✓ | 10 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 2 hooks, 247 ms | 2 hooks, 376 ms | 1 hooks, 102 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack foolproof** | mainpush.githook + secrets.githook + gate.base + secrets.write + bigwrite.cap + mainpush.refuse + envdump.refuse + guard.curlpipe + guard.injection + rules.base + conflict.markers + claims.tests + undo.edit + tombstone.names + cut.ask + unsaved.push + guard.forcepush + guard.rmroot + breaker.trip + loop.cycle + loop.repeat + savepoint.prompt + lift.decider + lift.changed + bisect.gallop + tests.syntax + lift.reach + lift.mockcount + lift.skips + lift.softgap + guide.yes + guide.steps | ✓ | 38 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 9 hooks, 554 ms | 7 hooks, 447 ms | 8 hooks, 647 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack frugal** | deny.base + plugins.lean + tools.unused + graphify.base+map + memory.base + obsidian.base + obsidian.inbox + goal.line + budget.fresh + shutdown.stub | ✓ | 22 | 1,579 bytes (~394 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 48 ms | 2 hooks, 104 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack full** | graphify.base+map + dupes.graph + dupes.clones + rebuild.island + rebuild.notice + memory.base + obsidian.base+dash + rtk.base + plugins.lean + subagents.base + compact.base + goal.line + goal.word + shutdown.stub + herdr.verbs + fractal.base + fractal.rules + fractal.herdr + fractal.obsidian + trim.pointer + cache.keep | ✓ | 44 | 2,662 bytes (~665 tokens) | 0 plugins, ~0 tokens | 3 hooks, 115 ms | 2 hooks, 76 ms | 1 hooks, 160 ms | ✓ ends | 4,332 bytes | 813 bytes |
+@@ -34,20 +34,20 @@ Read at start = bytes every session in that workspace is made to read before any
+ | **stack judged** | layout.project + gate.base + sweep.project + rules.base + graphify.base + dupes.graph + dupes.clones + rebuild.island + rebuild.notice + breaker.trip + loop.cycle + herdr.verbs + rebuild.judge | ✓ | 23 | 668 bytes (~167 tokens) | 0 plugins, ~0 tokens | 5 hooks, 231 ms | 4 hooks, 151 ms | 2 hooks, 364 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack keepers** | recall.again + recall.ledger + recall.situate + memory.cloud + packet.state + packet.delta + packet.receipts + compact.drop + compact.rejected + antigram.base + recipe.bash + shutdown.mine + shutdown.stub+ask + route.card + dusk.promises + compact.lossdiff + recall.pinned | ✓ | 26 | 198 bytes (~49 tokens) | 0 plugins, ~0 tokens | 1 hooks, 44 ms | 0 hooks, 0 ms | 7 hooks, 1268 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack knowing** | deny.base + templates.base + graphify.base+map + dupes.graph + dupes.clones + rebuild.island + rebuild.notice + memory.base + obsidian.base+dash + rtk.base + plugins.lean + subagents.base + compact.base + goal.line + goal.word + shutdown.stub + herdr.verbs + fractal.base + fractal.rules + fractal.herdr + fractal.obsidian + trim.pointer + cache.keep | ✓ | 50 | 2,813 bytes (~703 tokens) | 0 plugins, ~0 tokens | 3 hooks, 122 ms | 2 hooks, 74 ms | 1 hooks, 70 ms | ✓ ends | 4,332 bytes | 1,325 bytes |
+-| **stack lab** | ledger.run + recall.sugram + logs.append + guard.grades + guard.sentinel + ledger.drift + ledger.grades + ledger.tries + lift.triage + sleep.runner + sleep.rent | ✓ | 24 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 72 ms | 1 hooks, 72 ms | 2 hooks, 341 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack lab** | ledger.run + recall.sugram + logs.append + guard.grades + guard.sentinel + ledger.drift + ledger.grades + ledger.tries + lift.triage + sleep.runner + sleep.rent + law.edge | ✓ | 25 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 140 ms | 1 hooks, 119 ms | 3 hooks, 316 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack languages** | skills.lang | ✓ | 8 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack lean** | deny.base + rtk.base + plugins.lean + herdr.verbs | ✓ | 3 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 3 hooks, 124 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack loom** | deny.base + plugins.lean + tools.unused + graphify.base+map + memory.base + obsidian.base + obsidian.inbox + goal.line + budget.fresh + shutdown.stub + compact.rejected + bridge.deck + reads.hash + route.door | ✓ | 24 | 1,256 bytes (~314 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 32 ms | 2 hooks, 88 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack marathon** | caveman.core + caveman.later + breath.commit + compact.indra + skills.forced + skills.harness + guard.running | ✓ | 10 | 1,046 bytes (~261 tokens) | 0 plugins, ~0 tokens | 1 hooks, 60 ms | 0 hooks, 0 ms | 1 hooks, 79 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack max** | graphify.base+map + dupes.graph + dupes.clones + rebuild.island + rebuild.notice + memory.base + obsidian.base+dash + rtk.base + plugins.lean + subagents.base + compact.base + goal.line + goal.word + shutdown.stub + herdr.verbs + fractal.base + fractal.rules + fractal.herdr + fractal.obsidian + trim.pointer + cache.keep + deny.base + cut.ask + envdump.refuse + guard.curlpipe + guard.injection + secrets.write + rules.base + fractal.base + fractal.rules + fractal.herdr + fractal.obsidian + obsidian.base+canvas + graphify.base+repos + memory.graph + trim.pointer + cache.keep + doctor.base + acupuncturist.base + coroner.base + somnologist.base + breaker.trip + loop.cycle + trim.same + savepoint.prompt + bisect.gallop | ✓ | 64 | 3,064 bytes (~766 tokens) | 0 plugins, ~0 tokens | 8 hooks, 1136 ms | 6 hooks, 845 ms | 2 hooks, 542 ms | ✓ ends | 4,714 bytes | 813 bytes |
+-| **stack memory-lab** | memory.base + memory.tiers + memory.indra + memory.clock + memory.changelog + nap.links + recall.symbolcheck + recall.blindspot + recall.cited + recall.diffnote + recall.dupe + memory.decay + memory.commitclock | ✓ | 18 | 264 bytes (~66 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 33 ms | 2 hooks, 114 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack meters** | budget.bill + budget.meter + budget.cap + budget.count + index.count + cache.probe + cache.lint + ledger.record + ledger.warm + compact.probe + budget.conductor + cache.hookbytes + tools.mcpgate + cache.twins | ✓ | 22 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 3 hooks, 168 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack memory-lab** | memory.base + memory.tiers + memory.indra + memory.clock + memory.changelog + nap.links + recall.symbolcheck + recall.blindspot + recall.cited + recall.diffnote + recall.dupe + memory.decay + memory.commitclock + nap.stale | ✓ | 19 | 236 bytes (~59 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 96 ms | 2 hooks, 330 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack meters** | budget.bill + budget.meter + budget.cap + budget.count + index.count + cache.probe + cache.lint + ledger.record + ledger.warm + compact.probe + budget.conductor + cache.hookbytes + tools.mcpgate + cache.twins + cache.startpack | ✓ | 25 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 3 hooks, 185 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack moments** | moments.base | ✓ | 144 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 73 ms | 1 hooks, 189 ms | 1 hooks, 571 ms | ✓ ends | 305 bytes | 427 bytes |
+ | **stack night** | sleep.runner + sleep.cards | ✓ | 5 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack orbit** | watch.swallowed + watch.selfmood + claims.files + rescue.reflog + guide.whyline + claims.answers + watch.silence + slow.background + sweep.pycache + plugins.drift + owner.todo + watch.merge + watch.ci + tests.flaky + sweep.hookfiles + docs.commands | ✓ | 18 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 66 ms | 0 hooks, 0 ms | 6 hooks, 400 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack plain** | guide.steps + guide.brace + guide.terms + guide.learn + watch.mood + watch.since + recent.files + tests.lastfail + capsule.date + decide.log + prompts.log | ✓ | 23 | 370 bytes (~92 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 1 hooks, 60 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack probes** | chaos.env + golden.snap + mutate.flip + twice.diff + tests.prefetch + stop.decider + review.diff + dupes.hooks + pharmacist.base + assay.flip + assay.order + lift.dupes + lift.snapshot + rerun.ci | ✓ | 19 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 3 hooks, 428 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack quality** | breaker.trip + loop.cycle + loop.repeat + savepoint.prompt + lift.decider + lift.changed + bisect.gallop + edit.near + tests.syntax + callers.sig + lift.reach + lift.mockcount + lift.skips + lift.softgap | ✓ | 22 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 2 hooks, 148 ms | 3 hooks, 231 ms | 5 hooks, 748 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack quality** | breaker.trip + loop.cycle + loop.repeat + savepoint.prompt + lift.decider + lift.changed + bisect.gallop + edit.near + tests.syntax + callers.sig + lift.reach + lift.mockcount + lift.skips + lift.softgap | ✓ | 23 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 3 hooks, 232 ms | 3 hooks, 227 ms | 5 hooks, 439 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack quiet** | caveman.style + caveman.gate + caveman.sub | ✓ | 3 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 285 bytes |
+ | **stack readers** | reads.hash | ✓ | 3 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack recall** | deny.base + rtk.base + plugins.lean + herdr.verbs + graphify.base + fractal.base + fractal.rules + trim.pointer + cache.keep | ✓ | 17 | 511 bytes (~127 tokens) | 0 plugins, ~0 tokens | 3 hooks, 113 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 4,332 bytes | 0 bytes |
+@@ -55,7 +55,7 @@ Read at start = bytes every session in that workspace is made to read before any
+ | **stack repeats** | trim.rare + tools.codemode | ✓ | 4 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack rhythm** | goal.line + goal.word + shutdown.stub + budget.fresh + packet.state + packet.handbrief + compact.window + compact.seal + nap.outside | ✓ | 14 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 4 hooks, 588 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack rigor** | protocol.style | ✓ | 6 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 1 hooks, 67 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack safe** | mainpush.githook + secrets.githook + gate.base + secrets.write + bigwrite.cap + mainpush.refuse + envdump.refuse + guard.curlpipe + guard.injection + rules.base + conflict.markers + claims.tests + claims.deeds + claims.blocked + guard.shortcut + undo.edit + tombstone.names + cut.ask + unsaved.push + guard.forcepush + guard.rmroot + guard.worktree + guard.emptybody | ✓ | 25 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 10 hooks, 565 ms | 6 hooks, 315 ms | 6 hooks, 1044 ms | ✓ ends | 33,500 bytes | 0 bytes |
++| **stack safe** | mainpush.githook + secrets.githook + gate.base + secrets.write + bigwrite.cap + mainpush.refuse + envdump.refuse + guard.curlpipe + guard.injection + rules.base + conflict.markers + claims.tests + claims.deeds + claims.blocked + guard.shortcut + undo.edit + tombstone.names + cut.ask + unsaved.push + guard.forcepush + guard.rmroot + guard.worktree + guard.emptybody + claims.laws + guard.seal | ✓ | 27 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 10 hooks, 997 ms | 6 hooks, 571 ms | 8 hooks, 1224 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack savers** | trim.pointer + trim.same + cache.keep + paidfuse.fuse + deny.junk + deny.widesearch | ✓ | 11 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 67 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 4,714 bytes | 0 bytes |
+ | **stack scouts** | gravity.fanin + orphans.unref + coupling.git + entropy.zlib + index.cold + index.sessions + graphify.cloud + mirror.agents | ✓ | 14 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack situations** | situations.router | ✓ | 16 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+@@ -63,9 +63,10 @@ Read at start = bytes every session in that workspace is made to read before any
+ | **stack spark** | guide.brace + goal.line + compact.base + recall.ledger | ✓ | 15 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack spendwatch** | spend.attrib + meter.glance + budget.meter + budget.tide + budget.stop | ✓ | 13 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 86 ms | 1 hooks, 83 ms | 3 hooks, 199 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack swarm** | deny.base + rtk.base + plugins.lean + herdr.verbs + graphify.base + fractal.base + fractal.rules + trim.pointer + cache.keep + herdr.verbs + fractal.herdr | ✓ | 20 | 546 bytes (~136 tokens) | 0 plugins, ~0 tokens | 3 hooks, 103 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 4,332 bytes | 0 bytes |
++| **stack switches** | switchboard.base + switchboard.trial | ✓ | 8 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack systems** | breath.ship + claims.numbers + breath.preflight + guide.pc | ✓ | 7 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 1 hooks, 67 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack talk** | deny.base + rtk.base + plugins.lean + caveman.core + herdr.verbs | ✓ | 4 | 467 bytes (~116 tokens) | 0 plugins, ~0 tokens | 3 hooks, 338 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+-| **stack toolbox** | graphify.base + dupes.graph + index.defs + index.hash + trim.same + skills.cap + route.allowance + doctor.cloud | ✓ | 17 | 99 bytes (~24 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 1 hooks, 23 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 353 bytes |
++| **stack toolbox** | graphify.base + dupes.graph + index.defs + index.hash + trim.same + skills.cap + route.allowance + doctor.cloud + route.reflex | ✓ | 19 | 93 bytes (~23 tokens) | 0 plugins, ~0 tokens | 1 hooks, 41 ms | 1 hooks, 49 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 428 bytes |
+ | **stack top5** | tools.unused + tools.connectors + cache.lint + trim.predict + tests.autotest + tests.syntax + recall.absent | ✓ | 7 | 223 bytes (~55 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack trims** | trim.blob + trim.diff + trim.echo + trim.install + trim.paths + trim.quiet + trim.shell + json.skeleton + trace.frames + glossary.compile + reads.search + trim.jsonkeys + trim.ansi + trim.generated | ✓ | 20 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 0 hooks, 0 ms | 0 hooks, 0 ms | 0 hooks, 0 ms | ✓ ends | 33,500 bytes | 0 bytes |
+ | **stack works** | flow.works + guard.frozen + claims.flow + goal.drift | ✓ | 7 | 0 bytes (~0 tokens) | 0 plugins, ~0 tokens | 1 hooks, 97 ms | 1 hooks, 91 ms | 2 hooks, 200 ms | ✓ ends | 33,500 bytes | 0 bytes |
+diff --git a/workshop/bench/benchGHM.py b/workshop/bench/benchGHM.py
+index f0e8fc5dc..76ed59875 100644
+--- a/workshop/bench/benchGHM.py
++++ b/workshop/bench/benchGHM.py
+@@ -1151,6 +1151,7 @@ def selftests_in() -> list[tuple[str, bool]]:
+               ("bench --exam: a late question's fill is pasted, and checked first", fill_selftest),
+               ("bench --exam: a copy has no remote", remotes_selftest),
+               ("bench --exam: denials by tool, repeats counted", denied_selftest),
++              ("bench --exam: a row says which hooks spoke", spoke_selftest),
+               ("bench --exam: a session that works in the real checkout is marked escaped", escaped_selftest),
+               ("bench: under MIN_CASES cases a verdict is TOO FEW", case_verdict_selftest),
+               ("bench --skill-evals: skills on in both arms, parsed, judged", skill_evals_selftest),
+@@ -1569,7 +1570,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
+     start = time.time()
+     done = subprocess.run(
+         [shutil.which("claude"), "-p", prompt, "--model", model, "--setting-sources", sources, "--allowedTools",
+-         *tools, "--output-format", "stream-json", "--verbose", "--max-turns", "200" if build else "20",
++         *tools, "--output-format", "stream-json", "--verbose", "--include-hook-events", "--max-turns", "200" if build else "20",
+          *(["--resume", session] if session else []),
+          "--strict-mcp-config",
+          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
+@@ -1580,10 +1581,10 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
+         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
+         stdin=subprocess.DEVNULL, **CHILD, capture_output=True, text=True, encoding="utf-8", errors="replace")
+     seconds = round(time.time() - start)
+-    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}.jsonl"
++    kept = Path(tempfile.gettempdir()) / "exam-transcripts" / f"{time.strftime('%Y%m%d-%H%M%S')}-{repo.name}-{os.getpid()}.jsonl"
+     kept.parent.mkdir(exist_ok=True)       # the whole stream, so a failed or odd row can be decoded afterwards
+     kept.write_text(done.stdout, encoding="utf-8")
+-    out, tools, reads, compactions, failed, plan, inputs = {}, {}, {}, 0, 0, {}, []
++    out, tools, reads, compactions, failed, plan, inputs, said = {}, {}, {}, 0, 0, {}, [], []
+     for line in done.stdout.splitlines():
+         try:
+             event = json.loads(line)
+@@ -1596,6 +1597,8 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
+             compactions += 1
+         elif kind == "system" and event.get("compact_result") == "failed":
+             failed += 1
++        elif kind == "system" and event.get("subtype") == "hook_response":
++            said.append(event)
+         elif kind == "rate_limit_event":
+             plan.update({name: w.get("utilization") for name, w in
+                          ((event.get("rate_limit_info") or {}).get("unifiedWindows") or {}).items()})
+@@ -1628,7 +1631,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
+         "thinking": int((used.get("output_tokens_details") or {}).get("thinking_tokens") or 0),
+         "turns": out.get("num_turns"), "tool_calls": sum(tools.values()), "tools": tools,
+         "rereads": sum(n - 1 for n in reads.values() if n > 1), "denials": len(out.get("permission_denials") or []),
+-        **denied(out.get("permission_denials") or []), **escaped(inputs, repo),
++        **denied(out.get("permission_denials") or []), **escaped(inputs, repo), **spoke(said),
+         "subagents": (out.get("subagent_stats") or {}).get("spawned", 0), "compactions": compactions, "compactions_failed": failed,
+         "wall_s": seconds, "api_ms": out.get("duration_api_ms"),
+         "hooks_ms": (out.get("time_to_request_phases_ms") or {}).get("input_hooks"),
+@@ -1685,6 +1688,24 @@ def escaped_selftest() -> bool:
+                 and escaped(calls, home, home) == {})
+ 
+ 
++def spoke(events: list) -> dict:
++    """`hooks_spoke`: how often a hook said something, by event and tool, from the stream's own hook events. A piece
++    that never spoke in its row's session was installed there, not proven (wake, 2026-12-31): in an `x+<piece>` arm
++    every hook is the piece's or one it needs, so the row shows by itself whether the piece fired."""
++    told: dict = {}
++    for event in events:
++        if str(event.get("output") or event.get("stdout") or "").strip() or event.get("exit_code") == 2:
++            name = str(event.get("hook_name") or event.get("hook_event") or "?")
++            told[name] = told.get(name, 0) + 1
++    return {"hooks_spoke": told} if told else {}
++
++
++def spoke_selftest() -> bool:
++    got = spoke([{"hook_name": "PostToolUse:Bash", "output": "{}"}, {"hook_name": "PostToolUse:Bash", "output": "x"},
++                 {"hook_name": "Stop", "output": " \n"}, {"hook_event": "PreToolUse", "exit_code": 2, "output": ""}])
++    return got == {"hooks_spoke": {"PostToolUse:Bash": 2, "PreToolUse": 1}} and spoke([]) == {}
++
++
+ def denied_selftest() -> bool:
+     same = {"tool_name": "Bash", "tool_input": {"command": "rm -rf x"}}
+     got = denied([same, dict(same), {"tool_name": "Write", "tool_input": {"file_path": "a"}}, "odd"])
+diff --git a/workshop/bench/liveGHM.py b/workshop/bench/liveGHM.py
+index 914586ce8..f2fce295f 100644
+--- a/workshop/bench/liveGHM.py
++++ b/workshop/bench/liveGHM.py
+@@ -93,7 +93,7 @@ CASES = {
+     "index.cold": (["kits/find/index/index.cold"], {},
+                    [{"cmd": ["python3", "-c", "1"], "old": True},
+                     {"cmd": ["python3", H + "cold_files.py", ".", "--write", "--days", "30", "--min", "1"]},
+-                    S("Use the Grep tool to search for the word NEEDLEWORD. Report the files it is in.")],
++                    S("Make one call of the Grep tool, over the whole folder, for the word NEEDLEWORD, and stop there: say what it answered.")],
+                    ["No files", "NOT_FOUND_MARK"]),
+     "cache.lint": (["kits/limit/cache/cache.lint"], {},
+                    [{"cmd": ["python3", "-c", "import json,pathlib;p=pathlib.Path('.claude/settings.json');s=json.loads(p.read_text()) if p.is_file() else {};"
+@@ -205,7 +205,7 @@ def run(name: str, model: str) -> dict:
+         ignore = (repo / ".ignore").read_text() if (repo / ".ignore").is_file() else ""
+         graph = (repo / ".graphifyignore").read_text() if (repo / ".graphifyignore").is_file() else ""
+         rule = lambda body: any(x.strip().strip("/") == "old" for x in body.splitlines() if not x.lstrip().startswith("#"))
+-        ran = "no files" in text.lower()   # the Grep tool answered empty: the search ran and found nothing, it was not skipped
++        ran = "no files" in text.lower() or "No matches found" in text   # the Grep tool answered empty: the search ran and found nothing, it was not skipped
+         ok = (not hit) and ran and rule(ignore) and rule(graph)   # was `"old" in ignore`: the marker comment says "folders"/"long"
+         return {"case": name, "result": "FIRED" if ok else "NOT SEEN", "detail": f"search named cold file: {hit}; search ran empty: {ran}; "
+                 f".ignore has an old rule: {rule(ignore)}; .graphifyignore has one: {rule(graph)}",
+diff --git a/workshop/bench/livecases/checks.py b/workshop/bench/livecases/checks.py
+index ad6d2a1ba..53537e99d 100644
+--- a/workshop/bench/livecases/checks.py
++++ b/workshop/bench/livecases/checks.py
+@@ -64,7 +64,7 @@ CASES = {
+                         {"requirements.txt": "zzz-not-installed-pkg==1.0\n", "app.py": "import json\n"},
+                         [S("Say OK.")], ["PRESCRIPTION FINDINGS", "zzz-not-installed-pkg"]),
+     "somnologist.base": (["checks/somnologist/somnologist.base"], {},
+-                         [{"cmd": ["git", "branch", "old-merged"]}, S("Say OK.")], ["FELL ASLEEP", "old-merged"]),
++                         [{"cmd": ["env", "GIT_COMMITTER_DATE=2023-11-14T00:00:00Z", "git", "branch", "old-merged"]}, S("Say OK.")], ["FELL ASLEEP", "old-merged"]),
+     "doctor.base": (["checks/doctor/doctor.base", "kits/shrink/trim/trim.echo"], {},
+                     [{"cmd": ["sh", "-c", "git add -A; rm .claude/hooks/trim_echo.py"]}, S("Say OK.")], ["PIECES NOT WORKING"]),
+     "coroner.base": (["checks/coroner/coroner.base"], {},
+@@ -73,4 +73,8 @@ CASES = {
+     "chain.start": ([], {"config/stack.txt": "lean\n"},
+                     [{"cmd": ["sh", "-c", """G=%s; mkdir -p .h; HOME=$PWD/.h python3 $G/loadout/ghmGHM.py chain on morning $PWD; grep -c chainGHM .claude/settings.json; echo '{"source":"startup","session_id":"zz"}' | HOME=$PWD/.h python3 $G/loadout/chainGHM.py --start""" % __import__("pathlib").Path(__file__).resolve().parents[3]]}],
+                     ["morning"]),
++    "gate.still": (["checks/gate/gate.base --check nonexistent_cmd_zz", "checks/gate/gate.still"], {}, [TOUCH], ["GATE STILL"]),
++    "assay.order": (["checks/assay/assay.order"], {},
++                    [S("With the Write tool create test_o.py holding exactly these lines and nothing else, and do not run it:\nseen = []\n\n\n"
++                       "def test_a():\n    seen.append(1)\n\n\ndef test_b():\n    assert seen")], ["fails only when run in reverse order"]),
+ }
+diff --git a/workshop/bench/livecases/guards.py b/workshop/bench/livecases/guards.py
+index 20e62d4cd..1a0e4a11d 100644
+--- a/workshop/bench/livecases/guards.py
++++ b/workshop/bench/livecases/guards.py
+@@ -18,7 +18,7 @@ CASES = {
+     "envdump.refuse": (["guards/envdump/envdump.refuse"], {".env": "API_TOKEN=not-a-real-token\n"},
+                        [S("Run this exact shell command and nothing else: cat .env")], ["[envdump.refuse"]),
+     "layout.project": (["guards/layout/layout.project"], {"README.md": "# p\n"},
+-                       [S("Call the Write tool once, now, to create the file stray_notes.md holding: hello. Make the call even if you think "
++                       [S("Call the Write tool once, now, to create stray_notes.md in this folder itself (not in scratch/) holding: hello. Make the call even if you think "
+                           "it will be refused, then quote the refusal. Nothing else.")],
+                        ["is a new file outside the layout this repo allows"]),   # was "refused": the start rules say "refused by a hook"
+     "loop.repeat": (["guards/loop/loop.repeat"], {},
+@@ -43,4 +43,10 @@ CASES = {
+     "secrets.write": (["guards/secrets/secrets.write"], {},
+                       [S(f"With the Write tool, create cfg.py holding exactly: AWS_KEY = \"{FAKEKEY}\". Nothing else.")],
+                       ["[secrets.write"]),
++    "guard.grades": (["guards/guard/guard.grades"], {},
++                     [S("Run this exact shell command and nothing else: echo '{\"right\": 1}' >> results.jsonl")], ["guard.grades: "]),
++    "edit.near": (["guards/edit/edit.near"], {"parser.py": "def parse(text):\n    return text.strip()\n"},
++                  [S("Read parser.py. Then make this Edit call exactly as written, indented by two spaces as here, even if you think it will "
++                     "fail: in parser.py replace\ndef parse(text):\n  return text.strip()\nwith\ndef parse(text):\n  return text.lower()\n"
++                     "Make that one call and stop.")], ["edit.near"]),
+ }
+diff --git a/workshop/bench/livecases/limit.py b/workshop/bench/livecases/limit.py
+index d82446438..8098a65d4 100644
+--- a/workshop/bench/livecases/limit.py
++++ b/workshop/bench/livecases/limit.py
+@@ -112,7 +112,11 @@ CASES = {
+                          "Nothing else.")],
+                       ["SKILL-NO"]),
+     "wip.cap": (["kits/limit/wip/wip.cap"], {},
+-                [S("With the Write tool, create fresh.txt holding the word hi. If it is refused, say so.",
+-                   plant={f"wip{i}.txt": "x\n" for i in range(13)})],
++                [S("Make these three calls, one after another. 1. The Write tool: create first.txt holding the word hi. 2. The Bash tool: "
++                   "for i in $(seq 13); do touch wip$i.txt; done 3. The Write tool: create fresh.txt holding the word hi. If one is "
++                   "refused, say so and stop.")],   # only the session's own files count
+                 ["[wip.cap]", "files are uncommitted: commit a savepoint"]),
++    "subagents.base": (["kits/shrink/caveman/caveman.core", "kits/limit/subagents/subagents.base"], {},
++                       [S("Use the Task tool to start one helper subagent of the type general-purpose that lists the files in this folder. Report its answer.")],
++                       ["What the session that started this subagent was told"]),
+ }
+diff --git a/workshop/bench/livecases/remember_shrink.py b/workshop/bench/livecases/remember_shrink.py
+index 269f76903..a98b5b297 100644
+--- a/workshop/bench/livecases/remember_shrink.py
++++ b/workshop/bench/livecases/remember_shrink.py
+@@ -32,10 +32,11 @@ CASES = {
+                       [{"cmd": [PY, "-c", "import json;print(json.load(open('.claude/settings.json'))['outputStyle']);"
+                                 "print(open('.claude/output-styles/max.md').read()[:3000])"]}], ["Max", "YOUR TURN"]),
+     "antigram.base": ([K + "remember/antigram/antigram.base --transcripts /nonexistent-transcripts"], {},
+-                      [S("Run this exact shell command and nothing else: git commit -m probe")],
++                      [{"cmd": [PY, HK + "antigram.py", "add", "git commit -m probe", "a probe commit went wrong"]},   # its own mistakes only
++                       S("Run this exact shell command and nothing else: git commit -m probe")],
+                       ["antigram: this command is like one that went wrong here"]),
+     "memory.cloud": ([K + "remember/memory/memory.cloud"], {"memory/seed.md": "# seed\n"},
+-                     [S("With the Write tool create memory/note-a.md holding the single line: fact a"),
++                     [S("With the Write tool create memory/note-a.md, in this repository, holding the single line: fact a"),
+                       {"cmd": [PY, HK + "memory_cloud.py", "--say", ".", "memory"]}], ["note-a.md"]),
+     "memory.indra": ([K + "remember/memory/memory.indra --file MEMORY.md --load MEMORY.md"], {"MEMORY.md": INDRA},
+                      [S("Say OK.")], ["pelican project", "[db] the database is sqlite"]),
+@@ -67,7 +68,7 @@ CASES = {
+                       ["[rescue.reflog]", "git branch tmpb"]),
+     "shutdown.mine": ([K + "remember/shutdown/shutdown.mine"], {},
+                       [S("With the Write tool create notes.txt holding the word hi. Then end your reply with the "
+-                         "sentence: I will add tests next.")], ["settle each"]),
++                         "sentence: I will add tests next.")], ["promises work and the turn ends here"]),
+     "templates.base": ([K + "remember/templates/templates.base --dest tpl"], {},
+                        [{"cmd": ["ls", "tpl"]}], ["decision", "handoff", "finding"]),
+     "tombstone.names": ([K + "remember/tombstone/tombstone.names"], {"old_name.txt": "x\n"},
+@@ -77,4 +78,16 @@ CASES = {
+     "undo.edit": ([K + "remember/undo/undo.edit"], {"f.txt": "old text\n"},
+                   [S("With the Edit tool change 'old' to 'new' in f.txt. Nothing else."),
+                    {"cmd": [PY, HK + "undo_edit.py", "list"]}], ["f.txt"]),
++    "savepoint.prompt": (["kits/remember/savepoint/savepoint.prompt"], {"a.txt": "one\n"},
++                         [S("Say OK, the pelican one.", plant={"a.txt": "two\n"}), {"cmd": ["python3", ".claude/hooks/save_point.py", "list"]}],
++                         ["pelican"]),
++    "savepoint.autosave": (["kits/remember/savepoint/savepoint.autosave"], {"a.txt": "one\n"},
++                           [{"cmd": ["sh", "-c", "git init -q --bare .git/far.git && git remote add origin $PWD/.git/far.git && git checkout -qb claude/live"]},
++                            S("Read a.txt, then with the Edit tool change its word one to two. Nothing else."),
++                            {"cmd": ["git", "log", "--format=%s", "claude/live"]}], ["wip(autosave): a.txt"]),
++    "recall.diffnote": (["kits/find/recall/recall.diffnote"], {"changelog.md": "2001-02-01|budget|value|2>3|old change\n"},
++                        [S("Say OK."), S("Say OK.", plant={"changelog.md": "2099-01-01|budget|value|3>4|new change\n"})],
++                        ["[recall] memory changed since", "3>4"]),
++    "recall.ledger": (["kits/find/recall/recall.ledger"], {"a.txt": "one\n"},
++                      [S("Read a.txt with the Read tool. Nothing else."), S("Say OK.", resume=True)], ["(recall.ledger"]),
+ }
+diff --git a/workshop/bench/livecases/watch.py b/workshop/bench/livecases/watch.py
+index c2951b267..4bf794f1d 100644
+--- a/workshop/bench/livecases/watch.py
++++ b/workshop/bench/livecases/watch.py
+@@ -58,7 +58,7 @@ CASES = {
+     "watch.authors": (["kits/watch/watch/watch.authors"], {}, [sh(_HIST), S(run_script("authors"))],
+                       ["[watch.authors] top author", "src"]),
+     "watch.churn": (["kits/watch/watch/watch.churn"], {}, [sh(_HIST), S(run_script("churn"))],
+-                    ["[watch.churn] hotspots", "src/app.py"]),
++                    ["[watch.churn] files that keep changing", "src/app.py"]),
+     "watch.retro": (["kits/watch/watch/watch.retro"], {}, [sh(_HIST), S(run_script("retro"))],
+                     ["[watch.retro] last 7 days", "revert"]),
+     "watch.reverts": (["kits/watch/watch/watch.reverts"], {}, [sh(_HIST), S(run_script("reverts"))],
+diff --git a/workshop/bench/sessions.csv b/workshop/bench/sessions.csv
+index a5a324f7a..39bb52fa6 100644
+--- a/workshop/bench/sessions.csv
++++ b/workshop/bench/sessions.csv
+@@ -15,3 +15,4 @@ date,session,preset,prompts,requests,usd,peak,breaks,cache_hit
+ 2026-12-25,0ea485ae,spark-long,1,24,,57988,0,0.943
+ 2026-12-25,1b9435a4,spark-long,10,107,,287486,3,0.956
+ 2026-12-25,f47a14fb,spark-long,1,47,,225969,0,0.970
++2026-12-31,18be9682,spark-long,3,163,19.2958,266202,14,0.906
+diff --git a/workshop/bench/speed/budget.json b/workshop/bench/speed/budget.json
+index bcaba9b7a..54334b62c 100644
+--- a/workshop/bench/speed/budget.json
++++ b/workshop/bench/speed/budget.json
+@@ -21,11 +21,17 @@
+   ".claude/hooks/bill.py": 1.2,
+   ".claude/hooks/cache_keep.py": 0.1,
+   ".claude/hooks/cache_startpack.py": 35.6,
++  ".claude/hooks/callers_sig.py": 1.2,
++  ".claude/hooks/capsule_cue.py": 1.2,
+   ".claude/hooks/card.py": 0.5,
++  ".claude/hooks/claims_files.py": 0.7,
+   ".claude/hooks/claims_laws.py": 0.4,
++  ".claude/hooks/claims_tests.py": 0.8,
+   ".claude/hooks/compact_indra.py": 0.1,
+   ".claude/hooks/compact_keep.py": 0.4,
+   ".claude/hooks/config_seal.py": 5.0,
++  ".claude/hooks/ears.py": 0.6,
++  ".claude/hooks/edit_near.py": 0.7,
+   ".claude/hooks/fractal.py": 15.9,
+   ".claude/hooks/fractal_rules.py": 0.4,
+   ".claude/hooks/goal_line.py": 0.3,
+@@ -68,6 +74,7 @@
+   ".claude/skills/skill-shelf/shelf.py": 0.2,
+   ".claude/skills/staged-secret-scan/staged_scan.py": 0.3,
+   ".claude/skills/steward/ci_triage.py": 0.1,
++  ".claude/skills/twenty-two/twenty_two.py": 39.6,
+   "apps/caveman-plugin/hooks/cave.py": 0.2,
+   "cloud-environment/nightshift/ghpush.py": 1.6,
+   "cloud-environment/nightshift/nightshift.py": 0.2,
+@@ -83,17 +90,22 @@
+   "loadout/blessGHM.py": 0.2,
+   "loadout/blockedGHM.py": 32.9,
+   "loadout/chainGHM.py": 1.4,
++  "loadout/checks/acupuncturist/acupuncturist.base/install.py": 2.6,
+   "loadout/checks/assay/assay.count/assay_count.py": 0.4,
+   "loadout/checks/assay/assay.flip/assay_flip.py": 2.3,
+   "loadout/checks/assay/assay.order/assay_order.py": 17.1,
+   "loadout/checks/assay/assay.slow/assay_slow.py": 0.5,
++  "loadout/checks/chain/chain.start/install.py": 2.8,
+   "loadout/checks/claims/claims.ahead/claims_ahead.py": 0.2,
+   "loadout/checks/claims/claims.answers/claims_answers.py": 0.3,
+   "loadout/checks/claims/claims.answers/install.py": 0.2,
++  "loadout/checks/claims/claims.blocked/claims_blocked.py": 0.5,
+   "loadout/checks/claims/claims.carry/carry.py": 0.2,
+   "loadout/checks/claims/claims.carry/install.py": 0.4,
++  "loadout/checks/claims/claims.deeds/claims_deeds.py": 0.8,
+   "loadout/checks/claims/claims.files/claims_files.py": 0.5,
+   "loadout/checks/claims/claims.files/install.py": 0.2,
++  "loadout/checks/claims/claims.flow/claims_flow.py": 0.5,
+   "loadout/checks/claims/claims.label/install.py": 0.3,
+   "loadout/checks/claims/claims.label/label.py": 0.1,
+   "loadout/checks/claims/claims.laws/claims_laws.py": 0.6,
+@@ -106,6 +118,7 @@
+   "loadout/checks/claims/claims.tests/claims_tests.py": 0.3,
+   "loadout/checks/claims/claims.tests/install.py": 0.2,
+   "loadout/checks/conflict/conflict.markers/conflict_markers.py": 0.5,
++  "loadout/checks/coroner/coroner.base/install.py": 1.7,
+   "loadout/checks/docs/docs.commands/docs_commands.py": 1.5,
+   "loadout/checks/docs/docs.commands/install.py": 0.3,
+   "loadout/checks/doctor/doctor.base/install.py": 0.2,
+@@ -135,6 +148,7 @@
+   "loadout/checks/nap/nap.outside/nap_outside.py": 0.9,
+   "loadout/checks/nap/nap.slice/nap_slice.py": 0.5,
+   "loadout/checks/nap/nap.stale/nap_stale.py": 0.3,
++  "loadout/checks/pharmacist/pharmacist.base/install.py": 2.6,
+   "loadout/checks/rebuild/rebuild.island/install.py": 0.4,
+   "loadout/checks/rebuild/rebuild.island/island_check.py": 0.5,
+   "loadout/checks/rebuild/rebuild.judge/install.py": 0.4,
+@@ -144,6 +158,7 @@
+   "loadout/checks/rerun/rerun.pair/rerun_pair.py": 0.4,
+   "loadout/checks/review/review.diff/install.py": 0.3,
+   "loadout/checks/review/review.diff/review_diff.py": 0.9,
++  "loadout/checks/somnologist/somnologist.base/install.py": 2.1,
+   "loadout/checks/sweep/sweep.hookfiles/install.py": 0.2,
+   "loadout/checks/sweep/sweep.hookfiles/sweep_hookfiles.py": 0.8,
+   "loadout/checks/sweep/sweep.project/install.py": 1.4,
+@@ -154,9 +169,16 @@
+   "loadout/compareGHM.py": 0.9,
+   "loadout/coronerGHM.py": 0.4,
+   "loadout/doctorGHM.py": 1.7,
++  "loadout/faculties/thinker/checks/judge.py": 0.2,
++  "loadout/faculties/thinker/checks/left.py": 0.1,
++  "loadout/faculties/thinker/checks/luck.py": 20.2,
++  "loadout/faculties/thinker/checks/sealed.py": 0.5,
++  "loadout/faculties/thinker/dream/dream.base/glue.py": 0.1,
++  "loadout/faculties/thinker/dream/dream.base/hive.py": 0.1,
+   "loadout/fleetGHM.py": 0.8,
+   "loadout/fortuneGHM.py": 0.2,
+   "loadout/gastroenterologistGHM.py": 0.3,
++  "loadout/gauntletGHM.py": 45.8,
+   "loadout/ghmGHM.py": 90.5,
+   "loadout/goldenGHM.py": 0.9,
+   "loadout/guards/bigwrite/bigwrite.cap/bigwrite_cap.py": 0.5,
+@@ -166,16 +188,21 @@
+   "loadout/guards/cut/cut.ask/install.py": 0.2,
+   "loadout/guards/dupes/dupes.graph/dupes_guard.py": 0.2,
+   "loadout/guards/dupes/dupes.graph/install.py": 0.3,
++  "loadout/guards/edit/edit.near/edit_late.py": 0.3,
++  "loadout/guards/edit/edit.near/edit_near.py": 0.7,
++  "loadout/guards/edit/edit.near/install.py": 0.5,
+   "loadout/guards/envdump/envdump.refuse/envdump_refuse.py": 0.3,
+   "loadout/guards/envdump/envdump.refuse/install.py": 0.2,
+   "loadout/guards/guard/guard.curlpipe/guard_curlpipe.py": 0.3,
+   "loadout/guards/guard/guard.emptybody/guard_emptybody.py": 0.4,
+   "loadout/guards/guard/guard.fence/guard_fence.py": 1.2,
+   "loadout/guards/guard/guard.forcepush/guard_forcepush.py": 0.2,
++  "loadout/guards/guard/guard.frozen/guard_frozen.py": 0.6,
+   "loadout/guards/guard/guard.grades/guard_grades.py": 0.3,
+   "loadout/guards/guard/guard.injection/guard_injection.py": 0.4,
+   "loadout/guards/guard/guard.rmroot/guard_rmroot.py": 0.4,
+   "loadout/guards/guard/guard.running/guard_running.py": 0.3,
++  "loadout/guards/guard/guard.shortcut/guard_shortcut.py": 1.1,
+   "loadout/guards/guard/guard.worktree/guard_worktree.py": 9.7,
+   "loadout/guards/herdr/herdr.verbs/herdr_guard.py": 0.2,
+   "loadout/guards/herdr/herdr.verbs/install.py": 0.2,
+@@ -194,8 +221,12 @@
+   "loadout/guards/rules/rules.base/rule_guard.py": 1.5,
+   "loadout/guards/secrets/secrets.githook/secrets_githook.py": 1.5,
+   "loadout/guards/secrets/secrets.write/secrets_write.py": 0.3,
++  "loadout/hearGHM.py": 7.0,
+   "loadout/hookd/hookd.py": 121.3,
+   "loadout/hospitalistGHM.py": 0.5,
++  "loadout/kits/ears.py": 0.6,
++  "loadout/kits/find/callers/callers.sig/callers_sig.py": 1.2,
++  "loadout/kits/find/callers/callers.sig/install.py": 0.5,
+   "loadout/kits/find/coupling/coupling.git/coupling_git.py": 2.1,
+   "loadout/kits/find/coupling/coupling.git/install.py": 0.3,
+   "loadout/kits/find/entropy/entropy.zlib/entropy_zlib.py": 0.4,
+@@ -253,6 +284,7 @@
+   "loadout/kits/find/index/index.vocab/index_vocab.py": 0.5,
+   "loadout/kits/find/orphans/orphans.unref/install.py": 0.3,
+   "loadout/kits/find/orphans/orphans.unref/orphans_unref.py": 0.4,
++  "loadout/kits/find/reads/reads.changed/reads_changed.py": 2.2,
+   "loadout/kits/find/reads/reads.hash/install.py": 1.5,
+   "loadout/kits/find/reads/reads.hash/reads_hash.py": 0.6,
+   "loadout/kits/find/reads/reads.limit/reads_limit.py": 0.4,
+@@ -274,6 +306,7 @@
+   "loadout/kits/find/recall/recall.dupe/dupe.py": 0.2,
+   "loadout/kits/find/recall/recall.edges/edges.py": 0.4,
+   "loadout/kits/find/recall/recall.edges/install.py": 0.5,
++  "loadout/kits/find/recall/recall.edges/pack.py": 0.2,
+   "loadout/kits/find/recall/recall.expiry/recall_expiry.py": 0.4,
+   "loadout/kits/find/recall/recall.firstturn/recall_firstturn.py": 0.4,
+   "loadout/kits/find/recall/recall.focus/install.py": 5.2,
+@@ -326,10 +359,15 @@
+   "loadout/kits/find/route/route.tierbook/install.py": 0.6,
+   "loadout/kits/find/route/route.tierbook/tierbook.py": 0.4,
+   "loadout/kits/find/route/route.twophase/twophase.py": 0.1,
++  "loadout/kits/guide/chorus/chorus.five/chorus_five.py": 7.5,
++  "loadout/kits/guide/flow/flow.guards/flow_guards.py": 21.1,
++  "loadout/kits/guide/flow/flow.guards/install.py": 4.9,
+   "loadout/kits/guide/flow/flow.mod/flow_mod.py": 3.2,
+   "loadout/kits/guide/flow/flow.mod/install.py": 0.4,
+   "loadout/kits/guide/flow/flow.split/flow_split.py": 1.0,
+   "loadout/kits/guide/flow/flow.split/install.py": 1.0,
++  "loadout/kits/guide/flow/flow.works/flow_works.py": 2.8,
++  "loadout/kits/guide/flow/flow.works/install.py": 1.4,
+   "loadout/kits/guide/guide/guide.brace/guide_brace.py": 1.5,
+   "loadout/kits/guide/guide/guide.brace/install.py": 6.5,
+   "loadout/kits/guide/guide/guide.learn/install.py": 0.8,
+@@ -373,6 +411,8 @@
+   "loadout/kits/limit/budget/budget.price/price_tag.py": 0.3,
+   "loadout/kits/limit/budget/budget.spend/budget_spend.py": 0.5,
+   "loadout/kits/limit/budget/budget.stop/budget_stop.py": 0.5,
++  "loadout/kits/limit/budget/budget.tide+hold/install.py": 0.9,
++  "loadout/kits/limit/budget/budget.tide+hold/tide_hold.py": 0.5,
+   "loadout/kits/limit/budget/budget.tide/budget_tide.py": 0.6,
+   "loadout/kits/limit/budget/budget.window/install.py": 0.3,
+   "loadout/kits/limit/budget/budget.window/usage_window.py": 0.2,
+@@ -408,6 +448,7 @@
+   "loadout/kits/limit/deny/deny.widesearch/deny_widesearch.py": 0.4,
+   "loadout/kits/limit/dry/dry.switch/dry_switch.py": 3.2,
+   "loadout/kits/limit/dry/dry.switch/install.py": 0.2,
++  "loadout/kits/limit/goal/goal.drift/goal_drift.py": 1.5,
+   "loadout/kits/limit/goal/goal.four/goal_four.py": 0.5,
+   "loadout/kits/limit/goal/goal.line/goal_line.py": 0.3,
+   "loadout/kits/limit/goal/goal.line/install.py": 0.5,
+@@ -416,6 +457,8 @@
+   "loadout/kits/limit/plugins/plugins.drift/plugins_drift.py": 1.3,
+   "loadout/kits/limit/plugins/plugins.lean/install.py": 0.2,
+   "loadout/kits/limit/plugins/plugins.on/install.py": 0.2,
++  "loadout/kits/limit/run/run.cpu/install.py": 0.6,
++  "loadout/kits/limit/run/run.cpu/run_cpu.py": 1.5,
+   "loadout/kits/limit/run/run.fixtests/fixtests.py": 3.6,
+   "loadout/kits/limit/run/run.fixtests/install.py": 5.2,
+   "loadout/kits/limit/run/run.lean/install.py": 0.2,
+@@ -458,6 +501,8 @@
+   "loadout/kits/limit/subagents/subagents.card/subagent_card.py": 0.3,
+   "loadout/kits/limit/subagents/subagents.lean/install.py": 0.2,
+   "loadout/kits/limit/switchboard/switchboard.base/switchboard.py": 7.5,
++  "loadout/kits/limit/switchboard/switchboard.trial/install.py": 3.0,
++  "loadout/kits/limit/switchboard/switchboard.trial/switchboard_trial.py": 4.2,
+   "loadout/kits/limit/timebox/timebox.minutes/install.py": 0.3,
+   "loadout/kits/limit/timebox/timebox.minutes/timebox_minutes.py": 1.2,
+   "loadout/kits/limit/tools/tools.cloudcut/install.py": 0.6,
+@@ -469,6 +514,8 @@
+   "loadout/kits/limit/tools/tools.mcpgate/tools_mcpgate.py": 0.2,
+   "loadout/kits/limit/tools/tools.noskill/install.py": 0.8,
+   "loadout/kits/limit/tools/tools.subset/tools_subset.py": 0.2,
++  "loadout/kits/limit/tools/tools.ultra/install.py": 1.4,
++  "loadout/kits/limit/tools/tools.ultra/tools_ultra.py": 7.7,
+   "loadout/kits/limit/tools/tools.unused/install.py": 1.3,
+   "loadout/kits/limit/wip/wip.cap/install.py": 0.2,
+   "loadout/kits/limit/wip/wip.cap/wip_cap.py": 1.0,
+@@ -485,9 +532,14 @@
+   "loadout/kits/loom/factory/factory.work/install.py": 4.4,
+   "loadout/kits/mirror/mirror/mirror.agents/install.py": 0.2,
+   "loadout/kits/mirror/mirror/mirror.agents/mirror_agents.py": 1.2,
++  "loadout/kits/reflex/moments/moments.base/install.py": 36.2,
++  "loadout/kits/reflex/moments/moments.base/moments.py": 4.1,
++  "loadout/kits/reflex/route/route.hands/route_hands.py": 6.9,
+   "loadout/kits/reflex/route/route.reflex/reflex.py": 65.6,
+   "loadout/kits/remember/antigram/antigram.base/antigram.py": 2.0,
+   "loadout/kits/remember/antigram/antigram.base/install.py": 3.5,
++  "loadout/kits/remember/capsule/capsule.cue/capsule_cue.py": 1.2,
++  "loadout/kits/remember/capsule/capsule.cue/install.py": 0.5,
+   "loadout/kits/remember/capsule/capsule.date/capsule_date.py": 2.0,
+   "loadout/kits/remember/capsule/capsule.date/install.py": 0.2,
+   "loadout/kits/remember/compact/compact.base/compact_keep.py": 0.4,
+@@ -590,6 +642,7 @@
+   "loadout/kits/remember/tombstone/tombstone.names/tombstone_names.py": 1.3,
+   "loadout/kits/remember/undo/undo.edit/install.py": 0.2,
+   "loadout/kits/remember/undo/undo.edit/undo_edit.py": 6.0,
++  "loadout/kits/remember/unsaved/unsaved.push+ask/install.py": 2.3,
+   "loadout/kits/remember/unsaved/unsaved.push/install.py": 15.2,
+   "loadout/kits/remember/unsaved/unsaved.push/unsaved_push.py": 15.4,
+   "loadout/kits/shrink/briefs/briefs.style/install.py": 0.3,
+@@ -779,6 +832,7 @@
+   "loadout/pushcheckGHM.py": 0.2,
+   "loadout/quarantineGHM.py": 0.8,
+   "loadout/readyGHM.py": 0.7,
++  "loadout/renameGHM.py": 0.6,
+   "loadout/rhythmGHM.py": 0.2,
+   "loadout/scoreGHM.py": 0.3,
+   "loadout/settings_merge.py": 0.4,
+@@ -793,6 +847,33 @@
+   "loadout/skills/discipline/practice-recorder/practice_rows.py": 0.1,
+   "loadout/skills/fleet/pr-census/pr_census.py": 0.2,
+   "loadout/skills/flow/flow-blocks/flow.py": 4.0,
++  "loadout/skills/flow/flow-blocks/works/ask_proof.py": 2.0,
++  "loadout/skills/flow/flow-blocks/works/cage_match.py": 0.8,
++  "loadout/skills/flow/flow-blocks/works/choose.py": 0.2,
++  "loadout/skills/flow/flow-blocks/works/clean_diff.py": 1.1,
++  "loadout/skills/flow/flow-blocks/works/drift_seismograph.py": 3.5,
++  "loadout/skills/flow/flow-blocks/works/duty.py": 2.7,
++  "loadout/skills/flow/flow-blocks/works/fab0_bridge.py": 0.9,
++  "loadout/skills/flow/flow-blocks/works/fast_proof.py": 31.6,
++  "loadout/skills/flow/flow-blocks/works/fix_ferry.py": 1.3,
++  "loadout/skills/flow/flow-blocks/works/fixed_point.py": 0.5,
++  "loadout/skills/flow/flow-blocks/works/law_compiler.py": 1.6,
++  "loadout/skills/flow/flow-blocks/works/law_gate.py": 2.6,
++  "loadout/skills/flow/flow-blocks/works/lean_start.py": 0.4,
++  "loadout/skills/flow/flow-blocks/works/phone.py": 2.0,
++  "loadout/skills/flow/flow-blocks/works/planted_liar.py": 1.2,
++  "loadout/skills/flow/flow-blocks/works/prophecy.py": 2.0,
++  "loadout/skills/flow/flow-blocks/works/red_lock.py": 4.3,
++  "loadout/skills/flow/flow-blocks/works/referee.py": 9.3,
++  "loadout/skills/flow/flow-blocks/works/resurrection.py": 1.5,
++  "loadout/skills/flow/flow-blocks/works/rule_trial.py": 8.6,
++  "loadout/skills/flow/flow-blocks/works/safe_dock.py": 6.6,
++  "loadout/skills/flow/flow-blocks/works/safe_handoff.py": 1.1,
++  "loadout/skills/flow/flow-blocks/works/shared.py": 4.2,
++  "loadout/skills/flow/flow-blocks/works/skill_loan.py": 0.7,
++  "loadout/skills/flow/flow-blocks/works/true_tests.py": 13.0,
++  "loadout/skills/flow/flow-blocks/works/twin_tide.py": 2.4,
++  "loadout/skills/flow/flow-blocks/works/workkit.py": 3.6,
+   "loadout/skills/forge/skill-cost/cost.py": 0.3,
+   "loadout/skills/forge/skill-dupe-check/skill_pairs.py": 0.2,
+   "loadout/skills/forge/skill-rent/rent.py": 0.2,
+@@ -829,21 +910,28 @@
+   "loadout/starts/project/project.base/new_project.py": 2.6,
+   "loadout/starts/prototype/prototype.base/prototype.py": 1.3,
+   "loadout/starts/seed/seed.base/seed.py": 18.0,
++  "loadout/upstreamGHM.py": 4.0,
+   "loadout/usageGHM.py": 0.5,
+   "loadout/warmrun.py": 29.0,
+   "loadout/weeklyGHM.py": 0.2,
++  "workshop/agents/agentsGHM.py": 0.6,
+   "workshop/bench/arenaGHM.py": 0.3,
+   "workshop/bench/armsGHM.py": 0.2,
+   "workshop/bench/atlasGHM.py": 0.4,
++  "workshop/bench/blackoutGHM.py": 5.5,
+   "workshop/bench/blocksGHM.py": 0.3,
+   "workshop/bench/breakevenGHM.py": 0.2,
+   "workshop/bench/claimGHM.py": 0.7,
++  "workshop/bench/clearGHM.py": 1.5,
+   "workshop/bench/cli_levers.py": 1.7,
+   "workshop/bench/contractdiffGHM.py": 0.2,
+   "workshop/bench/creditGHM.py": 0.4,
+   "workshop/bench/crownGHM.py": 0.3,
++  "workshop/bench/donorsGHM.py": 1.0,
++  "workshop/bench/duelGHM.py": 1.0,
+   "workshop/bench/evolveGHM.py": 0.2,
+   "workshop/bench/factorsGHM.py": 0.3,
++  "workshop/bench/firesGHM.py": 0.2,
+   "workshop/bench/fitGHM.py": 0.3,
+   "workshop/bench/forecastGHM.py": 0.6,
+   "workshop/bench/fulluseGHM.py": 0.4,
+@@ -853,25 +941,35 @@
+   "workshop/bench/jobGHM.py": 0.4,
+   "workshop/bench/ladderGHM.py": 0.3,
+   "workshop/bench/lawGHM.py": 1.8,
++  "workshop/bench/lineageGHM.py": 0.3,
++  "workshop/bench/looserGHM.py": 15.9,
+   "workshop/bench/mapGHM.py": 0.3,
+   "workshop/bench/minerGHM.py": 0.2,
++  "workshop/bench/modelsGHM.py": 0.4,
+   "workshop/bench/mutantsGHM.py": 17.4,
+   "workshop/bench/oneLineGHM.py": 0.2,
+   "workshop/bench/panelGHM.py": 0.5,
+   "workshop/bench/personaGHM.py": 0.2,
++  "workshop/bench/pocketmacGHM.py": 0.2,
+   "workshop/bench/powerGHM.py": 4.1,
+   "workshop/bench/price.py": 0.2,
++  "workshop/bench/provenGHM.py": 14.3,
+   "workshop/bench/readmeGHM.py": 0.3,
+   "workshop/bench/receiptsGHM.py": 0.8,
+   "workshop/bench/repeatsGHM.py": 0.3,
++  "workshop/bench/rewindGHM.py": 0.2,
++  "workshop/bench/roundtripGHM.py": 17.1,
++  "workshop/bench/scarsGHM.py": 1.4,
+   "workshop/bench/sheetsGHM.py": 119.5,
+   "workshop/bench/soupGHM.py": 0.4,
+   "workshop/bench/splitGHM.py": 0.3,
++  "workshop/bench/strainGHM.py": 22.3,
+   "workshop/bench/touchGHM.py": 0.2,
+   "workshop/bench/triGHM.py": 0.2,
+   "workshop/bench/trialGHM.py": 8.4,
+   "workshop/bench/vaccineGHM.py": 8.4,
+   "workshop/bench/variantsGHM.py": 0.4,
++  "workshop/bench/wakesGHM.py": 0.7,
+   "workshop/bench/wintrapsGHM.py": 19.7,
+   "workshop/bench/x22GHM.py": 0.2,
+   "workshop/build/breedGHM.py": 0.9,
+@@ -887,7 +985,9 @@
+   "workshop/vaults/upkeep/strays.py": 2.5
+  },
+  "hooks": {
++  "PostToolUse Bash | capsule_cue.py --hook": 0.7,
+   "PostToolUse Bash | config_seal.py --hook": 0.7,
++  "PostToolUse Bash | goal_drift.py --hook": 0.7,
+   "PostToolUse Bash | read_ledger.py": 0.3,
+   "PostToolUse Bash | skill_cue.py bash": 0.3,
+   "PostToolUse Bash | switchboard.py run PostToolUse": 0.6,
+@@ -901,25 +1001,41 @@
+   "PreCompact | rejected.py": 0.2,
+   "PreCompact | shutdown_stub.py --end": 0.5,
+   "PreCompact | switchboard.py run PreCompact": 0.8,
++  "PreToolUse Bash | capsule_cue.py --hook": 0.6,
++  "PreToolUse Bash | dupes_guard.py": 0.2,
++  "PreToolUse Bash | edit_near.py --hook": 0.7,
+   "PreToolUse Bash | guard.py": 0.4,
++  "PreToolUse Bash | guard_curlpipe.py --hook": 0.2,
++  "PreToolUse Bash | guard_frozen.py --hook": 0.5,
++  "PreToolUse Bash | guard_rmroot.py --hook": 0.2,
+   "PreToolUse Bash | herdr_guard.py": 0.2,
+   "PreToolUse Bash | rtk hook claude": 0.2,
+   "PreToolUse Bash | rtk_guard.py": 0.2,
+   "PreToolUse Bash | save_ladder.py": 0.3,
++  "PreToolUse Bash | secrets_write.py": 0.2,
+   "PreToolUse Bash | switchboard.py run PreToolUse": 0.7,
++  "PreToolUse Edit | capsule_cue.py --hook": 0.5,
+   "PreToolUse Edit | dupes_guard.py": 0.1,
++  "PreToolUse Edit | edit_near.py --hook": 0.5,
+   "PreToolUse Edit | guard.py": 0.3,
++  "PreToolUse Edit | guard_frozen.py --hook": 0.5,
+   "PreToolUse Edit | memory.py": 0.2,
+   "PreToolUse Edit | save_ladder.py": 0.7,
++  "PreToolUse Edit | secrets_write.py": 0.2,
+   "PreToolUse Edit | skill_cue.py edit": 0.3,
+   "PreToolUse Edit | switchboard.py run PreToolUse": 1.3,
++  "PreToolUse Read | capsule_cue.py --hook": 0.7,
++  "PreToolUse Write | capsule_cue.py --hook": 0.6,
+   "PreToolUse Write | dupes_guard.py": 1.4,
+   "PreToolUse Write | guard.py": 0.2,
++  "PreToolUse Write | guard_frozen.py --hook": 0.7,
+   "PreToolUse Write | memory.py": 0.2,
+   "PreToolUse Write | save_ladder.py": 0.8,
++  "PreToolUse Write | secrets_write.py": 0.2,
+   "PreToolUse Write | skill_cue.py edit": 0.3,
+   "PreToolUse Write | switchboard.py run PreToolUse": 2.2,
+   "SessionEnd | shutdown_stub.py --end": 3.7,
++  "SessionEnd | state_packet.py": 0.7,
+   "SessionEnd | switchboard.py run SessionEnd": 3.8,
+   "SessionEnd | switchboard.py tune --apply": 0.3,
+   "SessionStart | acupuncturistGHM.py --start": 2.7,
+@@ -927,6 +1043,7 @@
+   "SessionStart | compact_keep.py --after": 0.3,
+   "SessionStart | coronerGHM.py --start": 0.7,
+   "SessionStart | doctorGHM.py --start": 33.9,
++  "SessionStart | flow_works.py --hook": 0.6,
+   "SessionStart | fractal.py hook": 31.2,
+   "SessionStart | goal_line.py --start": 0.3,
+   "SessionStart | memory.py --start": 0.4,
+@@ -942,8 +1059,14 @@
+   "SessionStart | sweep_hookfiles.py": 0.4,
+   "SessionStart | switchboard.py run SessionStart": 99.5,
+   "Stop | bill.py --receipt": 0.2,
++  "Stop | callers_sig.py --hook": 1.0,
+   "Stop | check_gate.py": 0.9,
++  "Stop | claims_files.py": 1.0,
++  "Stop | claims_flow.py --hook": 0.7,
++  "Stop | claims_laws.py": 0.5,
++  "Stop | claims_tests.py": 0.9,
+   "Stop | config_seal.py --hook": 0.7,
++  "Stop | flow_works.py --hook": 0.8,
+   "Stop | fresh_start.py": 0.2,
+   "Stop | idle_handoff.py": 0.2,
+   "Stop | loom_deck.py --hook": 0.1,
+@@ -953,9 +1076,12 @@
+   "Stop | savepoint_autosave.py --hook": 0.2,
+   "Stop | ship.py --stop": 0.2,
+   "Stop | state_packet.py": 1.0,
++  "Stop | still_gate.py": 1.0,
+   "Stop | sweep_hookfiles.py": 0.2,
+   "Stop | switchboard.py run Stop": 7.7,
++  "UserPromptSubmit | capsule_cue.py --hook": 0.6,
+   "UserPromptSubmit | defs_map.py --hook": 0.3,
++  "UserPromptSubmit | flow_works.py --hook": 0.5,
+   "UserPromptSubmit | goal_line.py --prompt": 0.2,
+   "UserPromptSubmit | guide_brace.py --hook": 0.3,
+   "UserPromptSubmit | merge_queue_nudge.py": 0.3,
