@@ -311,7 +311,7 @@ def tried() -> int:
 
     done = [one(cases[0])]                               # one alone first: signed out, the rest would only fail too
     if not done[0][1]:
-        print("REFUSED: Haiku did not answer: is `claude` signed in here? Type claude in a terminal and see")
+        print(f"REFUSED: Haiku did not answer: {kit.ask.why or 'claude gave an empty answer'}")
         return 1
     with ThreadPoolExecutor(4) as pool:
         done += pool.map(one, cases[1:])
