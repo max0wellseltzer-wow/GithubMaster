@@ -487,6 +487,23 @@ def selftest() -> bool:
         if not (committed["calibration"] > 0 and committed["selftests"] and committed["hooks"]):
             print(f"FAIL {BUDGET.name} has no calibration, selftests or hooks")
             ok = False
+        # a mutation test of the whole proof, on a made-up clock: a sleep planted in every second selftest of the committed
+        # budget, as long as its rule lets none through, must be named, and nothing else (a hand script did it with real minutes, 2026-12-24)
+        usual = {name: limit / HEADROOM for name, limit in committed["selftests"].items()}
+        rule = committed["rule"]
+        slept = {name: max(s * HEADROOM * rule["times"], s * HEADROOM + rule["seconds"]) + 0.01 if i % 2 else s for i, (name, s) in enumerate(usual.items())}
+        real, out = {**real, "calibrate_once": calibrate_once}, io.StringIO()
+        globals().update(seconds_of=lambda root, name, limit=0: slept[name], before=lambda names: usual, calibrate_once=lambda: committed["calibration"])
+        try:
+            with contextlib.redirect_stdout(out):
+                report({**committed, "hooks": {}}, {"selftests": slept}, 1.0, again=alone)
+        finally:
+            globals().update(real)
+        named = {line.split()[2].rstrip(":") for line in out.getvalue().splitlines() if line.startswith("SLOW")}
+        wrong = named ^ {name for name in usual if slept[name] > usual[name]}
+        if wrong:
+            print(f"FAIL a sleep planted in every second selftest: {len(wrong)} missed or named for nothing: {sorted(wrong)[:3]}")
+            ok = False
     except (OSError, ValueError, KeyError) as error:
         print(f"FAIL {BUDGET}: {error}")
         ok = False
