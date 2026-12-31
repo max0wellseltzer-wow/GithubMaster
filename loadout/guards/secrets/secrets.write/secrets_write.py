@@ -103,10 +103,10 @@ def reply(ev: dict) -> dict | None:
         found = kind("\n".join(parts)) or kind("".join(parts))
     if not found:
         return None
-    rest = "\n".join(parts)
+    rest = parts
     for word in re.findall(r"[^\s'\"`,;<>]{12,}", kit.said_by_person(kit.transcript(ev))):
-        rest = rest.replace(word, "") if kind(word) else rest
-    if not kind(rest):                                    # every key in it is one the owner typed himself: his to decide
+        rest = [part.replace(word, "") for part in rest] if kind(word) else rest
+    if not (kind("\n".join(rest)) or kind("".join(rest))):       # every key in it is one the owner typed himself: his to decide
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "ask", "permissionDecisionReason":
                 f"This puts the {found} you gave into a file or a command as it is: whoever can read that can use it. Allow it only if you meant exactly that."}}
     return kit.deny(f"[secrets.write] This edit or command holds a secret ({found}). Put it in an env var or a git-ignored "
@@ -136,7 +136,7 @@ def selftest() -> int:
             bad += [f"echoed {want}"] * (text in why)
     for tool in ({"edits": [{"new_string": "AKIAABCDEF"}, {"new_string": "GHIJKLMNOP"}]},
                  {"command": 'echo AKIA"ABCDEFGHIJ"KLMNOP'}):
-        bad += ["missed split"] * (reply({"tool_input": tool}) is None)
+        bad += ["missed split"] * (reply({"tool_input": tool}) is None or "you gave" in str(reply({"tool_input": tool})))      # nobody gave it (2026-12-31)
     for hole in ("sk-proj-" + "Ab1_" * 15, "ghs_" + "a" * 36, "ghu_" + "a" * 36, "ASIA" + "ABCDEFGHIJKLMNOP", "-----BEGIN PGP " + "PRIVATE KEY BLOCK-----",
                  "https://hooks.slack.com/services/T01234567/B01234567/" + "a" * 24, "glpat-" + "a" * 20, "xapp-" + "1-A0123456789-abc", "PuTTY-User-Key-" + "File-3: ssh-rsa",
                  "aws_secret_access_key = " + "q7Rk2ZtB9wLxC4mN" + "8vYpD1sHf5JgT3aE6uKo/x+Z", "npm_" + "a" * 36):
