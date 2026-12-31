@@ -221,6 +221,9 @@ def snapshot(tree: Path, paths: list[str], keeping: list[str] = ()) -> tuple[str
         return "", []
     side = Path(folder) / "ghm-unsaved.index"
     git(tree, "add", "-A", index=side)
+    # a file committed although .gitignore covers it is tracked, and add -A into an index of its own passes it by: the copy said
+    # 39 files of GithubMaster were deleted, and an edit to one was not in it (2026-12-31)
+    kept += [p for p in out(tree, "ls-files", "-z", "-ci", "--exclude-standard").split("\0") if p and p not in kept and os.path.lexists(tree / p)]
     for start in range(0, len(kept), 500):               # `keep` lists these in .git/info/exclude, which add -A obeys
         git(tree, "--literal-pathspecs", "add", "-f", "--", *kept[start:start + 500], index=side)
     by_text = secret_files(tree, paths, side)
@@ -540,7 +543,11 @@ def selftest() -> int:
     for args in (("symbolic-ref", "HEAD", "refs/heads/master"), ("config", "user.email", "t@t"), ("config", "user.name", "t"), ("config", "commit.gpgsign", "false")):
         git(top, *args)
     (top / "README.md").write_text("# t\n", encoding="utf-8")
-    git(top, "add", "README.md")
+    (top / ".gitignore").write_text("out/\n", encoding="utf-8")
+    (top / "out").mkdir()
+    (top / "out" / "r.txt").write_text("one\n", encoding="utf-8")
+    git(top, "add", "README.md", ".gitignore")
+    git(top, "add", "-f", "out/r.txt")
     git(top, "commit", "-q", "--no-verify", "-m", "first")
     git(top, "push", "-q", "-u", "origin", "HEAD:refs/heads/master")
     git(top, "branch", "-q", "--set-upstream-to=origin/master")
@@ -558,6 +565,7 @@ def selftest() -> int:
     bad += ["files snapshot was not pushed to refs/backup"] * ("refs/backup/s1/files/work" not in refs)
     tree = out(origin, "ls-tree", "-r", "--name-only", "refs/backup/s1/files/work").split()
     bad += ["src.py missing from the backup"] * ("src.py" not in tree)
+    bad += ["a tracked file that .gitignore covers is missing from the backup, which reads as deleted"] * ("out/r.txt" not in tree)
     bad += [".env was uploaded"] * (".env" in tree)
     bad += ["a file holding a token was uploaded"] * ("notes.txt" in tree)
     text = (said or {}).get("systemMessage", "")
