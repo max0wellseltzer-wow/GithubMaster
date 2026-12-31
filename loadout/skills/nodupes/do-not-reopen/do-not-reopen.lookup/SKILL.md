@@ -1,6 +1,6 @@
 ---
 name: do-not-reopen-lookup
-description: Before reopening a question or path the owner has sealed, look up the do-not-reopen list - the sealed sections that match, their status, and the new object a reopening needs. Use when a task would revive a retired or failed approach, when someone proposes an old idea again, or when a session is about to re-explore a sealed question. Reads only.
+description: Looks up the sealed do-not-reopen list before a question or path is reopened. Use when a task would revive a retired or failed approach, someone re-proposes an old idea, or a session re-explores it. Read only.
 ---
 
 # Do not reopen (lookup)
@@ -33,3 +33,7 @@ the sealed sections that match a proposed question and shows what would reopen t
 - Read only. The list is the owner's; this never edits it.
 - "No match" means no sealed heading or text shares the words. It does not prove the question is open. Say so.
 - Sentiment, time passing and the wish for a different answer do not meet a reopening condition. Say that plainly.
+
+## When
+
+Before reopening a question or path the owner has sealed, look up the do-not-reopen list - the sealed sections that match, their status, and the new object a reopening needs. Use when a task would revive a retired or failed approach, when someone proposes an old idea again, or when a session is about to re-explore a sealed question. Reads only.

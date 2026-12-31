@@ -1,6 +1,6 @@
 ---
 name: idea-card-lint
-description: Check a wave file of idea cards for the six fields in order, empty fields, repeated ids, and a dies-if line that names a feeling instead of a result. Use before building from a wave, after editing cards, or when someone asks "are these cards good enough to build from". Reads only.
+description: Checks idea cards for six fields, repeated ids and a real dies-if. Use before building from a wave, after editing cards, or on "are these cards good enough". Read only.
 ---
 
 # Idea card (lint)
@@ -31,3 +31,7 @@ RESULT: ready to build | not ready (<n> faults)
 - A FAULT means not ready. A WARN means ready only after the card's owner reads it.
 - Do not add or remove cards here.
 - Quote the card's own words when you name a problem.
+
+## When
+
+Check a wave file of idea cards for the six fields in order, empty fields, repeated ids, and a dies-if line that names a feeling instead of a result. Use before building from a wave, after editing cards, or when someone asks "are these cards good enough to build from". Reads only.

@@ -1,6 +1,6 @@
 ---
 name: commit-work
-description: "Create high-quality git commits: review/stage intended changes, split into logical commits, and write clear commit messages (including Conventional Commits). Use when the user asks to commit, craft a commit message, stage changes, or split work into multiple commits."
+description: Creates clean git commits, split into logical changes with clear (Conventional Commits) messages. Use when asked to "commit", write a commit message, stage changes or split work into commits.
 ---
 
 # Commit work

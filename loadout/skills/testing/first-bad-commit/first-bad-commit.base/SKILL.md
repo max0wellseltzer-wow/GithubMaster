@@ -1,6 +1,6 @@
 ---
 name: first-bad-commit
-description: Find the commit that broke a command in about fifteen runs for a break a hundred commits back, without touching the working folder. Use when a test or command passed before and fails now, when someone asks which commit broke it, or before a manual git bisect. Uses throwaway worktrees.
+description: Finds the commit that broke a command using throwaway worktrees. Use when something passed before and fails now, on "which commit broke it", or before a manual git bisect.
 ---
 
 # First bad commit
@@ -43,3 +43,7 @@ NEXT:     <revert | fix the flaky test | commit the work first>
 
 - Never run `git bisect` in the working folder; this tool exists so you do not have to.
 - Never revert the bad commit yourself. Name it; the user decides.
+
+## When
+
+Find the commit that broke a command in about fifteen runs for a break a hundred commits back, without touching the working folder. Use when a test or command passed before and fails now, when someone asks which commit broke it, or before a manual git bisect. Uses throwaway worktrees.
