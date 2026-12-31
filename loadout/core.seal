@@ -1,18 +1,18 @@
 # The core's seals: piece, hash of its files, day, the owner's yes, why. Written by coreGHM.py seal, never by hand.
 shared	f0b64fd336b20418	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 moments.base	75beb45b6b850192	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
-keel.os	71d88a80006a27b7	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+keel.os	1fceb74eb97cfd22	2026-12-31	PENDING	the two stops two real sessions of 2026-12-31 met for nothing: an rm -rf the owner had asked for, and a hold for a note when nothing was put off
 tools.core	7f55c5d072c431c2	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 tools.ultra	bfa7f306d2d3deaa	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 trim.pointer	389a1b73b280cbbb	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 compact.window	7ecc782450843d0f	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
-deny.base	5c2f26b49574544c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
+deny.base	5863ae5902d4406b	2026-12-31	PENDING	the two stops two real sessions of 2026-12-31 met for nothing: an rm -rf the owner had asked for, and a hold for a note when nothing was put off
 breath.ladder	e47e95698695aefd	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 doctor.base	6c9232b66d26c00c	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 secrets.githook	d5d674bab2e210ba	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
 secrets.write	5516a309ce0250c5	2026-12-31	Lock and merge (the owner, 2026-12-31)	the session and GitHub's full check of 2026-12-31: a key split over two edits nobody gave is refused; a true 'passed on the last run' stands
 envdump.refuse	ed59accb5556fa1f	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
-guard.rmroot	24d501aa76e55a98	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
+guard.rmroot	775931a06b0d11b4	2026-12-31	PENDING	the two stops two real sessions of 2026-12-31 met for nothing: an rm -rf the owner had asked for, and a hold for a note when nothing was put off
 guard.forcepush	ba4a643d14a99174	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.curlpipe	9b189a213896b859	2026-12-28	Lock them in (the owner, 2026-12-27)	the first seal: the core as it was picked
 guard.injection	1e278d5dc18ea5fc	2026-12-31	Lock and merge (the owner, 2026-12-31)	the second round, fitted to master 5de1d3dbb: 15 changed parts, 3 new, and the files they share
