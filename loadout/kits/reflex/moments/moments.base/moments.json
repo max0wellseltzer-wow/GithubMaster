@@ -383,11 +383,20 @@
      "when": {
       "command": "\\bsed\\b"
      }
+    },
+    {
+     "event": "PostToolBatch"
     }
    ],
    "does": "hands back the file's own lines",
    "inline": true,
    "hooks": {
+    "PostToolBatch": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_late.py\" --hook"
+     }
+    ],
     "PreToolUse": [
      {
       "matcher": "Edit|MultiEdit|Bash",
