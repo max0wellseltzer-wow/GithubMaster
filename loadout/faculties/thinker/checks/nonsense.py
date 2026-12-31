@@ -18,7 +18,7 @@ and the answer is one of:
 Keep the nonsense beside the analysis for good (--keep FILE adds a line for each run): when nonsense starts to do well, for
 instance because the answer leaked into the inputs, an ALARM is given.
 """
-import csv, json, math, os, random, re, statistics as st, subprocess, sys, tempfile, time
+import csv, json, math, os, random, re, shlex, statistics as st, subprocess, sys, tempfile, time
 
 
 def num(v):
@@ -42,10 +42,13 @@ def nonsense(kind, rows, t, r):
     return w
 
 
+def quoted(x): return subprocess.list2cmdline([x]) if os.name == "nt" else shlex.quote(x)     # a folder with a space in its name is ordinary
+
+
 def ask(cmd, head, rows, says, d):
     fd, p = tempfile.mkstemp(suffix=".csv", dir=d); os.close(fd)
     with open(p, "w", newline="", encoding="utf-8") as f: csv.writer(f).writerows([head] + rows)
-    try: out = subprocess.run(cmd.replace("{file}", p), shell=True, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, timeout=60).stdout
+    try: out = subprocess.run(cmd.replace("{file}", quoted(p)), shell=True, capture_output=True, text=True, errors="replace", stdin=subprocess.DEVNULL, timeout=60).stdout
     except subprocess.TimeoutExpired: return None
     finally: os.unlink(p)
     if says: return 1.0 if re.search(says, out) else 0.0
@@ -94,7 +97,7 @@ if k == "leak": print(corr(y, y))                                        # the a
 
 
 def selftest():
-    d = tempfile.mkdtemp(prefix="construct-self-"); open(d + "/a.py", "w", encoding="utf-8").write(TOOL); r = random.Random(2); rows = [[fmt(x), fmt(.6 * x + r.gauss(0, 1))] for x in (r.gauss(0, 1) for _ in range(120))]; none = [[fmt(r.gauss(0, 1)), fmt(r.gauss(0, 1))] for _ in range(120)]; h = ["x", "y"]; bad = []; go = lambda k, w: test(h, w, f"{sys.executable} {d}/a.py {k} {{file}}", 1, times=20)
+    d = tempfile.mkdtemp(prefix="construct-self-"); open(d + "/a.py", "w", encoding="utf-8").write(TOOL); r = random.Random(2); rows = [[fmt(x), fmt(.6 * x + r.gauss(0, 1))] for x in (r.gauss(0, 1) for _ in range(120))]; none = [[fmt(r.gauss(0, 1)), fmt(r.gauss(0, 1))] for _ in range(120)]; h = ["x", "y"]; bad = []; go = lambda k, w: test(h, w, f"{quoted(sys.executable)} {quoted(d + '/a.py')} {k} {{file}}", 1, times=20)
     for k, w, want in (("tie", rows, "COULD HAVE FAILED"), ("tie", none, "NO BETTER THAN NONSENSE"), ("always", rows, "TRUE BY CONSTRUCTION"), ("part", none, "NO BETTER THAN NONSENSE"), ("best", none, "NO BETTER THAN NONSENSE"), ("leak", none, "TRUE BY CONSTRUCTION")):
         v = go(k, w)[2]; bad += [f"{k}: {v}, wanted {want}"] * (v[0] != want)
     f = d + "/keep"; quiet = [keep(f, *go("tie", [[fmt(r.gauss(0, 1)), fmt(r.gauss(0, 1))] for _ in range(120)])[:2]) for _ in range(5)]; loud = keep(f, *go("leak", none)[:2]); bad += [f"no alarm without a leak: {quiet}"] * any(quiet) + ["a planted leak must ring"] * (not loud)
@@ -106,7 +109,7 @@ if __name__ == "__main__":
     if a == ["--selftest"]: sys.exit(selftest())
     if "--" not in a or a[0] == "--": print(__doc__); sys.exit(2)
     i = a.index("--"); o = a[:i]; opt = lambda k, d=None: o[o.index(k) + 1] if k in o else d; rows = list(csv.reader(open(o[0], encoding="utf-8-sig", newline=""))); h, w = rows[0], [r for r in rows[1:] if len(r) == len(rows[0])]; t = h.index(opt("--target")) if opt("--target") else len(h) - 1
-    real, got, (v, k, p) = test(h, w, " ".join(a[i + 1:]), t, "--time" in o, int(opt("--times", 40)), opt("--says"))
+    real, got, (v, k, p) = test(h, w, a[i + 1] if len(a) == i + 2 else " ".join(x if "{file}" in x else quoted(x) for x in a[i + 1:]), t, "--time" in o, int(opt("--times", 40)), opt("--says"))
     print(f"{v}: the real table gives {real:g}" + (f", and {k} nonsense does as well" if k else "")); [print(f"  {n:9} usually {st.median(x):.3g}, from {min(x):.3g} to {max(x):.3g}") for n, v2 in got.items() for x in [[q for q in v2 if q is not None]] if x]
     if opt("--keep"): print("\n".join(keep(opt("--keep"), real, got)) or "nonsense behaves as before")
     sys.exit(v != "COULD HAVE FAILED")
