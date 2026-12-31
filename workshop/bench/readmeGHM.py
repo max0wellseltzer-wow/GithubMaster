@@ -31,7 +31,7 @@ Added by ticket 46:
   every other on dollars.
 - A cell that names `workshop/research/<folder>` is checked on that folder's results.jsonl, not usage.txt: its run.py
   says which preset each arm applies (`preset="..."`) and which sheet each question comes from (SHEETS); `edit (rent
-  task)` names run.py's rent sheet. One row there is one run.
+  task)` names run.py's rent sheet. One row there is one run. A figure led in by "usage.txt's" is checked there all the same.
 - A stated right count ("9/9 right", "5 of 5 right") is checked: k/n against the preset's runs, else the preset's
   with this claim's other arm, else with every other arm the line's claims name, the first set that is n runs (an arm
   with more runs than README's run count is counted by its same-sitting runs). OK, DIFFERS or CANNOT; a right count
@@ -151,7 +151,8 @@ def claims(readme_text: str, stems: set[str]) -> list[dict]:
         head = cell.split(":")[0] if ":" in cell else ""
         parent = (WORD.findall(head) or [None])[0]
         for i, part in enumerate(parts):
-            for m in PCT.finditer(part):
+            for m, last in zip(PCT.finditer(part), [None, *PCT.finditer(part)]):
+                aside = "usage.txt's" in part[last.end() if last else 0:m.start()]     # this figure's own words name its rows
                 own_tick = [t for t in TICK.findall(part) if t != row_preset]
                 preset = own_tick[0] if own_tick else row_preset
                 arm = AGAINST.search(part)
@@ -182,10 +183,10 @@ def claims(readme_text: str, stems: set[str]) -> list[dict]:
                     "arm": arm, "arm_from": arm_from, "parent": parent if parent != preset else None,
                     "models": pick(models_in), "tasks": pick(lambda t: tasks_in(t, stems)),
                     "date": (pick(lambda t: DATE.findall(t)) or one(DATE.findall(cell)) or [None])[0],
-                    "runs": runs_in(part) if runs_in(part) else (runs_in(cell) if preset == row_preset else None),
+                    "runs": runs_in(part[m.end() if aside else 0:]) if runs_in(part) else (runs_in(cell) if preset == row_preset else None),
                     "right": (one(rights_in(part)) or (one(rights_in(cell)) if preset == row_preset else []) or [None])[0],
                     "labels": pick(lambda t: LABEL.findall(t)), "metric": "tokens" if TOKENS.search(part) else "usd",
-                    "source": (SOURCE.findall(cell) or [None])[0],
+                    "source": None if aside else (SOURCE.findall(cell) or [None])[0],
                     "text": part, "cell": cell})
     return out
 
@@ -482,7 +483,7 @@ def selftest() -> int:
               "| s | `p-dl` | -50% against bare (dl task, sonnet, 3 runs each, 9/9 right) |\n"
               "| t | `p-dl` | -20% against lean-long (dl task, sonnet, 3 runs each) |\n"
               "| u | `p-ss` | -50% against bare (ss task, sonnet, 3 runs each, 5/5 right) |\n"
-              "| q | `p-res` | against today's p-old, haiku recall -50% (3 runs), sonnet edit (rent task) -40% (3 runs);"
+              "| q | `p-res` | against today's p-old, haiku recall -50% (3 runs; usage.txt's rows give -10% against p-old, 4 runs v 2), sonnet edit (rent task) -40% (3 runs);"
               " 2026-11-28, `workshop/research/xp` |\n")
     rows = (runs("p-match", "wide-exam.toml aaa", "sonnet", [0.50, 0.49, 0.51])
             + runs("bare", "wide-exam.toml aaa", "sonnet", [1.00, 1.10, 0.90, 1.00])          # 4 runs: README says 3
@@ -492,6 +493,7 @@ def selftest() -> int:
             + runs("p-two", "deep-exam.toml d2", "haiku", [0.5] * 3) + runs("bare", "deep-exam.toml d2", "haiku", [1.0] * 3)
             + runs("p-other", "deep-exam.toml d1", "haiku", [0.9] * 3) + runs("lean-long", "deep-exam.toml d1", "haiku", [0.9] * 3)
             + runs("lean-long", "recall-exam.toml r", "haiku", [0.1] * 3)
+            + runs("p-res", "recall-exam.toml r", "haiku", [0.9] * 4) + runs("p-old", "recall-exam.toml r", "haiku", [1.0] * 2)
             + runs("p-void", "void-exam.toml b3d04fd9397b", "sonnet", [0.9] * 3)
             + runs("bare", "void-exam.toml b3d04fd9397b", "sonnet", [1.0] * 3)
             # a run is several rows: 3 runs of phases 1-3 at $0.10 a phase, so $0.30 a run
@@ -572,7 +574,7 @@ def selftest() -> int:
         rrows = research_rows(xp, Path(tmp))
         ok("README left byte for byte", hashlib.sha256(rpath.read_bytes()).hexdigest() == before)
     got = {(r["claim"]["preset"], r["claim"]["figure"]): r for r in res}
-    ok("twenty-eight claims found in the preset table", len(res) == 28)
+    ok("twenty-nine claims found in the preset table", len(res) == 29)
     m = got.get(("p-match", -50.0))
     ok("MATCH: the day's rows give -50% (the other day's bare rows are left out)",
        m and m["verdict"] == "MATCH" and round(m["cands"][0]["figure"]) == -50)
@@ -670,6 +672,9 @@ def selftest() -> int:
        "questions as their sheets, the other day's row left out",
        rh and rs and rh["verdict"] == "MATCH" and rs["verdict"] == "MATCH" and rh["cands"][0]["sheet"] == "recall"
        and rs["cands"][0]["sheet"] == "rent" and rh["cands"][0]["with"]["runs"] == 3)
+    ru = got.get(("p-res", -10.0))
+    ok("a figure in that cell that its own words give to usage.txt is checked there, with its own run count",
+       ru and ru["verdict"] == "MATCH" and ru["cands"][0]["with"]["runs"] == 4 == ru["claim"]["runs"])
     print("readme selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 

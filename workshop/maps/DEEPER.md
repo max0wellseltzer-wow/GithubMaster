@@ -23,6 +23,7 @@ Not caught without the judge: a rewrite under new names that imports even one th
 | When | Run | It answers |
 |---|---|---|
 | after each edit | `python -B workshop/bench/provenGHM.py --quick` | did this break any test it reaches? Middle 25 s, where every test takes 303 s. The first run in a checkout takes about 9 minutes: start it in the background |
+| one self-test is red | `python -B workshop/bench/benchGHM.py --selftests --one PATH` | is it red alone, on the gate's strict machine? `--crlf` adds Windows' line ends |
 | a test is written | `python -B workshop/bench/mutantsGHM.py --changed` | which of my new lines could be wrong with every selftest green? |
 | before a push | `python -B workshop/bench/pocketmacGHM.py changed` | would a Mac say no? A draft pull request gets no Mac, a ready one waits for one |
 | before finishing | `python -B workshop/bench/verifyGHM.py` | the gate itself: nothing above replaces it |
@@ -81,6 +82,7 @@ A session that wants one of these extends the file named, in place. A second one
 | a check in seconds while you edit | `workshop/bench/provenGHM.py --quick` (the loop below) |
 | a whole-repo check before finishing | `workshop/bench/verifyGHM.py` (gate, checkup, surface, start, speed) |
 | run `python [-B] script.py` many times, each as a fresh child of one warm interpreter | `loadout/warmrun.py` (`Runner`, `shared()`; `_child` matches a plain run: argv, `__file__`, stdio, tracebacks, exit codes) |
+| run a program with a time limit, and end what it started with it | `loadout/warmrun.py` (`limited()`: subprocess.run with that one difference; Ctrl+C first, so a `finally` still tidies) |
 | make a hook start fast (a per-session warm server; the hook command gets `sh "$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun" ` in front; switchboard slots get it by themselves) | `loadout/hookd/hookd.py` (`build`, `status`, `--selftest`, `bench`); clients `hookc.c`, `hookc.py` |
 | ask a small model one question from code (no tools, no project, fails open) | `ask()` in `loadout/kits/hookkit.py` (haiku; `GHM_ASK_STUB` in selftests) |
 | gate, commit named files, merge base, push, ready PR, one CI look (re-run a flake once) | `loadout/kits/limit/breath/breath.ship/ship.py` (installed as `.claude/bin/ship.py`; settings `.claude/ship.json`) |

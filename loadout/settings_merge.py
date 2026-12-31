@@ -871,7 +871,7 @@ def hostile(folder: Path, env: dict | None = None) -> dict:
     # A cloud session's own variables can hold an em dash; an ASCII Python raises before it starts any child with one.
     env = {key: value for key, value in env.items() if value.isascii()}
     for key in [key for key in env if key.startswith(("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_")) or key in (
-            "GIT_CONFIG_COUNT", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
+            "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL", "EMAIL")]:
         del env[key]
     env.update(GIT_CONFIG_GLOBAL=str(folder / "gitconfig"), GIT_CONFIG_NOSYSTEM="1", LC_ALL="C", LANG="C", PYTHONUTF8="0")
     env.pop("PYTHONIOENCODING", None)
@@ -1768,7 +1768,9 @@ def selftest() -> int:
                 problems.append("hostile(): no commit can be made at all, so every selftest would fail under it")
         else:
             print("  (no git on PATH: hostile() and unsigned() were not proven against a real commit)")
-        if hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x"}).get("GIT_CONFIG_KEY_0"):
+        passed = hostile(Path(tmp) / "machine", {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "user.name", "GIT_CONFIG_VALUE_0": "x",
+                                                 "GIT_CONFIG_PARAMETERS": "'core.hooksPath'='.githooks'"})   # git -c ... commit: 5 selftests red (2026-12-31)
+        if passed.keys() & {"GIT_CONFIG_KEY_0", "GIT_CONFIG_PARAMETERS"}:
             problems.append("hostile() kept a git key the caller's environment passed")
         if "NOTE" in hostile(Path(tmp) / "machine", {"NOTE": "a \u2014 b"}):
             problems.append("hostile() kept a variable its ASCII locale cannot hand to a child process")

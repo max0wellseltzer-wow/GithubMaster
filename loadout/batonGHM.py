@@ -166,10 +166,12 @@ def run(name: str, args: list, ws: str = ".", repo: str = "", yes: bool = False,
         raise SystemExit(f"REFUSED: no station named {name} (batonGHM.py stations)")
     if "pays" in station["flags"] and not yes:
         raise SystemExit(f"REFUSED: {name} spends money: add --yes when the owner said so")
+    sys.path[:0] = [str(HERE)] * (str(HERE) not in sys.path)
+    import warmrun
     started = time.time()
-    try:
-        ran = subprocess.run(argv(station, args, ws, repo, root), capture_output=True, text=True, encoding="utf-8",
-                             errors="replace", stdin=subprocess.DEVNULL, cwd=str(root), timeout=limit)
+    try:                                     # limited(): a stopped tool takes what it started with it (`ghm bisect` left a worktree)
+        ran = warmrun.limited(argv(station, args, ws, repo, root), limit, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", stdin=subprocess.DEVNULL, cwd=str(root))
     except subprocess.TimeoutExpired:
         return {"station": name, "verdict": "broke", "say": f"it was still running after {limit:g} s and was stopped",
                 "count": 0, "exit": -1, "seconds": round(time.time() - started, 1), "receipt": ""}
@@ -884,6 +886,11 @@ line put: a tool puts a file back
                 walk(loop, every, tools, ws, "")
                 move(loop, every["mend"], "fixed")
             ok("a loop stops at its visits", walk(loop, every, tools, ws, "") == "visits")
+            tool.write_text("import subprocess, sys, time\nfrom pathlib import Path\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                            "Path(__file__).with_name('kid').write_text(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
+            import warmrun
+            ok("a tool past its limit is broke, and leaves nothing running", run("count", [], ws, known=tools, limit=3)["verdict"] == "broke"
+               and not warmrun.running(int((there / "kid").read_text(encoding="utf-8"))))
             tool.write_text("raise RuntimeError('x')\n", encoding="utf-8")
             fell = {"line": "quiet", "args": [], "at": "look", "trail": [], "fab0": False}
             ok("a tool that fell over is no answer", walk(fell, every, tools, ws, "") == "broke" and fell["at"] == "look" and fell["trail"][0]["loose"])

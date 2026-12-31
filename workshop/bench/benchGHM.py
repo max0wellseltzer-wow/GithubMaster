@@ -932,9 +932,9 @@ pathlib.Path.write_text = _crlf
 """
 
 
-def crlf_selftests() -> int:
-    """--selftests again in a child whose Path.write_text (and every selftest's it starts: PYTHONPATH carries a
-    sitecustomize) writes Windows newlines. A Linux run of it would have caught deep.check's \\r\\r\\n bug.
+def crlf_selftests(*which: str) -> int:
+    """--selftests again (WHICH: --one NAME, --changed) in a child whose Path.write_text (and every selftest's it starts:
+    PYTHONPATH carries a sitecustomize) writes Windows newlines. A Linux run of it would have caught deep.check's \\r\\r\\n bug.
     Not reached: children started with -S (they load no sitecustomize), and a sitecustomize of the machine's own,
     which this one hides; the run says so first."""
     import importlib.util
@@ -944,7 +944,7 @@ def crlf_selftests() -> int:
     with tempfile.TemporaryDirectory(prefix="ghm-crlf-") as site:
         Path(site, "sitecustomize.py").write_text(CRLF_SITE, encoding="utf-8", newline="\n")
         env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [site, os.environ.get("PYTHONPATH")]))}
-        return subprocess.run([sys.executable, "-B", __file__, "--selftests"], env=env).returncode
+        return subprocess.run([sys.executable, "-B", __file__, "--selftests", *which], env=env).returncode
 
 
 CHANGED: set | None = None     # --changed: the repo-relative files the working tree touches; None runs everything
@@ -983,6 +983,16 @@ def touched_selftest() -> bool:
              (setup, {"README.md"}, False), (preset, {"loadout/kits/guide/README.md"}, False),
              (G / "settings_merge.py", {"loadout/presetGHM.txt"}, False)]
     bad = [f"{path.name} with {sorted(changed)}" for path, changed, want in cases if touched(path, changed) != want]
+    said = verdict([("a.py", False), ("b.py", True)])      # a red names the command that runs it alone
+    bad += ["a red with no command to run it alone"] * (len(said) != 3 or '--selftests' not in said[1] or '--one a.py' not in said[1])
+    # --crlf hands on --one (it ran all 863 until 2026-12-31), and a name nothing has is refused, not SELFTESTS OK (0)
+    import warmrun
+    with tempfile.TemporaryDirectory(prefix="one-home-") as home:
+        done = warmrun.limited([sys.executable, "-B", __file__, "--selftests", "--crlf", "--one", "nobody.py"], 120, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, env={
+                                   **os.environ, "HOME": home, "USERPROFILE": home, "TMPDIR": os.path.realpath(home)})      # each run nests its temp folder behind one more link
+        bad += ["--one, which wrote over the full run's times"] * bool(list(Path(home).rglob("selftest-seconds.json")))
+    bad += [f"--crlf --one, which said {(done.stdout + done.stderr)[-200:]!r}"] * (done.returncode != 2 or "no check is named 'nobody.py'" not in done.stdout)
     for line in bad:
         print("  touched wrong: " + line)
     return not bad
@@ -1196,9 +1206,10 @@ def selftests_in() -> list[tuple[str, bool]]:
     if inproc_ok is None:
         inproc_ok = [held_up(check) for check in inproc]
     ran = [done_by[path] for path in paths]
-    try:
-        took_file.parent.mkdir(parents=True, exist_ok=True)
-        took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
+    try:                    # a full run's times alone: `--one` beside a verify left speedGHM a file that held one test, or none
+        if CHANGED is None and not ONLY:
+            took_file.parent.mkdir(parents=True, exist_ok=True)
+            took_file.write_text(json.dumps(seconds, indent=0, sort_keys=True), encoding="utf-8")
     except OSError:
         pass
     for i, (path, done) in enumerate(ran):
@@ -4982,10 +4993,23 @@ def selftests_main() -> int:
         print("".join(line + "\n" for line in scarsGHM.saw(tests, G.parent)), end="")
     # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
     # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
+    if ONLY and not tests:
+        print(f"REFUSED: no check is named {ONLY!r} (a script's path from the repo, or a label the full run prints)")
+        return 2
+    print("\n".join(verdict(tests)))
+    return int(not all(ok for _, ok in tests))
+
+
+def verdict(tests: list) -> list[str]:
+    """selftests_main's last lines. Under a full run's reds, the command that runs one alone: a session rebuilt that by
+    hand for a week without knowing it was here (2026-12-31)."""
     failed = [path for path, ok in tests if not ok]
-    print(f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}" if failed
-          else f"SELFTESTS OK ({len(tests)})")
-    return 0 if not failed else 1
+    if not failed:
+        return [f"SELFTESTS OK ({len(tests)})"]
+    crlf = " --crlf" * (Path.write_text.__name__ == "_crlf")
+    alone = [f"  python -B workshop/bench/benchGHM.py --selftests{crlf} --one {shlex.quote(path)}" for path in failed]
+    return [*(["one alone, on the same machine:", *alone] if len(tests) > 1 else []),
+            f"SELFTESTS FAILED ({len(failed)} of {len(tests)}): {'; '.join(failed)}"]
 
 
 def prove_all(a) -> int:
@@ -5147,7 +5171,7 @@ def main() -> int:
     global ONLY
     ONLY = a.one
     if a.selftests and a.crlf:
-        return crlf_selftests()
+        return crlf_selftests(*["--changed"] * a.changed, *["--one", a.one] * bool(a.one))
     if a.selftests:
         return selftests_main()
     if a.stack:

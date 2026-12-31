@@ -106,7 +106,7 @@ verdict that rests on them is a verdict about a piece that is gone.
 - built `workshop/bench/benchGHM.py` `pieces_sha`: every row carries one hash of the code of every piece in its arm.
 - checked `workshop/bench/nextGHM.py` `judge`: an arm whose pieces changed since its rows is marked, and a leader so marked is refreshed first, even on a settled sheet.
 - checked `workshop/bench/stampGHM.py` `stamp_check`: a research page's `pieces_sha:` stamp is compared with the preset's pieces now (CURRENT, STALE or UNKNOWN); a page that prints a verdict table and has no stamp is listed.
-- promised: a verdict page must carry the stamp; the 2 pages that print a verdict table on 2026-12-04 have none, and an unstamped page is counted, not failed.
+- promised: a verdict page must carry the stamp; of the 13 pages that print a verdict table on 2026-12-31 4 have one, and an unstamped page is counted, not failed.
 
 ### 9. The bench spends where knowing is cheapest.
 
@@ -174,7 +174,7 @@ correction replaces what it corrects.
 - told `apps/caveman-plugin/skills/caveman/SKILL.md` `Max's own words`: the order of who wins, second only to safety and truth.
 - told `.claude/preset.md` `Newest correction wins`: the workspace's preset step 9.
 - checked `workshop/bench/heardGHM.py` `heard_report`: each row of `loadout/practices/README.md` has a line in `holders.txt` naming the file and name that hold it, or `none`; a renamed or deleted holder is a fault.
-- promised: 9 of the 13 practice rows are words only (`none`, 2026-12-14): no code holds them yet; and the links are a session's reading, not yet read by Max.
+- promised: 6 of the 13 practice rows are words only (`none`, 2026-12-31): no code holds them yet; and the links are a session's reading, not yet read by Max.
 
 ### 17. GithubMaster is judged from outside.
 
