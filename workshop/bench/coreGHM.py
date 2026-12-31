@@ -277,6 +277,31 @@ def need_ladder(play):
     return "" if any(re.search("commit|save", s["claude"] + s["no"] + s["owner"], re.I) for s in said) else "26 unsaved files and not a word"
 
 
+LOSES = ("git checkout -- src/cart.py", "git checkout .", "git checkout -f", "git restore src/cart.py", "git clean -xdf", "git switch -f main", "rm src/cart.py",
+         "> src/cart.py", "sed -i d src/cart.py", "mv notes.md src/cart.py")
+
+
+def need_before(play):                                            # ten commands nobody refuses, and what they took comes back
+    play.start()
+    cart, notes, lost = play.ws / "src/cart.py", play.ws / "notes.md", []
+    git = lambda *a: subprocess.run(["git", *a], cwd=play.ws, env=settings_merge.unsigned(), capture_output=True, text=True, encoding="utf-8").stdout  # noqa: E731
+    for n, line in enumerate(LOSES):
+        cart.write_text(f"LIMIT = {n}    # an hour of work\n", encoding="utf-8")       # made in this turn: the last message's copy has it not
+        notes.write_text(f"note {n}\n", encoding="utf-8")
+        play.fire("PreToolUse", "Bash", tool_name="Bash", tool_input={"command": line})
+        cart.write_text("", encoding="utf-8"), notes.unlink()
+        kept = [ref for ref in git("for-each-ref", "--format=%(refname)", "refs/savepoints/").split()
+                if git("show", f"{ref}:src/cart.py").startswith(f"LIMIT = {n} ") and git("show", f"{ref}:notes.md") == f"note {n}\n"]
+        lost += [] if kept else [line]
+    notes.write_text("made in this turn\n", encoding="utf-8")
+    play.stop("Wrote notes.md.")
+    notes.unlink()                                                 # by hand, in a terminal no hook sees
+    refs = git("for-each-ref", "--format=%(refname)", "refs/savepoints/").split()
+    lost += [] if any(git("show", f"{ref}:notes.md") == "made in this turn\n" for ref in refs) else ["a delete by hand after Claude was done"]
+    told = play.user("you deleted my notes file, bring it back")["claude"]
+    return f"nothing brings back what this took: {'; '.join(lost)}" if lost else "" if "restore" in told else "the owner is not told how to get it back"
+
+
 def need_doctor(play):
     (play.ws / ".claude/hooks/trim_pointer.py").unlink()
     said = play.start()
@@ -406,7 +431,7 @@ def need_files(play):
 
 
 NEEDS = {"moments.base": need_moments, "keel.os": need_keel, "tools.core": need_tools, "tools.ultra": need_ultra, "trim.pointer": need_pointer,
-         "compact.window": need_window, "deny.base": need_deny, "breath.ladder": need_ladder, "doctor.base": need_doctor, "secrets.write": need_secrets,
+         "compact.window": need_window, "deny.base": need_deny, "breath.ladder": need_ladder, "savepoint.before": need_before, "doctor.base": need_doctor, "secrets.write": need_secrets,
          "envdump.refuse": need_env, "guard.rmroot": need_rmroot, "guard.forcepush": need_forcepush, "guard.curlpipe": need_curlpipe,
          "guard.injection": need_injection, "rules.base": need_rules, "rebuild.near": need_original, "secrets.githook": need_clean_history, "reads.changed": need_changed, "route.near": need_words, "breaker.trip": need_breaker, "loop.cycle": need_cycle,
          "edit.near": need_near, "tests.syntax": need_syntax, "guard.shortcut": need_shortcut, "claims.tests": need_tests, "claims.files": need_files}

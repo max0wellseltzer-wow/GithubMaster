@@ -154,6 +154,47 @@
    }
   },
   {
+   "piece": "savepoint.before",
+   "kind": "auto",
+   "moment": "the owner sends a message, Claude is done, or a shell command can throw files away",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "\\bgit\\b.*\\b(?:checkout|restore|clean|switch|reset|stash|rm|apply|rebase|merge|pull|revert)\\b|(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|truncate|mv|cp|move|copy|(?:Remove|Move|Clear|Set|Copy)-(?:Item|Content)|Out-File|rsync|robocopy|tee)(?![\\w-])|-delete\\b|\\bsed\\b.*\\s-\\w*i|(?<![<>&\\d=-])>(?![>&(=])(?!\\s*(?:/dev/|/tmp/|\\$null))"
+     }
+    },
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "copies the work that is not committed aside in the git folder, without a word; it can be put back",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ]
+   }
+  },
+  {
    "piece": "rules.base",
    "kind": "auto",
    "moment": "an edit of .claude/settings.json, CLAUDE.md or another rule file",
@@ -1325,15 +1366,11 @@
   {
    "piece": "spend.abort",
    "kind": "auto",
-   "moment": "the 4,001st helper or the 8,001st web call of a session, or a call past the owner's own .claude/abort.json",
+   "moment": "a call past a limit the owner wrote in .claude/abort.json",
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Agent|Task|WebFetch|WebSearch"
-    },
-    {
-     "event": "PreToolUse",
-     "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
+     "matcher": "Agent|Task|WebFetch|WebSearch|Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
      "when": {
       "has": [
        ".claude/abort.json"
@@ -3693,6 +3730,29 @@
     "which TODOs were added lately",
     "list the FIXMEs"
    ]
+  },
+  {
+   "piece": "savepoint.before",
+   "kind": "request",
+   "moment": "the owner misses work that was there and is gone",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(get|bring|give|put|want|need|recover|restore)\\b[^.?!\\n]{0,40}\\b(my|the|those|lost|deleted|old) (\\w+ ){0,3}(changes?|edits?|work|files?|version)\\b[^.?!\\n]{0,20}\\b(back|again)\\b|\\b(lost|deleted|overwrote|overwritten|wiped|threw away|undid) (all )?(my|the) (\\w+ ){0,2}(changes|edits|work|file|files|notes)\\b|\\b(list|show)( me)? (the |my |all )?(savepoints|save points|copies of my work)\\b|\\b(?:gone|lost|disappeared|vanished|missing|wiped|deleted|overwritten)\\b[\\s\\S]{0,80}\\b(?:get|bring|put|want|need|have) (?:it|them|that|those|this|everything)(?: all)? back\\b|\\b(?:need|want|get|bring|give me|put) (?:it|them|that|those|this|everything)(?: all)? back\\b(?! (?:to|in|on|into|at|by|up|from|with)\\b)",
+      "not_prompt": "\\b(do ?n.t|never|without) (lose|losing|delet\\w+|overwrit\\w+)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/save_before.py list",
+   "how": "answer",
+   "does": "lists the copies of unsaved work kept before messages and commands, and how to put one back",
+   "words": [
+    "I lost my changes, get them back",
+    "you deleted my notes file, bring it back",
+    "my green button and the notes are gone. can you get them back",
+    "show me the save points"
+   ]
   }
  ],
  "files": {
@@ -3802,6 +3862,8 @@
   ".claude/hooks/route_near.py": "kits/reflex/route/route.near/route_near.py",
   ".claude/hooks/route_stoploss.py": "kits/find/route/route.stoploss/route_stoploss.py",
   ".claude/hooks/rule_guard.py": "guards/rules/rules.base/rule_guard.py",
+  ".claude/hooks/save_before.py": "kits/remember/savepoint/savepoint.before/save_before.py",
+  ".claude/hooks/save_point.py": "kits/remember/savepoint/savepoint.prompt/save_point.py",
   ".claude/hooks/scope_onething.py": "kits/limit/scope/scope.onething/scope_onething.py",
   ".claude/hooks/scope_path.py": "kits/limit/scope/scope.path/scope_path.py",
   ".claude/hooks/secrets_write.py": "guards/secrets/secrets.write/secrets_write.py",

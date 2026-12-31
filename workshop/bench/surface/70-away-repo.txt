@@ -1,0 +1,3 @@
+# command: ghm away "a surface test" --repo {new}/nowhere
+REFUSED: no folder at {new}/nowhere
+[exit 2]
