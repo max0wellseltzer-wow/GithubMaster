@@ -1,6 +1,6 @@
 ---
 name: start-tier-chooser-choose
-description: Choose the right start for a new folder, prototype, seed or project, from a few answers about how long it lives and what it must do, with the reason for the choice. Use before creating a new folder for Claude work, or when someone asks "should this be a prototype, a seed or a project". Reads only and creates nothing; to create the folder, use start-tier-chooser-scaffold after a yes.
+description: Chooses prototype, seed or project for a new folder, with why. Use before creating a folder for Claude work, or on "should this be a prototype, a seed or a project". Read only.
 ---
 
 # Start tier chooser (choose)
@@ -34,3 +34,7 @@ either rules that a throwaway does not need, or no rules for a thing that will g
 - Read only. This version creates no folder.
 - A prototype refuses a folder that is not empty. Say so if the owner names an existing one.
 - A prototype that later earns its keep is promoted, never upgraded in place. Name promote-prototype for that.
+
+## When
+
+Choose the right start for a new folder, prototype, seed or project, from a few answers about how long it lives and what it must do, with the reason for the choice. Use before creating a new folder for Claude work, or when someone asks "should this be a prototype, a seed or a project". Reads only and creates nothing; to create the folder, use start-tier-chooser-scaffold after a yes.

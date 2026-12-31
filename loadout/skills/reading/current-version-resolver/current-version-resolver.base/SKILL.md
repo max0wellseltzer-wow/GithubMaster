@@ -1,6 +1,6 @@
 ---
 name: current-version-resolver
-description: When two passages give different values for one fact, decide which one is current by evidence in a fixed order (correction or retraction notes, a source that replaces the other, dates) and name the one not used. Use when notes or docs disagree, a newer note contradicts an older one, or someone asks which version is current.
+description: Decides which of two conflicting values is current by evidence. Use when notes or docs disagree, a newer note contradicts an older one, or on "which version is current".
 ---
 
 # Current version resolver
@@ -35,3 +35,7 @@ open:     none | <what would settle it>
 
 - Retrieval does not drop older versions. The older one stays in the source; say it is older.
 - Never average two values or pick the middle one.
+
+## When
+
+When two passages give different values for one fact, decide which one is current by evidence in a fixed order (correction or retraction notes, a source that replaces the other, dates) and name the one not used. Use when notes or docs disagree, a newer note contradicts an older one, or someone asks which version is current.

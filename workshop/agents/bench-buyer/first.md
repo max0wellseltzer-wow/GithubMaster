@@ -9,8 +9,8 @@ Start from `python -B workshop/bench/nextGHM.py`: its first section, "Owed first
 crown line for the default preset with the command that buys it; the risk ranking below it is for what is left.
 
 What I already found, so you do not re-read it:
-- The run of 2026-12-31 was cut off after 81 minutes with bench.missing at 7. The rows it paid for are not in master yet:
-  workshop/agents/reports/bench-buyer.md says where they are. Everything below is from before that run.
+- The run of 2026-12-31 was cut off after 81 minutes with bench.missing at 7. What it settled is
+  in workshop/agents/reports/bench-buyer.md. Everything below is from before that run.
 - Stop a bench run by its process id, never with `pkill -f <words>`.
 - crownGHM missing keel (11 lines): 6 more each of hard-cloud (haiku) for keel, bone-ledger and spark-long; long-cloud
   (sonnet) for keel and bone-ledger; recall (haiku) for keel and bone-ledger; SWE-bench Verified (swe_arms.py run) for

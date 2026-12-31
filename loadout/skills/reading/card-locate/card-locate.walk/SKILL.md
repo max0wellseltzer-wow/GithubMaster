@@ -1,6 +1,6 @@
 ---
 name: card-locate-walk
-description: Find a file or symbol in a repo by opening its fractal recall cards one level at a time, from the root card down, until a file card names it. Use when a question is about one part of a big repo and you want the smallest read at each step, or when the one-call find gave too many cards.
+description: Opens recall cards one level at a time down to the file. Use for a question about one part of a big repo, or when card-locate-find gave "too many cards".
 ---
 
 # Card locate (walk)
@@ -39,3 +39,7 @@ steps:  <number of cards opened>
 - Open one card per step. Never open two siblings "to compare" unless the first gave no fit.
 - A `~` tie is a lead for a second look. It is not an answer.
 - Cards are built from the code graph and can be stale. Check the file before you quote it.
+
+## When
+
+Find a file or symbol in a repo by opening its fractal recall cards one level at a time, from the root card down, until a file card names it. Use when a question is about one part of a big repo and you want the smallest read at each step, or when the one-call find gave too many cards.

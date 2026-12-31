@@ -1,6 +1,6 @@
 ---
 name: focus-pack-batch
-description: Build a small verbatim context for each question on a list, from a big folder of notes or docs, so each answer is read from its own passages only. Use when many questions must be answered from one memory or documentation folder, or when someone asks for focused context per question.
+description: Builds a small verbatim context per question from a big notes folder. Use when many questions must be answered from one folder, or asked for "focused context per question".
 ---
 
 # Focus pack (batch)
@@ -42,3 +42,7 @@ contexts:  <scratch>/ctx (<n> files)
 - Never load the whole memory next to the focus contexts. The two together repeat the same text.
 - The budget is an estimate. Say "about" when you quote a token count.
 - The script does not write into the repo. Keep the scratch folder out of it.
+
+## When
+
+Build a small verbatim context for each question on a list, from a big folder of notes or docs, so each answer is read from its own passages only. Use when many questions must be answered from one memory or documentation folder, or when someone asks for focused context per question.
