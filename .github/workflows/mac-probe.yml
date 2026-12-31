@@ -1,0 +1,18 @@
+# A throwaway: asks one real Mac what it does, so pocketmacGHM can believe only what is true. This branch is never merged.
+name: mac-probe
+on:
+  push:
+    branches: [claude/mac-probe-1798731500]
+permissions:
+  contents: read
+jobs:
+  ask:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -B mac_probe.py out.json
+      - run: echo BEGIN; cat out.json; echo; echo END
