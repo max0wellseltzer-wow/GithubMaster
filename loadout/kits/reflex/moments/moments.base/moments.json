@@ -3244,6 +3244,27 @@
     "which TODOs were added lately",
     "list the FIXMEs"
    ]
+  },
+  {
+   "piece": "bee.base",
+   "kind": "request",
+   "moment": "the owner asks where something is done and names no file",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(where|which (file|module|script|function))\\b[^.?!\\n]{0,25}\\b(code|file|module|function|script)?\\b[^.?!\\n]{0,15}\\b(that|which|handles|does|decides|holds|do we|does it)\\b[^.?!\\n]{4,}",
+      "not_prompt": "\\b[\\w-]+\\.(py|js|ts|tsx|md|json|rs|go|java|rb|sh|css|html)\\b|https?://"
+     }
+    }
+   ],
+   "run": "python3 .claude/hooks/hive.py seek \"<what it does, in the owner's words>\"",
+   "how": "offer",
+   "does": "a small model reads the whole repo's index and names up to five files; open those before searching",
+   "words": [
+    "where is the code that retries a failed upload?",
+    "which file handles the login timeout?"
+   ]
   }
  ],
  "files": {
@@ -3304,6 +3325,8 @@
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
+  ".claude/hooks/hive-bots.json": "kits/hive/bee/bee.base/hive-bots.json",
+  ".claude/hooks/hive.py": "kits/hive/bee/bee.base/hive.py",
   ".claude/hooks/index_design.py": "kits/find/index/index.design/index_design.py",
   ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",
   ".claude/hooks/ledger.py": "kits/test/ledger/ledger.record/ledger.py",

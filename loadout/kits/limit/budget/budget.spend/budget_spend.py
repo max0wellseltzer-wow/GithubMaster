@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +39,8 @@ FREE = {"login", "logout", "auth", "whoami", "help", "--help", "-h", "version", 
 WORDS = set("git gh grep egrep fgrep rg ag sed awk cat bat echo printf head tail less more ls find sort uniq wc tee diff jq touch mkdir "
             "cp mv rm test [ export cd dig host nslookup ping pip pip3".split())      # they read or write words and call nobody
 RUNS = r"^(python[\d.]*|node|bun|deno|ruby|perl|php)$"
+MOST = 200_000      # characters of a line read for a service it does not name in plain text: 1 MB of nested quotes took the reader
+#                     over 20 s of the hook's ten, and a hook that passes its time stops nothing (strainGHM, 2026-12-31)
 CALLS = r"request|urlopen|httpx|aiohttp|fetch|axios|http\.client|HTTPSConnection|curl|\.(run|generate|create|subscribe|convert)\w*\("
 
 
@@ -57,7 +60,7 @@ def spent_by_code(code: str) -> str:
 def in_shell(command: str) -> str:
     """The service a shell line calls, or ''. Every program the line really runs is asked (hookkit's reader), wrappers
     and quoting taken off; one that only handles words (WORDS) calls nobody."""
-    if not at(command) and not re.search("|".join(NAMES), command, re.I) and "\\" not in command and "$" not in command:
+    if not at(command) and not re.search("|".join(NAMES), command, re.I) and (len(command) > MOST or "\\" not in command and "$" not in command):
         return ""                                       # nothing here to look for: most commands end at this line
     runs = [[str(word) for word in argv] for argv in kit.commands(command) if argv]
     for argv in runs:
@@ -125,6 +128,11 @@ def selftest() -> int:
                  "python3 -m pytest tests/test_replicate.py", "python3 -m unittest tests.replicate", "pip install replicate", "replicate --help",
                  "python3 -c 'print(\"api.replicate.com\")'", "echo 'https://fal.run/x' >> links.txt", "npm test -- heygen", "curl https://example.com/replicate"):
         bad += [f"stopped words that call nobody: {free[:70]}"] * (bash(free) is not None)
+    began = time.monotonic()
+    bad += ["stopped a long line that names no service"] * (bash("'\"$x`" * 200_000) is not None)
+    bad += ["read a long line that names no service: the hook would pass its ten seconds"] * (time.monotonic() - began > 5)
+    long = "curl https://api.replicate.com/v1/predictions -d '" + "A" * 300_000 + "$'"
+    bad += ["let a paid call with a long body through"] * (decision(bash(long)) != "deny")
     bad += ["an MCP tool that says replicated was stopped"] * (reply(ev("PreToolUse", tool_name="mcp__db__list_replicated_rows", tool_input={})) is not None)
     bad += ["missed an MCP tool"] * (decision(reply(ev("PreToolUse", tool_name="mcp__higgsfield__generate_video",
                                                           tool_input={}))) != "deny")
