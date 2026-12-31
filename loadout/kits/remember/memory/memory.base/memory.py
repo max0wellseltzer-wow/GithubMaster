@@ -23,9 +23,12 @@ Installed by memory.base as .claude/hooks/memory.py. Standard library only. It i
                                                    runs only with --trust
                 python .claude/hooks/memory.py learn        count the uses in the transcripts that are new since last time
                                                    (shutdown.stub runs it when a session ends)
-                python .claude/hooks/memory.py search WORDS   the notes (title or body) holding every word, else any word,
-                                                   best first, each with its state (below); a search that finds none
-                                                   is logged to scratch/memory-misses.jsonl
+                python .claude/hooks/memory.py search WORDS [--top N]   the notes (title or body) holding every word,
+                                                   else any word, best first, each with its state (below); the top
+                                                   SEARCH_TOP only (--top N for more, 0 for all), then a count of the
+                                                   rest. A word may start with '-' (it is a word, not an option);
+                                                   `--` ends the options. A search that finds none is logged to
+                                                   scratch/memory-misses.jsonl
                 python .claude/hooks/memory.py misses       the logged misses grouped into gaps (a word asked for in
                                                    MISS_REPEAT or more misses): each is a note nobody wrote yet; exit 1 if any
   SessionStart  (--start) prints the questions for the owner, the WORKING newest short-term notes, then PER_TYPE
@@ -91,6 +94,7 @@ BODY = 80         # chars of a working note shown at start: the title says what 
                   # 400 let three working notes fill the cap and cut the owner's decisions off (GHM, 2026-12-16)
 MISSES = "scratch/memory-misses.jsonl"      # scratch/ is never committed; one JSON line per search that found nothing
 MISS_REPEAT = 2
+SEARCH_TOP = 5    # notes a search prints: printing every any-word match once gave 12.3 KB (2026-12-31)
 STOP = {"the", "a", "an", "of", "to", "for", "and", "in", "on", "is", "how", "what", "do", "we", "it", "this", "that"}
 HEAD = re.compile(r"\A---\n(.*?)\n---\n", re.S)
 LAST = 60                   # transcripts the counters read
@@ -557,6 +561,40 @@ def search_notes(words: list[str], log: bool = True) -> list[dict]:
     return found
 
 
+def search_args(args: list[str]) -> tuple[list[str], int] | None:
+    """The words and the cap of `search ARGS`. Only --top N (or --top=N) is an option, until `--`; every other
+    argument, '-x' and '--x' too, is a word. None when --top has no whole number after it."""
+    words, top, at = [], SEARCH_TOP, 0
+    while at < len(args):
+        arg = args[at]
+        if arg == "--":
+            words += args[at + 1:]
+            break
+        if arg == "--top" or arg.startswith("--top="):
+            value = arg[6:] if "=" in arg else (args[at + 1] if at + 1 < len(args) else "")
+            at += 1 if "=" in arg else 2
+            if not value.isdigit():
+                return None
+            top = int(value)
+            continue
+        words.append(arg)
+        at += 1
+    return words, top
+
+
+def search_print(found: list[dict], top: int = SEARCH_TOP) -> list[str]:
+    """The lines `search` prints: the best `top` notes (0: all) with their state, then how many more there are."""
+    shown = found[:top] if top else found
+    state = states(shown)
+    out = []
+    for note in shown:
+        mark = state.get(note["path"], ("", ""))[1]
+        out.append(f"{note['date'][:10]}  {note['type']:10}  {note['title']}  ({note['path']})" + (f"  [{mark}]" if mark else ""))
+    if len(found) > len(shown):
+        out.append(f"... {len(found) - len(shown)} more (--top N to see more, --top 0 for all)")
+    return out
+
+
 def miss_gaps() -> list[str]:
     """Lines `<word>  asked for in N misses  needle: ...`: the words that recur across misses, with their companions."""
     path = ROOT / MISSES
@@ -1010,6 +1048,27 @@ def selftest() -> int:
         if search_notes(["zzz"], log=False) or len((ROOT / MISSES).read_text(encoding="utf-8").splitlines()) != 3:
             problems.append("log=False still logged")
         (ROOT / MISSES).unlink()
+        for given, want in ((["-x", "fact"], (["-x", "fact"], SEARCH_TOP)), (["--force", "a"], (["--force", "a"], SEARCH_TOP)),
+                            (["a", "--top", "2"], (["a"], 2)), (["--top=0", "--", "--top"], (["--top"], 0)),
+                            (["a", "--top"], None), (["a", "--top", "x"], None)):
+            if search_args(given) != want:
+                problems.append(f"search_args({given}) gave {search_args(given)}, not {want}")
+        for i in range(SEARCH_TOP + 3):
+            cli("add", "facts", f"Capped fact {i}", "--body", "-dashed word")
+        dashed = cli("search", "-dashed", "capped")
+        lines = dashed.stdout.splitlines()
+        if dashed.returncode != 0 or len(lines) != SEARCH_TOP + 1 or not lines[-1].startswith("... 3 more"):
+            problems.append(f"a search for a word starting with '-' failed or was not capped at {SEARCH_TOP}: "
+                            f"{dashed.returncode} {lines[-1:] or dashed.stderr[-120:]}")
+        if len(cli("search", "capped", "--top", "0").stdout.splitlines()) != SEARCH_TOP + 3 or \
+                len(cli("search", "--top=2", "capped").stdout.splitlines()) != 3:
+            problems.append("search --top N did not set the cap (0: all)")
+        if cli("search", "capped", "--top").returncode != 2 or cli("search").returncode != 2:
+            problems.append("search with no words, or --top with no number, was not refused with exit 2")
+        for note in sorted((ROOT / "memory" / "facts").rglob("*.md")):
+            if "Capped fact" in note.read_text(encoding="utf-8"):
+                note.unlink()
+        (ROOT / MISSES).unlink(missing_ok=True)
         quiet = io.StringIO()
         with contextlib.redirect_stderr(quiet):
             if guard({"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / TYPES)}}) != 2:
@@ -1092,8 +1151,15 @@ def main() -> int:
     sub.add_parser("learn")
     sub.add_parser("sweep")
     sub.add_parser("misses")
-    three = sub.add_parser("search")
-    three.add_argument("words", nargs="+")
+    three = sub.add_parser("search", usage="memory.py search WORDS [--top N]")
+    three.add_argument("words", nargs="*")
+    if sys.argv[1:2] == ["search"]:          # by hand: argparse reads a word such as '-x' as an option it does not know
+        got = search_args(sys.argv[2:])
+        if got is None or not got[0]:
+            three.error("give WORDS, and a whole number after --top")
+        found = search_notes(got[0])
+        print("\n".join(search_print(found, got[1])) if found else "nothing found (logged as a miss: `memory.py misses` groups them)")
+        return 0
     a = ap.parse_args()
     if a.command == "add":
         return add(a)
@@ -1107,15 +1173,6 @@ def main() -> int:
         gaps = miss_gaps()
         print("\n".join(gaps) if gaps else "no gaps: no word recurs across logged misses")
         return 1 if gaps else 0
-    if a.command == "search":
-        found = search_notes(a.words)
-        state = states(found[:20])
-        for note in found:
-            mark = state.get(note["path"], ("", ""))[1]
-            print(f"{note['date'][:10]}  {note['type']:10}  {note['title']}  ({note['path']})" + (f"  [{mark}]" if mark else ""))
-        if not found:
-            print("nothing found (logged as a miss: `memory.py misses` groups them)")
-        return 0
     if a.command == "prune":
         found = [note for note in notes() if not note["replaced"]]
         paths = transcripts_of(a.last)
