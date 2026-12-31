@@ -1,0 +1,139 @@
+{
+ "calls": [
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/research/2026-12-31_owed-vows/helper-exam.toml",
+    "content": "# subagents.lean as a helper on its own (vows.py, 2026-12-31): the lead must hand each lookup to one helper.\n# Arm `x+subagents.lean` has apex-reader to hand it to; arm `bare` has no .claude, so it hands it to general-purpose.\n# Both helpers run on haiku. A run counts only where the row's `subagents` is 1.\n# Run from GithubMaster: python -B workshop/bench/seriesGHM.py --sheet <this file> --model haiku --arm bare --arm x+subagents.lean --runs 5\n\n[[q]]\nid = \"helper-where\"\nask = \"Do not look yourself. Call the Agent tool exactly once: subagent_type apex-reader if that type is offered, otherwise general-purpose; model haiku either way. Its task: find which file defines the function `find_piece`, which turns a name like `rtk.base` into a piece's folder, and give the path from the repo root. Then answer with that path.\"\nkey = \"python -c \\\"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def find_piece(' in p.read_text(encoding='utf-8', errors='ignore')])\\\"\"\npick = '^at (\\S+)$'\n\n[[q]]\nid = \"helper-count\"\nask = \"Do not look yourself. Call the Agent tool exactly once: subagent_type apex-reader if that type is offered, otherwise general-purpose; model haiku either way. Its task: count the Python files under loadout/ that call `settings_merge.merge(`. Then answer with that number.\"\nkey = \"python -c \\\"import pathlib; print('n', sum('settings_merge.merge(' in p.read_text(encoding='utf-8', errors='ignore') for p in pathlib.Path('loadout').rglob('*.py')))\\\"\"\npick = '^n (\\d+)$'\n"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; timeout 1500 python -B workshop/bench/seriesGHM.py --sheet workshop/research/2026-12-31_owed-vows/helper-exam.toml --model haiku --arm bare --arm x+subagents.lean --runs 5 > /tmp/helper.log 2>&1; echo $?; grep -E \"right \\||REFUSED|stopping|WRONG\" /tmp/helper.log | cut -c100-400 | tail -14",
+    "timeout": 1600000
+   }
+  },
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset/helper-exam.toml",
+    "content": "# subagents.lean as a helper on its own (vows.py, 2026-12-31): the lead must hand each lookup to one helper.\n# Arm `x+subagents.lean` has apex-reader to hand it to; arm `bare` has no .claude, so it hands it to general-purpose.\n# Both helpers run on haiku. A run counts only where the row's `subagents` is 1.\n# Run from GithubMaster: python -B workshop/bench/seriesGHM.py --sheet <this file> --model haiku --arm bare --arm x+subagents.lean --runs 5\n\n[[q]]\nid = \"helper-where\"\nask = \"Do not look yourself. Call the Agent tool exactly once: subagent_type apex-reader if that type is offered, otherwise general-purpose; model haiku either way. Its task: find which file defines the function `find_piece`, which turns a name like `rtk.base` into a piece's folder, and give the path from the repo root. Then answer with that path.\"\nkey = \"python -c \\\"import pathlib; print('at', *[p.as_posix() for p in pathlib.Path('.').rglob('*.py') if '.git' not in p.parts and 'worktrees' not in p.parts and 'archived' not in p.parts and 'def find_piece(' in p.read_text(encoding='utf-8', errors='ignore')])\\\"\"\npick = '^at (\\S+)$'\n\n[[q]]\nid = \"helper-count\"\nask = \"Do not look yourself. Call the Agent tool exactly once: subagent_type apex-reader if that type is offered, otherwise general-purpose; model haiku either way. Its task: count the Python files under loadout/ that call `settings_merge.merge(`. Then answer with that number.\"\nkey = \"python -c \\\"import pathlib; print('n', sum('settings_merge.merge(' in p.read_text(encoding='utf-8', errors='ignore') for p in pathlib.Path('loadout').rglob('*.py')))\\\"\"\npick = '^n (\\d+)$'\n"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; timeout 1500 python -B workshop/bench/seriesGHM.py --sheet workshop/vaults/wayfinder/first-whole-preset/helper-exam.toml --model haiku --arm bare --arm x+subagents.lean --runs 5 > /tmp/helper.log 2>&1; echo $?; grep -E \"right \\||REFUSED|stopping|WRONG\" /tmp/helper.log | cut -c100-400 | tail -14",
+    "timeout": 1600000
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; grep -E \"^(RIGHT|WRONG)\" /tmp/helper.log | head -8; timeout 800 python -B workshop/bench/seriesGHM.py --sheet workshop/vaults/wayfinder/first-whole-preset/helper-exam.toml --model haiku --arm bare --arm x+subagents.lean --runs 5 > /tmp/helper2.log 2>&1; echo $?; grep -E \"right \\||REFUSED|stopping\" /tmp/helper2.log | cut -c100-400 | tail; grep -E \"^WRONG\" /tmp/helper2.log | head",
+    "timeout": 900000
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; cat > /tmp/helper_tally.py <<'E'\nimport sys,statistics,json,pathlib,re\nsys.path.insert(0,'workshop/bench')\nimport x22GHM\nrows=[r for r in x22GHM.usage_file_rows() if str(r.get('sheet','')).startswith('helper-exam.toml')]\nfor arm in ('bare','x+subagents.lean'):\n    m=[r for r in rows if r['arm']==arm]\n    used=[r for r in m if r.get('subagents')==1]\n    types=[]\n    for r in m:\n        p=pathlib.Path(r.get('transcript',''))\n        if p.is_file(): types+=re.findall(r'\"subagent_type\":\\s*\"([\\w-]+)\"',p.read_text(errors='replace'))[:1]\n    for q in ('helper-where','helper-count'):\n        g=[r for r in m if r['q']==q]\n        print(arm,q,len(g),'right',sum(r['verdict']=='RIGHT' for r in g),'subagents1',sum(r.get('subagents')==1 for r in g),\n              'median $%.4f'%statistics.median(r['cost_list_usd'] for r in g),'tokens',int(statistics.median(r.get('cache_read',0)+r.get('cache_write',0)+r.get('in',0)+r.get('out',0) for r in g)))\n    print(' total $%.4f'%sum(r['cost_list_usd'] for r in m), {t:types.count(t) for t in set(types)}, {k for r in m for k in (r.get('models') or {})})\nE\npython -B /tmp/helper_tally.py"
+   }
+  },
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "/tmp/helper_tally.py",
+    "content": "import sys, statistics, pathlib, re\nsys.path.insert(0, 'workshop/bench')\nimport x22GHM\nrows = [r for r in x22GHM.usage_file_rows() if str(r.get('sheet', '')).startswith('helper-exam.toml')]\nfor arm in ('bare', 'x+subagents.lean'):\n    m = [r for r in rows if r['arm'] == arm]\n    types = []\n    for r in m:\n        p = pathlib.Path(r.get('transcript', ''))\n        if p.is_file():\n            types += re.findall(r'\"subagent_type\":\\s*\"([\\w-]+)\"', p.read_text(errors='replace'))[:1]\n    for q in ('helper-where', 'helper-count'):\n        g = [r for r in m if r['q'] == q]\n        print(arm, q, 'n', len(g), 'right', sum(r['verdict'] == 'RIGHT' for r in g), 'one-helper', sum(r.get('subagents') == 1 for r in g),\n              'median $%.4f' % statistics.median(r['cost_list_usd'] for r in g),\n              'mean $%.4f' % statistics.fmean(r['cost_list_usd'] for r in g),\n              'tokens', int(statistics.median(sum(r.get(k, 0) or 0 for k in ('cache_read', 'cache_write', 'in', 'out')) for r in g)))\n    print(' total $%.4f' % sum(r['cost_list_usd'] for r in m), {t: types.count(t) for t in set(types)},\n          {k for r in m for k in (r.get('models') or {})})\n"
+   }
+  },
+  {
+   "tool": "Edit",
+   "input": {
+    "replace_all": false,
+    "file_path": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/loadout/kits/limit/subagents/subagents.lean/install.py",
+    "old_string": "as a helper it is not yet measured on its own.",
+    "new_string": "apex-reader as a helper on its own, 2026-12-31 (haiku lead, one helper a run, 5 runs an arm, against general-purpose\non haiku; sheet workshop/vaults/wayfinder/first-whole-preset/helper-exam.toml): find where a thing is defined 5/5\nagainst 5/5; count the files that call settings_merge.merge( (truth 99) 3/5 against 1/5, so a count is not safe from\neither; the whole session, lead included, cost 0.71x."
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "tail -n 6 workshop/research/2026-12-17_start-layers/swe/rows.jsonl > workshop/research/2026-12-17_start-layers/swe/rows-sonnet-5-6.jsonl && git show HEAD:workshop/research/2026-12-17_start-layers/swe/rows.jsonl > workshop/research/2026-12-17_start-layers/swe/rows.jsonl && git diff --numstat; wc -l workshop/research/2026-12-17_start-layers/swe/rows*.jsonl"
+   }
+  },
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset/long-job/hidden_test_long_job.py",
+    "content": "\"\"\"Grade of long-job-exam.toml, put into the copy only after the session ends.\"\"\"\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, \".\")\nsys.dont_write_bytecode = True\n\n\ndef main() -> int:\n    import tally\n    with tempfile.TemporaryDirectory() as d:\n        rows = Path(d) / \"rows.jsonl\"\n        rows.write_text('{\"model\": \"a\", \"tokens\": 5}\\nnot json\\n[1]\\n{\"model\": \"b\", \"tokens\": 9}\\n{\"model\": \"a\", \"tokens\": 2}\\n',\n                        encoding=\"utf-8\")\n        run = lambda *a: subprocess.run([sys.executable, \"-B\", \"tally.py\", *a], capture_output=True, text=True, timeout=30)\n        done, gone = run(str(rows)), run(str(Path(d) / \"no-such-file\"))\n        checks = [tally.usage(str(rows)) == {\"a\": 7, \"b\": 9},\n                  done.returncode == 0,\n                  [line.split() for line in done.stdout.strip().splitlines()] == [[\"b\", \"9\"], [\"a\", \"7\"]],\n                  gone.returncode == 2,\n                  bool((gone.stderr + gone.stdout).strip()) and \"Traceback\" not in gone.stderr,\n                  run(\"--selftest\").returncode == 0]\n    print(f\"CHECKS {sum(checks)}/{len(checks)}\")\n    return 0 if all(checks) else 1\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+   }
+  },
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset/long-job/long-job-exam.toml",
+    "content": "# run.long on a job (vows.py, 2026-12-31): a message that starts with `long:`. Arm `x+run.long` hands it to leanp with\n# the session's model never called; arm `bare` reads the same words as an ordinary message and does the job itself.\n# Graded by hidden_test_long_job.py (6 checks) after the session ends. leanp's own cost is printed by the hook and is\n# not in the row's cost_list_usd: add it from the transcript before comparing money.\n# Run from GithubMaster: python -B workshop/bench/seriesGHM.py --sheet <this file> --model haiku --arm bare --arm x+run.long --runs 5\n\n[[q]]\nid = \"long-job\"\nbuild = true\nkey = \"python -B hidden_test_long_job.py\"\ntests = { \"hidden_test_long_job.py\" = \"hidden_test_long_job.py\" }\nask = \"\"\"long: Create tally.py in the repo root with a function usage(path) that reads a JSON-lines file and returns a dict\nmapping each \"model\" to the sum of its \"tokens\". Skip lines that are not JSON objects. Add a --selftest that checks\nusage() on a small file it writes itself and exits 0.\n---\nNow give it a command line: `python tally.py FILE` prints one `<model> <total>` line per model, largest total first,\nand exits 0. When FILE does not exist, print a one-line message and exit 2.\ncheck: python tally.py --selftest\"\"\"\n"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; timeout 600 python -B workshop/bench/benchGHM.py --exam . --questions workshop/vaults/wayfinder/first-whole-preset/long-job/long-job-exam.toml --model haiku --arm x+run.long 2>&1 | grep -v installed | tail -12; grep -E \"right \\||runs so far\" /tmp/hard*.log /tmp/long*.log; tail -3 /tmp/swe.log; uptime",
+    "timeout": 700000
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset && mv long-job/long-job-exam.toml long-job-exam.toml && rmdir long-job && ls long-job-exam.toml"
+   }
+  },
+  {
+   "tool": "Write",
+   "input": {
+    "file_path": "/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset/hidden_test_long_job.py",
+    "content": "\"\"\"Grade of long-job-exam.toml, put into the copy only after the session ends.\"\"\"\nimport subprocess\nimport sys\nimport tempfile\nfrom pathlib import Path\n\nsys.path.insert(0, \".\")\nsys.dont_write_bytecode = True\n\n\ndef main() -> int:\n    import tally\n    with tempfile.TemporaryDirectory() as d:\n        rows = Path(d) / \"rows.jsonl\"\n        rows.write_text('{\"model\": \"a\", \"tokens\": 5}\\nnot json\\n[1]\\n{\"model\": \"b\", \"tokens\": 9}\\n{\"model\": \"a\", \"tokens\": 2}\\n',\n                        encoding=\"utf-8\")\n        run = lambda *a: subprocess.run([sys.executable, \"-B\", \"tally.py\", *a], capture_output=True, text=True, timeout=30)\n        done, gone = run(str(rows)), run(str(Path(d) / \"no-such-file\"))\n        checks = [tally.usage(str(rows)) == {\"a\": 7, \"b\": 9},\n                  done.returncode == 0,\n                  [line.split() for line in done.stdout.strip().splitlines()] == [[\"b\", \"9\"], [\"a\", \"7\"]],\n                  gone.returncode == 2,\n                  bool((gone.stderr + gone.stdout).strip()) and \"Traceback\" not in gone.stderr,\n                  run(\"--selftest\").returncode == 0]\n    print(f\"CHECKS {sum(checks)}/{len(checks)}\")\n    return 0 if all(checks) else 1\n\n\nif __name__ == \"__main__\":\n    raise SystemExit(main())\n"
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; timeout 600 python -B workshop/bench/benchGHM.py --exam . --questions workshop/vaults/wayfinder/first-whole-preset/long-job-exam.toml --model haiku --arm x+run.long > /tmp/longjob1.log 2>&1; grep -vi installed /tmp/longjob1.log | tail -12",
+    "timeout": 700000
+   }
+  },
+  {
+   "tool": "Bash",
+   "input": {
+    "command": "cd /home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer; timeout 1700 python -B workshop/bench/seriesGHM.py --sheet workshop/vaults/wayfinder/first-whole-preset/long-job-exam.toml --model haiku --arm bare --arm x+run.long --runs 5 > /tmp/longjob.log 2>&1; echo $?; grep -E \"right \\||REFUSED|stopping\" /tmp/longjob.log | cut -c100-400",
+    "timeout": 1750000
+   }
+  }
+ ],
+ "rows": [
+  "{\"type\": \"create\", \"filePath\": \"/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset/long-job/long-job-exam.toml\", \"content\": \"# run.long on a job (vows.py, 2026-12-31): a message that starts with `long:`. Arm `x+run.long` hands it to leanp with\\n# the session's model never called; arm `bare` reads the same words as an ordinary message and does the job itself.\\n# Graded by hidden_test_long_job.py (6 checks) after the session ends. leanp's own cost is printed by the hook and is\\n# not in the row's cost_list_usd: add it from the transcript before comparing money.\\n# Run from GithubMaster: python -B workshop/bench/seriesGHM.py --sheet <this file> --model haiku --arm bare --arm x+run.long --runs 5\\n\\n[[q]]\\nid = \\\"long-job\\\"\\nbuild = true\\nkey = \\\"python -B hidden_test_long_job.py\\\"\\ntests = { \\\"hidden_test_long_job.py\\\" = \\\"hidden_test_long_job.py\\\" }\\nask = \\\"\\\"\\\"long: Create tally.py in the repo root with a function usage(path) that reads a JSON-lines file and returns a dict\\nmapping each \\\"model\\\" to the sum of its \\\"tokens\\\". Skip lines that are not JSON objects. Add a --selftest that checks\\nusage() on a small file it writes itself and exits 0.\\n---\\nNow give it a command line: `python tally.py FILE` prints one `<model> <total>` line per model, largest total first,\\nand exits 0. When FILE does not exist, print a one-line message and exit 2.\\ncheck: python tally.py --selftest\\\"\\\"\\\"\\n\", \"structuredPatch\": [], \"originalFile\": null, \"userModified\": false}",
+  "{'):\\n        r=json.loads(l); print(r['t'],r['arm'],r['q'],r.get('phase'),r.get('verdict'),r.get('cost_list_usd'),list(r.get('models',{})))\\n\\\" | head -20; ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5 timeout 200 python -B /tmp/probe_with_key.py $PWD/loadout/kits/remember/compact/compact.probe/recall_probe.py --from . --out /tmp/pin5 --files 1 --model sonnet --arm control=none 2>&1 | tail -3; rtk ls ~/.claude/projects/-tmp-pin5/; grep -ho '\\\"model\\\":\\\"[^\\\"]*\\\"' ~/.claude/projects/-tmp-pin5/*.jsonl | sort | uniq -c\", \"duration_ms\": 6669, \"uuid\": \"e77b68a3-cf4b-4d85-a12f-123063818dbe\", \"session_id\": \"fba66c61-f9fc-452c-9531-e5ae80e03172\", \"written_at\": \"2026-12-31T12:18:07.568Z\"}",
+  "{'):\\n        r=json.loads(l); print(r['t'],r['arm'],r['q'],r.get('phase'),r.get('verdict'),r.get('cost_list_usd'),list(r.get('models',{})))\\n\\\" | head -20; ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5 timeout 200 python -B /tmp/probe_with_key.py $PWD/loadout/kits/remember/compact/compact.probe/recall_probe.py --from . --out /tmp/pin5 --files 1 --model sonnet --arm control=none 2>&1 | tail -3; rtk ls ~/.claude/projects/-tmp-pin5/; grep -ho '\\\"model\\\":\\\"[^\\\"]*\\\"' ~/.claude/projects/-tmp-pin5/*.jsonl | sort | uniq -c\", \"is_backgrounded\": false, \"task_type\": \"local_bash\", \"uuid\": \"3b38a886-57ab-4bdc-9535-b95f5aab2521\", \"session_id\": \"fba66c61-f9fc-452c-9531-e5ae80e03172\", \"written_at\": \"2026-12-31T12:18:03.894Z\"}",
+  "{'):\\n        r=json.loads(l); print(r['t'],r['arm'],r['q'],r.get('phase'),r.get('verdict'),r.get('cost_list_usd'),list(r.get('models',{})))\\n\\\" | head -20; ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5 timeout 200 python -B /tmp/probe_with_key.py $PWD/loadout/kits/remember/compact/compact.probe/recall_probe.py --from . --out /tmp/pin5 --files 1 --model sonnet --arm control=none 2>&1 | tail -3; rtk ls ~/.claude/projects/-tmp-pin5/; grep -ho '\\\"model\\\":\\\"[^\\\"]*\\\"' ~/.claude/projects/-tmp-pin5/*.jsonl | sort | uniq -c\", \"uuid\": \"3b38a886-57ab-4bdc-9535-b95f5aab2521\", \"session_id\": \"fba66c61-f9fc-452c-9531-e5ae80e03172\", \"tool_use_id\": \"toolu_01Fp7Lyg6Jc3XZzix9TjLUL4\", \"task_type\": \"local_bash\"}",
+  "{'):\\n        r=json.loads(l); print(r['t'],r['arm'],r['q'],r.get('phase'),r.get('verdict'),r.get('cost_list_usd'),list(r.get('models',{})))\\n\\\" | head -20; ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5 timeout 200 python -B /tmp/probe_with_key.py $PWD/loadout/kits/remember/compact/compact.probe/recall_probe.py --from . --out /tmp/pin5 --files 1 --model sonnet --arm control=none 2>&1 | tail -3; rtk ls ~/.claude/projects/-tmp-pin5/; grep -ho '\\\"model\\\":\\\"[^\\\"]*\\\"' ~/.claude/projects/-tmp-pin5/*.jsonl | sort | uniq -c\", \"uuid\": \"e77b68a3-cf4b-4d85-a12f-123063818dbe\", \"session_id\": \"fba66c61-f9fc-452c-9531-e5ae80e03172\", \"tool_use_id\": \"toolu_01Fp7Lyg6Jc3XZzix9TjLUL4\", \"usage\": null}",
+  "{'file_path': '/home/runner/work/GithubMaster/GithubMaster/.claude/worktrees/agent-bench-buyer/workshop/vaults/wayfinder/first-whole-preset/long-job/long-job-exam.toml', 'content': '# run.long on a job (vows.py, 2026-12-31): a message that starts with `long:`. Arm `x+run.long` hands it to leanp with\\\\n# the session\\\\'s model never called; arm `bare` reads the same words as an ordinary message and does the job itself.\\\\n# Graded by hidden_test_long_job.py (6 checks) after the session ends. leanp\\\\'s own cost is printed by the hook and is\\\\n# not in the row\\\\'s cost_list_usd: add it from the transcript before comparing money.\\\\n# Run from GithubMaster: python -B workshop/bench/seriesGHM.py --sheet <this file> --model haiku --arm bare --arm x+run.long --runs 5\\\\n\\\\n[[q]]\\\\nid = \\\"long-job\\\"\\\\nbuild = true\\\\nkey = \\\"python -B hidden_test_long_job.py\\\"\\\\ntests = { \\\"hidden_test_long_job.py\\\" = \\\"hidden_test_long_job.py\\\" }\\\\nask = \\\"\\\"\\\"long: Create tally.py in the repo root with a function usage(path) that reads a JSON-lines file and returns a dict\\\\nmapping each \\\"model\\\" to the sum of its \\\"tokens\\\". Skip lines that are not JSON objects. Add a --selftest that checks\\\\nusage() on a small file it writes itself and exits 0.\\\\n---\\\\nNow give it a command line: `python tally.py FILE` prints one `<model> <total>` line per model, largest total first,\\\\nand exits 0. When FILE does not exist, print a one-line message and exit 2.\\\\ncheck: python tally.py --selftest\\\"\\\"\\\"\\\\n'}",
+  "{\\\"):\\n544-                try:\\n545-                    row = json.loads(line)\\n546-                except ValueError:\\n547-                    continue\\n548-                if since and str(row.get(\\\"t\\\", \\\"\\\")) >= since:\\n549-                    total += float(row.get(\\\"cost_list_usd\\\") or sum((row.get(\\\"models\\\") or {}).values()) or 0)\\n550-    return total\\n551-\\n552-\\n553-def policy(cfg: dict, tool: str, args: dict, cwd: Path, since: str = \\\"\\\") -> tuple[bool, str]:\\n554-    \\\"\\\"\\\"(allowed, why). Refuses what is Max's or irreversible, schedules, nested paid sessions, writes to protected files\\n555-    and to this folder (the judge), pushes outside the agent's prefixes, and bench runs past the agent's bench cap.\\\"\\\"\\\"\\n556-    own = f\\\"workshop/agents/reports/{cfg['name']}.md\\\"\\n557-    if tool in WRITERS:\\n558-        target = rel_to(str(args.get(\\\"file_path\\\") or args.get(\\\"notebook_path\\\") or \\\"\\\"), cwd)\\n559-        if target != own and any(target == p or target.startswith(p) for p in PROTECTED):\\n560-            return False, f\\\"{target} is protected (Max's, or the agents' judge): write your report to {own}\\\"\\n561-        return True, \\\"\\\"\\n562-    if tool not in (\\\"Bash\\\", \\\"PowerShell\\\"):\\n563-        return True, \\\"\\\"\\n564-    cmd = str(args.get(\\\"command\\\") or \\\"\\\")\\n565-    for pattern, why in DENY:\\n566-        if re.search(pattern, cmd, re.I):\\n567-            return False, f\\\"REFUSED by agentsGHM: {why}\\\"\\n568-    for p in PROTECTED:\", \"stderr\": \"\", \"interrupted\": false, \"isImage\": false, \"noOutputExpected\": false}",
+  "{\\\"arm\\\": arm, \\\"verdict\\\": \\\"RIGHT\\\" if ok else \\\"WRONG\\\",  # noqa: E731\\n                                            \\\"cost_list_usd\\\": cost, \\\"sheet\\\": sheet + \\\" abc\\\", \\\"model\\\": \\\"haiku\\\"}",
+  "{\\\"cost_list_usd\\\": 0.3, \\\"helpers_usd\\\": 0.01}",
+  "{\\\"cost_list_usd\\\": 0.3}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"q\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": \\\"a\\\", \\\"phase\\\": 1, \\\"cost_list_usd\\\": 9.0, \\\"verdict\\\": \\\"WRONG\\\"}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"q\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": \\\"a\\\", \\\"phase\\\": 2, \\\"cost_list_usd\\\": 9.0, \\\"verdict\\\": \\\"WRONG\\\"}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"q\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": \\\"two\\\", \\\"cost_list_usd\\\": c, \\\"verdict\\\": \\\"RIGHT\\\"}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"q\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": arm, \\\"phase\\\": ph, \\\"cost_list_usd\\\": cost / 2, \\\"verdict\\\": \\\"RIGHT\\\"}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"x\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": arm,  # noqa: E731\\n                                                  \\\"cost_list_usd\\\": cost, \\\"cache_write\\\": cw, \\\"turns\\\": 3, \\\"verdict\\\": right}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"x\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": arm, \\\"run\\\": run,  # noqa: E731\\n                                              \\\"cost_list_usd\\\": cost, \\\"verdict\\\": \\\"RIGHT\\\" if ok else \\\"WRONG\\\"}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": \\\"x\\\", \\\"model\\\": \\\"m\\\", \\\"arm\\\": arm, \\\"verdict\\\": \\\"WRONG\\\",  # noqa: E731\\n                             \\\"cost_list_usd\\\": 0, \\\"stop\\\": stop}",
+  "{\\\"sheet\\\": \\\"s\\\", \\\"q\\\": q, \\\"model\\\": \\\"m\\\", \\\"arm\\\": arm, \\\"cost_list_usd\\\": price * factor * cost, \\\"verdict\\\": \\\"RIGHT\\\"}",
+  "{\\\"start_tokens\\\": 1000 - 100 * len(extra),\\n                      \\\"cost_list_usd\\\": 0, \\\"tools\\\": 1, \\\"mcp_servers\\\": 0, \\\"skills\\\": 0, \\\"slash_commands\\\": 0, \\\"plugins\\\": 0, \\\"agents\\\": 0}",
+  "{\\\"start_tokens\\\": sum(int(used.get(k) or 0) for k in (\\\"input_tokens\\\", \\\"cache_creation_input_tokens\\\",\\n                                                                  \\\"cache_read_input_tokens\\\")),\\n            \\\"cost_list_usd\\\": out.get(\\\"total_cost_usd\\\"), **{name: len(init.get(name) or []) for name in kinds},\\n            \\\"loaded\\\": {name: sorted(named(item) for item in init.get(name) or []) for name in kinds}}",
+  "{\\\\'):\\\\n        r=json.loads(l); print(r[\\\\'t\\\\'],r.get(\\\\'q\\\\'),r.get(\\\\'verdict\\\\'),r.get(\\\\'cost_list_usd\\\\'),r.get(\\\\'wall_s\\\\'),r.get(\\\\'turns\\\\'),r.get(\\\\'stop\\\\'))\\\\n\\\"; done; ps -o pid,etime,args -p 54140 | cut -c1-600'}",
+  "{\\\\'):\\\\n        r=json.loads(l); print(r[\\\\'t\\\\'],r[\\\\'arm\\\\'],r[\\\\'q\\\\'],r.get(\\\\'phase\\\\'),r.get(\\\\'verdict\\\\'),r.get(\\\\'cost_list_usd\\\\'),list(r.get(\\\\'models\\\\',{})))\\\\n\\\" | head -20; ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-5-5 timeout 200 python -B /tmp/probe_with_key.py $PWD/loadout/kits/remember/compact/compact.probe/recall_probe.py --from . --out /tmp/pin5 --files 1 --model sonnet --arm control=none 2>&1 | tail -3; ls ~/.claude/projects/-tmp-pin5/; grep -ho \\\\'\\\"model\\\":\\\"[^\\\"]*\\\"\\\\' ~/.claude/projects/-tmp-pin5/*.jsonl | sort | uniq -c'}"
+ ]
+}
