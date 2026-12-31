@@ -30,6 +30,8 @@ sharpen comes after wake because both touch selftests. door-keeper and skill-tun
 one after the other, not together. undone-sweeper and fleet-keeper can run at any point. clinic-rounds needs Max's PC.
 
 All ten at full caps cost at most $320 of model time plus $60 of bench runs. Each one stops at its first cap.
+The bench cap covers every paid run an agent starts, wherever its rows go: its `claude` is paid.py, which gives each run its share of one
+spend book (`~/.githubmaster/agents/books/`) and starts nothing when the book is empty.
 
 ## Run one
 

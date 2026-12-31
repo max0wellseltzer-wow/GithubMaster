@@ -59,6 +59,8 @@ import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import paid  # noqa: E402          the `claude` an agent's session finds: one spend book for all it buys
 ROOT = HERE.parents[1]
 DATA = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "agents"
 CARD_MARK = "<!-- ghm-agent:pr-lander -->"      # a PR card's first line; a PR with one is decided
@@ -563,8 +565,14 @@ def rel_to(path: str, cwd: Path) -> str:
         return p.as_posix()
 
 
-def bench_spent(cwd: Path, since: str) -> float:
-    """Dollars of bench rows written since the launch, read from the bench's own log (workshop/bench/usage.d)."""
+def book_of(name: str, since: str) -> Path:
+    """The spend book of one launch (paid.py): every paid session the agent started, its share and what it cost."""
+    return DATA / "books" / f"{name}-{re.sub(r'[^0-9T]', '', since)[:15]}.jsonl"
+
+
+def bench_spent(cwd: Path, since: str, name: str = "") -> float:
+    """Dollars of paid runs since the launch: what the launch's spend book holds, or the rows of the bench's own log
+    (workshop/bench/usage.d) where they say more."""
     total = 0.0
     for f in (cwd / "workshop/bench/usage.d").glob("*.txt"):
         for line in f.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -575,6 +583,8 @@ def bench_spent(cwd: Path, since: str) -> float:
                     continue
                 if since and str(row.get("t", "")) >= since:
                     total += float(row.get("cost_list_usd") or sum((row.get("models") or {}).values()) or 0)
+    if name and since and book_of(name, since).is_file():
+        total = max(total, paid.purse({paid.BOOK: str(book_of(name, since)), paid.CAP: "0"}).total())
     return total
 
 
@@ -612,7 +622,7 @@ def policy(cfg: dict, tool: str, args: dict, cwd: Path, since: str = "") -> tupl
         cap = float(cfg.get("bench_usd", 0))
         if cap <= 0:
             return False, f"REFUSED by agentsGHM: {cfg['name']} has no bench budget; the bench-buyer buys runs"
-        spent = bench_spent(cwd, since)
+        spent = bench_spent(cwd, since, cfg["name"])
         if spent >= cap:
             return False, f"REFUSED by agentsGHM: bench cap reached (${spent:.2f} of ${cap:.2f}); stop and report"
     return True, ""
@@ -720,7 +730,9 @@ async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str,
         mcp_servers={"ghm": {"type": "stdio", "command": sys.executable, "args": ["-B", str(cwd / "apps/mcp/ghm_mcp.py")]}},
         hooks={"PreToolUse": [HookMatcher(matcher=None, hooks=[guard])]},
         resume=resume_id or None,
-        env={"GHM_AGENT": cfg["name"], "GHM_AGENT_SINCE": since, "GHM_HOME": str(cwd)},
+        env={"GHM_AGENT": cfg["name"], "GHM_AGENT_SINCE": since, "GHM_HOME": str(cwd),
+             # any `claude` it starts is paid.py, which holds the bench cap over every run, wherever its rows go
+             **paid.gate(DATA / "gate", book_of(cfg["name"], since), float(cfg.get("bench_usd", 0)))},
     )
     out = {"status": "FAILED", "cost": None, "turns": None, "session_id": resume_id, "result": "", "stop": ""}
     began = time.monotonic()
@@ -944,7 +956,7 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     else:
         status = {"ENDED": "STOPPED"}.get(result.get("status"), result.get("status", "FAILED"))
     rec = {"status": status, "branch": branch, "worktree": str(wt), "model": cfg["model"], "started": started.isoformat(),
-           "cost_usd": result.get("cost"), "turns": result.get("turns"), "bench_usd": round(bench_spent(wt, since), 4),
+           "cost_usd": result.get("cost"), "turns": result.get("turns"), "bench_usd": round(bench_spent(wt, since, name), 4),
            "session_id": result.get("session_id"), "stop": result.get("stop"), "targets": cfg["targets"],
            "before": before, "after": after, "met": met, "again": again, "log": str(log), "report": values["REPORT"],
            "last_words": (result.get("result") or "")[-1500:]}
@@ -1100,6 +1112,7 @@ def github_falls_back_to_gh() -> bool:
 
 
 def selftest() -> int:
+    global DATA
     problems = []
 
     def check(ok, what):
@@ -1246,6 +1259,15 @@ def selftest() -> int:
         check(abs(bench_spent(t, "2030-01-01T00:00:00") - 3.5) < 1e-9, "bench spend counts only rows since launch")
         check(not policy(buyer, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench cap reached")
         check(policy({**buyer, "bench_usd": 10}, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench under cap")
+        # runs whose rows go anywhere else count too: the book holds them (a SWE run's rows are no usage.d rows)
+        real_data, DATA = DATA, t / "data"
+        try:
+            paid.purse({paid.BOOK: str(book_of("bench-buyer", "2030-01-01T00:00:00")), paid.CAP: "20"}).write(
+                {"id": "swe", "what": "a paid run", "usd": 11, "state": "paid"})
+            check(bench_spent(t, "2030-01-01T00:00:00", "bench-buyer") == 11, "the book's runs are not counted")
+            check(not policy({**buyer, "bench_usd": 10}, "Bash", exam, t, "2030-01-01T00:00:00")[0], "the book's cap reached")
+        finally:
+            DATA = real_data
     names = set()
     for cfg in agents():
         names.add(cfg["name"])
@@ -1269,7 +1291,6 @@ def selftest() -> int:
     for need in ("wake", "loom"):
         check(need in names, f"no {need} agent (one gets more of GHM working, one builds the glue)")
     check((HERE / "RULES.md").is_file(), "no RULES.md")
-    global DATA
     keep = DATA
     with tempfile.TemporaryDirectory() as tmp:
         DATA = Path(tmp)
