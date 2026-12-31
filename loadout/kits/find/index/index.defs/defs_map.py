@@ -152,14 +152,15 @@ def _labels(nodes: list) -> dict:
 
 
 def _defines(path) -> set:
-    """guard.defined_names() of one file, made once per file date (indexed() asked defined() once per label)."""
+    """The names guard.index() takes from the graph for one file, made once per file date: a Python file's top-level
+    ones, any other file's every one (guard.own_names; a helper nested in a function is no definition to point at)."""
     held = _stamped(path)
     if held is None:
         return set()
     while len(held) < 4:
         held.append(None)
     if held[3] is None:
-        held[3] = guard.defined_names(held[1])
+        held[3] = set(guard.TOP.findall(held[1])) if str(path).endswith(".py") else guard.defined_names(held[1])
     return held[3]
 
 
