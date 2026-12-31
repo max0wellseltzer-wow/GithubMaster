@@ -603,7 +603,8 @@ def selftest() -> None:
     A = "ANSWER: "
     put = lambda name, text: (lambda r: r.put(name, text))  # noqa: E731
     raw = lambda name, data: (lambda r: (r.box / name).write_bytes(data))  # noqa: E731
-    gone = lambda name: (lambda r: subprocess.run(["rm", "-r", str(r.box / name)]))  # noqa: E731
+    def gone(name):
+        return lambda r: subprocess.run(["rm", "-r", str(r.box / name)])
 
     def fixed_page(r):
         text, plan = r.get("notes.md"), {}
