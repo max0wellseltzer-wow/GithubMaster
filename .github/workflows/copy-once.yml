@@ -1,0 +1,35 @@
+# Once, on this branch only, and taken out again before it merges: three agents' work of 2026-12-31 that the gate refused is
+# only in their run's downloads. This puts it where the agents workflow keeps such work now: reports/NAME-refused.diff.
+# The sessions' own logs in the same downloads are left where they are.
+name: copy-once
+on:
+  push:
+    branches: [claude/three-agents-in]
+    paths: [.github/workflows/copy-once.yml]
+permissions:
+  contents: write
+  actions: read
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: the three downloads, their diff and receipt onto this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for a in wake skill-tuner bench-buyer; do
+            gh run download 52905014510 --repo "$GITHUB_REPOSITORY" --name "agent-$a" --dir "$RUNNER_TEMP/$a"
+            find "$RUNNER_TEMP/$a" -type f -printf '%s %P\n'
+            cp "$RUNNER_TEMP/$a/$a-uncommitted.diff" "workshop/agents/reports/$a-refused.diff"
+            cp "$RUNNER_TEMP/$a/$a.json" "workshop/agents/receipts/$a.json"
+          done
+          if grep -nE 'sk-ant-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY' workshop/agents/reports/*-refused.diff workshop/agents/receipts/*.json | cut -c1-120; then
+            echo "::warning::something shaped like a key: look before it is pushed"; exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add workshop/agents/reports/*-refused.diff workshop/agents/receipts/wake.json workshop/agents/receipts/skill-tuner.json workshop/agents/receipts/bench-buyer.json
+          git commit -q -m "agents: the refused work of wake, skill-tuner and bench-buyer, copied from run 52905014510"
+          git push origin HEAD:claude/three-agents-in
