@@ -18,7 +18,7 @@ function join(files) {
 let api, py;
 const ready = (async () => {
   importScripts(at('py/pyodide.js'));
-  const [lib, engine] = await Promise.all([fetch(at('py/pylib.json')).then(r => r.json()), fetch(at('engine.txt')).then(r => r.text())]);
+  const [lib, engine] = await Promise.all([fetch(at('py/pylib.json')).then(r => r.json()), fetch(at(self.ENGINE || 'engine.txt')).then(r => r.text())]);
   postMessage({boot: .4});
   py = await loadPyodide({indexURL: at('py/'), stdLibURL: URL.createObjectURL(join(lib))});
   postMessage({boot: .9});
