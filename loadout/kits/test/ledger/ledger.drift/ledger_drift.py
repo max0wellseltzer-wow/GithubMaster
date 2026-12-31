@@ -1,6 +1,7 @@
 """Counts ledger rows whose file has changed since the row was written; names the first 3 ids.
 
-    SessionStart (startup) hook:  python -S -B .claude/hooks/ledger_drift.py --hook
+    SessionStart (startup), Stop, UserPromptSubmit hook:  python -S -B .claude/hooks/ledger_drift.py --hook
+    python ledger_drift.py add ID FILE [CLAIM...]   write the row (or write it again after a re-check): FILE's sha as it is now
     python ledger_drift.py --compare OLD NEW     DROPPED id / CHANGED id fields between two ledger copies; exit 1 on any
     python ledger_drift.py --selftest
 
@@ -10,7 +11,9 @@ and says "[drift] N ledger rows rest on changed files: id1, id2, id3". Silent wh
 has path and sha, or nothing is stale. A row whose file is gone counts as stale.
 Carries the open drifted claims from drift.carry (folded 2026-12-18): a ledger row with claim, file and verdict `drifted`
 is appended by the Stop hook to HANDOFF.md under `## Open drift` (once each; nothing if HANDOFF.md is absent) and shown at the
-next startup, 300 bytes at most. Adds a Stop hook run.
+next startup, 300 bytes at most, for as long as the ledger's own row still says `drifted` (until 2026-12-24 a claim marked
+ok was shown for ever, because only HANDOFF.md was read). Adds a Stop hook run.
+A prompt that asks to be told when a file changes, or to pin a fact, gets one line naming `add`: nothing else writes the rows.
 Also counts claims.md pins (`- id=X file=Y sha=8hex`, sha256 prefix) whose file changed or is gone.
 Carries dropped/changed rows (--compare) from ledger.refusal and the claims.md pin from lift.stale (folded 2026-12-18).
 Cost every session: 0 at start when nothing is stale, about 200 bytes when rows are stale, up to 300 more for carried claims; one run a session and one at Stop.
@@ -31,6 +34,8 @@ import hookkit as kit  # noqa: E402
 
 LEDGER, HANDOFF = Path("config") / "ledger.jsonl", Path("HANDOFF.md")
 HEADING, CAP = "## Open drift", 300
+PINS = re.compile(r"\b(?:tell|warn|remind|alert) (?:me|us) (?:if|when|once|whenever) [^.\n]{0,60}(?:[\w-]\.\w+|\b(?:file|code|module))\b[^.\n]{0,20}\bchange[sd]?\b"
+                  r"|\bpin (?:this|that|the) (?:fact|claim|number|result|finding)\b", re.I)
 PIN = re.compile(r"^- id=(\S+) file=(\S+) sha=([0-9a-f]{8})\s*$", re.M)
 
 
@@ -96,6 +101,24 @@ def stale(top: Path) -> list:
     return out
 
 
+def add(top: Path, ident: str, name: str, claim: str = "") -> str:
+    """Write the row ID -> FILE with the file's sha as it is now, in place of an older row with that id."""
+    target = (top / name).resolve()
+    if top.resolve() not in target.parents or not target.is_file():
+        raise SystemExit(f"REFUSED: {name} is not a file of this checkout. Nothing was written.")
+    row = {"id": ident, "path": target.relative_to(top.resolve()).as_posix(), "sha": sha(target), **({"text": claim} if claim else {})}
+    ledger = top / LEDGER
+    lines = ledger.read_text(encoding="utf-8-sig").splitlines() if ledger.is_file() else []
+    def other(line: str) -> bool:
+        try:
+            return str(json.loads(line).get("id")) != ident
+        except (ValueError, AttributeError):
+            return True
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text("\n".join([x for x in lines if x.strip() and other(x)] + [json.dumps(row, ensure_ascii=False)]) + "\n", encoding="utf-8")
+    return f"{ident} rests on {row['path']} as it is now; the next session after it changes is told."
+
+
 def open_claims(top: Path) -> list:
     """`- claim | file | verdict` for each ledger row with claim, file and verdict `drifted` (from drift.carry)."""
     out = []
@@ -126,10 +149,12 @@ def carry(ev: dict) -> None:
 
 
 def carried(top: Path) -> str:
-    """The carried claims in HANDOFF.md, CAP bytes at most."""
+    """The claims in HANDOFF.md that the ledger still calls drifted, CAP bytes at most."""
     where = top / HANDOFF
     text = where.read_text(encoding="utf-8", errors="replace") if where.is_file() else ""
     rows = [x for x in (text.split(HEADING, 1)[1].split("\n## ", 1)[0].splitlines() if HEADING in text else []) if x.startswith("- ")]
+    still = open_claims(top)
+    rows = [x for x in rows if x in still]
     shown, size = [], 0
     for row in rows:
         if size + len(row) + 1 > CAP:
@@ -143,10 +168,14 @@ def reply(ev: dict) -> dict | None:
     if ev.get("hook_event_name") == "Stop":
         carry(ev)
         return None
+    if ev.get("hook_event_name") == "UserPromptSubmit" and PINS.search(kit.prompt(ev)):
+        return kit.context("UserPromptSubmit", "[drift] To have later sessions told when that file changes: "
+                           "python3 .claude/hooks/ledger_drift.py add <short-id> <file> \"<the fact that rests on it>\"")
     if ev.get("hook_event_name") != "SessionStart":
         return None
     top, old = kit.root(ev), stale(kit.root(ev))
-    said = [f"[drift] {len(old)} ledger rows rest on changed files: {', '.join(old[:3])}"] * bool(old)
+    said = [f"[drift] {len(old)} ledger rows rest on changed files: {', '.join(old[:3])}. "
+            "Check one before you rely on it; still true: ledger_drift.py add <id> <file>"] * bool(old)
     said += [carried(top)] * (carried(top) != "" and ev.get("source") == "startup")
     return kit.context("SessionStart", "\n".join(said)) if said else None
 
@@ -182,6 +211,9 @@ def selftest() -> int:
     bad += ["a claim was written twice"] * (text.count("cache is 30s") != 1)
     shown = ((reply(ev("SessionStart", source="startup")) or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
     bad += ["the next start did not show the carried claim"] * ("cache is 30s" not in shown)
+    (top / LEDGER).write_text(json.dumps({**claims[0], "verdict": "ok"}) + "\n", encoding="utf-8")
+    bad += ["a claim marked ok in the ledger was still shown as drifted"] * (reply(ev("SessionStart", source="startup")) is not None)
+    (top / LEDGER).write_text(json.dumps(claims[0]) + "\n", encoding="utf-8")
     bad += ["a resumed session was shown the carried claims"] * (reply(ev("SessionStart", source="resume")) is not None)
     old = ['{"id":"1","v":1}', '{"id":"2","v":2}', '{"id":"3","v":3,"w":1}', '{"id":"4"}']
     new = ['{"id":"4"}', '{"id":"1","v":1}', '{"id":"3","v":3,"w":2}', '{"id":"9"}']
@@ -194,6 +226,23 @@ def selftest() -> int:
     bad += [f"claims pin wrong {stale(top2)}"] * (stale(top2) != ["gone"])
     (top2 / "a.py").write_text("x = 2\n", encoding="utf-8", newline="\n")
     bad += [f"changed claim pin missed {stale(top2)}"] * (stale(top2) != ["held", "gone"])
+    top3 = kit.sandbox()
+    (top3 / "a.py").write_text("x = 1\n", encoding="utf-8")
+    add(top3, "limit", "a.py", "the batch limit is 1")
+    add(top3, "other", "a.py")
+    bad += ["a row just added is stale"] * bool(stale(top3))
+    (top3 / "a.py").write_text("x = 2\n", encoding="utf-8")
+    bad += [f"added rows whose file changed: {stale(top3)}"] * (stale(top3) != ["limit", "other"])
+    add(top3, "limit", "a.py")
+    bad += [f"a row added again after a re-check: {stale(top3)}"] * (stale(top3) != ["other"])
+    try:
+        add(top3, "x", "../outside.py")
+        bad.append("a file outside the checkout was taken")
+    except SystemExit:
+        pass
+    say = lambda text: reply({"hook_event_name": "UserPromptSubmit", "cwd": str(top3), "prompt": text})  # noqa: E731
+    bad += ["a wish to be told of a change got no command"] * ("ledger_drift.py add" not in str(say("tell me when src/store.py changes")))
+    bad += ["an ordinary prompt was answered"] * (say("tell me what changed in store.py") is not None or say("change the file name") is not None)
     return kit.report("LEDGER DRIFT", bad)
 
 
@@ -209,6 +258,11 @@ def cli_compare(a: list) -> int:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["add"]:
+        if len(sys.argv) < 4:
+            sys.exit("usage: ledger_drift.py add <id> <file> [the fact that rests on it]")
+        print(add(kit.root({}), sys.argv[2], sys.argv[3], " ".join(sys.argv[4:])))
+        sys.exit(0)
     if sys.argv[1:2] == ["--compare"] and len(sys.argv) == 4:
         sys.exit(cli_compare(sys.argv[2:]))
     sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else kit.run(reply)

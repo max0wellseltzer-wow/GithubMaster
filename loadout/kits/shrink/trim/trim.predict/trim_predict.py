@@ -8,8 +8,10 @@ of what a session runs it already knows the answer to: the build passes, the fil
 branch is the one it made. It reads the whole output anyway, and pays for it on every later turn. Here the session
 writes the answer it expects at the end of the command: `pytest -q # expect: 42 passed` or, for several,
 `git status # expect: On branch main;; nothing to commit`. When the command exits 0 (PostToolUse sees no other) and
-every expected piece is in its output (letter case aside), and no line names an error or a failure that the pieces
-do not, the session gets one line: as predicted, and how many lines were not shown. A miss passes whole, so a
+a line of its output says every expected piece (letter case aside; as whole words and numbers, so `42 passed` is not
+met by `142 passed`, and not turned round by a word beside it: `0 passed`, `NOT OK`, `success: false`), and no line
+names an error or a failure that the pieces do not, the session gets one line: as predicted, the lines that said so,
+and how many lines were not shown. A miss passes whole, so a
 surprise is never lost; ` # all` at the end always passes whole. At SessionStart (startup, clear, compact) the
 session is told the convention in one line (RULE), since a session that never writes `# expect:` saves nothing.
 nearest: trim.quiet (a passing check cut to one line, by a fixed list of checks); delta: here the session decides,
@@ -25,9 +27,29 @@ import sys
 MIN = 300                                                  # bytes: under this an output is cheaper than the line
 MARK = re.compile(r"#\s*expect:\s*(.+?)\s*$", re.S)
 FAILS = re.compile(r"\b(error|errors|fail|failed|failure|failures|traceback|exception|fatal|panic)\b", re.I)
+TURNS = {"0", "no", "not", "never", "without", "zero", "cannot", "can't", "isn't", "wasn't", "aren't", "weren't", "didn't"}
+EMPTY = {"0", "no", "false", "none", "null", "never"}
 RULE = ("[trim.predict: when you know what a command should print, end it with `# expect: <text>` (several: "
         "`;;` between them). If it exits 0 and prints them all with no error, you get one line, not the output; a miss "
         "comes whole.]")
+
+
+def says(line: str, piece: str) -> bool | None:
+    """True: the line holds the piece as whole words and numbers. False: it does, and turns it round. None: it does not hold it."""
+    wordy, digit, met, at = lambda c: c == "_" or c.isalnum(), lambda c: c in "0123456789" and c != "", None, line.find(piece)
+    while at >= 0:
+        left, right = line[:at], line[at + len(piece):]
+        if not (left and wordy(left[-1]) and wordy(piece[0]) or right and wordy(right[0]) and wordy(piece[-1])
+                or digit(piece[0]) and left[-1:] in (".", ",") and digit(left[-2:-1])
+                or digit(piece[-1]) and right[:1] in (".", ",") and digit(right[1:2])):
+            clause = left[max(left.rfind(c) for c in ",;:.|(") + 1:]
+            after = right.lstrip("\"' ")
+            value = after[1:].split()[:1] if after[:1] in (":", "=") else []
+            if TURNS.intersection(clause.split()[-3:]) or EMPTY.intersection(v.strip("\"',;.}") for v in value):
+                return False
+            met = True
+        at = line.find(piece, at + 1)
+    return met
 
 
 def reply(told: dict) -> dict | str | None:
@@ -43,15 +65,22 @@ def reply(told: dict) -> dict | str | None:
         return None
     pieces = [piece.strip().strip("`'\"").lower() for piece in found.group(1).split(";;") if piece.strip()]
     text = out["stdout"] + "\n" + str(out.get("stderr") or "")
-    low = text.lower()
     size = len(text.encode("utf-8", "replace"))
-    if not pieces or size < MIN or not all(piece in low for piece in pieces):
+    pieces = [piece for piece in pieces if piece]
+    if not pieces or size < MIN:
         return None
-    for line in text.splitlines():
-        if FAILS.search(line) and not any(piece in line.lower() for piece in pieces):
+    lines, met = text.splitlines(), []
+    for piece in pieces:
+        answers = [says(line.lower(), piece) for line in lines]
+        if False in answers or True not in answers:
+            return None
+        line = lines[len(answers) - 1 - answers[::-1].index(True)].strip()[:160]      # the last one: a tally stands at the end
+        met += [line] * (line not in met)
+    for line in lines:
+        if FAILS.search(line) and not any(says(line.lower(), piece) for piece in pieces):
             return None                                      # something it did not foresee
-    note = (f"[trim.predict: as predicted ({'; '.join(pieces)[:200]}): {len(text.splitlines())} lines ({size} bytes) "
-            f"not shown. The whole output: the same command with ` # all` on the end.]")
+    note = (f"[trim.predict: as predicted ({'; '.join(pieces)[:200]}): {len(lines)} lines ({size} bytes) "
+            f"not shown; it said: {' | '.join(met)[:400]}. The whole output: the same command with ` # all` on the end.]")
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": note, "stderr": ""}}}
 
 
@@ -73,6 +102,14 @@ def selftest() -> int:
     bad += ["a command with no prediction was cut"] * (run("pytest -q", passed) is not None)
     bad += ["a short output was cut"] * (run("echo hi # expect: hi", "hi\n") is not None)
     bad += ["the rule was not given at start"] * (reply({"hook_event_name": "SessionStart", "source": "startup"}) != RULE)
+    wrong = (("42 passed", "142 passed in 1.2s"), ("ok", "RESULT: NOT OK"), ("passed", "3 tests skipped, 0 passed"), ("passed", "0 tests passed"),
+             ("ok", "token accepted"), ("version 3.1", "version 3.11"), ("3.1", "version 3.1.4"), ("42 passed", "1,042 passed"), ("success", "success: false"))
+    for piece, line in wrong:
+        bad += [f"{line!r} was called what {piece!r} predicted"] * (run(f"make # expect: {piece}", dots + line + "\n") is not None)
+    bad += ["one good line hid a line that says the opposite"] * (run("make # expect: ok", dots + "part 1 ok\nNOT OK\n") is not None)
+    bad += ["'token' stood in for an 'ok' the error line did not hold"] * (run("make # expect: ok", dots + "all ok\nerror: token expired\n") is not None)
+    met = run("pytest -q # expect: 42 passed", dots + "42 passed, 8 skipped in 1.20s\n")
+    bad += ["the line that met the prediction was not shown"] * (not met or "42 passed, 8 skipped in 1.20s" not in met["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
     for item in bad:
         print("  " + item)
     print("TRIM PREDICT FAILED" if bad else "TRIM PREDICT OK")

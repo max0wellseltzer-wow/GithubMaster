@@ -89,6 +89,11 @@ def selftest() -> int:
         assert sorted(programs(repo)) == ["clock.py", "tool.py"], programs(repo)
         got = propose(repo)
         assert got == [("tool-help", "python -I -B tool.py --help")], f"a changing or silent program was proposed: {got}"
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            main([str(repo), "check"])
+        assert "NOTHING PINNED" in said.getvalue(), f"nothing pinned was called holding: {said.getvalue()}"
         assert snap_name("a/b c.py") == "a-b-c-help"
     print("goldenGHM selftest OK")
     return 0
@@ -117,7 +122,8 @@ def main(argv: list[str]) -> int:
     if word == "check":
         code = run_golden(repo, "check")
         pinned = len(list((repo / "tests" / "golden").glob("*.txt")))
-        print(f"SURFACE HOLDS: {pinned} pinned commands print what they did" if code == 0 else "SURFACE CHANGED")
+        print("SURFACE CHANGED" if code else f"SURFACE HOLDS: {pinned} pinned commands print what they did" if pinned else
+              "NOTHING PINNED: no command is held here yet; `ghm surface <ws> propose` finds some")
         return code
     return run_golden(repo, word, *rest)
 

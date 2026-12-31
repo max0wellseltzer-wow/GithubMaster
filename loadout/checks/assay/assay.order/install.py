@@ -1,4 +1,5 @@
-"""Install the assay.order hook (assay_order.py): reruns changed tests in reverse order after a green run.
+"""Install the assay.order hook (assay_order.py): names changed tests that pass in order and
+fail in reverse order.
 
     python <GithubMaster>/loadout/checks/assay/assay.order/install.py <repo>
 

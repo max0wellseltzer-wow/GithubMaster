@@ -1,15 +1,16 @@
-"""goal.four: a long rambled prompt is told which of the four questions it left open, once per session.
+"""goal.four: a prompt that starts `ramble:` is told which of the four questions it left open, once per session.
 
     UserPromptSubmit hook:  python -S -B .claude/hooks/goal_four.py --hook
     python goal_four.py --selftest
 
 A spoken ramble (the microphone, 10 minutes of talk) carries the idea but rarely says when the work is done. Four
 questions turn it into a brief: the outcome (what it is for), the output (what it looks like), done (what finishes
-it) and good enough (where polish stops); a fifth narrows it: if it could do one thing well, which. A prompt of
-WORDS words or more, or one that starts `ramble:`, is read for each with a few plain phrases; when two or more are
-missing the session is told which, and to answer them in its plan or ask the owner, one question each.
+it) and good enough (where polish stops); a fifth narrows it: if it could do one thing well, which. A prompt that
+starts `ramble:` is read for each with a few plain phrases; when two or more are missing the session is told which,
+and to answer them in its plan or ask the owner, one question each. Length alone is no sign of a ramble: a clear long
+task and a pasted error log were both called one (2026-12-24), so only the owner's word starts it.
 When done is open, the answer is pointed at goal.line's form (`goal: <one line> | done: <command>`), which
-holds the goal through compactions: this asks, goal.line keeps. Silent on short prompts, slash commands, a ramble that answers them, and after it has spoken once this session.
+holds the goal through compactions: this asks, goal.line keeps. Silent on every other prompt, on a ramble that answers them, and after it has spoken once this session.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-WORDS = 120
 STATE = "goal-four.json"
 QUESTIONS = {
     "outcome": ("what it is for: the outcome once it exists",
@@ -46,8 +46,7 @@ def gaps(text: str) -> list:
 
 def reply(ev: dict) -> dict | None:
     text = kit.prompt(ev).strip()
-    rambled = text.lower().startswith("ramble:")
-    if text.startswith("/") or (len(text.split()) < WORDS and not rambled):
+    if not text.lower().startswith("ramble:"):
         return None
     top, sid = kit.root(ev), str(ev.get("session_id") or "")
     seen = kit.load(top, STATE)
@@ -69,13 +68,14 @@ def selftest() -> int:
     ev = lambda text, sid="s1": {"hook_event_name": "UserPromptSubmit", "cwd": str(top), "prompt": text, "session_id": sid}
     filler = " ".join(["we", "could", "make", "it", "glow", "and", "feel", "fast"] * 16)
     bad = ["spoke on a short prompt"] * (reply(ev("build me a site")) is not None)
+    bad += ["called a long clear task, or a pasted log, a ramble"] * (reply(ev("Fix the parser in src/a.py. " + filler, "s0")) is not None)
     bad += ["spoke on a slash command"] * (reply(ev("/plan " + filler)) is not None)
-    said = reply(ev("I want a website for a band. " + filler))
+    said = reply(ev("ramble: I want a website for a band. " + filler))
     text = said["hookSpecificOutput"]["additionalContext"] if said else ""
     bad += ["missed the open questions"] * (not ("what counts as done" in text and "good enough" in text))
     bad += ["named an answered one"] * ("looks like" in text)
     bad += ["did not point at goal.line"] * ("`goal: <one line> | done: <command>`" not in text)
-    bad += ["spoke twice in a session"] * (reply(ev("I want a website. " + filler)) is not None)
+    bad += ["spoke twice in a session"] * (reply(ev("ramble: I want a website. " + filler)) is not None)
     whole = ("ramble: the outcome is more sign-ups so that runners reserve one. It should be a one-page site. "
              "Done when it is live on a link. A first pass is good enough. The one thing: reserve.")
     bad += ["spoke on a ramble that answers them"] * (reply(ev(whole, "s2")) is not None)

@@ -59,7 +59,7 @@ Every command is run from this folder.
 | to know whether a workspace's pieces work | `python loadout/doctorGHM.py <repo>` |
 | to know what else ails a workspace (blocked flow, dependencies, eyesight, slow hooks, recurring errors, the last session's death, sleeping worktrees, context breathing) | all at once: `ghm clinic <repo>`; one at a time, the clinic, below: `python loadout/<clinician>GHM.py <repo>` |
 | the programs a workspace's pieces run (rtk, graphify, Obsidian...) installed | `python loadout/readyGHM.py <repo> --install-tools` |
-| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B GithubMaster/loadout/cloudGHM.py .` |
+| a fresh cloud container ready (the environment's setup script runs this) | `python3 -B <GithubMaster>/loadout/cloudGHM.py .` |
 
 A start needs a folder that is new or empty. No start commits or pushes.
 
@@ -71,15 +71,17 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `knowing` | `seed.base` made the workspace: `full`, plus the deny rules and note templates a seed does not bring |
 | `guarded` | a laid-out project needs its layout held, its checks gated, nothing built twice and a session going round in a circle stopped, without the other tools |
 | `max` | a laid-out project should get every tool at its fullest: `full`, plus the fractal cards, the vault as a canvas, one graph across repos, memory notes tied to the files they name, the library skills, the doctor, short output and a kept prompt cache |
-| `judged` | rebuilds have happened there: `guarded` plus the small-model judge. It spends tokens |
+| `judged` | rebuilds have happened there: `guarded` plus a reviewer, once before a pull request merges: does it redo something, could it be simpler. It spends tokens |
 | `project` | never by hand: `project.base` applies it |
 | `rhythm` | on top of any stack or preset: one goal per session, a shutdown note, a fresh start when it is cheaper, /clear at a mark |
+| `cpu` | on top of any, in every workspace of a PC that runs several sessions at once: files, git, cores, memory and whatever the workspace's `<repo>/config/cpu.txt` names take turns, between sessions and between the helpers of one, and `ghm cpu` shows, steers and grades them |
 | `meters` | on top of any: what sessions cost and whether a number is true (bill, meter, cap, counts, cache probe and lint, ledger) |
 | `quality` | on top of any: the same failure three times refused, a file edited back and forth refused, a savepoint each prompt, the cheapest falsifying test first |
 | `memory-lab` | on top of any: dated memory notes held to a form, loaded in tiers, with as-of answers |
 | `toolbox` | on top of any: code that answers what a model would read for (definitions map, changed files, trigram and Bloom indexes, chunk store) |
 | `systems` | on top of any: routines sessions did by hand, done by code with a small model only at the judgment points (ship cycle, an already-done preflight; more in waves) |
 | `safe` | on top of any: secrets, huge files, a push to main and env dumps refused; conflict markers and an unbacked "tests pass" sent back; an undo ring for every edit |
+| `chorus` | on top of any: Haiku helps by itself: where you left off (with a haiku of it), the piece for a trouble you describe, your correction as a rule, fresh eyes on a command that keeps failing, the asks a reply left out; in the background, `ghm haiku try` proves it on your computer, `ghm haiku off` stops it |
 | `plain` | on top of any: plain words (numbered steps, coined words explained, a slower answer when stuck), at start what arrived, where work stopped, what failed last, and `/learn`: hints one rung at a time when the owner wants to understand, not be handed the answer |
 | `emote` | on top of any: replies as a fixed emote legend where words were only narration (an Emote style: the Max rules plus the caveman.emote legend); facts, errors and steps stay words. Measured a LOSS (+15 to +21%, 2026-12-18): try only |
 | `foolproof` | on top of any, for an owner who says yes without reading: `safe` + `quality`, a bare yes narrowed to the last undoable step, every plan must carry `Verify:` and `Undo:` lines, every question's first option the recommended safe one, and a big cut or weaker test let through only by a typed `cut: ok`, never a click |
@@ -94,6 +96,13 @@ A start needs a folder that is new or empty. No start commits or pushes.
 | `languages` | on top of any: Max's eight saving languages as repo skills (sutra, sutra-glyph, longrun, ops-lean, indra, indra-corpus, braid, receipt-cage); `workshop/vaults/languages/VAULT.md` says which is for what |
 | `savers` | on top of any: the savers that need no graph and no herdr (long output cut to a pointer, a repeated output cut to one line, a warm-cache warning, runaway paid `claude -p` calls refused) |
 | `flow` | on top of any: big asks worked in focused bursts. A big prompt is first split into 3-7 one-subject blocks in .flow/plan.md (nothing else is written until the plan is whole); the `bursts` flow then gives each block a dream, one helper started clean with only its brief, and a blind judge |
+| `spendwatch` | on top of any: what this session is spending while it spends it (its tokens in the status line, the folders that cost most, a price that says when to start fresh, a stop at a limit you set) |
+| `night` | on top of any: jobs of yours that run after a session ends, with no model, each under a time limit; `sleep_cards.py` prints the questions asked most |
+| `repeats` | on top of any but `trims`: a test run that prints nearly what it did before costs a line, and one line when a session makes the same call again and again |
+| `finish` | on top of any: what must hold before "done" (the check list, which stops asking when nothing changed; the one test command; no TODO left in the changed lines) |
+| `desk` | on top of any: small commands for when a question comes up (which passages are nearest, what did a run give, which start text does nobody use). Nothing runs until asked |
+| `situations` | on top of any: 430 to 720 bytes of standing orders for the kind of job a prompt is, once each, none when unsure. Whether they help is not measured |
+| `moments` | on top of any (the default `keel` has it): 127 useful pieces nobody turned on, asleep. 81 wake by themselves at their moment, 46 when you ask ("which files keep changing?", or `ghm do "..."`); 0 bytes at start. `ghm moments` lists them, `ghm moments off <piece>` silences one |
 
 Each stack is a list of pieces in `loadout/stacks/<stack>.txt`.
 
@@ -191,6 +200,7 @@ What Max asked for, in his exact words, and which piece answers it: `workshop/ma
 | `kits/` | adds a tool |
 | `stacks/` | names a list of pieces; `applyGHM.py <repo> <stack>` installs one and records it in the workspace |
 | `presets/` | a whole way of working in one `<preset>.json`: its pieces, limits and steps, fixed together. `presets/presetGHM.py list` shows them; `apply <preset> <repo>` installs one or changes nothing. `use/` holds the ways of working, `experiments/` the bench arms; the next table says which preset fits which situation |
+| `baton/` | not a kind of piece: the lines and stations `ghm baton` walks. A line is a job in a few lines of text; GHM does and proves its steps, fab0 holds it while it waits for you, a clock or another session (`loadout/batonGHM.py` says why and how) |
 | `practices/` | Max's own words on ways of working no hook can enforce |
 | `skills/` | the skill catalogue: `skills/<theme>/<idea>/<idea>.<variant>/SKILL.md`, listed in no session until `skillsGHM.py install <repo> <names>` copies it; `skills/README.md` has the themes |
 | `plugins/` | pieces as a Claude Code plugin: hooks that run in any repo with no install step. `plugins/pluginGHM.py build` writes each plugin from its `pieces.txt`; `export <plugin> <folder>` makes the standalone copy for the public directory |
@@ -327,7 +337,7 @@ Every word this repo coined, in one place. The six kinds are in the table above.
 | twin | a second copy of a file, folder, function or class, under the same name or a versioned one (`thing.2`) |
 | rebuild | new code that does again a job existing code does |
 | island | a block of new code that uses nothing the repo had and that nothing uses: the mark of a rebuild |
-| judge | the one model call in the loadout: a small model says whether a new file redoes an existing file's job |
+| judge | the one model call in the loadout: once before a pull request merges, on the changed lines only: does this redo an existing file's job, could it be simpler |
 | doctor | says whether a workspace's pieces are present, current and running |
 | checkup | the doctor's extra checks on GithubMaster itself |
 | clinic | the doctor's seven colleagues and the acupuncturist: each examines one other body of a workspace, reads only, and names one needle (a command) per finding |

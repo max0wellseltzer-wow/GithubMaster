@@ -11,7 +11,9 @@ what it shortens has exited 0. It acts only on one command, alone or after one `
 `||`, `&&` past the cd, backtick or `#` (a pipe or a `|| true` exits 0 whatever the run did), that is a line of the
 workspace's config/checks.txt (the gate's own list) or a test, lint or selftest run (RUNS). And even then an output
 that names a failure (FAILS) passes whole. What the model gets instead: the command passed, how many lines and bytes
-were not shown, and the output's last line (a runner's tally). The command is never changed; the same command with
+were not shown, and the runner's own tally (TALLY: `Ran 12 tests`, `OK (skipped=8)`, `3 passed, 1 skipped`), wherever
+it stands: a test that prints would push it off the last line. Without one, the output's last line. Lines that name a
+warning are counted, and the first is shown. The command is never changed; the same command with
 ` # all` on the end passes whole.
 Carries the noise-floor verdict from trim.noisefloor (folded 2026-12-18): `python trim_quiet.py --noisefloor A.jsonl
 B.jsonl [--repo DIR]` replays this trim over untrimmed run A and says "real" when the saving beats the gap between
@@ -28,6 +30,9 @@ from pathlib import Path
 RUNS = re.compile(r"^(python[\d.]*(\s+-\w+)*\s+(-m\s+(pytest|unittest|mypy|ruff|flake8)\b|\S+\s+--selftests?\b)|"
                   r"(pytest|ruff|flake8|mypy|eslint|tsc|cargo (test|clippy)|go (test|vet)|(npm|pnpm|yarn)( run)? (test|lint))\b)")
 FAILS = re.compile(r"\b(FAIL(ED|URES?)?|ERRORS?|Traceback)\b|\b[1-9]\d* (failed|errors?)\b|(?<!no )\b[Ee]rror:")
+TALLY = re.compile(r"^(Ran \d+ tests?\b.*|OK( \(.*\))?|=* ?\d+ (passed|skipped|xfailed|deselected)\b.*|test result: ok.*|"
+                   r"\s*(Tests|Test Suites|Test Files):?\s+.*\d+ passed.*|# (tests|pass|skipped|todo) \d+)$")
+WARNS = re.compile(r"\w*warn(ing)?s?\b", re.I)
 
 
 def gate(cwd: str) -> set:
@@ -45,7 +50,7 @@ def reply(told: dict) -> dict | None:
     if out.get("interrupted") or out.get("isImage"):
         return None
     command = str((told.get("tool_input") or {}).get("command") or "").strip()
-    lead = re.match(r"cd\s+(\"[^\"$`\\]*\"|'[^']*'|\S+)\s*&&\s*", command)   # a quoted path may hold spaces, never a $( or ` the shell would run (2026-12-04)
+    lead = re.match(r"cd\s+((?:\"[^\"$`\\]*\"|'[^']*'|\\')+|\S+)\s*&&\s*", command)   # a quoted path may hold spaces and ' (then it is quoted in parts), never a $( or ` the shell would run (2026-12-04)
     run = re.sub(r"\s+2>&1$", "", command[lead.end():] if lead else command).strip()
     where = str(told.get("cwd") or (lead.group(1).strip("'\"") if lead else "."))    # Claude Code's cwd already has the cd
     if re.search(r"[|;&<>`#\n]", run.replace("2>&1", "")) or not (run in gate(where) or RUNS.match(run)):
@@ -53,9 +58,14 @@ def reply(told: dict) -> dict | None:
     text = "\n".join(part for part in (out["stdout"], str(out.get("stderr") or "")) if part.strip())
     if FAILS.search(text) or text.count("\n") < 2:
         return None
-    last = text.strip().splitlines()[-1].strip()[:200]
+    lines = [row.strip() for row in text.strip().splitlines()]
+    tally = [row for row in lines if TALLY.match(row)][-6:]
+    warned = [row for row in lines if row not in tally and WARNS.search(re.sub(r"(?i)\b(0|no) warnings?\b", "", row))]
+    said = f"Tally: {'; '.join(tally)[:300]}" if tally else f"Last line: {lines[-1][:200]}"
+    if warned:
+        said += f". {len(warned)} line{'s name' if len(warned) > 1 else ' names'} a warning, the first: {warned[0][:160]}"
     line = (f"[trim.quiet: passed (exit 0); {len(text.splitlines())} lines, {len(text.encode())} bytes not shown. "
-            f"Last line: {last}. The same command with ' # all' on the end shows them.]")
+            f"{said}. The same command with ' # all' on the end shows them.]")
     if len(line.encode()) >= len(text.encode()):
         return None
     return {"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": {**out, "stdout": line, "stderr": ""}}}
@@ -105,7 +115,8 @@ def selftest() -> int:
     passing = "ok  a\n" * 40 + "GATE OK (4 checks)\n"
     ask = lambda command, stdout=passing, **more: reply({"tool_name": "Bash", "cwd": str(tmp), "tool_input": {"command": command},  # noqa: E731
                                                        "tool_response": {"stdout": stdout, "stderr": "", "interrupted": False, **more}})
-    for command in ("python -S -B check.py --all", f"cd {shlex.quote(str(tmp))} && python -S -B check.py --all", f"cd {tmp.name} && python -S -B check.py --all", "python -m pytest -q", "pytest tests 2>&1",
+    for command in ("python -S -B check.py --all", f"cd {shlex.quote(str(tmp))} && python -S -B check.py --all", f"cd {tmp.name} && python -S -B check.py --all",
+                    "cd 'Max'\"'\"'s x' && python -S -B check.py --all", "cd 'Max'\\''s x' && python -S -B check.py --all", "python -m pytest -q", "pytest tests 2>&1",
                     "python -B x/install.py --selftest", "npm run lint", "cargo test"):
         told = ((ask(command) or {}).get("hookSpecificOutput") or {}).get("updatedToolOutput", {}).get("stdout", "")
         bad += [f"{command!r} passing was not one line"] * ("GATE OK (4 checks)" not in told or "\n" in told or "41 lines" not in told)
@@ -121,6 +132,12 @@ def selftest() -> int:
     bad += ["another tool was changed"] * (reply({"tool_name": "Read", "tool_response": {"stdout": passing}}) is not None)
     bad += ["'0 errors' or 'no error:' counted as a failure"] * (ask("ruff check .", stdout="checked a.py\n" * 30 + "0 errors, no error: found\n") is None)
     bad += ["an output shorter than the line was changed"] * (ask("pytest", stdout="ok\nok\nok\n") is not None)
+    said = lambda text: ((ask("pytest", stdout=text) or {}).get("hookSpecificOutput") or {}).get("updatedToolOutput", {}).get("stdout", "")  # noqa: E731
+    noisy = "....\n" * 40 + "x.py:3: DeprecationWarning: old() goes away\n" + "-" * 70 + "\nRan 12 tests in 0.1s\n\nOK (skipped=8)\nWARNING: 2 rows dropped\n"
+    bad += ["the tally was lost behind what a test printed"] * ("Ran 12 tests in 0.1s" not in said(noisy) or "OK (skipped=8)" not in said(noisy))
+    bad += ["warnings were not counted"] * ("2 lines name a warning" not in said(noisy) or "old() goes away" not in said(noisy))
+    bad += ["a pytest tally was lost"] * ("3 passed, 1 skipped, 2 warnings in 0.1s" not in said("..s.\n" * 60 + "== 3 passed, 1 skipped, 2 warnings in 0.1s ==\nbye\n"))
+    bad += ["'0 warnings' was counted as one"] * ("name" in said("checked a.py\n" * 30 + "Success: 0 warnings, no warnings\n"))
     def log(*bytes_):                                        # a transcript: one Bash call and its result per entry
         rows = []
         for i, text in enumerate(bytes_):

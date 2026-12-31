@@ -12,7 +12,8 @@ Three places a session runs, and what each loads from the workspace (the source 
              "Project threads run no repo hooks", "Cloud sessions do not get Deck's hooks or MCP tools")
 For each item silent somewhere, the carrier: a ghm-* plugin whose hooks.json runs the same script, a plugin mcp.json
 naming the same server, or the workspace's CLAUDE.md naming the script (the session runs that step by hand); else
-`none`. Reads only; writes nothing.
+`none`. An installed copy cannot see the plugins: it says `not known here` and gives no count of carriers. The status
+line's carrier, the ghm MCP server, counts only where .mcp.json names it. Reads only; writes nothing.
 """
 
 from __future__ import annotations
@@ -28,6 +29,7 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 import hookkit as kit  # noqa: E402
 
 GHM = next((p.parent for p in Path(__file__).resolve().parents if p.name == "loadout"), None)
+UNSEEN = "not known here"       # an installed copy sees no plugins, so it cannot say that nothing carries an item
 SCRIPT = re.compile(r"([\w.-]+\.(?:py|sh|ps1|exe))")
 
 
@@ -71,14 +73,15 @@ def carriers(plugins: Path | None) -> tuple[dict, dict]:
 def rows(repo: Path, plugins: Path | None) -> list[str]:
     scripts, servers = carriers(plugins)
     guide = (repo / "CLAUDE.md").read_text(encoding="utf-8", errors="replace") if (repo / "CLAUDE.md").is_file() else ""
-    out = []
-    for kind, name in items(repo):
+    out, listed = [], items(repo)
+    for kind, name in listed:
         cloud = "no" if kind == "statusline" else "yes"
         script = name.split(":", 1)[-1]
         carrier = (f"plugin {scripts[script]}" if kind == "hook" and script in scripts else
                    f"plugin {servers[name]}" if kind == "mcp" and name in servers else
                    "CLAUDE.md step" if script and script in guide else
-                   "ghm MCP ghm_status/ghm_usage" if kind == "statusline" else "none")
+                   "ghm MCP ghm_status/ghm_usage" if kind == "statusline" and ("mcp", "ghm") in listed else
+                   "none" if plugins else UNSEEN)
         out.append(f"{kind:10} {name:40} local yes  cloud {cloud:3}  thread no   carried by: {carrier}")
     return out
 
@@ -89,12 +92,15 @@ def main(argv: list) -> int:
     where = "cloud" if os.environ.get("CLAUDE_CODE_REMOTE") == "true" else "local"
     print("\n".join(found) if found else "no hook, MCP server or statusline set here")
     bare = sum(line.endswith("carried by: none") for line in found)
-    print(f"CLOUD PARITY: {len(found)} items, {len(found) - bare} carried in a thread, {bare} silent there "
-          f"(this session: {where})")
+    carried = (f"{len(found) - bare} carried in a thread, {bare} silent there" if GHM else
+               f"{sum('  cloud no' in line for line in found)} not run in a cloud session; what carries them is known only to GithubMaster's own copy")
+    print(f"CLOUD PARITY: {len(found)} items, {carried} (this session: {where})")
     return 0
 
 
 def selftest() -> int:
+    import shutil
+    import subprocess
     import tempfile
     bad = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -130,6 +136,15 @@ def selftest() -> int:
             bad += [f"{name!r}: wanted carrier {carrier!r}, got {line!r}"] * (carrier not in line)
         bad += ["statusline said to draw in cloud"] * ("cloud no" not in next(
             (ln for ln in got.splitlines() if ln.startswith("statusline")), ""))
+        (repo / ".mcp.json").write_text('{"mcpServers": {"lone": {}}}', encoding="utf-8")
+        line = next(ln for ln in rows(repo, plugins) if ln.startswith("statusline"))
+        bad += [f"a ghm MCP server that is not there carries the status line: {line}"] * ("carried by: none" not in line)
+        shutil.copytree(HERE, repo / ".claude" / "hooks")               # as installed: beside hookkit.py, no GithubMaster around it
+        shutil.copy(kit.__file__, repo / ".claude" / "hooks")
+        told = subprocess.run([sys.executable, "-B", str(repo / ".claude/hooks/doctor_cloud.py"), str(repo)], capture_output=True, text=True).stdout
+        bad += [f"the installed copy gives a count of carriers it cannot see: {told[-200:]}"] * (
+            "silent there" in told or "PreToolUse:bare.py" not in told or "5 items" not in told)
+        bad += ["the installed copy says none where it cannot look"] * ("carried by: none" in told)
         bad += ["an empty workspace listed items"] * bool(rows(Path(tmp) / "none", plugins))
     for item in bad:
         print("  " + item)

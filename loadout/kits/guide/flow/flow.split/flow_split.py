@@ -17,9 +17,12 @@ in one burst, and then a hook will be in charge of making sure the other burst i
 runner (loadout/skills/flow/flow-blocks/flow.py) does the running: its `bursts` flow is split, then for each block
 inspire, burst, more-blocks. This file owns the plan: the gate that asks for it, its one reader, and the brief.
 
-  UserPromptSubmit  a person's prompt that is big (BIG_WORDS words or more, or LIST_ITEMS list items or more with
-                    LIST_WORDS words or more), or that starts with `flow:`, opens a split: the session is told to
-                    write .flow/plan.md (the shape below) and nothing else, then run the bursts flow. A prompt that
+  UserPromptSubmit  a person's prompt that lists tasks (LIST_ITEMS list lines or more that each begin with a verb of
+                    work and hold ITEM_WORDS words or more, in a prompt of LIST_WORDS words or more; pasted code
+                    blocks not read), or that starts with `flow:`, opens a split: the session is told to
+                    write .flow/plan.md (the shape below) and nothing else, then run the bursts flow. Length alone
+                    opens none: until 2026-12-24 a long bug report with one fix, three typos in a list and a pasted
+                    log each had to be planned first. A prompt that
                     starts with `noflow` closes an open split and is never split. Any other prompt, and every
                     machine-delivered one: silent.
   SubagentStop      a helper started with a burst brief (`FLOW BURST B`) that ends without its HAND-BACK lines, or
@@ -28,7 +31,8 @@ inspire, burst, more-blocks. This file owns the plan: the gate that asks for it,
   PreToolUse        while a split is open: a tool call that writes a file other than .flow/plan.md (Edit, Write,
                     NotebookEdit, a writing shell command), or starts helpers (Agent, Task, Workflow), is refused
                     with what is still missing from the plan. Reading and searching stay free: a good split looks
-                    first. A plan that is well formed and newer than the ask closes the split, and the call goes on.
+                    first. A plan that is well formed and newer than the ask closes the split, and the call goes on;
+                    so does a plan that says `ONE TASK: <why>`, for an ask that is not several after all.
                     An open split older than STALE seconds is dropped. No split open: silent.
 
 The plan (what the bursts flow's blocks read, through blocks() here):
@@ -65,12 +69,18 @@ PLAN = FOLDER / "plan.md"
 RELAY = FOLDER / "relay"
 RELAY_CHARS = 1500
 STATE = "ghm-flow/split.json"
-BIG_WORDS, LIST_ITEMS, LIST_WORDS = 150, 3, 40
+LIST_ITEMS, ITEM_WORDS, LIST_WORDS = 3, 8, 40
 FEWEST, MOST = 3, 7
 STALE = 3 * 3600
 HELPERS = {"Agent", "Task", "Workflow"}
 FIELDS = ("out", "check", "effort")
-ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+\S", re.M)
+ITEM = re.compile(r"^\s*(?:\d+[.)]|[-*•])\s+(.+)$", re.M)
+WORK = re.compile(r"(?:please |then |also |and )?(?:add|allow|automate|build|change|clean|convert|create|design|develop|document|draft|"
+                  r"extend|extract|fix|generate|give|implement|improve|integrate|introduce|let|make|merge|migrate|move|optimi[sz]e|port|"
+                  r"prepare|publish|redesign|refactor|remove|rename|replace|research|rework|rewrite|set up|ship|show|speed|split|store|"
+                  r"support|switch|teach|test|turn|update|upgrade|wire|write)\b", re.I)
+FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)
+ONE_TASK = re.compile(r"^\s*ONE TASK:\s*\S", re.M)
 HEAD = re.compile(r"^##\s+B(\d+)\b[ \t:.-]*(.*)$", re.M)
 FIELD = re.compile(r"^\s*(out|check|effort)\s*:\s*(.*?)\s*$", re.M | re.I)
 
@@ -88,6 +98,7 @@ Order them so each block's out feeds the next, and no out forbids what an earlie
 that can fail, run by an outside judge who may write nothing: plain commands on files the repo has (a test file, a
 script, the tool on its own README), no file to make first, no quoted code like `python -c "..."`. effort: high for the blocks
 where taste or deep thought decides the result, low for mechanical ones.
+If it is really one task, write only the line `ONE TASK: <why>` there and work as usual.
 When the plan is written, say the blocks to the owner in one line each, then work them one burst each: the
 `bursts` flow of the flow-blocks skill (`flow.py run bursts --goal "<the ask>"`). No flow-blocks skill here: work
 B1, then B2, ..., one subject at a time.
@@ -130,8 +141,10 @@ def words(text: str) -> int:
 
 
 def big(text: str) -> bool:
-    n = words(text)
-    return n >= BIG_WORDS or (len(ITEM.findall(text)) >= LIST_ITEMS and n >= LIST_WORDS)
+    """Several tasks, as the owner listed them; not a long story about one."""
+    text = FENCE.sub(" ", text)
+    tasks = [item for item in ITEM.findall(text) if WORK.match(item) and words(item) >= ITEM_WORDS]
+    return len(tasks) >= LIST_ITEMS and words(text) >= LIST_WORDS
 
 
 def plan_ask(text: str) -> str:
@@ -173,7 +186,8 @@ def plan_faults(top: Path, since: float = 0.0) -> list:
     try:
         if path.stat().st_mtime < since:
             return [f"{PLAN.as_posix()} is older than this ask: write it again"]
-        return faults(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+        return [] if ONE_TASK.search(text) and not blocks(text) else faults(text)
     except OSError:
         return [f"no {PLAN.as_posix()} yet"]
 
@@ -495,16 +509,23 @@ def selftest() -> int:
     top = kit.sandbox()
     ev = lambda name, **kw: {"hook_event_name": name, "cwd": str(top), **kw}  # noqa: E731
     write = lambda path: ev("PreToolUse", tool_name="Write", tool_input={"file_path": str(top / path)})  # noqa: E731
-    long = "please " + "do this part and that part " * 30
-    listed = "Build these:\n1. a thing that reads\n2. a thing that writes\n3. a thing that checks\n" + "word " * 30
+    long = ("Three things for the store, in this order please, since the release is on Friday:\n"
+            "1. Add an archive command that moves old months into one zip file\n"
+            "2. Write a report page that shows how many messages each month holds\n"
+            "- Replace the hand-made date code with the standard library's own functions\n")
+    report = "When I run search() on a month with no file it dies. " * 20 + "Please fix that one thing."
+    log = "\n".join(f"- step {n} of the build ran and wrote its nine files to the folder out" for n in range(30)) + "\nwhy does this fail?"
+    pasted = "why does this fail?\n```\n" + "\n".join(f"- Update {n} of the package list was fetched from the mirror again" for n in range(9)) + "\n```"
+    typos = ("Fix these three, they are all spelling mistakes that a reader of the docs told me about last week, nothing else please:\n- recieve in README.md\n"
+             "- fix seperate in store.py\n- change adress to address in docs/notes.md, twice there\nand then run the tests so we know all is fine")
     bad = ["spoke on a plain prompt"] * (reply(ev("UserPromptSubmit", prompt="fix the typo in README")) is not None)
     bad += ["refused with no split open"] * (reply(write("a.py")) is not None)
     bad += ["a short list opened a split"] * (reply(ev("UserPromptSubmit", prompt="1. a\n2. b\n3. c")) is not None)
-    said = reply(ev("UserPromptSubmit", prompt=listed))
-    bad += ["a long list did not open a split"] * (said is None)
-    kit.save(top, STATE, {})
+    for name, text in (("a long report of one bug", report), ("a pasted log", log), ("a log in a code block", pasted), ("a list of typos", typos)):
+        bad += [f"{name} opened a split"] * (reply(ev("UserPromptSubmit", prompt=text)) is not None)
+        kit.save(top, STATE, {})
     said = reply(ev("UserPromptSubmit", prompt=long))
-    bad += ["a big prompt did not ask for the plan"] * (not said or "SPLIT FIRST" not in str(said))
+    bad += ["a list of three tasks did not ask for the plan"] * (not said or "SPLIT FIRST" not in str(said))
     bad += ["the ask does not hand on to the bursts flow"] * ("run bursts" not in str(said))
     bad += [".flow/ not ignored by git"] * (not kit.git(top, "check-ignore", ".flow/plan.md").strip())
     bad += ["a folder named flow elsewhere was hidden from git"] * bool(kit.git(top, "check-ignore", "kits/flow/x.py").strip())
@@ -532,6 +553,11 @@ def selftest() -> int:
     (top / PLAN).write_text(GOOD, encoding="utf-8")
     bad += ["a whole plan did not free the work"] * (reply(write("a.py")) is not None)
     bad += ["the split stayed open"] * bool(kit.load(top, STATE))
+    reply(ev("UserPromptSubmit", prompt=long))
+    (top / PLAN).write_text("ONE TASK: one change in store.py covers all three\n", encoding="utf-8")
+    bad += ["`ONE TASK:` did not free the work"] * (reply(write("a.py")) is not None or bool(kit.load(top, STATE)))
+    bad += ["a one-task note passed as a plan to burst from"] * (not faults("ONE TASK: x\n"))
+    (top / PLAN).write_text(GOOD, encoding="utf-8")
     reply(ev("UserPromptSubmit", prompt="flow: tiny ask"))
     bad += ["`flow:` did not open a split"] * (not kit.load(top, STATE))
     reply(ev("UserPromptSubmit", prompt="noflow " + long))

@@ -36,6 +36,8 @@ this folder; the live run below is what settles it.)
      ($CLAUDE_PROJECT_DIR) and names the folder the session is in now in the event (cwd). After a `cd` into another
      repository the two differ, and that repository's table is not the owner's: there the hook is silent, toll and
      all (hookkit.served). A worktree of the project's own repository is the project.
+     A phrase that answers Claude goes to the model: when Claude's last words hold a question near their end ("today or
+     tomorrow?") and no tool ran after them, no row answers (`shortcuts` still does).
      A prompt starting with `claude:` always goes to the model:
      neither the phrase reflex nor the idle toll touches it (and it leaves the toll marker as it was).
      `shortcuts` (also `reflexes`, `what shortcuts are there`; SHORTCUTS) is answered by this file, not a row: the list
@@ -145,6 +147,8 @@ MAX_ROWS, MAX_REFUSALS = 200, 5                     # rows read from the table; 
 MAX_TABLE = 64 * 1024                               # bytes of .claude/reflexes.json that are read; a bigger file is no table
 MAX_WORDS, MAX_RUN, MAX_PHRASE = 20, 400, 200       # words in one `run` and phrases in one `say`; characters of a run; of a phrase
 MAX_TOKENS = 10 ** 12                               # a usage count over this is damage, not a count: the row is unreadable
+ASKED_NEAR = 400                                    # characters at the end of Claude's last words where a question counts
+QUESTION = re.compile(r"\?(?=\W*(?:\s|$))|\uff1f")     # a question mark that ends a word, never one inside an address
 GRACE = 1                                           # seconds a finished command's output may still arrive (a child it left holds the pipe)
 NO_REPO = "(git has no repository here, so no git reflex runs: outside one, git compares any two files it is given)"
 
@@ -507,6 +511,32 @@ def last_assistant(ev: dict):
     return None
 
 
+def asked(ev: dict) -> bool:
+    """Claude's last words on the main chain hold a question near their end, and no tool ran after them: the prompt is
+    the owner's answer. False when the transcript cannot be read, as at a session's first prompt."""
+    path = Path(str(ev.get("transcript_path") or ""))
+    try:
+        if not path.is_file():
+            return False
+        with path.open("rb") as fh:
+            fh.seek(max(0, path.stat().st_size - TAIL_BYTES))
+            raw = fh.read(TAIL_BYTES).decode("utf-8", errors="replace").split("\n")
+    except OSError:
+        return False
+    for line in reversed(raw):
+        try:
+            row = json.loads(line) if '"assistant"' in line else None
+        except (ValueError, RecursionError):
+            continue
+        msg = row.get("message") if isinstance(row, dict) else None
+        if not isinstance(msg, dict) or msg.get("role") != "assistant" or row.get("isSidechain") or not isinstance(msg.get("content"), list):
+            continue
+        parts = [x for x in msg["content"] if isinstance(x, dict) and x.get("type") in ("text", "tool_use")]
+        if parts:                                      # a row of thinking alone says nothing: look further back
+            return parts[-1]["type"] == "text" and bool(QUESTION.search(str(parts[-1].get("text") or "").rstrip()[-ASKED_NEAR:]))
+    return False
+
+
 def marker_name(transcript: str) -> str:
     """The file one session's toll marker is kept in: MARKER with a sum of the transcript's path in its name (FNV-1a,
     64 bits; nerve.rs works out the same name with its fnv). One marker for the whole checkout made two sessions
@@ -617,7 +647,7 @@ def reply(ev: dict) -> dict | None:
     if text.strip().lower().startswith("claude:"):      # the escape hatch: always the model, no toll either
         return None
     row = answers(rows, text)
-    if row:
+    if row and not (row["run"] and asked(ev)):          # "today" after "today or tomorrow?" is an answer, not a shortcut
         shown = (f"$ {' '.join(row['run'])}\n{execute(top, row['run'])}" if row["run"] else listing(rows, refused)) + f"\n{FOOTER}"
         ledger(top, squash(text), shown)
         return kit.block(shown)
@@ -913,6 +943,22 @@ def checks() -> list:
                        ("no usage", log(300)), ("no file", str(top / "missing.jsonl"))):
         bad += [f"{what} blocked"] * (reply(ev("fix the parser", transcript_path=path)) is not None or marker.exists())
     bad += ["blocked with no transcript"] * (reply(ev("fix the parser")) is not None)
+
+    # a phrase that answers Claude's own question belongs to the talk, not to the table
+    def after_words(*texts, tool=False) -> str:
+        path = scratch() / "t.jsonl"
+        said = [{"type": "assistant", "timestamp": "2026-12-24T10:00:00Z", "message": {"role": "assistant", "content": [{"type": "text", "text": x}]}} for x in texts]
+        said += [{"type": "assistant", "timestamp": "2026-12-24T10:00:01Z", "message": {"role": "assistant", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "ls a?"}}]}}] * tool
+        said += [{"type": "assistant", "isSidechain": True, "message": {"role": "assistant", "content": [{"type": "text", "text": "shall I go on?"}]}},
+                 {"type": "user", "message": {"role": "user", "content": "today"}}]
+        path.write_text("\n".join(json.dumps(r) for r in said) + "\n", encoding="utf-8")
+        return str(path)
+    for text in ("Shall I send it today or tomorrow?", "Which one should it show?\n\n- history\n- today", "**Today, or tomorrow?**", "\u4eca\u65e5\u3067\u3059\u304b\uff1f"):
+        bad += [f"the owner's answer to {text!r} was taken as a shortcut"] * (reply(ev("today", transcript_path=after_words("Read it.", text))) is not None)
+    for text in ("Done: three files changed.", "See https://example.com/?q=1 for more.", "Why was it slow? " + "The index was read twice. " * 40):
+        bad += [f"a shortcut after {text[:40]!r} was not answered"] * ("$ git log" not in say(reply(ev("today", transcript_path=after_words("Shall I?", text)))))
+    bad += ["a shortcut after a question that work followed was not answered"] * ("$ git log" not in say(reply(ev("today", transcript_path=after_words("Why is it slow?", tool=True)))))
+    bad += ["`shortcuts` itself was not answered after a question"] * ("->  this list" not in say(reply(ev("shortcuts", transcript_path=after_words("Go on?")))))
 
     # the toll's edges (each of these was a mutant an attacker saw survive)
     def after(old_rows: str, *newer) -> str:

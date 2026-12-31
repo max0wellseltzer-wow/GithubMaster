@@ -1,0 +1,11 @@
+# grow-one: one line of a ledger, from idea to draft pull request. The one who thinks edits nothing, the one who builds may
+# not hide a red test, the one who proves may not mend what they prove.
+goal: (give one with --goal)
+budget: steps=30
+use strange-idea
+loop max=4 until=verify-gate:pass
+  work guards="secrets.write, guard.shortcut"
+  use prove-both-ways
+  verify-gate
+no-bloat guards="guard.shortcut"
+use ship-draft

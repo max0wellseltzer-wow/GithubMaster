@@ -92,7 +92,9 @@ def cold_lines(root: Path, days: int = DAYS) -> list[str]:
     rows, uses = cold(root, days), used(root)
     out = [f"{reads:>4} reads  last {last:<10}  {note}" + (f"  (used by {uses[note][1]} of {uses[note][0]} sessions)" if note in uses else "")
            for note, reads, last in rows]
-    out.append(f"{len(rows)} notes not read in {days} days." if rows else f"Every note was read in the last {days} days.")
+    kept = sum(1 for folder in folders(root) if folder.is_dir() for _ in folder.rglob("*.md"))
+    out.append(f"{len(rows)} notes not read in {days} days." if rows else "no memory notes here: nothing was looked at" if not kept else
+               f"None of {kept} notes is cold: each was read, or is younger than {days} days.")
     idle = sorted((-read, note) for note, (read, cited) in uses.items() if read >= UNUSED and not cited and (root / note).is_file())
     if idle:
         out += [f"Read in {UNUSED} or more sessions and used in no last reply (not cold; judge them yourself):"]
@@ -192,6 +194,7 @@ def selftest() -> int:
     bad += ["a note read today was called cold"] * ("2020-01-03_old-read-today.md" in found)
     bad += ["a new note was called cold"] * any(name.endswith("_new.md") for name in found)
     bad += ["the least read did not come first"] * (found[:1] != ["2020-01-01_old-unread.md"])
+    bad += ["a folder with no notes was told every note was read"] * (cold_lines(root / "memory" / "nothing here") != ["no memory notes here: nothing was looked at"])
     bad += ["use was told with no log of it"] * any("used" in line for line in cold_lines(root))
     log = root / ".claude" / "scratch" / "cited.jsonl"           # recall.cited's, where there is no git folder
     log.parent.mkdir()

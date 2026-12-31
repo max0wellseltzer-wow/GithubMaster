@@ -68,13 +68,15 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True      # the pieces it loads leave no __pycache__, even when run without -B
 G = Path(__file__).resolve().parents[2] / "loadout"
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(G)]
+from settings_merge import model_skills, skill_bytes  # noqa: E402  acupuncturistGHM counts by them at every start
 import rowsGHM  # noqa: E402  the append-only logs, one file per row
 from armsGHM import whole_sessions  # noqa: E402  a session's turns as one run: odds here and nextGHM both count by it
 OUT = Path(__file__).resolve().parent / "STACKS.md"
 WRAP = 1000      # longest line STACKS.md and usage.txt get: Read cuts a line at 2000 characters (optometrist `wide`)
 # Files more than one install adds to. Their entries are compared one by one (entries()), not as a whole.
-SHARED = {".claude/settings.json", "config/allowed-new.txt", ".gitignore", ".mcp.json",
+SHARED = {".claude/settings.json", "config/allowed-new.txt", "config/night.txt",     # one line a sleep.* job
+          ".gitignore", ".mcp.json",
           "config/checks.txt", "config/do-not-edit.txt", "config/memory-types.txt",
           ".obsidian/core-plugins.json", "VAULT.md"}
 SKIP_DIRS = {".git", "graphify-out", "__pycache__"}
@@ -311,10 +313,46 @@ def split_arm(arm: str) -> tuple[str, str, str] | None:
     return (head, key, value) if at and eq and key and value else None
 
 
+def split_plus(arm: str) -> tuple[str, list[str]] | None:
+    """`<preset>+<piece>[+<piece>...]` -> (preset, [pieces]); None for any other arm. `x` as the preset is no preset:
+    `x+<piece>` is the piece alone, the arm ladderGHM's P3 rung ("rowed") and atlasGHM's receipts compare with bare.
+    Until 2026-12-29 no arm could add a piece, so 217 pieces sat at P2 with advice the bench refused to run."""
+    if "~" in arm or "@" in arm or "+" not in arm:
+        return None
+    base, *words = arm.split("+")
+    add = []
+    for word in words:      # a piece may carry a + in its own name (unsaved.push+ask): joined when that piece exists
+        if add and add[-1] and word and plus_piece(add[-1] + "+" + word):
+            add[-1] += "+" + word
+        else:
+            add.append(word)
+    return (base, add) if base and add and all(add) else None
+
+
+def plus_piece(name: str) -> bool:
+    """True when a piece folder carries exactly this name (find_piece alone would fall back to the part before a +)."""
+    try:
+        return APPLY.settings_merge.find_piece(name, G).name == name
+    except LookupError:
+        return False
+
+
 def arm_preset(arm: str) -> str:
-    """The preset an arm is made from: `p`, `p~piece` and `p@KEY=value` all give `p`. Every lookup by preset name
-    goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
-    return re.split("[~@]", arm)[0]
+    """The preset an arm is made from: `p`, `p~piece`, `p+piece` and `p@KEY=value` all give `p`. Every lookup by preset
+    name goes through it: `pieces_sha` once took the whole `p@KEY=value` and every limit arm lost its rows (2026-12-16)."""
+    return re.split("[~@+]", arm)[0]
+
+
+def arm_sha(arm: str) -> str | None:
+    """pieces_sha for any arm: a `+` arm hashes its preset's set (none for `x`) and the code of each piece it adds."""
+    plus = split_plus(arm)
+    if not plus:
+        return pieces_sha(arm_preset(arm))
+    base, add = plus
+    digest = hashlib.sha256(("" if base == "x" else pieces_sha(base) or "").encode())
+    for name in add:
+        tree_digest(digest, APPLY.settings_merge.find_piece(name, G))
+    return digest.hexdigest()[:12]
 
 
 def arm_unknown(arm: str, known: dict) -> bool:
@@ -322,7 +360,15 @@ def arm_unknown(arm: str, known: dict) -> bool:
     limit = split_arm(arm)
     if limit:
         return limit[0] not in known or limit[1] not in known[limit[0]].get("env", {})
-    if "@" in arm:
+    plus = split_plus(arm)
+    if plus:
+        if plus[0] != "x" and plus[0] not in known:
+            return True
+        try:
+            return not all(APPLY.settings_merge.find_piece(name, G) for name in plus[1])
+        except LookupError:
+            return True
+    if "@" in arm or "+" in arm:
         return True
     name, *drop = arm.split("~")
     if name not in known:
@@ -332,7 +378,8 @@ def arm_unknown(arm: str, known: dict) -> bool:
 
 
 def apply_arm(arm: str, copy: Path) -> None:
-    """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>@<KEY>=<value>` applies the preset,
+    """Apply an arm to a copy: `<preset>~<piece>...` leaves pieces out; `<preset>+<piece>...` adds them after the preset
+    (`x+<piece>`: the piece alone, what it needs first); `<preset>@<KEY>=<value>` applies the preset,
     then sets that one env key in the copy's .claude/settings.local.json (where a preset's limits are written).
     A copy that is a pinned GithubMaster snapshot with no file for the arm's preset keeps its own .claude/preset.txt:
     the record naming a preset the snapshot lacks failed the snapshot's own cloudGHM selftest, so every preset arm lost
@@ -364,8 +411,31 @@ def apply_arm_now(arm: str, copy: Path) -> None:
         data.setdefault("env", {})[key] = value
         local.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         return
+    plus = split_plus(arm)
+    if plus:
+        base, add = plus
+        if arm_unknown(arm, preset_tool().presets()):
+            raise SystemExit(f"REFUSED: no preset {base} or no piece among {', '.join(add)}")
+        if base != "x":
+            preset_tool().apply(base, copy)
+        for name in add:
+            install_piece(name, copy)
+        return
     name, *drop = arm.split("~")
     preset_tool().apply(name, copy, without=tuple(drop))
+
+
+def install_piece(name: str, copy: Path, seen: tuple = ()) -> None:
+    """Install one piece in a copy by its own install.py, as applyGHM.py does, after the pieces it refuses to go without
+    (applyGHM.needed reads them from its installer). Installers only add, so a need installed twice changes nothing."""
+    folder = APPLY.settings_merge.find_piece(name, G)
+    for need in APPLY.needed(folder.relative_to(G).as_posix()):
+        if need not in seen and need != folder.name:
+            install_piece(need, copy, seen + (folder.name,))
+    done = subprocess.run([sys.executable, "-B", str(folder / "install.py"), str(copy)], capture_output=True, text=True,
+                          timeout=1800)
+    if done.returncode:
+        raise SystemExit(f"STOPPED at {folder.relative_to(G).as_posix()}: {(done.stderr or done.stdout).strip()[-400:]}")
 
 
 def arm_selftest() -> bool:
@@ -374,8 +444,21 @@ def arm_selftest() -> bool:
     if split_arm("deep@GHM_SEAL_AT=200000") != ("deep", "GHM_SEAL_AT", "200000") or split_arm("deep@1.2") is not None \
             or split_arm("deep~a") is not None:
         return False
-    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v")} != {"deep"}:
+    if {arm_preset(a) for a in ("deep", "deep~a~b", "deep@GHM_SEAL_AT=1", "deep~a@KEY=v", "deep+a")} != {"deep"}:
         return False
+    if split_plus("x+rtk.base") != ("x", ["rtk.base"]) or split_plus("deep+a+b") != ("deep", ["a", "b"]) \
+            or split_plus("x+unsaved.push+ask") != ("x", ["unsaved.push+ask"]) \
+            or split_plus("deep~a") is not None or split_plus("deep+") is not None or split_plus("deep@K=1") is not None:
+        return False
+    if arm_unknown("x+rtk.base", known) or arm_unknown("deep+rtk.base", known) or not arm_unknown("x+no.such.piece", known) \
+            or not arm_unknown("nope+rtk.base", known) or arm_sha("x+rtk.base") == arm_sha("x+trim.diff"):
+        return False
+    with tempfile.TemporaryDirectory() as d:          # x+<piece>: the piece alone, its hook in the copy's settings
+        copy = Path(d) / "copy"
+        copy.mkdir()
+        apply_arm("x+trim.diff", copy)
+        if "trim" not in (copy / ".claude" / "settings.json").read_text(encoding="utf-8"):
+            return False
     if arm_unknown("deep@GHM_SEAL_AT=1", known) or not arm_unknown("nope@GHM_SEAL_AT=1", known) \
             or not arm_unknown("deep@NOPE=1", known) or arm_unknown("deep~a", known) or not arm_unknown("deep@1.2", known) \
             or arm_unknown("deep~b", known) or not arm_unknown("deep~c", known):
@@ -860,6 +943,7 @@ def crlf_selftests() -> int:
 
 
 CHANGED: set | None = None     # --changed: the repo-relative files the working tree touches; None runs everything
+ONLY: str = ""                 # --one: the one check to run, by the name the list gives it
 
 
 def changed_files() -> set:
@@ -946,6 +1030,17 @@ SKIPS: dict[str, str] = {}     # name -> the skip note; printed by --selftests o
 SKIPPED = re.compile(r"\bnot installed\b|\bskipped (the|this|that)\b|\bnot checked\b|\bno bash found\b", re.I)
 
 
+BENCH_TOOLS = (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
+               ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
+               ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
+               ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
+               ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
+               ("smallestGHM", "bench smallest set (smallestGHM)"),
+               ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
+               ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
+               ("rowsGHM", "bench logs, one file per row (rowsGHM)"))
+
+
 def selftests_in() -> list[tuple[str, bool]]:
     out = []
     SKIPS.clear()
@@ -967,8 +1062,20 @@ def selftests_in() -> list[tuple[str, bool]]:
     # and this repo's own hooks and skill scripts (.claude/hooks, .claude/skills/<skill>/): they run in every session
     # here, and nothing tested them before 2026-12-04 (skill_cue.py, ci_triage.py, hot.py, already.py were added then)
     plugins += sorted([*(G.parent / ".claude" / "hooks").glob("*.py"), *(G.parent / ".claude" / "skills").glob("*/*.py")])
-    paths = [path for path in sorted([*G.glob("*.py"), *(p for kind in ("starts", "presets", *KINDS) for p in (G / kind).rglob("*.py"))]) + plugins
-             if "def selftest(" in path.read_text(encoding="utf-8", errors="replace")]
+    # Every other selftest too: until 2026-12-24 the skills' scripts, the bench's and the build's own tools were asked by
+    # nothing, 100 of them; on the machine above 9 were red the first time anybody ran them. So the rule is turned round:
+    # a selftest runs because it is there, and only what is named here is left out. ASKED run elsewhere in the gate, but for
+    # sheetsGHM, which builds whole exam sheets (50 s); LEFT_OUT are dated experiments and other people's code, kept as they
+    # were on their day.
+    ASKED = {"sheetsGHM", "benchGHM", "surfaceGHM", "checkupGHM", "makeGHM", "lookGHM", *(tool for tool, _ in BENCH_TOOLS)}
+    LEFT_OUT = ("evals", "research", "lab", "wayfinder", "archived")
+    plugins += sorted(p for root in ("workshop", ".claude/bin", "cloud-environment/nightshift") for p in (G.parent / root).rglob("*.py")
+                      if p.stem not in ASKED and not set(p.relative_to(G.parent).parts) & set(LEFT_OUT))
+    # the bench's and the build's tools say it in main(), three of them with no `def selftest(`: clearGHM, lineageGHM and
+    # modelsGHM were left out by that word alone (2026-12-28)
+    asks = lambda path, text: "def selftest(" in text or (path.parent.name in ("bench", "build") and '"--selftest"' in text)  # noqa: E731
+    paths = [path for path in sorted(p for p in G.rglob("*.py") if "evals" not in p.parts) + plugins
+             if asks(path, path.read_text(encoding="utf-8", errors="replace"))]
     if CHANGED is not None:
         paths = [path for path in paths if touched(path, CHANGED)]
     env = machine                                  # (CLAUDE_PROJECT_DIR is left out of it: a session's project dir would aim a selftest's hooks at the real repo)
@@ -1010,17 +1117,10 @@ def selftests_in() -> list[tuple[str, bool]]:
     here = Path(__file__).resolve().parent
     checkup = "import sys; sys.path.insert(0, sys.argv[1]); import checkupGHM; sys.exit(not checkupGHM.{}())"
     tools = [("names freeze (staged)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--names-staged"], {"cwd": G.parent}),
+             ("organ donors (donorsGHM)", [sys.executable, "-B", str(here / "donorsGHM.py"), "--dying"], {"cwd": G.parent, "capture_output": True}),
              ("homes (HOMES.txt)", [sys.executable, "-S", "-B", str(G / "guards/layout/guard.py"), "--homes"], {"cwd": G.parent}),
              *((label, [sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"], {"capture_output": True})
-               for tool, label in (("nextGHM", "bench next (nextGHM)"), ("seriesGHM", "bench series (seriesGHM)"),
-                                   ("tuneGHM", "bench tune (tuneGHM)"), ("retireGHM", "bench retire (retireGHM)"),
-                                   ("stampGHM", "bench stamp (stampGHM)"), ("heardGHM", "bench heard (heardGHM)"),
-                                   ("pair_verdict", "bench paired verdict (pair_verdict)"), ("plan_meter", "bench plan meter (plan_meter)"),
-                                   ("wire_stub", "bench wire stub (wire_stub)"), ("metabolismGHM", "bench metabolism (metabolismGHM)"),
-                                   ("smallestGHM", "bench smallest set (smallestGHM)"),
-                                   ("yieldGHM", "bench yield (yieldGHM)"), ("trimGHM", "bench trim (trimGHM)"),
-                                   ("speedGHM", "bench speed (speedGHM)"), ("proteusGHM", "bench reshaped attacks (proteusGHM)"),
-                                   ("rowsGHM", "bench logs, one file per row (rowsGHM)"))),
+               for tool, label in BENCH_TOOLS),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
                for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
                                    ("constitution_selftest", "checkup constitution"))),
@@ -1033,7 +1133,7 @@ def selftests_in() -> list[tuple[str, bool]]:
                                    ("argv_repo_selftest", "checkup install.py reads no sys.argv[1]"),
                                    ("machine_only_selftest", "checkup PATH is the machine's"),
                                    ("hooks_selftest", "checkup hook paths")))]
-    inproc = [("bench arm `<preset>@<KEY>=<value>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
+    inproc = [("bench arms `<preset>@<KEY>=<value>` and `<preset>+<piece>`", arm_selftest), ("bench --incidents finds its repo", incident_repo_selftest),
               ("bench --incidents rows", incidents_selftest),
               ("bench --exam", exam_selftest), ("bench --exam --keep", keep_selftest), ("bench --exam base", base_selftest),
               ("bench --exam --plan-stop", plan_held_selftest), ("bench --exam grade checks", checks_selftest), ("bench --exam setup", setup_selftest), ("bench --meter runs a shell-form hook through a shell", meter_selftest),
@@ -1059,23 +1159,37 @@ def selftests_in() -> list[tuple[str, bool]]:
               ("bench: a start hook folded into another is no drop", folded_selftest)]
     if CHANGED is not None and not any(c.startswith("workshop/bench/") for c in CHANGED):
         tools, inproc = [], []                     # --changed and the bench untouched: its own checks are not reached
+    if ONLY:
+        paths = [path for path in paths if ONLY in (path.relative_to(G.parent).as_posix(), path.relative_to(G.parent).as_posix().removeprefix("loadout/"))]
+        order = [path for path in order if path in paths]
+        tools, inproc = [t for t in tools if t[0] == ONLY], [c for c in inproc if c[0] == ONLY]
     now_env = dict(os.environ)
+
+    def held_up(check) -> bool:
+        """A check of the bench's own. One that raises or exits has failed, and the others still run: two blackouts
+        (2026-12-27: trim.install asleep, compact.window asleep) ended the whole gate there, with no verdict on the other 757."""
+        try:
+            return check[1]()
+        except (Exception, SystemExit):                     # Ctrl-C still stops it
+            import traceback
+            print(f"--- {check[0]} ---\n" + "\n".join(traceback.format_exc().strip().splitlines()[-6:]), file=sys.stderr, flush=True)
+            return False
+
+    said: dict = {}                               # a tool's last words, shown if it also fails run alone
 
     def tool_passes(tool):
         done = subprocess.run(tool[1], env=now_env, **ALONE, **tool[2])
-        if done.returncode and done.stdout is not None:      # why, as for a piece: a CI log showed only FAILED and the name
-            said = (done.stdout + done.stderr).decode("utf-8", "replace").strip().splitlines()[-25:]
-            print(f"--- {tool[0]} (exit {done.returncode}) ---\n" + "\n".join(said), file=sys.stderr, flush=True)
+        said[tool[0]] = (done.stdout or b"") + (done.stderr or b"")
         return done.returncode == 0
     with ThreadPoolExecutor(max_workers=max(1, jobs)) as pool:
         pieces = pool.map(timed, order)                     # every piece is queued here, before the tools
         tool_ok = list(pool.map(tool_passes, tools)) if jobs == 1 else [pool.submit(tool_passes, tool) for tool in tools]
         # GHM_SELFTEST_JOBS=1 keeps one thing at a time: the in-process checks wait for the pool
-        inproc_ok = [fn() for _, fn in inproc] if jobs > 1 else None
+        inproc_ok = [held_up(check) for check in inproc] if jobs > 1 else None
         done_by = dict(zip(order, pieces))
         tool_ok = [ok if jobs == 1 else ok.result() for ok in tool_ok]
     if inproc_ok is None:
-        inproc_ok = [fn() for _, fn in inproc]
+        inproc_ok = [held_up(check) for check in inproc]
     ran = [done_by[path] for path in paths]
     try:
         took_file.parent.mkdir(parents=True, exist_ok=True)
@@ -1092,12 +1206,15 @@ def selftests_in() -> list[tuple[str, bool]]:
                 print(f"note: {path.name} failed beside the others and passed alone (load-sensitive)", file=sys.stderr, flush=True)
             ran[i] = (path, alone)
     # the same rule for the bench's own checks that ran beside the pool: a failure there is run once more, alone
-    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_passes), ("check", inproc, inproc_ok, lambda check: check[1]())):
+    for kind, checks, oks, again in (("tool", tools, tool_ok, tool_passes), ("check", inproc, inproc_ok, held_up)):
         for i, check in enumerate(checks):
             if not oks[i] and jobs > 1:
                 oks[i] = again(check)
                 if oks[i]:
                     print(f"note: bench {kind} '{check[0]}' failed beside the pool and passed alone (load-sensitive)",
+                          file=sys.stderr, flush=True)
+                elif said.get(check[0]):
+                    print(f"--- {check[0]} ---\n" + "\n".join(said[check[0]].decode("utf-8", "replace").strip().splitlines()[-25:]),
                           file=sys.stderr, flush=True)
     for path, done in ran:
         name = (path.relative_to(G.parent) if path in plugins else path.relative_to(G)).as_posix()
@@ -1111,9 +1228,9 @@ def selftests_in() -> list[tuple[str, bool]]:
                   + "\n".join((done.stdout + done.stderr).strip().splitlines()[-25:]), file=sys.stderr, flush=True)
     # the names freeze at commit time: staged renames/deletes under loadout/, workshop/, .claude/ must be in config/renames.txt;
     # homes at commit time: every file in a home of workshop/maps/HOMES.txt fits its name rule, every home's README block is fresh
-    out += [(label, ok) for (label, _, _), ok in zip(tools[:2], tool_ok[:2])]
+    out += [(label, ok) for (label, _, _), ok in zip(tools[:3], tool_ok[:3])]
     out += [(label, ok) for (label, _), ok in zip(inproc, inproc_ok)]
-    out += [(label, ok) for (label, _, _), ok in zip(tools[2:], tool_ok[2:])]
+    out += [(label, ok) for (label, _, _), ok in zip(tools[3:], tool_ok[3:])]
     return out
 
 
@@ -2118,7 +2235,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", "config", "core.hooksPath", hooks_path], cwd=copy, check=True)
                 # and one commit of it all: a repo with no commit failed three git selftests (index.hash,
                 # compact.probe), so from a worktree the wide task's grade failed even its reference (2026-11-25)
-                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "-m", "the copy"], cwd=copy, check=True, capture_output=True)
             elif (copy / ".git").is_dir():
@@ -2130,7 +2247,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     subprocess.run(["git", "remote", "remove", remote], cwd=copy, capture_output=True)
                 # The hidden folders read as ~320 deleted files: 57 sessions on 2026-11-28 spent turns on git stash /
                 # restore over a tree that looked broken. One commit makes it read clean.
-                subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=copy, check=True, capture_output=True)
                 subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                 "--no-verify", "--allow-empty", "-m", "the copy"], cwd=copy, check=True,
                                capture_output=True)
@@ -2139,7 +2256,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                 shutil.rmtree(copy / ".claude", ignore_errors=True)
                 if arm != "bare":       # `<preset>~<piece>~...` is the preset without those pieces (leave-one-out)
                     apply_arm(arm, copy)
-                    own = copy / "loadout/presets/use" / f"{re.split('[~@]', arm)[0]}.json"
+                    own = copy / "loadout/presets/use" / f"{arm_preset(arm)}.json"
                     if own.parent.is_dir() and not own.is_file():
                         # A copy of GithubMaster at the sheet's base cannot know a preset made since: its pieces stay,
                         # the record naming it goes, else the copy's own cloudGHM selftest fails on it (frugal, made
@@ -2149,7 +2266,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
                     # The preset committed, as in a real repo that uses it: left uncommitted, its install read as
                     # ~85 changed .claude/ files, and packet.state gave a resumed session that list, cut at 15, in
                     # place of the work left (wide-resume, 2026-11-29: 12 of 15 sessions missed change 3).
-                    subprocess.run(["git", "add", "-A"], cwd=copy, check=True, capture_output=True)
+                    subprocess.run(["git", *NOMACHINE, "add", "-A"], cwd=copy, check=True, capture_output=True)
                     subprocess.run(["git", *NOMACHINE, "-c", "user.name=exam", "-c", "user.email=exam@localhost", "commit", "-q",
                                     "--no-verify", "--allow-empty", "-m", "the preset"], cwd=copy, check=True,
                                    capture_output=True)
@@ -2283,7 +2400,7 @@ def exam(repo: Path, sheet: dict, model: str, record: Path | None, ask=exam_ask,
             for number, phase in enumerate(phases if arm and not from1 else [], 1):
                 row = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "repo": repo.as_posix(), "arm": arm, "model": model,
                        "sheet": label, "q": q["id"], "verdict": verdict, "implements": True,
-                       "pieces_sha": pieces_sha(arm_preset(arm)),
+                       "pieces_sha": arm_sha(arm),
                        **({"phase": number} if len(phases) > 1 else {}),
                        **({"fresh_hop": True} if phase.get("hop") else {}),
                        **({"fresh_check": phase["fresh_check"]} if phase.get("fresh_check") else {}),
@@ -2698,42 +2815,6 @@ def armer_selftest() -> bool:
             and "CRASHED on 3 of 3" in found["crasher"] and all("ARMED" in line for line in twice) and not left)
 
 
-def model_skills(repo: Path) -> dict[str, str]:
-    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
-    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
-    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
-    try:
-        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
-    except (OSError, ValueError, AttributeError):
-        overrides = {}
-    seen = {}
-    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
-        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
-        lines = head.group(1).splitlines() if head else []
-        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
-        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
-            continue
-        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
-            continue
-        seen[page.parent.name] = "\n".join(lines)
-    return seen
-
-
-def skill_bytes(head: str) -> int:
-    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
-    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
-    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
-    plus one byte for the space or newline that joins it."""
-    total, on = 0, False
-    for line in head.splitlines():
-        if line[:1] in (" ", "\t") or (on and not line.strip()):
-            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
-            continue
-        on = line.startswith(("name:", "description:"))
-        total += len(line.encode()) if on else 0
-    return total
-
-
 def start_bytes(repo: Path) -> dict:
     """What a workspace's own files put in front of every session, in bytes, counted with no session: what its
     SessionStart hooks print, the name and description line of each skill the model is shown (`model_skills`: one
@@ -2766,6 +2847,13 @@ def start_bytes(repo: Path) -> dict:
     claude = sum(len(page.read_bytes()) for page in (repo / "CLAUDE.md", repo / ".claude" / "CLAUDE.md") if page.is_file())
     return {"hooks": hooks, "skills": skills, "agents": agents, "rules": rules, "claude_md": claude,
             "total": hooks + skills + agents + rules + claude, "unstable": [] if settled else unstable}
+
+
+def lacking(pieces: list) -> list[str]:
+    """The programs these preset pieces run that are not on this PC."""
+    sys.path.insert(0, str(G))
+    import readyGHM
+    return sorted(readyGHM.missing([piece.split()[0] for piece in pieces])) if pieces else []
 
 
 def startgate(names: list[str] | None = None, apply=None, known: dict | None = None) -> tuple[list[str], list[str]]:
@@ -2803,6 +2891,9 @@ def startgate(names: list[str] | None = None, apply=None, known: dict | None = N
                           f"prefix after it: {command[:90]}")
         if budget is None:
             lines.append(said + " | no budget set")
+        elif parts["total"] > budget and (absent := lacking(known[name].get("pieces", []))):
+            # its start text says so, in a few hundred bytes that a PC with the program never reads (2026-12-26)
+            lines.append(said + f" | not judged here: {', '.join(absent)} is not installed")
         elif parts["total"] > budget:
             lines.append(said + f" | OVER its budget of {budget:,} by {parts['total'] - budget:,}")
             faults.append(f"{name}: {parts['total']:,} start bytes, {parts['total'] - budget:,} over its budget of {budget:,}")
@@ -4708,6 +4799,8 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--changed", action="store_true", help="with --selftests: only the selftests the working tree "
                     "touches (a piece's whole folder; presetGHM for any preset), on the same hostile machine: seconds, "
                     "run before a commit so the gate's full pass does not find it 20 minutes later")
+    ap.add_argument("--one", metavar="NAME", default="", help="with --selftests: one check, by the name the list gives it "
+                    "(a script's path, or a label such as `bench --rent, --startload`)")
     ap.add_argument("--crlf", action="store_true", help="with --selftests: every Path.write_text writes \\r\\n, as on "
                     "Windows, so a Linux run finds the newline bugs only Windows showed (deep.check, 2026-12-02)")
     ap.add_argument("--incidents", action="store_true", help="only replay incidents.txt; writes INCIDENTS.md")
@@ -4730,7 +4823,7 @@ def build_parser() -> argparse.ArgumentParser:
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
                     "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
-                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
+                    "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>+<piece>` (the preset and that piece; `x+<piece>`: the piece alone), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")
     ap.add_argument("--no-preflight", action="store_true", help="with --exam --arm: skip running each arm's commit "
                     "gate on its copy before the first session (the exam refuses to start when it fails)")
@@ -4859,10 +4952,14 @@ def exam_main(a) -> int:
 
 
 def selftests_main() -> int:
-    """--selftests: every piece's --selftest, one line each, the verdict last."""
+    """--selftests: every piece's --selftest, the verdict last. In CI one line each; in a session only what failed or
+    skipped a part, because 758 lines of `ok` were 36 KB for whoever ran it by hand."""
     tests = selftests()
-    print("\n".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "")
-                    for path, ok in tests))
+    print("".join(f"{'ok      ' if ok else 'FAILED  '}{path}" + (f"  (skipped part: {SKIPS[path]})" if path in SKIPS else "") + "\n"
+                  for path, ok in tests if not ok or path in SKIPS or os.environ.get("CI")), end="")
+    if CHANGED is None and not ONLY:
+        import scarsGHM                                      # a red that another piece caused, once repaired, is kept as a scar
+        print("".join(line + "\n" for line in scarsGHM.saw(tests, G.parent)), end="")
     # The verdict last, naming what failed: a session that read `--selftests | tail -5` saw five ok lines and
     # tail's exit code, not line 215's FAILED, and reported a broken rent_selftest as passing (wide-resume, 2026-11-30).
     failed = [path for path, ok in tests if not ok]
@@ -5027,6 +5124,8 @@ def main() -> int:
         global CHANGED
         CHANGED = changed_files()
         print(f"changed: {len(CHANGED)} files; only the selftests they reach", flush=True)
+    global ONLY
+    ONLY = a.one
     if a.selftests and a.crlf:
         return crlf_selftests()
     if a.selftests:

@@ -1000,13 +1000,13 @@ def selftest() -> bool:
             f"\n[[q]]\nid = {json.dumps(qid)}\nask = {json.dumps(c['ask'])}\nkey = {json.dumps(c['key'])}\npick = {json.dumps(c['pick'])}\n"
             for qid, c in (("loose-1", loose), ("blind-1", blind)))
         (based / "sheets" / "open.toml").write_text(bent, encoding="utf-8")
-        git = ["git", "-c", "user.name=sheets", "-c", "user.email=sheets@localhost"]
-        subprocess.run(["git", "add", "-A"], cwd=based, check=True, capture_output=True)
+        git = ["git", *NOMACHINE, "-c", "user.name=sheets", "-c", "user.email=sheets@localhost"]
+        subprocess.run(git + ["add", "-A"], cwd=based, check=True, capture_output=True)
         subprocess.run(git + ["commit", "-q", "--no-verify", "-m", "A"], cwd=based, check=True, capture_output=True)
         first = subprocess.run(["git", "rev-parse", "HEAD"], cwd=based, capture_output=True, text=True).stdout.strip()
         (based / "sheets" / "base.txt").write_text(f"open.toml = {first}\n", encoding="utf-8")
         (based / "pkg" / "ghost.py").write_text("def ghost_maker(x):\n    return x\n", encoding="utf-8")
-        subprocess.run(["git", "add", "-A"], cwd=based, check=True, capture_output=True)
+        subprocess.run(git + ["add", "-A"], cwd=based, check=True, capture_output=True)
         subprocess.run(git + ["commit", "-q", "--no-verify", "-m", "B"], cwd=based, check=True, capture_output=True)
         refused = close_sheet(based, based / "sheets" / "open.toml", shut / "bent-closed.toml", workers=2)
         bent_id = next(q["id"] for q in benchGHM.sheet_of(based / "sheets" / "open.toml", bent)["q"] if q["pick"].startswith("^nope "))

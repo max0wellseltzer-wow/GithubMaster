@@ -1,8 +1,8 @@
-"""lift.todo: blocks a Stop while the changed lines still hold TODO, a bare pass body or NotImplementedError.
+"""lift.todo: blocks a Stop while the changed lines still hold a TODO comment, a bare pass body or a stub that raises NotImplementedError.
 
     python <GithubMaster>/loadout/kits/test/lift/lift.todo/install.py <repo>
 
-Stop hook, once per session. One git diff per Stop; silent when the diff is clean. Copies the script and
+Stop hook, once per session. Two git calls per Stop; silent when the diff is clean. Copies the script and
 kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 

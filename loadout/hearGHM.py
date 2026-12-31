@@ -29,7 +29,9 @@ import math
 import os
 import re
 import shutil
+import subprocess
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -156,7 +158,7 @@ def typed_pages() -> list[dict]:
         words = row["command"].split()
         if words[:1] != ["ghm"] or "--json" in words[:3] or words[1:2] == ["api"] or "bogus" in row["command"] or "REFUSED" in row.get("you get", "")[:12]:
             continue
-        verb = words[1] if len(words) > 1 and re.fullmatch(r"[a-z][\w-]*", words[1]) else ""
+        verb = (re.match(r"[a-z][\w-]*|", words[1])[0] if len(words) > 1 else "")     # `ghm setup`, ...: the comma is no part of it
         gist = re.split(r"(?<=[^.])\. |; ", (row.get("you get") or "").replace("`", ""))[0]
         phrases = [(phrase, what) for phrase, said, what in chainGHM.PHRASES if said[:1] == (verb,)]
         out.append({"kind": "command", "name": f"ghm {verb}".strip(), "run": row["command"],
@@ -308,9 +310,11 @@ def switch() -> Path:
 
 
 def haiku(words: list[str]) -> int:
-    """`ghm haiku [on|off]`: whether an unclear question is put to Haiku. Bare: says which."""
+    """`ghm haiku [on|off|try]`: whether an unclear question is put to Haiku. Bare: says which. try: real calls, graded."""
+    if words == ["try"]:
+        return subprocess.run([sys.executable, "-B", str(HERE / "kits/guide/chorus/chorus.five/chorus_five.py"), "--try"]).returncode
     if words not in ([], ["on"], ["off"]):
-        print("usage: ghm haiku [on|off]")
+        print("usage: ghm haiku [on|off|try]")
         return 1
     if words == ["off"]:
         switch().parent.mkdir(parents=True, exist_ok=True)
@@ -319,7 +323,22 @@ def haiku(words: list[str]) -> int:
         switch().unlink(missing_ok=True)
     print("haiku is off: plain words are matched by word search alone, no Claude call. On again: ghm haiku on" if switch().is_file() else
           "haiku is on: a question word search is unsure of makes one small Claude call. Off: ghm haiku off")
+    if told := by_itself():
+        print(told)
     return 0
+
+
+def by_itself() -> str:
+    """What the chorus.five hooks asked of Haiku on their own today, one line from the ledger they keep; "" for nothing."""
+    ledger = switch().with_name("haiku-calls.tsv")
+    rows = [line.split("\t") for line in (ledger.read_text(encoding="utf-8").splitlines() if ledger.is_file() else [])]
+    rows = [row for row in rows if len(row) == 6 and row[0].startswith(time.strftime("%Y-%m-%d"))]
+    if not rows:
+        return ""
+    each = ", ".join(f"{name} {n}" for name, n in Counter(row[1] for row in rows).most_common())
+    failed = sum(row[5] != "ok" for row in rows)
+    return (f"by itself today: {len(rows)} call" + "s" * (len(rows) > 1) + f" ({each})" + f", {failed} failed" * bool(failed)
+            + f", ${sum(float(row[4]) for row in rows):.4f} at API prices")
 
 
 def by_meaning(question: str, asking=None) -> list[dict] | None:
@@ -444,6 +463,9 @@ def exam(which: str = "") -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] in (["--help"], ["-h"]):
+        print(__doc__)
+        return 0
     if argv[:1] == ["--selftest"]:
         return selftest()
     if argv[:1] == ["--exam"]:
@@ -485,7 +507,7 @@ def selftest() -> int:
                any_push and "mainpush.refuse" in push and "to install the first: python" in push),
               ("a piece is never the next step: it writes", "next: " not in push or "install" not in push.split("next: ")[1])]
     spent, _ = answer(["what did I spend"], here)
-    cases += [("a question a command answers ends in that command", spent.endswith("next: ghm usage .\n"))]
+    cases += [("a question a command answers ends in that command", spent.endswith("next: ghm usage\n"))]
     leaked, _ = answer(["it leaked my api key"], here)
     cases += [("a command that only shares a word is not the next step when a piece fits far better", "next:" not in leaked and "secrets." in leaked)]
     typo, close = answer(["doctr"], here)
@@ -508,15 +530,28 @@ def selftest() -> int:
               ("`none` is an answer: nothing is claimed", not found_for(vague, lambda _: "none")["pieces"] and not found_for(vague, lambda _: "none")["commands"])]
     sure = "stop claude from pushing to main"
     cases += [("a clear question never reaches it", not unsure(sure) and found_for(sure, lambda _: "ghm doctor")["by"] == "words")]
+    offered = choices("stop claude from pushing to main")
+    cases += [("the second reader is shown every command and the pieces nearest by words",
+               "mainpush.refuse" in offered and 1 < sum(entry["kind"] == "piece" for entry in offered.values()) <= CHOICES
+               and {entry["name"] for entry in entries if entry["kind"] == "command"} <= set(offered))]
+    cases += [("the share of a question an answer covers is a share", all(share <= 1 for _, share, _ in ranked(sure)))]
+    setup_line, _ = answer(["put ghm on this pc for the first time"], here)
+    cases += [("no next step names a command that is not one", "ghm help ghm" not in setup_line)]
     kept = os.environ.get("GHM_DATA")
     with tempfile.TemporaryDirectory() as tmp, open(os.devnull, "w") as quiet:
         os.environ["GHM_DATA"], out, sys.stdout = tmp, sys.stdout, quiet
         try:
             flips = [haiku(["off"]), switch().is_file(), haiku(["on"]), switch().is_file(), haiku(["maybe"])]
+            quiet_day = by_itself()
+            row = time.strftime("%Y-%m-%dT%H:%M:%S") + "\tlesson\t900\t40\t0.0005\t"
+            switch().with_name("haiku-calls.tsv").write_text(row + "ok\n" + row + "failed\n2020-01-01T00:00:00\thint\t1\t1\t9\tok\n", encoding="utf-8")
+            busy_day = by_itself()
         finally:
             sys.stdout = out
             os.environ.pop("GHM_DATA") if kept is None else os.environ.update(GHM_DATA=kept)
-    cases += [("ghm haiku off and on", flips == [0, True, 0, False, 1])]
+    cases += [("ghm haiku off and on", flips == [0, True, 0, False, 1]),
+              ("ghm haiku sums up today's own calls, and only today's", (quiet_day, busy_day) ==
+               ("", "by itself today: 2 calls (lesson 2), 1 failed, $0.0010 at API prices"))]
     problems = [label for label, held in cases if not held]
     print("\n".join(f"FAILED {line}" for line in problems) or f"hearGHM selftest OK ({len(cases)} cases)")
     return 1 if problems else 0

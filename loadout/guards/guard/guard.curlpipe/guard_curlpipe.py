@@ -1,6 +1,6 @@
 """guard.curlpipe: refuses a download that is run unread: piped into a shell or interpreter, or run by substitution.
 
-    PreToolUse hook (Bash):  python -S -B .claude/hooks/guard_curlpipe.py --hook
+    PreToolUse hook (Bash, PowerShell, Monitor):  python -S -B .claude/hooks/guard_curlpipe.py --hook
     python guard_curlpipe.py --selftest
 
 Why: card 305, bred from wardsmith x guard.envdump (mediant). Between "refuse nothing" and "refuse all network" only the
@@ -217,6 +217,7 @@ def inner_code(argv: list) -> str | None:
 
 
 def reply(ev: dict) -> dict | None:
+    ev = kit.as_bash(ev)
     if ev.get("tool_name") != "Bash" or not run_unread(kit.command(ev)):
         return None
     return kit.deny("guard.curlpipe: a download is run unread. Download it to a file, read the file, then run that file.")

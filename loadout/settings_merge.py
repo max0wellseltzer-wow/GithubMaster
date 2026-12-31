@@ -207,9 +207,13 @@ def runs_where_it_lives(group: dict) -> bool:
 
 def forms(rules: list) -> list:
     """Claude Code matches a rule against the command as typed. So each `Bash(...)` rule is written for both
-    shells, and each git rule also as `git -C <folder> ...`. Any other rule is returned as it is."""
+    shells, and each git rule also as `git -C <folder> ...`. `Write(<path>)` beside its `Edit(<path>)` is left out:
+    Claude Code matches no Write rule, only the Edit one, for every tool that edits, and says so in a line per rule at
+    every start. Any other rule is returned as it is."""
     out = []
     for rule in rules:
+        if rule.startswith("Write(") and "Edit" + rule[5:] in rules:
+            continue
         typed = rule[5:-1] if rule.startswith("Bash(") else ""
         spelled = [typed] + ([typed.replace("git ", "git -C * ", 1)] if typed.startswith("git ") else [])
         out += [f"{shell}({form})" for form in spelled for shell in ("Bash", "PowerShell")] if typed else [rule]
@@ -398,6 +402,42 @@ def place(piece: Path, repo: Path, *names: str) -> Path:
     for name in names:
         swap_in(dest / name, (Path(piece) / name).read_bytes())
     return dest / names[0]
+
+
+def model_skills(repo: Path) -> dict[str, str]:
+    """{skill folder: its frontmatter} for each `.claude/skills/*/SKILL.md` the model is shown at start. Left out: a
+    skill whose frontmatter says `disable-model-invocation: true`, and one the repo's settings.json `skillOverrides`
+    marks `user-invocable-only`: the user can still call those, but their lines are never in the model's listing."""
+    try:
+        overrides = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8")).get("skillOverrides") or {}
+    except (OSError, ValueError, AttributeError):
+        overrides = {}
+    seen = {}
+    for page in sorted((repo / ".claude" / "skills").glob("*/SKILL.md")):
+        head = re.match(r"\A\ufeff?---\n(.*?)\n---", page.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n"), re.S)
+        lines = head.group(1).splitlines() if head else []
+        name = next((ln.split(":", 1)[1].strip().strip("\"'") for ln in lines if ln.startswith("name:")), "") or page.parent.name
+        if any(re.fullmatch(r"disable-model-invocation:\s*[\"']?true[\"']?\s*", ln) for ln in lines):
+            continue
+        if "user-invocable-only" in (overrides.get(name), overrides.get(page.parent.name)):
+            continue
+        seen[page.parent.name] = "\n".join(lines)
+    return seen
+
+
+def skill_bytes(head: str) -> int:
+    """Bytes a skill's frontmatter puts in the model's listing: its `name:` and `description:` lines, and the
+    indented lines that carry a value on (a folded `description: >-` holds its text there: counted since 2026-12-14,
+    the key line alone before, so semgrep's 714 B description read as 28 B). A continuation line counts stripped,
+    plus one byte for the space or newline that joins it."""
+    total, on = 0, False
+    for line in head.splitlines():
+        if line[:1] in (" ", "\t") or (on and not line.strip()):
+            total += len(line.strip().encode()) + 1 if on and line.strip() else 0
+            continue
+        on = line.startswith(("name:", "description:"))
+        total += len(line.encode()) if on else 0
+    return total
 
 
 def rewire(repo: Path, line: str, hooks: dict) -> int:
@@ -1560,6 +1600,8 @@ def selftest() -> int:
             problems.append("env changed a variable already set, or did not add a new one")
         if out["permissions"]["allow"] != ["Bash(ls)"]:
             problems.append("permissions.allow changed")
+        if forms(["Edit(a/b)", "Write(a/b)", "Write(c)", "Write"]) != ["Edit(a/b)", "Write(c)", "Write"]:
+            problems.append("a Write(path) rule that its Edit twin covers was written: Claude Code warns of it at every start")
         if out["permissions"]["deny"] != ["Read(.env)", "Bash(rm -rf*)", "PowerShell(rm -rf*)"]:
             problems.append("deny is not the union in order: " + str(out["permissions"]["deny"]))
         if [g["hooks"][0]["command"] for g in out["hooks"]["Stop"]] != ["a", "b"]:
@@ -1721,15 +1763,21 @@ def selftest() -> int:
             problems.append("rewire took out a hook that runs where it lives (GithubMaster's own)")
     with tempfile.TemporaryDirectory() as tmp:
         out, repo = Path(tmp) / "out", Path(tmp) / "repo"
-        out.mkdir(), repo.mkdir(), (repo / ".claude").symlink_to(out)
-        for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
-            try:
-                write()
-                problems.append("a .claude link out of the repo was written through")
-            except SystemExit:
-                pass
-        (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
-        merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
+        out.mkdir(), repo.mkdir()
+        try:
+            (repo / ".claude").symlink_to(out)
+        except OSError:
+            print("settings_merge selftest: NOT RUN here: a .claude link out of the repo, a link inside it (this account cannot make links: Windows without Developer Mode)")
+            (repo / ".claude").mkdir()
+        else:
+            for write in (lambda: merge(repo, deny=["Read(.env)"]), lambda: place(Path(__file__).parent / "kits", repo, "hookkit.py")):
+                try:
+                    write()
+                    problems.append("a .claude link out of the repo was written through")
+                except SystemExit:
+                    pass
+            (repo / ".claude").unlink(), (repo / ".claude").mkdir(), (repo / ".claude" / "inside").mkdir(), (repo / "config").symlink_to(repo / ".claude" / "inside")
+            merge(repo, deny=["Read(.env)"])          # must pass: a link that stays inside the repo
         quote = os.name != "nt"                          # Windows forbids " in a file name; $ and backticks stay
         odd = Path(tmp) / ('a$(x)`y`"z' if quote else "a$(x)`y`z") / "tool.py"
         odd.parent.mkdir(), odd.write_text("", encoding="utf-8")

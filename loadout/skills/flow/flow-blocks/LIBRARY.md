@@ -83,6 +83,8 @@ The formats and the commands: the `flow-blocks` skill (`flow-blocks.base/SKILL.m
 | `discover` | free-play, play-read; loop until play-more none or stuck: inspire, work, first-hand, free-play, play-read, play-more; save-gate, harvest, handoff |
 | `fleet-wave` | ask-once, mine, work, integrate, no-bloat, save-gate: N bounded fixes the repo asks for, as one checked PR |
 | `preset-tournament`, `layer-evolution`, `memory-gauntlet`, `tool-rent`, `crown-default` | the bench flows: pre-register, price, race arms, paired verdict, promote |
+| `rebuild-ghm` | a whole job as one flow: play, list, then one line at a time to a draft pull request; `flow.py zoom rebuild-ghm 0` to `3`. Needs the kit flow.guards |
+| `wake-in-toy`, `grow-one`, `strange-idea`, `prove-both-ways`, `ship-draft` | its parts, each with its own guards; each runs alone too |
 
 ## Blocks of the 21 proven workflows
 

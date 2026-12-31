@@ -1,9 +1,9 @@
-"""guard.canary: proves one guard still refuses the bad input it exists for, in a copy of the workspace (canary.py).
+"""guard.canary: proves the guards a workspace has still refuse the bad input they exist for (canary.py).
 
     python <GithubMaster>/loadout/checks/guard/guard.canary/install.py <repo>
 
-Adds nothing to settings: it copies canary.py to .claude/hooks/ so a workspace can run it on demand. Stacks on
-anything. Safe to run again.
+Adds nothing to settings: it copies canary.py to .claude/hooks/ so a workspace can run it on demand
+(`python -B .claude/hooks/canary.py`). Stacks on anything. Safe to run again.
 """
 
 import sys

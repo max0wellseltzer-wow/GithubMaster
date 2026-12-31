@@ -1,4 +1,5 @@
-"""Install the assay.flip script (assay_flip.py): flips one comparison in a source copy and reports KILLED or SURVIVED.
+"""Install the assay.flip script (assay_flip.py): flips one comparison in a source copy and reports KILLED or SURVIVED
+(RED ALREADY when the test fails before the flip).
 
     python <GithubMaster>/loadout/checks/assay/assay.flip/install.py <repo>
 

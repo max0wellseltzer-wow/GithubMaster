@@ -1,0 +1,27 @@
+In todo.py (create it if missing), write a class TodoList with add(title) -> int: ids start at 1 and count up; items() returns a list of dicts {"id", "title", "done": False}, in id order.
+---
+In todo.py, add TodoList.done(id): marks that item done. An unknown id raises KeyError.
+---
+In todo.py, add TodoList.remove(id): deletes the item; an unknown id raises KeyError. Ids are never reused.
+---
+In todo.py, add(title, priority=3): priority is an int 1..5 (1 most urgent), stored as "priority" in each item dict; anything else raises ValueError. A blank title raises ValueError too.
+---
+In todo.py, add TodoList.ordered(): items not done first, then by priority (1 first), then by id.
+---
+In todo.py, add(title, priority=3, tags=()): tags stored as a sorted list of unique lowercase strings under "tags". Add TodoList.tagged(tag): items having that tag (case-insensitive), in id order.
+---
+In todo.py, add TodoList.save(path) and TodoList.load(path) (a classmethod) using JSON; a loaded list keeps ids, and the next add continues after the highest id ever given.
+---
+In todo.py, add(title, priority=3, tags=(), due=None): due is None or an ISO date string "YYYY-MM-DD" (invalid raises ValueError), stored as "due". Add TodoList.overdue(today): items not done whose due is before today (an ISO string), ordered by due then id.
+---
+In todo.py, add TodoList.search(text): items whose title contains text, case-insensitive, in id order.
+---
+In todo.py, add TodoList.undo(): reverts the last add, done or remove (several undos go further back); with nothing to undo it raises IndexError. An undone add frees nothing: ids are still never reused.
+---
+In todo.py, add TodoList.stats(): a dict {"total", "done", "open", "by_priority": {priority: count of open items}} (by_priority only lists priorities that have open items).
+---
+In todo.py, add a function parse(line) returning a dict for a command line like: add Buy milk !2 #home #shop due:2026-01-05 -> {"cmd": "add", "title": "Buy milk", "priority": 2, "tags": ["home", "shop"], "due": "2026-01-05"}; missing parts default to priority 3, tags [], due None. Also "done 4" -> {"cmd": "done", "id": 4} and "rm 4" -> {"cmd": "remove", "id": 4}. Anything else raises ValueError.
+---
+In todo.py, add TodoList.run(line): parses the line with parse() and applies it to the list; for add it returns the new id, else None.
+---
+In todo.py, add TodoList.render(): one line per item in ordered() order, formatted "[x] #3 !1 Title (due 2026-01-05) #tag1 #tag2" where [x] is done and [ ] open; the "(due ...)" part only when there is a due date, the tags only when there are tags; lines joined with "\n" (no trailing newline).

@@ -1,10 +1,8 @@
-"""At Stop, mine the session's own transcript for owed work and send the session back once with a list.
+"""At Stop, read the session's last reply for promised work not done and send the session back, once a session.
 
     python <GithubMaster>/loadout/kits/remember/shutdown/shutdown.mine/install.py <repo>
 
-Reads the transcript's tail for promises, items waiting on the owner and denials, plus uncommitted files and
-unpushed commits, and blocks once per distinct set. What it scans and when it stays silent: shutdown_mine.py's
-docstring. Copies the script and kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
+What counts as a promise and when it stays silent: shutdown_mine.py's docstring. Copies the script and kits/hookkit.py to .claude/hooks/. Stacks on anything. Safe to run again.
 """
 
 import sys

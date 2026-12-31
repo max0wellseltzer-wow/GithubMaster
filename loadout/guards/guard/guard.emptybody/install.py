@@ -14,7 +14,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "guard_emptybody.py", {"PreToolUse": "Bash"}, "--hook")
+    settings_merge.kit(HERE, repo, "guard_emptybody.py", {"PreToolUse": "Bash|PowerShell|Monitor"}, "--hook")
 
 
 if __name__ == "__main__":

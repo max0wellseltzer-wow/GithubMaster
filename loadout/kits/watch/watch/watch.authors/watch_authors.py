@@ -3,8 +3,9 @@
     python .claude/hooks/watch_authors.py [repo]
     python watch_authors.py --selftest
 
-Git blame on the 40 tracked text files with most lines. A folder where one author holds more than 80% is
-flagged "bus factor 1". The biggest folder is split one level further.
+Git blame on 40 tracked text files at most, the biggest of every folder first. A folder where one author holds more
+than 80% is flagged "bus factor 1", unless the whole history has one author: then every folder would be. The biggest
+folder is split one level further. A folder it did not reach is named, and so is a shallow clone.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ LIMIT = 0.8
 
 def owners(top) -> dict:
     found = {}
-    for rel in churn.sample(top):
+    for rel in churn.spread(top)[0]:
         parts = rel.split("/")
         mine = Counter(who for who, _ in churn.blame(top, rel))
         found.setdefault(parts[0] if len(parts) > 1 else ".", Counter()).update(mine)
@@ -51,6 +52,14 @@ def render(found) -> str:
     return "\n".join(["[watch.authors] top author per folder (sampled lines)"] + rows)
 
 
+def report(top) -> str:
+    text, out = render(owners(top)), churn.spread(top)[1]
+    team = set(kit.git(top, "log", "--format=%an").splitlines())
+    if len(team) == 1:
+        text = text.replace("  <- bus factor 1", "") + "\n  one author in the whole history: the bus factor is 1 everywhere"
+    return "\n".join([text] + [f"  not reached: {', '.join(out)}"] * bool(out) + [churn.shallow(top)] * bool(churn.shallow(top)))
+
+
 def selftest() -> int:
     top = kit.sandbox()
     churn.put(top, "solo/a.py", "x\n" * 20, "solo", who="Alice")
@@ -61,6 +70,16 @@ def selftest() -> int:
     duo = [r for r in text.splitlines() if r.startswith("  duo")]
     bad = ["solo not flagged"] * (not solo or "bus factor 1" not in solo[0] or "Alice 100%" not in solo[0])
     bad += ["duo flagged"] * (not duo or "bus factor" in duo[0])
+    churn.put(top, "docs/d.md", "d\n", "docs", who="Bob")
+    for i in range(45):                            # one folder of big files must not push the small ones out
+        churn.put(top, f"solo/n{i}.py", "y\n" * 50, "many", who="Alice")
+    text = report(top)
+    bad += [f"the small folder a second person wrote is missing: {text}"] * ("  docs: Bob 100% of 1  <- bus factor 1" not in text)
+    alone = kit.sandbox()                          # its first commit's author is the only one
+    churn.put(alone, "a/a.py", "x\n" * 9, "one")
+    churn.put(alone, "b/b.py", "x\n" * 9, "two")
+    text = report(alone)
+    bad += [f"a repo with one author was told bus factors: {text}"] * ("<- bus" in text or "one author" not in text)
     bad += ["empty not said"] * ("no tracked" not in render({}))
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():
@@ -81,4 +100,4 @@ def selftest() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else print(render(owners(churn.cli()[0])))
+    sys.exit(selftest()) if sys.argv[1:2] == ["--selftest"] else print(report(churn.cli()[0]))

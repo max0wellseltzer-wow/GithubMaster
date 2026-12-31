@@ -88,6 +88,10 @@ def breathing(top: Path) -> None:
                                      "s5": "not a mark", "s6": {"turns": 1}})
 
 
+def used(session: str) -> dict:
+    return {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_input": {"command": "ls"}, "session_id": session}
+
+
 def boxes(top: Path) -> None:
     now = time.time()
     state(top, "timebox-minutes.json", {
@@ -144,18 +148,32 @@ def todos(top: Path) -> None:
         lines = marks[n % len(marks)] + "\n" + (marks[(n + 5) % len(marks)] + "\n" if n % 2 else "")
         put(top, f"src/m{n}.py", lines.encode("utf-8", "surrogateescape").replace(b"\xc3\xbf", b"\xff"))
         commit(top, f"m{n}")
+    put(top, "src/m3.py", "that one is done\n")               # gone from its file; a name with a space; a piece's own source
+    put(top, "src/a b.md", "- TODO twice\n")
+    put(top, "src/café.md", "  TODO an accent in the name\n")
+    put(top, ".claude/hooks/p.py", "# TODO not this project's\n")
+    commit(top, "m10")
+    put(top, "src/a b.md", "\n")
+    commit(top, "m11")
+    put(top, "src/a b.md", "  - TODO twice\n")
+    commit(top, "m12")
 
 
 SAYS = ["how do I install it", "HOW TO fix", "footsteps", "setup the db", "set up the db", "set  up", "installation",
         "walk me through it", "Walk Me Through", "how do it", "\u201chow to\u201d quoted", "tell me the steps.",
         "ſteps please", "İnstall now", "steps_x", "stepsé", "steps\u2014now", "", "nothing here"]
+PASTED = "\n".join(f"{n}. the next steps again, NOTHING WORKS, install line {n}" for n in range(30))      # over hookkit.ASK_LONG
+PASTES = ["What do you make of this?\n\n" + PASTED + "\n\nThanks", "how to fix this again?\n\n" + PASTED, PASTED,
+          "Look:\n```\n" + "how to install again\n" * 80 + "```\nIt runs", "one\n\nthe steps again\n\n" + "\u2022 x\n" * 700 + "\n\nlast",
+          "\u0663) steps again\n" * 90, "1.steps again " * 100, "a\n\n" + "| steps |\n# again\n> wtf\n" * 80 + "\n\n  \n\nend", "\u00e9" * 1190 + " how to",
+          "\u00e9" * 1194 + " how to again", "x\u2028- steps again\n" * 100]
 MOODS = ["fix it", "it is still BROKEN", "doesnt work", "x", "WHY DOES THIS FAIL", "ALPHA BETA", "ALPHA BETA",
          "again!", "AGAİN", "ſame error", "it doesn't work", "nope", "x", "x", "regain", "WTF", "  ", "ÉTAT GRAVE NOW",
          "Ünïcode  Lower  CASE", "ünïcode lower case", "!!", "fine"]
 
 CASES = {
     "guide_steps": ("kits/guide/guide/guide.steps/guide_steps.py", [], plain, lambda t: [
-        *[say(s) for s in SAYS], {"hook_event_name": "UserPromptSubmit"},
+        *[say(s) for s in SAYS + PASTES], {"hook_event_name": "UserPromptSubmit"},
         {"hook_event_name": "UserPromptSubmit", "prompt": 5}], {}),
     "guide_terms": ("kits/guide/guide/guide.terms/guide_terms.py", [], readme, lambda t: [
         say("what is the scope here"), say("scopes and telescope"), say("C++ and CAFÉ"), say(""), say("   "),
@@ -178,7 +196,13 @@ CASES = {
         say("hello"), say("timebox: 30"), *[say("go") for _ in range(5)], say("TIMEBOX: OFF"), say("go"),
         say("timebox: 15min"), say("  timebox:007 go"), say("timebox: off2"), say("timebox: off"),
         say("timebox: \u0663", "s4"), say("TİMEBOX: 2", "s3"), say("go", "s8"), say("go", "s9"), say("go", "s7"),
-        say("go", "s6"), say("go", "s5"), say("timebox: 0", "s2"), say("go", "s2")], {}),
+        say("go", "s6"), say("go", "s5"), say("timebox: 0", "s2"), say("go", "s2"),
+        *[say(f"timebox: {a}", f"t{n}") for n, a in enumerate((
+            "1h", "90m", "1h30", "1.5h", "2 hours", "45 minutes of cleanup", "20, then stop", "30 fix it", "soon", "1.5", "1h 30m",
+            "2 HOURS 5 min.", "off.", "Off;", "it's \"no\" time at all, really", "\u0661h\u0663", "h", "1hx", "1h 5", "5 h", "00h07", "é"))],
+        used("s9"), used("s9"), used("s8"),
+        used("s7"), used("s6"), used("none"),
+        say("go", "s9")], {}),
     "capsule_date": ("kits/remember/capsule/capsule.date/capsule_date.py", ["--hook"], capsules, lambda t: [
         say("capsule: 2000-01-02 old note"), say("capsule: 2999-01-01 future"), say("capsule: 2026-02-30 bad"),
         say("capsule: 0000-01-01 bad"), say("capsule: \u0662\u0660\u0662\u0666-01-01 arabic"),
@@ -195,7 +219,7 @@ CASES = {
         say("p", "\udfff"),                     # a lone surrogate kept as json.dumps writes it (fuzz, 2026-12-13)
         say("x\ud800\ud800y\ud800A", "z2")], {}),    # a high half alone: the \u after it is read on its own
     "watch_mood": ("kits/watch/watch/watch.mood/watch_mood.py", [], plain, lambda t: [
-        *[say(m) for m in MOODS], *[say("same error", f"m{n}") for n in range(22)], say("again", "m0"),
+        *[say(m) for m in MOODS], *[say(p, f"p{n}") for n, p in enumerate(PASTES)], *[say("same error", f"m{n}") for n in range(22)], say("again", "m0"),
         say("again", ""), lambda: state(t, "watch-mood.json", {"s1": {"seen": "x", "gap": 3}}), say("hi"),
         lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": "3"}}), say("hi"),
         lambda: state(t, "watch-mood.json", {"s1": {"seen": [], "gap": 8.5}}), say("again"),

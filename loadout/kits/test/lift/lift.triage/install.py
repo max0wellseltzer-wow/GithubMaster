@@ -1,4 +1,4 @@
-"""lift.triage: `triage.py <file>` lists every numeric claim in a file by code, with the five-bin sheet for a second reader.
+"""lift.triage: `triage.py --fails < test.log` splits a red run into new and known failures; `triage.py <file>` lists its numbers.
 
     python -B install.py <repo>          copies triage.py to <repo>/.claude/hooks/ (run it: python .claude/hooks/triage.py <file>)
     python -B install.py --selftest      triage.py's own selftest

@@ -10,8 +10,9 @@ gist. This script is the only writer a helper gets, and it refuses the whole pat
 fault) when any of these holds:
   - the patch is not an object of non-empty strings, or a text is over 200 characters or holds a line break;
   - a card id is not a file git tracks, or a folder (written with a trailing /) that holds one;
-  - a text names a path (a word with a / in it, or ending in a known extension: .py .md .json .toml .txt .sh .yml)
-    that is not a tracked file or folder.
+  - a text names a path that is not a tracked file or folder. A path is a word with a / in it that ends in a file
+    ending or a /, or begins with a folder of this repo (so `and/or` and `client/server` are words), or a bare name with
+    a known extension (.py .md .json .toml .txt .sh .yml), which may be tracked in any folder (`__init__.py`).
 A symbol or a group card id is refused too: only files and folders have a lasting id. An accepted patch replaces
 the kept text for the card ids it names and leaves the rest; the file is written whole, then swapped in.
 Why: ticket 19, card 28: the lead should answer the next question about a folder from the patched card, not from a
@@ -42,12 +43,17 @@ def tracked_paths(repo: Path) -> set:
     return set(filter(None, done.stdout.decode("utf-8", "replace").split("\0")))
 
 
+def is_path(named: str, folders: set) -> bool:
+    """A word with a / in it that means a place: it ends in a file ending or a /, or begins with a folder of the repo."""
+    return bool(re.search(r"\w/$|\.[A-Za-z]\w{0,5}$", named)) or named.split("/")[0] + "/" in folders
+
+
 def refusals(patch, tracked: set) -> list:
     """One line a fault; an empty list means the patch may be applied."""
     if not isinstance(patch, dict) or not patch:
         return ["the patch is not a non-empty JSON object of card id to text"]
     folders = {"/".join(p.split("/")[:n]) + "/" for p in tracked for n in range(1, p.count("/") + 1)}
-    faults = []
+    names, faults = {p.rsplit("/", 1)[-1] for p in tracked}, []
     for card, text in patch.items():
         if not isinstance(text, str) or not text.strip():
             faults.append(f"{card}: the text is not a non-empty string")
@@ -56,7 +62,9 @@ def refusals(patch, tracked: set) -> list:
             faults.append(f"{card}: the text is over {LIMIT} characters or holds a line break")
         if card not in tracked and card not in folders:
             faults.append(f"{card}: not a tracked file or a folder that holds one")
-        for named in NAMED.findall(text):
+        for named in filter(None, (n.rstrip(".") for n in NAMED.findall(text))):
+            if "/" in named and not is_path(named, folders) or "/" not in named and named in names:
+                continue
             if named not in tracked and named not in folders and named.rstrip("/") + "/" not in folders:
                 faults.append(f"{card}: the text names {named}, which is not tracked")
     return faults

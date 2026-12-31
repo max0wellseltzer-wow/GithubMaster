@@ -1,0 +1,7 @@
+# Several Claude sessions on one machine, run the way a CPU runs programs: a file, a git tree, the cores and the memory have one
+# owner at a time, the rest wait their turn, and a running session can be told something mid-turn (`ghm cpu`). Nothing is
+# said to a session until two collide. With it, two pieces for the slow commands a session starts itself: one that was
+# slow last time is sent to the background, one that failed the same way three times is stopped. Not measured with a model.
+kits/limit/run/run.cpu
+kits/limit/slow/slow.background
+guards/breaker/breaker.trip

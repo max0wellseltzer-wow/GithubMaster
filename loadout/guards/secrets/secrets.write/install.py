@@ -15,7 +15,7 @@ import settings_merge  # noqa: E402
 
 
 def install(repo: Path) -> None:
-    settings_merge.kit(HERE, repo, "secrets_write.py", {"PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell"})
+    settings_merge.kit(HERE, repo, "secrets_write.py", {"PreToolUse": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor"})
 
 
 if __name__ == "__main__":

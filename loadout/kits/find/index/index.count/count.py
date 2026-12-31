@@ -8,8 +8,9 @@
 `real` sends the text as the only message of a call with no tools, no settings and a one-line system prompt, reads
 the input tokens the reply reports (fresh, cache-written and cache-read together) and takes away the same for a
 one-character message, measured three times: the middle one is used and their spread is printed as the noise.
-`fit` explains those counts by five things code can count (words, digits, punctuation marks, line breaks, bytes
-outside ASCII), tests the fit on each file while leaving that file out, and keeps the worst miss beside the fit in
+`fit` explains those counts by seven things code can count (words, digits, punctuation marks, line breaks,
+characters outside ASCII, letters, spaces), leaves out files under 500 bytes (one token off is a large share of
+them), tests the fit on each file while leaving that file out, and keeps the worst miss beside the fit in
 .claude/count-fit.json. `estimate` refuses when there is no fit or its worst miss was over --within percent.
 A count is the model's named by --model; another model may count differently. Standard library only.
 Carries the days-since-read column from index.size (folded 2026-12-18): `folders` costs no call; it says so when the
@@ -29,7 +30,8 @@ sys.path[:0] = [str(HERE)] + [str(p / "kits") for p in HERE.parents if p.name ==
 from hookkit import ask  # noqa: E402
 
 KEPT = Path(".claude") / "count-fit.json"
-PARTS = (r"[A-Za-z_]+", r"[0-9]", r"[^\w\s]", r"\n", r"[^\x00-\x7f]")
+PARTS = (r"[A-Za-z_]+", r"[0-9]", r"[^\w\s]", r"\n", r"[^\x00-\x7f]", r"[A-Za-z_]", r"[ \t]")
+LEAST = 500                                                # bytes: a shorter text is not fitted
 
 
 def sent(text: str, model: str) -> int:
@@ -110,7 +112,10 @@ def folders(root: Path, now: float | None = None) -> list:
 
 
 def fit(texts: list[str], counts: list[int]) -> dict:
-    """The weights, and the worst miss in percent when each text is estimated by a fit that never saw it."""
+    """The weights, and the worst miss in percent when each text is estimated by a fit that never saw it. Texts under
+    LEAST bytes are left out."""
+    pairs = [(text, count) for text, count in zip(texts, counts) if len(text.encode("utf-8", "replace")) >= LEAST]
+    texts, counts = [text for text, _ in pairs], [count for _, count in pairs]
     rows = [traits(text) for text in texts]
     misses = []
     for i, row in enumerate(rows):
@@ -158,8 +163,8 @@ if __name__ == "__main__":
         print(f"{count:>9,} tokens ({a.model}; {size:,} bytes, {size / max(count, 1):.2f} bytes a token)  {path}")
     print(f"noise: three counts of the same one-character message lay {noise} tokens apart")
     if a.verb == "fit":
-        if len(texts) < 10:
-            sys.exit("REFUSED: a fit needs at least 10 files; nothing was kept.")
+        if sum(len(text.encode("utf-8", "replace")) >= LEAST for text in texts) < 10:
+            sys.exit(f"REFUSED: a fit needs at least 10 files of {LEAST} bytes or more; nothing was kept.")
         kept = {**fit(texts, counts), "model": a.model}
         KEPT.parent.mkdir(parents=True, exist_ok=True)
         KEPT.write_text(json.dumps(kept), encoding="utf-8")

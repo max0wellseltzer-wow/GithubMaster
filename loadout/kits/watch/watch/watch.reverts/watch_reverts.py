@@ -5,6 +5,8 @@
 
 Looks at the last 200 commits. Lists commits whose subject starts with Revert or whose message says
 "This reverts commit", and pairs where a later commit's diff of a file is the earlier one's with + and - swapped.
+Blank lines and lines under SHORT characters are alike everywhere, so a pair of only such lines counts only when the
+file went back to exactly what it was.
 """
 
 from __future__ import annotations
@@ -22,12 +24,13 @@ import watch_churn as churn  # noqa: E402
 
 LAST = 200
 SHOWN = 8
+SHORT = 4
 
 
 def inverse(top, found) -> list:
     """[(earlier, later, file)]: later's added/removed lines are exactly earlier's removed/added lines."""
     seen, pairs = {}, []
-    for rec in reversed(kit.git(top, "log", f"-{LAST}", "-p", "--format=%x01%H").split("\x01")[1:]):
+    for rec in reversed(kit.git(top, "log", f"-{LAST}", "-p", "--format=%x01%H", given=churn.HERE_ONLY).split("\x01")[1:]):
         sha, _, diff = rec.partition("\n")
         for part in diff.split("diff --git ")[1:]:
             rel = part.split("\n", 1)[0].rsplit(" b/", 1)[-1]
@@ -36,8 +39,10 @@ def inverse(top, found) -> list:
             gone = sorted(r[1:] for r in rows if r[:1] == "-" and not r.startswith("---"))
             if not add and not gone:
                 continue
-            pairs += [(old, sha, rel) for old, a, g in seen.get(rel, []) if a == gone and g == add]
-            seen.setdefault(rel, []).append((sha, add, gone))
+            blobs = next((r[6:].split()[0].split("..") for r in rows if r.startswith("index ")), ["", "?"])
+            weak = all(len(r.strip()) < SHORT for r in add + gone)
+            pairs += [(old, sha, rel) for old, a, g, was in seen.get(rel, []) if a == gone and g == add and (not weak or was == blobs[1])]
+            seen.setdefault(rel, []).append((sha, add, gone, blobs[0]))
     return pairs
 
 
@@ -49,10 +54,11 @@ def render(top) -> str:
     for old, new, rel in inverse(top, found):
         if old in by and new in by and by[new] not in named:
             lines.append(f"  {by[new]['iso'][:10]} undid {by[old]['iso'][:10]} on {rel}: {by[old]['subject']} -> {by[new]['subject']}")
+    short = [churn.shallow(top)] * bool(churn.shallow(top))
     if not lines:
-        return f"[watch.reverts] nothing backed out in the last {LAST} commits"
+        return "\n".join([f"[watch.reverts] nothing backed out in the last {LAST} commits"] + short)
     more = [f"  ... and {len(lines) - SHOWN} more"] * (len(lines) > SHOWN)
-    return "\n".join([f"[watch.reverts] {len(lines)} thing(s) tried and backed out"] + lines[:SHOWN] + more)
+    return "\n".join([f"[watch.reverts] {len(lines)} thing(s) tried and backed out"] + lines[:SHOWN] + more + short)
 
 
 def selftest() -> int:
@@ -66,6 +72,15 @@ def selftest() -> int:
     bad += ["explicit revert missed"] * ('revert: Revert "add g"' not in text)
     bad += ["exact inverse missed"] * ("try b -> drop it again" not in text)
     bad += ["plain commit listed"] * ("add a ->" in text)
+    # one blank line added here, another one taken out there: nothing was tried and backed out
+    churn.put(top, "d.md", "one\ntwo\n\nthree\n", "docs")
+    churn.put(top, "d.md", "one\n\ntwo\n\nthree\n", "air above two")
+    churn.put(top, "d.md", "one\n\ntwo\nthree\n", "less air below")
+    churn.put(top, "d.md", "one\n\ntwo\nthree\n}\n", "a bracket")
+    text = render(top)
+    bad += [f"blank lines moved about were called an undo: {text}"] * ("air above two" in text)
+    churn.put(top, "d.md", "one\n\ntwo\nthree\n", "no bracket")
+    bad += ["a short line taken back exactly was missed"] * ("a bracket -> no bracket" not in render(top))
     inst = HERE / "install.py"                     # the installer: files it places, hook events it wires
     if inst.is_file():
         import json as js

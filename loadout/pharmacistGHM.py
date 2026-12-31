@@ -26,10 +26,12 @@ Findings (each line reads `<point>  <what is wrong>  needle: <command>`):
               files or packages) that no manifest declares
   unused      a declared, non-dev dependency that no tracked .py file imports (distribution -> import names come
               from importlib.metadata when installed, else the name lowercased with '-' as '_', plus COMMON)
-  missing     declared and not installed in the running interpreter
+  missing     declared and not installed (where: below)
   mismatch    an exact pin (==X) differs from the installed version
 
-The installed set is the running interpreter's: run it with the workspace's own python to judge that workspace.
+The installed set is that of .venv or venv in the repo (a worktree: in its main checkout) or of the environment the
+session has turned on (VIRTUAL_ENV), read from its files; with none of these, the running interpreter's. Where poetry
+or pipenv keep the environment elsewhere there are no findings: what it holds, and under which names, cannot be seen.
 Cost to a session: 0 bytes while the prescriptions are right; one line per finding, once a day.
 """
 
@@ -40,6 +42,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import tomllib
@@ -143,6 +146,8 @@ def imports(repo: Path) -> tuple[dict, set]:
         own.add(path.stem)
         if rel.parts[0] == "src" and len(rel.parts) > 2:
             own.add(rel.parts[1])
+        if path.name == "__init__.py" and len(rel.parts) > 1:      # a package anywhere (tests/test_x/) is the repo's own
+            own.add(rel.parts[-2])
         try:
             tree = ast.parse(path.read_bytes())
         except (OSError, SyntaxError, ValueError, RecursionError):
@@ -156,6 +161,8 @@ def imports(repo: Path) -> tuple[dict, set]:
             if isinstance(node, ast.Try) and any(h.type is None or any(isinstance(n, ast.Name) and n.id in OPTIONAL_CATCH
                                                                        for n in ast.walk(h.type)) for h in node.handlers):
                 optional |= {id(n) for part in node.body for n in ast.walk(part)}
+            if isinstance(node, ast.If) and "TYPE_CHECKING" in {getattr(n, "id", getattr(n, "attr", "")) for n in ast.walk(node.test)}:
+                optional |= {id(n) for part in node.body for n in ast.walk(part)}      # read by a type checker, never run
         # a file that puts a folder on sys.path imports its neighbours by name: one not installed is taken as theirs
         paths_edited = any(isinstance(n, ast.Attribute) and n.attr in ("insert", "append") and isinstance(n.value, ast.Attribute)
                            and n.value.attr == "path" for n in nodes)
@@ -202,13 +209,61 @@ def installed_modules() -> dict:
     return {mod: list(dists) for mod, dists in _INSTALLED[key].items()}
 
 
+def environment(repo: Path) -> Path | None:
+    """The project's own Python environment: .venv or venv here, or in the main checkout when this is a worktree,
+    else the one the session has turned on. None: the running interpreter's."""
+    shared = common(repo)
+    for top in dict.fromkeys([repo] + ([shared.parent] if shared and shared.name == ".git" else [])):
+        for name in (".venv", "venv"):
+            if (top / name / "pyvenv.cfg").is_file():
+                return top / name
+    active = Path(os.environ.get("VIRTUAL_ENV") or os.devnull)
+    return active if (active / "pyvenv.cfg").is_file() else None
+
+
+def held_in(env: Path) -> tuple[dict, dict]:
+    """({import name: distributions}, {normalized distribution: version}) of an environment's site-packages, read from
+    its files: its Python is not started."""
+    sites = [str(p) for p in (*env.glob("lib/python*/site-packages"), *env.glob("Lib/site-packages"))]
+    mods, versions = {}, {}
+    for dist in metadata.distributions(path=sites) if sites else []:
+        name = dist.metadata["Name"]
+        if not name:
+            continue
+        versions.setdefault(norm(name), dist.version)
+        tops = (dist.read_text("top_level.txt") or "").split() or \
+            {f.parts[0].split(".")[0] for f in dist.files or [] if f.suffix in (".py", ".so", ".pyd") and f.parts[0] != ".."}
+        for top in tops:
+            mods.setdefault(top, []).append(name)
+    try:
+        shares = re.search(r"include-system-site-packages\s*=\s*true", (env / "pyvenv.cfg").read_text(encoding="utf-8"), re.I)
+    except OSError:
+        shares = None
+    if shares:
+        for mod, dists in installed_modules().items():
+            mods.setdefault(mod, dists)
+            for dist in dists:
+                try:
+                    versions.setdefault(norm(dist), metadata.version(dist))
+                except metadata.PackageNotFoundError:
+                    pass
+    return mods, versions
+
+
 def findings(repo: Path) -> list[str]:
     repo = Path(repo).resolve()
     declared = manifests(repo)
     if declared is None:
         return []
+    env = environment(repo)
+    if env is None and any((repo / f).is_file() for f in ("poetry.lock", "Pipfile", "Pipfile.lock")):
+        return []       # poetry and pipenv keep the environment in a folder of their own: what it holds, and under which names, is not seen
     used, own = imports(repo)
-    mods = installed_modules()
+    mods, versions = held_in(env) if env else (installed_modules(), None)
+    pip = "pip install"
+    if env:
+        tool = next((env / d / n for d, n in (("bin", "pip"), ("Scripts", "pip.exe")) if (env / d / n).is_file()), None)
+        pip = f"{tool.relative_to(repo) if tool.is_relative_to(repo) else tool} install" if tool else f"uv pip install --python {env}"
     names_of: dict = {key: {key, COMMON.get(key, key)} for key in declared}
     for mod, dists in mods.items():
         for dist in dists:
@@ -216,26 +271,29 @@ def findings(repo: Path) -> list[str]:
                 names_of[norm(dist)].add(mod)
     owner = {n: key for key, names in names_of.items() for n in names}
     found = []
+    in_toml = (repo / "pyproject.toml").is_file() and not list(repo.glob("requirements*.txt"))
     for mod, where in sorted(used.items()):
         if mod in sys.stdlib_module_names or mod in own or mod in owner or norm(mod) in owner:
             continue
         dist = mods.get(mod, [mod])[0]
         found.append(f"undeclared  {mod} is imported by {where} and no manifest declares it  "
-                     f"needle: `echo {dist} >> requirements.txt`")
+                     + (f'needle: add "{dist}" to dependencies in pyproject.toml' if in_toml else f"needle: `echo {dist} >> requirements.txt`"))
     for key, (name, pin, dev, source) in sorted(declared.items()):
         if not dev and not any(n in used for n in names_of[key]):
             edit = f"`sed -i '/^{name}/d' {source}`" if source.endswith(".txt") else f'delete "{name}" from {source}'
             found.append(f"unused      {name} is declared in {source} and no .py file imports it  needle: {edit}")
         try:
-            have = metadata.version(name)
+            have = metadata.version(name) if versions is None else versions.get(key)
         except metadata.PackageNotFoundError:
-            found.append(f"missing     {name} is declared in {source} and not installed here  needle: `pip install {name}`")
-            continue
+            have = None
         except Exception:
+            continue
+        if have is None:
+            found.append(f"missing     {name} is declared in {source} and not installed {f'in {env.name}' if env else 'here'}  needle: `{pip} {name}`")
             continue
         if pin and pin != have:
             found.append(f"mismatch    {name} is pinned =={pin} in {source} and {have} is installed  "
-                         f"needle: `pip install {name}=={pin}`")
+                         f"needle: `{pip} {name}=={pin}`")
     return found
 
 
@@ -283,6 +341,7 @@ def start() -> int:
 
 def selftest() -> int:
     """Each finding planted in a throwaway repo is found alone; a clean one shows none; a start tells once."""
+    os.environ.pop("VIRTUAL_ENV", None)
     os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")   # fixtures answer to no machine's git config (2026-12-05)
     import tempfile
     cases, have = [], []
@@ -317,6 +376,11 @@ def selftest() -> int:
         (repo / "late.py").write_text("try:\n    import zz_undeclared_mod\nexcept ImportError:\n    pass\n")
         add()
         cases.append(("an import under try/except ImportError is optional, not undeclared", names() == []))
+        (repo / "late.py").write_text("import typing as t\nif t.TYPE_CHECKING:\n    import zz_undeclared_mod\nfrom zz_tests.help import x\n")
+        (repo / "tests" / "zz_tests").mkdir(parents=True)
+        (repo / "tests" / "zz_tests" / "__init__.py").write_text("")
+        add()
+        cases.append(("an import only a type checker reads, and a package in tests/, are not undeclared", names() == []))
         (repo / "late.py").write_text("import zz_written_mod\n")
         (repo / "install.py").write_text("from pathlib import Path\nPath('hooks', 'zz_written_mod.py').write_text('')\n")
         add()
@@ -356,6 +420,35 @@ def selftest() -> int:
         (repo / "pyproject.toml").write_text(
             f'[project]\nname="t"\nversion="0"\ndependencies=["{a}=={av}"]\n[project.optional-dependencies]\nx=["{b}"]\n')
         cases.append(("pyproject dependencies and extras are read", names() == []))
+        # a project with its own environment is judged by that one, not by the Python that runs the hook
+        site = repo / ".venv" / "lib" / "python3.12" / "site-packages"
+        def put(name, version, module):
+            (site / f"{name}-{version}.dist-info").mkdir(parents=True)
+            (site / f"{name}-{version}.dist-info" / "METADATA").write_text(f"Metadata-Version: 2.1\nName: {name}\nVersion: {version}\n")
+            (site / f"{name}-{version}.dist-info" / "RECORD").write_text(f"{module}/__init__.py,,\n{name}-{version}.dist-info/METADATA,,\n../../../bin/{module},,\n")
+        put("zz-own-pkg", "2.0", "zz_own_import")
+        (site / "zz_own_import").mkdir()
+        (site / "zz_own_import" / "__init__.py").write_text("")
+        (repo / ".venv" / ".gitignore").write_text("*\n")
+        (repo / ".venv" / "pyvenv.cfg").write_text("include-system-site-packages = false\n")
+        (repo / "pyproject.toml").write_text('[project]\nname="t"\nversion="0"\ndependencies=["zz-own-pkg==2.0"]\n')
+        (repo / "app.py").write_text("import zz_own_import\n")
+        add()
+        cases.append(("what .venv holds is installed, under the names it is imported by", names() == []))
+        (repo / "pyproject.toml").write_text(f'[project]\nname="t"\nversion="0"\ndependencies=["zz-own-pkg==3.0", "{a}"]\n')
+        (repo / "app.py").write_text(f"import zz_own_import\nimport {am}\n")
+        add()
+        got = findings(repo)
+        cases.append(("what only the hook's own Python holds is missing from .venv, and a pin is read against .venv",
+                      sorted(g.split()[0] for g in got) == ["mismatch", "missing"] and "2.0 is installed" in "".join(got)))
+        wt = Path(tmp) / "wt"
+        git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-qm", "x", "--", "app.py", "pyproject.toml")
+        git(repo, "worktree", "add", "-q", str(wt))
+        cases.append(("a worktree is judged by the main checkout's .venv", [g.split()[0] for g in findings(wt)] == [g.split()[0] for g in got]))
+        __import__("shutil").rmtree(repo / ".venv")
+        (repo / "poetry.lock").write_text("")
+        cases.append(("an environment poetry keeps elsewhere is not guessed at", names() == []))
+        (repo / "poetry.lock").unlink()
         found = [f"x  y  needle: z {i}" for i in range(2)]
         first, second = report(repo, found), report(repo, found)
         later = report(repo, found, now=time.time() + REMIND + 1)
@@ -363,6 +456,9 @@ def selftest() -> int:
         plain = Path(tmp) / "plain"
         plain.mkdir()
         cases.append(("a folder that is no git checkout is examined without error", findings(plain) == []))
+        gone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), str(Path(tmp) / "gone")], capture_output=True, text=True, timeout=120)
+        cases.append(("a folder that is not there is refused, not called healthy",
+                      gone.returncode == 2 and gone.stdout.startswith("REFUSED:")))
     problems = [label for label, held in cases if not held]
     for line in problems:
         print("  " + line, file=sys.stderr)
@@ -377,6 +473,10 @@ if __name__ == "__main__":
     if "--start" in sys.argv:
         sys.exit(start())
     args = [arg for arg in sys.argv[1:] if not arg.startswith("--")]
+    gone = [arg for arg in args if not Path(arg).is_dir()]
+    if gone:
+        print(f"REFUSED: {gone[0]} is not a folder")
+        sys.exit(2)
     total = 0
     for folder in map(Path, args):
         found = findings(folder)

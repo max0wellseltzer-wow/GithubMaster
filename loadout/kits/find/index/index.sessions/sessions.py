@@ -1,7 +1,8 @@
 """Where did this session see that line, N turns ago? A trigram index over kept transcripts. Standard library only.
 
     python .claude/hooks/sessions.py build <transcript.jsonl> [...] [--db S]    index the lines of each transcript
-    python .claude/hooks/sessions.py find  <words> [-n N] [--db S]              the lines that hold every word
+    python .claude/hooks/sessions.py find  <words> [-n N] [--db S]              the lines that hold every word; with no --db,
+                                                                             this project's transcripts not in the index too
     python .claude/hooks/sessions.py check <transcript.jsonl> [--gap 30]       20 lines seen --gap turns before the end
 
 A transcript is the .jsonl Claude Code keeps under ~/.claude/projects/<folder>/. A turn is one assistant message (the
@@ -10,6 +11,10 @@ text in a prompt, an answer, a tool call or a tool result is indexed once by con
 stored again, and its first sight (session, turn, kind) is the one `find` prints, with how many times it was seen.
 `find` looks the query's rarest trigrams up in one SQLite file, then OPENS each candidate line and keeps only
 those that hold every word, so a decoy that holds a word's trigrams apart is never printed (exact, never fuzzy).
+Without --db it needs no index: this project's transcripts that are newer than the index (all of them when there is
+none) are read as they are, newest first, for LIVE seconds at most, and it says on stderr when some were left out.
+The running session is left out (its question holds the words), and so are the words of the question itself ("what did
+we say last session about X"), while others are left. It writes nothing.
 Output: `<session id first 8> turn <n> <kind> x<seen>: <line cut at 160 characters>`; nothing found exits 1.
 `check` is the card's floor on a real transcript: it takes 20 distinct lines of 25 to 160 characters and four or
 more words from turns at least --gap turns before the last, asks `find` for each by a slice of its words, and
@@ -23,8 +28,11 @@ import argparse
 import array
 import hashlib
 import json
+import os
+import re
 import sqlite3
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -33,6 +41,11 @@ sys.path.insert(0, str(HERE))
 import trigram_index  # noqa: E402  its trigrams() and flat(): one definition of what a trigram is
 
 DB = ".claude/sessions.sqlite"
+LIVE = 2.0                             # seconds `find` may read transcripts that are in no index
+ASKING = set("""a an the i we you it me my our us is was were are do did does have has had can could what which where when who why how that this about
+in on at of for to from with and or say said says saying tell told talk talked spoke speak mention mentioned discuss discussed ask asked see saw seen find
+found search look show remember recall last earlier previous past old older before ago session sessions chat chats conversation conversations
+transcript transcripts""".split())
 SHORT, LONG, RAREST = 4, 2000, 12      # characters: a line under SHORT is not indexed; over LONG is cut; trigrams looked up
 
 
@@ -127,6 +140,48 @@ def lines_holding(db_path: Path, words: list, top: int = 10) -> list:
     return sorted(out, key=lambda r: r[1])[:top]
 
 
+def transcripts_here(since: float = 0.0) -> list:
+    """This project's kept transcripts changed after `since`, newest first, the running session's left out."""
+    top = Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
+    found = [(p.stat().st_mtime, p) for p in folder.glob("*.jsonl") if p.stem != os.environ.get("CLAUDE_CODE_SESSION_ID")]
+    return [p for when, p in sorted(found, reverse=True) if when > since]
+
+
+def running_lines(transcripts: list, words: list) -> tuple:
+    """(lines that hold every word, transcripts not reached in LIVE seconds), read from the transcripts themselves."""
+    wanted, held, end = [trigram_index.flat(w) for w in words if trigram_index.flat(w)], {}, time.monotonic() + LIVE
+    for at, transcript in enumerate(transcripts):
+        if time.monotonic() > end:
+            return [tuple(row) for row in held.values()], len(transcripts) - at
+        for turn, kind, line in turn_lines(transcript):
+            if time.monotonic() > end + LIVE:                    # one huge transcript: what it gave so far, and it counts as left out
+                return [tuple(row) for row in held.values()], len(transcripts) - at
+            if line in held:
+                held[line][3] += 1
+            elif wanted and all(w in trigram_index.flat(line) for w in wanted):
+                held[line] = [transcript.stem, turn, kind, 1, line]
+    return [tuple(row) for row in held.values()], 0
+
+
+def find(words: list, top: int, db_path: Path | None) -> tuple:
+    """(lines, transcripts left out): from the index named, or from this project's index and what is newer than it."""
+    if db_path is not None:
+        return lines_holding(db_path, words, top), 0
+    words = [w for w in words if w.lower().strip("?!.,") not in ASKING] or words
+    db_path = Path(DB)
+    past = transcripts_here(db_path.stat().st_mtime if db_path.is_file() else 0.0)
+    if not past or db_path.is_file():
+        got = lines_holding(db_path, words, 1000)
+    else:
+        got = []
+    more, left = running_lines(past, words)
+    if not got and not more and any(" " in w.strip() for w in words):        # one argument with several words: each by itself
+        return find(" ".join(words).split(), top, None)
+    known = {row[4] for row in got}
+    return sorted(got + [row for row in more if row[4] not in known], key=lambda r: r[1])[:top], left
+
+
 def floor_check(transcript: Path, gap: int, db_path: Path) -> tuple:
     """(lines asked, lines found at the right turn) for up to 20 lines seen at least `gap` turns before the end."""
     rows = list(turn_lines(transcript))
@@ -161,7 +216,7 @@ def main() -> int:
     c.add_argument("transcript")
     c.add_argument("--gap", type=int, default=30)
     for p in (b, f, c):
-        p.add_argument("--db", type=Path, default=Path(DB))
+        p.add_argument("--db", type=Path, default=None if p is f else Path(DB))
     a = ap.parse_args()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if a.do == "build":
@@ -174,7 +229,9 @@ def main() -> int:
             asked, right = floor_check(Path(a.transcript), a.gap, Path(tmp) / "c.sqlite")
         print(f"{right} of {asked} lines seen at least {a.gap} turns before the end were found at the right turn")
         return 0 if asked == 20 and right == 20 else 1
-    got = lines_holding(a.db, a.words, a.n)
+    got, left = find(a.words, a.n, a.db)
+    if left:
+        print(f"sessions: {left} older transcripts not looked at; `sessions.py build <transcripts>` indexes them", file=sys.stderr)
     for session, turn, kind, seen, text in got:
         print(f"{session[:8]} turn {turn} {kind} x{seen}: {text[:160]}")
     return 0 if got else 1

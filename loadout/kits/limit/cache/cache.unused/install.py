@@ -1,4 +1,4 @@
-"""cache.unused: Lists start-file sections whose heading words never appear in the last N session transcripts.
+"""cache.unused: Lists the blocks of start text no session acted on in the last N transcripts.
 
     python -B install.py <repo>          copies unused.py to <repo>/.claude/hooks/; writes nothing else
     python -B install.py --selftest      proves the copy on a temp folder; exit 0 means it works

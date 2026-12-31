@@ -4,7 +4,8 @@
     python trace_frames.py --selftest
 
 A deep traceback through site-packages or the standard library is mostly frames nobody edits. Frames whose file
-is inside the checkout (or is a relative path) are kept with their code line; each run of other frames becomes
+is inside the checkout (or is a relative path) are kept with their code line, unless it is an installed package kept
+there (LIBRARY: site-packages, a virtual environment, node_modules); each run of other frames becomes
 one line, `  ... N library frames ...`. The exception line(s) after the frames stay whole. Only when the cut saves
 MIN bytes or more. A command ending ` # all`, an interrupted command and other tools pass untouched.
 """
@@ -23,18 +24,27 @@ import hookkit as kit  # noqa: E402
 
 MIN = 1000          # bytes the cut must save
 FRAME = re.compile(r'^  File "([^"]*)", line \d+')
+LIBRARY = {"site-packages", "dist-packages", "node_modules", ".venv", "venv", ".tox", ".nox"}   # folders of a checkout that hold others' code
 
 
 def inside(path: str, top: Path) -> bool:
     """A frame's file is the repo's own: relative, or under the repo as written or once both are resolved (on macOS
     /var is /private/var; on Windows a temp folder can be the short RUNNER~1; a traceback names files as invoked)."""
     rooted = Path(path).is_absolute() or re.match(r"[A-Za-z]:[\\/]|[\\/]", path)   # /usr/... is not absolute to Windows
-    if not rooted or top in Path(path).parents:
-        return True
+    if not rooted:
+        return own(Path(path))
+    if top in Path(path).parents:
+        return own(Path(path).relative_to(top))
     try:
-        return top.resolve() in Path(path).resolve().parents
-    except OSError:
+        return own(Path(path).resolve().relative_to(top.resolve()))
+    except (OSError, ValueError):
         return False
+
+
+def own(rel: Path) -> bool:
+    """A path in the checkout is its own code, not a package installed there. Only the part below the checkout counts:
+    a project may itself live under a folder called venv."""
+    return not LIBRARY.intersection(rel.parts)
 
 
 def shorten(text: str, top: Path) -> str:
@@ -104,6 +114,13 @@ def selftest() -> int:
     bad += ["runs of library frames not counted apart"] * (shorten(split, top).split("\n")[1:2] != ["  ... 2 library frames ..."]
                                                            or shorten(split, top).count("library frames") != 2
                                                            or "  ... 1 library frames ..." not in shorten(split, top))
+    for folder in (".venv/lib/python3.11/site-packages/pkg", "node_modules/x", "venv/lib/python3.11"):
+        for at in (f"{top}/{folder}", folder):
+            deep = "".join(f'  File "{at}/mod{n}.py", line {n}, in run\n    return call_{n}(x, y, z, extra=1)\n' for n in range(14))
+            cut = shorten(f"Traceback (most recent call last):\n{mine}{deep}ValueError: bad", top)
+            bad += [f"a library kept in the project ({at}) was taken for its own code"] * ("... 14 library frames" not in cut or "app/main.py" not in cut)
+    here = kit.sandbox() / "venv" / "app"                    # a project that lives under a folder called venv is not a library
+    bad += ["a project under a folder called venv lost its own frames"] * (not inside(f"{here}/main.py", here))
 
     def sized(pad):
         return f'Traceback (most recent call last):\n  File "/usr/lib/python3/x.py", line 1, in f\n    {"c" * pad}\nValueError: z'

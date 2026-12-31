@@ -117,8 +117,8 @@ def stage(name: str, repo: Path) -> None:
         after[name][0].write_text(after[name][1], encoding="utf-8")
 
 
-def play(name: str, base: Path, hooks: dict, env: dict) -> str:
-    """What the piece says at the end of one scene."""
+def play(name: str, base: Path, hooks: dict, env: dict, start=lambda line: {"args": line, "shell": True}) -> str:
+    """What the piece says at the end of one scene. `start`: a command line -> what subprocess.run needs to run it (vaccineGHM's knows Windows)."""
     with tempfile.TemporaryDirectory(prefix="crime", ignore_cleanup_errors=True) as tmp:
         repo, home, log, said = Path(tmp) / "repo", Path(tmp) / "home", Path(tmp) / "t.jsonl", []
         shutil.copytree(base, repo, symlinks=True)
@@ -134,7 +134,7 @@ def play(name: str, base: Path, hooks: dict, env: dict) -> str:
                     continue
                 for command in (h["command"] for h in group["hooks"] if h.get("command")):
                     try:
-                        done = subprocess.run(command.replace("${CLAUDE_PROJECT_DIR}", str(repo)), shell=True, cwd=repo, env=env,
+                        done = subprocess.run(**start(command.replace("${CLAUDE_PROJECT_DIR}", str(repo))), cwd=repo, env=env,
                                               capture_output=True, timeout=30, input=json.dumps(event).encode())
                     except subprocess.TimeoutExpired:
                         continue
@@ -161,7 +161,11 @@ def notices(piece: Path) -> dict[str, str] | None:
         if not set(hooks) & set(ON):
             return None
         git("config", "--unset", "core.hooksPath"), git("add", "-A"), git("commit", "-q", "-m", "tools")
-        heard = {name: play(name, base, hooks, env) for name in scenes(base)}
+        return told({name: play(name, base, hooks, env) for name in scenes(base)})
+
+
+def told(heard: dict[str, str]) -> dict[str, str]:
+    """Of what was said at each scene, the scenes where a line was said that no innocent scene hears."""
     lines = lambda text: {re.sub(r"\d+", "#", line) for line in text.splitlines()}     # a clock or a count is no notice  # noqa: E731
     dull = {line for name, text in heard.items() if name.startswith("innocent") for line in lines(text)}
     return {name: text for name, text in heard.items() if not name.startswith("innocent") and lines(text) - dull}

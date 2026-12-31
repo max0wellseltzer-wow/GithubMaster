@@ -9,7 +9,7 @@ cost: each session's first prompt, and every request's usage weighed by list pri
 (usage_window.py's weights, "input-token equivalents"; budget.window's file, copied beside this one). At a session's
 first prompt (and the first after a /clear), its words (four letters or more, common words left out) are matched
 against every earlier session's first prompt in this repo's transcript folder; a past session matches when at least
-MATCH of the smaller set of words is shared. When three or more match and their median cost is at least
+MATCH of the smaller set of words, and at least SHARED words, are the same (as recall.again asks). When three or more match and their median cost is at least
 GHM_PRICE_TAG (default 3M), the session is told once: the median, the dearest match, and the prompts they answered
 (cut), so it can say so to the owner before it starts. It is also told the cheaper road those sessions show: when
 the cheapest match cost less than half the median, what it did that the dearest did not (its model, its helpers, its
@@ -35,7 +35,8 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "budget.window")]          # installed, then in GithubMaster
 import usage_window  # noqa: E402
 
-MATCH = 0.5
+MATCH = 0.7
+SHARED = 4
 LEAST = 3
 DEFAULT = 3_000_000
 HOME = Path(tempfile.gettempdir()) / "ghm-price-tag"
@@ -120,9 +121,7 @@ def past(folder: Path, skip: str, home: Path = HOME) -> list[tuple[str, float, d
 
 def matches(prompt: str, found: list[tuple]) -> list[tuple]:
     mine = words(prompt)
-    if len(mine) < 3:
-        return []
-    return [hit for hit in found if (theirs := words(hit[0])) and len(mine & theirs) >= MATCH * min(len(mine), len(theirs))]
+    return [hit for hit in found if (theirs := words(hit[0])) and len(mine & theirs) >= max(SHARED, MATCH * min(len(mine), len(theirs)))]
 
 
 PLAIN = "plan first, name the files, a small-model helper for the wide reading, /clear between parts"
@@ -209,6 +208,7 @@ def selftest() -> int:
     bad += ["like-cost matches were not handed the plain road"] * (PLAIN not in said)
     bad += ["a window with room was told it has none"] * ("resets at" in said)
     bad += ["the second prompt of a session was priced again"] * bool(ask("please migrate the billing invoices", "now1"))
+    bad += ["a small job that shares three words with dear ones was priced"] * bool(ask("rename billing postgres module", "now8"))
     bad += ["a cheap task was priced"] * bool(ask("fix the typo in the README heading", "now2"))
     bad += ["a task like none before was priced"] * bool(ask("draw a picture of a lighthouse at night", "now3"))
     bad += ["the session's own transcript was counted"] * any(hit[0].endswith(" 0") for hit in past(folder, "old0", root / "state"))
@@ -241,7 +241,7 @@ if __name__ == "__main__":
         threshold = DEFAULT
     if sys.argv[1:] and not sys.argv[1].startswith("-"):
         slug = re.sub(r"[^A-Za-z0-9]", "-", str(Path(os.environ.get("CLAUDE_PROJECT_DIR") or ".").resolve()))
-        for text, cost in matches(" ".join(sys.argv[1:]), past(Path.home() / ".claude" / "projects" / slug, "")):
+        for text, cost, _ in matches(" ".join(sys.argv[1:]), past(Path.home() / ".claude" / "projects" / slug, "")):
             print(f"{cost / 1e6:6.2f}M  {' '.join(text.split())[:110]}")
         sys.exit(0)
     try:

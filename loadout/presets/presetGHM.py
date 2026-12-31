@@ -79,6 +79,16 @@ def presets() -> dict:
     return {path.stem: json.loads(path.read_text(encoding="utf-8")) for path in found}
 
 
+def preset_named(name: str) -> dict:
+    """One preset, or a refusal that names the ones it is close to (`ghm preset show keeel` was a KeyError's traceback)."""
+    import difflib
+    found = presets()
+    if name in found:
+        return found[name]
+    near = difflib.get_close_matches(name.lower(), found, n=3, cutoff=0.6)
+    raise SystemExit(f"REFUSED: there is no preset named {name!r}." + (f" Did you mean {' or '.join(near)}?" if near else "") + " All: ghm preset list")
+
+
 def outside(preset: dict, repo: Path | None = None, home: Path | None = None) -> list[str]:
     """Check on this PC what the preset needs from outside the repo, programs aside (readyGHM checks those):
     `plugin:<name@marketplace>` switched on (the repo's own switch wins over Max's settings), `hand:` told."""
@@ -127,10 +137,27 @@ def apply(name: str, repo: Path, root: Path = G, without: tuple[str, ...] = ()) 
             if run([sys.executable, "-B", str(folder / "install.py"), str(repo), *options]):
                 raise SystemExit(f"STOPPED at {folder.relative_to(root).as_posix()}: fix what it says and apply again; nothing is installed twice.")
             said.append(f"installed  {folder.relative_to(root).as_posix()}")
+    said += drop(preset.get("dropped", []), repo, root)
     sys.path.insert(0, str(G))
     import readyGHM as ready
     ready.apply.settings_merge.start_hook(repo, ready.G / "readyGHM.py")
     return said + limits(name, repo, preset) + outside(preset, repo)
+
+
+def drop(pieces: list, repo: Path, root: Path) -> list[str]:
+    """Take out what this preset once installed and no longer holds (its `dropped` list): applying only adds, so a folder
+    brought up to date kept the old hook. A piece the folder's own config/stack.txt names stays."""
+    listed, said = repo / "config" / "stack.txt", []
+    own = listed.read_text(encoding="utf-8", errors="replace") if listed.is_file() else ""
+    for piece in pieces:
+        for script in settings_merge.find_piece(piece, root).glob("*.py") if piece not in own else ():
+            if script.name == "install.py" or not settings_merge.unhook(repo, script.name, script=True):
+                continue
+            copy = repo / ".claude" / "hooks" / script.name
+            if copy.is_file() and copy.read_bytes() == script.read_bytes():       # changed by hand: the file is its owner's
+                copy.unlink()
+            said.append(f"taken out  {piece}: this preset no longer holds it")
+    return said
 
 
 def limits(name: str, repo: Path, preset: dict | None = None) -> list[str]:
@@ -638,6 +665,15 @@ def selftest() -> int:
     bad += ["a re-apply removed a value set by hand"] * (again.get("model") != "set by hand")
     globals()["presets"] = first
     apply_local("one", kept, root)
+    # a piece the preset once installed is taken out of a folder that still runs it, unless the folder's own stack names it
+    for own, stays in ("", False), ("budget.tide+hold\n", True):
+        folder = tmp / f"dropped-{stays}"
+        (folder / "config").mkdir(parents=True)
+        (folder / "config" / "stack.txt").write_text(own, encoding="utf-8")
+        settings_merge.kit(settings_merge.find_piece("budget.tide+hold", G.parent), folder, "tide_hold.py", {"UserPromptSubmit": ""}, "--hook")
+        told = drop(["budget.tide+hold"], folder, G.parent)
+        runs = "tide_hold" in (folder / ".claude" / "settings.json").read_text(encoding="utf-8")
+        bad += [f"a dropped piece, named by the folder's stack: {stays}; still runs: {runs}; said {told}"] * (runs != stays or bool(told) == stays)
     # a hook file a piece ships but the stage lacks (a later piece took it out): an earlier apply's untouched copy goes,
     # one edited by hand stays (graph_serve.py, 2026-11-28)
     (root / "kits" / "a" / "a.base" / "left.py").write_text("# a.base ships it\n", encoding="utf-8")
@@ -876,19 +912,20 @@ if __name__ == "__main__":
         for name, preset in presets().items():
             print(f"{name:14} {len(preset['pieces']):2} pieces  {preset['for']}")
     elif args[:1] == ["show"] and len(args) == 2:
-        preset = presets()[args[1]]
+        preset = preset_named(args[1])
         print(f"{args[1]}: {preset['for']}\npieces: " + " + ".join(preset["pieces"]) + "\nlimits: "
               + ", ".join(f"{k}={v}" for k, v in preset["env"].items()) + f"\nleaves out: {preset['leaves_out']}\n\n" + "\n".join(preset["workflow"])
               + "".join(f"\njudged     {key}: {why}" for key, why in preset.get("judged", {}).items())
               + "".join("\n" + line for line in outside(preset)))
     elif args[:1] == ["apply"] and len(args) == 4 and args[3] == "--local":
         sys.stdout.reconfigure(encoding="utf-8")
+        preset_named(args[1])
         print("\n".join(apply_local(args[1], Path(args[2]))))
     elif args[:1] == ["apply"] and len(args) in (3, 4) and args[3:] in ([], ["--install-tools"]):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.path.insert(0, str(G))
         import readyGHM as ready
-        gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])
+        gaps = ready.missing([piece.split()[0] for piece in preset_named(args[1])["pieces"]])
         if gaps and args[3:]:
             print("\n".join(ready.install(gaps)))
             gaps = ready.missing([piece.split()[0] for piece in presets()[args[1]]["pieces"]])

@@ -83,7 +83,8 @@ def aged_hot(top: Path) -> None:
             (top / name).write_text("x" * (n + 1), encoding="utf-8")      # a new size: git trusts an unchanged time
             os.utime(top / name, (time.time() - 9 * 86400,) * 2)
         for ask in (["add", "--", *names], ["commit", "-q", "--no-verify", "-m", f"c{n}"]):
-            subprocess.run(["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@t", *ask], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                            "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", *ask], check=True, capture_output=True)
     (top / "gone.py").unlink()
 
 
@@ -255,8 +256,16 @@ CASES = {
 
 
 def selftest() -> int:
-    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases)."""
+    """Every case here reaches its Python hook, and the hook answers each event (parity.check_cases). And a parity run
+    whose --only names no case fails: it compared nothing."""
+    import subprocess
+    import sys
+
     import parity
+    ran = subprocess.run([sys.executable, "-B", parity.__file__, "--only", "zzznope"], capture_output=True, text=True, timeout=600)
+    if ran.returncode != 1 or "PARITY OK" in ran.stdout:
+        print("  parity.py --only zzznope compared nothing and did not fail")
+        return 1
     return parity.check_cases(CASES, "CASES_FIND")
 
 
