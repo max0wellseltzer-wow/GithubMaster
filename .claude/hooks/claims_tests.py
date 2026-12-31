@@ -193,12 +193,15 @@ def selftest() -> int:
             ("all, after one module", one("python -m unittest test_a") + [say("All tests pass.")], True),
             ("it names the file", one("pytest test_a.py") + [say("All tests in test_a.py pass.")], False),
             ("it names the file after the claim", one("pytest test_a.py") + [say("All tests pass in test_a.py.")], False),
+            ("it names the module", one("pytest test_a.py") + [say("All tests in test_a pass.")], False),
             ("no word of all", one("pytest test_a.py") + [say("The tests pass.")], False),
             ("the whole folder", one("pytest tests/ -q") + [say("All tests pass.")], False),
             ("everything", one("python -m unittest discover -s tests") + [say("All tests pass.")], False),
             ("one by one", one("pytest test_a.py") + one("pytest test_b.py") + [say("All tests pass.")], False),
             ("one file, then all", one("pytest test_a.py") + one("pytest") + [say("All tests pass.")], False)):
         bad += [f"some tests, {name}: blocked={not blocked}"] * ((judge(rows) is not None) != blocked)
+    told = (judge(one("pytest test_a.py") + [say("All tests pass.")]) or {}).get("reason", "")
+    bad += [f"the send-back does not say what did run: {told}"] * ("only `pytest test_a.py` ran" not in told)
     for name, (lines, blocked) in cases.items():
         path = top / "t.jsonl"
         path.write_text("\n".join(lines), encoding="utf-8")

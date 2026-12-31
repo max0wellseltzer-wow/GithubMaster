@@ -3,6 +3,17 @@
 The guard tests now catch all but 4 of the planted faults. The full proof run is **not** green: 2 proofs fail, so this is
 NOT DONE. Decision 1 and 2 below fix that.
 
+**Finished afterwards the same day**, in this pull request, by the session that looked at why the job had failed:
+
+- Decision 1, done: the six installed copies follow their pieces; `checkup` went from 6 faults to 0.
+- Decision 2, done: `hookkit` keeps its last few readings of a command line, so a guard that asks four times reads once.
+  On a 200 KB command of quotes and dollars (median of 3, one Linux box): `envdump.refuse` 10.1 s to 3.1 s, `paidfuse.fuse`
+  7.7 s to 2.5 s, `guard.rmroot` 4.2 s to 2.2 s. 11,037 other lines, each read both ways, gave the same answers.
+- Decision 3, done: `install.py build` and its test run in an empty home (the fix in #667, taken as it stands there).
+- Decision 4, left as it is: agents do not commit; the workflow does.
+
+The rest of this page is the agent's own, as it wrote it.
+
 ## Targets
 
 | target | before | now | command |

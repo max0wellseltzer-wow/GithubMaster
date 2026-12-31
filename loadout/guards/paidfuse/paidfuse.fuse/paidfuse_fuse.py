@@ -185,7 +185,7 @@ def paid(command: str) -> int:
     """How many paid calls the line holds, each written one counted once. The line runs `claude -p` / `claude --print` (any flags between), or fetches api.anthropic.com. Read with
     kit.commands, so a script that only holds the text "claude -p" (one editing this guard, a gh --body) makes no
     call, and `bash -c 'claude -p x'`, `(claude -p x)`, `nice claude -p x` or python's os.system('claude -p x') do."""
-    count = 0
+    count, fed = 0, kit.fed(command)      # asked first: the kit keeps its last few readings, and the calls below read more lines
     for argv in kit.commands(command):
         argv = [argv[0].lstrip("{") or argv[0], *argv[1:]] if argv else [""]
         run = unrun(started(argv))
@@ -200,7 +200,7 @@ def paid(command: str) -> int:
             count += (any(program_paid(argv, a) for a in argv[1:])       # python -c "os.system('claude -p x')"
                       or claude_words(run)               # curl, wget, ssh host curl https://api.anthropic.com
                       or base(run[0]).lower() in NET_TOOLS and any("api.anthropic.com" in a.lower() for a in run[1:]))
-    return count + sum(program_paid(argv, text) for argv, text in kit.fed(command))   # a program fed to python or node
+    return count + sum(program_paid(argv, text) for argv, text in fed)   # a program fed to python or node
 
 
 def looped(command: str) -> bool:
