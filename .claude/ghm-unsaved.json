@@ -1,11 +1,43 @@
 {
- "22d0d63a-25a9-4ec6-8eea-61804e7bcd71": {
+ "51254d21-ad74-4379-bba3-b39d715c9965": {
   "pushed": {
    "C:\\GithubMaster": {
-    "digest": "0bc21d391b36d5fd8ce17512b16b3e54561abae1",
-    "outcome": "refused (refused)"
+    "digest": "938ba50d5c8143c7b1ccbc4f1b26737db86ef183",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\assay": {
+    "digest": "4508ac1509e3d726fa71cd6b06b6b4e10117f4a1",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\Autotrade": {
+    "digest": "adb754f211edc250a5436dcd281892f7eaf26843",
+    "outcome": "refused (remote: error: GH007: Your push would publish a private email address.)"
+   },
+   "C:\\autotrade.2": {
+    "digest": "2d338fbfb480c30c13b6bd5fd2431d8a0097befa",
+    "outcome": "pushed"
+   },
+   "C:\\brain": {
+    "digest": "6752d6243d81d97ae44cc65669f4e95315a125e8",
+    "outcome": "pushed"
+   },
+   "C:\\deck": {
+    "digest": "1cdc2495fd9ea36038ff9aa5b45b215214caa867",
+    "outcome": "pushed"
+   },
+   "C:\\deck-lab": {
+    "digest": "c8470cd5e11837c805a22a4c45ae09432d71a4a3",
+    "outcome": "pushed"
+   },
+   "C:\\deck-learn": {
+    "digest": "3afc12587f712d6edf4ea366f82bd87ea9d58252",
+    "outcome": "pushed"
+   },
+   "C:\\ghm-nightshift": {
+    "digest": "2ea9d731541a802cb8c6857f36ee0eb5cb2f38e3",
+    "outcome": "pushed"
    }
   },
-  "said": "[unsaved] GithubMaster: refused (refused), so 143 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 3 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/.claude_startpack.txt.md, .claude/rules/memory/.claude_switchboard.json.md and 31 more ; outside any repo, changed this session: pagefile.sys, swapfile.sys"
+  "said": "[unsaved] GithubMaster: refused (remote: error: GH007: Your push would publish a private email address.), so 147 files uncommitted in GithubMaster, 50 files uncommitted in focused-shtern-35a665, 2 files uncommitted in githubmaster-token-hooks-75924e and 12 more exist only here ; GithubMaster: looks secret, not saved: .claude/rules/memory/.claude_skills_merge-queue_queue_status.py.md, .claude/rules/memory/.claude_startpack.txt.md, .claude/rules/memory/.claude_switchboard.json.md and 47 more ; GithubMaster: agents/sharpen-20261231 is 33 behind origin/master, claude/agent-architect is 159 behind origin/master, claude/agents-gh-fallback is 156 behind origin/master and 4 more ; assay: refused (remote: error: GH007: Your push would publish a private email address.), so 4 files uncommitted in assay, branch main 1 commit exist only here ; Autotrade: refused (remote: error: GH007: Your push would publish a private email address.), so branch land/plant-bytecode 1 commit, branch main 6 commits exist only here ; Autotrade: looks secret, not saved: factory/record/record.jsonl, shared/bus.chain.jsonl ; Autotrade: wip/max-a1/inspiration-packet is 1639 behind origin/main ; Autotrade.3: no remote, so branch master 45 commits exist only here ; brain: approve-notes is 43 behind origin/main, claude/modest-heisenberg-yq4im3 is 185 behind origin/main, skill-library-full is 217 behind origin/main ; collate: no remote, so branch master 1 commit exist only here ; deck: claude/happy-keller-9p5hq6 is 284 behind origin/main, claude/project-thread-313ksr is 135 behind origin/main, claude/project-thread-haftfc is 186 behind origin/main and 1 more ; outside any repo, changed this session: DumpStack.log.tmp, ProgramData, System Volume Information and 7 more"
  }
 }
