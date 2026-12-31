@@ -19,6 +19,7 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+import startproof  # noqa: E402
 
 
 def install(repo: Path) -> None:
@@ -32,7 +33,7 @@ def selftest() -> int:
         (kept / "chains.txt").write_text("[late-look] Late look\ndoctor {ws}\n", encoding="utf-8")
         (kept / "triggers.txt").write_text(f"late-look\t{repo.as_posix()}\n", encoding="utf-8")
         settings_merge.merge(repo, {"Stop": [{"hooks": [{"type": "command", "command": 'python -B "$CLAUDE_PROJECT_DIR/.claude/hooks/gone.py"'}]}]})
-    return settings_merge.start_hook_proof(G / "chainGHM.py", "Late look", late)
+    return startproof.proof(G / "chainGHM.py", "Late look", late)
 
 
 if __name__ == "__main__":

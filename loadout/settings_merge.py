@@ -50,7 +50,6 @@ import stat
 import json
 import os
 import re
-import shlex
 import shutil
 import subprocess
 import sys
@@ -383,44 +382,6 @@ def start_hook(repo: Path, program: Path) -> str:
     return command
 
 
-def start_hook_proof(program: Path, want: str, trouble) -> int:
-    """The selftest of a piece that is one start_hook line. `trouble(repo, home, env)` plants what the tool exists to
-    report; the installed line, run as a session start runs it, must then say `want`, and say nothing before. Installed
-    twice, it stands once. An empty home, so nothing of this PC is read or written. Then the tool's own selftest."""
-    import tempfile
-    installer = Path(sys.modules["__main__"].__file__).resolve()
-    name, bad = installer.parent.name, []
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        repo, home = Path(tmp).resolve() / "repo", Path(tmp).resolve() / "home"
-        repo.mkdir()
-        home.mkdir()
-        env = {k: v for k, v in os.environ.items() if k != "CLAUDE_CONFIG_DIR"}
-        env.update(HOME=str(home), USERPROFILE=str(home), CLAUDE_PROJECT_DIR=str(repo))
-        git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t"]
-        plain = {**env, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}      # no line-end or signing rule of this PC
-        subprocess.run([*git, "init", "-q", "-b", "main"], check=True, env=plain)
-        for _ in range(2):
-            subprocess.run([sys.executable, "-B", str(installer), str(repo)], check=True, capture_output=True, env=env)
-        subprocess.run([*git, "add", "-A"], check=True, capture_output=True, env=plain)
-        subprocess.run([*git, "commit", "-qm", "x"], check=True, capture_output=True, env=plain)
-        groups = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))["hooks"].get("SessionStart", [])
-        lines = [hook["command"] for group in groups for hook in group["hooks"]]
-        bad += [f"installed twice, SessionStart holds {lines}"] * (len(lines) != 1)
-
-        def said() -> str:
-            words = [word.replace("$CLAUDE_PROJECT_DIR", str(repo)) for word in shlex.split(lines[0])] if lines else ["python", "-c", ""]
-            return subprocess.run([sys.executable, *words[1:]], cwd=repo, env=env, capture_output=True, text=True, encoding="utf-8",
-                                  errors="replace", timeout=120, input=json.dumps({"hook_event_name": "SessionStart", "source": "startup",
-                                                                                   "session_id": "now", "cwd": str(repo)})).stdout
-        quiet = said()
-        bad += [f"it spoke in a repo with no trouble: {quiet[:200]!r}"] * bool(quiet.strip())
-        trouble(repo, home, env)
-        loud = said()
-        bad += [f"it did not say {want!r} over planted trouble, but {loud[:200]!r}"] * (want not in loud)
-    print("\n".join([*(f"  {item}" for item in bad), f"{name} install {'FAILED' if bad else 'OK'}"]))
-    return 1 if bad else subprocess.run([sys.executable, "-B", str(program), "--selftest"]).returncode
-
-
 def place(piece: Path, repo: Path, *names: str) -> Path:
     """Copy a piece's files to <repo>/.claude/hooks/, where a workspace keeps its hooks and its tools. Refused
     before anything is written: a repo that is no folder (a mistyped path is not made), a file the piece lacks,
@@ -528,6 +489,13 @@ def kit(piece: Path, repo: Path, script: str, hooks: dict, args: str = "") -> Pa
     return copied
 
 
+def our_git_hook(text: str) -> bool:
+    """Is this whole hook one that git_hook wrote (as it writes it now, or in the four lines it wrote until 2026-12-28)? One
+    with a line of somebody's own in it is not: nothing here may write over it or take it out."""
+    return bool(re.fullmatch(r"#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder\.[^\n]*\n"
+                             r'(?:PY=[^\n]*\nexec [^\n]*|for PY in [^\n]*; done\nexit 0)\n?', text.replace("\r\n", "\n")))
+
+
 def git_hook(repo: Path, name: str, scripts: list) -> str:
     """A plain git hook (`name`: pre-push, pre-commit), for a person or a tool outside Claude Code. `scripts` are
     files (paths), copied with kits/hookkit.py into <git folder>/ghm-githooks/ (never tracked, never in the work
@@ -551,10 +519,12 @@ def git_hook(repo: Path, name: str, scripts: list) -> str:
     for n in scripts:
         shutil.copyfile(n, kept / n.name)
     shutil.copyfile(LOADOUT / "kits" / "hookkit.py", kept / "hookkit.py")
-    body = ('#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
-            f'PY=$(command -v python3 || command -v python) || exit 0\nexec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"\n')
+    ours = '#!/bin/sh\n# GithubMaster: runs the guard copied into the git folder. `--no-verify` skips it, as it skips any git hook.\n'
+    # tried before it is trusted: on Windows `python3` is often a stub that only opens the Store, and would stop every commit
+    # four lines in all: `ghm uninstall` knows a hook of ours by them
+    body = ours + f'for PY in python3 python py; do "$PY" -S -c "" 2>/dev/null && exec "$PY" -S -B "{(kept / runs).as_posix()}" "$@"; done\nexit 0\n'
     hook = hooks / name
-    if hook.is_file() and hook.read_text(encoding="utf-8", errors="replace").replace("\r\n", "\n") != body:
+    if hook.is_file() and not our_git_hook(hook.read_text(encoding="utf-8", errors="replace")):
         return f"left alone: {hook} is already a hook that is not this one; add the line yourself: {runs}"
     hooks.mkdir(parents=True, exist_ok=True)
     hook.write_text(body, encoding="utf-8", newline="\n")

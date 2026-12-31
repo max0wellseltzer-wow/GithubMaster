@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+import startproof  # noqa: E402
 
 
 def install(repo: Path) -> None:
@@ -28,7 +29,7 @@ def selftest() -> int:
     def missing(repo, _home, _env):             # a requirement this PC does not have
         (repo / "requirements.txt").write_text("zzz-not-installed-pkg==1.0\n", encoding="utf-8")
         (repo / "app.py").write_text("import zzz_not_installed_pkg\n", encoding="utf-8")
-    return settings_merge.start_hook_proof(G / "pharmacistGHM.py", "zzz-not-installed-pkg", missing)
+    return startproof.proof(G / "pharmacistGHM.py", "zzz-not-installed-pkg", missing)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+import startproof  # noqa: E402
 
 
 def install(repo: Path) -> None:
@@ -30,7 +31,7 @@ def selftest() -> int:
     def stuck(repo, _home, _env):               # a merge left midway
         head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout
         (repo / ".git" / "MERGE_HEAD").write_text(head, encoding="utf-8")
-    return settings_merge.start_hook_proof(G / "acupuncturistGHM.py", "FLOW BLOCKED", stuck)
+    return startproof.proof(G / "acupuncturistGHM.py", "FLOW BLOCKED", stuck)
 
 
 if __name__ == "__main__":

@@ -18,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+import startproof  # noqa: E402
 
 
 def install(repo: Path) -> None:
@@ -35,7 +36,7 @@ def selftest() -> int:
                 for role, text in (("user", "please fix the parser"), ("assistant", "I changed it. Which file do you want?"))]
         (folder / "aaaa1111.jsonl").write_text("\n".join(json.dumps(row) for row in rows), encoding="utf-8")
         os.utime(folder / "aaaa1111.jsonl", (1_700_000_000, 1_700_000_000))
-    return settings_merge.start_hook_proof(G / "coronerGHM.py", "unanswered", left)
+    return startproof.proof(G / "coronerGHM.py", "unanswered", left)
 
 
 if __name__ == "__main__":

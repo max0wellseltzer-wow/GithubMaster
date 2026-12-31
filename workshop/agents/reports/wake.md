@@ -2,7 +2,8 @@
 
 **Landed the same day**, by the session that looked at why the job had failed. What the page below calls uncommitted is in master.
 
-- In: every change listed under "What was broken and is mended", the opt-in homes, the live cases, `LIVE.md`, the speed budgets.
+- **Waits for Max's yes:** the `edit.near` fix (`edit_late.py`). `edit.near` joined the locked core the same afternoon. `LIVE.md`'s FIRED for it is with the fix.
+- In: every other change listed under "What was broken and is mended", the opt-in homes, the live cases, `LIVE.md`, the speed budgets.
 - **Lost:** the 751 usage rows and 341 exam rows it bought for $3.22. The save step of that day kept a plain diff, which leaves new files
   out, and the runner is gone. What the rows said is in `LIVE.md` (one line a piece, with its cost) and on this page. The ladder reads rows,
   so it counts the pieces of this run again only when they next run. Do not buy them again just for that.

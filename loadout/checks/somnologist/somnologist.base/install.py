@@ -21,6 +21,7 @@ HERE = Path(__file__).resolve().parent
 G = HERE.parents[2]
 sys.path.insert(0, str(G))
 import settings_merge  # noqa: E402
+import startproof  # noqa: E402
 
 
 def install(repo: Path) -> None:
@@ -32,7 +33,7 @@ def selftest() -> int:
         subprocess.run(["git", "-C", str(repo), "branch", "old-merged"], check=True)
         log = repo / ".git" / "logs" / "refs" / "heads" / "old-merged"
         log.write_text(re.sub(r"> \d+ ", "> 1700000000 ", log.read_text(encoding="utf-8")), encoding="utf-8")
-    return settings_merge.start_hook_proof(G / "somnologistGHM.py", "old-merged", asleep)
+    return startproof.proof(G / "somnologistGHM.py", "old-merged", asleep)
 
 
 if __name__ == "__main__":

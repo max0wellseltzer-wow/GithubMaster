@@ -188,7 +188,6 @@
   "loadout/guards/cut/cut.ask/install.py": 0.2,
   "loadout/guards/dupes/dupes.graph/dupes_guard.py": 0.2,
   "loadout/guards/dupes/dupes.graph/install.py": 0.3,
-  "loadout/guards/edit/edit.near/edit_late.py": 0.3,
   "loadout/guards/edit/edit.near/edit_near.py": 0.7,
   "loadout/guards/edit/edit.near/install.py": 0.5,
   "loadout/guards/envdump/envdump.refuse/envdump_refuse.py": 0.3,
