@@ -16,7 +16,7 @@ the package is missing and uv is installed, it runs itself again through `uv run
 What it makes on Claude Platform: one environment (cloud sandbox; network limited to GitHub and package registries), one
 agent (system.md is its prompt), one vault (the GitHub token, used only in headers to api.github.com), the helper
 ghpush.py uploaded as a file, and one deployment that starts each run with task.md as the outcome and rubric.md as its
-grade. Every run has a hard budget (BUDGET_CENTS). The IDs are kept in ~/.ghm/nightshift.json, never a secret.
+grade. A run has no spending cap unless BUDGET_CENTS is set to one. The IDs are kept in ~/.ghm/nightshift.json, never a secret.
 `setup` again after editing any of those files updates them in place.
 """
 
@@ -37,7 +37,7 @@ STATE = Path.home() / ".ghm" / "nightshift.json"
 OUT = Path.home() / ".ghm" / "nightshift"
 NAME = "ghm-nightshift"
 MODEL = {"id": "claude-opus-5-5", "effort": "high"}
-BUDGET_CENTS = 300                 # $3.00 a run, list price; a run stops asking the model once it reaches this
+BUDGET_CENTS = None                # no cap on a run (Max, 2026-12-31); 300 would stop a run at $3.00, list price
 WATCH_HOURS = 4                    # watch gives up following (the run goes on) after this long
 TOOLS = [{
     "type": "agent_toolset_20260401",
@@ -151,18 +151,20 @@ def setup(args: list) -> None:
     body = {"agent": {"type": "agent", "id": state["agent"], "version": state["agent_version"]},
             "environment_id": state["environment"], "initial_events": kickoff(),
             "async_tools": {"type": "enabled"},
-            "budget": {"type": "limit", "max_list_cost": {"amount": str(BUDGET_CENTS), "currency": "USD"}},
             "resources": [{"type": "file", "file_id": state["helper_file"], "mount_path": "/ghpush.py"}],
             "vault_ids": [state["vault"]]}
+    budget = {"type": "limit", "max_list_cost": {"amount": str(BUDGET_CENTS), "currency": "USD"}} if BUDGET_CENTS else None
+    if budget:
+        body["budget"] = budget
     if "deployment" not in state:
         deployment = c.beta.deployments.create(name=NAME, **body)
         state["deployment"] = deployment.id
         print("deployment", deployment.id, "(no schedule yet: `schedule on` starts one)")
     else:
-        c.beta.deployments.update(state["deployment"], **body)
+        c.beta.deployments.update(state["deployment"], **{**body, "budget": budget})     # None clears a cap an older setup left
         print("deployment updated", state["deployment"])
     save(state)
-    print(f"ready. Budget {dollars(BUDGET_CENTS)} a run. Next: run")
+    print(f"ready. {'Budget ' + dollars(BUDGET_CENTS) + ' a run' if BUDGET_CENTS else 'No spending cap'}. Next: run")
 
 
 def run(args: list) -> dict:
@@ -251,10 +253,10 @@ def newest(c, state: dict) -> str:
 
 def loop(args: list) -> None:
     count = int(args[0]) if args and args[0].isdigit() else 1
-    cap = float(args[args.index("--max-dollars") + 1]) if "--max-dollars" in args else count * BUDGET_CENTS / 100
+    cap = float(args[args.index("--max-dollars") + 1]) if "--max-dollars" in args else float("inf")
     spent = 0.0
     for i in range(count):
-        if spent + BUDGET_CENTS / 100 > cap:
+        if spent + (BUDGET_CENTS or 0) / 100 > cap or spent >= cap:
             print(f"stop: another run could pass --max-dollars {cap:.2f} (spent {spent:.2f})")
             break
         print(f"\n=== run {i + 1} of {count} ===")
@@ -302,7 +304,7 @@ def selftest() -> bool:
           and kickoff()[0]["rubric"]["content"].startswith("# GHM night shift")
           and all(n in files for n in ("system.md", "task.md", "rubric.md", "ghpush.py"))
           and digest(NETWORK) == digest(json.loads(json.dumps(NETWORK)))
-          and "ghpush.py" in (HERE / "task.md").read_text() and BUDGET_CENTS > 0)
+          and "ghpush.py" in (HERE / "task.md").read_text() and (BUDGET_CENTS is None or BUDGET_CENTS > 0))
     print("nightshift selftest:", "ok" if ok else "FAILED")
     return ok
 

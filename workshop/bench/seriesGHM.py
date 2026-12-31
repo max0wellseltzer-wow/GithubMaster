@@ -470,6 +470,7 @@ def with_status(text: str, block: str) -> str:
 KEY_VARS = ("CONSOLE_API_KEY", "ANTHROPIC_API_KEY")     # fleetGHM's name first, then the CLI's own
 NOT_THE_KEY = ("ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX",
                "ANTHROPIC_BASE_URL")                   # each would bill something other than the key
+NO_CAP = float("inf")                                   # a cap nobody set: sessions run unlimited, the book only counts
 FIRST_RUN = 5.0                                         # $ guessed for a run of a sheet no model has a price for
 
 
@@ -497,7 +498,7 @@ class Purse:
     MARGIN, LEAST, EACH = 2.0, 0.05, 5.0     # $ held back; too little to start on; the most one session may be given
 
     def __init__(self, path, cap: float, each: float = EACH):
-        self.path, self.cap, self.each = Path(path), float(cap), float(each)
+        self.path, self.cap, self.each = Path(path), float(cap), float(each) if float(cap) < NO_CAP else NO_CAP
 
     @classmethod
     def of(cls, environ):
@@ -537,7 +538,7 @@ class Purse:
 
     def take(self, what: str, most: float | None = None) -> tuple | None:
         """(id, dollars) for one session, already written down; None when the cap is reached. A lock file keeps two
-        runners from handing out the same dollars."""
+        runners from handing out the same dollars. With no cap the dollars are NO_CAP and the line holds $0 until settled."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         lock, until = self.path.with_name(self.path.name + ".lock"), time.time() + 20
         while True:
@@ -553,7 +554,7 @@ class Purse:
             if usd < self.LEAST:
                 return None
             name = f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{os.urandom(4).hex()}"
-            self.write({"id": name, "what": what, "usd": usd, "state": "held"})
+            self.write({"id": name, "what": what, "usd": usd if usd < NO_CAP else 0.0, "state": "held"})
             return name, usd
         finally:
             lock.unlink(missing_ok=True)
@@ -587,13 +588,15 @@ def purse_selftest() -> bool:
             f.write('{"id": "torn", "us\n')
         torn = again.total() == 13.0 and Purse(book, 20).left() == 5.0
         named = Purse.of({}) is None and Purse.of({"GHM_PURSE": str(book), "GHM_PURSE_CAP": "20"}).left() == 5.0
+        free = Purse(Path(tmp) / "free.jsonl", NO_CAP)
+        open_ended = free.take("a")[1] == NO_CAP and free.total() == 0.0 and free.left() == NO_CAP
         small = Purse.of({"GHM_PURSE": str(Path(tmp) / "small.jsonl"), "GHM_PURSE_CAP": "20", "GHM_PURSE_EACH": "1.0"})
         named = named and small.take("a")[1] == 1.0 and small.take("b", 1.5)[1] == 1.5
         # with a purse its book, not the tournament's own rows, decides whether the next run ($5, no history) starts
         a, none = argparse.Namespace(sheet="none.toml", model="haiku"), Path(tmp) / "none.txt"
         gate = all(bool(cap_check(cap, [], a, none, none, lambda text: None, Purse(book, cap))("k")) == stops
                    for cap, stops in ((20, False), (19, True)))
-        return held and settled and kept and torn and named and gate
+        return held and settled and kept and torn and named and open_ended and gate
 
 
 def spent(plans: list, usage: Path = USAGE) -> float:

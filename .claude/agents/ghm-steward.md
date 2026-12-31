@@ -32,7 +32,7 @@ improve (one round; GHM gets better by itself)
 2. Run the flow: `python3 -B $GHM/loadout/skills/flow/flow-blocks/flow.py run crown-gauntlet --goal "<that panel>"`
    and follow its blocks (breed: one change aimed at that panel; arm-tournament and industry-bench: only the runs
    `crownGHM.py missing` names; crown-verdict).
-3. Bench runs stop themselves at the plan stop (`--plan-stop`); never raise it. Paid industry runs (Terminal-Bench,
+3. Bench runs have no spending cap; they stop when the plan's own limit is hit. Paid industry runs (Terminal-Bench,
    SWE-bench) need Max's yes in this session or a standing one in memory; ask once, with the count and a $ estimate.
 4. CROWNED: ask Max once, with the verdict's table, before `promote` (everywhereGHM DEFAULT, README row, PROMOTE.md
    with the undo command). Not crowned: write what beat it in memory (`.claude/hooks/memory.py add facts ...`) so the

@@ -17,7 +17,6 @@
     "WebFetch"
   ],
   "max_turns": 300,
-  "max_usd": 30,
   "max_minutes": 240,
   "goal": "Make every guard's and check's own selftest notice when that guard is broken: planted faults no selftest sees go from 63 to 12 or fewer.",
   "targets": {

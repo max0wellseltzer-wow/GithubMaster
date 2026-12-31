@@ -1,4 +1,4 @@
-Settle GHM's open bench questions within the bench cap. Measured now:
+Settle GHM's open bench questions. Measured now:
 {{BEFORE}}
 
 Targets:
@@ -14,8 +14,8 @@ What I already found, so you do not re-read it:
   keel and bone-ledger; and the three-session exam, 3 more bare and 2 more spark-long.
 - tripled spark-long: headroom and recall "TRIPLED, not sure"; long-cloud NOT (17% against 15%, n=6/20); SWE NOT
   (50% against 50%, n=10); hard-cloud, memory and resume2 NOT ENOUGH RUNS.
-- Sonnet long-cloud runs cost about $0.2 to $0.5 each, SWE runs more. Cover the haiku panels first, then judge whether
-  the sonnet runs still fit the cap.
+- Sonnet long-cloud runs cost about $0.2 to $0.5 each, SWE runs more. Cover the haiku panels first, then the
+  sonnet runs.
 - Owed (vows.py): subagents.lean, compact.probe, skills.forced, skills.lang, run.long (and factory.actions, not
   bench). budget.fresh has rows, but none where a told session restarts.
 - 13 research pages print a verdict table and none carries a pieces_sha stamp (`stampGHM.py check` names them).

@@ -20,7 +20,7 @@ A flow is built from blocks the library has, in the order below. The runner and 
 5. **A decide block at every exit.** The flow ends in a decide block (`save-gate`), then carry blocks
    (`receipts`, `handoff`). Nothing ends with "done" just because the steps ran out.
 6. **Price it.** `flow.py run NAME --dry` prints the plan and its price in turns at every loop's max. Too
-   dear? Lower a max or cut a block. Unattended? Put `budget: steps=N usd=X` in the flow.
+   dear? Lower a max or cut a block. Unattended? Put `budget: steps=N` in the flow (`usd=X` too if you want a $ cap).
 7. **Check.** `flow.py check NAME` must say ok.
 8. **Dry run.** Read the first block's filled text from `--dry`. Does it say what you mean?
 9. **Run.** `flow.py run NAME --goal "..."`, then do each block and `flow.py done --note "..."` (decide blocks:

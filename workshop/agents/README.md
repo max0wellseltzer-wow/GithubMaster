@@ -11,25 +11,25 @@ which agent or meter covers it.
 
 ## Launch order
 
-| Rank | Agent | Model | Caps (turns, model $, minutes, bench $) | Moves | Expected gain |
+| Rank | Agent | Model | Caps (turns, minutes); bench runs | Moves | Expected gain |
 |---|---|---|---|---|---|
-| 1 | pr-lander | opus | 300, 50, 300, none | prs.undecided 29 to 5 or fewer, prs.conflicting 4 to 0 | 29 open PRs (about 45k lines) become cards Max decides in one reply; every later agent starts conflict-free |
-| 2 | wake | opus | 400, 60, 360, 20 | ladder.p3plus 15 to 75 or more, ladder.no_selftest 6 to 1, pieces.unreachable 16 to 3, verify.failed to 0 | 5x the pieces proven in a real session; the "get more of GHM working" agent |
-| 3 | loom | opus | 300, 40, 300, none | glue.unrouted 11 to 4 or fewer (20 at master), verify.failed to 0 | the glue agent: every meter's findings reach the tool that acts on them |
-| 4 | sharpen | sonnet | 300, 30, 240, none | guards.unnoticed 63 to 12 or fewer | 5x fewer planted faults that a guard's own selftest misses |
-| 5 | bench-buyer | sonnet | 200, 15, 480, 40 | bench.missing 11 to 2, vows.owed 6 to 1, bench.unstamped 13 to 2 | the default-preset question and the owed promises settled by bought runs, every verdict stamped |
-| 6 | door-keeper | sonnet | 300, 30, 240, none | surface.unpinned 27 to 5, docs.dead_refs 4 to 2 (11 at master), finder.held_miss no worse than 38 | 5x more of the ghm surface pinned by snapshots; docs that only name what exists |
-| 7 | skill-tuner | sonnet | 400, 30, 300, none | skills.over_cap 285 to 57, skills.no_trigger 15 to 0, finder no worse | 5x fewer skill descriptions cut off in Claude Code's listing |
-| 8 | undone-sweeper | sonnet | 300, 25, 240, none | undone.triage 94 to 19 (the 165 waiting on Max are his: no target) | the unsorted pile sorted 5x by evidence; one decision menu for Max |
-| 9 | fleet-keeper | sonnet | 200, 20, 180, none | fleet.faults 21 to 4, fleet.maestro_behind 1 to 0 | sibling workspaces alive again; vendored skill-maestro level with upstream |
-| 10 | clinic-rounds | sonnet | 200, 20, 240, none | clinic.findings to 20% of the count at launch | 5x fewer clinic findings; runs only on Max's PC, where the transcripts are |
+| 1 | pr-lander | opus | 300, 300; none | prs.undecided 29 to 5 or fewer, prs.conflicting 4 to 0 | 29 open PRs (about 45k lines) become cards Max decides in one reply; every later agent starts conflict-free |
+| 2 | wake | opus | 400, 360; yes | ladder.p3plus 15 to 75 or more, ladder.no_selftest 6 to 1, pieces.unreachable 16 to 3, verify.failed to 0 | 5x the pieces proven in a real session; the "get more of GHM working" agent |
+| 3 | loom | opus | 300, 300; none | glue.unrouted 11 to 4 or fewer (20 at master), verify.failed to 0 | the glue agent: every meter's findings reach the tool that acts on them |
+| 4 | sharpen | sonnet | 300, 240; none | guards.unnoticed 63 to 12 or fewer | 5x fewer planted faults that a guard's own selftest misses |
+| 5 | bench-buyer | sonnet | 200, 480; yes | bench.missing 11 to 2, vows.owed 6 to 1, bench.unstamped 13 to 2 | the default-preset question and the owed promises settled by bought runs, every verdict stamped |
+| 6 | door-keeper | sonnet | 300, 240; none | surface.unpinned 27 to 5, docs.dead_refs 4 to 2 (11 at master), finder.held_miss no worse than 38 | 5x more of the ghm surface pinned by snapshots; docs that only name what exists |
+| 7 | skill-tuner | sonnet | 400, 300; none | skills.over_cap 285 to 57, skills.no_trigger 15 to 0, finder no worse | 5x fewer skill descriptions cut off in Claude Code's listing |
+| 8 | undone-sweeper | sonnet | 300, 240; none | undone.triage 94 to 19 (the 165 waiting on Max are his: no target) | the unsorted pile sorted 5x by evidence; one decision menu for Max |
+| 9 | fleet-keeper | sonnet | 200, 180; none | fleet.faults 21 to 4, fleet.maestro_behind 1 to 0 | sibling workspaces alive again; vendored skill-maestro level with upstream |
+| 10 | clinic-rounds | sonnet | 200, 240; none | clinic.findings to 20% of the count at launch | 5x fewer clinic findings; runs only on Max's PC, where the transcripts are |
 
 Why this order. pr-lander goes first because the open PRs touch the same files every other agent edits. wake and
 loom can then run side by side: wake edits pieces and the bench, loom edits consumers (factory, nextGHM, checkupGHM).
 sharpen comes after wake because both touch selftests. door-keeper and skill-tuner both move the finder, so run them
 one after the other, not together. undone-sweeper and fleet-keeper can run at any point. clinic-rounds needs Max's PC.
 
-All ten at full caps cost at most $320 of model time plus $60 of bench runs. Each one stops at its first cap.
+No agent has a dollar cap: each spends what its job needs, until its turns or minutes run out. `--max-usd N` caps one.
 
 ## Run one
 
@@ -85,8 +85,8 @@ verifies. SEED.svg draws them as a Seed of Life around article 16 (Max's own wor
 - Goal: the targets in agent.json. Done: `agentsGHM.py` measures them after the session. The agent's own word
   does not count, and neither does a meter it changed: the meters are protected, and a branch that touches one ends
   VOID (JUDGES in agentsGHM.py).
-- Stops: max_turns and max_budget_usd (enforced by the SDK), wall-clock minutes (asyncio), and bench dollars (summed
-  from the usage.d rows written since launch; the policy hook refuses the next bench command).
+- Stops: max_turns (enforced by the SDK) and wall-clock minutes (asyncio). Dollars stop a run only when you name a cap:
+  `--max-usd N`, or a number as an agent's `bench_usd`. An agent with no `bench_usd` buys no bench runs.
 - One run: a DONE receipt refuses a relaunch. CAPPED, STOPPED or FAILED needs --resume (same session) or
   --again "why".
 - Never recurring. The policy hook denies crontab, schtasks, launchctl, nightshift setup/schedule/loop/run, chain on,

@@ -110,9 +110,9 @@ COPY_SKIP = ("graphify-out", "__pycache__", ".pytest_cache", "worktrees")   # le
 # also .git/index.lock: a git commit in the repo during a round left .git/index.lock, which vanished mid-copy (2026-11-29)
 # Where paid runs stop: the plan window's share. Max, 2026-12-15: "fix what ever is causing benches to be blocked"
 # (the old 0.7 left 30% for the owner and held every bench at a 92% reading). Max, 2026-12-16: 0.97 still held a
-# bench he asked for; "remove the limit completely OR make it 99.5 percent". 0.995 stops just short of the real
-# limit, and a row that hit it (usage_limit_reached) stops everything whatever the share. GHM_PLAN_STOP overrides.
-PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or 0.995)
+# bench he asked for; "remove the limit completely OR make it 99.5 percent". Max, 2026-12-31: no limit at all. Only the
+# plan's real limit (usage_limit_reached) holds a run. GHM_PLAN_STOP or --plan-stop sets a share for who wants one.
+PLAN_STOP = float(os.environ.get("GHM_PLAN_STOP") or "inf")
 SKILLEVALS = Path(__file__).resolve().parent / "skillevals.txt"   # one JSON row per skill-eval run (--skill-evals), appended
 HELDOUT = Path(__file__).resolve().parent / "heldout.txt"   # sheets never tuned on, reported apart (plan task 18)
 USAGE = Path(__file__).resolve().parent / "usage.txt"       # one JSON row per question per arm, never edited: usage.d/ (rowsGHM)
@@ -1574,7 +1574,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
-         *(["--max-budget-usd", str(grant[1])] if grant else []),
+         *(["--max-budget-usd", str(grant[1])] if grant and grant[1] < float("inf") else []),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
         timeout=7200 if build else 1800,
         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},
@@ -1738,7 +1738,7 @@ def plan_held(share: float, usage: Path | None = None, probe: bool = True) -> st
         newest = {"t": time.strftime("%Y-%m-%dT%H:%M:%S") + " (probe)", "plan_used": plan_probe()}
     if newest is None:
         return ""
-    if newest.get("api_error") == "usage_limit_reached":
+    if newest.get("api_error") == "usage_limit_reached" or (newest.get("plan_used") or {}).get("limit"):
         return f"STOPPED: the newest run ({newest.get('t')}) hit the plan's usage limit; no arm started"
     over = {name: used for name, used in (newest.get("plan_used") or {}).items() if float(used or 0) >= share}
     return (f"STOPPED: the plan's window is at {', '.join(f'{n} {u:.0%}' for n, u in over.items())} ({newest.get('t')}), at or "
@@ -1755,7 +1755,11 @@ def plan_held_selftest() -> bool:
         high = plan_held(0.7, usage, probe=False)
         write([{"t": "1", "plan_used": {"seven_day": 0.1}}, {"t": "2", "api_error": "usage_limit_reached"}])
         limit = plan_held(0.7, usage, probe=False)
-    return low == "" and "seven_day 75%" in high and "usage limit" in limit
+        write([{"t": "1", "plan_used": {"seven_day": 0.999}}])
+        free = plan_held(float("inf"), usage, probe=False)
+        write([{"t": "1", "plan_used": {"seven_day": 1.0, "limit": 1.0}}])
+        limit = limit and plan_held(float("inf"), usage, probe=False)
+    return free == "" and low == "" and "seven_day 75%" in high and "usage limit" in limit
 
 
 def exam_truth(repo: Path, q: dict, env: dict) -> str | None:
@@ -4821,7 +4825,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--model", default="haiku", help="with --exam: the model that sits it")
     ap.add_argument("--plan-stop", type=float, default=PLAN_STOP, metavar="SHARE", help="with --exam: start no arm once the "
                     "plan's own window (seven-day or five-hour, read from the newest usage row) is at this share or over, "
-                    "or the newest row hit the usage limit; default PLAN_STOP (0.995, or GHM_PLAN_STOP); 1.01 stops only at the limit")
+                    "or the newest row hit the usage limit; default none (or GHM_PLAN_STOP): only the limit itself stops")
     ap.add_argument("--arm", action="append", metavar="PRESET", help="with --exam: sit it once per arm, `bare` (no "
                     "preset), a preset's name, or `<preset>~<piece>` (the preset without that piece), `<preset>+<piece>` (the preset and that piece; `x+<piece>`: the piece alone), `<preset>@<KEY>=<value>` (the preset with that one limit set), hooks on; each "
                     "question's measures go to usage.txt. Costs tokens")

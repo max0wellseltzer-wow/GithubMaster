@@ -60,7 +60,7 @@ class Run:
     def say(self, prompt: str, fresh: bool = False, fork: bool = False) -> str:
         """fresh starts a new session; fork asks at this moment without moving the session on."""
         cmd = ["claude", "-p", "--model", MODELS[self.model], "--setting-sources", "", "--strict-mcp-config",
-               "--output-format", "json", "--max-budget-usd", "5"]
+               "--output-format", "json"]
         patch = arm_text(self.arm)
         if self.agent:
             cmd += ["--tools", TOOLS, "--allowedTools", TOOLS, "--exclude-dynamic-system-prompt-sections"]

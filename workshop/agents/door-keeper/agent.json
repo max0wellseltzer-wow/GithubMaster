@@ -18,7 +18,6 @@
     "WebFetch"
   ],
   "max_turns": 300,
-  "max_usd": 30,
   "max_minutes": 240,
   "goal": "Make GHM's outside true and proven: every ghm command that can be pinned has a surface case, every command and path the documents name exists, and the plain-words finder gets better on questions it has never seen.",
   "targets": {

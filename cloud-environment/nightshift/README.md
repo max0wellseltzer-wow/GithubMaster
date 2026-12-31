@@ -17,9 +17,9 @@ survivor, an OPEN incident), fix it in at most 3 files, prove it with the same c
 `verifyGHM.py` again, open the draft PR, write `nightshift-report.md`. `nightshift.py` downloads that report to
 `~/.ghm/nightshift/<session>/`.
 
-Cost: every run has a hard cap of $3.00 at list price (`BUDGET_CENTS` in `nightshift.py`); a run stops asking the
-model once it reaches the cap. Daily at 08:00 UTC is about $90 a month at most. `loop N --max-dollars D` stops before a
-run could pass D.
+Cost: a run has no spending cap, so a daily schedule costs whatever the runs use. To cap a run, set `BUDGET_CENTS` in
+`nightshift.py` (300 is $3.00 at list price). `loop N --max-dollars D` starts no run once D is spent. After changing the cap
+(or updating from a version that had one), run `ghm nightshift setup` again: the cap is stored on the deployment.
 
 Safety: the sandbox's network reaches only GitHub and package registries. The GitHub token sits in Anthropic's vault
 and is put into requests to api.github.com only, so code in the sandbox never sees it. Make the token for this one

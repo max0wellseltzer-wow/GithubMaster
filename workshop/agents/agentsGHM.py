@@ -22,8 +22,8 @@ An agent is a folder beside this file: agent.json (model, tools, caps, metrics w
 system.md (its role) and first.md (its first message). RULES.md is put in front of every system prompt.
 
 Bounded by construction. Every agent has a goal (its targets), done-criteria judged here by code (never by the agent),
-and four stops: turns, dollars (the SDK's max_budget_usd), wall minutes, and for paid bench runs a spend cap this
-file enforces from the bench's own rows. A launch runs one session. A receipt saying DONE refuses a second launch;
+and two stops: turns and wall minutes. No spending cap by default (Max, 2026-12-31): --max-usd N caps one session, and
+bench_usd in agent.json says who may buy bench runs ("inf": as many as the job needs; a number caps them; none: refused). A launch runs one session. A receipt saying DONE refuses a second launch;
 CAPPED or STOPPED needs --resume (the same session) or --again "WHY". Nothing here schedules anything, and the
 policy hook refuses a session that tries to (crontab, schtasks, nightshift schedule or loop, chain on, everywhere on).
 
@@ -683,7 +683,7 @@ async def session(cfg: dict, system: str, first: str, cwd: Path, resume_id: str,
                                        "permissionDecisionReason": why}}
 
     options = ClaudeAgentOptions(
-        model=cfg["model"], effort=cfg.get("effort"), max_turns=cfg["max_turns"], max_budget_usd=cfg["max_usd"],
+        model=cfg["model"], effort=cfg.get("effort"), max_turns=cfg["max_turns"], max_budget_usd=cfg.get("max_usd"),
         system_prompt={"type": "preset", "preset": "claude_code", "append": system}, cwd=str(cwd),
         # dontAsk: the listed tools run, anything else is denied without a prompt nobody would answer. Stricter than
         # bypassPermissions, which Claude Code also refuses to start as root (a cloud container: seen 2026-12-29).
@@ -842,9 +842,14 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
     cfg = agent(name)
     if max_usd is not None:
         cfg["max_usd"] = float(max_usd)
-    for key in ("max_turns", "max_usd", "max_minutes"):
+    for key in ("max_turns", "max_minutes"):
         if not isinstance(cfg.get(key), (int, float)) or cfg[key] <= 0:
-            raise SystemExit(f"REFUSED: {name} has no finite {key}: an agent without every cap does not run")
+            raise SystemExit(f"REFUSED: {name} has no finite {key}: an agent without it does not run")
+    bench = float(cfg.get("bench_usd", 0))
+    if cfg.get("max_usd") is not None and not cfg["max_usd"] > 0:
+        raise SystemExit("REFUSED: --max-usd takes dollars above 0; leave it out for no cap")
+    if cfg.get("max_usd") == float("inf"):
+        cfg["max_usd"] = None
     old = receipt_of(name)
     if old.get("status") in ("DONE", "NOTHING TO DO") and not again:
         print(f"REFUSED: {name} is {old['status']} ({old.get('ended', '?')}). An agent runs once; "
@@ -871,13 +876,14 @@ def launch(name: str, dry_run=False, max_usd=None, resume=False, again="", argv=
         ensure_sdk(list(argv))
     since = dt.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
     wt, branch = (ROOT, "(dry run: no worktree)") if dry_run else worktree(cfg, resume or bool(again), bool(again))
-    caps = f"{cfg['max_turns']} turns, ${cfg['max_usd']:.0f} for this session, {cfg['max_minutes']} minutes"
-    caps += (f", ${cfg['bench_usd']:.0f} of bench runs (enforced from usage.d rows)" if cfg.get("bench_usd") else ", no bench runs")
+    caps = f"{cfg['max_turns']} turns, {cfg['max_minutes']} minutes" + (f", ${cfg['max_usd']:g} for this session" if cfg.get("max_usd") else "")
+    caps += (", bench runs with no dollar cap" if bench == float("inf") else f", ${bench:.0f} of bench runs (enforced from usage.d rows)"
+             if bench > 0 else ", no bench runs")
     values = {"NAME": name, "GOAL": cfg["goal"], "BRANCH": branch, "WORKTREE": wt, "GHM": wt,
               "DATE": dt.date.today().isoformat(), "BEFORE": board_text(before, targets),
               "TARGETS": "\n".join(f"- {k} {op} {v}" for k, (op, v) in targets.items()), "CAPS": caps,
               "REPORT": f"workshop/agents/reports/{name}.md", "PUSH": ", ".join(cfg.get("push_prefixes", [f"agents/{name}"])),
-              "BENCH": f"{cfg.get('bench_usd', 0):.0f}"}
+              }
     system = fill((HERE / "RULES.md").read_text(encoding="utf-8") + "\n\n" + (cfg["dir"] / "system.md").read_text(encoding="utf-8"), values)
     first = fill((cfg["dir"] / "first.md").read_text(encoding="utf-8"), values)
     if plain:
@@ -1186,13 +1192,14 @@ def selftest() -> int:
         exam = {"command": "python -B workshop/bench/benchGHM.py --exam . --arm keel"}
         check(abs(bench_spent(t, "2030-01-01T00:00:00") - 3.5) < 1e-9, "bench spend counts only rows since launch")
         check(not policy(buyer, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench cap reached")
+        check(policy({**buyer, "bench_usd": "inf"}, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench with no cap")
         check(policy({**buyer, "bench_usd": 10}, "Bash", exam, t, "2030-01-01T00:00:00")[0], "bench under cap")
     names = set()
     for cfg in agents():
         names.add(cfg["name"])
-        for key in ("goal", "model", "tools", "max_turns", "max_usd", "max_minutes", "targets", "rank", "synergy", "verify_by"):
+        for key in ("goal", "model", "tools", "max_turns", "max_minutes", "targets", "rank", "synergy", "verify_by"):
             check(key in cfg, f"{cfg['name']}: agent.json has no {key}")
-        for key in ("max_turns", "max_usd", "max_minutes"):
+        for key in ("max_turns", "max_minutes"):
             check(isinstance(cfg.get(key), (int, float)) and 0 < cfg[key] < 10000, f"{cfg['name']}: {key} not finite")
         for metric, target in cfg.get("targets", {}).items():
             check(metric in METRICS, f"{cfg['name']}: no metric {metric}")
@@ -1309,7 +1316,7 @@ def main(argv: list) -> int:
     if a.cmd == "list":
         for cfg in agents():
             rec = receipt_of(cfg["name"])
-            print(f"{cfg['rank']:>2}. {cfg['name']:15} {cfg['model']:6} caps {cfg['max_turns']} turns ${cfg['max_usd']} "
+            print(f"{cfg['rank']:>2}. {cfg['name']:15} {cfg['model']:6} caps {cfg['max_turns']} turns "
                   f"{cfg['max_minutes']} min  receipt: {rec.get('status', 'none')}\n    {cfg['goal']}\n    targets: "
                   + ", ".join(f"{k} {op} {v}" for k, (op, v) in cfg["targets"].items()))
         return 0

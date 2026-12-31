@@ -90,6 +90,13 @@ def test_cap_is_never_passed_and_judges_keep_their_share(fleet):
     assert "cap: $4.00 spent of $4.00" in (out / "REPORT.md").read_text()
 
 
+def test_without_a_cap_every_item_and_judge_runs(fleet):
+    run, out, calls = fleet
+    assert run("--go", "--each", "inf") == 0
+    assert len(calls()) == 6 + 6 * len(fleetGHM.LENSES)
+    assert not any("--max-budget-usd" in c["argv"] for c in calls())
+
+
 def test_resume_skips_answers_on_disk_and_carries_the_spend(fleet):
     run, out, calls = fleet
     run("--go", "--cap", "3", "--judge-share", "0")

@@ -17,7 +17,6 @@
     "WebFetch"
   ],
   "max_turns": 200,
-  "max_usd": 20,
   "max_minutes": 240,
   "goal": "On Max's own PC, where the session transcripts are: run GHM's clinic once on every tracked workspace and turn each finding into a fix, a written bet, or a reasoned dismissal, until 80% of the findings are gone.",
   "targets": {
