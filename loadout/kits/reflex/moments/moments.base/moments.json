@@ -3799,6 +3799,7 @@
   ".claude/hooks/dry_switch.py": "kits/limit/dry/dry.switch/dry_switch.py",
   ".claude/hooks/dupe.py": "kits/find/recall/recall.dupe/dupe.py",
   ".claude/hooks/dupes.py": "kits/test/lift/lift.dupes/dupes.py",
+  ".claude/hooks/edit_late.py": "guards/edit/edit.near/edit_late.py",
   ".claude/hooks/edit_near.py": "guards/edit/edit.near/edit_near.py",
   ".claude/hooks/entropy_zlib.py": "kits/find/entropy/entropy.zlib/entropy_zlib.py",
   ".claude/hooks/envdump_refuse.py": "guards/envdump/envdump.refuse/envdump_refuse.py",
