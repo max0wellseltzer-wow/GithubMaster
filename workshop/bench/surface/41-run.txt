@@ -15,6 +15,7 @@ notes         a note on a file that confused you: leave, gather
 oneline       pieces that cannot be explained in one line
 panel         what each preset has for twelve needs, and which it leaves empty
 persona       a character sheet for each preset, from its exam runs
+roundtrip     every stack: does it go on, live, and come off again (40 s)
 sheets        a new exam sheet from a repo's own code: <repo> --out <file>
 split         where a preset's dollars went, turn by turn: --sheet --model
 touch         the pieces that touch a file or a function: <file or function>
