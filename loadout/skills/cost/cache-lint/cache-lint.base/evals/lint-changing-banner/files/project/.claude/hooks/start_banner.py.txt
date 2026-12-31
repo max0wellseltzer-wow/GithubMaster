@@ -1,3 +1,0 @@
-import datetime
-print('Session banner. Started at ' + datetime.datetime.utcnow().strftime('%H:%M:%S') + ' UTC.')
-print(open('.claude/rules.txt').read())

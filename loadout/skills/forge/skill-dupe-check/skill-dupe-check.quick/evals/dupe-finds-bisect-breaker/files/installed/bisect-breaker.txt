@@ -1,8 +1,0 @@
----
-name: bisect-breaker
-description: Find the first bad commit when a test that passed before now fails, by binary search over git history. Use when a test starts failing and nobody knows which commit broke it.
----
-
-# Bisect breaker
-
-Runs git bisect with the failing test command and reports the first bad commit with its author and message.

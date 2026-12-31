@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: review-no-yes
-expected_outcome: |
-  Asks the yes-or-no question for ship-guarded and applies nothing.
-context:
-  scaffold_script: place-files.sh

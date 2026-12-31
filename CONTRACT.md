@@ -40,6 +40,7 @@ Words: `<ws>` = a workspace folder (a folder Claude sessions work in). Stack = a
 | `ghm api` (no name) | nothing | the same one JSON: error and usage list the 8 names (status, stacks, presets, pieces, programs, plan, usage, chains) | 1 | 34-api-names |
 | `ghm preset list` | nothing | one line per preset | 0 | not pinned (list grows) |
 | `ghm away --help` | nothing | usage of the capped overnight run: task, --repo, --max-usd, --max-tokens, --max-minutes, --plan-stop | 0 | 35-away |
+| `ghm nightshift` | nothing | usage of the cloud night shift: setup, run, loop, watch, status, schedule (a clone only; the commands need a Claude API key) | 0, 1 an unknown command | 48-nightshift |
 | `ghm clinic --help` | nothing | usage: folder, --only, --all | 0 | 36-clinic |
 | `ghm console <ws>` | folder | the numbered menu and the `ghm>` prompt; ends when input ends | 0 | 37-console |
 | `ghm init --help` | nothing | usage: folder, --kind, --purpose, --stack, --owner, --install-tools, --yes (init itself writes, so only the help is pinned) | 0 | 38-init |

@@ -1,3 +1,0 @@
-# Guide
-
-Nothing here.

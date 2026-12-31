@@ -1,2 +1,0 @@
-def add_tax(amount, rate):
-    return amount + amount * rate
