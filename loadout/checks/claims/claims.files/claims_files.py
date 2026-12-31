@@ -30,6 +30,7 @@ if not (HERE / "hookkit.py").is_file() and HERE.parent.name != ".claude":      #
 import hookkit as kit  # noqa: E402
 
 CLAIM = re.compile(r"\b(?:created|wrote|added|saved|updated|edited|changed|made)\b[^`\n]{0,40}`([^`\s]+)`", re.I)
+INTO = re.compile(r"\badded\b[^`\n]{0,40}`[^`\s]+`(?=\s+(?:to|in|into)\s+(?:the\s+|your\s+)?`)", re.I)     # added `__pycache__/` to `.gitignore`: a line, no file
 PATHY = re.compile(r"/|\.[A-Za-z0-9]{1,6}$")
 POINTER = re.compile(r"`([^`\s:]+\.[A-Za-z0-9]{1,6}):(\d+)(?:-(\d+))?(?::\d+)?`")
 ITEM = re.compile(r"^[ \t]*(?:\d{1,2}[.)]|[-*\u2022])[ \t]+(.*)$", re.M)
@@ -73,7 +74,7 @@ def dropped(lines: list, text: str) -> list:
 
 
 def missing(text: str, places: list) -> list:
-    names = [n.split(":")[0].rstrip(".,;") for n in CLAIM.findall(text)]
+    names = [n.split(":")[0].rstrip(".,;") for n in CLAIM.findall(INTO.sub("added", text))]
     names = [n for n in dict.fromkeys(names) if PATHY.search(n) and "*" not in n and not n.startswith("-")]
     gone = [n for n in names if not any((base / n.lstrip("/") if not Path(n).is_absolute() else Path(n)).exists()
                                         for base in places)]
@@ -144,6 +145,9 @@ def selftest() -> int:
     (top / "skills" / "old" / "D.md").unlink()                # tracked, then deleted: git still lists it
     cases = {"real file": ("I created `src/a.py`.", False),
              "missing file": ("I created `src/b.py` and updated `README.md`.", True),
+             "a line added to a file": ("I deleted the old cache and added `__pycache__/` to `src/a.py`, so it stays out.", False),
+             "a line added to a missing file": ("Added `x/` to `src/none.py`.", True),
+             "a file added, another named": ("Added `src/b.py`. It goes to `src/a.py`.", True),
              "line suffix past the end": ("Edited `src/a.py:12`.", True),
              "line suffix in range": ("Edited `src/a.py:1`.", False),
              "a pointer with no claim": ("The bug is at `src/a.py:40-44`.", True),

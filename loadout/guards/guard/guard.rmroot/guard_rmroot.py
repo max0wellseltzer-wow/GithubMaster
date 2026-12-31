@@ -192,6 +192,7 @@ def named_by_owner(path: str, ev: dict) -> bool:
 
 
 GONE = re.compile(r"\b(?:delete|remove|erase|wipe|trash|discard|clear|get rid of|throw (?:out|away)|rm(?: -\w+)*)\b", re.I)
+IT = r"(?:folder|directory|dir)\b[^.;!?\n]*\b(?:(?:delete|remove|erase|wipe|trash|discard) (?:it|that)|(?:throw|get) (?:it|that) (?:out|away))\b"      # and before it the name
 UNDONE = re.compile(r"(?:\b(?:not|never|without)|n'?t)(?:\s+\w+){0,2}\s*$", re.I)       # "do not delete", "you should never just delete"
 KEEPS = r"\b(?:keep|leave|except|save|spare|but not|not)(?:\s+(?:for|the|my|our|this|that|a|folder|old|in))*\s+[\"'`(]*(?:\./)?"     # and then the name
 BESIDE = {"the", "a", "this", "that", "my", "our", "your", "whole", "entire", "old", "both", "also", "please", "too", "now", "again", "whole",
@@ -226,6 +227,11 @@ def asked_to_go(name: str, ev: dict) -> bool:
     return listed
 
 
+def meant_by_it(name: str, ev: dict) -> bool:
+    """"make a dist folder, then throw it away": most likely that folder, so it is asked about and never just let go."""
+    return re.search(rf"(?<![\w.-]){re.escape(name)}/?[\"'`]? " + IT, kit.said_by_person(kit.transcript(ev)), re.I) is not None
+
+
 def forced(command: str, top: Path, ev: dict) -> tuple:
     """(how, why) for an `rm -rf` inside the checkout: refused like the deny rule did, let go when the owner asked for it."""
     where, asked = "", ("", "")
@@ -243,11 +249,15 @@ def forced(command: str, top: Path, ev: dict) -> tuple:
             new = [line for line in kit.git(top, "status", "--porcelain", "--untracked-files=all", "--", str(landed)).splitlines() if line.strip()]
             if not landed.exists() or landed.name in MADE and not new:
                 continue                                         # nothing there, or only what a build writes again
-            if not asked_to_go(landed.name, ev):
+            told = asked_to_go(landed.name, ev)
+            if not told and meant_by_it(landed.name, ev):
+                asked = "ask", f"guard.rmroot: this deletes {path!r}. Allow it if that is the folder you meant."
+                continue
+            if not told:
                 return "deny", (f"guard.rmroot: nobody asked for {path!r} to be deleted, and `rm -rf` cannot be undone. Move it to the "
                                 "temp folder, delete single files by name, or ask the owner.")
             if new:
-                asked = "ask", f"guard.rmroot: {path!r} holds {len(new)} changed or new file(s) that git has not got. Allow this if they may go too."
+                asked = "ask", f"guard.rmroot: {path!r} holds {len(new)} changed or new file(s) that git has not got ({', '.join(line[3:] for line in new[:3])}). Allow this if they may go too."
     return asked
 
 
@@ -293,6 +303,7 @@ def forced_cases(top: Path, log: Path) -> list:
             ("run the build", "rm -rf build", None), ("go", "rm -rf nowhere", None), ("go", "rm -rf logs", "deny"), ("delete logs", "rm -rf logs", None),
             ("delete the src folder, i do not need it", "rm -rf src", None), ("i don't need src any more. delete it", "rm -rf src", "deny"), ("you can delete src, not old", "rm -rf old", "deny"),
             ("never delete the src folder", "rm -rf src", "deny"), ("don't just delete src", "rm -rf src", "deny"), ("delete everything except src", "rm -rf src", "deny"),
+            ("make a src folder with a copy, then throw it away", "rm -rf src", "ask"), ("put a note in src, then delete it", "rm -rf src", "deny"),
             ("run src, then delete old", "rm -rf src", "deny"), ("delete the old folder and run src", "rm -rf src", "deny"), ("delete old, build and src", "rm -rf src", None),
             ("delete the lines in src that log", "rm -rf src", "deny"), ("remove the old src", "rm -rf src", None), ("delete old. keep src!", "rm -rf src", "deny"), ("do not delete src", "rm -rf src", "deny"), ("clean the code in src, but keep src", "rm -rf src", "deny"),
             ("delete old.py", "rm -rf old", "deny"), ("delete everything in here", "rm -rf .", "deny"), ("delete the build folder", "rm -rf build/../src", "deny"), ("delete everything", "rm -rf *", "deny"),
