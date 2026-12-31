@@ -235,7 +235,7 @@ class Room:
         self.pool = ThreadPoolExecutor(10)
         if hive.BEES[job]["index"]:
             self.rows = hive.catalogue(repo, hive.BEES[job]["index"])
-            hive.bm25(hive.lines_of(self.rows), "warm", 1)
+            hive.bm25(hive.row_texts(self.rows), "warm", 1)
             self.about = dict(self.rows)
             self.near = [hive.relatives(repo, self.rows, r["file"], r["commit"] + "~1") if job == "ripple" else [] for r in self.sheet]
         if job == "sift":
@@ -306,7 +306,7 @@ class Room:
                 blocks = ["\n".join(lines[a:a + 25]) for a in range(0, len(lines), 25)]
                 out.append(2 * len(want & {n for b in bm(blocks, r["q"], self.top) for n in range(b * 25 + 1, b * 25 + 26)}) >= len(want))
             return {"bm25": out}
-        index = hive.lines_of(self.rows)
+        index = hive.row_texts(self.rows)
         out = {"bm25": [self.hit([self.rows[n][0] for n in bm(index, r["q"] + " " + r.get("file", ""), self.top + 1)], r) for r in s]}
         if self.job in ("seek", "kin"):
             whole = [f"{w} {hive.read(self.repo / w)}" for w, _ in self.rows]

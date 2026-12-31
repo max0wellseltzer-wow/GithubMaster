@@ -272,7 +272,7 @@ def bm25(docs: list[str], query: str, top: int, cache: dict = {}) -> list[int]:
     return [n for _, n in sorted(score)[:top]]
 
 
-def lines_of(rows: list, cache: dict = {}) -> list[str]:
+def row_texts(rows: list, cache: dict = {}) -> list[str]:
     """Each row as one text for bm25, made once for one catalogue."""
     if id(rows) not in cache:
         cache[id(rows)] = rows, [f"{a} {b}" for a, b in rows]
@@ -401,9 +401,9 @@ def point(job: str, rows: list, text: str, top: int = 0, genes: dict | None = No
     if g["sieve"] or g["free"] or g["order"] != "repo":
         asked, spent = query(text, g)
     if g["sieve"]:
-        ids = list(dict.fromkeys(list(near if g["near"] else ()) + bm25(lines_of(rows), asked, g["sieve"])))[:g["sieve"]]
+        ids = list(dict.fromkeys(list(near if g["near"] else ()) + bm25(row_texts(rows), asked, g["sieve"])))[:g["sieve"]]
     if g["order"] != "repo":
-        liked = {n: at for at, n in enumerate(bm25(lines_of(rows), asked, len(rows)))}
+        liked = {n: at for at, n in enumerate(bm25(row_texts(rows), asked, len(rows)))}
         ids.sort(key=lambda n: liked.get(n, len(rows)), reverse=g["order"] == "last")
     parts = shards(rows, ids, g["shard"], g["view"])
     for turn in range(1, g["votes"]):
@@ -421,7 +421,7 @@ def point(job: str, rows: list, text: str, top: int = 0, genes: dict | None = No
     named = [n for n, _ in votes.most_common()]          # ties stay in the order they were named
     failed = any(got is None for got, _ in said)
     if g["free"]:
-        named = list(dict.fromkeys(named + bm25(lines_of(rows), asked, g["free"])))
+        named = list(dict.fromkeys(named + bm25(row_texts(rows), asked, g["free"])))
     if named and g["judge"]:
         named, cost = judged(job, rows, text, named, top, g, repo)
         spent += cost

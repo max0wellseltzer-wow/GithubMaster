@@ -38,11 +38,14 @@ COMMAND = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/moments/wake.py" run '
 PLANTED = (".claude/reflexes.json",)          # a table its owner edits: laid once, never over what is there
 # What the pieces keep under scratch/ here, named one by one: a repo's own scratch/ stays in its git status.
 KEPT = [".claude/moments/__pycache__/", "scratch/blob/", "scratch/cited.jsonl", "scratch/json/", "scratch/nap/", "scratch/seen_at.json"]
+CASE = ("because", "holds", "need", "was", "loses", "proof")      # why a row is there: for people, not for the hook
 PLANT = {"recall.situate": {"memory/notes.md": "# notes\n"}}      # an installer that refuses a repo without it
 
 
 def rows() -> list:
-    return [json.loads(line) for line in (HERE / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    """The core's sleeping pieces first (loadout/core.jsonl: changed rarely, sealed), then everybody else's (rows.jsonl)."""
+    read = lambda page: [json.loads(line) for line in page.read_text(encoding="utf-8").splitlines() if line.strip()]      # noqa: E731
+    return [row for row in read(G / "core.jsonl") if row["holds"] == "moment"] + read(HERE / "rows.jsonl")
 
 
 def lf(path: Path) -> bytes:
@@ -103,9 +106,11 @@ def build() -> dict:
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
         plant.update(got["plant"])
         ignore += [line for line in got["ignore"] if line not in ignore]
-        line = {k: v for k, v in row.items() if k != "because"}
+        line = {k: v for k, v in row.items() if k not in CASE}
         if row["kind"] == "auto":
             line["hooks"] = {event: got["hooks"][event] for event in sorted(events) if event in got["hooks"]}
+            if row.get("wide"):                    # it hears more tools here than where it is installed alone: `on` says which
+                line["hooks"] = {event: [{**hook, "matcher": ""} for hook in held] for event, held in line["hooks"].items()}
             bad += [f"{row['piece']}: its installer wires nothing on {event}" for event in sorted(events - set(got["hooks"]))]
         line.pop("example", None)                          # played by workshop/bench/wakesGHM.py prove, not carried about
         out.append(line)
@@ -145,6 +150,7 @@ def install(repo: Path) -> Path:
             settings_merge.swap_in(target.with_name(target.name + ".sha256"), (G / source).with_name(Path(source).name + ".sha256").read_bytes())
     for name in ("moments.py", "wake.py"):
         settings_merge.swap_in(dest / name, (HERE / name).read_bytes())
+    settings_merge.swap_in(dest / ".gitignore", "__pycache__/\n")       # else the first session is told that its folder holds unsaved work
     for rel, text in board["plant"].items():
         if not (repo / rel).exists():
             settings_merge.swap_in(repo / rel, text)

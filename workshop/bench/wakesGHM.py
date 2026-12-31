@@ -89,6 +89,13 @@ def pieces(top: Path) -> dict:
 
 
 def rows(top: Path) -> list:
+    """moments.base's rows: the core's, which wait for a moment, then everybody else's (its install.py reads them the same way)."""
+    page = top / "loadout" / "core.jsonl"
+    core = [json.loads(line) for line in read(page).splitlines() if line.strip()] if page.is_file() else []
+    return [row for row in core if row["holds"] == "moment"] + outer_rows(top)
+
+
+def outer_rows(top: Path) -> list:
     return [json.loads(line) for line in read(top / BASE / "rows.jsonl").splitlines() if line.strip()]
 
 
