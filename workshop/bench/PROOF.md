@@ -14,6 +14,7 @@ Actions run 52905014510. One page an agent in `workshop/agents/reports/`: what i
 | sharpen | planted faults the guard tests miss: 61 to 4, the 4 with a reason each; slowest guard 10.1 s to 3.1 s (#664) |
 | loom | findings no tool acts on: 5 to 1; `ghm factory owed`, `ghm run signals` (#663) |
 | door-keeper | `ghm` commands with no test: 28 to 5; six commands that crashed or misread mended; finder first on 100 of 110, from 93 (#667) |
+| undone-sweeper | undone items nobody had sorted or checked: 94 to 3; every one of the 105 pull requests its cards call merged or closed is (#677) |
 | wake | pieces seen in a real session: 152, for $3.22 of runs; not in master yet |
 | skill-tuner | descriptions over the cap: 0 of 374; not in master yet |
 | bench-buyer | cut off at 81 minutes, bench.missing 11 to 7; not in master yet |
