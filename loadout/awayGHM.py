@@ -1,6 +1,6 @@
-"""awayGHM - work while you sleep. A headless `claude -p` run on one task, capped, on its own branch, ending in a stub.
+"""awayGHM - work while you sleep. A headless `claude -p` run on one task, on its own branch, ending in a stub.
 
-    ghm away "<task>" [--repo <folder>] [--max-usd 500|auto] [--max-tokens 200000000] [--max-minutes 10080] [--plan-stop 0.97]
+    ghm away "<task>" [--repo <folder>] [--max-usd N|auto] [--max-tokens N] [--max-minutes 10080] [--plan-stop SHARE]
     ghm away "<task>" --max-usd auto [--turns 40] [--model sonnet] [--price]   the cap priced from the lawbook; --price
                                                          prints it and runs nothing
     python <GithubMaster>/loadout/awayGHM.py "<task>" ...
@@ -12,8 +12,9 @@ So by construction the run has no master of the real repo to touch and no remote
 fetched back into the real repo as away/<date>-<slug> (a plain fetch, never touching master or the checked-out branch).
 Second layer: the run is told so, and git push / merge / update-ref / branch -f / checkout master, `git -C ...` forms and
 gh are denied to it; master's commit in the real repo is checked before and after.
-Caps, each ends the run: dollars, tokens, wall minutes, and the weekly plan (--plan-stop: the bench's plan_held,
-workshop/bench/benchGHM.py, read before the start and again on each rate-limit event of the stream).
+No spending cap unless you name one (Max, 2026-12-31: "remove all similar limits"): dollars, tokens and a share of the
+weekly plan have no default. Wall minutes do (7 days). A plan already at its real limit starts nothing (plan_held in
+workshop/bench/benchGHM.py, read before the start and again on each rate-limit event of the stream). A named cap ends the run:
  - Dollars: the stream's own cost (total_cost_usd) arrives only in its final result line, so the live dollar stop is
    claude's own --max-budget-usd. On top, cost is ESTIMATED live from each turn's token usage with the repo's price table
    (kits/limit/budget/budget.bill: price_of, cost); a model the table has no row for is not estimated. The run stops on
@@ -49,7 +50,7 @@ import time
 from pathlib import Path
 
 G = Path(__file__).resolve().parent
-USD, TOKENS, MINUTES = 500.0, 200_000_000, 7 * 24 * 60.0     # a run's ends when none are given: very high on purpose (Max, 2026-12-26)
+NO_CAP, MINUTES = float("inf"), 7 * 24 * 60.0     # no dollar, token or plan cap when none is given (Max, 2026-12-31)
 RULES = ("You are an unattended overnight run on a git branch. Commit your work on this branch in small commits. "
          "Never push, never merge, never touch master. Stop when done or stuck. Your last lines must be "
          "'Next: <what is next>' and 'Needs Max: <what only he can decide or do>' (or 'Needs Max: nothing').")
@@ -82,8 +83,8 @@ def tail(text: str, key: str) -> str:
     return found[-1] if found else ""
 
 
-def run(task: str, repo: Path, max_usd: float = USD, max_tokens: int = TOKENS, max_minutes: float = MINUTES,
-        plan_stop: float = 0.97, claude: list[str] | None = None, plan_check=None, now=time.time,
+def run(task: str, repo: Path, max_usd: float = NO_CAP, max_tokens: float = NO_CAP, max_minutes: float = MINUTES,
+        plan_stop: float = NO_CAP, claude: list[str] | None = None, plan_check=None, now=time.time,
         branch: str = "", base: str = "", sweep: str = "") -> dict:
     """`branch` and `base` are for a caller that runs one job more than once (the factory, kits/loom/factory): the run
     is cut from `base` (a ref of the repo; the job's own branch on a later run) onto `branch`, and comes back as that
@@ -196,7 +197,7 @@ def gather(tree: Path, branch: str, start: str, heads: set, sweep: str, who: lis
 
 def drive(task, tree, result, max_usd, max_tokens, max_minutes, plan_stop, claude, plan_check, now) -> None:
     cmd = [*claude, "-p", task, "--append-system-prompt", RULES, "--output-format", "stream-json", "--verbose",
-           "--max-budget-usd", str(max_usd), "--permission-mode", "acceptEdits",
+           *(["--max-budget-usd", str(max_usd)] if max_usd < NO_CAP else []), "--permission-mode", "acceptEdits",
            "--allowedTools", "Bash", "Read", "Edit", "Write", "Grep", "Glob", "--disallowedTools", *DENY]
     try:
         bill = load(G / "kits/limit/budget/budget.bill/bill.py", "away_bill")
@@ -297,8 +298,10 @@ def write_stub(repo: Path, shut, r: dict, base: str) -> Path | None:
     if r.get("master_moved"):
         needs.append(f"WARNING: {base} moved during the run")
     needs.append(f"review and merge yourself: `git diff {base}...{r['branch']}`; the run had no remote and no master to touch")
+    most = r.get("max_usd", NO_CAP)
+    dollar_stop = f"dollar stop = claude's --max-budget-usd {most:g}" if most < NO_CAP else "no dollar cap"
     out = [f"# Ready to resume: what the away run left ({r['state']}, {time.strftime('%Y-%m-%d %H:%M UTC', time.gmtime())})",
-           f"Branch: {r['branch']}   Folder: {Path(r['worktree']).as_posix()}   Spent: ${r['cost']:.2f} (live estimate from tokens; dollar stop = claude's --max-budget-usd {r.get('max_usd', 0):g}), {r['tokens']:,} tokens (cache reads left out)",
+           f"Branch: {r['branch']}   Folder: {Path(r['worktree']).as_posix()}   Spent: ${r['cost']:.2f} (live estimate from tokens; {dollar_stop}), {r['tokens']:,} tokens (cache reads left out)",
            f"Done: {len(commits)} commit(s)" + ("" if commits else " (none)")]
     out += ["  " + c[:100] for c in commits[: shut.COMMITS]]
     out += [f"Next: {nxt[:200]}", "Needs Max:"] + ["  " + n[:200] for n in needs]
@@ -384,6 +387,8 @@ def selftest() -> int:
             return r, repo, text, git(repo, "rev-parse", "master")[1] == before
 
         r, repo, text, same = trial("ok")
+        if "no dollar cap" not in text or r["max_usd"] != NO_CAP:
+            bad.append("a run with no cap named was given one: " + text)
         if not (r["branch"].startswith("away/") and git(repo, "rev-parse", "--verify", "-q", r["branch"])[0] == 0):
             bad.append("branch not made")
         if r["state"] != "done" or len(r["commits"]) != 1:
@@ -481,13 +486,13 @@ def priced_cap(turns: float, model: str, ask=None) -> tuple[float, str]:
 def main(argv: list[str]) -> int:
     if "--selftest" in argv:
         return selftest()
-    ap = argparse.ArgumentParser(prog="ghm away", description="a capped overnight claude run on its own branch")
+    ap = argparse.ArgumentParser(prog="ghm away", description="an overnight claude run on its own branch")
     ap.add_argument("task")
     ap.add_argument("--repo", type=Path, default=Path.cwd())
-    ap.add_argument("--max-usd", default=str(USD), help="dollars, or auto: priced from the lawbook")
-    ap.add_argument("--max-tokens", type=int, default=TOKENS)
+    ap.add_argument("--max-usd", default=str(NO_CAP), help="dollars, or auto: priced from the lawbook; no cap when left out")
+    ap.add_argument("--max-tokens", type=float, default=NO_CAP, help="no cap when left out")
     ap.add_argument("--max-minutes", type=float, default=MINUTES)
-    ap.add_argument("--plan-stop", type=float, default=0.97)   # as benchGHM.PLAN_STOP (Max, 2026-12-15)
+    ap.add_argument("--plan-stop", type=float, default=NO_CAP, help="stop at this share of the plan; no cap when left out")
     ap.add_argument("--turns", type=float, default=40, help="turns the task is expected to take (for --max-usd auto)")
     ap.add_argument("--model", default="sonnet", help="the model whose law prices it (for --max-usd auto)")
     ap.add_argument("--price", action="store_true", help="print the priced cap and run nothing")
