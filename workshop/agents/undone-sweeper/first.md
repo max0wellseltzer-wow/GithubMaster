@@ -6,6 +6,8 @@ Targets:
 Caps: {{CAPS}}. Report: {{REPORT}}.
 
 What I already found, so you do not re-read it:
+- The run of 2026-12-31 sorted the pile: 94 unsorted or unchecked items to 3, all three really open. Its decision menu for Max is
+  in workshop/agents/reports/undone-sweeper.md. The counts below are from before that run.
 - UNDONE.md (93 KB): Waits on Max 165, A session could do it 199, Not sorted 36, Probably done 58, from 195 cards.
 - Many waits look settled. Close one only with hard evidence (a merged PR, a commit, Max's dated words); every other
   "looks settled" goes to the menu for his yes or no. Examples: "Merge the five draft PRs (forge#14, ember#4, deck#129,

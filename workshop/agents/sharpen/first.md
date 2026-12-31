@@ -5,13 +5,10 @@ Targets:
 {{TARGETS}}
 Caps: {{CAPS}}. Report: {{REPORT}}.
 
-What I already found (forged.py at 7ee64536: 178 s, 273 of 336 faults noticed in 42 scripts, mute caught 42 of 42).
-Weakest first:
-- guard.running 3/8: early 80, and/or 87, early 101, compare 142, and/or 241.
-- guard.worktree 4/8: compare 76 (twice), number 69, and/or 117.
-- 5/8: assay.order, sweep.hookfiles, breaker.trip, guard.fence, guard.forcepush, guard.rmroot.
-- 6/8: claims.answers, claims.deeds, claims.flow, claims.tests, dusk.promises, guard.seal, nap.links, rebuild.judge,
-  guard.curlpipe, guard.shortcut, herdr.verbs, paidfuse.fuse.
-- 7/8: envdump.refuse (compare 214), guard.frozen (and/or 69), mainpush.refuse (and/or 369).
-The numbers are line numbers in each piece's live file. Start with guard.running and guard.worktree: they are in the
-stack safe, which foolproof builds on.
+What I already found, so you do not re-read it:
+- The run of 2026-12-31 went from 275 to 332 of 336 planted faults noticed. The pieces it lists as weak are not weak any more.
+- The 4 left are left on purpose, each with its reason in workshop/agents/reports/sharpen.md: `guard.running` early 80,
+  `guard.fence` early 63, `rebuild.judge` number 176, `guard.shortcut` number 106. No test of behaviour can tell them apart.
+- So look for new faults only: `python -B workshop/research/2026-12-26_wave-system/forged.py` names what it plants, and a guard
+  added since then is the likely place.
+- A guard's piece and its installed copy in .claude/ must be the same bytes: say in the report which copies need syncing.
