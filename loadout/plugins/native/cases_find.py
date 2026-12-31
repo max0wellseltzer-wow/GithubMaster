@@ -83,7 +83,8 @@ def aged_hot(top: Path) -> None:
             (top / name).write_text("x" * (n + 1), encoding="utf-8")      # a new size: git trusts an unchanged time
             os.utime(top / name, (time.time() - 9 * 86400,) * 2)
         for ask in (["add", "--", *names], ["commit", "-q", "--no-verify", "-m", f"c{n}"]):
-            subprocess.run(["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@t", *ask], check=True, capture_output=True)
+            subprocess.run(["git", "-C", str(top), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
+                            "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", *ask], check=True, capture_output=True)
     (top / "gone.py").unlink()
 
 

@@ -711,7 +711,7 @@ def selftest() -> int:
         (repo / "tool.py").write_text("def old(x):\n    return x + 1\n\n\ndef new(x):\n    return 2" + tail, encoding="utf-8")
         (repo / "same.py").write_text("y = 1\n", encoding="utf-8")
         for words in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/nonexistent", "commit", "-qm", "a"]):
-            subprocess.run(["git", "-C", str(repo), *words], check=True, capture_output=True)
+            subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.safecrlf=false", "-C", str(repo), *words], check=True, capture_output=True)
         (repo / "tool.py").write_text("def old(x):\n    return x + 1\n\n\ndef new(x):\n    spare = 7\n    return x + 1" + tail, encoding="utf-8")
         (repo / "added.py").write_text("a = 1\nb = 2\n", encoding="utf-8")
         lines = {p.name: n for p, n in lines_since(repo).items()}

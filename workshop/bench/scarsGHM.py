@@ -130,7 +130,8 @@ def clone(repo, to: Path, commit: str) -> Path:
     """A throwaway clone that shares the objects and nothing else: no remote, no hooks, nothing written back."""
     subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", str(repo), str(to)], check=True, capture_output=True)
     for args in (("remote", "remove", "origin"), ("config", "user.name", "ghm"), ("config", "user.email", "ghm@example.invalid"),
-                 ("config", "core.hooksPath", os.devnull), ("checkout", "-q", "--detach", commit)):
+                 ("config", "core.hooksPath", os.devnull), ("config", "commit.gpgsign", "false"),
+                 ("config", "core.autocrlf", "false"), ("config", "core.safecrlf", "false"), ("checkout", "-q", "--detach", commit)):
         subprocess.run(["git", "-C", str(to), *args], check=True, capture_output=True)
     return to
 
@@ -251,7 +252,8 @@ def selftest() -> int:
         put(near, reader)
         put(own, "import sys\nsys.exit(0)\n")
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-        for args in (("config", "user.name", "t"), ("config", "user.email", "t@example.invalid"), ("add", "-A"), ("commit", "-qm", "start"), ("checkout", "-qb", "work")):
+        for args in (("config", "user.name", "t"), ("config", "user.email", "t@example.invalid"), ("config", "core.autocrlf", "false"), ("config", "core.safecrlf", "false"), ("config", "commit.gpgsign", "false"),
+                     ("config", "core.hooksPath", os.devnull), ("add", "-A"), ("commit", "-qm", "start"), ("checkout", "-qb", "work")):
             subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
         held, name = {k: os.environ.pop(k) for k in ("CI", "GHM_NO_SCARS") if k in os.environ}, "kits/y/y.reader/reader.py"
         try:
