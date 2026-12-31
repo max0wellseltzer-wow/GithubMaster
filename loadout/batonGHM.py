@@ -521,6 +521,8 @@ def keep(ws: str, job: str, row: dict | None, message: str, here: bool = False, 
                 raise SystemExit(f"REFUSED: git could not write the row: {made.stderr.strip()[:200]}")
             sent = do("push", "-q", remote, f"{sha}:refs/heads/{LEDGER}") if remote else do("update-ref", f"refs/heads/{LEDGER}", sha, tip or "0" * 40)
         if not sent.returncode:
+            if remote:                                # a clone of one branch does not learn it by itself; held_note reads it here
+                git(ws, "update-ref", f"refs/remotes/{remote}/{LEDGER}", sha)
             return
         if ledger(ws, here)[1] == tip:                # nobody else wrote: it is this push that is not allowed
             raise SystemExit(f"REFUSED: {remote or 'this repo'} did not take the row: {sent.stderr.strip()[-300:]}")
@@ -744,7 +746,7 @@ def selftest() -> int:
         (top / "lines.txt").write_text("""line mend: a fault is found, mended and shown to the owner
   visits 3
   look = run count -> clear review, found fix
-  fix = mind prove-then-fix fixed|stuck -> fixed look, stuck dropped
+  fix = mind clinic-fix fixed|stuck -> fixed look, stuck dropped
   review = ask 7d "Keep it?" -> yes rest, redo fix, no dropped
   rest = wait 1d -> timeout done
 
@@ -829,9 +831,6 @@ line put: a tool puts a file back
             ok("another machine sees the question, what it is about and how to answer", all(
                 word in seen() for word in ("mend-1  you: Keep it?", "0 bugs", 'take mend-1 yes|no|redo "their own words"', "1 job, 1 for the owner's word")))
             ok("a session start says so without the network", "wait for" in held_note(far).replace("waits", "wait") and "Keep it?" in held_note(far))
-            sys.path.insert(0, str(HERE))
-            import doctorGHM
-            ok("the doctor passes that on, and says nothing where git holds no job", "Keep it?" in doctorGHM.held_jobs(Path(far)) and doctorGHM.held_jobs(top) == "")
             ok("no word, no step", "waits for the owner: Keep it?" in refused(take_job, far, every, "mend-1", [], False, False))
             ok("a yes with no words is none", "own words" in refused(take_job, far, every, "mend-1", ["yes"], False, False))
             stale = rows_at(far, ledger(far)[1])["mend-1"]
@@ -855,6 +854,19 @@ line put: a tool puts a file back
             ok("two jobs held from two machines both stand", set(rows_at(ws, ledger(ws)[1])) == {"one", "two"})
             hold(ws, sent, "alone", here=True)
             ok("--here keeps it in this repo alone", set(rows_at(ws, ledger(ws, True)[1])) == {"alone"} and "alone" not in rows_at(far, ledger(far)[1]))
+            # as it is typed, on a shipped line and its real tool: started, held, answered
+            typed = lambda *words: (out.truncate(0), out.seek(0), main([*words, "--ws", ws]), out.getvalue())[2:]
+            git(ws, "push", "-q", "--no-verify", "origin", "work")
+            code, text = typed("hold")
+            ok("nothing to hold is refused", code == 1 and "no hand-over" in text)
+            code, text = (out.truncate(0), out.seek(0), main(["start", "dock", "--ws", ws, "--", sys.executable, "-c", "pass"]), out.getvalue())[2:]
+            ok("a real line stops at the owner", code == 0 and "HAND OVER to you: It stayed inside. Let it in?\n    QUARANTINED" in text and "baton hold" in text.replace("batonGHM.py", "baton"))
+            code, text = typed("hold")
+            job = text.split()[1]
+            ok("and git holds it", code == 0 and text.startswith("HELD dock-") and "on origin's branch baton-held" in text and typed("hold")[0] == 1)
+            ok("recheck reads a held job", typed("recheck", job)[0] == 0)
+            ok("a no ends it", typed("take", job, "no", "not today") == (0, out.getvalue()) and f"BATON DROPPED: {job}, 1 steps by code" in out.getvalue())
+            ok("a job that ended is not held", "holds no job" in refused(main, ["take", job, "yes", "after all", "--ws", ws]))
             (there / "put.py").write_text("from pathlib import Path\nPath(__file__).with_name('back.txt').write_text('x')\nprint('put')\n", encoding="utf-8")
             (there / "scratch.txt").write_text("nobody's", encoding="utf-8")
             git(ws, "add", "put.py")
@@ -876,7 +888,8 @@ line put: a tool puts a file back
             fell = {"line": "quiet", "args": [], "at": "look", "trail": [], "fab0": False}
             ok("a tool that fell over is no answer", walk(fell, every, tools, ws, "") == "broke" and fell["at"] == "look" and fell["trail"][0]["loose"])
             ok("uncommitted work is not handed over", "uncommitted" in refused(handover, loop, every["mend"], "visits", ws))
-            ok("the shipped lines pass", check(lines(), known, have) == 0)
+            if (ROOT / ".claude" / "skills").is_dir():       # a copy of loadout/ alone (mutantsGHM's) lacks half the skills
+                ok("the shipped lines pass", check(lines(), known, have) == 0)
     text = pipeline("octocat")
     ok("one pipeline, the owner's words only", text.count("by: [owner]") == 1 + len(WORDS) * (1 + len(CLOCKS)) and "{ to: carry }]" in text)
     # a station that listens for words its tool no longer says

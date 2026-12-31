@@ -27,6 +27,7 @@ installed from two clones at two paths is one hook, not two. Exit 0 when nothing
 from __future__ import annotations
 
 import argparse
+import contextlib
 import io
 import json
 import os
@@ -304,6 +305,28 @@ def selftest() -> int:
         settings.write_text(json.dumps(held), encoding="utf-8")
         lacks = fresh(f, Path(tmp, "f2"))[0]
         assert gone and set(lacks) == {f"hooks: SessionStart {name}" for name in gone}, (gone, lacks)
+        def says(folder: Path, *more: str) -> tuple[int, str]:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                return main([str(folder), "--fresh", *more]), out.getvalue()
+        code, text = says(f)
+        assert code == 1 and f"NOT AS INSTALLED: {len(lacks)} things" in text and f'next: ghm apply "{f.resolve().as_posix()}"' in text, text
+        assert json.loads(says(f, "--json")[1])["lacks"] == lacks
+        (f / "config" / "stack.txt").write_text("no-such-stack\n", encoding="utf-8")
+        code, text = says(f)
+        assert code == 2 and "applyGHM.py stopped: " in text and "no-such-stack" in text, text
+        assert says(Path(tmp, "nowhere")) == (2, f"REFUSED: {Path(tmp, 'nowhere').resolve().as_posix()} is not a folder\n")
+        if (HERE.parent / "workshop").is_dir():          # a preset is not recorded from a copy of loadout/ alone (mutantsGHM's)
+            p = Path(tmp, "p")                       # a preset and no stack; one setting with another value, one path that may differ
+            (p / ".claude").mkdir(parents=True), git(p, "init", "-q")
+            done = subprocess.run([sys.executable, "-B", str(HERE / "presets" / "presetGHM.py"), "apply", "frugal", str(p)], capture_output=True, stdin=subprocess.DEVNULL)
+            assert not done.returncode and says(p) == (0, f"AS INSTALLED: {p.resolve().as_posix()} has all a fresh install has\n"), says(p)
+            settings = p / ".claude" / "settings.local.json"          # it wins over settings.json
+            held = json.loads(settings.read_text(encoding="utf-8"))
+            lever, value = next((k, v) for k, v in sorted(read(p)["levers"].items()) if k.startswith("env.") and "/" not in v)
+            held.setdefault("env", {})[lever[4:]] = "mine"
+            settings.write_text(json.dumps(held), encoding="utf-8")
+            code, text = says(p)
+            assert code == 1 and f"settings: {lever} is mine, a fresh install sets {value}" in text and text.count("\n") == 3 and "next: ghm preset apply frugal" in text, text
         g = Path(tmp, "g")
         g.mkdir()
         for args in (["init", "-q", "--template="], ["config", "user.email", "t@t"], ["config", "user.name", "t"],
