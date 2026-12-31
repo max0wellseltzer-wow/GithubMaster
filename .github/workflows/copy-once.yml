@@ -19,19 +19,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for a in wake skill-tuner bench-buyer; do
-            gh run download 52905014510 --repo "$GITHUB_REPOSITORY" --name "agent-$a" --dir "$RUNNER_TEMP/$a"
-            find "$RUNNER_TEMP/$a" -type f -printf '%s %P\n'
-            cp "$RUNNER_TEMP/$a/$a-uncommitted.diff" "workshop/agents/reports/$a-refused.diff"
-            cp "$RUNNER_TEMP/$a/$a-uncommitted.txt" "workshop/agents/reports/$a-refused.txt"
-            cp "$RUNNER_TEMP/$a/$a.json" "workshop/agents/receipts/$a.json"
-          done
+          for a in wake skill-tuner bench-buyer; do gh run download 52905014510 --repo "$GITHUB_REPOSITORY" --name "agent-$a" --dir "$RUNNER_TEMP/$a"; done
+          python3 .github/workflows/lost.py "$RUNNER_TEMP"
           keys='sk-ant-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'
-          hits=$(grep -cE "$keys" workshop/agents/reports/*-refused.* workshop/agents/receipts/*.json || true)
-          echo "$hits"
-          if echo "$hits" | grep -qv ':0$'; then echo "::warning::something shaped like a key: look before it is pushed"; exit 1; fi
+          if grep -lE "$keys" workshop/agents/reports/*-lost.json; then echo "::warning::something shaped like a key: look before it is pushed"; exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add workshop/agents/reports/*-refused.* workshop/agents/receipts/wake.json workshop/agents/receipts/skill-tuner.json workshop/agents/receipts/bench-buyer.json
-          git commit -q -m "agents: the refused work of wake, skill-tuner and bench-buyer, copied from run 52905014510"
+          git add workshop/agents/reports/*-lost.json
+          git commit -q -m "agents: the new files the old save step left out, from the runs' own logs"
           git push origin HEAD:claude/three-agents-in
