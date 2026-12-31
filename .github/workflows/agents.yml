@@ -95,18 +95,29 @@ jobs:
           wt=".claude/worktrees/agent-$AGENT"
           if [ ! -d "$wt" ]; then echo "no worktree: the agent made nothing to keep"; exit 0; fi
           mkdir -p ~/.githubmaster/agents
-          git -C "$wt" status --short > ~/.githubmaster/agents/"$AGENT"-uncommitted.txt
-          git -C "$wt" diff HEAD > ~/.githubmaster/agents/"$AGENT"-uncommitted.diff
+          kept=~/.githubmaster/agents/"$AGENT"-uncommitted
+          git -C "$wt" status --short > "$kept.txt"
+          git -C "$wt" add -A                                        # new files too: a plain diff leaves them out
+          git -C "$wt" diff --cached --binary HEAD > "$kept.diff"
           branch=$(git -C "$wt" branch --show-current)
           case "$branch" in agents/*) ;; *) echo "::warning::$wt is on '$branch', not an agents/ branch: not pushed"; exit 0 ;; esac
-          if [ -s ~/.githubmaster/agents/"$AGENT"-uncommitted.txt ]; then
+          if [ -s "$kept.txt" ]; then
             # committed here through the gate, which has no 2-minute limit in this step
-            git -C "$wt" add -A
             if git -C "$wt" commit -q -m "agents: $AGENT's work it left uncommitted, saved by the agents workflow"; then
               echo "$AGENT's uncommitted work passed the gate and is committed on $branch"
             else
-              echo "::warning::$AGENT left changes the gate refused; they are in this run's artifact as $AGENT-uncommitted.diff"
-              git -C "$wt" reset -q
+              # Kept as one file the gate takes, never past the gate: on 2026-12-31 the work of wake (343 turns) and bench-buyer
+              # was refused over one line each, and stayed only in an artifact that is gone after 30 days.
+              git -C "$wt" stash push -q --include-untracked
+              saved="workshop/agents/reports/$AGENT-refused.diff"
+              mkdir -p "$wt/workshop/agents/reports" && cp "$kept.diff" "$wt/$saved"
+              git -C "$wt" add "$saved"
+              if git -C "$wt" commit -q -m "agents: $AGENT's work the gate refused, kept as a diff (the run's log says why)"; then
+                echo "::warning::the gate refused $AGENT's changes; they are on $branch as $saved: git apply it, fix what the log names, delete it"
+              else
+                echo "::warning::$AGENT left changes the gate refused; they are in this run's artifact as $AGENT-uncommitted.diff"
+                git -C "$wt" reset -q
+              fi
             fi
           fi
           ahead=$(git -C "$wt" rev-list --count origin/master..HEAD)
