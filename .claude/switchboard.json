@@ -638,6 +638,26 @@
       "guard": true
     },
     {
+      "id": "PreToolUse:guard_rmroot",
+      "event": "PreToolUse",
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/guard/guard.rmroot/guard_rmroot.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0,
+      "guard": true
+    },
+    {
+      "id": "PreToolUse:guard_curlpipe",
+      "event": "PreToolUse",
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "sh \"$CLAUDE_PROJECT_DIR/loadout/hookd/hookrun\" python -S -B \"$CLAUDE_PROJECT_DIR/loadout/guards/guard/guard.curlpipe/guard_curlpipe.py\" --hook",
+      "timeout": 1800,
+      "mode": "on",
+      "cap": 0,
+      "guard": true
+    },
+    {
       "id": "SessionEnd:state_packet",
       "event": "SessionEnd",
       "matcher": "",

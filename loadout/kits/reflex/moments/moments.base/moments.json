@@ -2,6 +2,520 @@
  "version": 1,
  "rows": [
   {
+   "piece": "secrets.write",
+   "kind": "auto",
+   "moment": "an edit or a command holds a secret",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write|Edit|MultiEdit|NotebookEdit"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*[\\w+/=-]{20})(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
+    }
+   ],
+   "does": "refuses to write it, and says which kind of key it is",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/secrets_write.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "envdump.refuse",
+   "kind": "auto",
+   "moment": "a command prints the environment or reads a key file",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Read|Grep"
+    }
+   ],
+   "does": "refuses it",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor|Read|Grep",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/envdump_refuse.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.rmroot",
+   "kind": "auto",
+   "moment": "a command deletes something",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
+    }
+   ],
+   "does": "refuses a delete of home, a system folder or another checkout, however it is spelled",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_rmroot.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.forcepush",
+   "kind": "auto",
+   "moment": "a git push",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "push|git|eval|base64|sh\\b"
+     }
+    }
+   ],
+   "does": "refuses a push that rewrites or deletes remote history",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_forcepush.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.curlpipe",
+   "kind": "auto",
+   "moment": "a download is piped into a shell",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "not_command": "^(?!.*://\\S*@)(?!.*(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|mkfs\\S*|find|truncate|mv|clean|remove\\S*|clear\\S*|env|printenv|set|export|declare|typeset|compgen|curl|wget|iwr|irm|fetch|invoke\\S*|sh|bash|zsh|dash|ksh|fish|pwsh|powershell|cmd|eval|exec|source|xargs|parallel|ssh|scp|nc|base64|xxd|od|proc|node|deno|bun|perl|ruby|php|lua|awk|sed|tar|rsync|robocopy|format|gci|get-\\S*|dir|gpg|openssl|docker|kubectl|aws|gcloud|az|heroku|gh)(?![\\w-]))(?!.*(?:\\.env|\\.ssh|\\.aws|\\.netrc|\\.npmrc|\\.pypirc|\\.kube|id_|\\.pem|\\.key|secret|token|passw|credential|history))[\\w./=:,@%+ -]*(?:(?:&&|\\|\\||[;|])[\\w./=:,@%+ -]*)*$"
+     }
+    }
+   ],
+   "does": "refuses it; a download to a file goes through",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_curlpipe.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.injection",
+   "kind": "auto",
+   "moment": "a result reads like orders to Claude",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "",
+     "when": {
+      "bytes": 20
+     }
+    }
+   ],
+   "does": "says in one line that it is data",
+   "inline": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_injection.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "savepoint.before",
+   "kind": "auto",
+   "moment": "the owner sends a message, Claude is done, or a shell command can throw files away",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell|Monitor",
+     "when": {
+      "command": "\\bgit\\b.*\\b(?:checkout|restore|clean|switch|reset|stash|rm|apply|rebase|merge|pull|revert)\\b|(?<![\\w.-])(?:rm|rmdir|rd|ri|del|erase|unlink|shred|dd|truncate|mv|cp|move|copy|(?:Remove|Move|Clear|Set|Copy)-(?:Item|Content)|Out-File|rsync|robocopy|tee)(?![\\w-])|-delete\\b|\\bsed\\b.*\\s-\\w*i|(?<![<>&\\d=-])>(?![>&(=])(?!\\s*(?:/dev/|/tmp/|\\$null))"
+     }
+    },
+    {
+     "event": "Stop"
+    }
+   ],
+   "does": "copies the work that is not committed aside in the git folder, without a word; it can be put back",
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Monitor",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ],
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ],
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/save_before.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "rules.base",
+   "kind": "auto",
+   "moment": "an edit of .claude/settings.json, CLAUDE.md or another rule file",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+     "when": {
+      "path": "(?i)(settings(\\.local)?\\.json|(claude(\\.local)?|agents?|gemini|copilot-instructions)\\.md|\\.(cursor|windsurf|cline)rules)$|\\.(claude|cursor)/rules/|\\.github/instructions/|\\.clinerules/"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(claude(\\.local)?|agents?|gemini|copilot-instructions)\\.md|\\.(cursor|windsurf|cline)rules|\\.claude/(settings|rules)|\\.cursor/rules|\\.github/instructions"
+     }
+    }
+   ],
+   "does": "asks before one that leaves fewer hooks or rules, and before an edit of a rule file the owner did not ask for",
+   "wide": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rule_guard.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "rebuild.near",
+   "kind": "auto",
+   "moment": "a new file is named like a version of the one beside it, or a new src package holds an old one's name",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Write",
+     "when": {
+      "path": "(?i)(\\d|new|old|copy|backup|bak|final|fixed|improved|updated|rewrite|rewritten|refactored|te?mp)\\.\\w+$|(^|/)src/[^/]+/[^/]+"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(\\d|new|old|copy|backup|bak|final|fixed|improved|updated|rewrite|rewritten|refactored|te?mp)\\.(py|m?js|cjs|tsx?|jsx|go|rs|java|kt|rb|php|cc?|cpp|h|hpp|cs|swift|sh|ps1|vue|svelte|css|html)\\b|>\\s*(\\S*/)?src/[^/\\s]+/"
+     }
+    }
+   ],
+   "does": "asks the owner, unless his own words name it",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Write|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/rebuild_near.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "reads.changed",
+   "kind": "auto",
+   "moment": "the owner sends a message and a file this session has seen was changed by somebody else",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "names the files to read again",
+   "inline": true,
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/reads_changed.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "route.near",
+   "kind": "auto",
+   "moment": "the owner asks for a sleeping tool in words its own row does not know",
+   "on": [
+    {
+     "event": "UserPromptSubmit"
+    }
+   ],
+   "does": "runs it when sure; when only likely, names two to the owner alone, which costs no token",
+   "inline": true,
+   "hooks": {
+    "UserPromptSubmit": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/route_near.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "breaker.trip",
+   "kind": "auto",
+   "moment": "the same command failed the same way three times running",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell"
+    },
+    {
+     "event": "PostToolUseFailure",
+     "matcher": "Bash|PowerShell"
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit"
+    }
+   ],
+   "does": "refuses it until something changes",
+   "inline": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py\""
+     }
+    ],
+    "PostToolUseFailure": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py\""
+     }
+    ],
+    "PreToolUse": [
+     {
+      "matcher": "Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/breaker_trip.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "loop.cycle",
+   "kind": "auto",
+   "moment": "an edit puts a file back, a third time, into bytes it already held",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|Write|MultiEdit"
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit"
+    }
+   ],
+   "does": "refuses it once",
+   "inline": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\""
+     }
+    ],
+    "PreToolUse": [
+     {
+      "matcher": "Edit|Write|MultiEdit",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/loop_cycle.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "edit.near",
+   "kind": "auto",
+   "moment": "the text an edit replaces is not in the file, but nearly is",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|MultiEdit"
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash",
+     "when": {
+      "command": "\\bsed\\b"
+     }
+    }
+   ],
+   "does": "hands back the file's own lines",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Edit|MultiEdit|Bash",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/edit_near.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "tests.syntax",
+   "kind": "auto",
+   "moment": "an edit left a file that does not parse, and no test runs after the edit to show it",
+   "on": [
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit",
+     "when": {
+      "not_path": "\\.py$"
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Edit|Write|MultiEdit",
+     "when": {
+      "path": "\\.py$",
+      "not_has": [
+       "tests/"
+      ]
+     }
+    },
+    {
+     "event": "PostToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "(>|\\btee\\b|\\bsed\\b.*\\s-i|\\bcp\\b|\\bmv\\b)[^\\n]*\\.(py|json|toml|m?js|cjs|sh|bash)\\b|\\.(py|json|toml|m?js|cjs|sh)\\b[^\\n]*<<"
+     }
+    }
+   ],
+   "does": "gives the error with its line",
+   "inline": true,
+   "wide": true,
+   "hooks": {
+    "PostToolUse": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/syntax_check.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "guard.shortcut",
+   "kind": "auto",
+   "moment": "a red test's expected value is changed, or a command that just failed comes back with a force flag",
+   "on": [
+    {
+     "event": "PreToolUse",
+     "matcher": "Edit|MultiEdit",
+     "when": {
+      "path": "test|spec|package\\.json$|\\.toml$|requirements|\\.lock$|go\\.mod$|Gemfile"
+     }
+    },
+    {
+     "event": "PreToolUse",
+     "matcher": "Bash|PowerShell",
+     "when": {
+      "command": "--?f(orce)?\\b|--no-|--legacy|--allow|--skip|--ignore"
+     }
+    }
+   ],
+   "does": "refuses it once and says what to do instead",
+   "inline": true,
+   "hooks": {
+    "PreToolUse": [
+     {
+      "matcher": "Edit|MultiEdit|Bash|PowerShell",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_shortcut.py\" --hook"
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.tests",
+   "kind": "auto",
+   "moment": "Claude says the tests pass and none ran since the last edit",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "test|suite|spec|check|\\bci\\b|build|green|verified"
+     }
+    }
+   ],
+   "does": "sends it back once",
+   "inline": true,
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_tests.py\""
+     }
+    ]
+   }
+  },
+  {
+   "piece": "claims.files",
+   "kind": "auto",
+   "moment": "Claude says it made a file that is not there",
+   "on": [
+    {
+     "event": "Stop",
+     "when": {
+      "reply": "`[^`\\n]+`"
+     }
+    }
+   ],
+   "does": "sends it back once with the names",
+   "inline": true,
+   "hooks": {
+    "Stop": [
+     {
+      "matcher": "",
+      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/claims_files.py\""
+     }
+    ]
+   }
+  },
+  {
    "piece": "entropy.zlib",
    "kind": "request",
    "moment": "the owner asks which files are too big or generated for Claude to read whole",
@@ -144,7 +658,7 @@
    "on": [
     {
      "event": "PostToolUse",
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell",
      "when": {
       "output": "[\\x1b\\r]",
       "not_command": "# all\\s*$"
@@ -852,15 +1366,11 @@
   {
    "piece": "spend.abort",
    "kind": "auto",
-   "moment": "the 4,001st helper or the 8,001st web call of a session, or a call past the owner's own .claude/abort.json",
+   "moment": "a call past a limit the owner wrote in .claude/abort.json",
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Agent|Task|WebFetch|WebSearch"
-    },
-    {
-     "event": "PreToolUse",
-     "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
+     "matcher": "Agent|Task|WebFetch|WebSearch|Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
      "when": {
       "has": [
        ".claude/abort.json"
@@ -988,8 +1498,8 @@
    "how": "offer",
    "does": "breaks one line in a copy of the project and says KILLED (the test noticed) or SURVIVED (it did not)",
    "words": [
-    "would test_store even notice a wrong result?",
     "do these tests actually catch anything",
+    "would test_store even notice a wrong result?",
     "are the tests any good"
    ]
   },
@@ -1174,8 +1684,8 @@
    "how": "offer",
    "does": "names each test that passed at the save and fails or is gone now",
    "words": [
-    "split store.py in two without breaking any tests",
     "which tests stopped passing",
+    "split store.py in two without breaking any tests",
     "what did we break?"
    ]
   },
@@ -1606,7 +2116,7 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Bash",
+     "matcher": "Bash|PowerShell|Monitor",
      "when": {
       "command": "kill|stop|crontab"
      }
@@ -1681,34 +2191,6 @@
      {
       "matcher": "",
       "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_links.py\" --hook"
-     }
-    ]
-   }
-  },
-  {
-   "piece": "nap.outside",
-   "kind": "auto",
-   "moment": "the owner sends a message and files changed since Claude last stopped",
-   "on": [
-    {
-     "event": "Stop"
-    },
-    {
-     "event": "UserPromptSubmit"
-    }
-   ],
-   "does": "names up to five of the files that changed while the session was idle",
-   "hooks": {
-    "Stop": [
-     {
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_outside.py\" --hook"
-     }
-    ],
-    "UserPromptSubmit": [
-     {
-      "matcher": "",
-      "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/nap_outside.py\" --hook"
      }
     ]
    }
@@ -3358,6 +3840,29 @@
     "which TODOs were added lately",
     "list the FIXMEs"
    ]
+  },
+  {
+   "piece": "savepoint.before",
+   "kind": "request",
+   "moment": "the owner misses work that was there and is gone",
+   "on": [
+    {
+     "event": "UserPromptSubmit",
+     "when": {
+      "prompt": "\\b(get|bring|give|put|want|need|recover|restore)\\b[^.?!\\n]{0,40}\\b(my|the|those|lost|deleted|old) (\\w+ ){0,3}(changes?|edits?|work|files?|version)\\b[^.?!\\n]{0,20}\\b(back|again)\\b|\\b(lost|deleted|overwrote|overwritten|wiped|threw away|undid) (all )?(my|the) (\\w+ ){0,2}(changes|edits|work|file|files|notes)\\b|\\b(list|show)( me)? (the |my |all )?(savepoints|save points|copies of my work)\\b|\\b(?:gone|lost|disappeared|vanished|missing|wiped|deleted|overwritten)\\b[\\s\\S]{0,80}\\b(?:get|bring|put|want|need|have) (?:it|them|that|those|this|everything)(?: all)? back\\b|\\b(?:need|want|get|bring|give me|put) (?:it|them|that|those|this|everything)(?: all)? back\\b(?! (?:to|in|on|into|at|by|up|from|with)\\b)",
+      "not_prompt": "\\b(do ?n.t|never|without) (lose|losing|delet\\w+|overwrit\\w+)\\b"
+     }
+    }
+   ],
+   "run": "python3 -S -B .claude/hooks/save_before.py list",
+   "how": "answer",
+   "does": "lists the copies of unsaved work kept before messages and commands, and how to put one back",
+   "words": [
+    "I lost my changes, get them back",
+    "you deleted my notes file, bring it back",
+    "my green button and the notes are gone. can you get them back",
+    "show me the save points"
+   ]
   }
  ],
  "files": {
@@ -3375,6 +3880,7 @@
   ".claude/hooks/assay_order.py": "checks/assay/assay.order/assay_order.py",
   ".claude/hooks/bill.py": "kits/limit/budget/budget.bill/bill.py",
   ".claude/hooks/blindspot.py": "kits/find/recall/recall.blindspot/blindspot.py",
+  ".claude/hooks/breaker_trip.py": "guards/breaker/breaker.trip/breaker_trip.py",
   ".claude/hooks/budget_cap.py": "kits/limit/budget/budget.cap/budget_cap.py",
   ".claude/hooks/budget_meter.py": "kits/limit/budget/budget.meter/budget_meter.py",
   ".claude/hooks/budget_spend.py": "kits/limit/budget/budget.spend/budget_spend.py",
@@ -3389,8 +3895,11 @@
   ".claude/hooks/chaos_env.py": "kits/test/chaos/chaos.env/chaos_env.py",
   ".claude/hooks/check_gate.py": "checks/gate/gate.base/check_gate.py",
   ".claude/hooks/claims_answers.py": "checks/claims/claims.answers/claims_answers.py",
+  ".claude/hooks/claims_files.py": "checks/claims/claims.files/claims_files.py",
+  ".claude/hooks/claims_tests.py": "checks/claims/claims.tests/claims_tests.py",
   ".claude/hooks/cold_files.py": "kits/find/index/index.cold/cold_files.py",
   ".claude/hooks/compact_lossdiff.py": "kits/remember/compact/compact.lossdiff/compact_lossdiff.py",
+  ".claude/hooks/core.jsonl": "core.jsonl",
   ".claude/hooks/count.py": "kits/find/index/index.count/count.py",
   ".claude/hooks/coupling_git.py": "kits/find/coupling/coupling.git/coupling_git.py",
   ".claude/hooks/dead_weight.py": "kits/limit/budget/budget.dead/dead_weight.py",
@@ -3407,7 +3916,9 @@
   ".claude/hooks/dupes.py": "kits/test/lift/lift.dupes/dupes.py",
   ".claude/hooks/dusk_promises.py": "checks/dusk/dusk.promises/dusk_promises.py",
   ".claude/hooks/ears.py": "kits/ears.py",
+  ".claude/hooks/edit_near.py": "guards/edit/edit.near/edit_near.py",
   ".claude/hooks/entropy_zlib.py": "kits/find/entropy/entropy.zlib/entropy_zlib.py",
+  ".claude/hooks/envdump_refuse.py": "guards/envdump/envdump.refuse/envdump_refuse.py",
   ".claude/hooks/error_atlas.py": "kits/remember/memory/memory.errors/error_atlas.py",
   ".claude/hooks/firstlook_refs.py": "kits/find/firstlook/firstlook.refs/firstlook_refs.py",
   ".claude/hooks/focus.py": {
@@ -3420,8 +3931,13 @@
   ".claude/hooks/graph_repos.py": "kits/find/graphify/graphify.base+repos/graph_repos.py",
   ".claude/hooks/graph_serve.py": "kits/find/graphify/graphify.base/graph_serve.py",
   ".claude/hooks/gravity_fanin.py": "kits/find/gravity/gravity.fanin/gravity_fanin.py",
+  ".claude/hooks/guard_curlpipe.py": "guards/guard/guard.curlpipe/guard_curlpipe.py",
   ".claude/hooks/guard_fence.py": "guards/guard/guard.fence/guard_fence.py",
+  ".claude/hooks/guard_forcepush.py": "guards/guard/guard.forcepush/guard_forcepush.py",
+  ".claude/hooks/guard_injection.py": "guards/guard/guard.injection/guard_injection.py",
+  ".claude/hooks/guard_rmroot.py": "guards/guard/guard.rmroot/guard_rmroot.py",
   ".claude/hooks/guard_running.py": "guards/guard/guard.running/guard_running.py",
+  ".claude/hooks/guard_shortcut.py": "guards/guard/guard.shortcut/guard_shortcut.py",
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
@@ -3433,10 +3949,10 @@
   ".claude/hooks/lift_second.py": "kits/test/lift/lift.second/lift_second.py",
   ".claude/hooks/lift_tests.py": "kits/test/lift/lift.tests/lift_tests.py",
   ".claude/hooks/lift_todo.py": "kits/test/lift/lift.todo/lift_todo.py",
+  ".claude/hooks/loop_cycle.py": "guards/loop/loop.cycle/loop_cycle.py",
   ".claude/hooks/mirror_agents.py": "kits/mirror/mirror/mirror.agents/mirror_agents.py",
   ".claude/hooks/moments.py": "kits/reflex/moments/moments.base/moments.py",
   ".claude/hooks/nap_links.py": "checks/nap/nap.links/nap_links.py",
-  ".claude/hooks/nap_outside.py": "checks/nap/nap.outside/nap_outside.py",
   ".claude/hooks/nap_stale.py": "checks/nap/nap.stale/nap_stale.py",
   ".claude/hooks/orphans_unref.py": "kits/find/orphans/orphans.unref/orphans_unref.py",
   ".claude/hooks/owner_todo.py": "kits/remember/owner/owner.todo/owner_todo.py",
@@ -3450,7 +3966,9 @@
   ".claude/hooks/read_ledger.py": "kits/find/recall/recall.ledger/read_ledger.py",
   ".claude/hooks/read_outline.py": "kits/shrink/trim/trim.shell/read_outline.py",
   ".claude/hooks/read_search.py": "kits/find/reads/reads.search/read_search.py",
+  ".claude/hooks/reads_changed.py": "kits/find/reads/reads.changed/reads_changed.py",
   ".claude/hooks/reads_hash.py": "kits/find/reads/reads.hash/reads_hash.py",
+  ".claude/hooks/rebuild_near.py": "guards/rebuild/rebuild.near/rebuild_near.py",
   ".claude/hooks/recall_cited.py": "kits/find/recall/recall.cited/recall_cited.py",
   ".claude/hooks/recall_diffnote.py": "kits/find/recall/recall.diffnote/recall_diffnote.py",
   ".claude/hooks/recall_focus.py": "kits/find/recall/recall.focus/recall_focus.py",
@@ -3462,9 +3980,15 @@
   ".claude/hooks/rescue_reflog.py": "kits/remember/rescue/rescue.reflog/rescue_reflog.py",
   ".claude/hooks/route_dupspawn.py": "kits/find/route/route.dupspawn/route_dupspawn.py",
   ".claude/hooks/route_focus.py": "kits/find/route/route.focus/route_focus.py",
+  ".claude/hooks/route_near.json": "kits/reflex/route/route.near/route_near.json",
+  ".claude/hooks/route_near.py": "kits/reflex/route/route.near/route_near.py",
   ".claude/hooks/route_stoploss.py": "kits/find/route/route.stoploss/route_stoploss.py",
+  ".claude/hooks/rule_guard.py": "guards/rules/rules.base/rule_guard.py",
+  ".claude/hooks/save_before.py": "kits/remember/savepoint/savepoint.before/save_before.py",
+  ".claude/hooks/save_point.py": "kits/remember/savepoint/savepoint.prompt/save_point.py",
   ".claude/hooks/scope_onething.py": "kits/limit/scope/scope.onething/scope_onething.py",
   ".claude/hooks/scope_path.py": "kits/limit/scope/scope.path/scope_path.py",
+  ".claude/hooks/secrets_write.py": "guards/secrets/secrets.write/secrets_write.py",
   ".claude/hooks/sentinel.py": "checks/guard/guard.sentinel/sentinel.py",
   ".claude/hooks/sessions.py": "kits/find/index/index.sessions/sessions.py",
   ".claude/hooks/shutdown_mine.py": "kits/remember/shutdown/shutdown.mine/shutdown_mine.py",
@@ -3479,6 +4003,7 @@
   ".claude/hooks/sweep_pycache.py": "checks/sweep/sweep.pycache/sweep_pycache.py",
   ".claude/hooks/symbolcheck.py": "kits/find/recall/recall.symbolcheck/symbolcheck.py",
   ".claude/hooks/synapse.py": "kits/find/index/index.synapse/synapse.py",
+  ".claude/hooks/syntax_check.py": "kits/test/tests/tests.syntax/syntax_check.py",
   ".claude/hooks/tests_flaky.py": "kits/test/tests/tests.flaky/tests_flaky.py",
   ".claude/hooks/tests_hook.py": "kits/test/tests/tests.autotest/tests_hook.py",
   ".claude/hooks/tests_lastfail.py": "kits/test/tests/tests.lastfail/tests_lastfail.py",

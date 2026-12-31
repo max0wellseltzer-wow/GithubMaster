@@ -19,6 +19,7 @@ Measured: workshop/research/2026-12-24_pieces-at-their-moment/README.md.
 """
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -37,11 +38,14 @@ COMMAND = 'python -S -B "$CLAUDE_PROJECT_DIR/.claude/moments/wake.py" run '
 PLANTED = (".claude/reflexes.json",)          # a table its owner edits: laid once, never over what is there
 # What the pieces keep under scratch/ here, named one by one: a repo's own scratch/ stays in its git status.
 KEPT = [".claude/moments/__pycache__/", "scratch/blob/", "scratch/cited.jsonl", "scratch/json/", "scratch/nap/", "scratch/seen_at.json"]
+CASE = ("because", "holds", "need", "was", "loses", "proof")      # why a row is there: for people, not for the hook
 PLANT = {"recall.situate": {"memory/notes.md": "# notes\n"}}      # an installer that refuses a repo without it
 
 
 def rows() -> list:
-    return [json.loads(line) for line in (HERE / "rows.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    """The core's sleeping pieces first (loadout/core.jsonl: changed rarely, sealed), then everybody else's (rows.jsonl)."""
+    read = lambda page: [json.loads(line) for line in page.read_text(encoding="utf-8").splitlines() if line.strip()]      # noqa: E731
+    return [row for row in read(G / "core.jsonl") if row["holds"] == "moment"] + read(HERE / "rows.jsonl")
 
 
 def lf(path: Path) -> bytes:
@@ -58,7 +62,8 @@ def installed(piece: str) -> dict:
         for rel, text in PLANT.get(piece, {}).items():
             (repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (repo / rel).write_text(text, encoding="utf-8")
-        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)],  # noqa: E731
+        bare = {**os.environ, "HOME": tmp, "USERPROFILE": tmp}     # an installer may learn from ~/.claude/projects (antigram)
+        run = lambda name: subprocess.run([sys.executable, "-B", str(settings_merge.find_piece(name) / "install.py"), str(repo)], env=bare,  # noqa: E731
                                           capture_output=True, text=True, encoding="utf-8", stdin=subprocess.DEVNULL, timeout=120)
         done = run(piece)
         for _ in range(3):
@@ -101,9 +106,11 @@ def build() -> dict:
             files[rel] = home.relative_to(G).as_posix() if home else {"made by": row["piece"], "text": data.decode("utf-8")}
         plant.update(got["plant"])
         ignore += [line for line in got["ignore"] if line not in ignore]
-        line = {k: v for k, v in row.items() if k != "because"}
+        line = {k: v for k, v in row.items() if k not in CASE}
         if row["kind"] == "auto":
             line["hooks"] = {event: got["hooks"][event] for event in sorted(events) if event in got["hooks"]}
+            if row.get("wide"):                    # it hears more tools here than where it is installed alone: `on` says which
+                line["hooks"] = {event: [{**hook, "matcher": ""} for hook in held] for event, held in line["hooks"].items()}
             bad += [f"{row['piece']}: its installer wires nothing on {event}" for event in sorted(events - set(got["hooks"]))]
         line.pop("example", None)                          # played by workshop/bench/wakesGHM.py prove, not carried about
         out.append(line)
@@ -143,6 +150,7 @@ def install(repo: Path) -> Path:
             settings_merge.swap_in(target.with_name(target.name + ".sha256"), (G / source).with_name(Path(source).name + ".sha256").read_bytes())
     for name in ("moments.py", "wake.py"):
         settings_merge.swap_in(dest / name, (HERE / name).read_bytes())
+    settings_merge.swap_in(dest / ".gitignore", "__pycache__/\n")       # else the first session is told that its folder holds unsaved work
     for rel, text in board["plant"].items():
         if not (repo / rel).exists():
             settings_merge.swap_in(repo / rel, text)
@@ -211,8 +219,36 @@ def selftest() -> int:
         said = (asked.stdout + asked.stderr).splitlines() if asked.returncode else []
         bad += said
         print("".join(f"  {line}\n" for line in said), end="")
-    stale = sys.platform.startswith("linux") and json.loads((HERE / "moments.json").read_text(encoding="utf-8")) != build()   # built there only
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:     # the table is the same on every PC: a transcript
+        said = Path(tmp) / ".claude" / "projects" / "p" / "s.jsonl"          # on this one is not read into it
+        said.parent.mkdir(parents=True)
+        said.write_text(json.dumps({"message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "git commit -m x"}}]}}) + "\n",
+                        encoding="utf-8")
+        had = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE")}
+        os.environ.update(HOME=tmp, USERPROFILE=tmp)
+        try:
+            table = installed("antigram.base")["files"][".claude/hooks/antigram.json"]
+        finally:
+            for key, value in had.items():
+                os.environ.pop(key) if value is None else os.environ.__setitem__(key, value)
+        if b'"corpus_commands": 0' not in table:
+            bad.append("the build read this PC's transcripts into antigram.json, a file git tracks")
+            print("MOMENTS FAILED: " + bad[-1])
+    built = build()
+    for row in built["rows"]:                      # a row must wake its piece for every shell the piece reads (guard.running
+        for event, hooks in row.get("hooks", {}).items():                       # slept through PowerShell, 2026-12-26)
+            tools = lambda items: {tool for item in items for tool in (item.get("matcher") or "").split("|")}  # noqa: E731
+            waits = tools(on for on in row.get("on", []) if on["event"] == event)
+            deaf = sorted({"Bash", "PowerShell", "Monitor"} & tools(hooks) - waits)
+            if deaf and not waits & {"", "*"}:
+                bad.append(f"{row['piece']} reads {', '.join(deaf)} and its row in rows.jsonl does not wake it there")
+                print("MOMENTS FAILED: " + bad[-1])
+    shipped = json.loads((HERE / "moments.json").read_text(encoding="utf-8"))
+    stale = sys.platform.startswith("linux") and shipped != built   # built there only
     if stale:
+        parts = lambda table: {**{f"row {r['piece']}": r for r in table["rows"]}, **table["files"], "ignore": table["ignore"], "plant": table["plant"]}  # noqa: E731
+        was, now = parts(shipped), parts(built)
+        print("  differs: " + (", ".join(sorted(n for n in {**was, **now} if was.get(n) != now.get(n))[:8]) or "the order"))
         print("MOMENTS FAILED: moments.json is not what the rows and the pieces say: python install.py build")
     return subprocess.run([sys.executable, "-B", str(HERE / "moments.py"), "--selftest"]).returncode or int(stale or bool(bad))
 

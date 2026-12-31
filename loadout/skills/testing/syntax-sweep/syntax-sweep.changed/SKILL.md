@@ -1,6 +1,6 @@
 ---
 name: syntax-sweep-changed
-description: Check that every file changed in the repo still parses (Python, JSON, TOML, shell, JavaScript), before a commit or after a batch of edits. Use when many files were edited, after a scripted rewrite, or when a parse error might be hiding in a changed file. Silent for files that parse.
+description: Checks changed files still parse (Python, JSON, TOML, shell, JavaScript). Use before a commit, after many edits or a scripted rewrite, or when a parse error might hide.
 ---
 
 # Syntax sweep (changed files)
@@ -38,3 +38,7 @@ CHECKER:  selftest ok | failed (<line>)
 
 - The checker says nothing about a kind it does not know (for example .md). That is not a pass for that file; say so if it matters.
 - A file that parses can still be wrong. This checks syntax only; run the tests for behaviour.
+
+## When
+
+Check that every file changed in the repo still parses (Python, JSON, TOML, shell, JavaScript), before a commit or after a batch of edits. Use when many files were edited, after a scripted rewrite, or when a parse error might be hiding in a changed file. Silent for files that parse.

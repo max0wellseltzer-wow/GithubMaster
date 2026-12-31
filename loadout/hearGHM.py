@@ -42,15 +42,15 @@ import settings_merge  # noqa: E402    piece_folders: one walk of loadout/, not 
 
 EXAM = HERE / "hear.txt"
 SHOWN = 3            # commands shown, and pieces shown
-FLOOR = 0.36         # the least share of the asked words' weight (by rarity) an answer must hold: under it, nothing is claimed
+FLOOR = 0.4          # the least share of the asked words' weight (by rarity) an answer must hold: under it, nothing is claimed
 CLOSE = 0.45         # an answer scoring under this share of the best one is left out: a weak third is noise
 SURE = 0.7           # a command is the next step only when it scores this share of the best piece, or more
-K1, B = 1.2, 0.75    # BM25's usual two: how fast a repeated word stops counting, how much a long page is held against itself
-UNKNOWN = 3.0        # the weight of an asked word that no page has
+K1, B = 2.0, 0.85    # BM25's two: how fast a repeated word stops counting, how much a long page is held against itself
+UNKNOWN = 5.0        # the weight of an asked word that no page has
 NEARLY = 0.2         # taken off the part of a phrase that was said, when that stands for the share of the question
 COMMON = 1.0         # the weight of a quiet word (`work`, `same`) inside a `say` phrase
 PHRASE = 1.0         # how much of its words' rarity a `say` phrase adds when the question holds all of it (squared share)
-SAID, REST, ALIKE = 3.0, 0.15, 0.6      # weights: what a thing is said to be, the rest of its page, a word that only means the same
+SAID, REST, ALIKE = 3.0, 0.2, 0.75      # weights: what a thing is said to be, the rest of its page, a word that only means the same
 WIDE = 118           # characters of a printed line
 
 QUIET = set("""a an the and or but if then than so of to in on at by for from with into onto over is are was were be been being am
@@ -96,8 +96,8 @@ error errors failure failing red
 production live prod deploy release
 handover hand handoff packet
 useful worth help
-recover rescue restore
-tidy clean cleanup junk mess stray leftover
+recover rescue restore bring
+tidy clean cleanup junk mess stray leftover temp disk
 limit cap quota
 huge giant big large long enormous
 earlier ago before previous yesterday back
@@ -112,6 +112,11 @@ slow slower forever hang frozen
 dangerous scared destructive safe
 crash crashed died dies
 download curl script internet
+value number figure
+last lasts duration minutes timeout
+apply applied preset
+broke since changed regression
+prove proof verify checking
 """.strip().splitlines()]
 
 
@@ -158,7 +163,7 @@ def typed_pages() -> list[dict]:
         words = row["command"].split()
         if words[:1] != ["ghm"] or "--json" in words[:3] or words[1:2] == ["api"] or "bogus" in row["command"] or "REFUSED" in row.get("you get", "")[:12]:
             continue
-        verb = words[1] if len(words) > 1 and re.fullmatch(r"[a-z][\w-]*", words[1]) else ""
+        verb = (re.match(r"[a-z][\w-]*|", words[1])[0] if len(words) > 1 else "")     # `ghm setup`, ...: the comma is no part of it
         gist = re.split(r"(?<=[^.])\. |; ", (row.get("you get") or "").replace("`", ""))[0]
         phrases = [(phrase, what) for phrase, said, what in chainGHM.PHRASES if said[:1] == (verb,)]
         out.append({"kind": "command", "name": f"ghm {verb}".strip(), "run": row["command"],
@@ -274,8 +279,8 @@ def find(question: str, shown: int = SHOWN) -> dict:
 
 def unsure(question: str) -> bool:
     """Whether word matching should not be trusted alone: nothing found, a weak or partial match, or two answers neck and
-    neck. On the 196 questions it was set on, the 124 it called sure had the right answer first 97% of the time, the
-    72 others 57%."""
+    neck. On the 196 tune, fresh and real questions (2026-12-31), the 132 it calls sure have the right answer first
+    95% of the time, the 64 others 70%."""
     rows = ranked(question)
     return not rows or rows[0][1] < 0.5 or rows[0][0] < 8 or (len(rows) > 1 and rows[1][0] > 0.9 * rows[0][0])
 
@@ -463,6 +468,9 @@ def exam(which: str = "") -> int:
 
 
 def main(argv: list[str]) -> int:
+    if argv[:1] in (["--help"], ["-h"]):
+        print(__doc__)
+        return 0
     if argv[:1] == ["--selftest"]:
         return selftest()
     if argv[:1] == ["--exam"]:
@@ -504,7 +512,7 @@ def selftest() -> int:
                any_push and "mainpush.refuse" in push and "to install the first: python" in push),
               ("a piece is never the next step: it writes", "next: " not in push or "install" not in push.split("next: ")[1])]
     spent, _ = answer(["what did I spend"], here)
-    cases += [("a question a command answers ends in that command", spent.endswith("next: ghm usage .\n"))]
+    cases += [("a question a command answers ends in that command", spent.endswith("next: ghm usage\n"))]
     leaked, _ = answer(["it leaked my api key"], here)
     cases += [("a command that only shares a word is not the next step when a piece fits far better", "next:" not in leaked and "secrets." in leaked)]
     typo, close = answer(["doctr"], here)
@@ -527,6 +535,13 @@ def selftest() -> int:
               ("`none` is an answer: nothing is claimed", not found_for(vague, lambda _: "none")["pieces"] and not found_for(vague, lambda _: "none")["commands"])]
     sure = "stop claude from pushing to main"
     cases += [("a clear question never reaches it", not unsure(sure) and found_for(sure, lambda _: "ghm doctor")["by"] == "words")]
+    offered = choices("stop claude from pushing to main")
+    cases += [("the second reader is shown every command and the pieces nearest by words",
+               "mainpush.refuse" in offered and 1 < sum(entry["kind"] == "piece" for entry in offered.values()) <= CHOICES
+               and {entry["name"] for entry in entries if entry["kind"] == "command"} <= set(offered))]
+    cases += [("the share of a question an answer covers is a share", all(share <= 1 for _, share, _ in ranked(sure)))]
+    setup_line, _ = answer(["put ghm on this pc for the first time"], here)
+    cases += [("no next step names a command that is not one", "ghm help ghm" not in setup_line)]
     kept = os.environ.get("GHM_DATA")
     with tempfile.TemporaryDirectory() as tmp, open(os.devnull, "w") as quiet:
         os.environ["GHM_DATA"], out, sys.stdout = tmp, sys.stdout, quiet

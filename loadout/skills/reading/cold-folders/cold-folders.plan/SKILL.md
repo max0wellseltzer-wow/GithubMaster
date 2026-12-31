@@ -1,6 +1,6 @@
 ---
 name: cold-folders-plan
-description: Show the folders in a repo that no commit has touched for a year (or N days), with their file counts and last commits, and change nothing. Use when a repo holds old vendored code, frozen archives or past experiments that clutter searches, or when asked which folders are cold.
+description: Lists folders no commit has touched for a year, changing nothing. Use when old vendored code, archives or experiments clutter searches, or when asked "which folders are cold".
 ---
 
 # Cold folders (plan)
@@ -31,3 +31,7 @@ state:   nothing written
 
 - This skill writes nothing. The plan may say "nothing written"; that is the expected result.
 - A folder is cold because of commit dates, not because it is unused. Say so in the report.
+
+## When
+
+Show the folders in a repo that no commit has touched for a year (or N days), with their file counts and last commits, and change nothing. Use when a repo holds old vendored code, frozen archives or past experiments that clutter searches, or when asked which folders are cold.

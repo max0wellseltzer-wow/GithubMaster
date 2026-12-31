@@ -1,9 +1,9 @@
-"""Builds the held-out exam repo `tally` (never seen by any GHM preset) into ./repo, and its sheet + hidden test."""
+"""Builds the held-out exam repo `tally` (never seen by any GHM preset) into ./scratch/repo, and its sheet + hidden test."""
 import pathlib, subprocess, textwrap, random
 
 ROOT = pathlib.Path(__file__).parent
-R = ROOT / "repo"
-assert not R.exists(), "repo exists; pick a fresh folder"
+R = ROOT / "scratch" / "repo"      # scratch: git and the twin check pass it by; left beside the sheet it refused a commit (2026-12-31)
+assert not R.exists(), "scratch/repo exists; take it away first"
 F = {}
 
 F["README.md"] = """# tally

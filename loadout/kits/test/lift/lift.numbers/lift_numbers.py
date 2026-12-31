@@ -24,7 +24,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)] + [str(p) for p in HERE.parents if p.name == "kits"][:1]
 import hookkit as kit  # noqa: E402
 
-NUM = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?")
+NUM = re.compile(r"(?:(?<![\w.])|(?<=\bx))\d[\d,]*(?:\.\d+)?")        # x1.71 is 1.71
 DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}:\d{2}(?::\d{2})?\b")
 CITED = re.compile(r"https?://|\[\d+\]|\b(?:source|cited|citation|see)\b|\S\.\w+:\d+", re.I)
 OFFERED = re.compile(r"\b(?:should|could|would|might|suggest|recommend|propose|timeout|limit|default|maximum|minimum|at most|at least|up to)\b", re.I)

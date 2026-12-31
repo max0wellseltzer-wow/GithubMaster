@@ -24,7 +24,7 @@ The result is a dict: state (done, capped, failed), why, cost, tokens, branch, c
 What it cannot do, stated: the worker cannot fetch or merge (ghm away denies both), so a branch that conflicts with
 the base is not mended here. Its model token is in its environment: a ticket is run only after an owner labels it.
 Needs GithubMaster on the machine for awayGHM ($GHM_HOME, or a clone this file sits in). AWAY_CLAUDE names another
-harness (a command line that takes claude's flags). Cost: the run, capped by the recipe's `worker`; triage ~2,000 tokens.
+harness (a command line that takes claude's flags). Cost: the run (no cap unless the recipe's `worker` names one); triage ~2,000 tokens.
 """
 from __future__ import annotations
 
