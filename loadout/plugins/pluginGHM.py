@@ -6,6 +6,7 @@
     python loadout/plugins/pluginGHM.py from-stack <stack> [--name <plugin>] [--plan]   a stack as a plugin
     python loadout/plugins/pluginGHM.py smoke [plugin] [--export] [--native]   every hook run as a plugin runs it, against
                a sandbox repo; --export: from a fresh public copy of each; --native: with the C++ program built first
+    python loadout/plugins/pluginGHM.py threads <file.zip>   the small plugin for Claude Code project threads, to upload
     python loadout/plugins/pluginGHM.py --selftest
 
 A plugin is `loadout/plugins/<plugin>/pieces.txt` (one piece per line, as a stack names it) plus its optional
@@ -51,6 +52,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -553,6 +555,67 @@ def export(plugin: str, dest: Path, say=print) -> list:
     return problems
 
 
+THREADS = ("kits/shrink/trim/trim.pointer",)   # what saves in a project's cloud thread and needs nothing of the repo
+
+
+def threads(dest: Path) -> list:
+    """The plugin `ghm-threads` as a zip for claude.ai's Add > Upload plugin. Returns problems.
+
+    A project's cloud thread runs no hooks from a repo's .claude/settings.json, but does load the plugins of the
+    owner's claude.ai account. This repo cannot be such a plugin's source: an account plugin holds at most 5,000
+    files. ghm-lean's Stop hooks are left out on purpose: a thread answers through a tool, not in its last text, so
+    a hook that reads the last text would send it round again. Do not also turn ghm-lean on: both carry these pieces."""
+    dest = Path(dest).resolve()
+    if dest.suffix != ".zip" or dest == ROOT or ROOT in dest.parents:
+        return [f"{dest}: give a .zip outside GithubMaster"]
+    hooks, files = {}, {HERE / "run.sh"}
+    for line in THREADS:
+        kept, why = take(line)
+        if kept is None:
+            return [f"{line} left out: {why}"]
+        for event, groups in kept.items():
+            for group in groups:
+                for hook in group["hooks"]:
+                    files |= {ROOT / rel for rel in re.findall(r"PLUGIN_ROOT\}/([^\"]+)", hook["command"])}
+            hooks.setdefault(event, []).extend(groups)
+    said = ("GithubMaster's saver for Claude Code project threads: a shell command's long output goes to a file and "
+            "the thread gets its head, its tail and the path.")
+    pages_ = {".claude-plugin/plugin.json": json.dumps({"name": "ghm-threads", "version": "1.0.0", "description": said,
+                                                        "author": {"name": OWNER}, "license": "MIT"}, indent=1) + "\n",
+              "hooks/hooks.json": json.dumps({"description": said, "hooks": hooks}, indent=1) + "\n"}
+    pages_.update({f.relative_to(ROOT).as_posix(): f.read_text(encoding="utf-8") for f in files})
+    problems = [f"{name} names a private path or address" for name, text in pages_.items() if SECRET.search(text)]
+    if problems:
+        return problems
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as out:
+        for name, text in sorted(pages_.items()):
+            out.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), text.encode("utf-8"), zipfile.ZIP_DEFLATED)
+    return []
+
+
+def selftest_threads() -> list:
+    """The zip, unpacked where nothing of GithubMaster is, cuts a long output and leaves a short one alone."""
+    with tempfile.TemporaryDirectory(prefix="threads-") as tmp:
+        home, repo = Path(tmp) / "plugin", Path(tmp) / "repo"
+        repo.mkdir()
+        bad = threads(Path(tmp) / "t.zip")
+        if bad:
+            return bad
+        zipfile.ZipFile(Path(tmp) / "t.zip").extractall(home)
+        hooks = json.loads((home / "hooks/hooks.json").read_text(encoding="utf-8"))["hooks"]
+        bad += ["threads: a Stop hook is in it"] * ("Stop" in hooks)
+        command = hooks["PostToolUse"][0]["hooks"][0]["command"]
+        for text, cut in (("x\n" * 9000, True), ("short\n", False)):
+            told = {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_use_id": "t1", "cwd": str(repo),
+                    "tool_input": {"command": "seq"}, "tool_response": {"stdout": text, "stderr": ""}}
+            run = subprocess.run(["sh", "-c", command], input=json.dumps(told), capture_output=True, text=True,
+                                 timeout=60, cwd=str(repo), env={**os.environ, "CLAUDE_PLUGIN_ROOT": home.as_posix(),
+                                                                 "CLAUDE_PROJECT_DIR": repo.as_posix()})
+            bad += [f"threads: long={cut}: {run.stdout[:80]!r} {run.stderr[-200:]}"] * (("trim.pointer" in run.stdout) != cut)
+        return bad
+
+
 def main(argv: list) -> int:
     if argv[:1] == ["--selftest"]:
         return selftest()
@@ -561,6 +624,10 @@ def main(argv: list) -> int:
         for item in problems:
             print("  " + item)
         print(f"EXPORT FAILED ({len(problems)})" if problems else f"EXPORT OK: {argv[2]}")
+        return 1 if problems else 0
+    if argv[:1] == ["threads"] and len(argv) == 2:
+        problems = threads(Path(argv[1]))
+        print("\n".join(problems) or f"wrote {argv[1]}: upload it at claude.ai/customize/plugins, then start a new thread")
         return 1 if problems else 0
     if argv[:1] == ["from-stack"] and len(argv) >= 2:
         rest = argv[2:]
@@ -766,18 +833,25 @@ def smoke(only: str | None = None, say=print, exported: bool = False, native: bo
 
 
 def selftest_smoke() -> list:
-    """smoke_hooks sees a hook that raises and one that writes into GithubMaster; a quiet hook passes."""
-    probe = HERE / ".smoke-probe"
+    """smoke_hooks sees a hook that raises and one that writes into GithubMaster; a quiet hook passes.
+    The write goes to a stand-in for loadout/: in the real one it was there for a moment, and `ghm play`, asked beside this
+    selftest whether anything leaked, named it and failed the surface proof (2026-12-31)."""
+    global LOADOUT
     quiet = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "pass"'}]}]}
     got = smoke_hooks("t", quiet, say=lambda *_: None)
     bad = [f"a quiet hook failed: {got}"] * bool(got)
     loud = {"Stop": [{"hooks": [{"type": "command", "command": f'"{sys.executable}" -c "raise SystemExit(5)"'}]},
                      {"hooks": [{"type": "command",
-                                 "command": f'"{sys.executable}" -c "open(r\'{probe}\', \'w\')"'}]}]}
-    try:
-        found = " | ".join(smoke_hooks("t", loud, say=lambda *_: None))
-    finally:
-        probe.unlink(missing_ok=True)
+                                 "command": f'"{sys.executable}" -c "open(r\'{{probe}}\', \'w\')"'}]}]}
+    real = LOADOUT
+    with tempfile.TemporaryDirectory(prefix="smoke-loadout-") as stand_in:
+        write = loud["Stop"][1]["hooks"][0]
+        write["command"] = write["command"].replace("{probe}", str(Path(stand_in, ".smoke-probe")))
+        LOADOUT = Path(stand_in)
+        try:
+            found = " | ".join(smoke_hooks("t", loud, say=lambda *_: None))
+        finally:
+            LOADOUT = real
     bad += [f"a hook exiting 5 was not caught: {found}"] * ("exit 5" not in found)
     bad += [f"a write into loadout/ was not caught: {found}"] * (".smoke-probe in GithubMaster" not in found)
     bad += ["bad JSON on stdout passed"] * (not spoke_wrong("Stop", '{"decision": '))
@@ -923,6 +997,7 @@ def selftest() -> int:
     bad += ["a missing piece was kept"] * (none is not None or why != "no such piece")
     bad += selftest_servers()
     bad += selftest_roots() + selftest_from_stack() + selftest_gone() + selftest_probe() + selftest_smoke() + selftest_one_warning()
+    bad += selftest_threads()
     deny, why = take("kits/limit/deny/deny.base")
     bad += [f"a piece with deny rules was kept: {why}"] * (deny is not None)
     bad += ["a piece in two plugins passed"] * (shared({"a": ["kits/x/y"], "b": ["kits/x/y --z"]}) == [])
