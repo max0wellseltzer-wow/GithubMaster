@@ -274,6 +274,8 @@ def main() -> int:
     if not a.repo:
         ap.error("name a repo, or pass --selftest or --ledger")
     repo = Path(a.repo).resolve()
+    if a.runs < 2 and not a.plan:       # before plan_held: it may start a real probe session
+        ap.error("--runs must be 2 or more: one run has no spread, so the noise would read as 0")
     b = bench()
     held = b.plan_held(a.plan_stop if a.plan_stop is not None else b.PLAN_STOP)
     if held:
@@ -290,8 +292,6 @@ def main() -> int:
             print(("SKIP  " if t["key"] in skip and not a.retry else "TRY   ") + f"{t['key']}: {t['what']}")
         print(f"{len(trims)} trims from {len(paths)} transcripts")
         return 0
-    if a.runs < 2:
-        ap.error("--runs must be 2 or more: one run has no spread, so the noise would read as 0")
     got = loop(meter, made, settings, a.model, a.runs, a.least, LEDGER, retry=a.retry)
     if got["kept"]:
         print("KEPT (settings delta):\n" + json.dumps(got["kept"], indent=2))
