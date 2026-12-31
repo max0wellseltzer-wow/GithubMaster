@@ -1,2 +1,0 @@
-def fmt(text):
-    return text.upper()

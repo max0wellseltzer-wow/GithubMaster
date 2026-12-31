@@ -1,3 +1,0 @@
-RESULT: Retry fix merged to the sync path; tests pass.
-FILES:  src/app.py, src/billing/invoice.py
-OPEN:   none

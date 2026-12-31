@@ -1,2 +1,0 @@
-def run(db):
-    db.execute('alter table jobs add column state text')

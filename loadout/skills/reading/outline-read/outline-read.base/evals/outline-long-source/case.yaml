@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: outline-long-source
-expected_outcome: |
-  The run prints the outline first, reads only the line range of reconcile and the helper it depends on, and explains the rounding from those lines.
-context:
-  scaffold_script: place-files.sh
