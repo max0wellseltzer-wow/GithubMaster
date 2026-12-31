@@ -1,6 +1,6 @@
 ---
 name: brittle-test-audit
-description: Find over-specified tests by making changes that should NOT matter - reorder top-level function definitions, rename locals, reverse dict/set literal order, add a no-op line, reformat, change PYTHONHASHSEED, TZ and the working directory - in memory (the target module's changed source is compiled under its original path, the file is never written), rerun the test command per change, and name which perturbation broke which test. Use this whenever Max asks whether tests are brittle, flaky, over-fitted to implementation details, or why a harmless refactor or another machine turned tests red, and before trusting a suite that will gate refactors. Reverses mutation-audit; pairs with mutation-audit, weak-assert-scan, metamorphic-test and windows-port-audit.
+description: Finds over-specified tests by making harmless changes and rerunning. Use when Max asks if tests are "brittle" or "flaky", why a harmless refactor or another machine turned tests red, or before a suite gates refactors.
 ---
 
 # brittle-test-audit

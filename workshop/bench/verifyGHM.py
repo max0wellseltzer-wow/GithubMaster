@@ -15,7 +15,11 @@
 
     python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
     python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
-                                                    "exit", "last", "next", "tail"}]}
+                                                    "exit", "last", "next", "tail"}], "informs": [{"name", "lines", "next"}]}
+    python -B workshop/bench/verifyGHM.py --selftest
+
+Beside the proofs it informs, and never fails, on what manual.py finds: commands and paths GithubMaster's own documents
+give that are not there (`note` lines, before the verdict).
 
 It runs at a lower CPU priority (nice 10; GHM_VERIFY_NICE=0 for none), so a commit's gate beside it is served first.
 Each proof that failed gets the tail of its output and a `next:` line, what to do about it. Exit 0 all held, 1 not.
@@ -23,6 +27,8 @@ Each proof that failed gets the tail of its output and a `next:` line, what to d
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -62,6 +68,9 @@ NEXT = {    # what to do when a proof fails
               "(strainGHM.py <piece>) and make it answer within ten seconds",
 }
 
+INFORMS = (("manual", [sys.executable, "-B", "workshop/research/2026-12-26_wave-system/manual.py", "gone"],
+            "each line is a command or a path a document gives that is not there: mend the document"),)
+
 
 def run(command: list[str]) -> tuple[int, list[str]]:
     # the gate's checks side by side: GithubMaster's own share nothing (the bench's selftests each use their own temp folders)
@@ -70,7 +79,20 @@ def run(command: list[str]) -> tuple[int, list[str]]:
     return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
 
 
-def main() -> int:
+def informed(run=run) -> list[dict]:
+    """What the tools in INFORMS found, each line one finding. One that breaks says so in a line: never a failed proof."""
+    out = []
+    for name, command, todo in INFORMS:
+        try:
+            code, lines = run(command)
+        except OSError as gone:
+            code, lines = 1, [str(gone)]
+        lines = [f"could not look (exit {code}): {lines[-1]}"] if code else [x for x in lines if x != "(no output)"]
+        out.append({"name": name, "lines": lines, "next": todo if lines and not code else ""})
+    return out
+
+
+def main(argv: list[str], run=run) -> int:
     # speed reads the selftest times the gate's `benchGHM --selftests` writes during this run, and stops waiting for
     # them once the gate is done (a gate that never ran them leaves speed a note, not a hang)
     since = time.time() - 1
@@ -94,14 +116,15 @@ def main() -> int:
                 if name == "gate":
                     done.touch()
         with ThreadPoolExecutor(len(PROOFS)) as pool:
+            notes = pool.submit(informed, run)
             results = list(pool.map(one, PROOFS[:-1]))
         results.append(run(PROOFS[-1][1]))
     proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
                "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
               for (name, _), (code, lines) in zip(PROOFS, results)]
     failed = [proof["name"] for proof in proofs if not proof["ok"]]
-    if "--json" in sys.argv:
-        print(json.dumps({"ok": not failed, "proofs": proofs}, indent=1))
+    if "--json" in argv:
+        print(json.dumps({"ok": not failed, "proofs": proofs, "informs": notes.result()}, indent=1))
         return 1 if failed else 0
     for proof in proofs:
         print(f"{'ok  ' if proof['ok'] else 'FAIL'}  {proof['name']:8} {proof['last']}")
@@ -110,9 +133,39 @@ def main() -> int:
             print(f"\n--- {proof['name']} (exit {proof['exit']}), last {len(proof['tail'])} lines:")
             print("\n".join(proof["tail"]))
             print(f"next: {proof['next']}")
+    for note in notes.result():
+        print(f"note  {note['name']:8} {len(note['lines'])} to look at (informs, fails nothing)")
+        print("".join(f"      {line}\n" for line in note["lines"]) + (f"      next: {note['next']}\n" if note["next"] else ""), end="")
     print(f"\nVERIFY FAILED: {', '.join(failed)}" if failed else f"VERIFY OK ({len(PROOFS)} proofs)")
     return 1 if failed else 0
 
 
+def selftest() -> int:
+    """main() with stand-in proofs: what manual.py says is shown and moves no verdict; a failed proof still does."""
+    os.environ["GHM_VERIFY_NICE"] = "0"
+    bad = []
+
+    def told(argv, manual, gate=0):
+        def fake(command):
+            words = " ".join(command)
+            return manual if "manual.py gone" in words else (gate if "check_gate.py" in words else 0, ["said"])
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = main(argv, fake)
+        return code, out.getvalue()
+    found = "a.md:3: no x.py   [python x.py]"
+    code, text = told([], (0, [found]))
+    bad += ["a dead reference is not shown, or changed the verdict"] * (code != 0 or found not in text or not text.endswith(f"\nVERIFY OK ({len(PROOFS)} proofs)\n"))
+    code, text = told([], (1, ["Traceback", "broke"]))
+    bad += ["a manual.py that broke is not named, or failed verify"] * (code != 0 or "could not look (exit 1): broke" not in text)
+    code, text = told([], (0, ["(no output)"]), gate=1)
+    bad += ["a failed proof did not fail verify"] * (code != 1 or "VERIFY FAILED: gate" not in text or "0 to look at" not in text)
+    code, text = told(["--json"], (0, [found]))
+    bad += ["--json lacks the finding"] * (code != 0 or [x["lines"] for x in json.loads(text)["informs"]] != [[found]])
+    for item in bad:
+        print("  " + item)
+    print("VERIFYGHM SELFTEST " + ("FAILED" if bad else "OK"))
+    return 1 if bad else 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(selftest() if sys.argv[1:] == ["--selftest"] else main(sys.argv[1:]))

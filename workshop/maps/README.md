@@ -5,5 +5,6 @@
 - `ATLAS.html`: visual map.
 - `pictures/`: GHM drawn by its own tools, never tracked: `ecg.html` (nurseGHM --chart: sparklines of commits/day, start load, hearing, digestion, dead share, vaccine held, and the learning curves) and `tree-of-life.svg` (lineageGHM svg).
 - `../bench/PROOF.md`: what has been tested, how, what it found, what is still open. Read before testing.
+- `../agents/reports/`: what each bounded agent did, one page an agent, with what it left and why. Read before starting on the same subject.
 - `HOMES.txt`: where each kind of record lives (tournaments, repo findings, session cards, draft presets) and its name rule; the layout guard and the commit gate hold it.
 - `DEEPER.md`: the long README sections (doctor, clinic, proof, walls, sessions).

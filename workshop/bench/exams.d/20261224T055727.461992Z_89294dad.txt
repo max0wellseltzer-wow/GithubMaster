@@ -1,0 +1,1 @@
+2026-12-24T05:57 | /home/user/GithubMaster/.claude/worktrees/b4 | opus | 1/1 right | 0 no key | 0 no answer | 778,868 tokens | 1016 s | $2.14 | wide-exam.toml 9447a9c52134 | arm lean-deep~reads.outline

@@ -223,17 +223,6 @@
             "timeout": 3600
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python -S -B \"$CLAUDE_PROJECT_DIR/.claude/hooks/idle_handoff.py\" --wait",
-            "async": true,
-            "asyncRewake": true,
-            "timeout": 3600
-          }
-        ]
       }
     ],
     "PreModelSwitch": [

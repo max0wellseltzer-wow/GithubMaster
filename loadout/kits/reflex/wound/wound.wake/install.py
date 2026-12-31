@@ -11,7 +11,7 @@ piece by a coin, and the failure is counted on both sides. The same coin goes ov
 nearest: switchboard.trial (a coin over a switchboard's slots); delta: that one counts dollars, about 55 sessions a side for a
 saving of a fifth; this counts the failure the piece is for, in any project, and needs 10 to 40.
 Comes with moments.base, which wakes it from its row; installed alone it wires the same events itself.
-What it adds: wounds.py, wound_signs.py, wounds.json, the 15 pieces' scripts. Safe to run again.
+What it adds: wounds.py, wound_signs.py, wounds.json, the core's list (never tossed), the 15 pieces' scripts. Safe to run again.
 Cost every session: 0 bytes; a process at a start and at a stop; more only where something woke. Not measured in a session with a model.
 """
 
@@ -65,7 +65,7 @@ def build() -> dict:
 def install(repo: Path) -> None:
     board = json.loads((HERE / "wounds.json").read_text(encoding="utf-8"))
     for name, place in {**board["files"], "moments.py": BASE / "moments.py", "ears.py": "kits/ears.py", "wound_signs.py": HERE / "wound_signs.py",
-                        "wounds.json": HERE / "wounds.json"}.items():
+                        "wounds.json": HERE / "wounds.json", "core.jsonl": "core.jsonl"}.items():
         settings_merge.place((G / place).parent, repo, name)
     settings_merge.place(HERE, repo, "wounds.py")
     settings_merge.place(G / "kits", repo, "hookkit.py")

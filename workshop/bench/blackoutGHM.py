@@ -266,7 +266,8 @@ def selftest() -> int:
             "            for p in sorted(Path('loadout').rglob('*.py')) if 'def selftest(' in p.read_text()]\n")
         put("config/scars.d/.gitkeep", "")
         subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-        for args in (("config", "user.name", "t"), ("config", "user.email", "t@example.invalid"), ("add", "-A"), ("commit", "-qm", "one")):
+        for args in (("config", "user.name", "t"), ("config", "user.email", "t@example.invalid"), ("config", "core.autocrlf", "false"), ("config", "core.safecrlf", "false"), ("config", "commit.gpgsign", "false"),
+                     ("config", "core.hooksPath", os.devnull), ("add", "-A"), ("commit", "-qm", "one")):
             subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
         got = blackout(repo, ["a.words", "b.idle", "d.used", "e.only", "f.stack"], jobs=2)
         bad += [f"wrong kinds: {got['kind']}"] * (got["kind"] != {"a.words": "BROKE", "b.idle": "ASLEEP", "d.used": "HELD", "e.only": "ASLEEP", "f.stack": "ASLEEP"})

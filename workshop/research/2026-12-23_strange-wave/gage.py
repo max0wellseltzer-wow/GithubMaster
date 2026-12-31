@@ -32,6 +32,7 @@ from supernova import matches
 
 BASE = {"PYTHONHASHSEED": "0", "TZ": "UTC", "PYTHONDONTWRITEBYTECODE": "1", "GIT_AUTHOR_NAME": "g", "GIT_AUTHOR_EMAIL": "g@g", "GIT_COMMITTER_NAME": "g",
         "GIT_COMMITTER_EMAIL": "g@g", "GIT_AUTHOR_DATE": "2026-12-01T12:00:00Z", "GIT_COMMITTER_DATE": "2026-12-01T12:00:00Z"}
+NOMACHINE = ("-c", "commit.gpgsign=false", "-c", "core.hooksPath=" + os.devnull, "-c", "core.autocrlf=false", "-c", "core.safecrlf=false")   # not this machine's git
 CHANGED = {"again": {}, "seed": {"PYTHONHASHSEED": "2"}, "far": {"TZ": "Pacific/Kiritimati"}, "windows": {"PYTHONIOENCODING": "cp1252"}}
 FILES = {"README.md": "# probe\nA café, an arrow → and a face 😀.\n", "src/shop/cart.py": "def total(xs):\n    return sum(xs)\n\n\ndef tax(x):\n    return total([x]) * 2\n",
          "src/shop/price.py": "from cart import total\n\n\ndef price(xs):\n    return total(xs) + 1\n", "tests/test_cart.py": "def test_total():\n    assert total([1]) == 1\n",
@@ -70,7 +71,7 @@ def live(piece: Path, change: dict) -> list[tuple[str, str]] | None:
             (repo / name).write_text(text, encoding="utf-8")
         plain = {**os.environ, **BASE}
         for args in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "first"]):
-            subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, env=plain)
+            subprocess.run(["git", *NOMACHINE, "-C", str(repo), *args], check=True, capture_output=True, env=plain)
         where = repo / ".claude" / "settings.json"
         if install(piece, repo).returncode or not where.is_file():
             return None

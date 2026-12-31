@@ -405,7 +405,11 @@ class Notices(unittest.TestCase):
     def test_a_file_made_runnable(self):
         c = "import os; os.access('lib/a.txt', os.X_OK)"; self.learned(c); os.chmod(self.repo / "lib/a.txt", 0o755); self.assertTrue(self.go(c))
     def test_a_link_pointed_elsewhere(self):
-        os.symlink("a.txt", self.repo / "lib/l"); c = "open('lib/l').read()"; self.learned(c); os.unlink(self.repo / "lib/l"); os.symlink("deep/b.txt", self.repo / "lib/l"); self.assertTrue(self.go(c))
+        try:
+            os.symlink("a.txt", self.repo / "lib/l")
+        except OSError:
+            self.skipTest("NOT RUN here (this account cannot make links: Windows without Developer Mode)")
+        c = "open('lib/l').read()"; self.learned(c); os.unlink(self.repo / "lib/l"); os.symlink("deep/b.txt", self.repo / "lib/l"); self.assertTrue(self.go(c))
     def test_a_failure_is_never_remembered(self):
         c = "raise SystemExit(3)"; self.assertTrue(self.go(c)); self.assertEqual(self.last.returncode, 3); self.assertTrue(self.go(c))
     def test_a_test_that_writes_in_the_repo_is_never_remembered(self):

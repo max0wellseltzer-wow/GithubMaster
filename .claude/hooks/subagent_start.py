@@ -64,7 +64,8 @@ FOR_TYPE = {"lean-reader": {"cards", "memory"}, "Explore": {"cards"}, "apex-read
             "claude-code-guide": set(), "statusline-setup": set()}
 MAIN_ONLY = ("RTK is on:", "doctorGHM:", "readyGHM:", "The code graph was rebuilt", "The code graph is rebuilding",
              "This worktree's code graph is being built", "[compact.rejected:")   # lines for the session that started, not a subagent (readyGHM: "tell Max", which a subagent cannot; -245 B, 2026-12-18)
-NOT_RUN = ("subagent_start.py", "doctorGHM.py")     # this hook itself; and one whose every line is MAIN_ONLY, which may also mend and stamp "told"
+NOT_RUN = ("subagent_start.py", "doctorGHM.py", "readyGHM.py")   # this hook itself; and those whose every line is MAIN_ONLY,
+# run only to be thrown away (the doctor held each helper's start for 11 s in GithubMaster itself, 2026-12-26)
 HEAD = ("What the session that started this subagent was told about the workspace at its own start "
         "(a subagent is not shown it otherwise):\n")
 

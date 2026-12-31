@@ -1,0 +1,24 @@
+# 2026-12-25 keel-hands: does route.hands belong in keel
+why: stage H of workshop/research/2026-12-25_job-switcher/PLAN.md. route.hands does simple chores by code; nobody has measured what it saves in a session, or what carrying it costs.
+arms: keel against keel-hands (keel plus route.hands). sweep is the work it is for; headroom is ordinary work, where it can only cost.
+score: runs RIGHT, then cost a run. It joins keel if it is right as often, 10% cheaper or more on sweep, and no dearer on headroom.
+price: headroom about $2; sweep has no price yet, so run one of each arm first and work it out. Not to be started without Max's yes.
+where: on Max's PC with --cap 8, billed to the API key. In a cloud session without --cap, on Max's plan, only if Max says so.
+resume: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-25_keel-hands.txt --cap 8
+status only: python -B workshop/bench/seriesGHM.py --tournament workshop/bench/tournaments/open/2026-12-25_keel-hands.txt --status
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/read-task/sweep-exam.toml --model haiku --runs 6 --since 2026-12-25T00:00 --arm keel --arm keel-hands
+series: --sheet workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml --model haiku --runs 6 --since 2026-12-25T00:00 --arm keel --arm keel-hands
+verdict: none yet. When status says DONE: a dated block in workshop/bench/PROOF.md naming this file, then git mv it to done/.
+
+<!-- status: written by workshop/bench/seriesGHM.py after every run; never edit inside -->
+status at 2026-12-25T20:21Z
+sweep-exam.toml (haiku, 6 runs an arm, since 2026-12-25T00:00):
+  keel: 0/6 runs; checks -; cost -
+  keel-hands: 0/6 runs; checks -; cost -
+  NO VERDICT YET: under 6 counted runs for keel, keel-hands (rule 2)
+headroom-exam.toml (haiku, 6 runs an arm, since 2026-12-25T00:00):
+  keel: 0/6 runs; checks -; cost -
+  keel-hands: 0/6 runs; checks -; cost -
+  NO VERDICT YET: under 6 counted runs for keel, keel-hands (rule 2)
+OPEN: resume with python -B workshop/bench/seriesGHM.py --tournament <this file>
+<!-- /status -->

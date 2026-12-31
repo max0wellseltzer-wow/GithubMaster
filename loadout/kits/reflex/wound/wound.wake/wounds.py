@@ -23,7 +23,7 @@ what a model call cost. After 10, 20 and 40 such sessions a side, and at no othe
     harms     the failure came more often, or calls cost more   a woken piece sleeps for good; for advice the owner is told
     no help   40 a side and no difference                      the same
 
-Never tossed: a piece that guards something (GUARDS). Three looks share one chance in twenty of being wrong. A failure is what
+Never tossed: a piece of the core (loadout/core.jsonl, laid beside this file), or one that guards something (GUARDS). Three looks share one chance in twenty of being wrong. A failure is what
 a sign can see, not everything a piece is good for. A cloud session that starts with a new disk remembers no wound and no toss.
 Cost to a session: 0 bytes. Standard library only.
 """
@@ -116,12 +116,23 @@ def left_out(piece: str, sid: str) -> bool:
     return bool(sid) and sha256(f"{piece}:{sid}".encode()).digest()[0] & 1 == 1
 
 
+def core() -> set | None:
+    """The pieces no session may go without, read from the core's own list each time, so one that joins it later counts at once."""
+    page = next((p for p in (HERE / "core.jsonl", _LOADOUT / "core.jsonl") if p.is_file()), None)
+    try:
+        return {json.loads(line)["piece"] for line in page.read_text(encoding="utf-8").splitlines() if line.strip()} or None if page else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def on_trial(found: dict, here) -> list:
-    """The pieces whose toss is open: every woken one, and the first few of the advice with no verdict yet."""
-    if (found.get("") or {}).get("says") == "off":
+    """The pieces whose toss is open: every woken one, and the first few of the advice with no verdict yet. No piece of the core;
+    and none at all where the core's list cannot be read."""
+    never = core()
+    if (found.get("") or {}).get("says") == "off" or never is None:
         return []
     open_ = lambda piece: not (found.get(piece) or {}).get("says")      # noqa: E731
-    return [p for p in here if p not in GUARDS and open_(p)] + list(filter(open_, ADVICE))[:AT_ONCE]
+    return [p for p in here if p not in GUARDS and p not in never and open_(p)] + [p for p in ADVICE if p not in never and open_(p)][:AT_ONCE]
 
 
 def fewer(a: int, n: int, b: int, m: int) -> float:
@@ -410,6 +421,12 @@ def selftest() -> int:
                 judged([(True, True, 1.0)] * 20 + [(False, False, 1.0)] * 20, 10), judged([(True, False, 9.0 + n) for n in range(20)] + [(False, False, 1.0)] * 20, 10)]
         says(f"the looks: {toss}", [x[:2] for x in toss] == [(10, "helps"), (0, ""), (20, "harms"), (20, "harms")])
         says("chance is not counted right", abs(fewer(0, 10, 10, 10) - 1 / math.comb(20, 10)) < 1e-12 and fewer(5, 10, 5, 10) > 0.5)
+        real, whole = core, core() or set()
+        says("the core's own list is not read", {"moments.base", "deny.base"} <= whole and not whole & set(on_trial({}, {**PIECES, "moments.base": ""})))
+        for listed, want in ((whole | {ADVICE[0], "deny.junk"}, [*ADVICE[1:4]]), (None, [])):      # two that joined the core later; a list that cannot be read
+            globals()["core"] = lambda now=listed: now
+            says(f"with that core the coin takes {on_trial({}, ['deny.junk'])}", on_trial({}, ["deny.junk"]) == want)
+        globals()["core"] = real
         board = held(HERE / "wounds.json").get("hooks") or {}
         says("wounds.json: run install.py build", set(board) == set(PIECES) and all(PIECES[p] in json.dumps(hooks) for p, hooks in board.items()))
     finally:

@@ -16,6 +16,8 @@ The ghm MCP server reaches it as `ghm_tool name=sync`.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import re
 import subprocess
@@ -108,8 +110,16 @@ def roots(args: list[str]) -> list[Path]:
 
 
 def main(argv: list) -> int:
+    if "--help" in argv or "-h" in argv:
+        print(__doc__)
+        return 0
     if "--compare" in argv[:-1]:
-        other = json.loads(Path(argv[argv.index("--compare") + 1]).read_text(encoding="utf-8"))
+        given = Path(argv[argv.index("--compare") + 1])
+        try:
+            other = json.loads(given.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            print(f"REFUSED: {given.as_posix()} is not a file that holds `ghm sync --json` output")
+            return 2
         rows = [state(k, p) for k, p in clones(roots([]))]
         diff = compare(rows, other.get("clones", []))
         print("\n".join(diff) or "SYNC: this machine and that one share a commit for ghm and deck")
@@ -150,6 +160,9 @@ def selftest() -> int:
         diff = compare(rows, other)
         bad += [f"compare: {diff}"] * (len(diff) != 1 or not diff[0].startswith("deck: no common commit"))
         bad += ["a missing kind there not told"] * ("ghm: no clone there" not in compare(rows, [r for r in rows if r["kind"] == "deck"]))
+        with contextlib.redirect_stdout(io.StringIO()) as told:
+            code = main(["--compare", str(top / "nowhere.json")])
+        bad += [f"a --compare file that is not there: {code} {told.getvalue()!r}"] * (code != 2 or not told.getvalue().startswith("REFUSED: "))
     for item in bad:
         print("  " + item)
     print("GHM_SYNC FAILED" if bad else "GHM_SYNC OK")

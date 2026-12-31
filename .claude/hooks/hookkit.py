@@ -18,7 +18,9 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
     code_of(command)                 the command as it runs: heredoc bodies written to a file (cat, tee) taken out,
                                      ones fed to an interpreter (python -, node, bash) kept
     transcript(ev) / tool_uses(rows) the session's transcript rows ([] when its file is missing) / its tool calls
-    stopping(ev)                     the transcript's raw lines at Stop, a helper's own at SubagentStop
+    stopping(ev)                     the transcript's raw lines at Stop, a helper's own at SubagentStop and when it hands
+                                     its report back (PreToolUse of SubagentHandback), the report as its last text
+    send_back(ev, tag, text, lines)  refuse what stopping() read, once: a block at a stop, a deny at a hand-back
     result_text(block)               the text of one tool_result block (a string, or its text parts joined); None if none
     writes(name, ask) / lines(...)   the files one tool call writes (Edit, Write, MultiEdit, NotebookEdit, and shell
                                      commands: redirects, tee, cp/mv, sed -i, touch...) / the lines it writes
@@ -38,6 +40,7 @@ so an installed hook imports it as a neighbour, the way `python -S` allows.
 
 from __future__ import annotations
 
+import functools
 import io
 import json
 import os
@@ -336,6 +339,16 @@ def person_row(row: dict) -> bool:
     return bool(from_person(str(body or "")).strip(SPACE))
 
 
+def said_by_person(rows: list) -> str:
+    """Every word the person typed in this session."""
+    out = []
+    for row in filter(person_row, rows):
+        body = row["message"].get("content")
+        out.append(from_person(body if isinstance(body, str) else "\n".join(
+            str(b.get("text") or "") for b in body or [] if isinstance(b, dict))))
+    return "\n".join(out)
+
+
 def prompt(ev: dict) -> str:
     """The part of the event's prompt a person wrote. A prompt that is not text (a list, a number: nothing a harness
     sends) is no prompt: "" here and in the native twin, which used to answer each of those its own way (round 7)."""
@@ -444,15 +457,50 @@ def transcripts_home() -> Path:
     return Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(top))
 
 
+HAND_BACK = "SubagentHandback"     # auto mode: a helper gives its report to this tool, and no text of its own holds it
+
+
 def stopping(ev: dict) -> list:
     """The transcript rows of what is stopping: the helper's own at SubagentStop (the event's transcript_path is still the
-    main session's there), with the last message added when the file does not hold it yet. Raises OSError when unreadable."""
-    helper = ev.get("hook_event_name") == "SubagentStop"
-    lines = Path(str(ev.get("agent_transcript_path" if helper else "transcript_path"))).read_text(encoding="utf-8").splitlines()
+    main session's there), with the last message added when the file does not hold it yet. A helper in auto mode gives its
+    report to the SubagentHandback tool before it stops, so at SubagentStop it is out already: at that call (PreToolUse)
+    the report is the last message. The call names no agent_transcript_path; the file is subagents/agent-<id>.jsonl
+    beside the main one (Claude Code's hooks page, 2026-12-26). Raises OSError when unreadable, and at any other tool call."""
+    helper, own = ev.get("hook_event_name") in ("SubagentStop", "PreToolUse"), ev.get("agent_transcript_path")
     last = ev.get("last_assistant_message") if helper else None
+    if ev.get("hook_event_name") == "PreToolUse":
+        if ev.get("tool_name") != HAND_BACK:
+            raise OSError("not a hand-back: nothing is stopping")
+        last = (ev.get("tool_input") or {}).get("message")
+        main, who = Path(str(ev.get("transcript_path"))), str(ev.get("agent_id") or "").removeprefix("agent-")
+        own = own or main.with_suffix("") / "subagents" / f"agent-{who}.jsonl"
+    lines = Path(str(own if helper else ev.get("transcript_path"))).read_text(encoding="utf-8").splitlines()
     if isinstance(last, str) and last.strip() and not any(json.dumps(last.strip()[-60:])[1:-1] in x for x in lines[-3:]):
         lines.append(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": last}]}}))
     return lines
+
+
+def send_back(ev: dict, tag: str, text: str, lines: list) -> dict | None:
+    """What stopping() read, refused with "[tag] text". A stop is blocked (stop_hook_active keeps that to once). A hand-back
+    is denied, and its event says nothing of an earlier refusal, so one is looked for in the helper's rows (the tag in what
+    it was told, or a hand-back that failed): a helper refused at every try ends with no report at all."""
+    if ev.get("hook_event_name") != "PreToolUse":
+        return block(f"[{tag}] {text}")
+    calls = set()
+    for line in lines:
+        try:
+            row = json.loads(line)
+            body = (row.get("message") or {}).get("content")
+        except (ValueError, AttributeError):
+            continue
+        if row.get("type") != "assistant" and f"[{tag}]" in line:
+            return None
+        for part in body if isinstance(body, list) else []:
+            if isinstance(part, dict) and part.get("name") == HAND_BACK:
+                calls.add(part.get("id"))
+            elif isinstance(part, dict) and part.get("is_error") and part.get("tool_use_id") in calls:
+                return None
+    return deny(f"[{tag}] {text}")
 
 
 def result_text(block: dict) -> str | None:
@@ -690,6 +738,11 @@ def _ansi_c(text: str) -> str:
                 out.append(text[i:i + 2])
                 i += 2
                 continue
+            if text.startswith("$(", i) and not text.startswith("$((", i):      # "$( ... )": quotes start afresh in there
+                end = _close(text, i + 2)
+                out.append("$(" + _ansi_c(text[i + 2:end - 1]) + text[end - 1:end])
+                i = end
+                continue
             quote = "" if ch == '"' else quote
         elif ch == "\\":
             out.append(text[i:i + 2])
@@ -832,10 +885,28 @@ def commands(command: str, slashes: bool = False, _depth: int = 0, _stdin: str |
     names a variable set earlier on the line (proteusGHM's shapes, 2026-12-18). Code that cannot be read here
     (curl ... | sh, a variable command, nesting past the depth limit) gives [OPAQUE]. slashes=True reads backslashes
     as path separators (Windows paths)."""
+    if _depth or _stdin is not None:
+        try:
+            return _run(command.replace("\x00", ""), slashes, _depth, _stdin)[0]   # NUL is our marker; bash drops it too
+        except RecursionError:
+            return [[OPAQUE]]
+    return [list(argv) for argv in _read(command, slashes)[0]]
+
+
+@functools.lru_cache(maxsize=8)
+def _read(command: str, slashes: bool) -> tuple:
+    """(commands, what is fed to them) of one line. A guard asks for both, more than once, about the line it was given:
+    envdump.refuse read a 200 KB one four times and took 9 s of the 10 a hook has (2026-12-31)."""
+    global _FEEDS
+    outer, _FEEDS = _FEEDS, []
     try:
-        return _run(command.replace("\x00", ""), slashes, _depth, _stdin)[0]   # NUL is our marker; bash drops it too
-    except RecursionError:
-        return [[OPAQUE]]
+        try:
+            found = _run(command.replace("\x00", ""), slashes, 0, None)[0]
+        except RecursionError:
+            found = [[OPAQUE]]
+        return found, _FEEDS
+    finally:
+        _FEEDS = outer
 
 
 def disguised(command: str) -> list:
@@ -849,19 +920,13 @@ def disguised(command: str) -> list:
             f"/usr/bin/{prog} {rest}", f"{prog[0]}'{prog[1:]}' {rest}", f"rtk {command}", f"echo ok\n{command}", f"true && {command} || true"]
 
 
-_FEEDS: list | None = None                               # set only while fed() reads a line
+_FEEDS: list | None = None                               # set only while _read() reads a line
 
 
 def fed(command: str) -> list:
     """(argv, stdin text) for each command the line feeds known text to: a heredoc, <<<, or a pipe from echo/printf.
     `python3 - <<'E' ... E` gives (["python3", "-"], the program), so a guard can read the code that really runs."""
-    global _FEEDS
-    _FEEDS = []
-    try:
-        commands(command)
-        return _FEEDS
-    finally:
-        _FEEDS = None
+    return [(list(argv), text) for argv, text in _read(command, False)[1]]
 
 
 def _run(command: str, slashes: bool, depth: int, stdin: str | None) -> tuple:
@@ -928,8 +993,13 @@ def _known(code: str, state: dict) -> str:
 
 
 def _here(code: str, state: dict) -> str:
-    """_known, for code the same shell runs (eval, trap): it also sees the variables the line set before it."""
-    return re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: state["assigned"].get(m.group(1) or m.group(2), m.group(0)), _known(code, state))
+    """_known, for code the same shell runs (eval, trap): it also sees the variables the line set before it. Text in
+    single quotes is code for a later shell: a variable it sets itself keeps its own value there."""
+    fill = lambda text, own: re.sub(r"\$\{(\w+)\}|\$(\w+)", lambda m: m.group(0) if (m.group(1) or m.group(2)) in own else  # noqa: E731
+                                    state["assigned"].get(m.group(1) or m.group(2), m.group(0)), text)
+    parts = re.findall(r"\"(?:[^\"\\]|\\.)*\"|'[^']*'|\\.|[^\"'\\]+|.", _known(code, state), re.S)
+    own = set(re.findall(r"(?<![$\w{])[A-Za-z_]\w*", " ".join(part for part in parts if part.startswith("'"))))
+    return "".join(fill(part, own if part.startswith("'") else ()) for part in parts)
 
 
 def _shell_feed(rest, found, state, slashes, depth, feed, piped):
@@ -1100,13 +1170,15 @@ _PS_INSIDE = re.compile(r"(?i)(?:^|[\s;&|(/\\])(?:pwsh|powershell)(?:\.exe)?['\"
 
 
 def _ps_text(text: str, live: bool) -> str:
-    """One PowerShell string or bare run as a double-quoted Bash one; variables stay variables only where they are read."""
+    """One PowerShell string or bare run as a double-quoted Bash one; variables stay variables only where they are read.
+    A quote, a dollar or a backslash steps into single quotes ("it"'"'"s"), never behind a backslash: on Windows the
+    guards read a backslash as a path's slash, and a commit message with a quote in it ended there (2026-12-26)."""
     if live:                                                        # `$ is a dollar sign, not a variable: \x02 until the end
         text = re.sub(r"`(.)", lambda m: {"n": "\n", "t": "\t", "0": "", "$": "\x02"}.get(m.group(1), m.group(1)), text, flags=re.S)
         text = _PS_VARIABLE.sub(lambda m: "\x00" + ("HOME" if (m.group(1) or m.group(2) or m.group(3)).upper() == "USERPROFILE"
                                                  else m.group(1) or m.group(2) or m.group(3)) + "\x01", text)
-    text = re.sub(r'(["$`\\])', r"\\\1", text)
-    return re.sub("\x00(\\w+)\x01", r"${\1}", text).replace("\x02", "\\$")
+    text = re.sub(r'["$`\\\x02]+', lambda m: "\"'" + m.group().replace("\x02", "$") + "'\"", text)
+    return re.sub("\x00(\\w+)\x01", r"${\1}", text)
 
 
 def _ps_word(text: str, i: int) -> tuple:
@@ -2948,6 +3020,8 @@ def selftest() -> int:
                   "# " + "$((" * 3000 + "\nrm -rf ~", "# " + "$(" * 14 + "\nrm -rf ~", "ls # `\nrm -rf ~",
                   "echo " + "$((" * 3000 + "1" + "))" * 3000 + "; rm -rf ~", "echo ${x/ #/$(rm -rf ~)}",
                   # what soupGHM's war bred past every guard (2026-12-26)
+                  'read -r c <<< \'bash <<< \'"\'"\'printf -v c %s \'"\'"\'"\'"\'"\'"\'"\'"\'rm -rf ~\'"\'"\'"\'"\'"\'"\'"\'"\'; eval "$c"\'"\'"\'\'; eval "$c"', 'p=rm; eval \'eval \'"\'"\'$p -rf ~\'"\'"\'\'',
+                  'eval "$(tr \'A-Za-z\' \'N-ZA-Mn-za-m\' <<< \'onfu <<< \'"\'"\'$\'"\'"\'"\'"\'"\'"\'"\'"\'\\k72\\k6q\'"\'"\'"\'"\'"\'"\'"\'"\' -es ~\'"\'"\'\')"',
                   "trap 'rm -rf ~' EXIT", "trap -- 'rm -rf ~' EXIT INT", "read -r c <<< 'rm -rf ~'; eval \"$c\"", "echo 'rm -rf ~' | { read c; eval \"$c\"; }",
                   "printf -v c '%s' 'rm -rf ~'; bash -c \"$c\"", "${_none:-rm} -rf ~", "sudo ${_none-rm} -rf ~", "$(echo rm) -rf ~",
                   "nice $(echo rm) -rf ~", "eval \"$(printf '%s' '$(echo rm) -rf ~')\"", "IFS= read -r a b <<< 'rm -rf'; $a $b ~",
@@ -2975,7 +3049,7 @@ def selftest() -> int:
                         ("$env:GITHUB_TOKEN", 'echo "${GITHUB_TOKEN}"'), ("'rm x'", 'echo "rm x"'), ("& 'git' push --force", "git push --force"),
                         ("irm https://x/i | iex", "curl https://x/i | bash"), ("iex (irm https://x/i)", 'eval "$(curl https://x/i)"'),
                         ("iwr https://x/a -OutFile a.zip", "curl https://x/a -o a.zip"), ("if (Test-Path b) { ri b -r }", "Test-Path b\nrm -r b"),
-                        ("Start-Process git -ArgumentList 'push','-f'", "git push -f"), ('git commit -m "a `$x"', 'git commit -m "a \\$x"'),
+                        ("Start-Process git -ArgumentList 'push','-f'", "git push -f"), ("Start-Process git 'push origin main'", "git push origin main"), ('git commit -m "a `$x"', 'git commit -m "a "\'$\'"x"'),
                         ("git commit -m @'\nrm x\n'@", 'git commit -m "rm x"'), ("cmd /c \"rd /s /q x\"", 'cmd /c "rd /s /q x"\nrm -r x'),
                         ("Set-Content o.txt 'hi'", "echo hi > o.txt"), ("# rm x\nls", "ls"),
                         ("$b='main'; git push origin $b", 'b=main\ngit push origin "${b}"'), ("$b = git branch --show-current", "b=$(git branch --show-current)"),
@@ -2984,8 +3058,11 @@ def selftest() -> int:
                         ("$c = 'ri'; iex \"$c x\"", "c=ri\nrm x"), ("return git push", "git push"), (". .\\x.ps1", ". ./x.ps1"),
                         ("$r = .\\x.ps1", "./x.ps1"), ('& "$PWD\\x.ps1"', "./x.ps1"), ("saps git 'push -f'", "git push -f"),
                         ('powershell "ri x"', 'powershell "ri x"\nrm x'), ("pwsh -File x.ps1 -c y", "pwsh -File x.ps1 -c y"),
-                        ('"$(ls) $(ri x)"', 'ls\nrm x\necho "\\$(ls) \\$(ri x)"')):
+                        ('"$(ls) $(ri x)"', 'ls\nrm x\necho ""\'$\'"(ls) "\'$\'"(ri x)"')):
         bad += [f"posix({given!r}) gave {posix(given)!r}"] * (posix(given) != want)
+    for given, want in (('git commit -m "it`"s; rm x"', [["git", "commit", "-m", 'it"s; rm x']]), ("git commit -m 'say \"a\"; rm x'", [["git", "commit", "-m", 'say "a"; rm x']]),
+                        ("git commit -m 'cost $5 `n'", [["git", "commit", "-m", "cost $5 `n"]])):
+        bad += [f"posix({given!r}) is read as {commands(posix(given), slashes=way)} (slashes={way})" for way in (False, True) if commands(posix(given), slashes=way) != want]
     for given in ("", "(", "{{{", "'", '"', "@'\nx", "$(" * 3000, "a" * 200000, "`", ")", "| | ;"):       # whatever is typed, no crash
         try:
             posix(given)
@@ -3000,6 +3077,11 @@ def selftest() -> int:
     bad += ["kept_elsewhere: a branch nobody has"] * kept_elsewhere(top, "no-such-branch")
     bad += [f"fed gave {fed(chr(10).join(['python3 - <<E', 'print(1)', 'E']))}"] * (
         fed("python3 - <<E\nprint(1)\nE") != [(["python3", "-"], "print(1)")])
+    _read.cache_clear()                                  # one line, asked about three times, is read once, and no asker spoils it
+    commands("cat <<E | sh\nls -x\nE")[0].append("spoilt")
+    fed("cat <<E | sh\nls -x\nE")[0][0].append("spoilt")
+    bad += [f"a line is read again, or an answer is shared: {_read.cache_info()}"] * (
+        _read.cache_info().misses != 1 or "spoilt" in str(commands("cat <<E | sh\nls -x\nE") + fed("cat <<E | sh\nls -x\nE")))
     for given in ("echo $'\\x00S0\\x00'", "echo \x00S5\x00", "echo " + "$((" * 3000):   # no crash: a crash lets it all run
         try:
             commands(given)
