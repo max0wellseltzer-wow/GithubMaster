@@ -205,7 +205,9 @@ def selftest() -> int:
     (top / ".claude" / "sub" / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
     (top / "error-atlas.jsonl").write_text("{}\n", encoding="utf-8")
     ev = lambda name: {"hook_event_name": name, "cwd": str(top)}                       # noqa: E731
-    bad = ["Stop said something (it cannot give context)"] * (reply(ev("Stop")) is not None)
+    bad = ["another event than Stop or SessionStart was acted on"] * (
+        reply(ev("PreToolUse")) is not None or ".claude/error-atlas.jsonl" not in kit.git(top, "status", "--porcelain", "-uall"))
+    bad += ["Stop said something (it cannot give context)"] * (reply(ev("Stop")) is not None)
     status = kit.git(top, "status", "--porcelain", "-uall")
     for gone in (".claude/error-atlas.jsonl", ".claude/goal-state.json", ".claude/prompts.log"):
         bad += [f"{gone} still shows in git status"] * (gone in status)
@@ -227,6 +229,7 @@ def selftest() -> int:
     bad += ["a file was committed or the index changed"] * (kit.git(top, "diff", "--cached", "--name-only") != "")
     bad += keeplist_selftest()
     bad += worktree_selftest()
+    bad += cli_selftest()
     for cut in ("\N{LINE SEPARATOR}", "\N{PARAGRAPH SEPARATOR}", "\x85", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e"):   # legal in a name; git cuts only at \n
         (top / ".git" / "info" / "exclude").write_text(f"/sub{cut}dir/x\n", encoding="utf-8")
         reply(ev("Stop"))
@@ -249,6 +252,40 @@ def worktree_selftest() -> list:
     status = kit.git(wt, "status", "--porcelain", "-uall")
     return ([f"in a worktree, {p} still shows" for p in ("scratch.txt", ".claude/error-atlas.jsonl") if p in status]
             + ["in a worktree, kept() does not see what keep wrote"] * ("scratch.txt" not in kit.kept(wt)))
+
+
+def cli_selftest() -> list:
+    """keep, kept and unkeep as a person types them, and an owner's exclude file that does not end in a newline."""
+    import contextlib
+    import io
+
+    top = kit.sandbox()
+    (top / "mine.txt").write_text("m\n", encoding="utf-8")
+    ex = top / ".git" / "info" / "exclude"
+    ex.write_text(f"{KEEP_MARK}\n/own", encoding="utf-8")            # marked before, then edited by hand
+    here, home = Path.cwd(), os.environ.get("CLAUDE_PROJECT_DIR")
+    os.chdir(top)
+    os.environ["CLAUDE_PROJECT_DIR"] = str(top)
+
+    def typed(*args):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            code = cli(list(args))
+        return code, said.getvalue()
+
+    try:
+        first = typed("keep", "mine.txt")
+        after = rows(ex)
+        listed, undone = typed("kept"), typed("unkeep", "mine.txt")
+        usage = typed("keep")
+    finally:
+        os.chdir(here)
+        os.environ.pop("CLAUDE_PROJECT_DIR") if home is None else os.environ.update(CLAUDE_PROJECT_DIR=home)
+    return (["`keep` did not keep the file"] * (first[0] != 0 or "mine.txt" not in first[1])
+            + ["`kept` did not list it"] * ("mine.txt" not in listed[1])
+            + ["`unkeep` did not let it go"] * ("nothing" not in undone[1])
+            + ["`keep` with no path did not say how to use it"] * (usage[0] != 2)
+            + [f"the owner's last exclude line was glued to the new one: {after}"] * ("/own" not in after or "/mine.txt" not in after))
 
 
 def keeplist_selftest() -> list:
