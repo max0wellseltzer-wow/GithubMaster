@@ -84,6 +84,7 @@ def selftest() -> int:
     reply(ev("Stop"))
     readme.write_text("changed outside\n", encoding="utf-8")
     later()
+    bad += ["spoke at an event that is neither a stop nor a prompt"] * (reply(ev("PreToolUse")) is not None)
     got = (reply(ev("UserPromptSubmit")) or {}).get("hookSpecificOutput", {}).get("additionalContext", "")
     bad += [f"an outside change was not named: {got!r}"] * ("README.md" not in got)
     bad += ["the same change was named twice"] * (reply(ev("UserPromptSubmit")) is not None)

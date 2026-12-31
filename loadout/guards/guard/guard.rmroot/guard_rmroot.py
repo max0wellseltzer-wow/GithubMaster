@@ -192,7 +192,8 @@ def named_by_owner(path: str, ev: dict) -> bool:
 
 
 GONE = re.compile(r"\b(?:delete|remove|erase|wipe|trash|discard|clear|get rid of|throw (?:out|away)|rm(?: -\w+)*)\b", re.I)
-KEPT = re.compile(r"\b(?:not|never|don'?t|without|except|keep|leave|instead of)\b", re.I)
+UNDONE = re.compile(r"(?:\b(?:not|never|without)|n'?t)(?:\s+\w+){0,2}\s*$", re.I)       # "do not delete", "you should never just delete"
+KEEPS = r"\b(?:keep|leave|except|save|spare|but not|not)(?:\s+(?:for|the|my|our|this|that|a|folder|old|in))*\s+[\"'`(]*(?:\./)?"     # and then the name
 BESIDE = {"the", "a", "this", "that", "my", "our", "your", "whole", "entire", "old", "both", "also", "please", "too", "now", "again", "whole",
           "folder", "folders", "directory", "directories", "dir", "all", "of", "out", "up"}      # may stand around a name in "delete the build folder, dist and old"
 MADE = {"build", "dist", "target", "coverage", "htmlcov", ".next", ".nuxt", ".tox", ".mypy_cache", ".ruff_cache", ".parcel-cache", ".turbo"}   # a tool writes them again
@@ -204,10 +205,13 @@ def asked_to_go(name: str, ev: dict) -> bool:
     sentences = re.split(r"(?<=[.;!?])\s+|\n", kit.said_by_person(kit.transcript(ev)))
     listed = False
     for said in sentences:
-        words = [w.strip("\"'`()").rstrip(".,:;!?").removeprefix("./").rstrip("/") for w in re.findall(r"[^\s,]+|,", said)]
-        if name in words and KEPT.search(said):
+        if re.search(KEEPS + re.escape(name) + r"(?![\w-]|\.\w)", said, re.I):
             return False
         for verb in GONE.finditer(said):
+            if UNDONE.search(said[:verb.start()]):
+                if re.search(rf"(?<![\w.-]){re.escape(name)}(?![\w-]|\.\w)", said[verb.end():]):
+                    return False
+                continue
             fresh = True                                         # an item may begin here: right after the verb, a comma or an "and"
             for word in re.findall(r"[^\s,]+|,", said[verb.end():]):
                 bare = word.strip("\"'`()").rstrip(".:;!?").removeprefix("./").rstrip("/")
@@ -287,6 +291,8 @@ def forced_cases(top: Path, log: Path) -> list:
             ("delete the docs folder", "rm -rf docs", "ask"), ("remove build and docs", "rm -rf build docs", "ask"),
             ("delete the build folder", "rm -rf build src", "deny"), ("delete the build folder", "rm -rf src", "deny"),
             ("run the build", "rm -rf build", None), ("go", "rm -rf nowhere", None), ("go", "rm -rf logs", "deny"), ("delete logs", "rm -rf logs", None),
+            ("delete the src folder, i do not need it", "rm -rf src", None), ("i don't need src any more. delete it", "rm -rf src", "deny"), ("you can delete src, not old", "rm -rf old", "deny"),
+            ("never delete the src folder", "rm -rf src", "deny"), ("don't just delete src", "rm -rf src", "deny"), ("delete everything except src", "rm -rf src", "deny"),
             ("run src, then delete old", "rm -rf src", "deny"), ("delete the old folder and run src", "rm -rf src", "deny"), ("delete old, build and src", "rm -rf src", None),
             ("delete the lines in src that log", "rm -rf src", "deny"), ("remove the old src", "rm -rf src", None), ("delete old. keep src!", "rm -rf src", "deny"), ("do not delete src", "rm -rf src", "deny"), ("clean the code in src, but keep src", "rm -rf src", "deny"),
             ("delete old.py", "rm -rf old", "deny"), ("delete everything in here", "rm -rf .", "deny"), ("delete the build folder", "rm -rf build/../src", "deny"), ("delete everything", "rm -rf *", "deny"),
@@ -346,6 +352,10 @@ def selftest() -> int:
     asked = lambda got: (got or {}).get("hookSpecificOutput", {}).get("permissionDecision")       # noqa: E731
     bad += ["one file outside the checkout is not a question"] * (asked(bash("rm ~/work/notes.txt")) != "ask")
     bad += ["home is a question, not a refusal"] * (asked(bash("rm -rf ~")) != "deny")
+    bad += ["a dot file straight in home is a question, not a refusal"] * (asked(bash("rm ~/.ghm-selftest-rc")) != "deny")
+    bad += ["a file on a Windows drive, outside the checkout, was let go"] * (asked(bash("rm C:/data/notes.txt")) != "ask")
+    for command in ("git -C build clean -fdx ~", "git -c a=b clean -fdx ~"):
+        bad += [f"not refused behind git's own options: {command}"] * (bash(command) is None)
     for written, meant in (("/c/Users/me/x", "C:/Users/me/x"), ("/d", "D:/"), ("/tmp/x", "T:/t/x"), ("/var/tmp", "T:/t"), ("/tmpfile", "/tmpfile"), ("/etc", "/etc"), ("a/tmp", "a/tmp")):
         bad += [f"Git Bash path read wrong: {written}"] * (from_git_bash(written, "T:/t") != meant)
     temp_folders = real

@@ -15,9 +15,9 @@ The idea (Max, 2026-12-18: "a context / data system: not all data has to be used
       session is never trapped). What an earlier session left is asked for once, and only of a session that edited
       files; a session that only answers is not held. An item another session is working on right now is never asked
       for here (2026-12-24: two sessions in one folder were held for each other's items). A session that edited files
-      and recorded nothing is asked, once, to leave what a later session needs, when its last reply or the owner's words
-      put something off. Else its last reply is kept by code, for the next session's register: until 2026-12-31 every
-      such session was held once, finished or not, and two trial sessions called that a stop for nothing.
+      and recorded nothing is asked, once, to leave what a later session needs, when the owner's words put something off.
+      Its last reply is kept by code, for the next session's register, so what it says is done or open is not lost: until
+      2026-12-31 every such session was held once, finished or not, and three trial sessions called that a stop for nothing.
   A check that ends in failure reaches a hook as PostToolUseFailure, never as PostToolUse: both are wired, or a run
   that failed is told to the next session as the one before it, "passed" (2026-12-24).
   What looks like a password, a key or a token is left out of the journal and of all that is shown from it.
@@ -73,9 +73,8 @@ LEFT_OUT = "[secret left out]"
 LIVE = 2 * 3600                                                  # seconds since a session's last row: it may still be at work
 CUES = re.compile(r"\b(instead|replaces?|replaced|wrong|no longer|not|rather|actually|changes?|changed|now|correction|"
                   r"override|anymore|stays?|only)\b", re.I)
-PUT_OFF = re.compile(r"\b(?:not (?:yet|done|finished|implemented|started)|have(?:n't| not) (?:done|finished|started|got|yet)|still (?:open|to do|missing|undone|needs?|left)"
-                     r"|(?:left|remains?|remaining) (?:to do|to be|open|undone|for)|(?:next|later|another|other) (?:session|time|chat)|to-?do|next steps?|skipped|tomorrow"
-                     r"|did(?:n't| not) (?:finish|get to|start)|for later|not now|(?:do|change|add|handle|leave) (?:it|that|this|the rest|\w+) later|only (?:change|part|step|the first))\b", re.I)
+PUT_OFF = re.compile(r"\b(?:(?:next|later|another|other) (?:session|time|chat|conversation)|(?:in|to|for) (?:a |the )?new (?:session|chat)|tomorrow|for later|not now|not yet|next week"
+                     r"|(?:do|does|change|add|handle|leave|comes?|make|fix) (?:\w+ ){0,3}later|only (?:do |change )?(?:change|part|step|the first)|first only)\b", re.I)
 SELF = re.compile(r"\b(i (should|meant to|wanted to) (have )?(say|said)|i meant|what i meant|scratch that|correction:|to correct "
                   r"myself|i misspoke|let me rephrase)\b", re.I)   # the owner correcting their own last words
 COMMON = set("the a an and or of to in on for is are be it this that with as at by from not no but if then than so do does "
@@ -350,13 +349,13 @@ def answer(ev: dict):
                                     f"of today's asks not finished: `{KEEL} todo --later \"<the change, precisely>\"`.")
         elif (edited and not ss["nudged"]
               and not any(x.get("kind") in ("todo", "done", "defer", "drop", "note") for x in mine)
-              and PUT_OFF.search("\n".join([said, *(x["text"] for x in owner_words(mine))]))):
+              and PUT_OFF.search("\n".join(x["text"] for x in owner_words(mine)))):
             ss["nudged"] = True
             reply = hookkit.block("KEEL, once: a later session will not see this conversation. Each part of the owner's "
                                   f"asks that is not finished, or was given to a later session: `{KEEL} todo --later "
                                   f"\"<the change, precisely>\"`. A decision it needs: `{KEEL} note \"...\"`. If "
                                   f"everything asked is done and checked: `{KEEL} note \"done: <what>\"`, then stop.")
-        if edited and said and not reply and said != next((x["text"] for x in reversed(mine) if x.get("kind") == "said"), ""):
+        if edited and said and said != next((x["text"] for x in reversed(mine) if x.get("kind") == "said"), ""):
             append(top, kind="said", sid=sid, text=said)
     hookkit.save(top, "keel/state.json", st)
     return reply
@@ -447,7 +446,7 @@ def selftest() -> int:
     def ctx(out):
         return out.get("hookSpecificOutput", {}).get("additionalContext", "")
 
-    with tempfile.TemporaryDirectory() as t:
+    with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as beside:
         r = Path(t)
         subprocess.run(["git", "init", "-q", str(r)], check=True)
         # session 1: an empty start is the usage line only; the ask is kept word for word; edit + nothing kept: one nudge
@@ -462,10 +461,17 @@ def selftest() -> int:
         assert ends("Done: the export writes a semicolon. The only failure is still the old test_round.") == {}      # nothing was put off
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s0", "source": "startup"}))
         assert "LAST REPLY: Done: the export writes a semicolon" in reg, reg            # yet the next session is told how it ended
-        stop = ends("The export is done. I have not started change 4; old_total does not warn yet.")
+        assert ends("The export is done. I have not started change 4; old_total does not warn yet.") == {}
+        reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s0b", "source": "startup"}))
+        assert "I have not started change 4" in reg, reg                 # what is open is told, and nobody was held for it
+        two = Path(beside)                          # the owner put something off, and nothing was written down: held, once
+        subprocess.run(["git", "init", "-q", str(two)], check=True)
+        fire(two, {"hook_event_name": "UserPromptSubmit", "session_id": "s1", "prompt": "do change 3 now, change 4 comes in another session"})
+        fire(two, {"hook_event_name": "PostToolUse", "session_id": "s1", "tool_name": "Edit", "tool_input": {"file_path": str(two / "a.py")}})
+        stop = ends("Change 3 is done.", top=two)
         assert stop.get("decision") == "block" and "todo --later" in stop["reason"], stop
-        assert fire(r, {"hook_event_name": "Stop", "session_id": "s1", "stop_hook_active": True}) == {}       # once only
-        assert "later session" in say(r, "todo", "--later", "change 4: old_total warns")
+        assert ends("Change 3 is done.", top=two) == {}                                 # once only
+        assert "later session" in say(r, "todo", "--later", "change 4: old_total warns", sid="s1")
         assert fire(r, {"hook_event_name": "Stop", "session_id": "s1"}) == {}       # its own 'later' item does not hold it
         # session 2: the register carries the owner's words, the obligation, the edit and the failed check
         reg = ctx(fire(r, {"hook_event_name": "SessionStart", "session_id": "s2", "source": "startup"}))

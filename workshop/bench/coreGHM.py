@@ -233,7 +233,8 @@ def need_keel(play):
     next_one = Played(play.ws, play.home, "later").start()["claude"]
     if "never round the total" not in next_one or "LAST REPLY: Added." not in next_one:
         return "the next session does not hear the owner's words, or how the last one ended"
-    return "" if "todo --later" in play.stop("Added. I have not finished the second part.")["no"] else "work put off is not asked to be written down"
+    play.user("rename total too, the tax part comes in another session")
+    return "" if "todo --later" in play.stop("Renamed.")["no"] else "work the owner put off is not asked to be written down"
 
 
 def need_tools(play):
