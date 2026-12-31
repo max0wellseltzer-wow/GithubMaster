@@ -1,7 +1,7 @@
-"""evolver: an agent that evolves GithubMaster's context layers on a Platform API key, one bet at a time.
+"""evolver: an agent that evolves GithubMaster's context layers on a Platform API key, one bet at a time, to a dollar cap.
 
-    python -B workshop/lab/evolverGHM.py --go                          cycle after cycle: propose, build, test, judge
-    python -B workshop/lab/evolverGHM.py --cap 20 --cycles 5 --parent keel --model haiku --brain sonnet
+    python -B workshop/lab/evolverGHM.py --cap 120                     cycles until the cap: propose, build, test, judge
+    python -B workshop/lab/evolverGHM.py --cap 120 --cycles 5 --parent keel --model haiku --brain sonnet
     python -B workshop/lab/evolverGHM.py --show                        the ledger so far; spends nothing
     python -B workshop/lab/evolverGHM.py --selftest                    a stand-in agent and bench; no session, no tokens
 
@@ -29,9 +29,9 @@ what was missing was the loop that spends money and closes. One cycle:
 Verdicts land in evolver-out/ledger.jsonl, which the next cycle's proposer reads.
 
 Money. Everything bills the key in CONSOLE_API_KEY (or ANTHROPIC_API_KEY), through seriesGHM.paid_env: never the plan,
-and never from a Claude Code cloud session (refused there). There is no dollar cap unless --cap names one (Max, 2026-12-31, over his $120 of 2026-12-21).
---cap is the TOTAL this PC's evolver may ever spend, not a launch's: every proposer and every exam session takes its share from one book, ~/.githubmaster/evolver-money.jsonl
-(seriesGHM.Purse), before it starts, and is held to that share by --max-budget-usd. Without --cap the book only counts. What
+and never from a Claude Code cloud session (refused there). --cap is the TOTAL this PC's evolver may ever spend, not a
+launch's: every proposer and every exam session takes its share from one book, ~/.githubmaster/evolver-money.jsonl
+(seriesGHM.Purse), before it starts, and is held to that share by --max-budget-usd. No cap above LIMIT is taken. What
 the book cannot hold back is a helper an exam session starts with its own `claude -p`: it is booked when the session
 ends. The key's own spend limit on platform.claude.com is the wall behind this one.
 Nothing is committed and nothing in presets/use changes: a KEEP is a draft and a ledger line for a person (or a later
@@ -58,13 +58,13 @@ TOURS = ROOT / "workshop" / "bench" / "tournaments" / "open"
 SHEETS = {"headroom": "workshop/vaults/wayfinder/first-whole-preset/headroom-task/headroom-exam.toml",
           "long-cloud": "workshop/vaults/wayfinder/first-whole-preset/long-task/long-cloud-exam.toml"}
 KINDS = ("add", "delete", "swap", "shift", "mutate")
-NO_CAP = seriesGHM.NO_CAP      # no dollar cap unless --cap names one (Max, 2026-12-31)
+LIMIT = 120.0                  # $ in total, all launches together (Max, 2026-12-21: "a hard spending cap of $120")
 BOOK = Path(os.environ.get("GHM_DATA") or Path.home() / ".githubmaster") / "evolver-money.jsonl"
 CHECKS = 0.02                  # $ booked a cycle for the bench's own key check and plan probes (~$0.001 each)
 DRY = 3                        # cycles in a row with nothing to test before the loop stops paying for proposals
-EACH = {"haiku": 1.0}          # with --cap: $ one exam session may spend; the dearest headroom run on haiku so far cost $0.19
+EACH = {"haiku": 1.0}          # $ one exam session may spend; the dearest headroom run on haiku so far cost $0.19
 EACH_OTHER = 3.0               # any other model
-PROPOSE_BUDGET = 1.50          # with --cap: $ one proposer session may spend (--max-budget-usd)
+PROPOSE_BUDGET = 1.50          # $ one proposer session may spend (--max-budget-usd)
 MARGIN = 0.05                  # a candidate only as right must be at least this much cheaper
 SLACK = 0.10                   # a candidate right MORE often may cost up to this much more and still be kept
 
@@ -170,7 +170,7 @@ async def ask_agent(prompt: str, env: dict, brain: str, budget: float) -> tuple[
         os.environ.pop(name, None)
     options = ClaudeAgentOptions(model=brain, cwd=str(ROOT), allowed_tools=["Read", "Grep", "Glob"],
                                  disallowed_tools=["Bash", "Edit", "Write", "WebFetch", "WebSearch", "Agent"],
-                                 permission_mode="dontAsk", setting_sources=[], max_turns=40, max_budget_usd=budget if budget < NO_CAP else None,
+                                 permission_mode="dontAsk", setting_sources=[], max_turns=40, max_budget_usd=budget,
                                  env=env)
     text, cost = "", None
     try:
@@ -315,7 +315,7 @@ def cycle_once(a, n: int, env: dict, purse, tour: Path, since: str, ask=None, ru
     # a proposal is worth buying only while a run of the exam still fits behind it
     if purse.left() < PROPOSE_BUDGET + seriesGHM.run_price(sheet, a.model, parent, exams):
         return "cap"
-    grant = purse.take(f"proposer {a.brain}", PROPOSE_BUDGET if purse.cap < NO_CAP else NO_CAP)
+    grant = purse.take(f"proposer {a.brain}", PROPOSE_BUDGET)
     if not grant:
         return "cap"
     text, cost = ask(prompt, grant[1])
@@ -323,7 +323,7 @@ def cycle_once(a, n: int, env: dict, purse, tour: Path, since: str, ask=None, ru
     stamp = f"{time.strftime('%m%d%H%M', time.gmtime())}-{n}"
     proposal = parse_proposal(text)
     base = {"t": clock(), "cycle": stamp, "parent": parent, "sheet": a.sheet,
-            "model": a.model, "agent_cost": round(cost if cost is not None else grant[1] if grant[1] < NO_CAP else 0.0, 4)}
+            "model": a.model, "agent_cost": round(grant[1] if cost is None else cost, 4)}
     if not proposal:
         write_ledger({**base, "arm": None, "verdict": "NO PROPOSAL", "why": (text or "")[-300:]}, out)
         return "dry"
@@ -380,9 +380,8 @@ def show(out: Path = OUT) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--go", action="store_true", help="run with no dollar cap; every cycle spends the Platform credit")
-    ap.add_argument("--cap", type=float, help="run to a cap: dollars in total, every launch so far included")
-    ap.add_argument("--cycles", type=int, default=1000, help="at most this many cycles")
+    ap.add_argument("--cap", type=float, help=f"dollars in total, every launch so far included; at most {LIMIT:.0f}")
+    ap.add_argument("--cycles", type=int, default=1000, help="at most this many cycles (default: until the cap)")
     ap.add_argument("--parent", default="keel", help="the first preset; each KEEP becomes the next one")
     ap.add_argument("--sheet", default="headroom", choices=sorted(SHEETS))
     ap.add_argument("--model", default="haiku", help="the model that sits the exam (cheap screening)")
@@ -400,15 +399,12 @@ def main(argv=None) -> int:
     if a.show:
         print(show())
         if BOOK.is_file():
-            print(f"MONEY: ${seriesGHM.Purse(BOOK, NO_CAP).total():.2f} spent or held, all launches ({BOOK})")
+            print(f"MONEY: ${seriesGHM.Purse(BOOK, LIMIT).total():.2f} spent or held, all launches ({BOOK})")
         return 0
-    if a.cap is None and a.go:
-        a.cap = NO_CAP
-    if a.cap is None or not a.cap > 0:
-        print("usage: evolverGHM.py --go (no dollar cap) or --cap DOLLARS (the total of all launches) [...]: every cycle "
-              "spends the Platform credit", file=sys.stderr)
+    if not a.cap or not 0 < a.cap <= LIMIT:
+        print(f"usage: evolverGHM.py --cap DOLLARS [...]: every cycle spends the Platform credit; the cap is the total of "
+              f"all launches, at most {LIMIT:.0f}", file=sys.stderr)
         return 2
-    limit = f" of ${a.cap:.2f}" if a.cap < NO_CAP else ""
     env, why = seriesGHM.paid_env(os.environ)
     if why:
         print(why, file=sys.stderr)
@@ -421,18 +417,18 @@ def main(argv=None) -> int:
     if not tour.is_file():
         tour.write_text(f"# {time.strftime('%Y-%m-%d')} evolver: changes to {a.parent}, proposed by evolverGHM, each against "
                         f"{a.parent} on {a.sheet} ({a.model}); verdicts in workshop/lab/evolver-out/ledger.jsonl\n"
-                        "bought with: Max's Claude Platform credit (evolverGHM); resume: rerun evolverGHM\n",
+                        "bought with: Max's Claude Platform credit (evolverGHM --cap); resume: rerun evolverGHM\n",
                         encoding="utf-8", newline="\n")
     dry = 0
     for n in range(a.cycles):
-        print(f"=== cycle {n + 1}: ${purse.total():.2f}{limit} spent", flush=True)
+        print(f"=== cycle {n + 1}: ${purse.total():.2f} of ${a.cap:.2f} spent", flush=True)
         status = cycle_once(a, n + 1, env, purse, tour, since)
         print(show().splitlines()[-2:][0], flush=True)
         dry = dry + 1 if status == "dry" else 0
         if status in ("cap", "stop") or dry == DRY:
             print(f"=== EVOLVER stopped: {'cap reached' if status == 'cap' else status}")
             break
-    print(f"MONEY: ${purse.total():.2f}{limit} spent, all launches")
+    print(f"MONEY: ${purse.total():.2f} of ${a.cap:.2f} spent, all launches")
     print(show())
     return 0
 
@@ -559,11 +555,7 @@ def selftest() -> bool:
         # the cap is a total: a new launch opens the same book, and a first book starts from what was spent before it
         spent_so_far = purse.total()
         total = (open_purse(20, purse.path, out, t, usage).total() == spent_so_far
-                 and main([]) == 2 and main(["--cap", "0"]) == 2)
-        # with no cap a proposer gets no dollar limit, and one that dies unpriced leaves the book as it was
-        given, free = [], seriesGHM.Purse(t / "free.jsonl", NO_CAP)
-        total = (total and go(7, lambda p, b: (given.append(b) or "proposer failed", None), purse=free) == "dry"
-                 and given == [NO_CAP] and free.total() == 0.0)
+                 and main(["--cap", str(LIMIT + 1)]) == 2)
         (t / "tours").mkdir()
         (t / "tours" / "2026-06-02_evolver-par.txt").write_text(tour.read_text(), encoding="utf-8")
         seeded = open_purse(20, t / "first.jsonl", out, t / "tours", usage).total()

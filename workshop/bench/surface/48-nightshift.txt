@@ -17,7 +17,7 @@ the package is missing and uv is installed, it runs itself again through `uv run
 What it makes on Claude Platform: one environment (cloud sandbox; network limited to GitHub and package registries), one
 agent (system.md is its prompt), one vault (the GitHub token, used only in headers to api.github.com), the helper
 ghpush.py uploaded as a file, and one deployment that starts each run with task.md as the outcome and rubric.md as its
-grade. A run has no spending cap unless BUDGET_CENTS is set to one. The IDs are kept in ~/.ghm/nightshift.json, never a secret.
+grade. Every run has a hard budget (BUDGET_CENTS). The IDs are kept in ~/.ghm/nightshift.json, never a secret.
 `setup` again after editing any of those files updates them in place.
 
 [exit 0]

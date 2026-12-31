@@ -1574,7 +1574,7 @@ def exam_ask(repo: Path, question: str, model: str, sources: str = "project", bu
          "--strict-mcp-config",
          *(([] if not (repo / ".mcp.json").is_file() else ["--mcp-config", str(repo / ".mcp.json")]) if implements
            else ["--disable-slash-commands"]),
-         *(["--max-budget-usd", str(grant[1])] if grant and grant[1] < float("inf") else []),
+         *(["--max-budget-usd", str(grant[1])] if grant else []),
          *(["--settings", json.dumps(settings)] if settings else [])], cwd=repo,
         timeout=7200 if build else 1800,
         env={k: v for k, v in {**os.environ, **(env or {})}.items() if not k.startswith("GHM_PURSE")},

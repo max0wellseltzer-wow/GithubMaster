@@ -856,11 +856,7 @@
    "on": [
     {
      "event": "PreToolUse",
-     "matcher": "Agent|Task|WebFetch|WebSearch"
-    },
-    {
-     "event": "PreToolUse",
-     "matcher": "Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
+     "matcher": "Agent|Task|WebFetch|WebSearch|Bash|Read|Edit|Write|Grep|Glob|NotebookEdit|mcp__.*",
      "when": {
       "has": [
        ".claude/abort.json"

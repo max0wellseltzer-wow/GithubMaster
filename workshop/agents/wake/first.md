@@ -14,7 +14,8 @@ What I already found, so you do not re-read it:
   arm_selftest cases. `x+<piece>` is the piece alone: the arm atlasGHM compares with bare for a receipt. A piece with a
   + in its name (unsaved.push+ask) is kept whole, and ladderGHM's rowed check now finds it.
   So: `benchGHM.py --exam <repo> --questions <sheet> --arm bare --arm x+<piece>` puts a piece on P3.
-- A haiku exam run costs about $0.03 to $0.15 (usage.d rows carry cost_list_usd).
+- A haiku exam run costs about $0.03 to $0.15 (usage.d rows carry cost_list_usd). The launcher refuses bench
+  commands once USD {{BENCH}} of rows since launch exist.
 - P-1 pieces include kits/remember/unsaved/unsaved.push+ask (`ladderGHM.py --piece <name>` shows each piece's rungs).
 - Unreachable (16): claims.laws, guard.seal, law.edge, nap.stale, flow.guards, cache.startpack, switchboard.base,
   switchboard.trial, route.reflex, unsaved.push+ask, briefs.style, lift.antigram, lift.delta, lift.numbers,

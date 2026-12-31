@@ -65,12 +65,12 @@ docstring lists them.
 
 `fleetGHM.py` runs many small read-only agent jobs over this repo (skill audits, security review, missing tests,
 dead code and more), then a panel of three judges over every answer. It runs only on a Console API key in
-`CONSOLE_API_KEY`, with no dollar cap unless `--cap` names one. Answers land in `workshop/lab/fleet-out/`; nothing in the repo is
+`CONSOLE_API_KEY` and stops at a dollar cap. Answers land in `workshop/lab/fleet-out/`; nothing in the repo is
 edited. `test_fleet.py` covers the key, the cap, resuming and the report with a stand-in `claude`.
 
 ```
 python workshop/lab/fleetGHM.py --list     # the jobs and their item counts; spends nothing
-python workshop/lab/fleetGHM.py --go       # every job, no cap; --cap 20 stops at $20
+python workshop/lab/fleetGHM.py --go       # every job until the cap (default $115)
 ```
 
 ## The evolver
@@ -85,13 +85,13 @@ python workshop/lab/fleetGHM.py --go       # every job, no cap; --cap 20 stops a
 6. A KEEP becomes a draft preset and the parent of the next cycle, so wins add up. A losing draft is deleted; its pieces stay in the ledger.
 
 It bills only the Platform key, through `seriesGHM.paid_env`: never the plan, and never from a cloud session. `--cap` is
-optional, and is the total of all launches on this PC: with it, every session takes its share from one book
+the total of all launches on this PC, at most $120: every session takes its share from one book
 (`~/.githubmaster/evolver-money.jsonl`) before it starts and is held to it by `--max-budget-usd`. Set the same limit on
-the key at platform.claude.com too: a second PC keeps a book of its own. Without `--cap` (`--go`) nothing here stops the spending. `test_evolver.py` covers the money path with a
+the key at platform.claude.com too: a second PC keeps a book of its own. `test_evolver.py` covers the money path with a
 stand-in `claude`. It commits nothing. A KEEP is a draft to confirm on sonnet before anything moves to `presets/use/`.
 
 ```
-python -B workshop/lab/evolverGHM.py --go          # cycle after cycle, no cap (parent keel, headroom, haiku screening)
+python -B workshop/lab/evolverGHM.py --cap 120     # cycles until the cap (parent keel, headroom, haiku screening)
 python -B workshop/lab/evolverGHM.py --show        # the ledger; spends nothing
 ```
 

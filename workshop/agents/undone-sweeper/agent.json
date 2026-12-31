@@ -18,6 +18,7 @@
     "WebFetch"
   ],
   "max_turns": 300,
+  "max_usd": 25,
   "max_minutes": 240,
   "needs": [
     "gh"

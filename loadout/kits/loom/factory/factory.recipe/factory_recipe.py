@@ -250,7 +250,9 @@ def main(argv: list) -> int:
         print(f"recipe: wrote {path}")
         verb = "show"
     if verb == "show":
-        print(json.dumps(load(top), indent=1))
+        recipe = load(top)                      # no cap is null: JSON has no infinity, and null read back is the default
+        recipe["worker"] = {k: None if v == NO_CAP else v for k, v in recipe["worker"].items()}
+        print(json.dumps(recipe, indent=1))
         for fault in faults(top):
             print(f"recipe: {fault}")
         return 0

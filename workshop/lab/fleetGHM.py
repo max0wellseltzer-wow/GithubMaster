@@ -1,7 +1,7 @@
-"""fleet: many small agent jobs over this repo, paid for by a Console API key.
+"""fleet: many small agent jobs over this repo, paid for by a Console API key, stopped at a dollar cap.
 
     python workshop/lab/fleetGHM.py --list                 # the jobs and how many items each has; spends nothing
-    python workshop/lab/fleetGHM.py --go                   # every job, interleaved, to the end
+    python workshop/lab/fleetGHM.py --go                   # every job, interleaved, until the cap
     python workshop/lab/fleetGHM.py --go --jobs skill-audit,security --cap 20 --workers 6
     python workshop/lab/fleetGHM.py --go --judge-only      # only the judge panel over what is already written
 
@@ -11,8 +11,8 @@ written as text under the out folder for a person or a later session to apply an
 
 Money. The key is read from CONSOLE_API_KEY and handed to each session as ANTHROPIC_API_KEY with the public API
 as its base URL, so the sessions bill to the Console account and never to the plan this session runs on. With no
-key the run refuses to start. There is no dollar cap unless you name one (Max, 2026-12-31). With --cap, a new item starts only while (spent + running items x --each) is under the cap, and
-with --each every session carries --max-budget-usd, so the total can pass the cap by at most what one turn of each running
+key the run refuses to start. A new item starts only while (spent + running items x --each) is under the cap, and
+every session carries --max-budget-usd, so the total can pass the cap by at most what one turn of each running
 session costs. The last quarter of the cap is held back for the judge panel (--judge-share).
 
 Out folder (default workshop/lab/fleet-out/): <job>/<item>.md per answer, judge/<job>/<item>.<lens>.md per
@@ -182,9 +182,6 @@ def claude() -> list[str]:
     return [shutil.which("claude") or "claude"]
 
 
-NO_CAP = float("inf")
-
-
 def ask(prompt: str, tools: list[str], model: str, each: float, timeout: int) -> dict:
     """One headless read-only session on the Console key. Returns {ok, text, cost, turns}."""
     env = {k: v for k, v in os.environ.items()
@@ -192,7 +189,7 @@ def ask(prompt: str, tools: list[str], model: str, each: float, timeout: int) ->
     env.update(ANTHROPIC_API_KEY=os.environ[KEY_VAR], ANTHROPIC_BASE_URL=API)
     argv = [*claude(), "-p", prompt, "--bare", "--model", model, "--tools", *tools,
             "--allowedTools", *tools, "--append-system-prompt", RULES, "--output-format", "json",
-            *(["--max-budget-usd", str(each)] if each < NO_CAP else []), "--no-session-persistence"]
+            "--max-budget-usd", str(each), "--no-session-persistence"]
     said = ""
     try:
         done = subprocess.run(argv, cwd=ROOT, env=env, capture_output=True, text=True, timeout=timeout,
@@ -274,8 +271,7 @@ def drain(todo: list, ledger: Ledger, cap: float, a) -> str:
     with ThreadPoolExecutor(a.workers) as pool:        # read it (route.pool, 2026-12-18: 4 helpers $0.0064 -> $0.0026)
         while todo or live:
             while todo and len(live) < (a.workers if warm else 1):
-                held = (len(live) + 1) * a.each if a.each < NO_CAP else 0
-                if ledger.spent + held > cap or ledger.spent >= cap:
+                if ledger.spent + (len(live) + 1) * a.each > cap:
                     if not live:                       # nothing running that could come in under its limit
                         todo, why = [], "cap"
                     break
@@ -322,8 +318,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--list", action="store_true", help="the jobs and their item counts; spends nothing")
     ap.add_argument("--go", action="store_true", help="run; without it nothing is spent")
     ap.add_argument("--jobs", default="", help="comma list of job names; default all")
-    ap.add_argument("--cap", type=float, default=NO_CAP, help="dollars this out folder may reach in total (default: no cap)")
-    ap.add_argument("--each", type=float, default=NO_CAP, help="dollars one session may spend (default: no cap)")
+    ap.add_argument("--cap", type=float, default=115.0, help="dollars this out folder may reach in total")
+    ap.add_argument("--each", type=float, default=1.5, help="dollars one session may spend")
     ap.add_argument("--judge-share", type=float, default=0.25, help="part of the cap kept for the judge panel")
     ap.add_argument("--judge-only", action="store_true")
     ap.add_argument("--workers", type=int, default=10)
@@ -350,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     ledger, notes = Ledger(a.out), []
     if not a.judge_only:
-        notes.append("Jobs stopped: " + drain(work(a.out, names, a.limit, a.reverse), ledger, a.cap * (1 - a.judge_share) if a.cap < NO_CAP else NO_CAP, a))
+        notes.append("Jobs stopped: " + drain(work(a.out, names, a.limit, a.reverse), ledger, a.cap * (1 - a.judge_share), a))
     notes.append("Judges stopped: " + drain(judging(a.out), ledger, a.cap, a))
     print(report(a.out, ledger, notes))
     return 0

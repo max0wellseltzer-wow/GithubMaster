@@ -17,6 +17,7 @@
     "WebFetch"
   ],
   "max_turns": 200,
+  "max_usd": 20,
   "max_minutes": 180,
   "needs": [
     "git",

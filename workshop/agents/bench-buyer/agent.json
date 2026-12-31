@@ -17,8 +17,9 @@
     "WebFetch"
   ],
   "max_turns": 200,
+  "max_usd": 15,
   "max_minutes": 480,
-  "bench_usd": "inf",
+  "bench_usd": 40,
   "needs": [
     "git",
     "claude"
