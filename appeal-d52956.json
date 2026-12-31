@@ -1,0 +1,55 @@
+{
+ "job": "appeal-d52956",
+ "state": "waits",
+ "since": 1798743344.0588,
+ "due": 1799348144.0588,
+ "baton": {
+  "next": "you",
+  "say": "The measured rows disagree with the list kept by hand. Let the rows win?",
+  "line": "appeal",
+  "at": "ok",
+  "args": [],
+  "branch": "claude/harvest-baton",
+  "commit": "766489a5af80611f99a717de83a5f2b35584c3d3",
+  "about": [
+   "cache.keep: by hand `RECEIPT` (23 section 1: 5-minute cache when nobody pauses (race-short -40%, contest)); by code `no receipt yet`",
+   "tools.lean: by hand `RECEIPT` (23 section 1: tool cut); by code `no receipt yet`",
+   "subagents.lean: by hand `RECEIPT` (23 section 1: lean helpers, 5 v 5 haiku); by code `no receipt yet`",
+   "fractal.base: by hand `RECEIPT` (23 section 1: cards before files (with fractal.rules)); by code `no receipt yet`",
+   "fractal.rules: by hand `RECEIPT` (23 section 1: cards before files (with fractal.base)); by code `no receipt yet`",
+   "skills.lang: by hand `RECEIPT` (23 section 1: the one needed skill installed); by code `no receipt yet`",
+   "recall.focus: by hand `RECEIPT` (23 section 1: focus.py, quality floor NOT met on brain handoffs); by code `never run`",
+   "index.defs: by hand `no receipt yet` (23 section 2: lead); by code `RECEIPT`"
+  ],
+  "trail": [
+   {
+    "state": "differ",
+    "by": "session",
+    "verdict": "start",
+    "say": "appeal",
+    "commit": "766489a5af80611f99a717de83a5f2b35584c3d3"
+   },
+   {
+    "state": "differ",
+    "by": "code",
+    "verdict": "found",
+    "say": "index.defs: by hand `no receipt yet` (23 section 2: lead); by code `RECEIPT`",
+    "commit": "766489a5af80611f99a717de83a5f2b35584c3d3",
+    "station": "receipts",
+    "args": [],
+    "exit": 0,
+    "receipt": "4323bbf8be1d",
+    "more": [
+     "cache.keep: by hand `RECEIPT` (23 section 1: 5-minute cache when nobody pauses (race-short -40%, contest)); by code `no receipt yet`",
+     "tools.lean: by hand `RECEIPT` (23 section 1: tool cut); by code `no receipt yet`",
+     "subagents.lean: by hand `RECEIPT` (23 section 1: lean helpers, 5 v 5 haiku); by code `no receipt yet`",
+     "fractal.base: by hand `RECEIPT` (23 section 1: cards before files (with fractal.rules)); by code `no receipt yet`",
+     "fractal.rules: by hand `RECEIPT` (23 section 1: cards before files (with fractal.base)); by code `no receipt yet`",
+     "skills.lang: by hand `RECEIPT` (23 section 1: the one needed skill installed); by code `no receipt yet`",
+     "recall.focus: by hand `RECEIPT` (23 section 1: focus.py, quality floor NOT met on brain handoffs); by code `never run`",
+     "index.defs: by hand `no receipt yet` (23 section 2: lead); by code `RECEIPT`"
+    ]
+   }
+  ]
+ }
+}
