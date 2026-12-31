@@ -546,8 +546,21 @@ def hand_off(command: list, argv: list, launch=None) -> Path:
     return script
 
 
+def renewed(repo: Path) -> list:
+    """The runs that bring a workspace up to date: its recorded stacks, then its preset, the way each was applied. Until 2026-12-31 a
+    folder with only a preset (every folder on the default one) was refused for want of a stack, and kept the pieces of its first day."""
+    lines, record = [], repo / ".claude" / "preset.txt"
+    if (repo / "config" / "stack.txt").is_file():
+        lines.append(("applyGHM.py", str(repo)))
+    named = record.read_text(encoding="utf-8", errors="replace").splitlines()[:1] if record.is_file() else []
+    if named and named[0].strip():
+        local = ["--local"] if (repo / ".claude" / "state" / "preset-local.json").is_file() else []
+        lines.append(("presets/presetGHM.py", "apply", named[0].strip(), str(repo), *local))
+    return lines
+
+
 def update(argv: list, system: str | None = None, launch=None) -> int:
-    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks applied again.
+    """GithubMaster made current where it is kept, then each tracked workspace's recorded stacks and preset applied again.
     On Windows a package (not a clone) is updated by hand_off, after this ghm closes."""
     target = home()
     if "--after-package" in argv:
@@ -583,7 +596,7 @@ def update(argv: list, system: str | None = None, launch=None) -> int:
         saved = backup(repo, [repo / ".claude" / "settings.json", repo / ".claude" / "settings.local.json",
                                 *(repo / ".claude" / "hooks").glob("*.py")], "update")
         print(f"\n{repo}" + (f"  (settings and hooks saved in {saved})" if saved else ""))
-        bad += bool(run_tool("applyGHM.py", str(repo)))
+        bad += any([run_tool(*line) for line in renewed(repo)])
     print("UPDATE OK" if not bad else f"UPDATE: {bad} workspace(s) stopped; each says why above")
     return 1 if bad else 0
 
@@ -2158,6 +2171,17 @@ def selftest() -> int:
             if code != 0 or launched:
                 problems.append("update --after-package updated the package again, or handed off again")
             os.environ.pop("GHM_HOME", None)
+            only = Path(tmp) / "preset-only"             # a folder on the default preset records no stack: `update` refused it until 2026-12-31
+            (only / ".claude" / "state").mkdir(parents=True)
+            (only / ".claude" / "preset.txt").write_text("keel\n[]\n", encoding="utf-8")
+            asked = [renewed(only)]
+            (only / ".claude" / "state" / "preset-local.json").write_text("{}", encoding="utf-8")
+            (only / "config").mkdir()
+            (only / "config" / "stack.txt").write_text("lean\n", encoding="utf-8")
+            asked.append(renewed(only))
+            again = ("presets/presetGHM.py", "apply", "keel", str(only))
+            if asked != [[again], [("applyGHM.py", str(only)), (*again, "--local")]]:
+                problems.append(f"update does not bring a preset up to date the way it was applied: {asked}")
             problems.extend(serve_problems(Path(tmp)))
             table = Path(tmp) / "STACKS.md"          # ghm plan's measured line (#21): the stack file's row, not a namesake
             table.write_text("| stack | pieces | holds | read at start | per edit |\n|---|---|---|---|---|\n"
