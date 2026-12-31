@@ -3303,6 +3303,7 @@
   ".claude/hooks/guard_running.py": "guards/guard/guard.running/guard_running.py",
   ".claude/hooks/guide_pc.py": "kits/guide/guide/guide.pc/guide_pc.py",
   ".claude/hooks/haiku_line.py": "kits/remember/compact/compact.haiku/haiku_line.py",
+  ".claude/hooks/handoff_dirs.py": "kits/handoff_dirs.py",
   ".claude/hooks/helpcost.py": "kits/find/route/route.helpcost/helpcost.py",
   ".claude/hooks/index_design.py": "kits/find/index/index.design/index_design.py",
   ".claude/hooks/json_skeleton.py": "kits/shrink/json/json.skeleton/json_skeleton.py",

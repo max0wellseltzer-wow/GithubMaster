@@ -29,6 +29,8 @@ its parent's CLAUDE_CODE_ENTRYPOINT) can never save, so a hold would stall it fo
 A tool call that writes no file runs no git.
 Push rung skipped with no remote; merge rung skipped on the default branch, on a detached HEAD, or with no default found (origin/HEAD,
 origin/main, origin/master, main, master). No git: told once a day that nothing there can be got back.
+A folder of repos with no commit of its own (a session with several repos starts there): each repo in it is measured
+and named, told only, never held.
 The default is fetched at most once an hour (10 s cap; a failed fetch also waits the hour). Unset (owner, since 2026-12-19): the Stop line to the owner only. GHM_SAVE=on: told and held as above; soft never holds; off is silent. State: save-ladder.json in the git folder (.claude/ without git).
 Cost to a session: 0 bytes under every soft line; ~3 lines when told. Not measured.
 """
@@ -309,6 +311,27 @@ def unsavable(top: Path) -> bool:
     return False
 
 
+def children(top: Path) -> list:
+    """For a folder of repos with no commit of its own (a session with several repos starts there): each git checkout in
+    it, the way state_packet.repos lists them; [] for any other folder. Work in brain and GithubMaster done from
+    /home/user was never told to save (2026-12-31: the parent's own empty repo is always "saved")."""
+    if git(top, "rev-parse", "--verify", "-q", "HEAD"):
+        return []
+    try:
+        return sorted(one for one in top.iterdir() if one.is_dir() and (one / ".git").exists())
+    except OSError:
+        return []
+
+
+def measure_kids(kids: list, turns: int) -> dict:
+    """measure() for each child repo, each rung named for its repo; told only, never held (the parent has no HEAD)."""
+    out = {}
+    for kid in kids:
+        for rung, r in measure(kid, turns).items():
+            out[f"{kid.name}/{rung}"] = {"level": r["level"], "says": f"{kid.name}: {r['says']} (in {kid})"}
+    return out
+
+
 def rung_rose(before: str | None, rungs: dict) -> bool:
     """News: a rung that was not there, or one at a higher level, since `before` (the key last said). A rung that went
     away (a commit made) is no news."""
@@ -337,7 +360,8 @@ def reply(ev: dict) -> dict | None:
         return None                    # writes no file (most Bash calls): nothing to hold, so no git (18 runs: 128 -> 58 ms)
     top = kit.root(ev)
     ask_ahead(top, ("rev-parse", "--is-inside-work-tree"), ("rev-parse", "--verify", "-q", "HEAD"))
-    if not is_git(top):
+    kids = children(top)
+    if not is_git(top) and not kids:
         settle()
         if name != "Stop":
             return None
@@ -357,7 +381,7 @@ def reply(ev: dict) -> dict | None:
                 **{k: v for k, v in mark.items() if k.startswith("key")}, **{k: 0 for k in mark if k.startswith("said")}}
     if name == "Stop":
         mark["turns"] += 1
-    rungs = measure(top, mark["turns"])
+    rungs = measure_kids(kids, mark["turns"]) if kids else measure(top, mark["turns"])
     if "merge" in rungs and freshen(top, marks):
         rungs = measure(top, mark["turns"])
     for k in [k for k in mark if k.startswith("key")]:       # a rung that went away is forgotten: when it comes back (new work after a commit) that is news
@@ -399,6 +423,11 @@ def reply(ev: dict) -> dict | None:
 
 
 def status(top: Path) -> int:
+    kids = children(top)
+    if kids:
+        rungs = measure_kids(kids, 0)
+        print(words(rungs, False) if rungs else f"{top}: {len(kids)} repos, each under every soft line. Saved.")
+        return 1 if rungs else 0
     if not is_git(top):
         print(f"{top}: no git, nothing can be got back.")
         return 1
@@ -564,7 +593,22 @@ def _selftest() -> int:
     with contextlib.redirect_stdout(said):
         code = status(top)
     bad += [f"--status said nothing of the rungs (exit {code})"] * (code != 1 or "files" not in said.getvalue())
-    for path in (top, remote, plain, born):
+    above = Path(tempfile.mkdtemp(prefix="ladder-parent-"))         # a folder of repos (/home/user): its own git, no commit
+    kit.git(above, "init", "-q")
+    (above / "kid").mkdir()
+    kit.git(above / "kid", "init", "-q")
+    for i in range(30):
+        (above / "kid" / f"k{i}.txt").write_text("x\n", encoding="utf-8")
+    told_up = reply({"cwd": str(above), "session_id": "p", "hook_event_name": "Stop"})
+    bad += [f"a folder of repos was not told of a child's unsaved work: {told_up}"] * (
+        not told_up or "kid: commit: 30 files" not in told_up.get("systemMessage", ""))
+    bad += ["a folder of repos held a write (it has no HEAD to save to)"] * bool(reply({"cwd": str(above), "session_id": "p",
+        "hook_event_name": "PreToolUse", "tool_name": "Write", "tool_input": {"file_path": str(above / "kid" / "new.txt")}}))
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        code = status(above)
+    bad += [f"--status on a folder of repos did not name the child (exit {code})"] * (code != 1 or "kid: commit" not in said.getvalue())
+    for path in (top, remote, plain, born, above):
         shutil.rmtree(path, ignore_errors=True)
     return kit.report("SAVE LADDER", bad)
 

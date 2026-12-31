@@ -47,6 +47,14 @@ import sys
 import time
 from pathlib import Path
 
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+if not (Path(__file__).resolve().parent / "handoff_dirs.py").is_file():      # in GithubMaster: the kits folder
+    sys.path += [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
+try:
+    from handoff_dirs import HANDOFF_DIRS       # the one list (loadout/kits/handoff_dirs.py), installed beside
+except ImportError:
+    HANDOFF_DIRS = ("handoffs",)                 # an install older than it: the plain folder only
+
 HERE = Path(__file__).resolve()
 ROOT = next((p for p in HERE.parents if (p / ".git").exists() or (p / ".claude").is_dir()), HERE.parent)   # copied, or where it lives
 _SESSION = os.environ.get("CLAUDE_PROJECT_DIR")   # run from a plugin, this file is in none of the session's folders:
@@ -64,7 +72,7 @@ LABEL = re.compile(r"^\W*(result|files|open|next|done|not done|waiting on|left|t
 UPKEEP = (("idle cards", "nap_stale.py", ["--days", "30"]),
           ("strays", "stray_check.py", []), ("memory", "memory.py", ["learn"]))
 UPKEEP_CAP = 5              # seconds each; they run side by side
-HANDOFFS = ("handoffs", "docs/80-sessions/handoffs", "brain/handoffs")
+HANDOFFS = HANDOFF_DIRS
 SAID_WORDS = re.compile(r"^\W*(result|files|open|next|not done|waiting on)\b", re.I)   # what +ask looks for
 OPEN_WORDS = re.compile(r"^\W*(open|next|not done|waiting on|left|todo|still to do)\b", re.I)
 

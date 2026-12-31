@@ -26,6 +26,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path[:0] = [str(Path(__file__).resolve().parent)]
+if not (Path(__file__).resolve().parent / "handoff_dirs.py").is_file():      # in GithubMaster: the kits folder
+    sys.path += [str(p / "kits") for p in Path(__file__).resolve().parents if p.name == "loadout"][:1]
+try:
+    from handoff_dirs import HANDOFF_DIRS       # the one list (loadout/kits/handoff_dirs.py), installed beside
+except ImportError:
+    HANDOFF_DIRS = ("handoffs",)                 # an install older than it: the plain folder only
+
 HERE = Path(__file__).resolve().parent
 TEXT_MAX = 600        # characters of one note's text sent to Deck
 SENT = Path(".claude") / "state" / "loom-deck-sent.json"
@@ -118,7 +126,7 @@ def rejected(repo: Path) -> list:
 
 
 def handoff(repo: Path) -> list:
-    notes = sorted(p for folder in ("handoffs", "docs/80-sessions/handoffs", "brain/handoffs")
+    notes = sorted(p for folder in HANDOFF_DIRS
                    for p in (repo / folder).glob("*handoff*.md"))
     if not notes:
         return []

@@ -321,7 +321,10 @@ def copies() -> list:
 def installed() -> list:
     """GithubMaster's own .claude/hooks and .claude/bin hold installed copies of loadout code: one that differs from
     its only source is a piece this repo runs unlike it was built, and the next preset apply rewrites it, so every
-    session finds a tracked file changed. Twice refreshed by hand (2026-11-30, 2026-12-02) before this check."""
+    session finds a tracked file changed. Twice refreshed by hand (2026-11-30, 2026-12-02) before this check.
+    GithubMaster only: another checkout's copies (brain beside it) are that checkout's to judge, with
+    `ghm upstream` run from there, which reads its kept-local rulings (2026-12-31: a fault here once sent a
+    GithubMaster session to copy a file over in brain, and the copy dropped one of Max's rulings)."""
     sources: dict = {}
     for path in CODE:
         if path.is_relative_to(G):
@@ -329,21 +332,7 @@ def installed() -> list:
     return [f"{name} differs from {rel(sources[Path(name).name][0])}: copy it over (an apply of the preset does)"
             for name in git("ls-files", ".claude/hooks", ".claude/bin").splitlines()
             if name.endswith(".py") and len(sources.get(Path(name).name, [])) == 1 and (GM / name).is_file()
-            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()] + neighbours()
-
-
-NEIGHBOUR_COPIES = {".claude/hooks/graph_fresh.py": "kits/find/graphify/graphify.base/graph_fresh.py"}
-
-
-def neighbours(near: Path | None = None) -> list:
-    """brain, beside GithubMaster (cloud /home/user/brain, PC C:\\brain), runs its own copy of graphify's graph_fresh.py.
-    One that differs from loadout's is the graph kept by older rules there, and every session start's doctor finds
-    an older copy carried (2026-12-13: brain's lacked a fix GithubMaster had). No neighbour on this disk: nothing to say.
-    The last `if said:` block is left out: brain prints to the owner only, never to the model (Max, 2026-12-05)."""
-    near = GM.parent / "brain" if near is None else near
-    body = lambda path: path.read_bytes().rsplit(b"\n    if said:", 1)[0]
-    return [f"{near.name}'s {name} differs from {rel(G / source)}: copy it over in {near.name}" for name, source in NEIGHBOUR_COPIES.items()
-            if (near / name).is_file() and (G / source).is_file() and body(near / name) != body(G / source)]
+            and (GM / name).read_bytes() != sources[Path(name).name][0].read_bytes()]
 
 
 DRIVE = re.compile(r"(?<![A-Za-z0-9])[A-Za-z]:[\\/]")
@@ -364,22 +353,11 @@ def drive_letters(raw: str, name: str = ".mcp.json") -> list:
     return [f"{name} names a drive-letter path ({value[:60]}): it starts on one PC only; use a path in the repo" for value in sorted(set(found))]
 
 
-def neighbours_selftest() -> bool:
-    """A neighbour's graph_fresh.py that differs is a fault, the same bytes or no neighbour are none; a drive-letter
-    path anywhere in .mcp.json is a fault, a repo-relative path or a URL is none."""
-    import tempfile
-    near = Path(tempfile.mkdtemp()) / "brain"
-    (near / ".claude" / "hooks").mkdir(parents=True)
-    copy = near / ".claude" / "hooks" / "graph_fresh.py"
-    copy.write_bytes((G / NEIGHBOUR_COPIES[".claude/hooks/graph_fresh.py"]).read_bytes())
-    same = neighbours(near)
-    copy.write_bytes(copy.read_bytes().rsplit(b"\n    if said:", 1)[0] + b"\n    if said:      # owner only\n        print(1)\n")
-    owner = neighbours(near)
-    copy.write_text("old\n", encoding="utf-8")
+def drive_letters_selftest() -> bool:
+    """A drive-letter path anywhere in .mcp.json is a fault, a repo-relative path or a URL is none."""
     good = '{"mcpServers": {"g": {"command": "python", "args": ["tools/g.py", "https://x.io/a"]}}}'
     bad = '{"mcpServers": {"g": {"command": "C:\\\\Python\\\\python.exe", "args": ["d:/brain/x.py"]}}}'
-    return (same == [] and owner == [] and "differs" in " ".join(neighbours(near)) and neighbours(near.parent / "none") == []
-            and drive_letters(good) == [] and len(drive_letters(bad)) == 2 and drive_letters("{") == [])
+    return (drive_letters(good) == [] and len(drive_letters(bad)) == 2 and drive_letters("{") == [])
 
 
 def hooklogs() -> list:
@@ -1092,6 +1070,94 @@ def moment() -> list:
     return load(GM / "workshop/bench/wakesGHM.py").check(GM)
 
 
+PRESETS_USE = "loadout/presets/use"
+BRAIN_PATH = re.compile(r"\.\./brain\b|[Cc]:[\\/]+brain\b")
+
+
+def preset_brain(root: Path | None = None) -> list:
+    """No preset under loadout/presets/use names ../brain or C:/brain. A preset is applied to any workspace, and one
+    without Max's brain repo beside it got a dead command and no skills (2026-12-31): say `/librarian WORDS`, which
+    finds brain through loadout/brainpath.py or says there is none."""
+    root = GM if root is None else root
+    return [f"{path.relative_to(root).as_posix()} names {hit.group(0)}: a preset may not depend on the brain repo "
+            f"being beside it; write `/librarian WORDS`"
+            for path in sorted((root / PRESETS_USE).glob("*.json"))
+            for hit in [BRAIN_PATH.search(path.read_text(encoding="utf-8", errors="replace"))] if hit]
+
+
+def brain_rows(readme: str) -> list:
+    """The skills .claude/skills/README.md says came from brain (its From column is `brain`)."""
+    out = []
+    for line in readme.splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) >= 3 and cells[-1] == "brain":
+            out += [name.strip() for name in cells[0].split(",") if name.strip()]
+    return out
+
+
+def brain_drift(root: Path | None = None, top: Path | None = None) -> list:
+    """WARNINGS, not faults: a skill .claude/skills/README.md marks `From: brain` whose files differ from brain's
+    committed copy (skill-library/<name>/), when a brain checkout is here. Lines that run a command (`python ...`)
+    are GithubMaster's own paths and are not compared. GithubMaster re-syncs its copy from brain, by hand; brain's
+    bytes never fail GithubMaster (2026-12-31: 9 of 29 shared skills had drifted with nothing to say so)."""
+    root = GM if root is None else root
+    if top is None:
+        import brainpath
+        top = brainpath.brain(root)
+    if top is None or not (top / ".git").exists():
+        return []
+    ask = lambda *a: subprocess.run(["git", "-C", str(top), *a], capture_output=True)           # noqa: E731
+    ref = next((r for r in ("refs/remotes/origin/HEAD", "refs/remotes/origin/main", "HEAD")
+                if ask("rev-parse", "-q", "--verify", r + "^{commit}").returncode == 0), None)
+    if ref is None:
+        return []
+    keep = lambda raw: [line for line in raw.decode("utf-8", "replace").splitlines() if "`python" not in line]  # noqa: E731
+    out = []
+    readme = root / ".claude/skills/README.md"
+    for name in brain_rows(readme.read_text(encoding="utf-8") if readme.is_file() else ""):
+        here = root / ".claude/skills" / name
+        listed = ask("ls-tree", "-r", "--name-only", ref, f"skill-library/{name}/").stdout.decode().split()
+        if not here.is_dir() or not listed:
+            continue
+        differ = [rel_name for rel_name in (one.split(f"skill-library/{name}/", 1)[1] for one in listed)
+                  if (here / rel_name).is_file()
+                  and keep(ask("show", f"{ref}:skill-library/{name}/{rel_name}").stdout) != keep((here / rel_name).read_bytes())]
+        if differ:
+            out.append(f".claude/skills/{name} (From: brain) differs from brain's skill-library/{name} at {ref.rsplit('/', 1)[-1]}: "
+                       f"{', '.join(differ)}; re-sync it from brain here, or mark the row as GithubMaster's own")
+    return out
+
+
+def brain_checks_selftest() -> bool:
+    """A preset naming ../brain or C:/brain is a fault, `/librarian WORDS` is none; a `From: brain` row whose file
+    differs from brain's commit is a warning, the same file or one differing only on a `python` line is none."""
+    import tempfile
+    tmp = Path(tempfile.mkdtemp())
+    use = tmp / "ghm" / PRESETS_USE
+    use.mkdir(parents=True)
+    (use / "good.json").write_text('{"workflow": ["6. Skills: `/librarian WORDS`"]}', encoding="utf-8")
+    clean = preset_brain(tmp / "ghm")
+    (use / "bad.json").write_text('{"workflow": ["6. `python3 ../brain/skill-library/librarian/find.py x` (PC: C:/brain)"]}',
+                                  encoding="utf-8")
+    faulted = preset_brain(tmp / "ghm")
+    brain = tmp / "brain"
+    (brain / "skill-library" / "kept").mkdir(parents=True)
+    (brain / "skill-library" / "kept" / "SKILL.md").write_text("one\n`python kept.py --repo C:/x`\ntwo\n", encoding="utf-8")
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
+    for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"]):
+        subprocess.run(["git", "-C", str(brain), *cmd], capture_output=True, env=env)
+    skills = tmp / "ghm" / ".claude" / "skills"
+    (skills / "kept").mkdir(parents=True)
+    (skills / "README.md").write_text("| Skill | Use | From |\n|---|---|---|\n| kept | x | brain |\n| own | y | GithubMaster |\n",
+                                      encoding="utf-8")
+    (skills / "kept" / "SKILL.md").write_text("one\n`python .claude/skills/kept/kept.py --repo .`\ntwo\n", encoding="utf-8")
+    level = brain_drift(tmp / "ghm", brain)
+    (skills / "kept" / "SKILL.md").write_text("one\ntwo, changed here\n", encoding="utf-8")
+    drift = brain_drift(tmp / "ghm", brain)
+    return (clean == [] and len(faulted) == 1 and "bad.json" in faulted[0] and brain_rows((skills / "README.md").read_text()) == ["kept"]
+            and level == [] and len(drift) == 1 and "kept" in drift[0] and brain_drift(tmp / "ghm", tmp / "none") == [])
+
+
 def unheeded() -> list:
     """WARNINGS, not faults: pieces that woke often on this computer and never changed what Claude did next (ears.py's
     tally, three at most). Empty where nothing is tallied: CI, a fresh clone."""
@@ -1227,7 +1293,7 @@ def descriptions_selftest() -> bool:
 CHECKS = [compiles, loads, docstring, shape, twice, stdlib, in_place, worktree, wired, one_name, protects, no_cache, leaks, one_limit,
           stacks, order, copies, installed, native_prompt, map_, proof, default, needs, incidents, kinds, readme, guards, checklist, root, text, backup,
           paths, retired, tables, generated, homes, constitution, windows, win_order, contract, hooks, preflight, argv_repo, asked_gaps,
-          hooklogs, moment]
+          hooklogs, moment, preset_brain]
 
 
 # The checks split across processes, so the slowest one, not the sum, is the wait. loads (it runs every installer)
@@ -1340,7 +1406,7 @@ if __name__ == "__main__":
           + (f"WARN {len(idle)} idle pieces (no preset, stack or code uses them, nothing measured them; "
              f"`python -B workshop/bench/retireGHM.py idle`, then wire each into a stack or retire it): "
              + ", ".join(p.rsplit("/", 1)[-1] for p in idle) + "\n" if idle else "")
-          + "".join(f"WARN {line}\n" for line in [*unheeded(), *desc])
+          + "".join(f"WARN {line}\n" for line in [*unheeded(), *desc, *brain_drift()])
           + "".join(f"WARN {line}\n" for line in bench_warns(meters))
           + f"{len(CHECKS)} checks, {len(found)} faults")
     sys.stdout.flush()

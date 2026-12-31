@@ -1122,7 +1122,8 @@ def selftests_in() -> list[tuple[str, bool]]:
              *((label, [sys.executable, "-B", str(here / f"{tool}.py"), "--selftest"], {"capture_output": True})
                for tool, label in BENCH_TOOLS),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})
-               for test, label in (("neighbours_selftest", "checkup neighbours, .mcp.json drive letters"),
+               for test, label in (("drive_letters_selftest", "checkup .mcp.json drive letters"),
+                                   ("brain_checks_selftest", "checkup presets name no brain path, From: brain rows drift"),
                                    ("constitution_selftest", "checkup constitution"))),
              ("bench surface (surfaceGHM)", [sys.executable, "-B", str(here / "surfaceGHM.py"), "--selftest"], {"capture_output": True}),
              *((label, [sys.executable, "-B", "-c", checkup.format(test), str(here)], {"capture_output": True})

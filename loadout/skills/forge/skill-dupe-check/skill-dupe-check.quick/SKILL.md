@@ -25,11 +25,11 @@ skill bodies and the code graph, use `skill-dupe-check-deep`.
    ```bash
    python {{GHM}}/loadout/skillsGHM.py list | grep -iE "<word1>|<word2>|<word3>"
    ```
-4. Search the large skill library (about 2,500 custom skills plus vetted found ones), if librarian is there:
+4. Search the large skill library in the brain repo (custom skills plus vetted found ones) with brain's finder:
    ```bash
-   python {{GHM}}/.claude/skills/librarian/find.py -n 10 <word1> <word2> <word3>
+   python -B {{GHM}}/loadout/brainpath.py find -n 10 <word1> <word2> <word3>
    ```
-   If it says the library is missing, write "library: not searched" in the answer. Do not guess.
+   If it says `no library`, write "library: not searched" in the answer. Do not guess.
 5. For each hit, ask one question: does it do the same job for the same kind of input? Synonyms count
    ("bisect" and "first bad commit" are the same job).
 6. Give the verdict.

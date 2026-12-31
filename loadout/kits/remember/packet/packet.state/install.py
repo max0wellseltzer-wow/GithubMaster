@@ -27,6 +27,7 @@ def install(repo: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "state_packet.py", dest)
     settings_merge.place(settings_merge.LOADOUT / "kits", repo, "hookkit.py")   # its shell-write reader
+    settings_merge.place(settings_merge.LOADOUT / "kits", repo, "handoff_dirs.py")   # the one list of handoff folders
     hook = [{"type": "command", "command": HOOK}]
     settings_merge.merge(repo, {event: [{"hooks": hook}] for event in ("Stop", "SessionEnd", "SessionStart")})
 
@@ -38,7 +39,7 @@ def selftest() -> int:
         repo = Path(tmp)
         install(repo)
         hooks = repo / ".claude" / "hooks"
-        assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'state_packet.py']
+        assert sorted(p.name for p in hooks.iterdir()) == ['handoff_dirs.py', 'hookkit.py', 'state_packet.py']
         assert (hooks / 'state_packet.py').read_bytes() == (HERE / 'state_packet.py').read_bytes()
         settings = (repo / ".claude" / "settings.json").read_text()
         wired = json.loads(settings)["hooks"]
@@ -48,7 +49,7 @@ def selftest() -> int:
             assert len([c for c in cmds if 'state_packet.py' in c]) == 1, (event, cmds)
         install(repo)                                          # again: same files, same settings, no second hook
         assert (repo / ".claude" / "settings.json").read_text() == settings
-        assert sorted(p.name for p in hooks.iterdir()) == ['hookkit.py', 'state_packet.py']
+        assert sorted(p.name for p in hooks.iterdir()) == ['handoff_dirs.py', 'hookkit.py', 'state_packet.py']
         ghost = repo / "ghost"                                 # no folder: refused, nothing made
         try:
             install(ghost)

@@ -2,11 +2,11 @@
 
 Claude Code lists each folder here at session start (name + description only). The full SKILL.md loads only
 when the skill is used. Keep this set small: every listed skill costs context on every request.
-Everything else stays in the brain repo (`skill-library/`, ~2,580 skills) and is found with `/librarian`.
+Everything else stays in the brain repo (`skill-library/`, thousands of skills) and is found with `/librarian`.
 
 | Skill | Use it when | From |
 |---|---|---|
-| librarian | you need one of the other ~2,580 skills; finds it by task words | brain |
+| librarian | you need a skill from brain's library; runs brain's own finder by task words (`loadout/brainpath.py find`) | GithubMaster (points at brain) |
 | skill-maestro | picking and running the best skills for a real task | max0wellseltzer-wow/skill-maestro |
 | skill-shelf | hiding or showing skills to save tokens | brain |
 | grill-me, grilling | stress-testing a plan or design by hard questions | mattpocock/skills (MIT) |
@@ -69,6 +69,9 @@ lists how each installed plugin skill is cued; `--audit` counts, over past trans
 
 Changed from the source copies: staged-secret-scan and hook-preflight examples run from here; `hook_preflight.py` runs a
 shell-compound hook (`F=...; [ -f "$F" ] && ...`) through sh; each shipped script's `selftest()` runs in the bench.
-Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
-`librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
+Changed from the source copies: `skill-shelf` paths point here (not `C:/...`). `librarian` is GithubMaster's own
+pointer: it runs brain's `skill-library/librarian/find.py`, found by `loadout/brainpath.py` (SKILL_LIBRARY or BRAIN,
+then a brain folder beside, then /home/user/brain); `librarian/find.py` here is an old fork, unused, kept until Max
+says it goes. A row marked `brain` is re-synced from brain by hand: checkup warns (never fails) when one differs from
+brain's committed copy (`brain_drift`).
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.

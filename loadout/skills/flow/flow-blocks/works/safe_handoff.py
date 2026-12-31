@@ -16,14 +16,15 @@ import sys
 import time
 from pathlib import Path
 
-from workkit import SKILLS, Bench, Job, copy_of, done, git, hollow, main, sh, tail
+from workkit import GHM, SKILLS, Bench, Job, copy_of, done, git, hollow, main, sh, tail
 
-sys.path[:0] = [str(SKILLS / "staged-secret-scan"), str(SKILLS / "open-steps-sweep")]
+sys.path[:0] = [str(SKILLS / "staged-secret-scan"), str(SKILLS / "open-steps-sweep"), str(GHM / "loadout" / "kits")]
 import staged_scan  # noqa: E402
 import sweep  # noqa: E402
+from handoff_dirs import HANDOFF_DIRS  # noqa: E402  the one list
 
 LONG = 6000
-PLACES = ("docs/80-sessions/handoffs", "brain/handoffs", "handoffs")      # as idle_handoff.py has them: where a next session looks
+PLACES = HANDOFF_DIRS      # where a next session looks
 
 
 def gather(job: Job) -> None:
