@@ -108,6 +108,9 @@ def run(arms):
                    f"The project's environment is not installed here. To run any command in its prepared environment "
                    f"with your current changes applied, use: {t} '<command>' (for example: {t} 'python -m pytest -x -q <test file>').")
             got = benchGHM.exam_ask(wt, ask, MODEL, "project,local", build=True, implements=True)
+            if (got.get("usage") or {}).get("error"):        # it never began: a row would read as a failed try, and keep it from ever running
+                print(iid, arm, "did not start: no row", flush=True)
+                continue
             p = patch_of(wt, base)
             rec = {"t": time.strftime("%Y-%m-%dT%H:%M:%S"), "instance_id": iid, "band": band, "arm": arm, "model": MODEL,
                    "patch": p, "cost": got.get("cost"), "tokens": got.get("tokens"), "seconds": got.get("seconds"),

@@ -20,6 +20,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -28,6 +30,8 @@ sys.path.insert(0, str(HERE.parent / "bench"))
 
 BOOK, CAP, REAL = "GHM_AGENT_BOOK", "GHM_AGENT_BOOK_CAP", "GHM_AGENT_CLAUDE"
 FREE = {"--version", "-v", "--help", "-h", "mcp", "doctor", "config", "plugin", "update", "install", "auth", "agents"}
+WAIT = 900          # seconds to wait for a share that other runs of this agent hold, before saying no
+NO_CREDIT = "Credit balance is too low"
 LEAST = 1.0         # a session cut off for money reads as a wrong answer, so none starts on less than this
 
 
@@ -43,6 +47,24 @@ def price(said: str):
         return float(found[-1]) if found else None
     except ValueError:
         return None
+
+
+def life_of(said: str) -> str | None:
+    """The session's id: a resumed one reports its whole life's cost, and the book takes off what it holds already."""
+    found = re.findall(r'"session_id"\s*:\s*"([^"]+)"', said)
+    return found[-1] if found else None
+
+
+def share(book, wait: float = WAIT):
+    """One run's share, or None when the cap is spent. Money that other runs hold comes back when they end: wait for it. On
+    2027-01-01 runs side by side held $5 each, and eight were turned away with most of the cap unspent."""
+    until = time.time() + wait
+    while True:
+        grant = book.take("a paid run") if book.left() >= LEAST else None
+        held = sum(r["usd"] for r in book.rows().values() if r.get("state") == "held")
+        if grant or book.left() + held < LEAST or time.time() > until:
+            return grant
+        time.sleep(min(5.0, wait / 4 + 0.05))
 
 
 def capped(args: list, usd: float) -> list:
@@ -72,7 +94,7 @@ def main(args: list, environ=os.environ) -> int:
     if args and args[0] in FREE:
         return subprocess.run([real, *args]).returncode
     book = purse(environ)
-    grant = book.take("a paid run") if book.left() >= LEAST else None
+    grant = share(book)
     if not grant:
         print(f"CAP REACHED: ${book.total():.2f} of this agent's ${book.cap:.2f} for paid runs is spent or held; no session started. "
               "Stop buying runs and report.", file=sys.stderr)
@@ -82,7 +104,11 @@ def main(args: list, environ=os.environ) -> int:
                           preexec_fn=die_together if sys.platform.startswith("linux") else None)
     sys.stdout.buffer.write(done.stdout)
     sys.stdout.buffer.flush()
-    book.settle(grant[0], price(done.stdout.decode("utf-8", "replace")))
+    said = done.stdout.decode("utf-8", "replace")
+    book.settle(grant[0], price(said), life_of(said))
+    if done.returncode and re.search(r'"result"\s*:\s*"' + NO_CREDIT, said):
+        print("NO CREDIT: the API key is out of credit; nothing ran. Stop buying runs and report.", file=sys.stderr)
+        return 3
     return done.returncode
 
 
@@ -136,6 +162,21 @@ def selftest() -> int:
                              stdin=subprocess.DEVNULL).returncode == 3, "an agent with no budget bought a run")
     check(capped(["-p", "x", "--max-budget-usd", "0.5"], 3.0) == ["--max-budget-usd", "0.5", "-p", "x"], "a smaller budget was raised")
     check(capped(["-p", "x", "--max-budget-usd=9"], 3.0) == ["--max-budget-usd", "3.0", "-p", "x"], "a larger budget was kept")
+    with tempfile.TemporaryDirectory() as tmp:
+        import seriesGHM
+        book = seriesGHM.Purse(Path(tmp) / "b.jsonl", 8.0)                                  # $6 to hand out
+        for so_far in (1.0, 1.5, 2.25):                                                     # one session, resumed twice
+            book.settle(book.take("a paid run")[0], so_far, "s1")
+        check(book.total() == 2.25, f"a resumed session was charged {book.total()}, not 2.25")
+        first = book.take("a paid run", 3.5)                                                # $0.25 left, $3.50 held
+        check(share(book, 0.1) is None, "a share out of money that is held")
+        back = threading.Timer(0.3, lambda: book.settle(first[0], 0.5))
+        back.start()
+        check((share(book, 20) or (0, 0))[1] > 1, "the run did not wait for the money that came back")
+        back.join()
+        began = time.time()
+        check(share(seriesGHM.Purse(Path(tmp) / "c.jsonl", 2.5), 20) is None and time.time() - began < 5, "an empty book made a run wait")
+    check(life_of('{"session_id":"a"}\n{"type":"result", "session_id": "b"}') == "b", "the session's id was not read")
     check(price("no price") is None, "a price out of nothing")
     for line in bad:
         print("FAILED", line)

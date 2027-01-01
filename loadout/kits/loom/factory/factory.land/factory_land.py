@@ -10,7 +10,9 @@ runs the worker's code. Pushing, the PR and the look at its checks are ship.py's
 deliver   the run is written to the ledger (state, cost, tokens). Then one of:
             a question        the job waits at needs-you and the owner is asked on the issue; the branch is pushed
             a red proof       the job goes back to a run with the failing check's last lines; the branch is pushed
-            a green proof     the branch is pushed and a PR opened (or its body renewed) with the proof and the risk
+            a green proof     the branch is pushed and a PR opened (or its body renewed) with the proof and the risk.
+                              Tickets in a folder (FACTORY_HUB) have no PR: the branch is pushed, the job waits at
+                              needs-you for the owner to merge it, and GitHub is not called
 look      merged by a person: recorded. Closed unmerged: the owner is asked. Checks red (ship.look says STOP, after
           its one re-run of a flake): back to a run with what failed. A check that did not run (cancelled, waiting
           for an approval; ship re-runs one no runner took, once): never merged here, the owner is told, and no run
@@ -63,13 +65,13 @@ def wait(job, question: str, said: str = "") -> None:
     job.tell(said or f"**The factory needs you on this one** (nothing runs, and nothing is billed, until you answer here):\n\n> {question}")
 
 
-def keep(ship, top: Path, branch: str) -> str:
+def keep(ship, top: Path, branch: str, trunk: str = "") -> str:
     """Push a branch that is not ready for a PR, so a run's work outlives the machine it ran on."""
     if not branch:
         return ""
     try:
         with factory.checkout(top, branch) as tree:
-            ship.push(tree)
+            ship.push(tree, trunk)
     except (ship.Stop, OSError) as stop:
         return str(stop)
     return ""
@@ -88,11 +90,21 @@ def mine(job, branch: str) -> bool:
     return bool(re.fullmatch(rf"factory/{job.id}-[a-z0-9-]+", branch or ""))
 
 
+def ready(job, branch: str, sha: str, risk: list) -> str:
+    """Tickets in a folder: the proved branch is on origin, and what is left is the owner's. A wait, not a failure."""
+    why = f" ({'; '.join(risk[1])[:200]})" if risk[1] else ""
+    text = (f"branch `{branch}` is proved and pushed: commit {sha}, risk {risk[0].upper()}{why}. Merging it is your move. "
+            "`/factory stop` closes the job; a comment sends it back for another run.")
+    wait(job, text, f"**Proved, and yours to merge** (nothing runs, and nothing is billed, until you comment here):\n\n> {text}")
+    return "proved"
+
+
 def deliver(job, top: Path, result: dict) -> str:
-    """asked, red, landed or stopped. The ledger holds everything said here. The result comes from the machine the
+    """asked, red, landed, proved (tickets in a folder: pushed, the owner merges) or stopped. The ledger holds everything said here. The result comes from the machine the
     worker ran on, so what code here can know for itself it does not take from it: the branch must be the job's own,
     the proof must be for the commit the branch holds, and the risk is graded again here, from the change."""
     ship, recipe_mod = tools()
+    trunk = "" if job.hub.prs else factory.trunk(top)       # named here, ship does not ask GitHub for it
     branch = result.get("branch") or ""
     if branch and not mine(job, branch):
         result = {**result, "branch": "", "proof": None, "why": f"the run named a branch that is not this job's: {branch[:80]!r}"}
@@ -100,12 +112,12 @@ def deliver(job, top: Path, result: dict) -> str:
     job.add("worked", state=result.get("state", "failed"), why=result.get("why", ""), cost=result.get("cost", 0),
             tokens=result.get("tokens", 0), branch=branch, commits=result.get("commits", 0))
     if result.get("asked"):
-        keep(ship, top, branch)
+        keep(ship, top, branch, trunk)
         wait(job, result["asked"])
         return "asked"
     proof = result.get("proof")
     if not proof or not proof.get("ok"):
-        keep(ship, top, branch)
+        keep(ship, top, branch, trunk)
         job.add("proved", ok=False, sha=(proof or {}).get("sha", ""),
                 red=(proof or {}).get("red") or result.get("why") or f"the run ended {result.get('state')} and left nothing to prove")
         return "red"
@@ -115,7 +127,11 @@ def deliver(job, top: Path, result: dict) -> str:
             if hookkit.git(tree, "rev-parse", "HEAD").strip() != proof["sha"]:
                 raise ship.Stop("the proof is for another commit than the branch holds")
             result = {**result, "risk": list(recipe_mod.risk(recipe_mod.touched(tree, factory.trunk(top, ref=True)), recipe_mod.load(top), proof))}
-            ship.push(tree)
+            ship.push(tree, trunk)
+            if not job.hub.prs:
+                if hookkit.git(tree, "rev-parse", "HEAD").strip() != proof["sha"]:
+                    raise ship.Stop("origin's copy of the branch held commits the proof does not cover; they are merged into it, unproved")
+                return ready(job, branch, proof["sha"], result["risk"])
             body = words(job, result, recipe_mod)
             pr = ship.pr(tree, title=f"{' '.join(job.ticket['title'].split())} (#{job.id})", body=body)
             if (pr.get("body") or "") != body:
@@ -415,13 +431,44 @@ def whole(tmp: Path, top: Path, place, hub, clock) -> list:
     return bad
 
 
+def in_folder(folder: Path, top: Path, hub, worked) -> list:
+    """Tickets in a folder: no PR, no call to GitHub, a plain wait; and a delivery that did fail is the mirror's fault."""
+    mirror, bad, said = factory.beside("factory_mirror"), [], len(hub.said)
+    place = factory.Folder(folder)
+    job = factory.Job(place, place._read(place.file("Add a vote label")))
+    job.add("picked")
+    bad += ["folder: a red proof did not go back to a run"] * (deliver(job, top, worked("import nothing_here\n")) != "red")
+    job.add("picked")
+    result = worked("ok = True\nplain = True\n")
+    sha, got = result["proof"]["sha"], deliver(job, top, result)
+    told = place.comments(job.id)[-1]["body"]
+    bad += [f"folder: a proved change does not wait for the owner: {got}, {job.state['stage']}"] * (got != "proved" or job.state["stage"] != "needs-you")
+    bad += ["folder: the proved branch was not pushed"] * (hub.tip(result["branch"]) != sha)
+    bad += [f"folder: the owner is not told {word!r}: {told}" for word in
+            (result["branch"], sha, "risk LOW", "Merging it is your move", "`/factory stop`", "another run") if word not in told]
+    bad += [f"folder: the wait is worded as a failure: {told}"] * ("could not" in told or "needs you on this" in told)
+    bad += ["the mirror counts the wait as a fault"] * any(f["kind"] == "asked" for f in mirror.walk(job.events)["faults"])
+    factory.spoken(place, job.id, "Name it plainly.")
+    bad += ["folder: a comment did not send the job back for a run"] * (factory.plan(place, top)[0][1] != "work")
+    job = factory.Job(place, place._read(job.id))
+    job.add("picked")
+    broken = {**result, "proof": {**result["proof"], "sha": "0" * 40}}
+    bad += ["a proof for another commit was delivered"] * (deliver(job, top, broken) != "stopped")
+    names = [f["name"] for f in mirror.walk(job.events)["faults"] if f["kind"] == "asked"]
+    bad += [f"the mirror does not see a delivery that failed: {names}"] * (names != ["the proof is for another commit than the branch holds"])
+    factory.spoken(place, job.id, "/factory stop")
+    bad += ["folder: /factory stop did not stop the job"] * (factory.plan(place, top)[0][0].state["stage"] != "stopped")
+    bad += [f"folder: GitHub was called: {hub.said[said:]}"] * (len(hub.said) != said)
+    return bad
+
+
 def selftest() -> int:
     import os
     import tempfile
     os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     ship, recipe_mod = tools()
     bad, clock = [], [1000.0]
-    real, ship.sleep = ship.gh, (lambda seconds: None)
+    real, real_url, ship.sleep = ship.gh, ship.origin_url, (lambda seconds: None)
     with tempfile.TemporaryDirectory(prefix="factory-land-", ignore_cleanup_errors=True) as tmp:
         tmp = Path(tmp)
         top, origin, scratch = tmp / "repo", tmp / "acme" / "proj.git", tmp / "scratch"
@@ -439,9 +486,10 @@ def selftest() -> int:
         git("push", "-q", "-u", "origin", "main")
         subprocess.run(["git", "clone", "-q", str(origin), str(scratch)], check=True)
         hub = Fake(top, scratch)
-        ship.gh = hub
+        ship.gh, ship.origin_url = hub, (lambda top: "https://github.com/acme/proj.git")
         try:
             place = factory.Folder(tmp / "hub", None)
+            place.prs = True                                 # files stand in for GitHub's issues, Fake for its pull requests
             number = place.file("Add a vote label")
             job = factory.Job(place, place.tickets()[0], now=lambda: clock[0])
             job.add("picked")
@@ -572,8 +620,11 @@ def selftest() -> int:
                                                                              or not mine(job, "factory/1-add-a-vote-label"))
             bad += ["the spend is not in the ledger"] * (abs(job.state["cost"] - 1.0) > 1e-9)
             bad += whole(tmp, top, place, hub, clock)
+            bad += in_folder(tmp / "plain", top, hub, worked)            # tickets in a folder, origin on GitHub
+            ship.origin_url = real_url
+            bad += in_folder(tmp / "plainer", top, hub, worked)          # and origin a folder too: no GitHub at all
         finally:
-            ship.gh = real
+            ship.gh, ship.origin_url = real, real_url
     return hookkit.report("factory land", bad)
 
 

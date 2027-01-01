@@ -99,15 +99,28 @@ def settings(top: Path) -> dict:
     return got if isinstance(got, dict) else {}
 
 
+def folder_remote(url: str) -> bool:
+    """Is this remote a folder, not a server? Git's own rule: file://, a drive (C:\\, C:/) or any backslash, and with no
+    scheme, no colon before the first slash (host:owner/repo is ssh). The one place that tells the two apart."""
+    if "://" in url:
+        return url.lower().startswith("file://")
+    return bool(url) and ("\\" in url or bool(re.match(r"[A-Za-z]:/", url)) or ":" not in url.split("/")[0])
+
+
 def origin_slug(url: str):
-    """(owner, repo) from a remote URL, or None. A Windows path remote (C:\\...\\me\\proj.git) is read with / for \\:
-    GitHub URLs never hold a backslash, and on Windows a local origin does (CI 2026-12-14)."""
-    found = re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url.replace("\\", "/"))
+    """(owner, repo) from a remote URL, or None. A folder names no GitHub repo, whatever its last two parts are. (From
+    2026-12-14 to 2026-12-26 one was read as owner/repo, Windows paths too: only the selftests leaned on that, with a
+    bare repo on disk as their GitHub. They replace `origin_url` now.)"""
+    found = None if folder_remote(url) else re.search(r"[:/]([^/:]+)/([^/]+?)(?:\.git)?/?$", url)
     return (found.group(1), found.group(2)) if found else None
 
 
+def origin_url(top: Path) -> str:
+    return git(top, "remote", "get-url", "origin").stdout.strip()
+
+
 def slug(top: Path) -> tuple[str, str]:
-    url = git(top, "remote", "get-url", "origin").stdout.strip()
+    url = origin_url(top)
     found = origin_slug(url)
     if not found:
         raise Stop(f"origin's URL names no GitHub owner/repo: {url!r}")
@@ -138,17 +151,16 @@ def branch(top: Path) -> str:
 
 
 def base(top: Path) -> str:
-    owner, repo = slug(top)
-    got = api(f"repos/{owner}/{repo}") or {}
+    got = {} if folder_remote(origin_url(top)) else api(f"repos/{'/'.join(slug(top))}") or {}
     if got.get("default_branch"):
         return got["default_branch"]
     head = git(top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").stdout.strip()
     return head.split("/", 1)[1] if "/" in head else "master"
 
 
-def guard(top: Path) -> str:
+def guard(top: Path, trunk: str = "") -> str:
     name = branch(top)
-    if name in ("master", "main", base(top)):
+    if name in ("master", "main", trunk or base(top)):
         raise Stop(f"on the base branch {name!r}: ship works on a session branch only")
     return name
 
@@ -249,8 +261,9 @@ def sync(top: Path) -> bool:
     return True
 
 
-def push(top: Path) -> None:
-    name = guard(top)
+def push(top: Path, trunk: str = "") -> None:
+    """trunk: the base branch, when the caller knows it; then GitHub is not asked for it."""
+    name = guard(top, trunk)
     for wait in (0, 2, 4, 8, 16):
         sleep(wait)
         done = git(top, "push", "-u", "origin", name)
@@ -531,11 +544,17 @@ def main(argv: list) -> int:
 def selftest() -> int:
     import os
     import tempfile
-    global gh, ask, sleep, git
+    global gh, ask, sleep, git, origin_url
     bad: list = []
     bad += [f"origin_slug misread {u!r}" for u, want in (("git@github.com:me/proj.git", ("me", "proj")),
                                                        ("https://github.com/me/proj", ("me", "proj")),
-                                                       ("C:\\T\\o\\me\\proj.git", ("me", "proj")), ("proj", None))
+                                                       ("ssh://git@github.com:22/me/proj.git", ("me", "proj")),
+                                                       ("work:me/proj.git", ("me", "proj")),
+                                                       ("http://127.0.0.1:4100/git/me/proj", ("me", "proj")),
+                                                       ("/tmp/x/line/origin.git", None), ("../line/origin.git", None),
+                                                       ("line/origin", None), ("file:///tmp/line/origin.git", None),
+                                                       ("C:\\T\\o\\me\\proj.git", None), ("C:/T/me/proj.git", None),
+                                                       ("\\\\pc\\share\\me\\proj", None), ("proj", None), ("", None))
             if origin_slug(u) != want]
     sleep = lambda s: None                                              # noqa: E731
     keep = os.getcwd()
@@ -562,7 +581,8 @@ def selftest() -> int:
             got = next((v for k, v in replies.items() if path.startswith(k) and k != "repos/me/proj"), None)
             got = replies["repos/me/proj"] if path == "repos/me/proj" else got
             return got if isinstance(got, str) else json.dumps(got) if got is not None else ""
-        gh = fake_gh
+        gh, real_url = fake_gh, origin_url
+        origin_url = lambda top: "https://github.com/me/proj.git"       # noqa: E731  the bare repo stands in for GitHub
 
         def stopped(fn) -> str:
             try:
@@ -603,6 +623,15 @@ def selftest() -> int:
         expect("save c", lambda: save(top, ["c.py"], "c"))
         expect("push after the remote moved", lambda: push(top))
         bad += ["the remote's commit was not merged in"] * (not (top / "b.py").is_file())
+        # the same repo seen as what it is, a folder: it is pushed to and synced with, and GitHub is not asked about it
+        fake_url, origin_url, before = origin_url, real_url, len(calls)
+        expect("push to a folder", lambda: push(top))
+        expect("sync with a folder", lambda: sync(top))
+        expect("a PR in a folder", lambda: pr(top), want_stop=True)
+        bad += [f"GitHub was asked about an origin that is a folder: {calls[before:]}"] * (len(calls) != before)
+        origin_url, before = fake_url, len(calls)
+        expect("push with the trunk named", lambda: push(top, "master"))
+        bad += ["push asked GitHub for a trunk its caller named"] * (len(calls) != before)
         # base moves with a conflict in a generated file: regenerated, not stopped
         (top / ".claude").mkdir(exist_ok=True)
         (top / ".claude" / "ship.json").write_text(json.dumps(

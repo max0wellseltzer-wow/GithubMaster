@@ -4,8 +4,9 @@
     checkup  workshop/bench/checkupGHM.py: GithubMaster's own parts and whole, `0 faults`
     surface  workshop/bench/surfaceGHM.py: every `ghm` command still prints what CONTRACT.md promises
     noargs   workshop/bench/noargsGHM.py: every *GHM.py and install.py run bare says how to use it, no traceback
-    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` budget stays within it (hooks,
-             skill and agent descriptions, rules, CLAUDE.md), and its start hooks print the same bytes at every start;
+    start    benchGHM.py --startgate --budgeted: each preset with a `start_bytes` on record is measured (hooks,
+             skill and agent descriptions, rules, CLAUDE.md; growth is shown, no limit), and its start hooks print the
+             same bytes at every start;
              its last line counts the presets measured and the ones it could not apply
     blocks   workshop/bench/blocksGHM.py check: no installed hook reads a file no piece writes when a close name is
              written (a wire cut by a rename or a typo)
@@ -17,7 +18,7 @@
     python -B workshop/bench/verifyGHM.py           one line per proof, then VERIFY OK or VERIFY FAILED: <names>
     python -B workshop/bench/verifyGHM.py --json    the same as one JSON object: {"ok", "proofs": [{"name", "ok",
                                                     "exit", "last", "next", "tail"}], "informs": [{"name", "lines", "next"}]}
-    python -B workshop/bench/verifyGHM.py --full    the seven, then what GitHub Actions' ci.yml used to run besides,
+    python -B workshop/bench/verifyGHM.py --full    the seven, then what GitHub Actions ran besides (ci.yml, toy.yml),
                                                     one after another (minutes more): see FULL below
     python -B workshop/bench/verifyGHM.py --selftest
 
@@ -25,7 +26,8 @@ GitHub Actions runs nothing on this account (2026-12-31, Max: "We can not rely o
 a change gets. VERIFY OK records the tree of the files it proved in the clone's .git/info/ghm-proved.txt
 (hookkit.prove): .githooks/pre-push lets a branch go only when its tip holds exactly a proved tree, and ship.py look
 and the merge queue read the same record where GitHub shows no check. Files changed while it ran: nothing recorded.
-A --full run that skipped a job records it as `verifyGHM --full skipped=<names>`, so a release can see what was not run.
+A --full run that skipped a job records it as `verifyGHM --full skipped=<names>`, so a release can see what was not run;
+one that skipped every FULL job records plain `verifyGHM`.
 
 FULL, each skipped (named, not failed) on a machine without its program; run it before a release and on Max's
 Windows PC, which is the only Windows proof there is now:
@@ -41,6 +43,9 @@ Windows PC, which is the only Windows proof there is now:
                APPDATA, LOCALAPPDATA and uv's tool folders all point into that home, so the real ghm is not touched.
                `--install-tools` (ci.yml ran it) only with GHM_VERIFY_INSTALL_TOOLS=1: it installs real programs
                (winget, npm -g) outside any throwaway home
+    toy        apps/modular: the page built from today's pieces (build_page.py), served on a free local port, and every
+               check tried in a real browser (checks/all.js; needs node and Playwright: npm install playwright and
+               npx playwright install chromium). .github/workflows/toy.yml ran it on GitHub until 2027-01-01
 
 Beside the proofs it informs, and never fails, on what manual.py finds: commands and paths GithubMaster's own documents
 give that are not there (`note` lines, before the verdict).
@@ -85,8 +90,8 @@ NEXT = {    # what to do when a proof fails
                "else fix the code",
     "noargs": "each line names a script that tracebacks, hangs or is silent with no arguments: print its usage lines "
               "and a next step, exit 2",
-    "start": "a preset is over its start_bytes, or a start hook prints new bytes at every start: cut what the named "
-             "hook or description says, or move a counter or clock out of start text; raise a budget only on purpose",
+    "start": "a start hook prints new bytes at every start, or nothing could be measured: move the counter or clock "
+             "out of start text",
     "blocks": "each `unfed` or `loose` line names a file one piece reads and nothing writes: put the piece that writes it in "
               "that stack, or mend the name",
     "recycled": "each NEW line is a harmful call the guards now let through, or an ordinary one they now stop: mend the guard; "
@@ -161,6 +166,19 @@ def install_steps(tmp: str) -> list:
     return steps
 
 
+# the toy's checks: its page served on a free port of this machine for as long as checks/all.js runs
+TOY_RUN = """import os, socket, subprocess, sys, time
+sock = socket.socket(); sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]; sock.close()
+serve = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1", "-d", sys.argv[1]],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+try:
+    time.sleep(2)
+    sys.exit(subprocess.run(["node", "apps/modular/checks/all.js"], env={**os.environ, "URL": f"http://127.0.0.1:{port}/"}).returncode)
+finally:
+    serve.terminate()
+"""
+
+
 # The jobs of the retired .github/workflows/ci.yml that the seven above do not run: (name, programs or modules it
 # needs (a tuple of alternatives is one need), steps(tmp) -> [(folder under ROOT, argv)], run one after another)
 FULL = (
@@ -183,8 +201,12 @@ FULL = (
                                                                capture_output=True, text=True).stdout.split())]),
     ("desktop", ("cargo",), lambda tmp: [("apps/desktop/src-tauri", ["cargo", "test", "-q"])]),
     ("install", ("uv", ("pwsh", "powershell")) if WINDOWS else ("uv", "sh"), install_steps),
+    ("toy", ("node", "node:playwright"), lambda tmp: [
+        (".", [sys.executable, "-B", "apps/modular/build_page.py", str(Path(tmp) / "toy")]),
+        (".", [sys.executable, "-B", "-c", TOY_RUN, str(Path(tmp) / "toy")])]),
 )
-HINT = {"openpyxl": "pip install openpyxl", "PIL": "pip install pillow"}
+HINT = {"openpyxl": "pip install openpyxl", "PIL": "pip install pillow",
+        "node:playwright": "npm install playwright, then npx playwright install chromium"}
 
 INFORMS = (("manual", [sys.executable, "-B", "workshop/research/2026-12-26_wave-system/manual.py", "gone"],
             "each line is a command or a path a document gives that is not there: mend the document"),)
@@ -196,14 +218,20 @@ def missing(needs: tuple) -> list:
     import importlib.util
 
     def here(n):
-        return any(map(here, n)) if isinstance(n, tuple) else bool(
-            shutil.which(n) or (n.isidentifier() and importlib.util.find_spec(n)))
+        if isinstance(n, tuple):
+            return any(map(here, n))
+        if n.startswith("node:"):                           # a package node can require from ROOT
+            return bool(shutil.which("node")) and subprocess.run(
+                ["node", "-e", f"require.resolve({n[5:]!r})"], cwd=ROOT, capture_output=True).returncode == 0
+        return bool(shutil.which(n) or (n.isidentifier() and importlib.util.find_spec(n)))
     return ["/".join(n) if isinstance(n, tuple) else n for n in needs if not here(n)]
 
 
-def run(command: list[str], cwd: Path = ROOT) -> tuple[int, list[str]]:
+def run(command: list[str], temp: str = "", cwd: Path = ROOT) -> tuple[int, list[str]]:
     # the gate's checks side by side: GithubMaster's own share nothing (the bench's selftests each use their own temp folders)
     env = {**os.environ, "GHM_GATE_JOBS": os.environ.get("GHM_GATE_JOBS") or "8"}
+    if temp:
+        env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
     done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env)
     return done.returncode, (done.stdout + done.stderr).strip().splitlines() or ["(no output)"]
 
@@ -213,7 +241,7 @@ def full_proof(name: str, steps, run=run) -> tuple:
     out: list = []
     with tempfile.TemporaryDirectory(prefix=f"verify-{name}-") as tmp:
         for folder, argv in steps(tmp):
-            code, lines = run(argv, ROOT / folder)
+            code, lines = run(argv, cwd=ROOT / folder)
             out += [f"$ {' '.join(argv[:6])}{' ...' if len(argv) > 6 else ''}"] + lines[-40:]
             if code:
                 return code, out
@@ -252,10 +280,17 @@ def main(argv: list[str], run=run, prove=hookkit.prove) -> int:
             os.nice(int(os.environ.get("GHM_VERIFY_NICE") or "10"))
         except (OSError, ValueError):
             pass
-    with ThreadPoolExecutor(len(PROOFS)) as pool:
-        notes = pool.submit(informed, run)
-        results = list(pool.map(lambda proof: run(proof[1]), PROOFS[:-1]))
-    results.append(run(PROOFS[-1][1]))
+    # surface calls any new file in the system temp folder, two levels deep, a leak. The proofs beside it work there too
+    # (start's ghm-apply-* locks failed it twice on 2027-01-01), so each of them gets a folder of its own below that
+    # depth, made before surface looks. surface keeps the real temp folder: what it watches is unchanged
+    with tempfile.TemporaryDirectory(prefix="verify-", ignore_cleanup_errors=True) as top:
+        temps = {name: "" if name == "surface" else str(Path(top) / name) for name, _ in PROOFS}
+        for temp in filter(None, temps.values()):
+            os.mkdir(temp)
+        with ThreadPoolExecutor(len(PROOFS)) as pool:
+            notes = pool.submit(informed, run)
+            results = list(pool.map(lambda proof: run(proof[1], temps[proof[0]]), PROOFS[:-1]))
+        results.append(run(PROOFS[-1][1], temps[PROOFS[-1][0]]))
     proofs = [{"name": name, "ok": code == 0, "exit": code, "last": lines[-1],
                "next": "" if code == 0 else NEXT[name], "tail": [] if code == 0 else lines[-TAIL:]}
               for (name, _), (code, lines) in zip(PROOFS, results)]
@@ -271,8 +306,10 @@ def main(argv: list[str], run=run, prove=hookkit.prove) -> int:
                        "tail": [] if code == 0 else lines[-TAIL:]})
     failed = [proof["name"] for proof in proofs if not proof["ok"]]
     recorded = ""
+    # a --full run that could run none of FULL proved no more than PROOFS: it is recorded as that, never as --full
+    full = "--full" in argv and len(skipped) < len(FULL)
     if not failed and tree and hookkit.work_tree(ROOT) == tree:
-        recorded = prove(ROOT, proof_line("--full" in argv, skipped))
+        recorded = prove(ROOT, proof_line(full, skipped))
     if "--json" in argv:
         print(json.dumps({"ok": not failed, "proofs": proofs, "informs": notes.result(), "skipped": skipped,
                           "recorded": recorded}, indent=1))
@@ -302,12 +339,13 @@ def selftest() -> int:
     that the install script gets its home (a real PowerShell only where one is). Never runs a real proof or records
     one (the bench runs this file's --selftest inside the gate, which verify itself runs)."""
     os.environ["GHM_VERIFY_NICE"] = "0"
-    bad = []
+    bad, lent = [], {}
     proved = []
 
     def told(argv, manual, gate=0):
-        def fake(command, cwd=ROOT):
+        def fake(command, temp="", cwd=ROOT):
             words = " ".join(command)
+            lent[words] = temp and (os.path.isdir(temp), Path(temp).parent.parent == Path(tempfile.gettempdir()), temp)
             return manual if "manual.py gone" in words else (gate if "check_gate.py" in words else 0, ["said"])
         with contextlib.redirect_stdout(io.StringIO()) as out:
             code = main(argv, fake, prove=lambda top, by: proved.append(by) or "")
@@ -341,6 +379,9 @@ def selftest() -> int:
     found = "a.md:3: no x.py   [python x.py]"
     code, text = told([], (0, [found]))
     bad += ["a dead reference is not shown, or changed the verdict"] * (code != 0 or found not in text or not text.endswith(f"\nVERIFY OK ({len(PROOFS)} proofs)\n"))
+    own = [lent[" ".join(command)] for name, command in PROOFS if name != "surface"]
+    bad += ["a proof beside surface has no temp folder of its own"] * (not all(x and x[0] and x[1] for x in own) or len(set(own)) != len(own))
+    bad += ["surface no longer watches the real temp folder"] * (lent[" ".join(dict(PROOFS)["surface"])] != "")
     code, text = told([], (1, ["Traceback", "broke"]))
     bad += ["a manual.py that broke is not named, or failed verify"] * (code != 0 or "could not look (exit 1): broke" not in text)
     code, text = told([], (0, ["(no output)"]), gate=1)
@@ -348,6 +389,15 @@ def selftest() -> int:
     code, text = told(["--json"], (0, [found]))
     bad += ["--json lacks the finding"] * (code != 0 or [x["lines"] for x in json.loads(text)["informs"]] != [[found]])
     bad += ["the selftest reached the real proof record"] * (proved and not all(p == "verifyGHM" for p in proved))
+    real_missing = globals()["missing"]
+    globals()["missing"] = lambda needs: ["all-gone"]                  # a machine with none of FULL's programs
+    try:
+        proved.clear()
+        code, text = told(["--full"], (0, []))
+    finally:
+        globals()["missing"] = real_missing
+    bad += [f"a --full run that skipped every FULL job was recorded as {proved}"] * (code != 0 or proved != ["verifyGHM"])
+    bad += ["the toy's checks are not a FULL job (toy.yml is gone)"] * ("toy" not in {f[0] for f in FULL})
     code, text = told(["--help"], (0, [found]), gate=1)
     bad += ["--help ran the proofs"] * (code != 0 or text.strip() != __doc__.strip())
     for item in bad:

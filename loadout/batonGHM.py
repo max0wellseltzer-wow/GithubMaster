@@ -1,12 +1,15 @@
-"""batonGHM: GithubMaster carries the work and its proof; a runner that keeps state (fab0) holds it when it must wait.
+"""batonGHM: GithubMaster carries the work and its proof; git, or a runner that keeps state (fab0), holds it when it must wait.
 
     python -B loadout/batonGHM.py list                     the lines: what each is for
     python -B loadout/batonGHM.py start LINE [args]        code walks every step code can do, and stops at the first it cannot
     python -B loadout/batonGHM.py say WORD "what you saw" [--proof "command"]    your answer to the step it stopped at, and on
     python -B loadout/batonGHM.py go                       the same step again, after a tool broke
     python -B loadout/batonGHM.py hand                     give the baton up here: another session goes on from this step
+    python -B loadout/batonGHM.py hold                     git keeps the hand-over just printed: a row on the branch baton-held
+    python -B loadout/batonGHM.py waiting                  every job held there: who it waits for, the question, how to answer
+    python -B loadout/batonGHM.py take JOB [yes|no|redo "the owner's own words"]    go on with a job git holds
     python -B loadout/batonGHM.py take ENVELOPE.json|-     go on from a fab0 step's envelope, on any machine with the branch
-    python -B loadout/batonGHM.py recheck ENVELOPE.json|-  run every code step of the trail again at its own commit
+    python -B loadout/batonGHM.py recheck ENVELOPE.json|-  run every code step of the trail again at its own commit (or: recheck JOB)
     python -B loadout/batonGHM.py show LINE | check | stations | pipeline LOGIN | ci OWNER/NAME
     python -B loadout/batonGHM.py run STATION [args]       one tool, one typed answer: {verdict, say, count, exit, seconds, receipt}
       options: --ws DIR (default: here)   --repo OWNER/NAME   --yes (a step that spends)   --limit SECONDS   --here (see hand)
@@ -22,6 +25,11 @@ a tool that did not run is `broke`, never an answer. Code walks from station to 
 what each said in the trail, and asks a mind only where the line says `mind`.
 fab0's half: the waits. One pipeline (`pipeline LOGIN` prints it) serves every line: a step that must carry a trail, your
 yes, no or redo, four clocks, and a record of who said what. A line that never waits never touches it.
+Git's half, where there is no fab0 (2026-12-31: it was disconnected on the first day, and every job that waited stood
+still): `hold` puts the hand-over on origin's branch baton-held, one small file a job. The branch only grows, so its log is
+the record of who said what, and a job is taken by a plain push: of two sessions that take one, git lets the first through
+and the second is told. A clock is read when somebody looks, so nothing wakes by itself. The owner's word is what the
+session that heard it writes down, in quotes and marked `heard`: a record, not a signature. Who can read the repo can read it.
 
 A line (baton/lines.txt):
 
@@ -33,12 +41,14 @@ A line (baton/lines.txt):
       STATE = wait 1d -> timeout next, no dropped            a clock (20m, 1h, 1d, 7d); the owner's word may come first
 
 `done` and `dropped` end a line. The baton lies in the checkout's own .git (baton.json), so it is never committed.
-Standard library only. It never calls fab0 and never sends the owner's word: it prints what the step is to be completed with.
+Standard library only. It never calls fab0 and never makes up the owner's word: it prints what the step is to be completed with.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import functools
 import hashlib
 import json
 import os
@@ -56,8 +66,9 @@ LINES, STATIONS = HERE / "baton" / "lines.txt", HERE / "baton" / "stations.txt"
 DOORS = {"ghm": "loadout/ghmGHM.py", "bench": "workshop/bench/", "load": "loadout/", "build": "workshop/build/"}
 VERDICTS, WORDS, CLOCKS = ("clear", "found", "unsure"), ("yes", "no", "redo"), ("20m", "1h", "1d", "7d")
 ENDS = ("done", "dropped")
+LEDGER, SECONDS = "baton-held", {"20m": 1200, "1h": 3600, "1d": 86400, "7d": 604800}
 STATE = re.compile(r"^[a-z][a-z0-9_-]{0,62}$")
-RULE = re.compile(r"^(?:exit (\d+) (\w+)|(found|clear|unsure|say|count) /(.*)/|(writes|pays|first))$")
+RULE = re.compile(r"^(?:exit (\d+) (\w+)|(found|clear|unsure|say|count|more) /(.*)/|(writes|pays|first))$")
 
 
 def paragraphs(path: Path):
@@ -128,7 +139,9 @@ def read_answer(station: dict, exit_code: int, out: str, err: str = "") -> dict:
     say = (spoke or (lines or err.strip().splitlines() or ["(it printed nothing)"])[-1]).strip()
     counts = said("count")
     count = (int(counts[-1][1]) if counts[-1].re.groups == 1 and counts[-1][1].isdigit() else len(counts)) if counts else 0
-    return {"verdict": verdict, "say": say[:300], "count": count}
+    more = [hit.string.strip()[:160] for hit in said("more")]             # what the owner is asked about, in the tool's words
+    more = more[:9] + [f"... {len(more) - 9} more"] * (len(more) > 9)
+    return {"verdict": verdict, "say": say[:300], "count": count, **({"more": more} if more else {})}
 
 
 def answer_for(argv: list, exit_code: int, out: str, err: str = "") -> dict | None:
@@ -153,10 +166,12 @@ def run(name: str, args: list, ws: str = ".", repo: str = "", yes: bool = False,
         raise SystemExit(f"REFUSED: no station named {name} (batonGHM.py stations)")
     if "pays" in station["flags"] and not yes:
         raise SystemExit(f"REFUSED: {name} spends money: add --yes when the owner said so")
+    sys.path[:0] = [str(HERE)] * (str(HERE) not in sys.path)
+    import warmrun
     started = time.time()
-    try:
-        ran = subprocess.run(argv(station, args, ws, repo, root), capture_output=True, text=True, encoding="utf-8",
-                             errors="replace", stdin=subprocess.DEVNULL, cwd=str(root), timeout=limit)
+    try:                                     # limited(): a stopped tool takes what it started with it (`ghm bisect` left a worktree)
+        ran = warmrun.limited(argv(station, args, ws, repo, root), limit, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace", stdin=subprocess.DEVNULL, cwd=str(root))
     except subprocess.TimeoutExpired:
         return {"station": name, "verdict": "broke", "say": f"it was still running after {limit:g} s and was stopped",
                 "count": 0, "exit": -1, "seconds": round(time.time() - started, 1), "receipt": ""}
@@ -165,11 +180,12 @@ def run(name: str, args: list, ws: str = ".", repo: str = "", yes: bool = False,
             "receipt": hashlib.sha256((ran.stdout + ran.stderr).encode()).hexdigest()[:12]}
 
 
-def ci(repo: str, ws: str = ".") -> int:
-    """GitHub's checks on this checkout's commit: all green (0), one red (1), or not all through yet (3). None at all
-    (GitHub Actions runs nothing since 2026-12-31): the local gate's record decides, green (0) when verifyGHM or
-    ship.py gate proved exactly HEAD's files here (hookkit.proved), else red (1): nothing proved it."""
-    sha = git(ws, "rev-parse", "HEAD")
+def ci(repo: str, ws: str = ".", at: str = "") -> int:
+    """GitHub's checks on this checkout's commit, or on AT as GitHub has it (a branch; HEAD is the default one): all
+    green (0), one red (1), or not all through yet (3). None at all (GitHub Actions runs nothing since 2026-12-31): the
+    local gate's record decides, green (0) when verifyGHM or ship.py gate proved exactly those files here
+    (hookkit.proved), else red (1): nothing proved it."""
+    sha = at or git(ws, "rev-parse", "HEAD")
     ran = subprocess.run(["gh", "api", f"repos/{repo}/commits/{sha}/check-runs?per_page=100"], capture_output=True, text=True,
                          encoding="utf-8", errors="replace")
     if ran.returncode:
@@ -181,10 +197,11 @@ def ci(repo: str, ws: str = ".") -> int:
     if not runs:
         sys.path.insert(0, str(Path(__file__).resolve().parent / "kits"))
         import hookkit
-        proof = hookkit.proved(ws, "HEAD")
+        proof = hookkit.proved(ws, sha)
         print(f"CI at {sha[:9]}: 0 checks on GitHub; " + (f"the local gate proved these files ({proof.split(' ', 2)[-1]})"
               if proof else "1 red: nothing proved these files here (run python -B workshop/bench/verifyGHM.py)"))
         return 0 if proof else 1
+    sha = runs[0].get("head_sha", sha)
     print(f"CI at {sha[:9]}: {len(runs)} checks, {len(red)} red, {len(open_)} still running" + "".join(f"; {name}" for name in red[:5]))
     return 1 if red else 3 if open_ else 0
 
@@ -261,8 +278,50 @@ def faults(line: dict, known: dict, have: dict) -> list:
     return bad if reached & set(ENDS) else [*bad, f"{name}: it never ends"]
 
 
+@functools.cache
+def spoken(tool: Path) -> str:
+    """Every piece of text a tool's code holds and could print: its strings and the fixed parts of its f-strings, no docstring."""
+    tree = ast.parse(tool.read_text(encoding="utf-8"))
+    docs = {id(node.body[0].value) for node in ast.walk(tree) if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef))
+            and node.body and isinstance(node.body[0], ast.Expr)}
+    return "\n".join(node.value for node in ast.walk(tree) if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs)
+
+
+def deaf(name: str, station: dict, root: Path = ROOT) -> list:
+    """The words a station listens for that its tool no longer says. The tool of `contract` was reworded on 2026-12-30 and
+    the line `promise` ended at its first step ever after, with this check still OK. Only whole words are held against
+    the tool, and against what it hands the work to."""
+    door, tool = station["command"][:2]
+    if door == "here":
+        return []
+    path = root / (DOORS[door] + tool) if door != "ghm" else root / DOORS["ghm"]
+    if not path.is_file():
+        return []
+    said, todo, seen = "", [path], set()
+    if door == "ghm":
+        table = re.search(rf'"{tool}": "([\w/.]+\.py)"', path.read_text(encoding="utf-8"))
+        todo = [root / "loadout" / table[1]] if table else [path]
+    while todo and len(seen) < 40:
+        one = todo.pop()
+        if one not in seen and one.is_file():
+            seen.add(one)
+            said += "\n" + spoken(one)
+            # what it imports or starts, by file name: `ghm latest` ends with the doctor's own words
+            if len(seen) == 1 or door == "ghm":
+                named = set(re.findall(r"\b(\w+GHM)\b", one.read_text(encoding="utf-8"))) if len(seen) < 3 else ()
+                todo += [hit for stem in sorted(named) for hit in ((root / d / f"{stem}.py") for d in ("loadout", "loadout/presets", "workshop/bench")) if hit.is_file()]
+    out = []
+    for kind in ("found", "clear", "unsure", "say", "count"):
+        for part in re.split(r"\|(?![^()]*\))", station[kind].pattern) if kind in station else []:
+            words = re.findall(r"[A-Za-z][A-Za-z ,']{3,}[A-Za-z]", re.sub(r"\[[^\]]*\]|\\.|\([^()]*\)[?*]?", "\0", part))
+            out += [f"{station['where']}: {name}: {kind} listens for {word!r}, which {path.name if door != 'ghm' else 'ghm ' + tool} never says"
+                    for word in words if word not in said]
+    return out
+
+
 def check(every: dict, known: dict, have: dict) -> int:
     bad = [fault for station in known.values() for fault in station["bad"]]
+    bad += [fault for name, station in known.items() for fault in deaf(name, station)]
     bad += [f"{s['where']}: {n}: its tool {s['command'][1]} is not here" for n, s in known.items()
             if s["command"][0] in ("bench", "load", "build") and not (ROOT / (DOORS[s["command"][0]] + s["command"][1])).is_file()]
     bad += [fault for line in every.values() for fault in faults(line, known, have)]
@@ -350,7 +409,8 @@ def walk(baton: dict, every: dict, known: dict, ws: str, repo: str, yes: bool = 
         before, had = stand(ws), files(ws)    # a tool may write while it runs: what counts is what it was run on
         got = run(name, args, ws, repo, paid, known, limit)
         print(f"  code  {baton['at']:10} {got['verdict']:7} {got['say'][:110]}  ({got['seconds']} s)", flush=True)
-        step(baton, "code", got["verdict"], got["say"], ws, station=name, args=args, exit=got["exit"], receipt=got["receipt"])
+        step(baton, "code", got["verdict"], got["say"], ws, station=name, args=args, exit=got["exit"], receipt=got["receipt"],
+             **({"more": got["more"]} if got.get("more") else {}))
         baton["trail"][-1] = {**{k: v for k, v in baton["trail"][-1].items() if k != "loose"}, **before}
         if "writes" in known[name]["flags"]:
             baton["wrote"] = sorted(files(ws) - had)
@@ -372,9 +432,10 @@ def handover(baton: dict, line: dict, why: str, ws: str, here: bool = False) -> 
     state = line["states"].get(baton["at"], {"args": []})
     last = baton["trail"][-1] if baton["trail"] else {"say": "nothing has run yet"}
     say = state["args"][1] if why == "ask" else f"{baton['at']} {why}: {last['say']}" if why in ("broke", "visits") else last["say"]
+    about = {"about": last.get("more") or [last["say"]]} if why == "ask" and last.get("by") == "code" else {}      # what a yes is about
     ahead = {"ask": "you", "broke": "you", "visits": "you", "mind": "session"}.get(why) or (f"rest-{state['args'][0]}" if why == "wait" else why)
     return {"next": ahead, "say": say[:300], "line": baton["line"], "at": baton["at"], "args": baton["args"],
-            "branch": branch, "commit": commit, "trail": baton["trail"][-60:]}
+            "branch": branch, "commit": commit, **about, "trail": baton["trail"][-60:]}
 
 
 def told(baton: dict, every: dict, why: str, ws: str, here: bool, have: dict) -> int:
@@ -395,9 +456,14 @@ def told(baton: dict, every: dict, why: str, ws: str, here: bool, have: dict) ->
     if why == "broke":
         print(f"BROKE {baton['at']}: {baton['trail'][-1]['say']}\nnext: mend it, then batonGHM.py go; or batonGHM.py hand --owner")
         return 2
+    if why in ENDS and baton.get("job"):
+        place.unlink()
+        keep(ws, baton["job"], None, f"{why}: {baton['job']}, {baton['trail'][-1]['say'][:120]}", here)
+        print(f"BATON {why.upper()}: {baton['job']}, {by_code} steps by code. The record is git's: git log {LEDGER}")
+        return 0
     if why in ENDS and not baton["fab0"]:
         place.unlink()
-        print(f"BATON {why.upper()}: {by_code} steps by code, nothing had to wait, so fab0 was never needed")
+        print(f"BATON {why.upper()}: {by_code} steps by code, nothing had to wait, so nothing had to hold it")
         return 0
     try:
         out = handover(baton, line, why, ws, here)
@@ -405,10 +471,147 @@ def told(baton: dict, every: dict, why: str, ws: str, here: bool, have: dict) ->
         print(f"{no}\nnext: then batonGHM.py hand")
         return 1
     place.unlink()
-    print(f"HAND OVER to {out['next']}: {out['say']}\n"
-          + ("next: complete the fab0 step you hold with this" if baton["fab0"]
-             else "next: start a run of the fab0 pipeline baton, claim its step, and complete it with this") + f"\n{json.dumps(out)}")
+    print(f"HAND OVER to {out['next']}: {out['say']}" + "".join(f"\n    {line}" for line in out.get("about", ())))
+    if baton.get("job"):
+        return hold(ws, out, baton["job"], here)
+    if not baton["fab0"]:
+        place.with_name("baton-out.json").write_text(json.dumps(out), encoding="utf-8")
+    print(("next: complete the fab0 step you hold with this" if baton["fab0"] else
+           "next: batonGHM.py hold   (git keeps it); or, with fab0: start a run of its pipeline baton, claim the step, and complete it with this")
+          + f"\n{json.dumps(out)}")
     return 0
+
+
+# ---- git holds it ------------------------------------------------------------------------------------------
+
+def ledger(ws: str, here: bool = False) -> tuple:
+    """(the remote that keeps the ledger, "" for this repo alone; the commit it is at, "" when there is none)."""
+    remote = "" if here or "origin" not in git(ws, "remote").split() else "origin"
+    if not remote:
+        ran = subprocess.run(["git", "-C", ws, "rev-parse", "-q", "--verify", f"refs/heads/{LEDGER}"], capture_output=True, text=True)
+        return "", ran.stdout.strip()
+    tip = git(ws, "ls-remote", remote, f"refs/heads/{LEDGER}").split("\t")[0]
+    if tip:
+        git(ws, "fetch", "-q", "--no-tags", remote, f"+refs/heads/{LEDGER}:refs/remotes/{remote}/{LEDGER}")
+    return remote, tip
+
+
+def rows_at(ws: str, tip: str) -> dict:
+    """{job: its row} of the ledger at a commit. A file that is no row is left where it is and left out."""
+    out = {}
+    for name in git(ws, "ls-tree", "--name-only", tip).splitlines() if tip else []:
+        try:
+            row = json.loads(git(ws, "show", f"{tip}:{name}"))
+            out[row["job"]] = {**row, "baton": dict(row["baton"]), "since": float(row["since"])}
+        except (ValueError, KeyError, TypeError):
+            continue
+    return out
+
+
+def keep(ws: str, job: str, row: dict | None, message: str, here: bool = False, was: dict | None = None) -> None:
+    """Write a job's row (None takes it out) as one commit on the ledger, touching neither the checkout nor its index.
+    WAS is the row it must still be: when another session was quicker, git refuses the push, and the second look says so."""
+    for _ in range(6):
+        remote, tip = ledger(ws, here)
+        if was is not None and rows_at(ws, tip).get(job) != was:
+            raise SystemExit(f"REFUSED: another session took {job} just now. batonGHM.py waiting")
+        with tempfile.TemporaryDirectory(prefix="baton-") as tmp:
+            env = {**os.environ, "GIT_INDEX_FILE": str(Path(tmp) / "index")}
+
+            def do(*words: str, given: str | None = None) -> subprocess.CompletedProcess:
+                return subprocess.run(["git", "-C", ws, *words], capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, input=given)
+            do("read-tree", *([tip] if tip else ["--empty"]))
+            if row is None:
+                do("update-index", "--force-remove", f"{job}.json")
+            else:
+                blob = do("hash-object", "-w", "--stdin", given=json.dumps(row, indent=1, ensure_ascii=False) + "\n").stdout.strip()
+                do("update-index", "--add", "--cacheinfo", f"100644,{blob},{job}.json")
+            made = do("commit-tree", do("write-tree").stdout.strip(), *(["-p", tip] if tip else []), "-m", f"{message} [skip ci]")
+            sha = made.stdout.strip()
+            if not sha:
+                raise SystemExit(f"REFUSED: git could not write the row: {made.stderr.strip()[:200]}")
+            sent = do("push", "-q", remote, f"{sha}:refs/heads/{LEDGER}") if remote else do("update-ref", f"refs/heads/{LEDGER}", sha, tip or "0" * 40)
+        if not sent.returncode:
+            if remote:                                # a clone of one branch does not learn it by itself; held_note reads it here
+                git(ws, "update-ref", f"refs/remotes/{remote}/{LEDGER}", sha)
+            return
+        if ledger(ws, here)[1] == tip:                # nobody else wrote: it is this push that is not allowed
+            raise SystemExit(f"REFUSED: {remote or 'this repo'} did not take the row: {sent.stderr.strip()[-300:]}")
+    raise SystemExit(f"REFUSED: {LEDGER} changed six times while this was written. Try again")
+
+
+def hold(ws: str, out: dict, job: str = "", here: bool = False) -> int:
+    """Git keeps a hand-over until somebody takes it."""
+    now = time.time()
+    job = job or f"{out['line']}-{hashlib.sha256((json.dumps(out) + str(now)).encode()).hexdigest()[:6]}"
+    rest = out["next"].removeprefix("rest-")
+    due = now + SECONDS[rest] if rest in SECONDS else now + SECONDS["7d"] if out["next"] == "you" else 0
+    keep(ws, job, {"job": job, "state": "waits", "since": now, "due": due, "baton": out}, f"{out['next']}: {job}, {out['say'][:120]}", here)
+    where = "on this machine only" if here or "origin" not in git(ws, "remote").split() else f"on origin's branch {LEDGER}"
+    print(f"HELD {job} {where}\nnext: {how(job, out)}")
+    return 0
+
+
+def how(job: str, out: dict) -> str:
+    if out["next"] == "you":
+        return f'ask the owner; then ghm baton take {job} yes|no|redo "their own words"'
+    return f"ghm baton take {job}" + ("" if out["next"] == "session" else f"   (from {out['next'].removeprefix('rest-')} after it was held)")
+
+
+def ago(seconds: float) -> str:
+    size, unit = next(((s, u) for s, u in ((86400, "day"), (3600, "hour"), (60, "minute")) if seconds >= s), (1, "second"))
+    return f"{int(seconds // size)} {unit}{'s' * (int(seconds // size) != 1)}"
+
+
+def waiting(ws: str, here: bool = False) -> int:
+    """What git holds, what waits for the owner first, each with the words that move it."""
+    rows, now = rows_at(ws, ledger(ws, here)[1]), time.time()
+    kind = lambda row: "taken" if row["state"] == "taken" else "you" if row["baton"]["next"] == "you" else \
+        "session" if not row["due"] or now >= row["due"] else "clock"
+    order = sorted(rows.values(), key=lambda row: (("you", "session", "clock", "taken").index(kind(row)), row["since"]))
+    for row in order:
+        out, sort = row["baton"], kind(row)
+        left = {"taken": f"a session has had it for {ago(now - row['since'])}; if that one is gone, take it with --again",
+                "clock": f"rests {ago(row['due'] - now)} more"}.get(sort, f"for {ago(now - row['since'])}")
+        print(f"{row['job']}  {sort}: {out['say']}  ({left})" + "".join(f"\n    {line}" for line in out.get("about", ()))
+              + (f"\n    next: {how(row['job'], out)}" if sort in ("you", "session") else ""))
+    yours = sum(kind(row) == "you" for row in order)
+    print(f"WAITING: {len(order)} job{'s' * (len(order) != 1)}, {yours} for the owner's word")
+    return 0
+
+
+def held_note(ws: str) -> str:
+    """One line on the jobs git holds here, "" when none waits: read from what was last fetched, so it asks no network."""
+    ran = subprocess.run(["git", "-C", ws, "for-each-ref", "--format=%(objectname)", f"refs/remotes/origin/{LEDGER}", f"refs/heads/{LEDGER}"],
+                         capture_output=True, text=True)
+    rows = [row for tip in ran.stdout.split() for row in rows_at(ws, tip).values() if row["state"] == "waits"]
+    yours = [row for row in rows if row["baton"]["next"] == "you"]
+    ripe = [row for row in rows if row not in yours and time.time() >= row["due"]]
+    say = [f"{len(yours)} wait{'s' * (len(yours) == 1)} for the owner's yes or no ({yours[0]['baton']['say'][:80]})"] if yours else []
+    say += [f"{len(ripe)} can go on"] if ripe else []
+    return f"baton: of the jobs git holds, {' and '.join(say)}: ghm baton waiting" if say else ""
+
+
+def take_job(ws: str, every: dict, job: str, words: list, here: bool, again: bool) -> dict:
+    """The baton of a job git holds, taken so that no second session has it too. An owner's step needs the word and what
+    they said; a clock's step needs its time."""
+    row = rows_at(ws, ledger(ws, here)[1]).get(job)
+    if not row:
+        raise SystemExit(f"REFUSED: git holds no job {job}. batonGHM.py waiting")
+    out, now, word, quote = row["baton"], time.time(), words[0] if words else "", " ".join(words[1:]).strip()
+    if row["state"] == "taken" and not again:
+        raise SystemExit(f"REFUSED: a session has had {job} for {ago(now - row['since'])}. If that one is gone: --again")
+    if word and (word not in WORDS or not quote):
+        raise SystemExit(f'REFUSED: take {job} yes|no|redo "the owner\'s own words": what they said is the record')
+    if word and out["next"] == "session":
+        raise SystemExit(f"REFUSED: {job} asks nobody anything: ghm baton take {job}")
+    if not word and out["next"] != "session":
+        if now < row["due"]:
+            raise SystemExit(f"REFUSED: {job} " + (f"waits for the owner: {out['say']}" if out["next"] == "you" else f"rests {ago(row['due'] - now)} more"))
+        word = "timeout"
+    baton = take({"state": {"entered": {"signal": word}}, "data": {"carry": out}}, every, ws, f'heard: "{quote[:240]}"' if quote else "nobody said a word in time, by git's record")
+    keep(ws, job, {**row, "state": "taken", "since": now}, f"taken: {job}" + (f", the owner said {word}: {quote[:120]}" if quote else f", {word}" * bool(word)), here, row)
+    return {**baton, "fab0": False, "job": job}
 
 
 def carried(envelope: dict) -> tuple:
@@ -420,7 +623,7 @@ def carried(envelope: dict) -> tuple:
     return last, entered.get("signal", "")
 
 
-def take(envelope: dict, every: dict, ws: str) -> dict:
+def take(envelope: dict, every: dict, ws: str, heard: str = "") -> dict:
     last, word = carried(envelope)
     if last["line"] not in every:
         raise SystemExit(f"REFUSED: no line named {last['line']} here: this GHM is older than the baton")
@@ -434,7 +637,7 @@ def take(envelope: dict, every: dict, ws: str) -> dict:
         raise SystemExit(f"REFUSED: that baton is {baton['at']}")
     verb = line["states"][baton["at"]]["verb"]
     if word in (*WORDS, "timeout"):
-        step(baton, "clock" if word == "timeout" else "owner", word, f"{word}, as fab0 recorded it", ws)
+        step(baton, "clock" if word == "timeout" else "owner", word, heard or f"{word}, as fab0 recorded it", ws)
         if verb in ("ask", "wait"):
             move(baton, line, word)
         elif word in ("no", "timeout"):
@@ -471,6 +674,13 @@ def recheck(envelope: dict, ws: str, repo: str, limit: float, known: dict) -> in
                 subprocess.run(["git", "-C", ws, "worktree", "remove", "--force", str(tree)], capture_output=True)
     print(f"RECHECK {'FALSE' if bad else 'HOLDS'}: {len(rows) - bad - skipped} code steps say the same again, {bad} do not, {skipped} not run")
     return 1 if bad else 0
+
+
+def on_github(ws: str) -> str:
+    """OWNER/NAME of this checkout's origin, "" when it is not GitHub's (a cloud session reaches GitHub through a local proxy, under /git/)."""
+    url = subprocess.run(["git", "-C", ws, "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    hit = re.search(r"(?:github\.com[/:]|/git/)([\w.-]+/[\w.-]+?)(?:\.git)?/?$", url)
+    return hit[1] if hit else ""
 
 
 # ---- fab0 --------------------------------------------------------------------------------------------------
@@ -547,7 +757,7 @@ def selftest() -> int:
         (top / "lines.txt").write_text("""line mend: a fault is found, mended and shown to the owner
   visits 3
   look = run count -> clear review, found fix
-  fix = mind prove-then-fix fixed|stuck -> fixed look, stuck dropped
+  fix = mind clinic-fix fixed|stuck -> fixed look, stuck dropped
   review = ask 7d "Keep it?" -> yes rest, redo fix, no dropped
   rest = wait 1d -> timeout done
 
@@ -621,7 +831,53 @@ line put: a tool puts a file back
             lie = {**sent, "trail": [{**sent["trail"][0], "verdict": "clear", "say": "0 bugs"}]}
             ok("a clear nobody can repeat is told", recheck(envelope("yes", lie), far, "", 60, tools) == 1 and "FALSE   look" in out.getvalue())
             ok("a line with nothing to wait for needs no runner", walk(quiet, every, tools, ws, "") == "done" and told(quiet, every, "done", ws, False, have) == 0
-               and "never needed" in out.getvalue())
+               and "nothing had to hold it" in out.getvalue())
+            # git holds it: two machines, one ledger
+            for words in (["config", "user.name", "t"], ["config", "user.email", "t@example.invalid"]):
+                git(far, *words)
+            branch, clean = git(ws, "rev-parse", "HEAD"), files(ws)
+            hold(ws, sent, "mend-1")
+            ok("holding a job touches neither the checkout nor its branch", (git(ws, "rev-parse", "HEAD"), files(ws)) == (branch, clean))
+            seen = lambda: (out.truncate(0), out.seek(0), waiting(far), out.getvalue())[-1]
+            ok("another machine sees the question, what it is about and how to answer", all(
+                word in seen() for word in ("mend-1  you: Keep it?", "0 bugs", 'take mend-1 yes|no|redo "their own words"', "1 job, 1 for the owner's word")))
+            ok("a session start says so without the network", "wait for" in held_note(far).replace("waits", "wait") and "Keep it?" in held_note(far))
+            ok("no word, no step", "waits for the owner: Keep it?" in refused(take_job, far, every, "mend-1", [], False, False))
+            ok("a yes with no words is none", "own words" in refused(take_job, far, every, "mend-1", ["yes"], False, False))
+            stale = rows_at(far, ledger(far)[1])["mend-1"]
+            mine = take_job(far, every, "mend-1", ["yes", "keep", "it"], False, False)
+            ok("the owner's words are in the trail, as heard", mine["at"] == "rest" and mine["trail"][-1]["say"] == 'heard: "keep it"' and mine["trail"][-1]["by"] == "owner")
+            ok("a job is taken once", "a session has had mend-1" in refused(take_job, ws, every, "mend-1", ["no", "drop it"], False, False)
+               and "another session took" in refused(keep, ws, "mend-1", None, "late", False, stale))
+            ok("a job whose session is gone can be taken again", take_job(far, every, "mend-1", ["yes", "keep it"], False, True)["at"] == "rest")
+            ok("a job git held is held again at its next wait", told(mine, every, walk(mine, every, tools, far, ""), far, False, have) == 0 and "mend-1  clock:" in seen())
+            ok("a clock is not cut short", "rests 23 hours more" in refused(take_job, far, every, "mend-1", [], False, False))
+            real, time.time = time.time, lambda: real() + 90000
+            try:
+                ok("a clock that ran out says the job can go on", "1 can go on" in held_note(far) and "mend-1  session:" in seen())
+                over = take_job(far, every, "mend-1", [], False, False)
+            finally:
+                time.time = real
+            ok("and it ends there, and leaves the ledger", told(over, every, walk(over, every, tools, far, ""), far, False, have) == 0 and "WAITING: 0 jobs" in seen())
+            log = git(far, "log", "--format=%s", f"origin/{LEDGER}")
+            ok("the branch's log is the whole story", [line.split(":")[0] for line in log.splitlines()] == ["done", "taken", "rest-1d", "taken", "taken", "you"] and "keep it" in log)
+            hold(ws, sent, "one"), hold(far, sent, "two")
+            ok("two jobs held from two machines both stand", set(rows_at(ws, ledger(ws)[1])) == {"one", "two"})
+            hold(ws, sent, "alone", here=True)
+            ok("--here keeps it in this repo alone", set(rows_at(ws, ledger(ws, True)[1])) == {"alone"} and "alone" not in rows_at(far, ledger(far)[1]))
+            # as it is typed, on a shipped line and its real tool: started, held, answered
+            typed = lambda *words: (out.truncate(0), out.seek(0), main([*words, "--ws", ws]), out.getvalue())[2:]
+            git(ws, "push", "-q", "--no-verify", "origin", "work")
+            code, text = typed("hold")
+            ok("nothing to hold is refused", code == 1 and "no hand-over" in text)
+            code, text = (out.truncate(0), out.seek(0), main(["start", "dock", "--ws", ws, "--", sys.executable, "-c", "pass"]), out.getvalue())[2:]
+            ok("a real line stops at the owner", code == 0 and "HAND OVER to you: It stayed inside. Let it in?\n    QUARANTINED" in text and "baton hold" in text.replace("batonGHM.py", "baton"))
+            code, text = typed("hold")
+            job = text.split()[1]
+            ok("and git holds it", code == 0 and text.startswith("HELD dock-") and "on origin's branch baton-held" in text and typed("hold")[0] == 1)
+            ok("recheck reads a held job", typed("recheck", job)[0] == 0)
+            ok("a no ends it", typed("take", job, "no", "not today") == (0, out.getvalue()) and f"BATON DROPPED: {job}, 1 steps by code" in out.getvalue())
+            ok("a job that ended is not held", "holds no job" in refused(main, ["take", job, "yes", "after all", "--ws", ws]))
             (there / "put.py").write_text("from pathlib import Path\nPath(__file__).with_name('back.txt').write_text('x')\nprint('put')\n", encoding="utf-8")
             (there / "scratch.txt").write_text("nobody's", encoding="utf-8")
             git(ws, "add", "put.py")
@@ -639,13 +895,29 @@ line put: a tool puts a file back
                 walk(loop, every, tools, ws, "")
                 move(loop, every["mend"], "fixed")
             ok("a loop stops at its visits", walk(loop, every, tools, ws, "") == "visits")
+            tool.write_text("import subprocess, sys, time\nfrom pathlib import Path\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                            "Path(__file__).with_name('kid').write_text(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
+            import warmrun
+            ok("a tool past its limit is broke, and leaves nothing running", run("count", [], ws, known=tools, limit=1.5)["verdict"] == "broke"
+               and not warmrun.running(int((there / "kid").read_text(encoding="utf-8"))))
             tool.write_text("raise RuntimeError('x')\n", encoding="utf-8")
             fell = {"line": "quiet", "args": [], "at": "look", "trail": [], "fab0": False}
             ok("a tool that fell over is no answer", walk(fell, every, tools, ws, "") == "broke" and fell["at"] == "look" and fell["trail"][0]["loose"])
             ok("uncommitted work is not handed over", "uncommitted" in refused(handover, loop, every["mend"], "visits", ws))
-            ok("the shipped lines pass", check(lines(), known, have) == 0)
+            if (ROOT / ".claude" / "skills").is_dir():       # a copy of loadout/ alone (mutantsGHM's) lacks half the skills
+                ok("the shipped lines pass", check(lines(), known, have) == 0)
     text = pipeline("octocat")
     ok("one pipeline, the owner's words only", text.count("by: [owner]") == 1 + len(WORDS) * (1 + len(CLOCKS)) and "{ to: carry }]" in text)
+    # a station that listens for words its tool no longer says
+    with tempfile.TemporaryDirectory(prefix="baton deaf ") as tmp:
+        (Path(tmp) / "loadout").mkdir()
+        (Path(tmp) / "loadout" / "x.py").write_text('"""it finds loose promises"""\nn = 1\nprint(f"{n} loose words, NOT KEPT")\n', encoding="utf-8")
+        words = lambda pattern: deaf("x", {"command": ["load", "x.py"], "where": "s:1", "found": re.compile(pattern)}, Path(tmp))
+        ok("a station hears what its tool prints", not words(r"^[1-9]\d* loose words|NOT KEPT"))
+        ok("a reworded tool is named, a docstring is not speech", len(words(r"[1-9]\d* loose promises")) == 1 and "x.py never says" in words("loose promises")[0])
+    asked = {**known["fix-plan"], "where": ""}
+    ok("a question carries what a yes is about", read_answer(asked, 0, "/w: 1 faults\n    tool        x is off\n        yours: y\nPLAN ONLY")["more"] == ["tool        x is off", "yours: y"]
+       and read_answer(asked, 0, "    a\n" * 12)["more"][8:] == ["a", "... 3 more"])
     ok("a login only", "REFUSED" in refused(pipeline, "a: b"))
     print("\n".join(f"FAIL {f}" for f in fails) or f"BATONGHM OK ({len(lines())} lines, {len(known)} stations)")
     return 1 if fails else 0
@@ -657,7 +929,7 @@ def main(args: list | None = None) -> int:
         return selftest()
     args, tail = (args[:args.index("--")], args[args.index("--") + 1:]) if "--" in args else (args, [])
     ap = argparse.ArgumentParser(prog="batonGHM.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("do", nargs="?", choices=["list", "start", "say", "go", "hand", "take", "recheck", "show", "check", "stations",
+    ap.add_argument("do", nargs="?", choices=["list", "start", "say", "go", "hand", "hold", "waiting", "take", "recheck", "show", "check", "stations",
                                               "pipeline", "run", "ci"])
     ap.add_argument("names", nargs="*")
     ap.add_argument("--ws", default=".")
@@ -665,10 +937,12 @@ def main(args: list | None = None) -> int:
     ap.add_argument("--proof", default="", help="a command that must pass before your word counts")
     ap.add_argument("--yes", action="store_true")
     ap.add_argument("--here", action="store_true", help="hand over work that is only on this machine")
+    ap.add_argument("--again", action="store_true", help="with take: the session that had this job is gone")
     ap.add_argument("--owner", action="store_true", help="with hand: put a broken step to the owner")
     ap.add_argument("--limit", type=float, default=1800, help="seconds before a tool still running is stopped")
     got = ap.parse_intermixed_args(args)
     names, ws, every, known = got.names + tail, str(Path(got.ws).resolve()), lines(), stations()
+    got.repo = got.repo or on_github(ws)
     if got.do == "run" and names:
         answer = run(names[0], names[1:], ws, got.repo, got.yes, known, got.limit)
         print(json.dumps(answer, ensure_ascii=False))
@@ -682,7 +956,17 @@ def main(args: list | None = None) -> int:
         print("\n".join(f"{n:10} {line['for']}" for n, line in every.items()))
         return 0
     if got.do == "ci" and names:
-        return ci(names[0], ws)
+        return ci(names[0], ws, *names[1:2])
+    if got.do == "waiting":
+        return waiting(ws, got.here)
+    if got.do == "hold":
+        last = held(ws).with_name("baton-out.json")
+        if not last.is_file():
+            print("REFUSED: no hand-over was printed here. It comes from start, say, go or hand")
+            return 1
+        code = hold(ws, json.loads(last.read_text(encoding="utf-8")), here=got.here)
+        last.unlink()
+        return code
     if got.do == "pipeline" and names:
         print(pipeline(names[0]), end="")
         return 0
@@ -692,8 +976,12 @@ def main(args: list | None = None) -> int:
     if got.do == "show":
         print(draw(every[names[0]]))
         return 0
-    if got.do in ("take", "recheck") and names:
-        envelope = json.loads(sys.stdin.read() if names[0] == "-" else Path(names[0]).read_text(encoding="utf-8"))
+    if got.do == "take" and names and names[0] != "-" and not Path(names[0]).is_file():
+        baton = take_job(ws, every, names[0], names[1:], got.here, got.again)
+    elif got.do in ("take", "recheck") and names:
+        row = None if names[0] == "-" or Path(names[0]).is_file() else rows_at(ws, ledger(ws, got.here)[1]).get(names[0])
+        envelope = {"data": {"carry": row["baton"]}} if row else json.loads(
+            sys.stdin.read() if names[0] == "-" else Path(names[0]).read_text(encoding="utf-8"))
         if got.do == "recheck":
             return recheck(envelope, ws, got.repo, got.limit, known)
         baton = take(envelope, every, ws)
@@ -741,7 +1029,10 @@ def given_up(baton: dict, every: dict, why: str, ws: str, got: argparse.Namespac
     """A session that stops in the middle: the next session goes on from this step, or a broken one goes to the owner."""
     out = handover(baton, every[baton["line"]], "mind" if why == "broke" and not got.owner else why, ws, got.here)
     held(ws).unlink()
-    print(f"HAND OVER to {out['next']}: {out['say']}\n{json.dumps(out)}")
+    if baton.get("job"):
+        return hold(ws, out, baton["job"], got.here)
+    held(ws).with_name("baton-out.json").write_text(json.dumps(out), encoding="utf-8")
+    print(f"HAND OVER to {out['next']}: {out['say']}\nnext: batonGHM.py hold   (git keeps it), or complete the fab0 step with this\n{json.dumps(out)}")
     return 0
 
 

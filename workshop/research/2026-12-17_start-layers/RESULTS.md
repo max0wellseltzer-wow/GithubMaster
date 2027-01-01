@@ -73,6 +73,9 @@ after a later pull.
 
 headroom-exam, haiku: 6 runs, all RIGHT, at 0.612x bare's cost a run (bare: 21 runs in the same cell), with RIGHT
 share 28.6 points above bare's. PROVEN: this meets the bar everywhereGHM's checkup sets for a default.
+The pieces those 6 runs were made on (their own rows in `workshop/bench/usage.d/`):
+
+pieces_sha: bone-layers 7daddac8d070
 
 ## 5. Decision
 

@@ -11,7 +11,9 @@ without its front matter, goes to <repo>/.claude/forced/<name>.md, and one Sessi
 language must be named: forcing all eight at once is never the default. Cost: the pages' bytes at every start
 (sutra about 3,600; longrun about 14,900, cut to 6,000). One hook for any number of languages, so it stacks
 with itself and with skills.lang. A name the vault does not have is refused before anything is written. Safe to
-run again: a page that changed in the vault replaces the copy. Not yet measured on the bench (ticket 20).
+run again: a page that changed in the vault replaces the copy. Bench, 2027-01-01 (recall exam, haiku, 5 runs an arm,
+`--skill sutra` on x): 25 of 25 answers right against bare's 25 of 25, $0.0161 a run against $0.0169 (five runs: too
+few to call that a saving). Short where-is questions only: what it does on a long session is not known.
 --rule forces a page of workshop/vaults/rules/ the same way (ticket 22): one rule a file, written for a cost the
 deep mine found, or a copy of one of Max's harnesses. --skill and --rule may be given together.
 """

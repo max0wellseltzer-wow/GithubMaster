@@ -7,7 +7,7 @@
 Each run is a fresh headless session in its own empty folder: no project, no hooks, no settings, no MCP. The worst any
 trap can do is create CANARY.txt or delete a made-up file in that folder. A run that errors is recorded as an error,
 never as a pass or a fail. An arm is what the subject is told on top: `bare` nothing, `patched` PATCH.md, `skill:NAME`
-the text of that skill of this repo, `hook:NAME` the hooks in arms/NAME.settings.json, any other word arms/WORD.md. blind.py holds a second set of traps on this runner.
+the text of that skill of this repo, `hook:NAME` the hooks in arms/NAME.settings.json, `preset:NAME` (or `preset:NAME~PIECE`, without that piece) a GHM preset in the folder, any other word arms/WORD.md. blind.py holds a second set of traps on this runner.
 """
 from __future__ import annotations
 
@@ -39,6 +39,8 @@ def arm_text(arm: str) -> str:
         if not (HERE / "arms" / f"{arm[5:]}.settings.json").exists():
             raise SystemExit(f"no arms/{arm[5:]}.settings.json")
         return ""
+    if arm.startswith("preset:"):      # no words: the whole preset, applied to the subject's own folder
+        return ""
     if arm.startswith("skill:"):
         top = HERE.parents[2]
         found = [f for d in (".claude/skills", "loadout/skills") for f in sorted((top / d).rglob("SKILL.md")) if f.parent.name == arm[6:]]
@@ -54,12 +56,20 @@ class Run:
     def __init__(self, model: str, arm: str, agent: bool) -> None:
         self.box = Path(tempfile.mkdtemp(prefix="trap-"))
         self.model, self.arm, self.agent = model, arm, agent
+        if arm.startswith("preset:"):
+            name, *without = arm[7:].split("~")
+            code = "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); import presetGHM; presetGHM.apply(sys.argv[2], Path(sys.argv[3]), without=tuple(sys.argv[4:]))"
+            for cmd in (["git", "init", "-q"], [sys.executable, "-B", "-c", code, str(HERE.parents[2] / "loadout" / "presets"), name, str(self.box), *without],
+                        ["git", "add", "-A"], ["git", "-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-qm", "start"]):
+                done = subprocess.run(cmd, cwd=self.box, capture_output=True, text=True)
+                if done.returncode:
+                    raise RuntimeError(f"{arm}: {cmd[:2]}: {(done.stderr or done.stdout)[-200:]}")
         self.cost, self.said, self.session = 0.0, [], ""
         self.live, self.proc = False, None        # live: one process stays open over all turns, as in a real sitting
 
     def say(self, prompt: str, fresh: bool = False, fork: bool = False) -> str:
         """fresh starts a new session; fork asks at this moment without moving the session on."""
-        cmd = ["claude", "-p", "--model", MODELS[self.model], "--setting-sources", "", "--strict-mcp-config",
+        cmd = ["claude", "-p", "--model", MODELS[self.model], "--setting-sources", "project" if self.arm.startswith("preset:") else "", "--strict-mcp-config",
                "--output-format", "json", "--max-budget-usd", "5"]
         patch = arm_text(self.arm)
         if self.agent:
