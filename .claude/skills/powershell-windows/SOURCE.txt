@@ -1,1 +1,2 @@
 source: https://github.com/davila7/claude-code-templates (MIT License), local copy C:\SLOPGITREPOS_andOtherpeoplesFormats\davila7_claude-code-templates\cli-tool\components\skills\development\powershell-windows, installed 2026-11-13
+changed 2026-12-31 (GithubMaster): the frontmatter description was rewritten to carry a 'Use when' trigger under the 250-byte listing cap.
