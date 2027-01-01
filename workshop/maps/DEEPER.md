@@ -193,6 +193,11 @@ A path answers three questions on its own: what kind of record, about what, and 
    (seriesGHM --tournament), UNDONE.md (collect.py), PIECES.md (benchGHM). Verdicts in PROOF.md name their tournament.
 A new kind of record: add its line to HOMES.txt, run --homes-write, commit both.
 
+## Open work: what is next, left or waiting
+
+Max's own sessions look it up, and only when he asks for it: `python3 <brain>/brain/open-work/work.py next ghm`, `find WORDS`, or `waiting`.
+`<brain>` is his brain repo: cloud `/home/user/brain` (not there: attach it), PC `C:\brain`. A session with a task in hand skips this. You left something unfinished, or finished a piece on the list: `add`, `set` or `done` there.
+
 ## Two sessions on one project
 
 Two sessions writing in one folder overwrite each other. Give each its own git worktree: a second

@@ -2,6 +2,8 @@
 
 Why: Max wants no session's work forgotten. Each past session gets one short card. The cards feed one list of undone work.
 
+Looking for work to start? Not here first. `UNDONE.md` holds leftovers read from sessions that began by December 12, 2026, and many have ended since. Max's own sessions ask the current list: `workshop/maps/DEEPER.md`, "Open work".
+
 ## What is here
 | File | Holds |
 |---|---|
