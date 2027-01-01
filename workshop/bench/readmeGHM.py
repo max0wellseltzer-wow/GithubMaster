@@ -36,6 +36,15 @@ Added by ticket 46:
   with this claim's other arm, else with every other arm the line's claims name, the first set that is n runs (an arm
   with more runs than README's run count is counted by its same-sitting runs). OK, DIFFERS or CANNOT; a right count
   that DIFFERS makes a MATCH DIFFERS.
+Added 2026-12-26 (ticket 46's next decider; two README figures changed by hand had passed every proof, and the
+goal-line sentence changed with them is still read by nothing):
+- Exit 1 when a figure or a stated right count DIFFERS (differs() lists them, and checkupGHM's `figures` check reports
+  each as a fault). A CANNOT alone is exit 0 here: the tool could not pick the rows, which says nothing against
+  README. checkupGHM's `figures` faults a CANNOT that is not on its short list (UNCHECKED), so a changed figure
+  cannot hide behind a dropped word.
+- A figure whose own words name usage.txt ("usage.txt's recall-exam rows that day give -20%"), in a cell that names a
+  research folder, is checked on usage.txt: it was read as the folder's figure, a DIFFERS that was no difference.
+  Its own words are the clause's words since the figure before it; "not in usage.txt" there does not count.
 
 Why: ticket 30 found README figures that differ from usage.txt, by hand. This does it by rule, so the README cannot
 drift from the rows unseen. It never edits README.
@@ -46,7 +55,7 @@ Quality floor, written before testing: on a built README and usage file the self
 a void sheet, and leaves the README byte for byte as it was.
 Quality floor for ticket 46, written before its tests: a right count that differs is DIFFERS, never OK; a count
 with several candidates is CANNOT; a token clause and a research cell each get their own rows.
-Measured: the selftest (36 checks, among them runs of several phase rows, the 2-point edge, touching ranges, 2 v 2
+Measured: the selftest (39 checks since 2026-12-26: the exit code, differs() and the usage.txt remark; among them runs of several phase rows, the 2-point edge, touching ranges, 2 v 2
 runs, a claim left one candidate by elimination, '2/3 right', a wrong right count under a matching figure, 8/9 over
 three arms, 6/6 from same-sitting runs, a label hash, a token clause whose four fields are out of proportion, a
 research folder, a preset with more runs than README's, a preset on two lines, a preset short of README's runs, a
@@ -151,7 +160,9 @@ def claims(readme_text: str, stems: set[str]) -> list[dict]:
         head = cell.split(":")[0] if ":" in cell else ""
         parent = (WORD.findall(head) or [None])[0]
         for i, part in enumerate(parts):
+            seen = 0
             for m in PCT.finditer(part):
+                lead, seen = part[seen:m.start()], m.end()      # the clause's words since its figure before this one
                 own_tick = [t for t in TICK.findall(part) if t != row_preset]
                 preset = own_tick[0] if own_tick else row_preset
                 arm = AGAINST.search(part)
@@ -185,7 +196,10 @@ def claims(readme_text: str, stems: set[str]) -> list[dict]:
                     "runs": runs_in(part) if runs_in(part) else (runs_in(cell) if preset == row_preset else None),
                     "right": (one(rights_in(part)) or (one(rights_in(cell)) if preset == row_preset else []) or [None])[0],
                     "labels": pick(lambda t: LABEL.findall(t)), "metric": "tokens" if TOKENS.search(part) else "usd",
-                    "source": (SOURCE.findall(cell) or [None])[0],
+                    # a remark that names usage.txt ("usage.txt's rows that day give -20%") is about those rows;
+                    # "not in usage.txt" names it to say the rows are elsewhere
+                    "source": (None if "usage.txt" in lead and "not in usage.txt" not in lead
+                               else (SOURCE.findall(cell) or [None])[0]),
                     "text": part, "cell": cell})
     return out
 
@@ -417,6 +431,23 @@ def counts(results: list[dict]) -> str:
             f"right counts stated {len(rc)}: OK {rc.count('OK')}, DIFFERS {rc.count('DIFFERS')}, CANNOT {rc.count('CANNOT')}")
 
 
+def differs(results: list[dict]) -> list[str]:
+    """One line for each claim the rows speak against: a figure they give otherwise (past TOLERANCE), a stated right
+    count they do not show. main() exits 1 when there is one, and checkupGHM.figures() reports each as a fault.
+    A CANNOT is not among them: there the tool could not pick the rows."""
+    out = []
+    for r in results:
+        c, right = r["claim"], r.get("right") or {}
+        if "DIFFERS" not in (r["verdict"], right.get("verdict")) or not r["cands"]:
+            continue
+        cand = r["cands"][0]
+        said = [f"the rows give {round(cand['figure']):+d}%"] if abs(round(cand["figure"]) - c["figure"]) > TOLERANCE else []
+        said += [right["text"]] if right.get("verdict") == "DIFFERS" else []
+        out.append(f"README line {c['line']}: {c['preset']} {c['figure']:+g}% vs {cand['arm']}: " + "; ".join(said)
+                   + f" ({cand['sheet']}, {cand['model']}, {cand['with']['runs']} v {cand['without']['runs']} runs)")
+    return out
+
+
 def lines(results: list[dict]) -> list[str]:
     out = [counts(results)]
     for r in results:
@@ -483,7 +514,9 @@ def selftest() -> int:
               "| t | `p-dl` | -20% against lean-long (dl task, sonnet, 3 runs each) |\n"
               "| u | `p-ss` | -50% against bare (ss task, sonnet, 3 runs each, 5/5 right) |\n"
               "| q | `p-res` | against today's p-old, haiku recall -50% (3 runs), sonnet edit (rent task) -40% (3 runs);"
-              " 2026-11-28, `workshop/research/xp` |\n")
+              " 2026-11-28, `workshop/research/xp` |\n"
+              "| v | `p-rem` | against today's p-old, haiku recall (not in usage.txt) -50% (3 runs each; usage.txt's"
+              " recall-exam rows that day give -20% against p-old, 3 runs v 3); 2026-11-28, `workshop/research/xp` |\n")
     rows = (runs("p-match", "wide-exam.toml aaa", "sonnet", [0.50, 0.49, 0.51])
             + runs("bare", "wide-exam.toml aaa", "sonnet", [1.00, 1.10, 0.90, 1.00])          # 4 runs: README says 3
             + runs("bare", "wide-exam.toml aaa", "sonnet", [9.0, 9.0, 9.0], day="2026-11-20")    # another day: ignored
@@ -543,12 +576,15 @@ def selftest() -> int:
                for t in ("2026-11-28T14:00:00", "2026-11-28T15:00:00")]
             + [{"arm": "bare", "sheet": "ss-exam.toml z", "model": "sonnet", "t": t, "verdict": v, "cost_list_usd": 1.0}
                for t, v in (("2026-11-28T08:00:00", "WRONG"), ("2026-11-28T13:30:00", "RIGHT"), ("2026-11-28T14:30:00", "RIGHT"),
-                            ("2026-11-28T15:30:00", "RIGHT"), ("2026-11-28T21:00:00", "WRONG"))])
+                            ("2026-11-28T15:30:00", "RIGHT"), ("2026-11-28T21:00:00", "WRONG"))]
+            # p-rem: usage.txt gives -20%, its research folder -50%; README states both, the second as a remark
+            + runs("p-rem", "recall-exam.toml r", "haiku", [0.8] * 3) + runs("p-old", "recall-exam.toml r", "haiku", [1.0] * 3))
     # a research folder: run.py names arm -> preset and sheet -> toml; one row is one run
     run_py = ('FWP = REPO / "fwp"\nSHEETS = {"recall": FWP / "r.toml", "rent": FWP / "e.toml", "dup": FWP / "d.toml"}\n'
-              'ARMS = {"resp": dict(strip=True, preset="p-res"), "oldp": dict(strip=True, preset="p-old")}\n')
+              'ARMS = {"resp": dict(strip=True, preset="p-res"), "oldp": dict(strip=True, preset="p-old"),\n'
+              '        "remp": dict(strip=True, preset="p-rem")}\n')
     research = ([{"t": f"2026-11-28T0{i}:00:00", "arm": a, "q": "q1", "model": "haiku", "verdict": "RIGHT", "cost": c}
-                 for i in range(3) for a, c in (("resp", 0.5), ("oldp", 1.0))]
+                 for i in range(3) for a, c in (("resp", 0.5), ("oldp", 1.0), ("remp", 0.5))]
                 + [{"t": f"2026-11-28T1{i}:00:00", "arm": a, "q": "rent-csv", "model": "sonnet", "verdict": "RIGHT", "cost": c}
                    for i in range(3) for a, c in (("resp", 0.6), ("oldp", 1.0))]
                 + [{"t": "2026-11-20T01:00:00", "arm": "resp", "q": "q1", "model": "haiku", "verdict": "RIGHT", "cost": 9.0}]
@@ -571,8 +607,18 @@ def selftest() -> int:
         res = audit(rpath, upath, Path(tmp))
         rrows = research_rows(xp, Path(tmp))
         ok("README left byte for byte", hashlib.sha256(rpath.read_bytes()).hexdigest() == before)
+        # the exit code, on the built README (five claims DIFFER) and on one whose claims are a MATCH and a CANNOT
+        import contextlib
+        import io
+        calm = Path(tmp) / "CALM.md"
+        calm.write_text("\n".join(line for line in readme.splitlines() if "`p-" not in line or "`p-phase`" in line
+                                  or "`p-void`" in line) + "\n", encoding="utf-8")
+        with contextlib.redirect_stdout(io.StringIO()) as shown:
+            codes = [main([str(rpath), "--usage", str(upath)]), main([str(calm), "--usage", str(upath)])]
+        ok("exit 1 when a claim DIFFERS; exit 0 for a README of one MATCH and one CANNOT",
+           codes == [1, 0] and "2 claims: MATCH 1, DIFFERS 0, CANNOT 1" in shown.getvalue())
     got = {(r["claim"]["preset"], r["claim"]["figure"]): r for r in res}
-    ok("twenty-eight claims found in the preset table", len(res) == 28)
+    ok("thirty claims found in the preset table", len(res) == 30)
     m = got.get(("p-match", -50.0))
     ok("MATCH: the day's rows give -50% (the other day's bare rows are left out)",
        m and m["verdict"] == "MATCH" and round(m["cands"][0]["figure"]) == -50)
@@ -670,6 +716,18 @@ def selftest() -> int:
        "questions as their sheets, the other day's row left out",
        rh and rs and rh["verdict"] == "MATCH" and rs["verdict"] == "MATCH" and rh["cands"][0]["sheet"] == "recall"
        and rs["cands"][0]["sheet"] == "rent" and rh["cands"][0]["with"]["runs"] == 3)
+    rm, ru = got.get(("p-rem", -50.0)), got.get(("p-rem", -20.0))
+    ok("a figure whose own words name usage.txt is checked on usage.txt; the cell's other figure, after the words "
+       "'not in usage.txt', on its research folder",
+       rm and ru and rm["verdict"] == "MATCH" and rm["claim"]["source"] == "xp" and rm["cands"][0]["sheet"] == "recall"
+       and ru["verdict"] == "MATCH" and ru["claim"]["source"] is None and ru["cands"][0]["sheet"] == "recall-exam.toml r"
+       and round(ru["cands"][0]["figure"]) == -20)
+    off = differs(res)
+    ok("differs() names the five claims the rows speak against, each once: three figures and two right counts",
+       [line.split(": ")[1] for line in off] == ["p-match -20% vs lean-long", "p-edge -33% vs lean-long", "p-frac -50% vs bare",
+                                                 "p-win -50% vs bare", "p-right -50% vs bare"]
+       and off[0].endswith(": the rows give -29% (wide-exam.toml aaa, sonnet, 3 v 3 runs)")
+       and "README states 3/3 right; rows 2/3" in off[4] and "the rows give" not in off[4])
     print("readme selftest: " + ("ALL OK" if not failed else f"{len(failed)} FAILED: " + "; ".join(failed)))
     return 0 if not failed else 1
 
@@ -684,7 +742,7 @@ def main(argv: list[str]) -> int:
     readme = Path(paths[0]) if paths else README
     results = audit(readme, usage)
     print("\n".join(markdown(results) if "--markdown" in argv else lines(results)))
-    return 0
+    return 1 if differs(results) else 0
 
 
 if __name__ == "__main__":
