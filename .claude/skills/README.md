@@ -72,6 +72,8 @@ shell-compound hook (`F=...; [ -f "$F" ] && ...`) through sh; each shipped scrip
 Changed from the source copies: `librarian` and `skill-shelf` paths point here (not `C:/...`), and
 `librarian/find.py` also looks for the library in a brain clone beside this repo (cloud sessions).
 `LICENSE-mattpocock-skills` is the MIT license of the mattpocock skills.
-Changed from the source copies (2026-12-31): every description was rewritten to name its trigger ("Use when ...") inside
-the 250-byte listing cap, mattpocock's, davila7's and trailofbits' copies included; each one cut from past 500 bytes keeps its
-original text in a closing `## When` section (`checkupGHM.py` warns on a description with no trigger or past 500 bytes).
+Changed from the source copies (2026-12-31): commit e05d45791 rewrote every description to name its trigger ("Use when ...")
+inside the 250-byte listing cap, mattpocock's, davila7's and trailofbits' copies included. Each one cut from past 500 bytes
+keeps its original text in a closing `## Original description` section, except semgrep and agentic-actions-auditor, whose
+"When to Use" sections already say it (the old text: `git show e05d45791^:<path>`). `checkupGHM.py` warns on a description
+with no trigger or past 500 bytes.

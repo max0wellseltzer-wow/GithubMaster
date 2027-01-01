@@ -54,6 +54,6 @@ Install (Max's call - NOT installed; run hook-preflight first): add to `.claude/
 Point it at THIS session's ledger (a glob over old ledgers would block on their stale rows). The ledger must hold an ask table for it to do anything; a session without one passes freely.
 Proof: selftest 10/10 (benign exits 0, open ask exits 2, loop cap, progress reset, normalised keys); planted 5, caught 5.
 
-## When
+## Original description
 
 Never quit early and never stop with an ask unfinished - before the final reply, list every ask and question in Max's prompt (via literal-execution), attach evidence that each is DONE (commit, file, output line), and keep working while any is NOT DONE; separately list EXTRA work that maps to no ask (drop it per token-thrift, or say why it improves the software). Use this before every final report, whenever Max says continue, keep going, don't stop until all are done, literally all the work, or asks "are you done?". Pairs with literal-execution, token-thrift, receipt-report and chain-the-queue.
