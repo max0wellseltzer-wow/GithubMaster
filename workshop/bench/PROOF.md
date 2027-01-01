@@ -273,7 +273,8 @@ Open:
 ## Round 2026-12-14: start budgets enforced, start text byte-stable, compaction re-injection (plan batch 2, tasks 10-12)
 
 ### Proven (re-run each with the command named)
-- Every preset with a `start_bytes` budget holds it, now counting subagent descriptions too, and runs in verify:
+- (The budgets are no limits since 2027-01-01: Max deleted them. The check still measures and shows growth.)
+  Every preset with a `start_bytes` budget held it, then counting subagent descriptions too, and runs in verify:
   `python -B workshop/bench/benchGHM.py --startgate --budgeted` (12 presets, ~100 s). The first run that counted
   agents found lean-long 2,209 and lean-short 2,210 B against 2,200: the 449 B of the apex-reader/apex-worker
   descriptions had loaded at every start and were never counted. Budgets raised to 2,300 on purpose (the text

@@ -61,9 +61,10 @@ def collect(root: Path) -> dict[str, list[str]]:
                 d = json.loads(ln)
             except ValueError:
                 continue
-            r = clean(str(d.get("reason") or d.get("message") or "")) if isinstance(d, dict) else ""
-            if ok(r):
-                items.append(r)
+            idea, why = (clean(str(d.get(key) or "")) for key in ("idea", "why")) if isinstance(d, dict) else ("", "")
+            both = f"{idea}: no, because {why}" if idea and why else ""     # compact.rejected's row: {"t", "idea", "why"}
+            items += [next((text for text in (both, why) if ok(text)), "")]     # too long together: the reason alone
+        items = [text for text in items if text]
         if items:
             src[f.relative_to(root).as_posix()] = items
     f = root / "CONSTITUTION.md"
@@ -96,10 +97,13 @@ def selftest() -> int:
             "---\ntype: failures\n---\n# T\n\n1) Cut first, asked later: never cut without a paired bench run. 2) Committed with --no-verify: never skip the gate.\n")
         (r / ".claude/state").mkdir(parents=True)
         (r / ".claude/state/rejected.jsonl").write_text(
-            json.dumps({"reason": "Do not write to the sacred folder without asking Max first."}) + "\n")
+            json.dumps({"t": 1.0, "idea": "Write to the sacred folder", "why": "Max is asked first"}) + "\n"
+            + json.dumps({"t": 2.0, "idea": "x" * MAX, "why": "the idea is too long to be told with its reason"}) + "\n")
         (r / "CONSTITUTION.md").write_text("### 1. Claim only what you checked.\n")
         c = collect(r)
-        assert sum(map(len, c.values())) == 5, c
+        assert sum(map(len, c.values())) == 6, c
+        assert c[".claude/state/rejected.jsonl"] == ["Write to the sacred folder: no, because Max is asked first",
+                                                     "the idea is too long to be told with its reason"], c
         assert "short" not in sum(c.values(), [])
         assert not any("card" in x for v in c.values() for x in v), c
         a, b = pick(r, seed=3), pick(r, seed=3)

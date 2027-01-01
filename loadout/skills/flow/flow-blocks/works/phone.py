@@ -50,8 +50,9 @@ def selftest() -> int:
     if node:
         asks = [x.split("\t")[0] for x in (HERE / "pick-cases.tsv").read_text(encoding="utf-8").splitlines() if x.strip() and not x.startswith("#")][:120]
         script = now[now.index("// chooser"):now.index("// end of chooser")]
-        run = subprocess.run([node, "-e", f"const D = {json.dumps({'cards': cards(), 'dull': sorted(choose.DULL)})};\n{script}\n"
-                              f"console.log(JSON.stringify({json.dumps(asks)}.map(a => nearest(a).map(x => x.name))))"], capture_output=True, text=True, encoding="utf-8")
+        # on stdin, not -e: Windows refuses a command line past 32,767 characters, and the cards outgrew it
+        run = subprocess.run([node, "-"], input=f"const D = {json.dumps({'cards': cards(), 'dull': sorted(choose.DULL)})};\n{script}\n"
+                              f"console.log(JSON.stringify({json.dumps(asks)}.map(a => nearest(a).map(x => x.name))))", capture_output=True, text=True, encoding="utf-8")
         if run.returncode:
             bad.append("the page's chooser does not run: " + run.stderr[-300:])
         else:

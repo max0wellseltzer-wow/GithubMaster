@@ -5,8 +5,8 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
 (applyGHM, doctorGHM, readyGHM, usageGHM, presetGHM, the starts): it adds no second way of doing their work.
 
     ghm go [<folder>] [--plan]       no questions: the stacks that fit the folder, applied; ends with the undo line
-    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and fab0 holds it
-                                     while it waits for the owner, a clock or another session (batonGHM)
+    ghm baton list|start LINE|say|take   a job that has to wait: code walks its steps and keeps the proof, and git (hold)
+    ghm baton waiting                    or fab0 holds it while it waits for the owner, a clock or another session (batonGHM)
     ghm init [<folder>]              the guide that asks: which folder, what kind, what it is for, which stack
     ghm new <kind> <folder> --purpose "<one sentence>"     a start: prototype, seed or project
     ghm apply <repo> [<stack>] [...] a stack, or the update of one (applyGHM.py: --with, --without, --plan)
@@ -61,7 +61,7 @@ The install scripts (install/install.sh, install/install.ps1) put it on PATH as 
     ghm mcp                          the GHM MCP server over stdio: 7 tools and a ghm_tool door (a clone only)
     ghm away "<task>" [--repo <folder>] [--max-usd N] ...   a headless claude -p run on its own branch, ending in a stub (awayGHM.py)
     ghm nightshift setup|run|loop N|watch|status|schedule on|off   a cloud agent that opens one proven fix a run as a draft PR (cloud-environment/nightshift)
-    ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N]   the ticket line of the repo you are in: issues labelled
+    ghm factory [board|add "<title>"|say N "<text>"|plan|tick|events N|mirror [--file]|wonder [--file]]   the ticket line of the repo you are in: issues labelled
                                      factory worked by capped runs, proved by code, landed as PRs (kits/loom/factory)
     ghm preset <list|apply ...>      the presets (presetGHM.py)
     ghm owner <name>                 what this PC's owner is called in messages and notes
@@ -307,9 +307,11 @@ CLINIC_WAIT = 20                                       # seconds; slower than th
 def clinic_count(repo: Path, runner=None) -> int | None:
     """How many findings the start clinicians have on a workspace (lines with `needle:`, the clinic's finding format);
     None when they could not say in CLINIC_WAIT seconds. For `ghm api status`: a number on each workspace's card."""
-    runner = runner or (lambda: subprocess.run([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK],
-                                               capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                               stdin=subprocess.DEVNULL, timeout=CLINIC_WAIT).stdout)
+    def ask() -> str:
+        import warmrun                                 # loadout/ is this file's folder; a clinician goes with the clinic
+        return warmrun.limited([sys.executable, "-B", str(tool("ghmGHM.py")), "clinic", str(repo), "--only", CLINIC_QUICK], CLINIC_WAIT,
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL).stdout
+    runner = runner or ask
     try:
         return sum("needle:" in line for line in runner().splitlines())
     except (Exception, SystemExit):
@@ -1333,6 +1335,8 @@ def status() -> int:
         print("alive: every piece is present, current and running")
         print("next: nothing to repair. `ghm brief` is the brief to fill in before a task; "
               + said("`ghm usage {ws}`", repo) + " what its sessions spent")
+    if held := own_tools()[1].held_jobs(repo):
+        print(held)
     print("every command: ghm help")
     print(OWN_WORDS)
     return 1 if found else 0
@@ -2212,6 +2216,15 @@ def selftest() -> int:
             if clinic_count(Path(tmp), lambda: "acupuncturist  findings\n  .git  a stale lock  needle: rm x\n") != 1 \
                     or clinic_count(Path(tmp), lambda: (_ for _ in ()).throw(subprocess.TimeoutExpired("c", 1))) is not None:
                 problems.append("api status's clinic count does not count needle lines, or a slow clinic was waited for")
+            from unittest import mock
+            import warmrun
+            slow, pid = Path(tmp) / "slow.py", Path(tmp) / "slow.pid"      # a slow clinic is stopped with the clinician it started
+            slow.write_text("import subprocess, sys, time\nkid = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                            f"open({str(pid)!r}, 'w').write(str(kid.pid))\ntime.sleep(60)\n", encoding="utf-8")
+            with mock.patch.dict(globals(), tool=lambda name: slow, CLINIC_WAIT=3):
+                counted = clinic_count(Path(tmp))
+            if counted is not None or warmrun.running(int(pid.read_text(encoding="utf-8"))):
+                problems.append("api status stopped a slow clinic and left the clinician it had started running")
             first, second = started.result()
             if first.returncode or not gone.is_file() or len(first.stdout.splitlines()) != 1 \
                     or "ghm fix repaired" not in first.stdout or second.stdout.strip():
