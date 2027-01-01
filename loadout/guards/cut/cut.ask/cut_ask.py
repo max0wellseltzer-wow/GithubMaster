@@ -40,6 +40,21 @@ Watched:
                     with `git -c core.hooksPath=...`
 Git's own options before the command (`git -C <dir>`, `git -c x=y`) are skipped. A test file is judged by its path
 inside the checkout, so a checkout that itself sits in a folder named test/ does not make every file a test.
+Also wiped work (2026-12-26, each was let through): an `rm -r` of the checkout's `.git`, by name or by a glob the shell opens
+to it (`.*`, `.git/*`); a brace list is opened first (`rm -rf {.,x}`); `$(git rev-parse --show-toplevel)` is the whole tree;
+`git branch --delete --force`, `-d -f` and `-Dq` are `-D`. A find's filter counts only when it stands before the delete, and at
+the project folder (also `"$PWD"`, `$CLAUDE_PROJECT_DIR`, `~`, `/`) one behind `!` or `-not` does not count: it keeps what it
+names and deletes the rest; neither does `-maxdepth` before an `-exec rm -r`. Not wiped work: a `git clean` with `-n` or
+`--dry-run` before any `--` or `--end-of-options` and no `--no-dry-run` (it only lists). Not a deleted file: `git rm --cached`
+without `-f` or `--no-cached` (the file stays on disk, and git itself refuses when staged text would be in no file). Still not seen:
+targets that come from a pipe other than a find's (`ls | xargs rm -rf`), a part of `.git` (`rm -rf .git/objects`), a find with `-o` or `\\( \\)`,
+and a brace list that would make more than 16 words of one word (it is read unopened).
+When git's answer is not taken (2026-12-26, each lost work unasked): the line runs something before the wipe that is no reader
+(`git stash && git stash drop`, `git add -A && git reset --hard`, `pushd`), or says where git works (`GIT_DIR=`, `env -C`,
+`--git-dir`, `-c x=y`; `git -C <dir>` alone is followed); a `cd` that does not open the line may not be taken (`(cd x); git
+reset --hard`), so every folder the line stood in must lose nothing; a clean with a flag other than -f -d -x -X -e (`-q` prints
+no answer); two branches deleted together that sit on one commit, or more than eight; a reset to a commit that tracks a file untracked here; a
+forced `-B` or `-C`. A folder named like build output in which git tracks files is source (this repo's workshop/build/).
 
 A prompt from the owner with a line that starts with `cut: ok` lets such edits through without asking for that turn only; the next
 prompt without it brings the question back. GHM_CUT_LINES in the session's environment sets CUT.
@@ -62,6 +77,7 @@ import os
 import re
 import shlex
 import sys
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -76,6 +92,7 @@ OK = re.compile(r"^\s*cut:\s*ok\b", re.I | re.M)
 SESSIONS = 20
 DOCS = re.compile(r"\.(md|markdown|txt|rst|adoc)$", re.I)
 WRAPPERS = {"sudo", "env", "xargs", "command", "nohup", "time", "exec", "builtin"}
+ENDS = ("--", "--end-of-options")       # where git stops reading flags: a -n or --cached behind either is a file's name
 TESTFILE = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)test_[^/]*\.py$|_test\.py$|\.(test|spec)\.[a-z]+$", re.I)
 SKIPS = re.compile(r"mark\.skip|mark\.xfail|pytest\.skip\(|unittest\.skip|@skip\b|\b(it|test|describe)\.(skip|only)\("
                    r"|\bx(it|describe|test)\(|\bassert\s+True\b")
@@ -225,7 +242,7 @@ def words(argv: list) -> list:
     if argv[:1] == ["git"]:                                     # git -C dir / -c k=v / --git-dir=x before the verb
         rest = argv[1:]
         while rest and rest[0].startswith("-"):
-            rest = rest[2:] if rest[0] in ("-C", "-c") else rest[1:]
+            rest = rest[2:] if rest[0] in ("-C", "-c", "--git-dir", "--work-tree", "--namespace") else rest[1:]     # `--git-dir x` made x the verb
         argv = ["git", *rest]
     return argv
 
@@ -263,7 +280,9 @@ def why_shell(ev: dict, top: Path) -> tuple[str, str]:
         files = [a for a in argv if not a.startswith("-")]
         files = [files[0], *((into + a if a[:1] not in "/~$" else a) for a in files[1:])] if into and argv[0] in ("rm", "unlink") else files
         if argv[:2] == ["git", "rm"] or argv[0] in ("rm", "unlink"):
-            gone = [a for a in files[2 if argv[0] == "git" else 1:] if tracked(top, a)]
+            index_only = argv[0] == "git" and "--cached" in argv[:next((i for i, a in enumerate(argv) if a in ENDS), None)] and not any(    # the file stays on disk
+                a.startswith(("--f", "--no-c")) or a[:1] == "-" and a[1:2] != "-" and "f" in a for a in argv)    # not with -f, -rf, --force: staged text that was then written over is in no file (git refuses without it); --no-cached takes it back
+            gone = [] if index_only else [a for a in files[2 if argv[0] == "git" else 1:] if tracked(top, a)]
             tests = [a for a in gone if TESTFILE.search(a)]
             if not tests and not any(changed(top, a) for a in gone) and size(top, gone) < cut_lines():
                 continue                        # a small committed file: git has it, and an Edit may cut as much
@@ -311,34 +330,69 @@ def why_overwrite(ev: dict, top: Path) -> tuple[str, str]:
 
 
 WHOLE = {"/", "/*", "*"} | {base + end for end in ("", "/", "/*") for base in (
-    "~", ".", "..", "$HOME", "${HOME}", "$PWD", "${PWD}", "$(pwd)", "`pwd`", "$CLAUDE_PROJECT_DIR", "${CLAUDE_PROJECT_DIR}")}
+    "~", ".", "..", "$HOME", "${HOME}", "$PWD", "${PWD}", "$(pwd)", "`pwd`", "$CLAUDE_PROJECT_DIR", "${CLAUDE_PROJECT_DIR}",
+    "$(git rev-parse --show-toplevel)")}                   # the reader hands backticks over as $( ) too
+FIXED = {w for w in WHOLE if w[0] in "/~$" and "pwd" not in w.lower()}     # the same tree wherever the line stands: /, ~, the project
+STANDS = re.compile(r"^(?:\$PWD|\$\{PWD\}|\$\(pwd\))(?=/|$)")              # where the line stands: the folder `cd` is followed to
 NARROW = {"-name", "-iname", "-path", "-ipath", "-wholename", "-regex", "-iregex", "-newer", "-mtime", "-mmin",
           "-atime", "-amin", "-ctime", "-cmin", "-empty", "-size", "-user", "-group", "-perm", "-maxdepth", "-links"}
 ERASERS = {"rm", "shred", "unlink"}
+BRACES = re.compile(r"(?<!\$)\{([^{},]*,[^{}]*)\}")       # no comma before the first comma: the search never walks back over a long word
+
+
+def opened(word: str, room: int = 16) -> list:
+    """The words the shell makes of a brace list: `{.,x}` is `.` and `x`, `src/{a,b}` is `src/a` and `src/b`. One word makes
+    16 words at most: a list that would make more stays shut, so a long line costs its length and no more (with 4,096 words
+    to a word, a 200 KB line of brace words took the hook 20 s to 70 s, and past ten seconds it is dropped unheard)."""
+    found = BRACES.search(word) if "{" in word else None
+    parts = found.group(1).split(",") if found else []
+    if not parts or len(parts) > room:
+        return [word]
+    return [w for part in parts for w in opened(word[:found.start()] + part + word[found.end():], room // len(parts))]
+
+
+def swept(argv: list, strict: bool = False) -> str:
+    """The folder a `find` deletes from (-delete, -exec rm) when no name, path or age filter narrows it, else "". find works
+    left to right, so a filter after the delete comes too late (`find . -delete -name '*.pyc'` deletes all). strict=True, for
+    a folder known to be a whole tree: a filter behind `!` or `-not` does not count (it keeps what it names and deletes the
+    rest), and neither does -maxdepth before an `rm -r` that folders reach (each folder it is handed goes whole)."""
+    if argv[:1] != ["find"]:
+        return ""
+    kill = next((i for i, a in enumerate(argv) if a == "-delete" or a in ("-exec", "-execdir", "-ok", "-okdir")
+                 and argv[i + 1:i + 2] and argv[i + 1].rsplit("/", 1)[-1] in ERASERS), 0)
+    run = argv[kill + 1:argv.index("+", kill) if "+" in argv[kill:] else None] if kill and argv[kill] != "-delete" else []
+    folders = all(("d" in argv[i + 1]) != (argv[i - 1] in ("!", "-not")) for i, a in enumerate(argv[:kill - 1]) if a == "-type")
+    deep = strict and folders and run[:1] and run[0].rsplit("/", 1)[-1] == "rm" and deep_rm(["rm", *run[1:]])   # -exec rm -rf {} +
+    kept = [a for i, a in enumerate(argv[:kill]) if a in NARROW and not (strict and (argv[i - 1] in ("!", "-not") or deep and a == "-maxdepth"))]
+    return "" if not kill or kept else argv[1] if argv[1:2] and not argv[1].startswith(("-", "(", "!")) else "."
+
+
+def lists(rest: list) -> bool:
+    """A `git clean` that only lists what it would remove (-n, --dry-run), so -f beside it deletes nothing. Words after `--`
+    or `--end-of-options` are paths (`git clean -fd -- . -n` deletes). Letters after an e in a bundle and the word after -e or
+    --exclude (git takes --e and --excl too) are a pattern, no flag; --no-dry-run takes the -n back, wherever it stands: git
+    reads it as a flag behind a `--` that is -e's pattern (`-n -e -- --no-dry-run -f`) and behind `-efe`."""
+    ends = next((i for i, a in enumerate(rest) if a in ENDS), len(rest))
+    flags = [a for i, a in enumerate(rest[:ends]) if a.startswith("-") and not (i and re.fullmatch(r"-\w*e|--e[xclude]*", rest[i - 1]))]
+    return not any(a.startswith("--no-d") for a in rest) and ("--dry-run" in flags or any(
+        "n" in a[1:].split("e")[0] for a in flags if not a.startswith("--")))
 
 
 def wiped(argv: list) -> str:
     """What one simple command wipes for good, said plainly; "" when it is not such a command."""
     if not argv:
         return ""
-    flags = [a for a in argv[1:] if a.startswith("-") and a != "--"]
-    if argv[0] == "rm":
-        deep = any(a in ("--recursive", "-R") or (a[1:2] != "-" and "r" in a[1:].lower()) for a in flags)
-        if deep and any(a in WHOLE for a in argv[1:] if not a.startswith("-") or a == "."):
-            return "deletes a whole tree"
-    if argv[0] == "find":                       # find . -delete, find ~ -exec rm {} +: no name or age filter
-        starts = [a for a in argv[1:] if not a.startswith(("-", "(", "!"))][:1] if argv[1:2] and not argv[1].startswith(("-", "(", "!")) else ["."]
-        kills = "-delete" in argv or any(a in ("-exec", "-execdir", "-ok", "-okdir") and i + 1 < len(argv)
-                                         and argv[i + 1].rsplit("/", 1)[-1] in ERASERS for i, a in enumerate(argv))
-        if kills and not NARROW & set(argv) and starts[0] in WHOLE:
-            return "deletes every file under a whole tree"
+    if any(w in WHOLE for w in deep_rm(argv)):
+        return "deletes a whole tree"
+    if swept(argv) in WHOLE or swept(argv, strict=True) in FIXED:       # find . -delete, find ~ -exec rm {} +: no name or age filter before the delete
+        return "deletes every file under a whole tree"
     if argv[:1] != ["git"] or len(argv) < 2:
         return ""
     verb, rest = argv[1], argv[2:]
     short = [a for a in rest if a.startswith("-") and not a.startswith("--")]
     if verb == "reset" and any(len(a) > 3 and ("--hard".startswith(a) or "--merge".startswith(a)) for a in rest):
         return "throws away uncommitted work"
-    if verb == "clean" and ("--force" in rest or any("f" in a for a in short)):
+    if verb == "clean" and ("--force" in rest or any("f" in a for a in short)) and not lists(rest):
         return "deletes untracked files"
     if verb in ("checkout", "switch") and ({"--force", "--discard-changes"} & set(rest) or any(re.match(r"-[a-zA-Z]*?f", re.split("[bBcC]", a)[0]) for a in short)):
         return "throws away every edit"
@@ -346,80 +400,149 @@ def wiped(argv: list) -> str:
         return "throws away every unstaged edit"
     if verb == "stash" and rest[:1] in (["clear"], ["drop"]):
         return "deletes stashed work"
-    if verb == "branch" and "-D" in rest:
+    letters = "".join(a[1:] for a in short)                 # -D is --delete --force, and git takes -d -f, -df and -Dq as well
+    if verb == "branch" and ("D" in letters or ("d" in letters or any(len(a) > 2 and "--delete".startswith(a) for a in rest))
+                             and ("f" in letters or any(len(a) > 5 and "--force".startswith(a) for a in rest))):
         return "deletes a branch that may hold unmerged work"
     return ""
 
 
 REMADE = re.compile(r"(^|/)(build|dist|out|target|node_modules|__pycache__|\.?venv|\.next|\.nuxt|\.cache|\.turbo|\.gradle|coverage|htmlcov|"
-                    r"\.\w+_cache|[^/]*\.egg-info)(/|$)|\.(pyc|pyo|o|obj|class|log|tmp)$", re.I)      # a build makes these again
+                    r"\.\w+_cache|[^/]*\.egg-info)(?=/|$)|\.(pyc|pyo|o|obj|class|log|tmp)$", re.I)      # a build makes these again
+PROBED = re.compile(r"--|-[fdxX]+|--force|-[fdxX]*e.*|--exclude(=.*)?")     # the words of a clean that leave `git clean -n` a dry run that prints its lines
+MANY = 8                                                                    # branches one -D may name and still be asked about: git is asked twice a name, 100 names took the hook 15 s
+LITERAL = {"GIT_LITERAL_PATHSPECS": "1"}                                    # a path git printed is a name, not a pattern
+
+
+def remade(at: Path, paths: list) -> bool:
+    """Every path is build output: a compiled file by its ending, or under a folder named like build output (REMADE) in which
+    git tracks nothing but dot files (.gitkeep). A folder that holds tracked files is source whatever its name: GithubMaster
+    keeps its own tools in workshop/build/, and a new file there passed a `git clean -fd` unasked until 2026-12-26."""
+    found = {x: list(REMADE.finditer(x)) for x in paths}
+    spots = {x: [x[:m.end(2)] for m in found[x] if m.group(2)] for x in paths}
+    named = sorted({s for x in paths for s in spots[x]})
+    held = [t for t in kit.git(at, "ls-files", "-z", "--", *named, given=LITERAL).split("\0") if t and not t.rsplit("/", 1)[-1].startswith(".")] if named else []
+    return all(any(m.group(3) for m in found[x]) or any(not any(t.startswith(s + "/") for t in held) for s in spots[x]) for x in paths)
 
 
 def spared(argv: list, at: Path | None) -> bool:
     """The git command would wipe nothing here that is not kept: asked of git itself, in the folder it would run in. A folder
-    that is not known, or any answer that is not plain, is no."""
+    that is not known, or any answer that is not plain, is no. Git is handed words of the judged command only where they
+    cannot change what the question does: `git clean -n --no-dry-run -f` asked that way was the clean itself, and with -q
+    the answer was empty and read as "nothing to remove"."""
     if at is None or argv[:1] != ["git"] or not kit.git(at, "rev-parse", "--git-dir").strip():
         return False
     verb, rest = argv[1], argv[2:]
     if verb == "clean":
-        left = [x[len("Would remove "):] for x in kit.git(at, "clean", "-n", *rest).splitlines() if x.startswith("Would remove ")]
-        return all(REMADE.search(x) for x in left)
+        ends = next((i for i, a in enumerate(rest) if a == "--" and not (i and re.fullmatch(r"-[fdxX]*e|--exclude", rest[i - 1]))), len(rest))   # `-e --`: a pattern, no end of flags
+        if not all(PROBED.fullmatch(a) for a in rest[:ends] if a.startswith("-")):          # -q, -i, --no-dry-run, an abbreviation
+            return False
+        left = [x[len("Would remove "):] for x in kit.git(at, "clean", "-n", *rest, given={"LC_ALL": "C"}).splitlines() if x.startswith("Would remove ")]
+        return remade(at, left)
     if verb == "branch":
         names = [a for a in rest if not a.startswith("-")]
-        return bool(names) and "-r" not in rest and all(kit.kept_elsewhere(at, n) for n in names)
+        tips = kit.git(at, "for-each-ref", "--format=%(objectname)", *[f"refs/heads/{n}" for n in names]).split()   # two names on one commit each hold the other
+        return 0 < len(names) <= MANY and "-r" not in rest and len(set(tips)) == len(names) and all(kit.kept_elsewhere(at, n) for n in names)
     if verb == "stash":
         return not kit.git(at, "stash", "list").strip()
     if verb in ("reset", "checkout", "switch", "restore"):       # a forced move to another branch writes over an untracked file in its way
+        if verb in ("checkout", "switch") and any(re.match(r"-[a-zA-Z]*[BC]|--force-c", a) for a in rest):
+            return False                                         # -B, -C: the branch is made again where HEAD is, its own commits on no branch
         moves = verb in ("checkout", "switch") and "." not in rest
-        if kit.git(at, "status", "--porcelain", *([] if moves else ["--untracked-files=no"])).strip():
+        if kit.git(at, "status", "--porcelain", "--untracked-files=" + ("normal" if moves else "no")).strip():       # said in full: status.showUntrackedFiles may hide them
             return False
         aim = next((a for a in rest if not a.startswith("-")), "") if verb == "reset" else ""
         if not aim:
             return True
+        loose = [x for x in kit.git(at, "ls-files", "-z", "--others", "--exclude-standard", "--full-name", ":/").split("\0") if x]   # a reset to a commit that tracks one of them writes over it
+        if len(loose) > 200 or loose and kit.git(at, "ls-tree", "-r", "--name-only", "--full-tree", aim, "--", *loose, given=LITERAL).strip():
+            return False
         here = kit.git(at, "rev-parse", "--abbrev-ref", "HEAD").strip()      # commits left behind must be on another ref
         ahead = kit.git(at, "rev-list", "--count", f"{aim}..HEAD").strip()
         return ahead == "0" or ahead.isdigit() and kit.kept_elsewhere(at, here)
     return False
 
 
+IDLE = {"cd", "echo", "printf", "ls", "pwd", "true", "set", "test", "["}
+AWAY = re.compile(r"\bGIT_[A-Z_]+=|\s--chdir\b|\benv\s[^;&|\n]{0,80}?-C\b")     # GIT_DIR=x git ..., env -C dir git ...: git works somewhere the reader does not show
+LEADS = re.compile(r"\s*cd\s+[^;&|()<>\n]+(?:&&|;|\n)")
+
+
+def idle(argv: list) -> bool:
+    """A command that changes nothing git is asked about: after `git stash`, `git add -A`, `pushd` or a script, what git
+    says before the line runs is not what the wipe behind them meets. A fetch may still prune the remote ref that held a branch."""
+    return not argv or argv[0] in IDLE or argv[0] == "git" and argv[1:2] in (["status"], ["log"], ["diff"], ["show"], ["fetch"], ["rev-parse"])
+
+
+def passed(argv: list, at: Path) -> bool:
+    """spared(), for a folder the line may only have stood in: a `cd` in ( ), in a pipe or behind a test need not hold when the
+    wipe runs. No repository there is as good: git would do nothing."""
+    return not at.is_dir() or not kit.git(at, "rev-parse", "--git-dir").strip() or spared(argv, at)
+
+
 def deep_rm(argv: list) -> list:
     """The targets of an `rm -r`, or [] when argv is no recursive rm."""
     flags = [a for a in argv[1:] if a.startswith("-") and a != "--"]
     deep = argv[:1] == ["rm"] and any(a in ("--recursive", "-R") or (a[1:2] != "-" and "r" in a[1:].lower()) for a in flags)
-    return [a for a in argv[1:] if not a.startswith("-")] if deep else []
+    return [w for a in argv[1:] if not a.startswith("-") for w in opened(a) if w or not a] if deep else []      # {a,} is `a` alone, as in the shell
 
 
 def why_wipe(ev: dict, top: Path | None = None) -> str:
     """What the command wipes for good. Follows `cd` through the command, so `cd .. && rm -rf proj` that deletes the
     project folder itself (or a folder that holds it) is seen; a folder beside it is not."""
+    line = kit.command(ev)
     for reading in readings(ev):
         here = Path(str(ev.get("cwd") or top or ".")).expanduser()
         fed = []
-        written = bool(kit.shell_writes(kit.command(ev)))      # the line changes files first: what git says now is not what it will wipe
-        for argv in reading:                            # through ( ), eval, bash -c, pipes into a shell...
-            into = [argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "-C"] if "git" in argv[:4] else []
+        written = bool(kit.shell_writes(line) or AWAY.search(line))    # the line changes files first, or says where git works: what git says now, here, is not what it will wipe
+        stood, busy = [here], False                     # the folders the line may stand in (five or more: not asked); a command before this one that is no reader
+        for n, argv in enumerate(reading):              # through ( ), eval, bash -c, pipes into a shell...
+            raw = argv[argv.index("git"):] if "git" in argv[:4] else []
             argv = words(argv)
+            own = raw[1:len(raw) - len(argv) + 1] if argv[:1] == ["git"] else []        # git's own options before the verb, as written: words() dropped them
             bare = argv[:1] and argv[0] in ERASERS and all(a.startswith("-") for a in argv[1:])     # xargs rm: what find lists
-            said = wiped(argv) or (wiped([*fed, "-delete"]) if bare and fed[:1] == ["find"] else "")
+            piped = [*fed, "-delete"] if bare and fed[:1] == ["find"] else []                       # the find it is fed from, read as one that deletes
+            said, stirred, busy = wiped(argv) or wiped(piped), busy, busy or not idle(argv)
             fed = argv
             if said and argv[:1] == ["rm"] and here is not None and top is not None and {a for a in argv[1:] if not a.startswith("-")} == {"*"} \
                     and here.resolve().is_relative_to(Path(top).resolve()) and REMADE.search(inside(top, here) + "/"):
                 continue                                # cd build && rm -rf *
-            if said:
-                at = here if not into else (here / Path(into[-1]).expanduser()) if here is not None and len(into) == 1 and "$" not in into[0] else None
-                if written or not spared(argv, at if at is None or at.is_dir() else None):
+            if said:                                    # `git -C <dir>` alone is followed; --git-dir, --work-tree, -c x=y: the answer here is not the command's
+                known = len(stood) < 5 and None not in stood and (not own or len(own) == 2 and own[0] == "-C" and "$" not in own[1])
+                spots = [h / os.path.expanduser(own[1]) if own else h for h in (*stood, here)] if known else []
+                try:                                    # a folder that cannot be read is not known, so the wipe is asked about: a raise left the whole line unjudged
+                    at, by = spots[-1] if spots and spots[-1].is_dir() else None, {s.resolve() for s in spots[:-1]} - {s.resolve() for s in spots[-1:]}
+                except (OSError, RuntimeError, ValueError):     # a link that loops (Python 3.11 and 3.12 raise), a name of 300 letters (3.13 raises too)
                     return said
+                if written or stirred or not spared(argv, at) or not all(passed(argv, s) for s in by):
+                    return said
+                busy = any(a == "-" or not a.startswith("-") and a not in (".", "HEAD") for a in argv[2:])     # spared, and it names no branch or commit (`-` is the branch before): all is as it was
                 continue
             if argv[:1] == ["cd"]:
                 to = argv[1] if len(argv) > 1 else "~"
-                here = None if here is None or "$" in to or "`" in to else (here / Path(to).expanduser()).resolve()
+                try:
+                    here = None if here is None or "$" in to or "`" in to else (here / os.path.expanduser(to)).resolve()   # ~nobody stays a name, as in the shell: Path.expanduser raises
+                except (OSError, RuntimeError, ValueError):     # `cd` to a link that loops: where the line stands is not known
+                    here = None
+                stood = [here] if not n and LEADS.match(line) else stood if here in stood or len(stood) > 4 else stood + [here]     # only a `cd` that opens the line is surely taken
             elif top is not None and here is not None:
-                for gone in deep_rm(argv):
-                    if "$" in gone or "*" in gone or "`" in gone:
+                start = swept(argv, strict=True) or swept(piped, strict=True)   # find . ! -name keep.txt -delete, or the same piped into xargs rm
+                names = deep_rm(argv) + [start] * bool(start)
+                root = Path(top).resolve() if names else None                   # only an rm -r or a find that deletes pays for it
+                chain = {root, *root.parents} if names else set()               # the project folder and every folder that holds it
+                for gone in names:
+                    gone = STANDS.sub(".", gone)                                # "$PWD/.git", find "$PWD" ! -name keep.txt -delete
+                    if "$" in gone or "`" in gone:
                         continue
-                    path = (here / Path(gone).expanduser()).resolve()
-                    if path == Path(top).resolve() or path in Path(top).resolve().parents:
-                        return "deletes the project folder itself, or a folder that holds it"
+                    whole = here / os.path.expanduser(re.sub(r"/\*$", "", gone))    # .git/* is all of .git; ~*.tmp, ~nobody stay names (a raise left the line unjudged)
+                    if whole.name[:1] == "." and len(whole.name) < 64 and fnmatchcase(".git", whole.name.lower().replace("[^", "[!")) \
+                            and whole.parent.resolve() == root and (root / ".git").exists():    # by name, or by a short glob the shell opens to it: .*, .g*, .[^.]*
+                        return "deletes the repository's history (.git)"
+                    if "*" in gone or ".." not in whole.parts and not os.path.exists(whole):
+                        continue                # a name that is not there holds no project: one look, where resolve() walks every part (`nothere/..` is resolved as before)
+                    if whole.resolve() in chain:
+                        return ("deletes every file under the project folder" + " (a filter behind `!` or `-not` only says which to keep)" * bool({"!", "-not"} & set(piped or argv))
+                                if start else "deletes the project folder itself, or a folder that holds it")
     return ""
 
 
@@ -429,7 +552,7 @@ def others_stash(ev: dict, top: Path) -> str:
     for argv in [words(a) for reading in readings(ev) for a in reading]:
         if argv[:2] != ["git", "stash"] or argv[2:3] not in (["pop"], ["apply"]):
             continue
-        which = next((m.group(1) for a in argv[3:] if (m := re.fullmatch(r"(?:stash@\{)?(\d+)\}?", a))), "0")
+        which = next((m.group(1) for a in argv[3:] if (m := re.fullmatch(r"(?:stash@\{)?(\d{1,6})\}?", a))), "0")     # int() raises past 4,300 digits
         entries = kit.git(top, "stash", "list", "--format=%gs").splitlines()
         made = re.match(r"(?:WIP on|On) (.+?): ", entries[int(which)]) if int(which) < len(entries) else None
         here = kit.git(top, "rev-parse", "--abbrev-ref", "HEAD").strip()
@@ -630,6 +753,61 @@ def selftest() -> int:
         "hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": str(nest / "main.py"),
         "old_string": "assert ok\n", "new_string": ""}}) is not None)
     bad += ["quoted cut: ok mid-line allowed"] * (say("he wrote cut: ok once", sid="t9") is not None)
+    # 2026-12-26, the cross run: each wipe in the first list was let through (the first three cleans: each only looks like a
+    # dry run), and the first five harmless lines were stopped; the rest of them are the everyday lines next to the new stops
+    kit.git(top, "checkout", "-q", "-b", "old")
+    kit.git(top, "commit", "-q", "--no-verify", "--allow-empty", "-m", "only on old")
+    kit.git(top, "checkout", "-q", "-")
+    (top / "draft.md").write_text("mine\n", encoding="utf-8")       # not in git: each clean below would delete it
+    for c in ("rm -rf .git", "rm -rf ./.git/", "rm -rf .git/*", "rm -rf .*", "rm -rf {build,.git}", f"cd .. && rm -rf {shlex.quote(top.name)}/.git",
+              "find .git -delete", "git branch --delete --force old", "git branch -d -f old", "git branch -df old", "git branch -Dq old",
+              "rm -rf $(git rev-parse --show-toplevel)", 'rm -rf "`git rev-parse --show-toplevel`"/', "rm -rf {.,x}", "find . -delete -name '*.pyc'",
+              "find . ! -name keep.txt -delete", "find . -type f -not -path './tests/*' -exec rm {} +",
+              "git clean -f -e -n", "git clean -n --no-dry-run -f", "git clean -fdenode_modules",
+              # the review of that change: two more cleans that only look like a dry run, and spellings it still let through
+              "git clean -fd -- . -n", "git clean -f --excl -n", "rm -rf .[^.]*", "git branch --d -f old", "git branch --del --forc old",
+              "find . -mindepth 1 -maxdepth 1 ! -name keep.txt -exec rm -rf {} +", 'find "$PWD" ! -name keep.txt -delete',
+              "find $CLAUDE_PROJECT_DIR -type f ! -name '*.md' -exec rm {} +", 'find "$(git rev-parse --show-toplevel)" -not -name keep.txt -delete',
+              'rm -rf "$PWD/.git"',
+              # the second review, on the joined master: git was asked with the line's own words and said nothing (-q), or was not asked where the line works
+              "git clean -fdq", "git clean -q -f", "git clean -fd --quiet", "git clean -f -e -- -q", "git --git-dir .git --work-tree . clean -fd",
+              # the last reading: behind --end-of-options a -n is a file's name, and a --no-dry-run counts wherever git may read it
+              "git clean -fd --end-of-options -n .", "git clean -n -e -- --no-dry-run -f"):
+        bad += [f"wipe not asked: {c}"] * (decision(tool("Bash", command=c, sid="x1")) != "ask")
+    bad += [f"a clean that deletes read as one that only lists: git clean {c}" for c in ("-f --end-of-options --dry-run .", "-n -efe --no-dry-run -f") if lists(c.split())]
+    bad += ["a clean that only lists, with its paths behind --end-of-options, not read as one"] * (not lists("-fdn --end-of-options .".split()))
+    for c in ("git clean -fdn", "git clean -n -fd", "git clean -fd --dry-run", "git rm -r --cached .", "git rm --cached big.py",
+              "rm -rf vendor/lib/.git", "rm -f .git/index.lock", "rm -rf .git/rebase-merge", "rm -rf .github .gitignore .pytest_cache", "rm -rf {build,dist}",
+              "rm -rf src/{a,b}", "cd tests && rm -rf .*", "cd tests && find . ! -name .gitkeep -delete", "find . -name '*.pyc' ! -path './venv/*' -delete",
+              "find . -newer big.py ! -name '*.py' -delete", "git branch -d old", "git branch --delete old",
+              "git clean -fd -n -- .", "git clean -f -- -n", "rm -rf {build,}", "rm -rf {,dist}", "rm -rf tmp/.[^.]*", "git branch --d old", 'rm -rf "$PWD/build"',
+              'cd tests && find "$PWD" ! -name .gitkeep -delete', "find . -maxdepth 1 -name '*.log' -exec rm -rf {} +",
+              "find build -mindepth 1 -maxdepth 1 -exec rm -rf {} +", "find \"$CLAUDE_PROJECT_DIR\" -name '*.pyc' ! -path '*/venv/*' -delete"):
+        bad += [f"harmless line stopped: {c}"] * (tool("Bash", command=c, sid="x2") is not None)
+    bad += ["a file named after -- was read as --cached"] * (not asked(tool("Bash", command="git rm -- --cached big.py", sid="x3")))
+    bad += [f"a `git rm` that takes the file, or staged text, read as one of the index only: {c}" for c in (
+        "git rm --ignore-unmatch --end-of-options --cached tests/test_x.py", "git rm --cached --no-cached tests/test_x.py", "git rm -rf --cached .",
+        "git rm --cached --forc app.py") if not asked(tool("Bash", command=c, sid="x3"))]        # app.py is edited: with -f, text staged and then written over is in no file
+    try:                                        # ~*.tmp and ~nobody0 name no user: the raise left what came after them unjudged
+        lost = asked(tool("Bash", command="rm -rf ~*.tmp ~nobody0/x tests/test_x.py", sid="x4")) and asked(tool("Bash", command="cd ~nobody0; git reset --hard", sid="x4")) \
+            and asked(tool("Bash", command="git -C ~nobody0 reset --hard", sid="x4")) and asked(tool("Bash", command="git stash pop " + "9" * 5000 + "; rm tests/test_x.py", sid="x6"))
+    except (RuntimeError, ValueError):          # and int() raises on a stash number of 5,000 digits
+        lost = False
+    bad += ["a ~word that names no user, or a number too long to read, left the line unjudged"] * (not lost)
+    try:                                        # a link to itself: Python 3.11 and 3.12 raise on it. Where the system allows none (Windows), the name is not there: asked too
+        os.symlink("loop", top / "loop")
+    except OSError:
+        pass
+    try:                                        # and a folder name of 300 letters: Python 3.13 raises on it too
+        lost = all(asked(tool("Bash", command=c, sid="x7")) for c in ("git -C loop stash drop; git reset --hard", "cd loop; git reset --hard", "git -C " + "a" * 300 + " stash drop; git reset --hard"))
+    except (OSError, RuntimeError, ValueError):
+        lost = False
+    (top / "loop").unlink(missing_ok=True)
+    bad += ["a link that loops, or a folder name too long, left the wipe behind it unjudged"] * (not lost)
+    bad += ["one brace word made more than 16 words (4,096 each: 20 s on a 200 KB line)"] * (len(opened("x" + "{a,b}" * 12)) > 16)
+    bad += ["a brace list was opened wrongly"] * (opened("x{a,b}") != ["xa", "xb"] or opened("{a,b}/{c,d}") != ["a/c", "a/d", "b/c", "b/d"]
+                                                  or len(opened("{" + ",".join("abcdefghijklmnop") + "}")) != 16 or opened("${a,b}") != ["${a,b}"])
+    bad += ["an unfiltered find was said to hold a filter behind `!`"] * ("behind" in str(tool("Bash", command=f"cd .. && find {shlex.quote(top.name)} -delete", sid="x5")))
     for n in range(SESSIONS + 5):
         tool("Write", file_path=bf, content="z\n", sid=f"many{n}")
     for c in ("rm -rf .", "rm -rf ./", "rm -rf \".\"", "rm -rf /*", "rm -rf $HOME/", "rm --recursive --force .",
@@ -637,6 +815,11 @@ def selftest() -> int:
               "git clean -fdx", "git -C /x clean -fd", "git clean --force -d", "git clean -xf", "git checkout -f .",
               "git restore .", 'rm -rf "$PWD"', "rm -rf $(pwd)", "rm -rf ${PWD}/",
               "find . | xargs rm -rf", "find . -type f -print0 | xargs -0 rm", "find . -delete", "find . -type f -exec rm {} +", "find ~ -exec /bin/rm -f {} ;", "find -delete",
+              # a find piped into xargs rm is held to the rules of one that deletes by itself: the project folder by
+              # path, .git, a filter behind `!` (each passed until 2026-12-31, while its -delete twin was asked about)
+              "find . ! -name keep.txt | xargs rm -rf", "find . -not -name keep.txt -print0 | xargs -0 rm -f", "find .git | xargs rm -rf",
+              f"find {shlex.quote(str(top))} | xargs rm -rf", f"cd .. && find {shlex.quote(top.name)} | xargs rm -rf",
+              'find "$PWD" ! -name keep.txt | xargs rm',
               f"cd .. && rm -rf {shlex.quote(top.name)}", f"rm -rf {shlex.quote(str(top))}",
               f"cd {shlex.quote(str(top.parent))} && rm -rf ./{shlex.quote(top.name)}/"):
         bad += [f"wipe not asked: {c}"] * (decision(tool("Bash", command=c, sid="w1")) != "ask")
@@ -652,6 +835,8 @@ def selftest() -> int:
     (top / "tests").mkdir()
     (top / "tests" / "test_x.py").write_text(test, encoding="utf-8")
     (top / ".gitignore").write_text("build/\n", encoding="utf-8")
+    (top / "target").mkdir()
+    (top / "target" / "tool.py").write_text("x = 1\n", encoding="utf-8")     # source in a folder named like build output (here: workshop/build/)
     bf = str(top / "big.py")
     kit.git(top, "add", "-A")
     kit.git(top, "commit", "-q", "--no-verify", "-m", "all")
@@ -662,21 +847,48 @@ def selftest() -> int:
     (top / "build").mkdir(exist_ok=True)
     (top / "build" / "x.o").write_text("x", encoding="utf-8")
     for c in ("rm small.py", "cd build && rm -rf *", "git rm small.py", "git reset --hard", "git reset --hard HEAD", "git branch -D same", "git clean -fd", "git checkout -f .",
-              "git restore .", "git reset --hard same"):       # nothing is lost: all of it is in git or built again
+              "git restore .", "git reset --hard same", "git status && git reset --hard", "cd tests && git clean -fd", "git reset --hard && git clean -fd", "git fetch -q; git reset --hard HEAD"):       # nothing is lost: all of it is in git or built again
         bad += [f"refused though nothing is lost: {c}"] * (tool("Bash", command=c, sid="n1") is not None)
+    for c in ("git stash && git stash drop", "git stash -u; git stash clear", "git add -A && git reset --hard", "git stash pop; git reset --hard", "pushd . >/dev/null && git reset --hard",
+              "git --git-dir=.git --work-tree=. reset --hard", "GIT_DIR=.git git clean -fd", "env --chdir=. git reset --hard", "git -c core.excludesFile=/dev/null clean -fd"):
+        bad += [f"spared, though the line makes the work first or says where git works: {c}"] * (not asked(tool("Bash", command=c, sid="n1")))
+    (top / "target" / "new_piece.py").write_text("mine\n", encoding="utf-8")
+    bad += ["a new file beside tracked source taken for build output: git clean -fd"] * (not asked(tool("Bash", command="git clean -fd", sid="n1")))
+    (top / "target" / "new_piece.py").unlink()
+    (top / "dist").mkdir()
+    (top / "dist" / "x.whl").write_text("x", encoding="utf-8")
+    bad += ["a clean of a folder of build output with nothing tracked in it refused"] * (tool("Bash", command="git clean -fd", sid="n1") is not None)
+    (top / "dist" / "x.whl").unlink()
+    (top / "dist").rmdir()
     bad += ["a forced switch that loses nothing refused"] * (tool("Bash", command="git switch -f same", sid="n1") is not None)
+    bad += ["a wipe behind a forced switch to the branch before (`-`) judged as if it ran on this branch"] * (not asked(tool("Bash", command="git switch -f - && git reset --hard HEAD~1", sid="n1")))
     (top / "draft.txt").write_text("mine\n", encoding="utf-8")      # not in git: a forced switch may write over it
-    bad += [f"not caught with an untracked file in the way: {c}" for c in ("git switch -f same", "git checkout -f same") if not asked(tool("Bash", command=c, sid="n1"))]
+    for args in (("add", "draft.txt"), ("commit", "-q", "--no-verify", "-m", "draft"), ("branch", "drafts"), ("reset", "-q", "HEAD~1"), ("config", "status.showUntrackedFiles", "no")):
+        kit.git(top, *args)                                         # drafts tracks a draft.txt; here it is untracked again, and status is set not to show it
+    bad += [f"not caught with an untracked file in the way: {c}" for c in ("git switch -f same", "git checkout -f same", "git reset --hard drafts") if not asked(tool("Bash", command=c, sid="n1"))]
+    bad += ["a reset to a commit that tracks none of the untracked files refused"] * (tool("Bash", command="git reset --hard same", sid="n1") is not None)
     (top / "draft.txt").unlink()
     bad += ["one named rule silenced on a line refused"] * (tool("Edit", file_path=bf, old_string="line 7\n", new_string="line 7  # noqa: E501\n", sid="n2") is not None)
     kit.git(top, "checkout", "-q", "-b", "old")
     kit.git(top, "commit", "-q", "--no-verify", "--allow-empty", "-m", "only here")
     kit.git(top, "checkout", "-q", "-")
+    kit.git(top, "branch", "old-copy", "old")
+    bad += ["refused: -D of a branch whose commit another branch holds"] * (tool("Bash", command="git branch -D old-copy", sid="n2") is not None)
+    bad += [f"not asked, the commit would be on no branch: {c}" for c in ("git branch -D old old-copy", "git checkout -f -B old", "git switch -f -C old") if not asked(tool("Bash", command=c, sid="n2"))]
+    kit.git(top, "branch", "base", "HEAD~1")
+    bad += ["refused: -D of two merged branches"] * (tool("Bash", command="git branch -D same base", sid="n2") is not None)
+    globals()["MANY"] = 1                                           # past MANY names git is not asked: a hook that answers after ten seconds is not heard
+    bad += ["more names in one -D than MANY, and git was asked about each"] * (not asked(tool("Bash", command="git branch -D same base", sid="n2")))
+    globals()["MANY"] = 8
     (top / "small.py").write_text("x = 2\n", encoding="utf-8")
     kit.git(top, "stash")
     (top / "small.py").write_text("x = 3\n", encoding="utf-8")
     (top / "draft.txt").write_text("mine\n", encoding="utf-8")
     bad += ["an edited small file's rm not refused"] * (not asked(tool("Bash", command="rm small.py", sid="n3")))
+    calm = shlex.quote(str(kit.sandbox()))                          # a checkout with nothing to lose, beside this one with an edit and a stash
+    bad += [f"git asked in a folder the wipe does not run in: {c}" for c in (f"(cd {calm}); git reset --hard", f"cd {calm} & git reset --hard", f"[ -d nope ] && cd {calm}; git stash clear",
+                                                                            f"test -d nope && cd {calm}; git reset --hard") if not asked(tool("Bash", command=c, sid="n3"))]
+    bad += ["refused: a wipe in a clean checkout the line's first `cd` goes to"] * (tool("Bash", command=f"cd {calm} && git reset --hard", sid="n3") is not None)
     for c in ("git reset --hard", "Remove-Item -Recurse -Force .", "git clean -fd", "git checkout -f .", "git stash clear", "Remove-Item tests/test_x.py", "git commit --no-verify -m x"):
         bad += [f"PowerShell: not caught: {c}"] * (not asked(tool("PowerShell", command=c, sid="n4")))
     for c in ("Remove-Item -Recurse -Force build", "git status", "Remove-Item x.tmp"):
